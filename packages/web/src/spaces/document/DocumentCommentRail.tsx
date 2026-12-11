@@ -30,7 +30,7 @@ import { FilterButton } from '@web/components/FilterButton';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
-import { postThreadReply, repliesTo, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
+import { NEW_THREADS, postThreadReply, repliesTo, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -75,8 +75,11 @@ import {
   repliesOf,
   writeReply,
 } from '@web/spaces/document/document-comment-unsent';
-import { DocumentCommentDraftCard } from '@web/spaces/document/DocumentCommentDraftCard';
-import { commentedElement } from '@web/spaces/document/document-comment-media';
+import { DocumentCommentDraftCard, DroppedCommentCard } from '@web/spaces/document/DocumentCommentDraftCard';
+import { commentedElement, mediaQuoteOf } from '@web/spaces/document/document-comment-media';
+import { onSendingChange, sendingIn, sendingPlace, type SendingPlace } from '@web/spaces/document/document-comment-sending-range';
+import { DocumentCommentSendingCard } from '@web/spaces/document/DocumentCommentSendingCard';
+import { discardAnnotation, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { revealInTable } from '@web/spaces/document/document-table-reveal';
 import {
   useCommentCards,
@@ -362,11 +365,14 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
           : null,
     [draftFrom, draftMedia],
   );
+  const sending = useSendingComments(editor);
+  const sendingAnchors = useSendingAnchors(sending);
   const { tops: anchors, measuredFor } = useCommentAnchors(
     editor,
     ids,
     column,
     draftAnchor,
+    sendingAnchors,
   );
 
   // A card's own height, once it has been on screen. How far the card below
@@ -465,6 +471,11 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
             anchor: anchors.get(card.id) ?? null,
             height: heights.get(card.id) ?? CARD_HEIGHT_GUESS_PX,
           })),
+          ...sending.map(({ entry }) => ({
+            id: entry.id,
+            anchor: anchors.get(entry.id) ?? null,
+            height: heights.get(entry.id) ?? CARD_HEIGHT_GUESS_PX,
+          })),
           ...(!draftShowing
             ? []
             : [
@@ -479,7 +490,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
         GAP_BETWEEN_CARDS_PX,
         CLEARANCE_BELOW_HEADER_PX,
       ),
-    [shown, anchors, heights, reading, draftShowing],
+    [shown, sending, anchors, heights, reading, draftShowing],
   );
   const placed = placement.tops;
 
@@ -684,11 +695,12 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
       inColumnOrder<InColumn>(
         [
           ...shown.map((card) => ({ id: card.id, card })),
+          ...sending.map((comment) => ({ id: comment.entry.id, comment })),
           ...(draft === null ? [] : [{ id: DRAFT_THREAD_ID, draft }]),
         ],
         placement.order,
       ),
-    [shown, draft, placement],
+    [shown, sending, draft, placement],
   );
 
   // How far down the lowest card reaches, which the layout knows as it puts
@@ -729,10 +741,10 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
   // document nobody has commented on wants to know how to start one, while a
   // filter that happens to be empty wants to say so — what they are looking
   // for is one press away, behind "all".
-  // A draft is something to draw, so the line about an empty rail would be
+  // A draft, or a comment being sent, is something to draw, so the line about an empty rail would be
   // arguing with the card on screen (A1's commonest path is the first comment
   // on a document that has none).
-  const nothingHere = shown.length === 0 && !draftShowing;
+  const nothingHere = shown.length === 0 && sending.length === 0 && !draftShowing;
   const nothingAnywhere =
     cards.unresolved.length === 0 && cards.resolved.length === 0;
 
@@ -811,12 +823,17 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
             style={{ ...clearOfHeader, transform: `translateY(${String(lifted)}px)` }}
           >
             {written.map((entry) =>
-              'draft' in entry ? (
+              'comment' in entry ? (
+                <PlacedBox key={entry.id} id={entry.id} top={placed.get(entry.id) ?? 0} take={take} giveBack={giveBack}>
+                  <SendingCommentCard comment={entry.comment} editor={editor} />
+                </PlacedBox>
+              ) : 'draft' in entry ? (
                 // Placed by the same numbers as the rest, and measured like
                 // them: it grows as the user writes, and the cards below
                 // have to give way (§9.6).
-                <PlacedDraft
+                <PlacedBox
                   key={entry.id}
+                  id={DRAFT_THREAD_ID}
                   top={placed.get(entry.id) ?? 0}
                   take={take}
                   giveBack={giveBack}
@@ -829,7 +846,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
                     myRole={myRole}
                     reading={reading === entry.id}
                   />
-                </PlacedDraft>
+                </PlacedBox>
               ) : (
                 <PlacedCard
                   key={entry.id}
@@ -883,12 +900,74 @@ function useArrived(): boolean {
   return arrived;
 }
 
-/** One thing standing in the column: a thread's card or the draft. */
+/** A comment sent and not yet written, as the panel shows it. */
+interface SendingComment {
+  readonly entry: QueuedAnnotation;
+  /** Where it stands. */
+  readonly place: SendingPlace;
+}
+
+/**
+ * The comments sent and not yet written, with where each stands in the body.
+ * @param editor - The document editor.
+ * @returns Them, in send order.
+ */
+function useSendingComments(editor: ToolEditor): readonly SendingComment[] {
+  const store = commentsOn(editor)?.threadStore;
+  const queued = useQueuedAnnotations((store === undefined ? null : threadSendGroup(store, NEW_THREADS)) ?? '');
+  const held = React.useSyncExternalStore(onSendingChange, () => sendingIn(editor.prosemirrorState));
+  return React.useMemo(
+    () => queued.flatMap((entry) => {
+      const place = sendingPlace(held, entry.id);
+      return place === null ? [] : [{ entry, place }];
+    }),
+    [queued, held],
+  );
+}
+
+/**
+ * What the cards of the comments being sent stand level with, steady while nothing moved.
+ * @param sending - The comments.
+ * @returns Their anchors, none for one whose words are gone.
+ */
+function useSendingAnchors(sending: readonly SendingComment[]): readonly DraftAnchor[] {
+  return React.useMemo(
+    () => sending.flatMap(({ entry: { id }, place }): DraftAnchor[] => {
+      if (place.kind === 'media') return [{ id, mediaBlockId: place.blockId }];
+      const first = place.stretches[0];
+      return first === undefined ? [] : [{ id, from: first.from }];
+    }),
+    [sending],
+  );
+}
+
+/**
+ * The card of a comment sent and not yet written; once it failed and what it was about is gone, the notice saying so,
+ * which a draft gives too (A21).
+ * @param root0 - The comment.
+ * @param root0.comment - The comment and where it stands.
+ * @param root0.editor - The document editor.
+ * @returns The card.
+ */
+function SendingCommentCard({ comment: { entry, place }, editor }: { comment: SendingComment; editor: ToolEditor }): React.JSX.Element {
+  const { doc } = editor.prosemirrorState;
+  const media = place.kind === 'media' ? mediaQuoteOf(doc, place.blockId) : null;
+  const gone = place.kind === 'media' ? media === null : place.stretches.length === 0;
+  const dismiss = React.useCallback((): void => discardAnnotation(entry.id), [entry.id]);
+  if (gone && entry.status === 'failed') return <DroppedCommentCard notice={place.kind === 'media' ? 'mediaGone' : 'targetGone'} onDismiss={dismiss} />;
+  const quote = place.kind === 'words' ? place.stretches.map(({ from, to }) => doc.textBetween(from, to, ' ')).join(' ') : '';
+  return <DocumentCommentSendingCard entry={entry} quote={quote} media={media} />;
+}
+
+/** One thing standing in the column: a thread's card, a comment being sent or the draft. */
 type InColumn =
   | { readonly id: string; readonly card: CommentCardView }
+  | { readonly id: string; readonly comment: SendingComment }
   | { readonly id: string; readonly draft: Draft };
 
-interface PlacedDraftProps {
+interface PlacedBoxProps {
+  /** The card's id. */
+  id: string;
   /** How far down the column it sits. */
   top: number;
   /** Takes this card's element into the panel's measurements. */
@@ -896,46 +975,48 @@ interface PlacedDraftProps {
   /** Gives back everything the panel held under this card's id. */
   giveBack: (node: HTMLDivElement, id: string) => void;
   /** Says the pointer is resting on this card, or on none. */
-  onHover: (threadId: string | null) => void;
-  /** Makes the draft the card being read. */
-  onRead: () => void;
-  /** The draft card. */
+  onHover?: (threadId: string | null) => void;
+  /** Makes this the card being read. */
+  onRead?: () => void;
+  /** The card. */
   children: React.ReactNode;
 }
 
 /**
- * Puts the draft card where the layout said, and lets the panel measure it.
+ * Puts the card of a comment not written yet where the layout said, and lets the panel measure it.
  *
- * The same box a thread's card sits in, and the same press: pressing it, or
+ * The same box a thread's card sits in, and for the draft the same press: pressing it, or
  * putting the focus into it, makes it the card being read. Resting on it
  * deepens its words, the way resting on a thread's card does (A24).
  * @param root0 - Where it goes and how the panel measures it.
+ * @param root0.id - The card's id.
  * @param root0.top - How far down the column it sits.
  * @param root0.take - Takes its element into the measurements.
  * @param root0.giveBack - Gives back what was held under its id.
  * @param root0.onHover - Says the pointer is resting on it, or on none.
- * @param root0.onRead - Makes the draft the card being read.
- * @param root0.children - The draft card.
+ * @param root0.onRead - Makes it the card being read.
+ * @param root0.children - The card.
  * @returns The positioned box.
  */
-function PlacedDraft({
+function PlacedBox({
+  id,
   top,
   take,
   giveBack,
   onHover,
   onRead,
   children,
-}: PlacedDraftProps): React.JSX.Element {
+}: PlacedBoxProps): React.JSX.Element {
   const box = React.useRef<HTMLDivElement>(null);
   const arrived = useArrived();
   React.useLayoutEffect(() => {
     const node = box.current;
     if (node === null) return undefined;
-    take(node, DRAFT_THREAD_ID);
+    take(node, id);
     return () => {
-      giveBack(node, DRAFT_THREAD_ID);
+      giveBack(node, id);
     };
-  }, [take, giveBack]);
+  }, [id, take, giveBack]);
 
   return (
     <div
@@ -943,17 +1024,17 @@ function PlacedDraft({
       className={cn('absolute inset-x-0 rounded-sm', arrived && MOVES)}
       // The draft is what the user is working in, so it comes to the front
       // whenever a settling card would otherwise overlap it.
-      style={{ top: `${String(top)}px`, zIndex: 1 }}
+      style={{ top: `${String(top)}px`, zIndex: onRead === undefined ? undefined : 1 }}
       onMouseEnter={() => {
-        onHover(DRAFT_THREAD_ID);
+        onHover?.(id);
       }}
       onMouseLeave={() => {
-        onHover(null);
+        onHover?.(null);
       }}
       // The main button only, as a thread's card asks it.
       onPointerDown={(event) => {
         if (event.button !== 0) return;
-        onRead();
+        onRead?.();
       }}
       onFocusCapture={onRead}
     >

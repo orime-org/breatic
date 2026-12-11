@@ -21,7 +21,7 @@ import { CommentsExtension } from '@blocknote/core/comments';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DOCUMENT_COMMENT_DRAFT_RANGE } from '@web/spaces/document/document-comment-draft-range';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import {

@@ -14,7 +14,6 @@
 import {
   AnnotationRpcResponseSchema,
   COLLAB_DOCUMENT_TOO_LARGE_REASON,
-  idempotencyRetryDeadline,
   newId,
   parseDocName,
   t,
@@ -63,32 +62,6 @@ export type AnnotationWrite = AnnotationRpcRequest extends infer R
 /** What a write answers with: a sticky create's node, a thread create's thread. */
 export type AnnotationWriteResult = { nodeId: string } | { threadId: string } | undefined;
 
-/**
- * The request id one box sends under (inner#2291 design 4.7). A write that got no answer may have landed, so the same
- * write sent again keeps its id while collab remembers it; an answer, or other words, takes a new one.
- */
-export class AnnotationResend {
-  private sent: { write: string; id: string; pressedAt: number } | null = null;
-
-  /**
-   * The id a write goes out under.
-   * @param write - The write.
-   * @returns The id.
-   */
-  idFor(write: AnnotationWrite): string {
-    const key = JSON.stringify(write);
-    if (this.sent?.write !== key || Date.now() >= idempotencyRetryDeadline('annotation', this.sent.pressedAt)) {
-      this.sent = { write: key, id: newId(), pressedAt: Date.now() };
-    }
-    return this.sent.id;
-  }
-
-  /** Collab answered for good: the next write takes a new id. */
-  answered(): void {
-    this.sent = null;
-  }
-}
-
 /** Answers that leave open whether the write landed. */
 const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY']);
 
@@ -100,18 +73,17 @@ const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY']);
  * {@link AnnotationRpcUnanswered} and leaves telling the user to the caller.
  * @param docName - The Space document the write belongs to.
  * @param write - The request's type and payload; `spaceId` is taken from `docName`.
- * @param request - The request id, or the {@link AnnotationResend} that picks it.
+ * @param id - The request id; a write sent again under its id runs once (inner#2291 design 4.7).
  * @returns What collab answered with.
  * @throws {AnnotationWriteRefused} When collab refused it.
  * @throws {AnnotationRpcUnanswered} When there is no connection or no answer.
  */
-export async function sendAnnotationWrite(docName: string, write: AnnotationWrite, request: string | AnnotationResend = newId()): Promise<AnnotationWriteResult> {
+export async function sendAnnotationWrite(docName: string, write: AnnotationWrite, id: string = newId()): Promise<AnnotationWriteResult> {
   const parsed = parseDocName(docName);
   const provider = readDocProvider(docName) as RpcCapableProvider | null;
   if (parsed === null || parsed.kind === 'meta' || provider === null) {
     throw new AnnotationRpcUnanswered(`No connection for ${docName}`);
   }
-  const id = typeof request === 'string' ? request : request.idFor(write);
   const answer = await new Promise<unknown>((resolve, reject) => {
     /**
      * Take this request's answer and stop listening.
@@ -150,7 +122,6 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
   if (!response.data.ok && OUTCOME_UNKNOWN.has(response.data.error.code)) {
     throw new AnnotationRpcUnanswered(`${write.type} (id=${id}) answered ${response.data.error.code}`);
   }
-  if (typeof request !== 'string') request.answered();
   if (response.data.ok) return response.data.result;
   const { code, message } = response.data.error;
   toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
@@ -162,12 +133,11 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
  * refusal is announced as it arrives, a write that got no answer here.
  * @param docName - The Space document the write belongs to.
  * @param write - The request's type and payload.
- * @param request - The request id, or the {@link AnnotationResend} that picks it.
  * @returns What collab answered with, or null when it did not land.
  */
-export async function trySendAnnotationWrite(docName: string, write: AnnotationWrite, request?: string | AnnotationResend): Promise<{ landed: true; result: AnnotationWriteResult } | null> {
+export async function trySendAnnotationWrite(docName: string, write: AnnotationWrite): Promise<{ landed: true; result: AnnotationWriteResult } | null> {
   try {
-    return { landed: true, result: await sendAnnotationWrite(docName, write, request) };
+    return { landed: true, result: await sendAnnotationWrite(docName, write) };
   } catch (err) {
     if (!(err instanceof AnnotationWriteRefused)) toast.error(t('spaces.document.comment.writeFailed'));
     return null;

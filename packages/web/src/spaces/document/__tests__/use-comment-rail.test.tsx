@@ -28,7 +28,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   DOCUMENT_COMMENT_DRAFT_RANGE,
 } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { useCommentRail } from '@web/spaces/document/use-comment-rail';
 import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
 

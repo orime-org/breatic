@@ -17,7 +17,7 @@ import type { CommentBody, CommentData, ThreadData, ThreadStoreAuth } from '@blo
 import { YjsThreadStoreBase } from '@blocknote/core/yjs';
 import type * as Y from 'yjs';
 import type { AnnotationThreadTarget } from '@breatic/shared';
-import { AnnotationRpcUnanswered, sendAnnotationWrite, type AnnotationResend, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
+import { AnnotationRpcUnanswered, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { docNameOf } from '@web/data/yjs/manager';
 
 /** One run of words a new document thread marks: its two ends, as `Y.encodeRelativePosition` in base64. */
@@ -62,15 +62,14 @@ export class CollabThreadStore extends YjsThreadStoreBase {
   /**
    * Send one write about this store's threads.
    * @param write - The request.
-   * @param resend - Picks the request id, for a box that may send again.
    * @returns What collab answered with.
    * @throws {AnnotationRpcUnanswered} When the document is not open or nothing answered.
    * @throws {Error} When collab refused it, as `AnnotationWriteRefused`.
    */
-  private async send(write: AnnotationWrite, resend?: AnnotationResend): Promise<unknown> {
+  private async send(write: AnnotationWrite): Promise<unknown> {
     const name = docNameOf(this.doc);
     if (name === null) throw new AnnotationRpcUnanswered('The Space document is not open');
-    return sendAnnotationWrite(name, write, resend);
+    return sendAnnotationWrite(name, write);
   }
 
   /**
@@ -102,6 +101,17 @@ export class CollabThreadStore extends YjsThreadStoreBase {
     return { type: 'annotation:comment:add', payload: { target: this.target, threadId, body: body as WireBody } };
   }
 
+  /**
+   * The request rewriting a comment.
+   * @param threadId - The thread.
+   * @param commentId - The comment.
+   * @param body - What it says now.
+   * @returns The write.
+   */
+  private rewriteWrite(threadId: string, commentId: string, body: CommentBody): AnnotationWrite {
+    return { type: 'annotation:comment:update', payload: { target: this.target, threadId, commentId, body: body as WireBody } };
+  }
+
   /** Marking words is part of opening a document thread here (`createThreadOn`). */
   public addThreadToDocument = undefined;
 
@@ -117,12 +127,11 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * Open a thread, on a document marking the given runs of words.
    * @param options - The first comment and the thread's metadata.
    * @param segments - The runs to mark, on a document.
-   * @param resend - Picks the request id, for a box that may send again.
    * @returns The thread: as the document holds it once collab's write has arrived, else as sent.
    * @throws {Error} When collab refused it or did not answer.
    */
-  public createThreadOn = async (options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>, resend?: AnnotationResend): Promise<ThreadData> => {
-    const result = (await this.send(this.createWrite(options, segments), resend)) as { threadId: string };
+  public createThreadOn = async (options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>): Promise<ThreadData> => {
+    const result = (await this.send(this.createWrite(options, segments))) as { threadId: string };
     if (this.threadsYMap.has(result.threadId)) return this.getThread(result.threadId);
     const now = new Date();
     const comment = this.sentComment(options.initialComment.body, options.initialComment.metadata);
@@ -146,11 +155,12 @@ export class CollabThreadStore extends YjsThreadStoreBase {
   /**
    * The request opening a thread is, for a box that hands its new notes to the send queue (inner#2291 design 7.1).
    * @param options - The first comment and the thread's metadata.
+   * @param segments - The runs to mark, on a document.
    * @returns The Space document and the write, or null while the document is not open.
    */
-  public threadRequest(options: CreateThreadOptions): { docName: string; write: AnnotationWrite } | null {
+  public threadRequest(options: CreateThreadOptions, segments?: ReadonlyArray<ThreadSegment>): { docName: string; write: AnnotationWrite } | null {
     const name = docNameOf(this.doc);
-    return name === null ? null : { docName: name, write: this.createWrite(options) };
+    return name === null ? null : { docName: name, write: this.createWrite(options, segments) };
   }
 
   /**
@@ -165,6 +175,18 @@ export class CollabThreadStore extends YjsThreadStoreBase {
   }
 
   /**
+   * The request rewriting a comment is, for a box that hands it to the send queue (inner#2291 design 7.1).
+   * @param threadId - The thread.
+   * @param commentId - The comment.
+   * @param body - What it says now.
+   * @returns The Space document and the write, or null while the document is not open.
+   */
+  public rewriteRequest(threadId: string, commentId: string, body: CommentBody): { docName: string; write: AnnotationWrite } | null {
+    const name = docNameOf(this.doc);
+    return name === null ? null : { docName: name, write: this.rewriteWrite(threadId, commentId, body) };
+  }
+
+  /**
    * Rewrite a comment.
    * @param options - The thread, the comment and its new body.
    * @param options.comment - The new comment.
@@ -174,7 +196,7 @@ export class CollabThreadStore extends YjsThreadStoreBase {
    * @throws {Error} When collab refused it or did not answer.
    */
   public updateComment = async (options: { comment: { body: CommentBody }; threadId: string; commentId: string }): Promise<void> => {
-    await this.send({ type: 'annotation:comment:update', payload: { target: this.target, threadId: options.threadId, commentId: options.commentId, body: options.comment.body as WireBody } });
+    await this.send(this.rewriteWrite(options.threadId, options.commentId, options.comment.body));
   };
 
   /**

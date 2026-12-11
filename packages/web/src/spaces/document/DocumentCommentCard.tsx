@@ -46,7 +46,6 @@ import { MentionText } from '@web/features/annotation-mentions/mention-names';
 
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
-import { useWriteInFlight } from '@web/features/annotation-send/use-write-in-flight';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
 import { cn } from '@web/lib/utils';
@@ -59,7 +58,8 @@ import { openedBy } from '@web/spaces/document/document-comment-auth';
 import { mediaNameOf, type MediaQuote } from '@web/spaces/document/document-comment-media';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
-import { AnnotationSendEntries, type AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
+import { AnnotationSendEntries, AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
+import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import type {
   CommentCardView,
@@ -186,7 +186,9 @@ interface DocumentCommentCardProps {
   /** Withdraws one reply. */
   onDeleteReply: (threadId: string, commentId: string) => void;
   /** Rewrites one comment, on cards that offer it to its author. Returns false when it did not land. */
-  onEdit?: (threadId: string, commentId: string, body: string) => Promise<boolean>;
+  onEdit?: (threadId: string, commentId: string, body: string) => boolean;
+  /** The send-queue group a comment's rewrite waits in, where the card offers rewriting. */
+  rewriteGroup?: (commentId: string) => string | null;
   /** Whether its boxes mention members on @ (inner#2342); off where its annotations send no notices. */
   allowMentions?: boolean;
 }
@@ -220,8 +222,10 @@ interface EntryProps {
   shortened: boolean;
   /** Withdraws it. */
   onDelete: () => void;
-  /** Rewrites it; false when it did not land. */
-  onEdit: (body: string) => Promise<boolean>;
+  /** Rewrites it; false when it was not sent. */
+  onEdit: (body: string) => boolean;
+  /** The send-queue group its rewrite waits in; null where it is not rewritten. */
+  rewriteGroup: string | null;
   /** Whether its rewrite box mentions members on @. */
   allowMentions: boolean;
 }
@@ -235,6 +239,7 @@ interface EntryProps {
  * @param root0.shortened - Whether to cut it to three lines.
  * @param root0.onDelete - Withdraws it.
  * @param root0.onEdit - Rewrites it.
+ * @param root0.rewriteGroup - The send-queue group its rewrite waits in.
  * @param root0.allowMentions - Whether its rewrite box mentions members on @.
  * @returns The entry.
  */
@@ -245,21 +250,29 @@ function Entry({
   shortened,
   onDelete,
   onEdit,
+  rewriteGroup,
   allowMentions,
 }: EntryProps): React.JSX.Element {
   const t = useTranslation();
   const author = entry.author ?? t('spaces.document.comment.unknownAuthor');
   // The words being rewritten, while the box is open.
   const [editing, setEditing] = React.useState<string | null>(null);
-  const { busy, run } = useWriteInFlight();
-  /** Send the rewritten words, closing the box once they land. */
+  const me = useSentAsMe();
+  // Its new words, sent and not yet written.
+  const rewrite = useQueuedAnnotations(rewriteGroup ?? '')[0];
+  /** Send the rewritten words, closing the box. */
   const save = (): void => {
     const body = editing?.trim() ?? '';
     if (body === '') return;
-    run(async () => {
-      if (await onEdit(body)) setEditing(null);
-    });
+    if (onEdit(body)) setEditing(null);
   };
+  if (rewrite !== undefined) {
+    return (
+      <div className='mb-2 last:mb-0' data-testid='doc-comment-entry'>
+        <AnnotationSendEntry entry={rewrite} {...me} textClassName='text-sm' />
+      </div>
+    );
+  }
   return (
     <div className='mb-2 flex gap-2 last:mb-0' data-testid='doc-comment-entry'>
       <StudioAvatar
@@ -322,7 +335,6 @@ function Entry({
             allowMentions={allowMentions}
             className='mt-1'
             value={editing}
-            busy={busy}
             placeholder={t('spaces.document.comment.placeholder')}
             onChange={setEditing}
             onSave={save}
@@ -367,6 +379,7 @@ export function useSentAsMe(): Required<Pick<React.ComponentProps<typeof Annotat
  * @param root0.onDelete - Withdraws the thread.
  * @param root0.onDeleteReply - Withdraws one reply.
  * @param root0.onEdit - Rewrites one comment, where the card offers it.
+ * @param root0.rewriteGroup - The send-queue group one comment's rewrite waits in.
  * @param root0.replyGroup - The send-queue group its replies wait in.
  * @param root0.allowMentions - Whether its boxes mention members on @.
  * @returns The card.
@@ -385,6 +398,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
   onDelete,
   onDeleteReply,
   onEdit,
+  rewriteGroup,
   replyGroup,
   allowMentions = true,
 }: DocumentCommentCardProps): React.JSX.Element {
@@ -458,7 +472,8 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
             onDelete={() => {
               onDeleteReply(card.id, entry.id);
             }}
-            onEdit={(body) => onEdit?.(card.id, entry.id, body) ?? Promise.resolve(false)}
+            onEdit={(body) => onEdit?.(card.id, entry.id, body) ?? false}
+            rewriteGroup={rewriteGroup?.(entry.id) ?? null}
           />
           {/* Between the first comment and the most recent one, which is
               where what is being held back sits. */}

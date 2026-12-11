@@ -164,7 +164,6 @@ import {
   TEXT_REFUSAL_MARK,
 } from '@web/spaces/canvas/canvas-upload';
 import { checkAdd, checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
-import { AnnotationResend, trySendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import {
   runMediaUpload,
   type UploadFailure,
@@ -322,6 +321,8 @@ import { GeneratePanelContainer } from '@web/spaces/canvas/generate/GeneratePane
 import { AudioGeneratePanelContainer } from '@web/spaces/canvas/generate/AudioGeneratePanelContainer';
 import { VideoGeneratePanelContainer } from '@web/spaces/canvas/generate/VideoGeneratePanelContainer';
 import { AnnotationPanelContainer } from '@web/spaces/canvas/annotation/AnnotationPanelContainer';
+import { PendingStickies } from '@web/spaces/canvas/annotation/PendingStickies';
+import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
 import { TextNodeFullscreen } from '@web/spaces/canvas/nodes/TextNodeFullscreen';
 import { PIN_ORIGIN } from '@web/spaces/canvas/annotation/pin-geometry';
 import { EmptyImagePanelContainer } from '@web/spaces/canvas/empty-image/EmptyImagePanelContainer';
@@ -1875,27 +1876,37 @@ function CanvasSpaceInner({
   // Enter on the new-note box: this is the moment the node exists. Everything
   // before it lived in one browser.
   const notifyAnnotation = useAnnotationNotices();
-  // The open new-note box's request id; the next box takes its own.
-  const noteResend = React.useRef(new AnnotationResend());
+  // The note sent and not yet written whose sticky is open.
+  const [pendingSticky, setPendingSticky] = React.useState<string | null>(null);
+  const pendingStickyRef = React.useRef(pendingSticky);
+  pendingStickyRef.current = pendingSticky;
+  const newStickies = annotationSendGroup(docName.canvasSpace(projectId, spaceId), 'new-stickies');
+  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
   const createAnnotationAt = React.useCallback(
-    async (at: { x: number; y: number }, content: string): Promise<boolean> => {
-      // Collab writes the note, its id and its author (inner#2291); the page gives where and what.
+    (at: { x: number; y: number }, content: string): boolean => {
+      // Collab writes the note, its id and its author (inner#2291); the page gives where and what, and the note waits in
+      // the send queue meanwhile (design 7.1).
       const name = docName.canvasSpace(projectId, spaceId);
       if (!checkAdd(name).ok) return false;
-      const sent = await trySendAnnotationWrite(name, { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } }, noteResend.current);
-      if (sent === null) return false;
-      const nodeId = (sent.result as { nodeId: string }).nodeId;
-      // The people it mentions hear of it (inner#2342).
-      notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId }, content);
+      const id = postAnnotation({
+        docName: name,
+        group: newStickies,
+        write: { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } },
+        text: content,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        onLanded: (result) => {
+          const { nodeId } = result as { nodeId: string };
+          // The people it mentions hear of it (inner#2342).
+          notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId }, content);
+          if (pendingStickyRef.current === id) openAnnotationPanel(nodeId);
+        },
+      });
       return true;
     },
-    [projectId, spaceId, notifyAnnotation],
+    [projectId, spaceId, newStickies, notifyAnnotation, openAnnotationPanel, t],
   );
 
-  const closeComposer = React.useCallback((): void => {
-    noteResend.current = new AnnotationResend();
-    setComposerAt(null);
-  }, []);
+  const closeComposer = React.useCallback((): void => setComposerAt(null), []);
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
   // `children` render as siblings of `.react-flow__renderer` (:3736), which is
@@ -2090,6 +2101,7 @@ function CanvasSpaceInner({
       setFlowNodes((current) => reconcileSelection(current, () => false));
       setFlowEdges((current) => reconcileSelection(current, () => false));
       rfStoreApi.setState({ nodesSelectionActive: false });
+      setPendingSticky(null);
     },
     [sessionStore, setFlowNodes, setFlowEdges, rfStoreApi],
   );
@@ -2906,7 +2918,6 @@ function CanvasSpaceInner({
   useCanvasRevealReceiver(spaceId, synced, hasNode, revealNode);
 
   // A bell notice asked for an annotation on this board (inner#2342): centre on its note and open it.
-  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
   const setMediaAnnotationNode = useCanvasSession((s) => s.setMediaAnnotationNode);
   useTakeAnnotationOpen(synced ? spaceId : null, (target) => {
     if (target.surface === 'document') return;
@@ -5090,6 +5101,7 @@ function CanvasSpaceInner({
                   : <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />}
               </div>
             </ViewportPortal>
+            <PendingStickies group={newStickies} zoom={rfZoom} openId={pendingSticky} onOpen={setPendingSticky} />
             {composerAt === null ? null : (
             // Portalled into the viewport, so the box stays over the spot that
             // was clicked through any pan or zoom. The node itself does not

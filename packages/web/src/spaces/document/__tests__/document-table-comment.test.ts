@@ -15,7 +15,7 @@ import { documentBodyFragment } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { commentTool } from '@web/spaces/document/document-comment-entries';
 import { draftRangeIn } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { deleteRowAt } from '@web/spaces/document/document-table-run';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';

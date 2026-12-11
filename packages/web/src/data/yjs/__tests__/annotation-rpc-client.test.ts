@@ -22,7 +22,6 @@ import {
   AnnotationRpcUnanswered,
   AnnotationWriteRefused,
   sendAnnotationWrite,
-  trySendAnnotationWrite,
 } from '@web/data/yjs/annotation-rpc-client';
 import { FakeRpcProvider } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
 
@@ -85,15 +84,5 @@ describe('sendAnnotationWrite: which answers are a refusal for good', () => {
     expect(err).toBeInstanceOf(AnnotationWriteRefused);
     expect((err as AnnotationWriteRefused).code).toBe(code);
     expect(toast.warning).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('trySendAnnotationWrite under a kept request id', () => {
-  it('sends the write under the id it is given', async () => {
-    const sent = trySendAnnotationWrite(DOC, REPLY, 'kept-id-3');
-    const request = await provider.waitForOnlyRequest();
-    provider.answer(request, { ok: true });
-    await sent;
-    expect(request.id).toBe('kept-id-3');
   });
 });

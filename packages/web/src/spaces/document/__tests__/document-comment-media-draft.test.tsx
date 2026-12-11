@@ -31,7 +31,7 @@ import {
 } from '@web/spaces/document/document-comment-draft-range';
 import { openMediaCommentDraft } from '@web/spaces/document/document-comment-entries';
 import { MEDIA_BLOCK_ID } from '@web/spaces/document/document-comment-media';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { domElementOf } from '@web/spaces/document/document-editor-view';
 import { useCommentAnchors } from '@web/spaces/document/use-comment-anchors';
 import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';

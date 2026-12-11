@@ -27,8 +27,10 @@ import {
 } from '@web/components/ui/dropdown-menu';
 import { MentionTextBox, type MentionTextBoxHandle } from '@web/features/annotation-mentions/MentionTextBox';
 import { useTranslation } from '@web/i18n/use-translation';
+import { AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
 import type { DraftAction } from '@web/stores/annotation-draft';
+import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { AnnotationBody } from '@web/spaces/canvas/annotation/AnnotationBody';
 import {
   NOTE_EDITOR_CLASS,
@@ -52,8 +54,8 @@ export interface AnnotationEntryProps {
   rights: AnnotationRights;
   /** The draft text while this entry is being rewritten, else undefined. */
   editing?: string;
-  /** Whether the rewrite is being written, which holds its box still. */
-  saving?: boolean;
+  /** The send-queue group its rewrite waits in. */
+  rewriteGroup?: string;
   /** Start rewriting this entry. */
   onEdit: () => void;
   /** Remove this entry. */
@@ -100,15 +102,17 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     authorName,
     rights,
     editing,
-    saving = false,
     testId,
   } = props;
   // The name answers late, and the id is not a name — showing it would put a
   // uuid where a person belongs. The fallback says what we know: nobody has
   // told us yet.
   const name = authorName.length > 0 ? authorName : t('canvas.annotation.unknownAuthor');
-  const showMenu = rights.canEdit || rights.canDelete;
+  // Its new words, sent and not yet written, stand where the document's do (inner#2291 design 7.1).
+  const rewrite = useQueuedAnnotations(props.rewriteGroup ?? '')[0];
+  const showMenu = rewrite === undefined && (rights.canEdit || rights.canDelete);
   const open = editing !== undefined;
+  const lead = React.useCallback(() => <span className='truncate font-medium'>{name}</span>, [name]);
   // On the transition that OPENS the box, not on every render where it is
   // open. The draft outlives the node's DOM on purpose (the canvas culls
   // offscreen nodes, #1881 E7), so a sticky panned back into view mounts with
@@ -119,12 +123,15 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   // and the reply was discarded on blur.
   //
   // Closing hands the caret back to the ⋯ menu the box was opened from, so the
-  // keyboard carries on from where the user left it.
+  // keyboard carries on from where the user left it; to the entry itself while
+  // the rewrite it sent leaves it no menu, since on the page the canvas answers
+  // Backspace by deleting the note.
   //
   // §6.2's one criterion for the IME, asked by every way out of this box.
   const rewriteBoxKeys = useNoteBox(props.onDraft);
   const wasOpen = React.useRef(open);
   const menuRef = React.useRef<HTMLButtonElement>(null);
+  const entryRef = React.useRef<HTMLDivElement>(null);
   const boxViewport = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (open && !wasOpen.current) {
@@ -139,9 +146,14 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
       const viewport = boxViewport.current;
       if (viewport !== null) viewport.scrollTop = viewport.scrollHeight;
     }
-    if (!open && wasOpen.current) menuRef.current?.focus();
+    if (!open && wasOpen.current) (menuRef.current ?? entryRef.current)?.focus();
     wasOpen.current = open;
   }, [open]);
+  const waiting = rewrite !== undefined;
+  React.useLayoutEffect(() => {
+    // The rewrite was answered: the entry gives the caret it held to the menu that is back.
+    if (!waiting && document.activeElement === entryRef.current) menuRef.current?.focus();
+  }, [waiting]);
 
   // Which cap this entry's words live under, or none.
   const cap =
@@ -156,7 +168,9 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   // enough to fill the cap and the user had to scroll the box they were
   // typing in to find the one that keeps it.
   const words =
-    editing === undefined ? (
+    rewrite !== undefined ? (
+      <AnnotationSendEntry entry={rewrite} lead={lead} textClassName='text-xs' />
+    ) : editing === undefined ? (
       <AnnotationBody source={content} />
     ) : (
       <div onCompositionStart={rewriteBoxKeys.box.onCompositionStart} onCompositionEnd={rewriteBoxKeys.box.onCompositionEnd}>
@@ -164,7 +178,6 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
           value={editing}
           maxLength={NOTE_MAX_CHARS}
           placeholder=''
-          busy={saving}
           boxRef={boxRef}
           className={NOTE_EDITOR_CLASS}
           testId={`${testId}-input`}
@@ -189,7 +202,6 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             if (rewriteBoxKeys.composing()) return;
             props.onDraft({ type: 'cancel' });
           }}
-          disabled={saving}
           data-testid={`${testId}-cancel`}
         >
           {t('canvas.annotation.cancel')}
@@ -210,7 +222,6 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             if (rewriteBoxKeys.composing()) return;
             props.onDraft({ type: 'save' });
           }}
-          loading={saving}
           data-testid={`${testId}-save`}
         >
           {t('canvas.annotation.save')}
@@ -223,8 +234,8 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     // note: without it a drag across a line moved the note 112px on a real
     // board and selected nothing. Same reason as the text node's body and the
     // group's name field.
-    <div className='nodrag px-2 py-1.5' data-testid={testId}>
-      <div className='flex items-center gap-1.5'>
+    <div ref={entryRef} tabIndex={waiting ? -1 : undefined} className='nodrag px-2 py-1.5 outline-none' data-testid={testId}>
+      {rewrite !== undefined ? null : <div className='flex items-center gap-1.5'>
         <span className='truncate text-2xs font-medium' data-testid={`${testId}-author`}>
           {name}
         </span>
@@ -280,7 +291,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-      </div>
+      </div>}
       <div className={editing === undefined ? undefined : 'mt-1 flex flex-col gap-1'}>
         {/* An entry with a scroller of its own uses it for both readings —
             the words, and the box rewriting them, which stands where they

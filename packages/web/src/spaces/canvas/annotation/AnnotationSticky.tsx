@@ -156,32 +156,40 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     [profiles],
   );
 
-  // Collab writes a note's words on the writer's behalf (inner#2291): a
-  // rewrite goes as a request, and its box stays open, words and all, until
-  // collab has written them. A full Space says so before anything goes.
+  // Collab writes a note's words on the writer's behalf (inner#2291), and both
+  // a rewrite and a reply go through the send queue (design 7.1): a rewrite
+  // stands where the entry's words do, a reply at the end of the thread, until
+  // collab has written it, and then its notices go. A full Space says so before
+  // anything goes, and the box stays.
   const notify = useAnnotationNotices();
   const dataRef = React.useRef(data);
   dataRef.current = data;
-  const write = React.useCallback(
-    async (at: DraftTarget, use: DraftState['use'], text: string): Promise<boolean> => {
-      const note = dataRef.current;
+  const rewriteGroup = React.useCallback(
+    (replyId?: string): string => annotationSendGroup(docName.canvasSpace(projectId, spaceId), `rewrite:${nodeId}${replyId === undefined ? '' : `:${replyId}`}`),
+    [nodeId, projectId, spaceId],
+  );
+  const rewrite = React.useCallback(
+    (at: DraftTarget, text: string): boolean => {
       const name = docName.canvasSpace(projectId, spaceId);
       if (!checkAdd(name).ok) return false;
-      const sent = await trySendAnnotationWrite(name, {
-        type: 'annotation:sticky:edit',
-        payload: { nodeId, ...(at?.kind === 'reply' ? { replyId: at.id } : {}), body: text },
+      const replyId = at?.kind === 'reply' ? at.id : undefined;
+      const note = dataRef.current;
+      // Read now: by the time collab answers, the note says the new words.
+      const before = replyId === undefined ? note.content : note.replies.find((reply) => reply.id === replyId)?.content;
+      postAnnotation({
+        docName: name,
+        group: rewriteGroup(replyId),
+        write: { type: 'annotation:sticky:edit', payload: { nodeId, ...(replyId === undefined ? {} : { replyId }), body: text } },
+        text,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        // Its notices (inner#2342): a rewrite tells whoever it newly mentions.
+        onLanded: () => notify({ action: 'edit', before, body: text }, { surface: 'canvas-sticky', nodeId }, text),
       });
-      if (sent === null) return false;
-      // Its notices (inner#2342): a rewrite tells whoever it newly mentions.
-      const before = at?.kind === 'reply' ? note.replies.find((reply) => reply.id === at.id)?.content : note.content;
-      notify({ action: 'edit', before, body: text }, { surface: 'canvas-sticky', nodeId }, text);
       return true;
     },
-    [nodeId, projectId, spaceId, notify],
+    [nodeId, projectId, spaceId, rewriteGroup, notify, t],
   );
 
-  // A reply goes to the send queue (inner#2291 design 7.1): shown at the end of
-  // the thread as sending, its notices sent once collab has written it.
   const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `sticky:${nodeId}`);
   const post = React.useCallback(
     (text: string): boolean => {
@@ -233,15 +241,9 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     return held ?? { draft: CLOSED_DRAFT, target: null };
   }, [sessionStore, nodeId]);
 
-  // The rewrite collab is writing: its box is held still until the answer, by the draft it was sent from, so one
-  // opened meanwhile is free. What takes the box away (its entry deleted, the right to write lost) still does.
-  const sent = React.useRef<DraftState | null>(null);
-  const [saving, setSaving] = React.useState<DraftState | null>(null);
-
   const apply = React.useCallback(
     (action: DraftAction): void => {
       const held = readDraft();
-      if (held.draft === sent.current && action.type !== 'drop') return;
       const next = reduceDraft(held.draft, action);
       if (next === held.draft) return;
       /** Tell the store the next state. */
@@ -258,27 +260,13 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         settle();
         return;
       }
-      // A reply leaves the box at once for the send queue, so the next one can
-      // be written while collab answers (inner#2291 design 7.1).
       if (next.use === 'reply') {
         if (!post(next.commit)) return;
         followTheThread.current = true;
-        settle();
-        return;
-      }
-      // A rewrite goes first, because whether it landed decides what the store
-      // is told: refused, or never answered, the box stays as it was.
-      sent.current = held.draft;
-      setSaving(held.draft);
-      void write(held.target, next.use, next.commit).then((wrote) => {
-        if (sent.current === held.draft) {
-          sent.current = null;
-          setSaving(null);
-        }
-        if (wrote && readDraft().draft === held.draft) settle();
-      });
+      } else if (!rewrite(held.target, next.commit)) return;
+      settle();
     },
-    [nodeId, readDraft, setAnnotationDraft, write, post],
+    [nodeId, readDraft, setAnnotationDraft, rewrite, post],
   );
 
   // §6.2's one criterion for the IME, asked by every way out of the reply box.
@@ -383,7 +371,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         authorName={nameOf(data.createdBy)}
         rights={offeredWhileBoxOpen(rightsFor(data.createdBy), { kind: 'body' })}
         editing={editingBody}
-        saving={draft === saving}
+        rewriteGroup={rewriteGroup()}
         ownScroller
         testId='annotation-sticky-body'
         onEdit={() => openDraft({ kind: 'body' }, 'edit', data.content)}
@@ -423,7 +411,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
                   id: reply.id,
                 })}
                 editing={editing}
-                saving={draft === saving}
+                rewriteGroup={rewriteGroup(reply.id)}
                 testId={`annotation-sticky-reply-${reply.id}`}
                 onEdit={() =>
                   openDraft(

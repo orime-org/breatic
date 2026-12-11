@@ -181,6 +181,9 @@ export function useQueuedAnnotations(group: string): readonly QueuedAnnotation[]
   return groupOf(group, held);
 }
 
+/** A group with nothing waiting, the same array however the rest of the queue changes. */
+const NONE: QueuedAnnotation[] = [];
+
 const cache = new WeakMap<readonly Held[], Map<string, QueuedAnnotation[]>>();
 
 /**
@@ -199,6 +202,7 @@ function groupOf(group: string, held: readonly Held[]): readonly QueuedAnnotatio
   let notes = byGroup.get(group);
   if (notes === undefined) {
     notes = inGroup(group, held);
+    if (notes.length === 0) notes = NONE;
     byGroup.set(group, notes);
   }
   return notes;

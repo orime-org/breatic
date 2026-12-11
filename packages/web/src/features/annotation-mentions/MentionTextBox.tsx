@@ -65,8 +65,6 @@ interface MentionTextBoxProps {
   maxLength?: number;
   /** Focuses the box, caret at the end, when it arrives. */
   focusOnArrival?: boolean;
-  /** Held still while its words are being written: no key, typing or paste changes or sends anything. */
-  busy?: boolean;
   /** The test id on the editable element. */
   testId?: string;
   /** Classes on the editable element. */
@@ -126,7 +124,6 @@ interface Wiring {
   onSubmit: () => void;
   onEscape?: () => boolean;
   maxLength?: number;
-  busy: boolean;
   emptyLabel: string;
 }
 
@@ -193,7 +190,6 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
             },
             // A paste past the cap keeps the longest start that fits, as the plain box's maxLength did.
             handlePaste: (view, _event, slice): boolean => {
-              if (live.current.busy) return true;
               const max = live.current.maxLength;
               if (max === undefined) return false;
               const { from, to } = view.state.selection;
@@ -205,11 +201,6 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
             },
             handleKeyDown: (view, event): boolean => {
               if (event.isComposing || view.composing) return false;
-              if (live.current.busy && (event.key === 'Enter' || event.key === 'Escape')) {
-                event.preventDefault();
-                event.stopPropagation();
-                return true;
-              }
               if (event.key === 'Enter') {
                 event.preventDefault();
                 if (event.shiftKey) splitBlock(view.state, view.dispatch);
@@ -226,7 +217,6 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
           },
           filterTransaction: (tr, state): boolean => {
             if (!tr.docChanged) return true;
-            if (live.current.busy) return false;
             const max = live.current.maxLength;
             if (max === undefined) return true;
             const after = visibleLength(tr.doc);
@@ -244,11 +234,11 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
  * @returns The box.
  */
 export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
-  const { value, onChange, placeholder, focusOnArrival = false, allowMentions = true, keepListOnScreen = false, busy = false, testId, className } = props;
+  const { value, onChange, placeholder, focusOnArrival = false, allowMentions = true, keepListOnScreen = false, testId, className } = props;
   const members = useMentionMembers();
   const t = useTranslation();
-  const live = React.useRef<Wiring>({ members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, busy, emptyLabel: '' });
-  live.current = { members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, busy, emptyLabel: t('annotation.mention.empty') };
+  const live = React.useRef<Wiring>({ members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: '' });
+  live.current = { members, onSubmit: props.onSubmit, onEscape: props.onEscape, maxLength: props.maxLength, emptyLabel: t('annotation.mention.empty') };
   const onChangeRef = React.useRef(onChange);
   onChangeRef.current = onChange;
   const placeholderRef = React.useRef(placeholder);
@@ -319,7 +309,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   );
 
   return (
-    <div ref={shell} role='presentation' className={busy ? 'opacity-60' : undefined} onKeyDown={onClaimedEscape}>
+    <div ref={shell} role='presentation' onKeyDown={onClaimedEscape}>
       <EditorContent editor={editor} />
     </div>
   );

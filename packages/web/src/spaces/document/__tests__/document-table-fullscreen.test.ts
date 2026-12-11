@@ -20,7 +20,7 @@ import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DOCUMENT_COMMENT_DRAFT_RANGE } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { selectedThreadsIn } from '@web/spaces/document/document-comment-selection';
 import { deleteRowAt } from '@web/spaces/document/document-table-run';
 import { pressTargetOf } from '@web/spaces/document/document-body-press';

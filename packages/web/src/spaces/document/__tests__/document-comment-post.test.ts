@@ -33,7 +33,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   DOCUMENT_COMMENT_DRAFT_RANGE,
 } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
 
 // Collab writes every annotation (inner#2291); this stands in for it.

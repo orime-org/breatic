@@ -40,8 +40,6 @@ interface WriteBoxProps {
   onSave: () => void;
   /** Throws it away. */
   onCancel: () => void;
-  /** Held still while what it sent is being written. */
-  busy?: boolean;
   /** Focuses the box as soon as it is on screen. */
   autoFocus?: boolean;
   /** Whether @ mentions a member (inner#2342); off where mentions are not offered yet. */
@@ -63,7 +61,6 @@ interface WriteBoxProps {
  * @param root0.onChange - Takes each keystroke.
  * @param root0.onSave - Sends what was written.
  * @param root0.onCancel - Throws it away.
- * @param root0.busy - Held still while what it sent is being written.
  * @param root0.autoFocus - Focuses the box on arrival.
  * @param root0.allowMentions - Whether @ mentions a member.
  * @param root0.className - Where the box sits in whatever holds it.
@@ -76,7 +73,6 @@ export function DocumentCommentWriteBox({
   onChange,
   onSave,
   onCancel,
-  busy = false,
   autoFocus = false,
   allowMentions = true,
   className,
@@ -117,7 +113,6 @@ export function DocumentCommentWriteBox({
             maxLength={NOTE_MAX_CHARS}
             focusOnArrival={autoFocus}
             allowMentions={allowMentions}
-            busy={busy}
             // Every box this draws sits in a panel by the window edge (the comment panel, the annotation dialog).
             keepListOnScreen
             testId={`doc-comment-${name}-input`}
@@ -135,7 +130,6 @@ export function DocumentCommentWriteBox({
             variant='outline'
             size='sm'
             data-testid={`doc-comment-${name}-cancel`}
-            disabled={busy}
             onClick={() => {
               if (composing.current) return;
               onCancel();
@@ -146,7 +140,6 @@ export function DocumentCommentWriteBox({
           <Button
             size='sm'
             data-testid={`doc-comment-${name}-save`}
-            loading={busy}
             onClick={() => {
               if (composing.current) return;
               onSave();

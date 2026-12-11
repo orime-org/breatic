@@ -28,7 +28,10 @@ import {
   draftIn,
   onDraftChange,
 } from '@web/spaces/document/document-comment-draft-range';
+import { DOCUMENT_COMMENT_SENDING } from '@web/spaces/document/document-comment-sending-range';
+import { NEW_THREADS, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { clearReplies } from '@web/spaces/document/document-comment-unsent';
+import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { canComment, type ProjectRole } from '@breatic/shared';
 
 import { DocumentCommentRail } from '@web/spaces/document/DocumentCommentRail';
@@ -203,6 +206,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // The snapshot panel takes the body's place while open; the comment panel
   // and it are never up together (inner#1129 design §7.2).
   const versions = useDocumentVersions(handle.editor, scope);
+  const { cancelSave } = versions;
+  React.useEffect(() => { if (readOnly) cancelSave(); }, [readOnly, cancelSave]);
   const { panelOpen, restoring, closePanel } = versions;
   // The one bit that says whether the panel is on screen, and the user is
   // the only one who writes it: a comment arriving from a peer marks the
@@ -264,6 +269,14 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     clearReplies(handle.editor);
   }, [handle.editor]);
   const rail = useCommentRail(handle.editor);
+  // The comments sent and not yet written keep their place in the body whether or not the panel shows them
+  // (inner#2291 design 7.1). Before paint: their draft has just gone.
+  const commentStore = commentsOn(handle.editor)?.threadStore;
+  const sending = useQueuedAnnotations((commentStore === undefined ? null : threadSendGroup(commentStore, NEW_THREADS)) ?? '');
+  React.useLayoutEffect(() => {
+    const view = handle.editor.prosemirrorView;
+    if (view !== null) view.dispatch(view.state.tr.setMeta(DOCUMENT_COMMENT_SENDING, sending));
+  }, [handle.editor, sending]);
   // ScrollArea owns this viewport; pass it to document surfaces so a table's
   // nested horizontal viewport cannot become their vertical scroll boundary.
   const [viewport, setViewport] = React.useState<HTMLElement | null>(null);
