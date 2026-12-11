@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Nano Banana 2's prompt is rewritten by an LLM into the structured JSON shape before the run is planned
- * (inner#1743); when the rewrite fails or answers no JSON, the shape the catalog writes itself is sent.
+ * The Nano Banana text-to-image models' prompt is rewritten by an LLM into the structured JSON shape before the run
+ * is planned (inner#1743); when the rewrite fails or answers no JSON, the shape the catalog writes itself is sent.
  */
 
 import { readFileSync } from "node:fs";
@@ -53,6 +53,14 @@ describe("rewrittenPrompt", () => {
     mockLlm.mockResolvedValue({ text: 'Here: {"subject":"a cat","lighting":"dusk"}' } as never);
 
     expect(JSON.parse((await rewrittenPrompt("a cat", {}, FALLBACK, LATER)).prompt)).toEqual({ subject: "a cat", lighting: "dusk" });
+  });
+
+  it.each([[true, true], [false, false], [undefined, false]])("with transparency %s, asks for the subject alone: %s", async (transparency, alone) => {
+    mockLlm.mockResolvedValue({ text: '{"subject":"a cat"}' } as never);
+    await rewrittenPrompt("a cat", { transparency }, FALLBACK, LATER);
+    const asked = String((mockLlm.mock.calls[0]![0] as { messages: { content: string }[] }).messages[0]!.content);
+    expect(asked.includes("no background")).toBe(alone);
+    expect(asked).toContain('Description: "a cat"');
   });
 
   it("tells the model the camera the user turned on", async () => {

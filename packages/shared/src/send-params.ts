@@ -5,7 +5,7 @@
  * A run laid out in our param names for provider to send (inner#1743).
  *
  * What a run means is the product's: a joining slot's files travel inside their pool and the prompt names them, a
- * list sends only its whole entries, nothing empty goes, a param another filled one replaces stays behind, and two
+ * list sends only its whole entries, nothing empty goes, a param another filled one replaces stays behind, and some
  * models carry settings in their prompt that no upstream has a field for. Which field each of our names becomes, and
  * how an upstream spells a value or a reference, is provider's.
  */

@@ -24,6 +24,9 @@ export const REWRITE_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 /** What the model is asked to write. */
 const ASK = "Convert this image description into a structured prompt JSON with fields: subject, style, technical, lighting, composition.";
 
+/** What it is told when the picture has a transparent background: a background or shadow it wrote would be drawn (Google's image generation guide, native alpha transparency). */
+const ALONE = "The picture has a transparent background: describe only the subject, with no background, surface or shadow.";
+
 /** What a rewrite on the paying account's key was billed: the call that finished, and the ones it could not finish. */
 export interface RewriteBilled {
   /** The finished call, when the model answered. */
@@ -42,7 +45,7 @@ export interface AccountRewrite {
 /**
  * The LLM's rewrite of a description, or the catalog's own shape when it gives none.
  * @param prompt - The user's description.
- * @param params - The run's params, for the camera the user turned on.
+ * @param params - The run's params, for the camera and the transparent background the user turned on.
  * @param fallback - The prompt the catalog writes itself.
  * @param deadlineAt - When the task runs out; the call is cut there.
  * @param account - The paying account's key and its recorder, when the task's language-model step runs on it; ours
@@ -65,7 +68,7 @@ export async function rewrittenPrompt(
     pending = prepared.pendingCosts;
     const result = await generateTextRetry({
       model: prepared.model,
-      messages: [{ role: "user", content: camera === "" ? `${ASK} Description: "${prompt}"` : `${ASK} Camera info: ${camera}. Description: "${prompt}"` }],
+      messages: [{ role: "user", content: [ASK, ...(params.transparency === true ? [ALONE] : []), ...(camera === "" ? [] : [`Camera info: ${camera}.`]), `Description: "${prompt}"`].join(" ") }],
       stopWhen: stepCountIs(1),
       ...prepared.options,
       abortSignal: untilDeadline(deadlineAt).signal,
