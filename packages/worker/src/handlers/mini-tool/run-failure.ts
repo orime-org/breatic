@@ -8,7 +8,7 @@
  * one sentence; a lip-sync code about one person names that person's detection number.
  */
 import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
-import { DeadlinePassed, encodeTaskFailure, type TaskFailureReason } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure, redactText, type TaskFailureReason } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { storedKeyFailure } from "@worker/handlers/stored-failure.js";
 
@@ -85,8 +85,8 @@ const AS_ITSELF = new Set<string>(["tool_failed", "internal", "no_audio_track", 
 /**
  * The task row code of a lip-sync failure (§13.6): a person's faces or track join that found no face is `lipsync_no_face`,
  * a tracking result that no longer fits is ours to fix (`tool_failed`), other container reasons as the other tools store
- * them; only the lip-sync model's own refusal is `lipsync_rejected` and only its own failure of a task it accepted is
- * `lipsync_model_failed`, never the tracker's.
+ * them; a lip-sync model step's refusal is `lipsync_rejected` and every other way it fails `lipsync_model_failed`, while
+ * another model step's failure (the tracker's) is `tool_failed`.
  * @param step - Where it failed.
  * @param cause - Why it failed.
  * @returns The code.
@@ -97,15 +97,14 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
     if ((step === "faces" || step === "join") && (cause.reason === "no_face" || cause.reason === "empty_foreground")) return "lipsync_no_face";
     return AS_ITSELF.has(cause.reason) ? cause.reason as TaskFailureReason : "tool_failed";
   }
-  const category = cause.category ?? modelStepCategory(cause.thrown, undefined);
   if (step !== "generate") return "tool_failed";
-  if (category === "model_rejected") return REFUSED["video.lip-sync"];
-  return cause.thrown instanceof MediaRunFailed && cause.thrown.reason instanceof UpstreamTaskFailed ? "lipsync_model_failed" : "tool_failed";
+  const category = cause.category ?? modelStepCategory(cause.thrown, undefined);
+  return category === "model_rejected" ? REFUSED["video.lip-sync"] : "lipsync_model_failed";
 }
 
 /**
- * The lip-sync model's own words about a failure, as canvas generation stores them (`failureMessage` in media-run.ts):
- * what the upstream said when it failed an accepted task, or its refusal's message.
+ * The lip-sync model's own words about a failure, with no secret in them: what its upstream said when it refused the run
+ * or failed the task.
  * @param cause - Why it failed.
  * @returns The words, or undefined when the model said none.
  * @throws {never} Never.
@@ -113,8 +112,8 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
 function modelWords(cause: VideoToolFailureCause): string | undefined {
   if (!("thrown" in cause) || !(cause.thrown instanceof MediaRunFailed)) return undefined;
   const reason = cause.thrown.reason;
-  if (reason instanceof UpstreamTaskFailed) return reason.upstreamError;
-  return reason instanceof UpstreamRequestRejected ? reason.message : undefined;
+  const said = reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected ? reason.upstreamError : undefined;
+  return said === undefined ? undefined : redactText(said);
 }
 
 /**
@@ -169,9 +168,5 @@ export function videoToolFailure(tool: VideoModelTool, step: string, cause: Vide
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
   if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
   const code = lipSyncCode(step, cause);
-  if (code === "lipsync_rejected" || code === "lipsync_model_failed") {
-    const said = modelWords(cause);
-    return { code: "mini_tool_failed", message: encodeTaskFailure(code, { ...(person === undefined ? {} : { person }), ...(said === undefined ? {} : { said }) }), step };
-  }
-  return { code: "mini_tool_failed", message: code === "lipsync_no_face" && person !== undefined ? encodeTaskFailure(code, { person }) : code, step };
+  return { code: "mini_tool_failed", message: code.startsWith("lipsync_") ? encodeTaskFailure(code, { person, said: modelWords(cause) }) : code, step };
 }

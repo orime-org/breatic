@@ -412,7 +412,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       const { job_attempts: attempts, job_backoff_delay_ms: delay } = getWorkerConfig();
       if (refused < attempts) throw new StillRunning(Date.now() + delay * 2 ** refused);
       logger.error({ err: error, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
-      return endFailed(run, step, "timeout", "tool_failed", [], null);
+      return endFailed(run, step, "timeout", await failureMessage(run, planned, error, "timeout"), [], null);
     }
     // The run did not end: what it billed stays on the step, which keeps its ticket for the next pickup to recover.
     await appendMiniToolStepDeliveredCosts(run.taskId, step.id, costsOf(error));
@@ -422,7 +422,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
   const costs = [...done.costs, ...done.passedOverCosts];
   if (link === undefined || link.kind !== "url") {
     logger.error({ ctx }, `mini_tool_${run.log}_provider_output_unreadable`);
-    return endFailed(run, step, "failed", "tool_failed", costs, done.servedBy);
+    return endFailed(run, step, "failed", await failureMessage(run, planned, new Error("The run answered no link"), "failed"), costs, done.servedBy);
   }
   await endMiniToolModelStep({ taskId: run.taskId, stepId: step.id, end: { kind: "returned", link: link.url }, costs, servedBy: done.servedBy });
   return { link: link.url };
