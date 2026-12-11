@@ -6,7 +6,7 @@
  * thread being read, only their own comments, and never for someone who may only read.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,6 +64,73 @@ describe('editing a comment on its card', () => {
     cleanup();
     show({});
     expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
+  });
+});
+
+describe('the rewrite box while collab is writing it (inner#2291)', () => {
+  /**
+   * Rewrite the user's own comment and press Save, collab not having answered yet.
+   * @returns The spy on the rewrite, and what answers it.
+   */
+  function save(): { onEdit: ReturnType<typeof vi.fn>; answer: (landed: boolean) => Promise<void> } {
+    let settle: (landed: boolean) => void = () => undefined;
+    const onEdit = vi.fn((_threadId: string, _commentId: string, _body: string) => new Promise<boolean>((resolve) => {
+      settle = resolve;
+    }));
+    show({ onEdit });
+    fireEvent.click(screen.getByTestId('doc-comment-edit'));
+    fillMentionBox(screen.getByTestId('doc-comment-edit-input'), 'a warmer sky');
+    fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
+    return {
+      onEdit,
+      answer: async (landed) => {
+        await act(async () => {
+          settle(landed);
+          await new Promise((done) => setTimeout(done, 0));
+        });
+      },
+    };
+  }
+
+  it('sends one rewrite however often it is pressed', async () => {
+    const { onEdit, answer } = save();
+    fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
+    fireEvent.keyDown(screen.getByTestId('doc-comment-edit-input'), { key: 'Enter' });
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    await answer(true);
+    expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull();
+  });
+
+  it('shows Save loading and Cancel disabled', () => {
+    save();
+    expect(screen.getByTestId('doc-comment-edit-save')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('doc-comment-edit-cancel')).toBeDisabled();
+  });
+
+  it.each([
+    ['Cancel', () => { fireEvent.click(screen.getByTestId('doc-comment-edit-cancel')); }],
+    ['Escape', () => { fireEvent.keyDown(screen.getByTestId('doc-comment-edit-input'), { key: 'Escape' }); }],
+    ['typing', () => {
+      act(() => {
+        const { view } = mentionBoxEditor(screen.getByTestId('doc-comment-edit-input'));
+        view.dispatch(view.state.tr.insertText('much '));
+      });
+    }],
+  ])('is not moved by %s', (_what, doIt) => {
+    save();
+    doIt();
+    expect(mentionBoxText(screen.getByTestId('doc-comment-edit-input'))).toBe('a warmer sky');
+  });
+
+  it('can be sent again, words and all, when it did not land', async () => {
+    const { onEdit, answer } = save();
+    expect(screen.getByTestId('doc-comment-edit-save')).toHaveAttribute('aria-busy', 'true');
+    await answer(false);
+    expect(mentionBoxText(screen.getByTestId('doc-comment-edit-input'))).toBe('a warmer sky');
+    expect(screen.getByTestId('doc-comment-edit-save')).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('doc-comment-edit-cancel')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
+    expect(onEdit).toHaveBeenCalledTimes(2);
   });
 });
 

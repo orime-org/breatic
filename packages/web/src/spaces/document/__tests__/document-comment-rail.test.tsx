@@ -2717,6 +2717,103 @@ describe('the comment panel', () => {
       expect(screen.getByTestId('doc-comment-card')).toBeInTheDocument();
     });
 
+    /** Writes a comment, not yet saved, that collab will not answer until it is released (inner#2291). */
+    async function writeUnanswered(): Promise<void> {
+      show();
+      aimDraft(0, 5);
+      await screen.findByTestId('doc-comment-draft-card');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'said something');
+      fakeCollab.holding = true;
+    }
+
+    /** Writes that comment and presses Save. */
+    async function saveUnanswered(): Promise<void> {
+      await writeUnanswered();
+      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+    }
+
+    it('writes one thread when Save is pressed twice before collab answers', async () => {
+      await saveUnanswered();
+      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+      fireEvent.keyDown(screen.getByTestId('doc-comment-draft-input'), { key: 'Enter' });
+      fakeCollab.release();
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
+      });
+      await act(() => fakeCollab.settled());
+      expect(fakeCollab.types()).toEqual(['annotation:thread:create']);
+      expect([...documentCommentThreads(doc).keys()]).toHaveLength(1);
+    });
+
+    it('shows Save loading and Cancel disabled until collab answers', async () => {
+      await saveUnanswered();
+
+      expect(screen.getByTestId('doc-comment-draft-save')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByTestId('doc-comment-draft-cancel')).toBeDisabled();
+    });
+
+    it.each([
+      ['Escape', () => { fireEvent.keyDown(screen.getByTestId('doc-comment-draft-input'), { key: 'Escape' }); }],
+      ['Cancel', () => { fireEvent.click(screen.getByTestId('doc-comment-draft-cancel')); }],
+      ['typing', () => {
+        act(() => {
+          const { view } = mentionBoxEditor(screen.getByTestId('doc-comment-draft-input'));
+          view.dispatch(view.state.tr.insertText('not '));
+        });
+      }],
+    ])('is not moved by %s until collab answers', async (_what, doIt) => {
+      await saveUnanswered();
+      doIt();
+
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('said something');
+    });
+
+    it('can be sent again, words and all, when collab refuses it', async () => {
+      await saveUnanswered();
+      expect(screen.getByTestId('doc-comment-draft-save')).toHaveAttribute('aria-busy', 'true');
+      fakeCollab.refusal = { code: 'FORBIDDEN', message: 'no' };
+      fakeCollab.release();
+
+      await waitFor(() => {
+        expect(screen.getByTestId('doc-comment-draft-save')).not.toHaveAttribute('aria-busy');
+      });
+      expect(screen.getByTestId('doc-comment-draft-cancel')).toBeEnabled();
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('said something');
+
+      fakeCollab.refusal = null;
+      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('doc-comment-draft-card')).toBeNull();
+      });
+      expect([...documentCommentThreads(doc).keys()]).toHaveLength(1);
+    });
+
+    it('sends again under the same request id after no answer, and under a new one after a refusal', async () => {
+      // No answer does not mean not written: collab runs a request id once (inner#2291 design 4.7).
+      await writeUnanswered();
+      vi.mocked(toast.error).mockClear();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      vi.useRealTimers();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+
+      fakeCollab.holding = false;
+      fakeCollab.refusal = { code: 'FORBIDDEN', message: 'no' };
+      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+      await waitFor(() => expect(fakeCollab.requests).toHaveLength(2));
+      await act(() => fakeCollab.settled());
+
+      fakeCollab.refusal = null;
+      fireEvent.click(screen.getByTestId('doc-comment-draft-save'));
+      await waitFor(() => expect(fakeCollab.requests).toHaveLength(3));
+
+      const [unanswered, refused, last] = fakeCollab.requests;
+      expect(refused!.id).toBe(unanswered!.id);
+      expect(last!.id).not.toBe(refused!.id);
+    });
+
     it('paints the words it is aimed at in the colours of a comment being read', async () => {
       // user 2026-09-24: the words belong to a comment from the moment the
       // entry is pressed, so they wear the comment colours, not the colour
