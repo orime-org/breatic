@@ -5,6 +5,7 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { t } from '@breatic/shared';
 import { SceneModelImportDialog } from '@web/spaces/three-d/SceneModelImportDialog';
 import SceneModelImportHost from '@web/spaces/three-d/SceneModelImportHost';
 import { toast } from '@web/lib/toast';
@@ -105,6 +106,21 @@ describe('model import dialog folder drops (inner#1690)', () => {
     dropFolder(droppedFolder('empty', []));
     await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
     expect(prepare.mock.calls[0][0]).toEqual([]);
+  });
+});
+
+describe('model import dialog read-only reason (inner#2291)', () => {
+  it.each([
+    ['the empty drop zone', true, 'project.archived.banner', 'spaces.threeD.importModel.readOnlyHint'],
+    ['the empty drop zone', false, 'spaces.threeD.importModel.readOnlyHint', 'project.archived.banner'],
+    ['a chosen file', true, 'project.archived.banner', 'spaces.threeD.importModel.readOnlyHint'],
+    ['a chosen file', false, 'spaces.threeD.importModel.readOnlyHint', 'project.archived.banner'],
+  ])('says beside %s, with archived=%s, %s', async (place, archived, shown, absent) => {
+    const { controller } = place === 'a chosen file' ? await readyImport() : idleImport();
+    render(<SceneModelImportHost open onOpenChange={vi.fn()} onStarted={vi.fn()} controller={controller} canEdit={false} archived={archived} maxInputBytes={IMPORT_LIMITS.maxInputBytes} />);
+    const dialog = screen.getByTestId('model-import-dialog');
+    expect(dialog).toHaveTextContent(t(shown));
+    expect(dialog).not.toHaveTextContent(t(absent));
   });
 });
 

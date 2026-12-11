@@ -4,19 +4,22 @@
 /**
  * The 3D Space body hands the project's archive to its left rail, so a press on
  * Add, Import model or AI generation in an archived project names the archive,
- * not the member's role (inner#2291). The rail's own wording is pinned in
- * `SceneCreationMenu.controls.test.tsx`; this file pins only that the real
- * editor passes `archived` on.
+ * not the member's role (inner#2291), and to its import dialog, which says why
+ * nothing can be imported. Their own wording is pinned in
+ * `SceneCreationMenu.controls.test.tsx` and `SceneModelImportDialog.test.tsx`;
+ * this file pins only that the real editor passes `archived` on.
  */
 
 import * as React from 'react';
 import { Unlock } from 'lucide-react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
 import type * as SceneApiModule from '@web/data/api/scene';
+
+const h = vi.hoisted(() => ({ importHost: null as { archived?: boolean } | null }));
 
 vi.mock('@web/lib/toast', () => ({
   toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn(), info: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
@@ -30,6 +33,12 @@ vi.mock('@web/data/api/scene', async (importOriginal) => ({
 }));
 vi.mock('@web/spaces/three-d/viewport/SceneViewport', () => ({
   default: (): React.JSX.Element => <div data-testid='scene-viewport-boundary' />,
+}));
+vi.mock('@web/spaces/three-d/SceneModelImportHost', () => ({
+  default: function ImportHostStandIn(props: { archived?: boolean }): null {
+    h.importHost = props;
+    return null;
+  },
 }));
 vi.mock('@web/lib/scene-view-storage', () => ({
   readSceneView: vi.fn(() => null),
@@ -80,6 +89,7 @@ async function mounted(archived: boolean): Promise<void> {
 }
 
 beforeEach(() => {
+  h.importHost = null;
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 });
 
@@ -90,6 +100,14 @@ afterEach(() => {
   _resetForTests();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+describe('SceneEditor hands the archive to its import dialog (inner#2291)', () => {
+  it.each([true, false])('archived=%s', async (archived) => {
+    await mounted(archived);
+    await waitFor(() => expect(h.importHost).not.toBeNull());
+    expect(h.importHost?.archived).toBe(archived);
+  });
 });
 
 describe('SceneEditor hands the archive to its left rail (inner#2291)', () => {
