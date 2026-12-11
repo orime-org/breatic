@@ -295,6 +295,12 @@ describe('a transition length out of its bounds is said under its field', () => 
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('the hint names no length the field refuses: 88 frames at 30 fps take at most 1.46 s', () => {
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [hostClip, { ...picked, out: 88 }] } });
+    expect(screen.getByTestId('video-clip-overlap-message')).toHaveTextContent(t('canvas.miniTool.videoUI.overlapLimit', { limit: '1.46 s' }));
+  });
+
   it('a valid length keeps the limit as a quiet hint', () => {
     open(twoClips().draft);
     const message = screen.getByTestId('video-clip-overlap-message');
@@ -309,5 +315,31 @@ describe('Export says what it costs', () => {
     const credit = screen.getByTestId('video-timeline-credit');
     expect(credit).toHaveTextContent('10');
     expect(credit.closest('footer')).toBe(screen.getByRole('button', { name: ui('export') }).closest('footer'));
+  });
+});
+
+describe('a trimmed end has room to be dragged back into', () => {
+  // Before the lane is laid out a frame is four pixels, beside a 112 px header: the tracks are as wide as their last frame.
+  const tracksWidth = (): number => Number.parseFloat((screen.getByTestId('timeline-lane-transition-clip-1').closest('[style*="width"]:has([data-testid^="timeline-track-"])') as HTMLElement).style.width);
+
+  it('lays the second clip out to its source\'s end, at its own rate too', () => {
+    // The first clip runs 120 frames and the fade 15, so the second starts at 105; its whole source is 150 frames.
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [hostClip, { ...picked, in: 30, out: 60 }] } });
+    expect(tracksWidth()).toBe((105 + 120 + 1) * 4 + 112);
+  });
+
+  it('lays an untrimmed second clip out to its end alone', () => {
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [hostClip, { ...picked, in: 0, out: 150 }] } });
+    expect(tracksWidth()).toBe((105 + 150 + 1) * 4 + 112);
+  });
+
+  it('counts a second clip at another rate in output frames', () => {
+    const film: FrameRate = { numerator: 24, denominator: 1 };
+    const { draft, picked } = twoClips(film);
+    open({ ...draft, params: { clips: [hostClip, { ...picked, in: 0, out: 24 }] } }, film);
+    // Five seconds of 24 fps are 120 of its own frames and 150 output frames.
+    expect(tracksWidth()).toBe((105 + 150 + 1) * 4 + 112);
   });
 });

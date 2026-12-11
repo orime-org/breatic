@@ -45,15 +45,17 @@ import { CanvasContext } from '../../canvas-context';
 import { addNode, type CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { commitVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
 import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
+import { miniToolsApi } from '@web/data/api/mini-tools';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { repairVideoPresentation, videoPresentationQuery } from '@web/spaces/canvas/video-presentation/video-presentation-query';
 import { worstVideoToolPanelState } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 import { presentedBinding, presentedPreparation, presentedResponse, seedUsablePresentation } from '@web/test-utils/video-presentation';
 
-const projectId = 'input-state-project'; const spaceId = 'input-state-space'; const nodeId = '10000000-0000-4000-8000-000000000001';
+const projectId = '70000000-0000-4000-8000-000000000001'; const spaceId = '80000000-0000-4000-8000-000000000001'; const nodeId = '10000000-0000-4000-8000-000000000001';
 const sourceURL = 'https://assets.example.test/canonical.webm';
 const inputURL = 'https://assets.example.test/second.webm';
+const COVER = 'https://assets.example.test/cover.jpg';
 const mediaInfo = { width: 160, height: 240, duration: 4, mimeType: 'video/webm' };
 // The selected version's grid at 25 fps.
 const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 100 };
@@ -78,7 +80,7 @@ function mount(input: VideoPresentationResponse | 'usable'): void {
     params: { clips: [...initial.params.clips, { clipId: '50000000-0000-4000-8000-000000000002', inputId: second.inputId, in: 0, out: 75, transition: { kind: 'cut', duration: 0 } }] } };
   commitVideoToolDraft(doc, nodeId, 'video.transitions', draft);
   canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.transitions', { sourceContent: sourceURL, params: {} });
-  const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
+  const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, coverUrl: COVER, ...mediaInfo } };
   const proposed: object = { nodes: [node] };
   render(<QueryClientProvider client={client}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.transitions' node={node} presentation={ready} onRunVideo={vi.fn().mockResolvedValue({ kind: 'done', result: {} })} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
 }
@@ -128,5 +130,17 @@ describe('the transitions panel shows its worst input (§13.5 panel row; frames-
     mount('usable');
     expect(screen.queryByText(t('canvas.miniTool.videoUI.preparingVideo'))).toBeNull();
     expect(screen.getByTestId('mini-tool-run')).not.toBeDisabled();
+  });
+});
+
+// The panel's and the Dialog's own tests hand these in; here they come from the node and the server's quote.
+describe('what the panel reads for its rows and the Dialog', () => {
+  it('shows the current video by its node\'s cover, and the quote beside Export', async () => {
+    vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValue({ credits: 7, ownKey: false });
+    mount('usable');
+    expect(screen.getAllByTestId('video-timeline-clip-summary')[0]!.querySelector('img')).toHaveAttribute('src', COVER);
+    await waitFor(() => expect(screen.getByTestId('mini-tool-credit')).toHaveTextContent('7'), { timeout: 4000 });
+    act(() => screen.getByRole('button', { name: t('canvas.miniTool.videoUI.editTimeline') }).click());
+    expect(await screen.findByTestId('video-timeline-credit')).toHaveTextContent('7');
   });
 });

@@ -662,6 +662,13 @@ test('transitions: a long name stays inside the panel and the Dialog, whose prev
       (await dialog.getByRole('button', { name: 'Swap order' }).boundingBox())!, (await dialog.getByTestId('timeline-lane-transition-clip-1').boundingBox())!];
     expect(Math.abs(preview.y + preview.height / 2 - swap.y - swap.height / 2)).toBeLessThanOrEqual(3);
     expect(swap.y + swap.height).toBeLessThanOrEqual(firstTrack.y);
+    // The last clip's end trimmed far in comes back in one drag: the lane keeps the room it left.
+    const secondEnd = dialog.getByTestId(`timeline-trim-end-${(await dialog.locator('[data-track-id="transition-clip-2"]').getAttribute('data-clip-id'))!}`);
+    const whole = await clipRange(dialog);
+    await dragTo(c.page, secondEnd, lane.x + lane.width * 0.7);
+    await expect.poll(async () => (await clipRange(dialog)).out).toBeLessThan(whole.out - 1);
+    await dragTo(c.page, secondEnd, lane.x + lane.width + 10);
+    await expect.poll(async () => (await clipRange(dialog)).out).toBe(whole.out);
     // A portrait first clip makes a portrait output, whose shape the composite keeps before, during and after the overlap.
     const picture = dialog.getByTestId('video-timeline-gl');
     const readout = dialog.getByText(/^\d+\.\d{2} \/ \d+\.\d{2} s$/);

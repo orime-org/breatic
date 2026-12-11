@@ -73,7 +73,7 @@ function mount(boundTo: MiniToolPresentationRef): VideoToolDraftById['video.eras
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   // `overlayTarget` is the node player's overlay host the restored panel portals its selection overlay into.
   const proposed: object = { overlayTarget: target, nodes: [node] };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.erase' node={node} presentation={presentation} binding={binding} onRunVideo={vi.fn()} costs={{ execution: '1', analysis: '1' }} maxOutputs={1} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.erase' node={node} presentation={presentation} binding={binding} onRunVideo={vi.fn()} maxOutputs={1} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
   return draft;
 }
 

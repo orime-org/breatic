@@ -92,7 +92,7 @@ function mount(toolId: PromptTool): ReturnType<typeof render> {
   const presentation = { grid, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 3, presentedTime: 0, getPresentedFrame: presented, presentationRef: selected } as VideoToolPresentation;
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   const proposed: object = { overlayTarget: target, nodes: [node] };
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><div data-region='space'><VideoToolPanelContainer nodeId={nodeId} toolId={toolId} node={node} presentation={presentation} binding={binding} onRunVideo={vi.fn()} costs={{ execution: '1', analysis: '1' }} maxOutputs={1} {...proposed} /></div></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><div data-region='space'><VideoToolPanelContainer nodeId={nodeId} toolId={toolId} node={node} presentation={presentation} binding={binding} onRunVideo={vi.fn()} maxOutputs={1} {...proposed} /></div></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
 }
 
 /**

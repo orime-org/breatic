@@ -27,7 +27,7 @@ vi.mock('@web/data/api/byok', () => ({ byokApi: { keyPlan: (projectId: string) =
 import { setLocale } from '@breatic/shared';
 import { miniToolById, type VideoToolId } from '@breatic/shared/mini-tools';
 import type { KeyPlan } from '@web/data/api/byok';
-import { VideoToolPanelContainer, type VideoToolCostText } from '../video/VideoToolPanelContainer';
+import { VideoToolPanelContainer } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
 import { creditMode } from '../mini-tool-view';
 import { CanvasContext } from '../../canvas-context';
@@ -45,16 +45,15 @@ const MODEL_TOOLS = ['video.expand', 'video.erase', 'video.remove-bg'] as const 
 /**
  * Mounts one video tool's panel on a committed draft.
  * @param toolId - The tool.
- * @param costs - The quoted cost text, when any.
  * @returns The footer's cost text.
  */
-function footerText(toolId: VideoToolId, costs?: VideoToolCostText): string {
+function footerText(toolId: VideoToolId): string {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
   commitVideoToolDraft(doc, nodeId, toolId, createVideoToolDraft(toolId, { nodeId, canonicalURL: sourceURL, mediaInfo }));
   canvasSessions.of(spaceId).getState().openMiniTool(nodeId, toolId, { sourceContent: sourceURL, params: {} });
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId={toolId} node={node} costs={costs} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId={toolId} node={node} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
   return screen.getByTestId('mini-tool-credit').textContent ?? '';
 }
 
@@ -72,9 +71,5 @@ describe('model-tool footers show the estimate (§97; canvas design §4)', () =>
     const text = footerText(toolId);
     expect(screen.getByTestId('mini-tool-panel')).toBeInTheDocument();
     expect(text).toBe('');
-  });
-
-  it.each(MODEL_TOOLS)('%s shows the quoted estimate when there is one', (toolId) => {
-    expect(footerText(toolId, { execution: '30' })).toBe('30');
   });
 });
