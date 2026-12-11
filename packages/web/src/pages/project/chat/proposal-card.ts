@@ -420,7 +420,9 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       const slot = slotForParam(node.type, endsOn, param);
       settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[endsOn]?.[param]), after: after.join(', ') || NOTHING });
     }
-    if (node.outputCount !== undefined && was?.outputCount !== node.outputCount) settings.push({ field: 'outputCount', before: shown(was?.outputCount), after: shown(node.outputCount) });
+    // A node that sets no count asks for one.
+    const count = was?.outputCount ?? 1;
+    if (node.outputCount !== undefined && count !== node.outputCount) settings.push({ field: 'outputCount', before: shown(count), after: shown(node.outputCount) });
     // One prompt or shots sent to a clip turn Multi-shot off or on.
     const multiShot = node.shots !== undefined;
     if (was?.multiShot !== undefined && (node.shots !== undefined || node.prompt !== undefined) && was.multiShot !== multiShot) {

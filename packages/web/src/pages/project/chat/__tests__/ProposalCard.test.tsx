@@ -1035,6 +1035,14 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     expect(rows).toEqual([['Hero', 'Hero night'], ['1:1', '16:9']]);
   });
 
+  it('lists no count for a node that sets none, which asks for one already', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({ ...EDIT, nodes: [{ ...EDIT.nodes[0], outputCount: 1 }] as Node[] } as CanvasProposal);
+
+    const labels = screen.getAllByTestId('proposal-change-row').map((row) => row.firstElementChild?.textContent);
+    expect(labels).not.toContain(t('chat.proposal.field.outputCount'));
+  });
+
   it('names each setting as its generation panel does, the ratio included', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard(EDIT);
