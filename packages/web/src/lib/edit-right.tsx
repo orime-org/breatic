@@ -68,10 +68,21 @@ export function closesWithEditRight<P extends object>(Root: React.ComponentType<
     const { open: held, defaultOpen = false, onOpenChange } = root as OpenState;
     const [own, setOwn] = React.useState(defaultOpen);
     const open = held ?? own;
-    const change = React.useCallback((next: boolean): void => {
-      setOwn(next);
-      onOpenChange?.(next);
-    }, [onOpenChange]);
+    /**
+     * Opens or closes it.
+     * @param next - Which.
+     */
+    const change = (next: boolean): void => {
+      if (held === undefined) setOwn(next);
+      else onOpenChange?.(next);
+    };
+    // Radix tells the user of a root that keeps its own state once the change is on screen; this root keeps it instead.
+    const told = React.useRef(own);
+    React.useEffect(() => {
+      if (told.current === own) return;
+      told.current = own;
+      onOpenChange?.(own);
+    }, [own, onOpenChange]);
     // Off the screen while an owner that is waiting for the server keeps it open.
     const [putAway, setPutAway] = React.useState(false);
     const right = useEditRightLost(() => {
