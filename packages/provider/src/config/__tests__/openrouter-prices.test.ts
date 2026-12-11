@@ -160,7 +160,9 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   // Seed Audio 1.5 is priced per second of output audio (its endpoint's completion price), estimated on the length
   // chosen, or on the sources' seconds where there is none; Seed TTS 3.0 per input character (its prompt price).
   "seed-audio-1.5": [{ input: { duration: 30 }, usd: (f) => 30 * Number((f.pricing as Record<string, string>).completion) }],
-  "seed-audio-1.5-video-to-audio": [{ input: { input_references: ["v", "a"] }, durations: { input_references: [10, 5] }, usd: (f) => 15 * Number((f.pricing as Record<string, string>).completion) }],
+  // The listed `completion` excludes video: a request with a video reference is billed at the endpoint's video rate, which
+  // only the TTS guide states (https://openrouter.ai/docs/guides/overview/multimodal/tts).
+  "seed-audio-1.5-video-to-audio": [{ input: { input_references: ["v", "a"] }, durations: { input_references: [10, 5] }, usd: () => 15 * 0.015 }],
   "seed-audio-1.5-stem-separation": [{ input: { input_references: ["a"] }, durations: { input_references: [60] }, usd: (f) => 60 * Number((f.pricing as Record<string, string>).completion) }],
   "seed-tts-3.0": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
   "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
