@@ -18,6 +18,6 @@ export const PRODUCT_HERO_STILL: GenerationTemplate = {
   goal: "product-showcase",
   triggers: {
     asks: ["a product main image", "a white-background product shot"],
-    offerWhen: ["the user's product photo is a casual snapshot, or they picked a picture of the product, and they want an ad or a video of it"],
+    offerWhen: ["the user's product photo is a casual snapshot and they want an ad or a video of it"],
   },
 };
