@@ -397,6 +397,7 @@ describe("an OpenRouter image, made in the one request", () => {
     or.answer(() => refused(403, "Your input was flagged", { reasons: ["violence"], flagged_input: "a fox...", provider_name: "google", model_slug: "google/gemini-3-pro-image" }));
     const failed = expectState(await sent(run, "image"), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamRequestRejected);
+    expect((failed.reason as UpstreamRequestRejected).upstreamError).toBe("Your input was flagged");
     expect(submits(ws.seen)).toEqual([]);
   });
 

@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ProviderConfigInput } from "../../../config/schema.js";
-import type { UpstreamTaskFailed } from "../../../errors.js";
+import { UpstreamTaskFailed } from "../../../errors.js";
 import { NoAnswer } from "../../../http/errors.js";
 import { createProvider } from "../../../provider.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner } from "../../runner.js";
@@ -99,12 +99,13 @@ describe("the gateway's answers a run cannot use (inner#2339)", () => {
     expectState(await r.poll(sent.ticket, live()), "running");
   });
 
-  it("fails a task the gateway failed without words as unknown", async () => {
+  it("fails a task the gateway failed without words, saying none", async () => {
     gw.answer(({ method }) => (method === "POST" ? queued("task_2") : { status: 200, body: { id: "task_2", status: "failed", cost_status: "pending" } }));
     const r = runner();
     const { answer } = await driven(r, await plan(r, "image"), { bounds: live });
     const failed = expectState(answer, "failed");
-    expect((failed.reason as UpstreamTaskFailed).upstreamError).toBe("unknown");
+    expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
+    expect((failed.reason as UpstreamTaskFailed).upstreamError).toBeUndefined();
   });
 
   it("fails a task that succeeded with no output", async () => {

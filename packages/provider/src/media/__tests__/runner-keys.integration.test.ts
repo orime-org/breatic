@@ -265,6 +265,7 @@ describe("a failure of an account's key (critical path)", () => {
     { name: "WaveSpeed's 401", upstream: "wavespeed", reply: { status: 401, body: { code: 401, message: "Unauthorized" } }, reason: "invalid" },
     // wavespeed.ai/docs/error-codes: 1407 insufficient_credits, in the code/message envelope a refusal before a task carries.
     { name: "WaveSpeed's insufficient credits", upstream: "wavespeed", reply: { status: 400, body: { code: 1407, message: "insufficient credits" } }, reason: "no_balance" },
+    { name: "WaveSpeed's insufficient credits in words", upstream: "wavespeed", reply: { status: 400, body: { code: 400, message: "Insufficient credits. Please top up your account to continue (https://wavespeed.ai/top-up)." } }, reason: "no_balance" },
     { name: "OpenRouter's 401", upstream: "openrouter", reply: { status: 401, body: { error: { code: 401, message: "No auth credentials found" } } }, reason: "invalid" },
     { name: "WaveSpeed's missing model", upstream: "wavespeed", reply: { status: 400, body: { code: 400, message: "Model not found." } }, reason: "model_not_found" },
     { name: "OpenRouter's missing model", upstream: "openrouter", reply: { status: 404, body: { error: { code: 404, message: "No endpoints found for m" } } }, reason: "model_not_found" },

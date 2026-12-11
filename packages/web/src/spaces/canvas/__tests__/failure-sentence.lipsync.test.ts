@@ -18,23 +18,24 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { encodeTaskFailure, setLocale, type TaskFailureDetail, type TaskFailureReason } from '@breatic/shared';
+import { encodeTaskFailure, setLocale } from '@breatic/shared';
 
 import { useTranslation } from '@web/i18n/use-translation';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 
-const CODES = ['lipsync_no_face', 'lipsync_rejected'] as const;
+const CODES = ['lipsync_no_face', 'lipsync_rejected', 'lipsync_model_failed'] as const;
+const MODEL_CODES = ['lipsync_rejected', 'lipsync_model_failed'] as const;
 const LOCALES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const;
 
 /**
- * The stored failure of a lip-sync cause, with the person's number when given.
+ * The stored failure of a lip-sync cause, with the person's number and the model's words when given.
  * @param code - The cause.
  * @param person - The person's number (`detectionNumber`), or none.
+ * @param said - The model's own words, or none.
  * @returns What the task row holds.
  */
-function stored(code: (typeof CODES)[number], person?: number): string {
-  // Widened: until the codes and the field exist the shared types do not hold them.
-  return encodeTaskFailure(code as TaskFailureReason, (person === undefined ? {} : { person }) as unknown as TaskFailureDetail);
+function stored(code: (typeof CODES)[number], person?: number, said?: string): string {
+  return encodeTaskFailure(code, { person, said });
 }
 
 /**
@@ -90,33 +91,37 @@ describe('a lip-sync failure names the person (§13.6)', () => {
   });
 });
 
-// Review round 2: the lip-sync model's own failure names the person, says the vendor's words and the next step;
-// a refusal that carried the vendor's words says them too.
 describe('a lip-sync model\'s own failure says the vendor\'s words', () => {
   const SAID = 'The job failed unexpectedly. Please try again.';
-  const withSaid = (code: string, person?: number, said?: string): string =>
-    encodeTaskFailure(code as TaskFailureReason, { ...(person === undefined ? {} : { person }), ...(said === undefined ? {} : { said }) } as unknown as TaskFailureDetail);
 
-  it.each(['lipsync_model_failed', 'lipsync_rejected'])('%s names the person and quotes the vendor in each language', (code) => {
+  it.each(MODEL_CODES)('%s names the person and quotes the vendor in each language', (code) => {
     for (const locale of LOCALES) {
-      const sentence = failureSentence(withSaid(code, 2, SAID), translator(locale), 'video');
+      const sentence = failureSentence(stored(code, 2, SAID), translator(locale), 'video');
       expect(sentence, locale).toContain('2');
       expect(sentence, locale).toContain(SAID);
       expect(sentence, locale).not.toMatch(/lipsync_|\{|\}/);
     }
   });
 
-  it('lipsync_model_failed without words or a person still says the cause and leaves no placeholder', () => {
+  it.each(MODEL_CODES)('%s quotes nothing in any language when the vendor said nothing', (code) => {
     for (const locale of LOCALES) {
-      const sentence = failureSentence(withSaid('lipsync_model_failed'), translator(locale), 'video');
-      expect(sentence, locale).not.toBe('');
-      expect(sentence, locale).not.toMatch(/lipsync_|\{|\}|none/);
+      const t = translator(locale);
+      for (const person of [undefined, 1]) {
+        const sentence = failureSentence(stored(code, person), t, 'video');
+        expect(sentence, locale).not.toMatch(/[“”「」]|none/);
+        expect(sentence.length, locale).toBeLessThan(failureSentence(stored(code, person, SAID), t, 'video').length - SAID.length);
+      }
     }
   });
 
-  it('a refusal without words reads as it did before', () => {
-    const t = translator('en');
-    expect(failureSentence(withSaid('lipsync_rejected', 1), t, 'video')).toBe(failureSentence(stored('lipsync_rejected', 1), t, 'video'));
-    expect(failureSentence(withSaid('lipsync_rejected', 1), t, 'video')).not.toContain('said');
+  // The model refuses the person's clip and dialogue audio together, and does not say which one it would not take.
+  it('a refusal blames neither input alone and offers another model as a next step', () => {
+    expect(failureSentence(stored('lipsync_rejected', 2), translator('en'), 'video'))
+      .toBe('The model would not take Person 2\'s video or dialogue audio. Change the dialogue audio or the range, or choose another model, then run again.');
+    for (const locale of LOCALES) {
+      const t = translator(locale);
+      const next = { en: 'choose another model', 'zh-CN': '换一个模型', 'zh-TW': '換一個模型', ja: '別のモデル', ko: '다른 모델' }[locale];
+      for (const person of [undefined, 2]) expect(failureSentence(stored('lipsync_rejected', person), t, 'video'), locale).toContain(next);
+    }
   });
 });

@@ -21,8 +21,8 @@
  * Every message is a code `readTaskFailure` reads back, so the web's `failureSentence` has a sentence for it.
  */
 import { describe, expect, it } from "vitest";
-import { AccountKeyFailure, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
-import { DeadlinePassed, readTaskFailure, TASK_FAILURE_REASONS } from "@breatic/shared";
+import { AccountKeyFailure, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
+import { clearRegisteredSecrets, DeadlinePassed, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
 import { CONTAINER_FAILURES } from "@breatic/shared/mini-tools";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { videoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
@@ -243,9 +243,41 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
     expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 2, said: "The job failed unexpectedly." });
   });
 
-  it("RF27 the lip-sync model refusing a person's input stores lipsync_rejected with the refusal's words", () => {
-    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamRequestRejected("m", "wavespeed", "HTTP 400: audio too long", [], { status: 400 })) }, undefined, 1);
-    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_rejected", person: 1, said: "HTTP 400: audio too long" });
+  it("RF27 the lip-sync model refusing a person's input stores lipsync_rejected with the upstream's own words, never our request's", () => {
+    const refusal = new UpstreamRequestRejected("m", "wavespeed", 'Request to https://api.example/v3/lipsync answered 400: {"code":400,"message":"audio too long"}', [], { status: 400, upstreamError: "audio too long" });
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(refusal) }, undefined, 1);
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_rejected", person: 1, said: "audio too long" });
+  });
+
+  it("RF29 a refusal or a failed task that came with no words names the person and stores none", () => {
+    const refusal = new UpstreamRequestRejected("m", "wavespeed", "Request to https://api.example/v3/lipsync answered 400: ", [], { status: 400 });
+    expect(readTaskFailure(videoToolFailure("video.lip-sync", "generate", { thrown: failed(refusal) }, undefined, 1).message)).toEqual({ reason: "lipsync_rejected", person: 1 });
+    expect(readTaskFailure(videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", undefined)) }, undefined, 1).message))
+      .toEqual({ reason: "lipsync_model_failed", person: 1 });
+  });
+
+  it("RF30 a secret in the upstream's words is stored redacted", () => {
+    const secret = "lip-sync-secret-value-for-redaction";
+    registerSecret(secret);
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", `bad key ${secret}`)) }, undefined, 1);
+    clearRegisteredSecrets();
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 1, said: "bad key [Redacted]" });
+  });
+
+  it.each<[string, unknown, string | undefined]>([
+    ["a send the upstream never took", new SendNotAccepted("wavespeed", new Error("busy")), undefined],
+    ["every upstream answering 503", unavailable({ upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 }), undefined],
+    ["an upstream account out of balance", unavailable({ upstream: "wavespeed", kind: "failed", failure: "insufficient_balance" }), undefined],
+    ["a refusal that is neither 400 nor 422", failed(new UpstreamRequestRejected("m", "wavespeed", "Request to https://api.example answered 403: no", [], { status: 403, upstreamError: "moderation" })), "moderation"],
+    ["a run that produced no output", failed(new Error("The run produced no output")), undefined],
+  ])("RF31 the lip-sync model step ending with %s is lipsync_model_failed and names the person", (_name, thrown, said) => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown }, undefined, 2);
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 2, ...(said === undefined ? {} : { said }) });
+  });
+
+  it("RF32 a lip-sync model step ending with an upstream failure about no known person says so without a number", () => {
+    expect(videoToolFailure("video.lip-sync", "generate", { thrown: new SendNotAccepted("wavespeed", new Error("busy")) }).message).toBe("lipsync_model_failed");
   });
 
   it("RF28 the tracker failing a person's clip after accepting it is still tool_failed", () => {
