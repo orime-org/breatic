@@ -304,11 +304,12 @@ export interface CanvasNodeFields {
     templateNode?: { template: string; key: string; anchor?: string; input?: true };
 
     /**
-     * The Agent's card that last changed or placed this node among nodes
-     * already on the canvas (inner#2039): its tool call, and the node's place
-     * in the proposal. The card pressed again finds by it what it has landed.
+     * The Agent's cards that changed this node, or placed it among nodes
+     * already on the canvas, the latest last (inner#2039): each one's tool
+     * call, and the node's place in its proposal. A card pressed again finds
+     * by it what it has landed.
      */
-    landedBy?: { card: string; at: number };
+    landedBy?: Array<{ card: string; at: number }>;
 
     // ─── Data node fields ───────────────────────────────────
     /**

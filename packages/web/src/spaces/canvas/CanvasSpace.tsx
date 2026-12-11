@@ -128,7 +128,7 @@ import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow'
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
-import { editConflicts } from '@web/spaces/canvas/edit-conflicts';
+import { conflictsPressedAgain, editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -2594,16 +2594,10 @@ function CanvasSpaceInner({
       if (proposal.spaceId !== undefined && models !== undefined) {
         const doc = getDoc(docName.canvasSpace(projectId, spaceId));
         const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(queryClient, models, doc) });
-        // A card pressed again finds the nodes it has landed on as it left them, or as the user has changed them since:
-        // nothing is written over those, and Run runs them as they stand. Nodes it deleted are gone as it meant.
         const landed = nodesLandedBy(projectId, spaceId, card);
-        const own = new Set(landed.values());
-        const deleted = new Set(proposal.nodes.flatMap((node) => (node.remove === true && node.existing !== undefined ? [node.existing] : [])));
-        const stopped = own.size === 0
-          ? conflicts
-          : conflicts.filter(({ nodeId, reason }) => !((reason === 'changed' || reason === 'model') && own.has(nodeId)) && !(reason === 'gone' && deleted.has(nodeId)));
-        if (own.size > 0 && stopped.length === 0) {
-          settle({ placed: proposal.nodes.map((node, at) => landed.get(at) ?? node.existing ?? '') });
+        const stopped = landed.size === 0 ? conflicts : conflictsPressedAgain(proposal, conflicts, landed);
+        if (landed.size > 0 && stopped.length === 0) {
+          settle({ placed: proposal.nodes.map((node, at) => landed.get(at)?.nodeId ?? node.existing ?? '') });
           return;
         }
         if (stopped.length > 0) {

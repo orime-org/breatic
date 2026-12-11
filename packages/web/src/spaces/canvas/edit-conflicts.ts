@@ -10,7 +10,7 @@
  * and nothing is written.
  */
 
-import { readRecordOf, type CanvasProposal, type ReadRecord } from '@breatic/shared';
+import { readRecordOf, runsOnRun, type CanvasProposal, type ReadRecord } from '@breatic/shared';
 
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { snapshotOfPick, type NodeReaders } from '@web/spaces/canvas/attach-nodes';
@@ -114,4 +114,26 @@ export function editConflicts(proposal: CanvasProposal, canvas: CanvasNow): Edit
     const drift = driftOf(node.before, nodeFieldsOf(entry));
     return drift === null ? [] : stops(drift);
   });
+}
+
+/**
+ * Every node that stops a card pressed again after it landed: nothing is
+ * written over what it landed, as it left it or as the user has changed it
+ * since, so a node only it changed does not stop it, nor one it deleted. A node
+ * another card has changed since does, and so does one it placed to run that
+ * is gone.
+ * @param proposal - The proposal.
+ * @param conflicts - What {@link editConflicts} finds.
+ * @param landed - The nodes the card has landed on, by their place in the proposal.
+ * @returns The conflicts; none when the card's nodes may run as they stand.
+ */
+export function conflictsPressedAgain(proposal: CanvasProposal, conflicts: readonly EditConflict[], landed: ReadonlyMap<number, { nodeId: string; latest: boolean }>): EditConflict[] {
+  const own = new Set([...landed.values()].flatMap(({ nodeId, latest }) => (latest ? [nodeId] : [])));
+  const deleted = new Set(proposal.nodes.flatMap((node) => (node.remove === true && node.existing !== undefined ? [node.existing] : [])));
+  const gone = proposal.nodes.flatMap((node, at): EditConflict[] =>
+    node.existing === undefined && runsOnRun(node) && !landed.has(at) ? [{ nodeId: '', name: node.name, reason: 'gone' }] : []);
+  return [
+    ...conflicts.filter(({ nodeId, reason }) => !((reason === 'changed' || reason === 'model') && own.has(nodeId)) && !(reason === 'gone' && deleted.has(nodeId))),
+    ...gone,
+  ];
 }

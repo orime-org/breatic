@@ -960,6 +960,18 @@ export function setNodeTemplateNode(
   });
 }
 
+/** One card's mark on a node. */
+type LandedBy = NonNullable<CanvasNodeFields['data']['landedBy']>[number];
+
+/**
+ * The cards that landed on a node, the latest last.
+ * @param data - The node's data map.
+ * @returns Their marks.
+ */
+function landedByOf(data: Y.Map<unknown> | undefined): readonly LandedBy[] {
+  return (data?.get('landedBy') as readonly LandedBy[] | undefined) ?? [];
+}
+
 /**
  * Marks a node as one an Agent's card landed on (inner#2039), inside that
  * landing's undo step.
@@ -968,18 +980,13 @@ export function setNodeTemplateNode(
  * @param nodeId - The node.
  * @param landedBy - The card, and the node's place in its proposal.
  */
-export function setNodeLandedBy(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  landedBy: NonNullable<CanvasNodeFields['data']['landedBy']>,
-): void {
+export function setNodeLandedBy(projectId: string, spaceId: string, nodeId: string, landedBy: LandedBy): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const data = nodeDataMap(doc, nodeId);
   if (data === null) return;
   const { name, options } = canvasWrite(projectId, spaceId, 'edit');
   writeSpaceDoc(name, options, () => {
-    doc.transact(() => data.set('landedBy', { ...landedBy }), CANVAS_UNDO);
+    doc.transact(() => data.set('landedBy', [...landedByOf(data).filter(({ card }) => card !== landedBy.card), { ...landedBy }]), CANVAS_UNDO);
   });
 }
 
@@ -988,14 +995,15 @@ export function setNodeLandedBy(
  * @param projectId - Project the canvas space belongs to.
  * @param spaceId - Canvas space.
  * @param card - The card's tool call.
- * @returns Each node's id by its place; empty when none carries the card's mark.
+ * @returns Each node's id by its place, and whether no card has landed on it since; empty when none carries the card's mark.
  */
-export function nodesLandedBy(projectId: string, spaceId: string, card: string): Map<number, string> {
+export function nodesLandedBy(projectId: string, spaceId: string, card: string): Map<number, { nodeId: string; latest: boolean }> {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const found = new Map<number, string>();
-  for (const [id, node] of doc.getMap<Y.Map<unknown>>(NODES_KEY)) {
-    const mark = (node.get('data') as Y.Map<unknown> | undefined)?.get('landedBy') as CanvasNodeFields['data']['landedBy'];
-    if (mark?.card === card) found.set(mark.at, id);
+  const found = new Map<number, { nodeId: string; latest: boolean }>();
+  for (const [nodeId, node] of doc.getMap<Y.Map<unknown>>(NODES_KEY)) {
+    const marks = landedByOf(node.get('data') as Y.Map<unknown> | undefined);
+    const own = marks.find((mark) => mark.card === card);
+    if (own !== undefined) found.set(own.at, { nodeId, latest: marks.at(-1) === own });
   }
   return found;
 }

@@ -18,7 +18,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Y from 'yjs';
 import type * as React from 'react';
-import type { CanvasProposal } from '@breatic/shared';
+import { t, type CanvasProposal } from '@breatic/shared';
 
 vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({
@@ -156,13 +156,15 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
   });
 
-  it('runs what it changed when pressed again after Apply, writing nothing twice, and stops once another card changed it', async () => {
+  it('runs what it landed when pressed again after Apply, writing nothing twice, and stops once a node it runs is gone or another card changed one', async () => {
     const paint = { name: 'paint', display_name: 'Paint', modality: 'image', mode: ['t2i'], description: '', guide: '', tier: 'optional', generation_time: 5, takes_prompt: true, params: {}, availability: { upstreams: [] } };
-    vi.spyOn(modelsApi, 'list').mockResolvedValue({ image: [paint], video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as never);
+    vi.spyOn(modelsApi, 'list').mockResolvedValue({ image: [paint, { ...paint, name: 'sketch', display_name: 'Sketch' }], video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1 } as never);
     const createRun = vi.spyOn(canvasApi, 'createRun').mockResolvedValue({} as never);
     const hero = seed('image', { name: 'Hero', content: PHOTO_URL });
     const photo = seed('image', { name: 'Photo', content: PHOTO_URL });
-    const before = { name: 'Hero', content: PHOTO_URL, generation: { mode: 't2i', model: 'paint', params: {} } };
+    const before = { name: 'Hero', content: PHOTO_URL, generation: { mode: 't2i', model: 'sketch', params: {} } };
+    canvasSpace.setNodeMode(PID, SID, hero, 't2i', 'sketch', {});
+    canvasSpace.setNodeMode(PID, SID, photo, 't2i', 'sketch', {});
     mount(proposalOf([
       { existing: hero, role: 'generate', type: 'image', name: 'Hero', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'A hero at night.' }], before } as Node,
       { existing: photo, role: 'generate', type: 'image', name: 'Photo', remove: true, before: { ...before, name: 'Photo' } } as Node,
@@ -172,7 +174,7 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     await waitFor(() => expect(canvasSpace.getPromptFragment(PID, SID, hero, 't2i')?.toString()).toContain('A hero at night.'));
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
     const landed = canvasSpace.readCanvasGraph(PID, SID).nodes.map((n) => n.id);
-    const poster = landed.find((id) => id !== hero);
+    const poster = landed.find((id) => id !== hero)!;
     const words = canvasSpace.getPromptFragment(PID, SID, hero, 't2i')!;
     words.doc!.transact(() => (words.get(0) as Y.XmlElement).insert(0, [new Y.XmlText('Mine: ')]));
 
@@ -184,10 +186,25 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     expect(canvasSpace.getPromptFragment(PID, SID, hero, 't2i')?.toString()).toContain('Mine: ');
     expect(toast.warning).not.toHaveBeenCalled();
 
-    canvasSpace.nodeDataMap(getDoc(NAME), hero)!.set('landedBy', { card: 'call-2', at: 0 });
+    // Another card that changes the node this one placed leaves this one to run it.
+    canvasSpace.setNodeLandedBy(PID, SID, poster, { card: 'call-2', at: 0 });
+    await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(2));
+    expect(createRun.mock.calls[1]![0].steps).toHaveLength(2);
+
+    canvasSpace.removeElements(PID, SID, [poster], []);
+    await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expect(String(vi.mocked(toast.warning).mock.calls[0]![0])).toContain(t('chat.proposal.conflict.gone', { name: 'Poster' }));
+    expect(createRun).toHaveBeenCalledTimes(2);
+
+    canvasSpace.setNodeLandedBy(PID, SID, hero, { card: 'call-2', at: 0 });
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
     await pressApply();
-    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(2));
+    expect(String(vi.mocked(toast.warning).mock.calls[1]![0])).toContain(t('chat.proposal.conflict.model', { name: 'Hero' }));
   });
 
   it('writes nothing when a node it changes was locked since, says so once naming it, and frees the card (acceptance 3)', async () => {
