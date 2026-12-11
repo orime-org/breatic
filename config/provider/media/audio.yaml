@@ -332,11 +332,11 @@ models:
             reason: "OpenRouter Seed Audio 1.5 input_modalities audio references: max 3 (at most 3 voice samples)"
         fixed:
           response_format: mp3
-        # OpenRouter's price per second of output audio (models/bytedance-seed/seed-audio-1-5/endpoints
-        # pricing.completion), estimated on the seconds of the sources, the video's above all.
+        # OpenRouter's price per second of output audio with a video reference (its TTS guide, the endpoint's video rate),
+        # estimated on the seconds of the sources, the video's above all.
         pricing:
           kind: formula
-          base_price: 2500
+          base_price: 15000
           formula: '{"total_price": base_price * get_duration(input_references)}'
           discount_rate: 100
   vocal-remover:
