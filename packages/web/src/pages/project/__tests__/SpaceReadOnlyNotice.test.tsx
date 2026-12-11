@@ -126,18 +126,21 @@ describe('SpaceReadOnlyNotice', () => {
     expect(sentence.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('tells a Motion Space that only annotations are held back, since its runs go through the server (#1490 design §7.3)', () => {
-    setLocale('zh-CN');
+  it('says nothing in a Motion Space, whose annotations still save and whose runs go through the server (inner#2291)', () => {
     degrade('project-p1/web_animation-s1');
     render(<Notice projectId='p1' spaceId='s1' type='web_animation' />);
-    expect(screen.getByTestId('space-read-only-notice')).toHaveTextContent('协作人数已满，批注暂时只能查看。新建、修改、导出照常可用。');
-    setLocale('en');
+    expect(screen.queryByTestId('space-read-only-notice')).not.toBeInTheDocument();
   });
 
-  it.each(LOCALE_CATALOGS)('has the Motion read-only sentence in %s', (_tag, catalog) => {
-    const sentence = readPath(catalog, 'spaces.webAnimation.readOnlyNotice');
+  it.each(LOCALE_CATALOGS)('has no Motion read-only sentence in %s', (_tag, catalog) => {
+    expect(readPath(catalog, 'spaces.webAnimation.readOnlyNotice')).toBeUndefined();
+  });
+
+  it.each(LOCALE_CATALOGS)('has a sentence of its own for a Space with annotations in %s', (_tag, catalog) => {
+    const sentence = readPath(catalog, 'spaces.annotatedReadOnlyNotice');
     expect(typeof sentence).toBe('string');
     expect(String(sentence).trim()).not.toBe('');
+    expect(sentence).not.toBe(readPath(catalog, 'spaces.readOnlyNotice'));
   });
 
   it('stays out of the way while this connection may write', () => {
@@ -294,7 +297,13 @@ describe('SpaceReadOnlyNotice', () => {
     }
   });
 
-  it('shows this catalog its own words, in every locale we ship', () => {
+  it.each<[SpaceType, string]>([
+    // Annotations still save in these two at the seat limit (inner#2291).
+    ['canvas', 'spaces.annotatedReadOnlyNotice'],
+    ['document', 'spaces.annotatedReadOnlyNotice'],
+    ['3d', 'spaces.readOnlyNotice'],
+    ['timeline', 'spaces.readOnlyNotice'],
+  ])('shows a %s Space the words of %s, in every locale we ship', (type, key) => {
     // Asserts what the component PUTS ON SCREEN against each catalog, not that
     // two named keys exist. The difference is measurable: round 5 pointed the
     // component at `spaces.document.loading` — so the capsule read "Loading
@@ -304,19 +313,19 @@ describe('SpaceReadOnlyNotice', () => {
     try {
       for (const [tag, catalog] of LOCALE_CATALOGS) {
         setLocale(tag);
-        degrade('project-p1/canvas-locale');
+        degrade(DOC_NAME_BUILDERS[type]!('p1', 'locale'));
         const { unmount } = render(
           <Notice
             projectId='p1'
             spaceId='locale'
-            type='canvas'
+            type={type}
           />,
         );
         const notice = screen.getByTestId('space-read-only-notice');
         expect(
           notice.textContent,
           `${tag}: the notice's sentence`,
-        ).toContain(readPath(catalog, 'spaces.readOnlyNotice'));
+        ).toBe(`${readPath(catalog, key)}${readPath(catalog, 'spaces.readOnlyReconnect')}`);
         expect(
           screen.getByTestId('space-read-only-notice-reconnect').textContent,
           `${tag}: the reconnect button`,
