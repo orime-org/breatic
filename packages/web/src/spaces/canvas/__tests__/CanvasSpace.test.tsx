@@ -110,7 +110,7 @@ import { bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/
 import { addNode, getTextBody } from '@web/data/yjs/canvas-space';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
 import * as downloadLib from '@web/lib/download';
-import { canvasSessions } from '@web/stores/canvas-session';
+import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
 import { hashFile } from '@web/data/upload/hash';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { waitForUploadEnding, type UploadEnding } from '@web/data/upload/upload-status';
@@ -5442,5 +5442,85 @@ describe('the lone selected node the canvas names in the session (inner#2216)', 
     expect(lone()).toBe('a');
     unmount();
     expect(lone()).toBeNull();
+  });
+});
+
+describe('a node panel when the user loses the right to edit (inner#2291)', () => {
+  beforeEach(() => {
+    canvasSessions.clear();
+    mockUseCanvasSpace.mockReturnValue(
+      mockSpace({
+        nodes: [
+          { id: 'target', type: 'image', position: { x: 0, y: 0 }, data: { handling: false } },
+          { id: 'clip', type: 'video', position: { x: 400, y: 0 }, data: { handling: false } },
+          { id: 'sound', type: 'audio', position: { x: 800, y: 0 }, data: { handling: false } },
+          {
+            id: 'note',
+            type: 'annotation',
+            position: { x: 1200, y: 0 },
+            data: { content: 'a cooler shot here', createdBy: 'u-1', createdAt: 1, replies: [] },
+          },
+        ],
+      }),
+    );
+  });
+
+  /**
+   * Mount the Space for an Editor with a panel open on a node.
+   * @param kind - The panel.
+   * @param nodeId - The node it is open on.
+   * @returns Renders the Space again, for someone who may edit or only read.
+   */
+  function withPanel(
+    kind: NonNullable<CanvasSessionState['panelKind']>,
+    nodeId: string,
+  ): (readOnly: boolean) => void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (readOnly: boolean): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <div data-region='space'>
+          <CanvasSpace projectId='p' spaceId='s' readOnly={readOnly} />
+        </div>
+      </QueryClientProvider>
+    );
+    const view = render(tree(false));
+    act(() => {
+      canvasSessions.of('s').setState({ panelHostId: nodeId, panelKind: kind });
+    });
+    return (readOnly) => view.rerender(tree(readOnly));
+  }
+
+  /**
+   * The panel open now.
+   * @returns Its node and its kind.
+   */
+  function panel(): [string | null, CanvasSessionState['panelKind']] {
+    const { panelHostId, panelKind } = canvasSessions.of('s').getState();
+    return [panelHostId, panelKind];
+  }
+
+  it.each([
+    ['generate', 'target'],
+    ['generateVideo', 'clip'],
+    ['generateAudio', 'sound'],
+    ['resetEmpty', 'target'],
+    ['history', 'target'],
+    ['miniTool', 'target'],
+    ['transcribe', 'sound'],
+  ] as const)('closes the %s panel, and not before', (kind, nodeId) => {
+    const show = withPanel(kind, nodeId);
+    show(false);
+    expect(panel()).toEqual([nodeId, kind]);
+    show(true);
+    expect(panel()).toEqual([null, null]);
+  });
+
+  it.each([
+    ['annotation', 'note'],
+    ['tasks', 'target'],
+  ] as const)('keeps the %s panel, which reads without the right to edit', (kind, nodeId) => {
+    const show = withPanel(kind, nodeId);
+    show(true);
+    expect(panel()).toEqual([nodeId, kind]);
   });
 });
