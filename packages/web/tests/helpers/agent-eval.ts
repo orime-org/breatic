@@ -136,8 +136,8 @@ const PROPOSAL_TOOLS = new Set(['propose_canvas_action', 'propose_document_edit'
  * model's name, what it is good at, its speed, its price with the settings it
  * is at, its cheapest settings and the values each setting takes; for
  * `get_generation_template`, each generate node's mode, model and params and
- * the template's cost and take; for a proposal, whether it was placed and,
- * when refused, why.
+ * the template's cost and take; for `get_model_usage` and `get_skill`, the
+ * whole text; for a proposal, whether it was placed and, when refused, why.
  * @param tool - The tool called.
  * @param input - What the call sent.
  * @param output - What the tool returned.
@@ -159,8 +159,9 @@ export function forJudge(tool: string, input: unknown, output: unknown): unknown
     return { placed: true, prices };
   }
   if (tool === 'get_generation_template') return templateForJudge(input, output);
-  // The notes the agent read, so the judge can tell what it may claim of a model (inner#2040).
-  if (tool === 'get_model_usage') return output;
+  // The notes the agent read, so the judge can tell what it may claim of a model (inner#2040),
+  // and the skill it read, so the judge can tell which of its templates fits a part (inner#2139).
+  if (tool === 'get_model_usage' || tool === 'get_skill') return output;
   return tool === 'list_generation_models' ? modelListForJudge(input, output) : undefined;
 }
 
