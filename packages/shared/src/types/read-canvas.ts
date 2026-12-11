@@ -11,7 +11,7 @@ import { z } from "zod";
 /**
  * What a generating node runs as it stands, as the agent read it: the current
  * mode's model and params, and its words written as text with each @ as the
- * node's name (`serializePromptFragment`).
+ * node's name.
  */
 const readGenerationSchema = z.object({
   mode: z.string(),
@@ -25,8 +25,8 @@ const readGenerationSchema = z.object({
   /** The shots a clip on Single shot keeps for when Multi-shot is turned on again. */
   heldShots: z.array(z.object({ prompt: z.string(), duration: z.number() })).optional(),
   lines: z.array(z.object({ speaker: z.number(), prompt: z.string() })).optional(),
-  /** How many results it asks for; null records that the node sets no count. */
-  outputCount: z.number().nullable().optional(),
+  /** How many results it asks for, when the node sets a count. */
+  outputCount: z.number().optional(),
   /** Each mode's prompt words, for a proposal that switches the node to another mode. */
   promptsByMode: z.record(z.string(), z.string()).optional(),
   /** Each mode's lyrics, for a song model's second editor. */

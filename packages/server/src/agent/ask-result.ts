@@ -90,8 +90,8 @@ export function turnedAwayForModel(calls: readonly TurnedAwayCall[]): ModelMessa
  */
 export function spacesForModel(spaces: readonly SharedSpace[]): SharedSpace[] {
   return spaces.map((space) => {
-    if (!("blocks" in space) && !("canvas" in space)) return space;
-    const { blocks: _blocks, canvas: _canvas, ...read } = space as SharedSpace & { blocks?: unknown; canvas?: unknown };
+    if (space.state !== "read") return space;
+    const { blocks: _blocks, canvas: _canvas, ...read } = space;
     return read;
   });
 }
