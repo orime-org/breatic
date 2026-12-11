@@ -677,6 +677,48 @@ describe('the snapshot panel', () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
     expect(api.list).toHaveBeenCalledTimes(2);
   });
+
+  type User = ReturnType<typeof userEvent.setup>;
+  /** Presses a snapshot's menu entry. */
+  const fromRowMenu = async (user: User, entry: string): Promise<void> => {
+    await user.click(await screen.findByTestId('doc-version-row-menu-v1'));
+    await user.click(await screen.findByTestId(entry));
+  };
+  const DIALOGS = [
+    ['save', 'doc-snapshot-name-dialog', async (user: User) => user.click(await screen.findByTestId('doc-version-save'))],
+    ['rename', 'doc-snapshot-name-dialog', (user: User) => fromRowMenu(user, 'doc-version-rename')],
+    ['delete', 'doc-version-delete-dialog', (user: User) => fromRowMenu(user, 'doc-version-delete')],
+    ['restore', 'doc-version-restore-dialog', async (user: User) => {
+      await user.click(await screen.findByTestId('doc-version-row-v1'));
+      await waitFor(() => expect(screen.getByTestId('doc-version-preview-body')).toHaveTextContent('snapshot words'));
+      await user.click(screen.getByTestId('doc-version-restore'));
+    }],
+  ] as const;
+  // An archived Project reaches the document as a Viewer whatever the member's real role (ProjectPage).
+  const LOSSES = [['a role lowered to Commenter', 'commenter'], ['the Project archived', 'viewer']] as const;
+
+  it.each(DIALOGS.flatMap(([name, dialog, open]) => LOSSES.map(([why, lowered]) => ({ name, why, dialog, open, lowered }))))(
+    'closes the $name dialog on $why, and does not bring it back with the right (inner#2291)',
+    async ({ dialog, open, lowered }) => {
+      const user = userEvent.setup();
+      const as = (myRole: 'editor' | 'commenter' | 'viewer'): React.JSX.Element => (
+        <DocumentEditor handle={handle} scope={SCOPE} myRole={myRole} readOnly={myRole !== 'editor'} />
+      );
+      const { rerender } = render(as('editor'));
+      write('snapshot words');
+      rows.set('v1', snapshotOf(handle.editor.prosemirrorState.doc).content);
+      write('live words');
+      await openPanel(user);
+      await open(user);
+      expect(await screen.findByTestId(dialog)).toBeInTheDocument();
+
+      rerender(as(lowered));
+      await waitFor(() => expect(screen.queryByTestId(dialog)).toBeNull());
+      rerender(as('editor'));
+      expect(await screen.findByTestId('doc-version-save')).toBeInTheDocument();
+      expect(screen.queryByTestId(dialog)).toBeNull();
+    },
+  );
 });
 
 describe('saving a snapshot', () => {
