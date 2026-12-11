@@ -5112,6 +5112,38 @@ describe('placing a note (#1881)', () => {
     written.mockRestore();
   });
 
+  it('sends a box\'s note again under what keeps its request id, and the next box\'s under its own', async () => {
+    // No answer does not mean not written (inner#2291 design 4.7), so a second Enter in the box is the same request.
+    const written = vi
+      .spyOn(annotationRpc, 'trySendAnnotationWrite')
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ landed: true, result: { nodeId: 'n-new' } });
+    armAndClickTheBoard({ x: 137, y: 241 });
+    fillMentionBox(screen.getByTestId('annotation-composer-input'), 'a cooler shot here');
+    fireEvent.keyDown(screen.getByTestId('annotation-composer-input'), { key: 'Enter' });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    fireEvent.keyDown(screen.getByTestId('annotation-composer-input'), { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByTestId('annotation-composer')).toBeNull());
+
+    act(() => {
+      canvasSessions.of('s').getState().startAnnotationPlacement();
+    });
+    clickPane(dropLayer(), { x: 137, y: 241 });
+    fillMentionBox(screen.getByTestId('annotation-composer-input'), 'a cooler shot here');
+    fireEvent.keyDown(screen.getByTestId('annotation-composer-input'), { key: 'Enter' });
+    await waitFor(() => expect(written).toHaveBeenCalledTimes(3));
+
+    const [first, again, next] = written.mock.calls.map((call) => (call as unknown[])[2]);
+    expect(first).toBeDefined();
+    expect(first).toBeInstanceOf(annotationRpc.AnnotationResend);
+    expect(again).toBe(first);
+    expect(next).toBeInstanceOf(annotationRpc.AnnotationResend);
+    expect(next).not.toBe(first);
+    written.mockRestore();
+  });
+
   it('keeps the note box open with its words when the Space refuses the note', async () => {
     const written = vi.spyOn(annotationRpc, 'trySendAnnotationWrite');
     // A full Space refuses the note before anything is sent (inner#1790).
