@@ -85,8 +85,8 @@ describe("RecoveryCodeService — property-based round-trip", () => {
   it(
     "[property] any generated code passes hash + verify round-trip",
     async () => {
-      // Bcrypt cost 12 takes ~200ms per op (hash + verify ≈ 400ms);
-      // 20 runs × 2 ops ≈ 8s on dev box.
+      // 20 runs of two bcrypt cost-12 operations: about 8s alone, past 30s
+      // while every package's tests share the CPU, hence the timeout.
       await fc.assert(
         fc.asyncProperty(fc.integer({ min: 0, max: 1000 }), async () => {
           const code = generateRecoveryCode();
@@ -97,7 +97,7 @@ describe("RecoveryCodeService — property-based round-trip", () => {
         { numRuns: 20 },
       );
     },
-    30_000,
+    120_000,
   );
 
   it(
@@ -113,6 +113,6 @@ describe("RecoveryCodeService — property-based round-trip", () => {
         { numRuns: 10 },
       );
     },
-    30_000,
+    120_000,
   );
 });
