@@ -22,7 +22,7 @@ import {
   test,
 } from '../helpers/bubble-bar';
 import { selectInBody } from '../helpers/editor-keys';
-import { holdableWrites } from '../helpers/held-writes';
+import { annotationRequests, UNANSWERED_MS } from '../helpers/annotation-requests';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR as EDITOR, VISIBLE_SPACE } from '../helpers/space';
 
 // `bubble-bar` registers the afterEach that removes what `openFreshDocument`
@@ -2193,12 +2193,12 @@ test.describe('a column crowded with comments', () => {
 test.describe('a comment on its way to collab', () => {
   test('leaves its box at once, and the next one is written beside it', async ({ page }) => {
     // inner#2291 A13: the sent comment waits in the panel, its words still highlighted.
-    const writes = await holdableWrites(page);
+    const requests = await annotationRequests(page);
     await openFreshDocument(page);
     // Below the panel's header, which pushes a card down.
     await page.keyboard.type('one\ntwo\nthree\nalpha words\nbravo words');
     await selectParagraph(page, 3);
-    writes.hold();
+    requests.hold();
     await page.getByTestId('doc-bubble-tool-comment').click();
     await expect(page.getByTestId('doc-comment-draft-input')).toBeFocused();
     await page.keyboard.type('about alpha');
@@ -2216,11 +2216,39 @@ test.describe('a comment on its way to collab', () => {
     await page.getByTestId('doc-bubble-tool-comment').click();
     await expect(page.getByTestId('doc-comment-draft-input')).toBeFocused();
     await page.keyboard.type('about bravo');
-    writes.release();
+    requests.release();
     await expect(page.getByTestId('doc-comment-card')).toHaveCount(1);
     await expect(sending).toHaveCount(0);
     await expect(page.getByTestId('doc-comment-draft-input')).toHaveText('about bravo');
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('doc-comment-card')).toHaveCount(2);
+  });
+
+  test('is marked where its words are by the time it is sent again', async ({ page }) => {
+    // inner#2291 design 7.1: a line made a list item is written anew, and its words are found by where they are now.
+    test.setTimeout(120_000);
+    const requests = await annotationRequests(page);
+    await openFreshDocument(page);
+    await page.keyboard.type('one\ntwo\nalpha words\nbravo words');
+    await selectParagraph(page, 2);
+    requests.lose();
+    await page.getByTestId('doc-bubble-tool-comment').click();
+    await expect(page.getByTestId('doc-comment-draft-input')).toBeFocused();
+    await page.keyboard.type('about alpha');
+    await page.keyboard.press('Enter');
+    const sending = page.getByTestId('doc-comment-sending-card');
+    await expect(sending.getByTestId('annotation-send-retry')).toBeVisible({ timeout: UNANSWERED_MS });
+    requests.release();
+
+    await page.locator(`${EDITOR} p`).nth(2).click();
+    await page.keyboard.press('ControlOrMeta+Shift+8');
+    await expect(page.locator(`${EDITOR} [data-content-type="bulletListItem"]`)).toHaveText('alpha words');
+    await expect(page.locator('.doc-comment-draft-mark')).toHaveText('alpha words');
+    await sending.getByTestId('annotation-send-retry').click();
+
+    await expect(sending).toHaveCount(0);
+    await expect(page.locator(`${EDITOR} [data-bn-thread-id]`)).toHaveText('alpha words');
+    await expect(page.getByTestId('doc-comment-card')).toHaveCount(1);
+    await expect(page.getByTestId('doc-comment-card')).toContainText('about alpha');
   });
 });

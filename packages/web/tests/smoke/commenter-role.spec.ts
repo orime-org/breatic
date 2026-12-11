@@ -5,7 +5,7 @@
  * inner#2291: the Commenter role. A invites B as a Commenter; B reads everything, writes annotations in a document, on a
  * canvas and on a picture, and every one reaches A live through collab; B's body edits, node writes and Agent are not
  * available, and a write B pushes into the Yjs document directly never reaches A. B then asks to become an Editor and
- * A approves it.
+ * A approves it; made a Commenter again, B loses the menus and dialogs that were open to edit with.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -85,7 +85,7 @@ test('a Commenter reads everything, writes annotations that others see live, and
 
     // B sees the role, the whole document, and no Agent.
     await bPage.goto(url);
-    await expect(bPage.getByTestId('role-tag')).toHaveText('Commenter');
+    await expect(bPage.getByTestId('top-bar').getByTestId('role-tag')).toHaveText('Commenter');
     await expect(bPage.getByTestId('agent-rail')).toHaveCount(0);
     await openSpaceById(bPage, docId);
     await expect(bPage.locator(DOCUMENT_EDITOR)).toContainText(body, { timeout: LIVE_MS });
@@ -172,7 +172,32 @@ test('a Commenter reads everything, writes annotations that others see live, and
     await expect(bPage.getByTestId('role-tag-pending-icon')).toBeVisible({ timeout: LIVE_MS });
     const token = await tokenFrom(page.context(), 'access.role_upgrade_request', project.id);
     await dataOf(await page.request.post('/api/v1/decisions/respond', { data: { token, action: 'confirm' } }), 'A approves');
-    await expect(bPage.getByTestId('role-tag')).toHaveText('Editor', { timeout: LIVE_MS });
+    await expect(bPage.getByTestId('top-bar').getByTestId('role-tag')).toHaveText('Editor', { timeout: LIVE_MS });
+
+    // Made a Commenter again, B loses what was open to edit with: a create menu, then the question before a delete.
+    const membership = `/api/v1/projects/${project.id}/members/${memberId}`;
+    const become = async (role: 'editor' | 'commenter'): Promise<void> => {
+      await dataOf(await page.request.patch(membership, { data: { role } }), `make B ${role}`);
+      await expect(bPage.getByTestId('top-bar').getByTestId('role-tag')).toHaveText(role === 'editor' ? 'Editor' : 'Commenter', { timeout: LIVE_MS });
+    };
+    const said = bPage.locator('[data-sonner-toast]').filter({ hasText: 'You can no longer edit this Project.' });
+    await openSpaceById(bPage, canvasId);
+    const bPane = (await visibleSpace(bPage).locator('.react-flow__pane').boundingBox())!;
+    await bPage.mouse.click(bPane.x + bPane.width * 0.5, bPane.y + bPane.height * 0.8, { button: 'right' });
+    await expect(bPage.getByTestId('create-node-image')).toBeVisible();
+    await become('commenter');
+    await expect(bPage.getByTestId('create-node-image')).toHaveCount(0);
+    await expect(said).toBeVisible();
+
+    await become('editor');
+    await bPage.getByTestId('space-drawer-trigger').click();
+    await bPage.getByTestId(`space-drawer-row-${docId}`).hover();
+    await bPage.getByTestId(`space-drawer-actions-${docId}`).click();
+    await bPage.getByTestId(`space-drawer-delete-${docId}`).click();
+    await expect(bPage.getByTestId(`space-drawer-delete-confirm-${docId}`)).toBeVisible();
+    await become('commenter');
+    await expect(bPage.getByTestId(`space-drawer-delete-confirm-${docId}`)).toHaveCount(0);
+    await expect(bPage.getByTestId('space-drawer')).toHaveCount(0);
   } finally {
     try {
       await b.close();
