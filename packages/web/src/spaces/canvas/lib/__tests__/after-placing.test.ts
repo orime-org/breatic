@@ -80,9 +80,6 @@ describe('what the canvas puts the user on', () => {
   });
 
   it('points at nothing when nothing in the flow generates', () => {
-    // The check turns this shape away before a card is drawn, so reaching
-    // here means a payload came in some other way. Leaving the user's
-    // selection alone beats pointing them at a guess.
     const proposal = flow([written('Copy')]);
 
     const focus = whatToFocus(proposal, { nodeIds: ['n-copy'] });

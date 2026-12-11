@@ -14,6 +14,7 @@ import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText,
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
 
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
+import { readSlotPicks } from '@web/spaces/canvas/generate/slots';
 
 /** What one node contributes to the little shape drawn on the card. */
 export interface ShapeChip {
@@ -306,8 +307,8 @@ export interface ChangedWords {
   field: 'prompt' | 'text' | 'lyrics' | { shot: number };
   before: string;
   after: string;
-  /** A shot's seconds before and after, when they change; null where the shot is new or dropped. */
-  seconds?: { before: number | null; after: number | null };
+  /** The seconds before and after of a shot kept, when they change. */
+  seconds?: { before: number; after: number };
 }
 
 /** A node already on the canvas the proposal changes. */
@@ -347,19 +348,6 @@ function shown(value: unknown): string {
     return value.map((one: unknown) => (typeof one === 'object' && one !== null ? Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, field]) => shown(field)).join(' · ') : shown(one))).join(', ') || NOTHING;
   }
   return typeof value === 'string' ? value : JSON.stringify(value);
-}
-
-/**
- * What a slot held, as the card shows it: each file by the last part of its address.
- * @param value - The slot's value as read: an address, a list of them, or nothing.
- * @returns The text; a dash for nothing.
- */
-function shownSlot(value: unknown): string {
-  const addresses = (Array.isArray(value) ? value : [value]).flatMap((one) => {
-    const url = typeof one === 'string' ? one : typeof one === 'object' && one !== null && typeof (one as { url?: unknown }).url === 'string' ? (one as { url: string }).url : '';
-    return url === '' ? [] : [url.split('/').pop() ?? url];
-  });
-  return addresses.length === 0 ? NOTHING : addresses.join(', ');
 }
 
 /**
@@ -418,7 +406,8 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     const endsOn = node.mode ?? was?.mode ?? '';
     for (const [param, after] of slotsPut) {
       const slot = slotForParam(node.type, endsOn, param);
-      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: shownSlot(was?.slots?.[endsOn]?.[param]), after: after.join(', ') || NOTHING });
+      const held = slot === undefined ? [] : readSlotPicks(slot, was?.slots?.[endsOn]?.[param]);
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: held.map(({ url }) => url.split('/').pop() ?? url).join(', ') || NOTHING, after: after.join(', ') || NOTHING });
     }
     // A node that sets no count asks for one.
     const count = was?.outputCount ?? 1;
@@ -445,12 +434,11 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
     for (let k = 0; k < Math.max(node.shots?.length ?? 0, shotsHeld.length); k += 1) {
       const sent = node.shots?.[k];
       const held = shotsHeld[k];
-      const seconds = { before: held?.duration ?? null, after: sent?.duration ?? null };
       words.push({
         field: { shot: k + 1 },
         before: held?.prompt ?? '',
         after: sent === undefined ? '' : wordsOf(sent.prompt, names),
-        ...(held !== undefined && sent !== undefined && seconds.before !== seconds.after ? { seconds } : {}),
+        ...(held !== undefined && sent !== undefined && held.duration !== sent.duration ? { seconds: { before: held.duration, after: sent.duration } } : {}),
       });
     }
     const lyrics = lyricsInto(index);
