@@ -638,6 +638,13 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "recraft-v4-style-text-to-image"
     display_name: "Recraft V4 Style"
@@ -1063,6 +1070,13 @@ models:
       transparency:
         description: "Transparent background"
         label: "Transparent background"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
         default: false
         values: [true, false]
         fill: "panel"

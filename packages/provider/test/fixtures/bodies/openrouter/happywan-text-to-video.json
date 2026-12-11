@@ -9,7 +9,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -32,7 +33,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -55,7 +57,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -78,7 +81,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -101,7 +105,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -124,7 +129,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -147,7 +153,8 @@
         "duration": 2,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -170,7 +177,8 @@
         "duration": 45,
         "generate_audio": true,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -193,7 +201,8 @@
         "duration": 5,
         "generate_audio": false,
         "prime": false,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -216,7 +225,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "480p"
+        "resolution": "480p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -239,7 +249,8 @@
         "duration": 5,
         "generate_audio": true,
         "prime": false,
-        "resolution": "1080p"
+        "resolution": "1080p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
