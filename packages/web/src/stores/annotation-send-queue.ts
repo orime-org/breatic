@@ -151,6 +151,17 @@ export function retryAnnotation(id: string): void {
 }
 
 /**
+ * Rewrite the request a held note is sent with next.
+ * @param id - The note.
+ * @param revise - The request it becomes.
+ * @throws {never} Never.
+ */
+export function reviseAnnotation(id: string, revise: (write: AnnotationWrite) => AnnotationWrite): void {
+  const note = useQueue.getState().held.find((held) => held.id === id);
+  if (note !== undefined) update(id, { write: revise(note.write) });
+}
+
+/**
  * Throw a failed note away.
  * @param id - The note.
  * @throws {never} Never.
@@ -177,8 +188,7 @@ function inGroup(group: string, held: readonly Held[]): QueuedAnnotation[] {
  * @throws {never} Never.
  */
 export function useQueuedAnnotations(group: string): readonly QueuedAnnotation[] {
-  const held = useQueue((state) => state.held);
-  return groupOf(group, held);
+  return useQueue((state) => groupOf(group, state.held));
 }
 
 /** A group with nothing waiting, the same array however the rest of the queue changes. */

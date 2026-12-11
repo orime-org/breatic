@@ -14,6 +14,8 @@ interface DocumentCommentSendingCardProps {
   quote: string;
   /** The media it is on, quoted in place of words. */
   media?: MediaQuote | null;
+  /** Readies its request to be sent again. */
+  beforeRetry?: () => void;
 }
 
 /**
@@ -22,14 +24,15 @@ interface DocumentCommentSendingCardProps {
  * @param props.entry - The comment, as the send queue holds it.
  * @param props.quote - What it is about.
  * @param props.media - The media it is on.
+ * @param props.beforeRetry - Readies its request to be sent again.
  * @returns The card.
  */
-export const DocumentCommentSendingCard = React.memo(function DocumentCommentSendingCard({ entry, quote, media = null }: DocumentCommentSendingCardProps): React.JSX.Element {
+export const DocumentCommentSendingCard = React.memo(function DocumentCommentSendingCard({ entry, quote, media = null, beforeRetry }: DocumentCommentSendingCardProps): React.JSX.Element {
   const me = useSentAsMe();
   return (
     <article data-testid='doc-comment-sending-card' data-status={entry.status} className={CARD_SURFACE}>
       {media === null ? <CommentQuote words={quote} testId='doc-comment-card-quote' /> : <MediaCommentQuote media={media} testId='doc-comment-card-quote' />}
-      <AnnotationSendEntry entry={entry} {...me} textClassName='text-sm' />
+      <AnnotationSendEntry entry={entry} {...me} textClassName='text-sm' beforeRetry={beforeRetry} />
     </article>
   );
 });

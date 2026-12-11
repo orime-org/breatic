@@ -6,47 +6,41 @@
  * wash and their cards stand level with them, until collab has written the thread or the user discards it.
  *
  * Each comment's request says where it goes, as the relative positions collab marks, so a comment finds its words again
- * in an editor built after it was sent. From there they are carried like the draft's (`document-local-range.ts`), all
- * the comments' stretches in one list.
+ * in an editor built after it was sent. From there they are carried like the draft's (`document-local-range.ts`), each
+ * comment's on its own, and the request is pointed at where they stand before it is sent again or the editor goes.
  */
 
 import { createExtension } from '@blocknote/core';
-import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { fromBase64 } from 'lib0/buffer';
 import { relativePositionToAbsolutePosition } from 'y-prosemirror';
 import * as Y from 'yjs';
 
 import { DRAFT_MARK_CLASS } from '@web/spaces/document/document-comment-draft-range';
+import { segmentsOf } from '@web/spaces/document/document-comment-post';
 import { syncBindingOf } from '@web/spaces/document/document-link-tracking';
-import { changesText, letterBounds, localRangeTracker, localRangeView, type HeldLocalRange, type LocalRange } from '@web/spaces/document/document-local-range';
+import { changesText, letterBounds, localRangeTracker, type HeldLocalRange, type LocalRange, type LocalRangeTracker } from '@web/spaces/document/document-local-range';
 import { watchPluginState } from '@web/spaces/document/document-plugin-watch';
-import type { QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { reviseAnnotation, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 
-/** One comment being sent: which of the stretches are its words, or the block it is on. */
-interface SendingComment {
+/** One comment being sent: its stretches of words, or the block it is on. */
+interface SendingComment extends HeldLocalRange {
   readonly id: string;
-  readonly from: number;
-  readonly to: number;
   readonly mediaBlockId: string | null;
 }
 
-/** The comments being sent and their stretches. */
-export interface SendingComments extends HeldLocalRange {
-  readonly comments: readonly SendingComment[];
-}
-
 /** The plugin's key, which is also the meta the queue's new comments go under. */
-export const DOCUMENT_COMMENT_SENDING = new PluginKey<SendingComments>('documentCommentSending');
+export const DOCUMENT_COMMENT_SENDING = new PluginKey<readonly SendingComment[]>('documentCommentSending');
 
-const NONE: SendingComments = { comments: [], slots: [], entry: 0 };
+const NONE: readonly SendingComment[] = [];
 
 /**
  * The comments being sent, as the plugin holds them.
  * @param state - The editor state.
- * @returns Them; the same object while nothing moved.
+ * @returns Them; the same array while nothing moved.
  */
-export function sendingIn(state: EditorState): SendingComments {
+export function sendingIn(state: EditorState): readonly SendingComment[] {
   return DOCUMENT_COMMENT_SENDING.getState(state) ?? NONE;
 }
 
@@ -56,18 +50,40 @@ export type SendingPlace =
   | { readonly kind: 'media'; readonly blockId: string };
 
 /**
+ * The stretches of a comment still in the body.
+ * @param comment - The comment.
+ * @returns Them.
+ */
+function stretchesLeft(comment: SendingComment): LocalRange[] {
+  return comment.slots.filter((slot) => slot !== null);
+}
+
+/**
  * Where one comment being sent stands.
  * @param held - The comments, as the plugin holds them.
- * @param held.comments - The comments.
- * @param held.slots - Their stretches.
  * @param id - Its id in the send queue.
  * @returns The place, or null when the editor has not heard of it.
  */
-export function sendingPlace({ comments, slots }: SendingComments, id: string): SendingPlace | null {
-  const comment = comments.find((item) => item.id === id);
+export function sendingPlace(held: readonly SendingComment[], id: string): SendingPlace | null {
+  const comment = held.find((item) => item.id === id);
   if (comment === undefined) return null;
   if (comment.mediaBlockId !== null) return { kind: 'media', blockId: comment.mediaBlockId };
-  return { kind: 'words', stretches: slots.slice(comment.from, comment.to).filter((slot) => slot !== null) };
+  return { kind: 'words', stretches: stretchesLeft(comment) };
+}
+
+/**
+ * Point the comments' requests at where their words stand now, for the next time they are sent or placed.
+ * @param state - The editor state.
+ */
+export function aimSendingComments(state: EditorState): void {
+  for (const comment of sendingIn(state)) {
+    const segments = segmentsOf(state, stretchesLeft(comment));
+    if (segments.length === 0) continue;
+    reviseAnnotation(comment.id, (write) => {
+      if (write.type !== 'annotation:thread:create' || write.payload.target.surface !== 'document') return write;
+      return { ...write, payload: { ...write.payload, target: { ...write.payload.target, segments } } };
+    });
+  }
 }
 
 /**
@@ -98,26 +114,19 @@ function stretchesOf(state: EditorState, segments: ReadonlyArray<{ start: string
  * its request.
  * @param state - The editor state.
  * @param queued - The document's new comments in the send queue.
- * @returns Them.
+ * @returns Them; the same array when they are the same comments.
  */
-function placed(state: EditorState, queued: readonly QueuedAnnotation[]): SendingComments {
+function placed(state: EditorState, queued: readonly QueuedAnnotation[]): readonly SendingComment[] {
   const current = sendingIn(state);
-  if (queued.length === 0 && current.comments.length === 0) return current;
-  const comments: SendingComment[] = [];
-  const slots: (LocalRange | null)[] = [];
-  for (const { id, write } of queued) {
-    if (write.type !== 'annotation:thread:create') continue;
-    const known = current.comments.find((item) => item.id === id);
-    const target = write.payload.target;
-    const stretches = known !== undefined
-      ? current.slots.slice(known.from, known.to)
-      : stretchesOf(state, target.surface === 'document' ? target.segments ?? [] : []);
-    const metadata = write.payload.threadMetadata;
-    const mediaBlockId = metadata !== undefined && 'mediaBlockId' in metadata ? metadata.mediaBlockId ?? null : null;
-    comments.push({ id, from: slots.length, to: slots.length + stretches.length, mediaBlockId });
-    slots.push(...stretches);
-  }
-  return { comments, slots, entry: current.entry + 1 };
+  const comments = queued.flatMap(({ id, write }): SendingComment[] => {
+    if (write.type !== 'annotation:thread:create') return [];
+    const known = current.find((item) => item.id === id);
+    if (known !== undefined) return [known];
+    const { target, threadMetadata } = write.payload;
+    const mediaBlockId = threadMetadata !== undefined && 'mediaBlockId' in threadMetadata ? threadMetadata.mediaBlockId ?? null : null;
+    return [{ id, mediaBlockId, slots: stretchesOf(state, target.surface === 'document' ? target.segments ?? [] : []), entry: 0 }];
+  });
+  return comments.length === current.length && comments.every((comment, index) => comment === current[index]) ? current : comments;
 }
 
 const watch = watchPluginState(sendingIn);
@@ -125,23 +134,53 @@ const watch = watchPluginState(sendingIn);
 /** Hear about every change to where the comments being sent stand. */
 export const onSendingChange: (listener: () => void) => () => void = watch.onChange;
 
+/** One comment's carrying, and the view that names its stretches once there is one. */
+interface Carrying {
+  readonly tracker: LocalRangeTracker;
+  naming: ReturnType<LocalRangeTracker['view']> | null;
+}
+
 /**
  * The extension that keeps the comments being sent on their words.
  * @returns The extension, for the assembly to register.
  */
 export const documentCommentSending = createExtension(() => {
-  const tracker = localRangeTracker(sendingIn);
+  const carryings = new Map<string, Carrying>();
+  /**
+   * One comment's carrying, made when first asked for.
+   * @param id - The comment.
+   * @returns Its carrying.
+   */
+  const carryingOf = (id: string): Carrying => {
+    let carrying = carryings.get(id);
+    if (carrying === undefined) {
+      carrying = { tracker: localRangeTracker((state) => sendingIn(state).find((item) => item.id === id) ?? null), naming: null };
+      carryings.set(id, carrying);
+    }
+    return carrying;
+  };
+  /**
+   * A comment after a change to the body.
+   * @param comment - The comment before it.
+   * @param tr - The change.
+   * @param before - The state it applies to.
+   * @returns The comment; the same one when its stretches did not move.
+   */
+  const carried = (comment: SendingComment, tr: Transaction, before: EditorState): SendingComment => {
+    const slots = carryingOf(comment.id).tracker.carry(tr, comment, before);
+    return slots === comment.slots ? comment : { ...comment, slots };
+  };
   return {
     key: 'document-comment-sending',
     prosemirrorPlugins: [
-      new Plugin<SendingComments>({
+      new Plugin<readonly SendingComment[]>({
         key: DOCUMENT_COMMENT_SENDING,
         state: {
           /**
            * Starts with none.
            * @returns None.
            */
-          init: (): SendingComments => NONE,
+          init: (): readonly SendingComment[] => NONE,
 
           /**
            * Takes the queue's comments, or carries the ones held across this change.
@@ -150,12 +189,12 @@ export const documentCommentSending = createExtension(() => {
            * @param before - The state the transaction applies to.
            * @returns The comments after it.
            */
-          apply: (tr, current, before): SendingComments => {
+          apply: (tr, current, before): readonly SendingComment[] => {
             const queued = tr.getMeta(DOCUMENT_COMMENT_SENDING) as readonly QueuedAnnotation[] | undefined;
             if (queued !== undefined) return placed(before, queued);
-            if (current.slots.length === 0 || !changesText(tr)) return current;
-            const slots = tracker.carry(tr, current, before);
-            return slots === current.slots ? current : { ...current, slots };
+            if (current.length === 0 || !changesText(tr)) return current;
+            const comments = current.map((comment) => carried(comment, tr, before));
+            return comments.every((comment, index) => comment === current[index]) ? current : comments;
           },
         },
 
@@ -167,16 +206,39 @@ export const documentCommentSending = createExtension(() => {
            */
           decorations: (state): DecorationSet => DecorationSet.create(
             state.doc,
-            sendingIn(state).slots.flatMap((slot) => (slot === null ? [] : [Decoration.inline(slot.from, slot.to, { class: DRAFT_MARK_CLASS })])),
+            sendingIn(state).flatMap(stretchesLeft).map(({ from, to }) => Decoration.inline(from, to, { class: DRAFT_MARK_CLASS })),
           ),
         },
 
         /**
-         * Broadcasts where they stand, and names their stretches in Yjs terms again after every change.
+         * Broadcasts where they stand, and names each one's stretches in Yjs terms again after every change.
          * @param view - The editor view.
          * @returns The view's update and teardown.
          */
-        view: (view) => localRangeView(view, watch, tracker),
+        view: (view) => {
+          const watching = watch.view(view);
+          return {
+            update: (next: EditorView, prev: EditorState): void => {
+              const held = sendingIn(next.state);
+              for (const { id } of held) {
+                const carrying = carryingOf(id);
+                carrying.naming ??= carrying.tracker.view(next);
+                carrying.naming.update(next, prev);
+              }
+              for (const [id, { naming }] of carryings) {
+                if (held.some((comment) => comment.id === id)) continue;
+                naming?.destroy();
+                carryings.delete(id);
+              }
+              watching.update?.(next, prev);
+            },
+            destroy: (): void => {
+              for (const { naming } of carryings.values()) naming?.destroy();
+              carryings.clear();
+              watching.destroy?.();
+            },
+          };
+        },
       }),
     ],
   };

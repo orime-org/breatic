@@ -139,6 +139,17 @@ export async function handleAnnotationRpc(
 }
 
 /**
+ * What a request says, which a repeat of its id has to say too. Where a document comment's words stand is left out: the
+ * page sends the same comment again with the positions its words have by then.
+ * @param request - The request.
+ * @returns Its payload.
+ */
+function payloadSaid(request: AnnotationRpcRequest): unknown {
+  if (request.type !== "annotation:thread:create" || request.payload.target.surface !== "document") return request.payload;
+  return { ...request.payload, target: { ...request.payload.target, segments: undefined } };
+}
+
+/**
  * Refuse what the request alone refuses, count it, and run its id once.
  * @param ctx - The running server, the run-once records and the limit.
  * @param caller - Who sent it.
@@ -158,7 +169,7 @@ async function runOnce(
     if (refusal !== null) return { id: request.id, ok: false, error: { code: refusal.code, message: refusal.message } };
     if (!(await ctx.limit(caller.userId))) return { id: request.id, ok: false, error: { code: "BUSY", message: "Too many annotation requests" } };
     const run = { userId: caller.userId, scope: "annotation" as const, key: request.id };
-    const fingerprint = createHash("sha256").update(JSON.stringify({ docName, type: request.type, payload: request.payload })).digest("hex");
+    const fingerprint = createHash("sha256").update(JSON.stringify({ docName, type: request.type, payload: payloadSaid(request) })).digest("hex");
     const claim = await ctx.runRecords.claim(run, fingerprint);
     if (claim.state === "mismatch") return { id: request.id, ok: false, error: { code: "INVALID_INPUT", message: "This request id was sent with other content" } };
     if (claim.state === "running") return { id: request.id, ok: false, error: { code: "IN_PROGRESS", message: "This request is still running" } };

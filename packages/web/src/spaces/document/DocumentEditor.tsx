@@ -271,10 +271,11 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // (inner#2291 design 7.1). Before paint: their draft has just gone.
   const commentStore = commentsOn(handle.editor)?.threadStore;
   const sending = useQueuedAnnotations((commentStore === undefined ? null : threadSendGroup(commentStore, NEW_THREADS)) ?? '');
-  React.useLayoutEffect(() => {
-    const view = handle.editor.prosemirrorView;
-    if (view !== null) view.dispatch(view.state.tr.setMeta(DOCUMENT_COMMENT_SENDING, sending));
+  const placeSending = React.useCallback((): void => {
+    const view = viewOf(handle.editor);
+    view?.dispatch(view.state.tr.setMeta(DOCUMENT_COMMENT_SENDING, sending));
   }, [handle.editor, sending]);
+  React.useLayoutEffect(placeSending, [placeSending]);
   // ScrollArea owns this viewport; pass it to document surfaces so a table's
   // nested horizontal viewport cannot become their vertical scroll boundary.
   const [viewport, setViewport] = React.useState<HTMLElement | null>(null);
@@ -327,6 +328,9 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     if (container === null) return;
     adoptDocumentEditor(handle, container);
   }, [handle]);
+
+  // Declared after the effect that mounts the editor: one built anew had no view for the effect above.
+  React.useEffect(placeSending, [placeSending]);
 
   // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
   // card into view, as a press on its highlight does. A thread settled since is opened all the same. Declared after the

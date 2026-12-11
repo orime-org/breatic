@@ -89,6 +89,7 @@ import { insertAtGapTr, type FilesArrival } from '@web/spaces/document/document-
 import { putBlocks, selectPlaced } from '@web/spaces/document/document-put';
 import { openPageBodyUploads } from '@web/spaces/document/document-page-uploads';
 import type { PendingUploadsStore } from '@web/spaces/document/document-pending-uploads';
+import { aimSendingComments } from '@web/spaces/document/document-comment-sending-range';
 import { captionDraftsFor, type CaptionDrafts } from '@web/spaces/document/document-caption-drafts';
 
 /** The editor plus what is handed out alongside it. */
@@ -341,6 +342,8 @@ function createDocumentEditor(
 const cache = createDocScopedCache<DocumentEditorHandle, DocumentEditorInputs>(
   createDocumentEditor,
   (handle) => {
+    // Before the binding goes: comments still being sent find their words again in the next editor.
+    aimSendingComments(handle.editor.prosemirrorState);
     handle.evicted();
     handle.closeUploads();
     handle.captionDrafts.dispose();

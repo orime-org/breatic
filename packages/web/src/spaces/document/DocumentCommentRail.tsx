@@ -76,8 +76,9 @@ import {
   writeReply,
 } from '@web/spaces/document/document-comment-unsent';
 import { DocumentCommentDraftCard, DroppedCommentCard } from '@web/spaces/document/DocumentCommentDraftCard';
-import { commentedElement, mediaQuoteOf } from '@web/spaces/document/document-comment-media';
-import { onSendingChange, sendingIn, sendingPlace, type SendingPlace } from '@web/spaces/document/document-comment-sending-range';
+import { commentedElement, mediaQuoteOf, sameMediaQuote, type MediaQuote } from '@web/spaces/document/document-comment-media';
+import { useEditorSnapshot, type SnapshotEditor } from '@web/spaces/document/use-editor-snapshot';
+import { aimSendingComments, onSendingChange, sendingIn, sendingPlace, type SendingPlace } from '@web/spaces/document/document-comment-sending-range';
 import { DocumentCommentSendingCard } from '@web/spaces/document/DocumentCommentSendingCard';
 import { discardAnnotation, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { revealInTable } from '@web/spaces/document/document-table-reveal';
@@ -825,7 +826,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
             {written.map((entry) =>
               'comment' in entry ? (
                 <PlacedBox key={entry.id} id={entry.id} top={placed.get(entry.id) ?? 0} take={take} giveBack={giveBack}>
-                  <SendingCommentCard comment={entry.comment} editor={editor} />
+                  <SendingCommentCard entry={entry.comment.entry} editor={editor} />
                 </PlacedBox>
               ) : 'draft' in entry ? (
                 // Placed by the same numbers as the rest, and measured like
@@ -941,22 +942,51 @@ function useSendingAnchors(sending: readonly SendingComment[]): readonly DraftAn
   );
 }
 
+/** What a comment being sent is about, as its card says it. */
+interface SendingSubject {
+  readonly quote: string;
+  readonly media: MediaQuote | null;
+  /** Whether the words or the media are no longer in the body. */
+  readonly gone: boolean;
+}
+
+/**
+ * Whether two readings of what a comment is about say the same.
+ * @param a - One.
+ * @param b - The other.
+ * @returns True when they do.
+ */
+function sameSubject(a: SendingSubject, b: SendingSubject): boolean {
+  return a.quote === b.quote && a.gone === b.gone && sameMediaQuote(a.media, b.media);
+}
+
 /**
  * The card of a comment sent and not yet written; once it failed and what it was about is gone, the notice saying so,
  * which a draft gives too (A21).
  * @param root0 - The comment.
- * @param root0.comment - The comment and where it stands.
+ * @param root0.entry - The comment, as the send queue holds it.
  * @param root0.editor - The document editor.
  * @returns The card.
  */
-function SendingCommentCard({ comment: { entry, place }, editor }: { comment: SendingComment; editor: ToolEditor }): React.JSX.Element {
-  const { doc } = editor.prosemirrorState;
-  const media = place.kind === 'media' ? mediaQuoteOf(doc, place.blockId) : null;
-  const gone = place.kind === 'media' ? media === null : place.stretches.length === 0;
-  const dismiss = React.useCallback((): void => discardAnnotation(entry.id), [entry.id]);
-  if (gone && entry.status === 'failed') return <DroppedCommentCard notice={place.kind === 'media' ? 'mediaGone' : 'targetGone'} onDismiss={dismiss} />;
-  const quote = place.kind === 'words' ? place.stretches.map(({ from, to }) => doc.textBetween(from, to, ' ')).join(' ') : '';
-  return <DocumentCommentSendingCard entry={entry} quote={quote} media={media} />;
+function SendingCommentCard({ entry, editor }: { entry: QueuedAnnotation; editor: ToolEditor }): React.JSX.Element {
+  const { id } = entry;
+  // Read from the body on every change, as the draft's card reads it.
+  const read = React.useCallback((from: SnapshotEditor): SendingSubject => {
+    const state = from.prosemirrorState;
+    const place = sendingPlace(sendingIn(state), id);
+    if (place?.kind === 'media') {
+      const media = mediaQuoteOf(state.doc, place.blockId);
+      return { quote: '', media, gone: media === null };
+    }
+    const stretches = place?.stretches ?? [];
+    return { quote: stretches.map(({ from: start, to }) => state.doc.textBetween(start, to, ' ')).join(' '), media: null, gone: stretches.length === 0 };
+  }, [id]);
+  const { quote, media, gone } = useEditorSnapshot(editor, read, sameSubject);
+  const onMedia = sendingPlace(sendingIn(editor.prosemirrorState), id)?.kind === 'media';
+  const dismiss = React.useCallback((): void => discardAnnotation(id), [id]);
+  const aim = React.useCallback((): void => aimSendingComments(editor.prosemirrorState), [editor]);
+  if (gone && entry.status === 'failed') return <DroppedCommentCard notice={onMedia ? 'mediaGone' : 'targetGone'} onDismiss={dismiss} />;
+  return <DocumentCommentSendingCard entry={entry} quote={quote} media={media} beforeRetry={aim} />;
 }
 
 /** One thing standing in the column: a thread's card, a comment being sent or the draft. */

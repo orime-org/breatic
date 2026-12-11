@@ -34,6 +34,8 @@ interface SentLook {
   statusAtEnd?: boolean;
   /** What the words scroll in, the status and the buttons staying in sight. */
   scroller?: (words: React.ReactNode) => React.ReactNode;
+  /** Readies the entry's request to be sent again. */
+  beforeRetry?: () => void;
 }
 
 interface AnnotationSendEntryProps extends SentLook {
@@ -46,7 +48,7 @@ interface AnnotationSendEntryProps extends SentLook {
  * @returns The entry.
  */
 export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.Element {
-  const { entry, lead, aside, className, textClassName, statusAtEnd = false, scroller } = props;
+  const { entry, lead, aside, className, textClassName, statusAtEnd = false, scroller, beforeRetry } = props;
   const t = useTranslation();
   const words = (
     <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
@@ -66,7 +68,7 @@ export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.
         {scroller === undefined ? words : scroller(words)}
         {entry.status === 'failed' ? (
           <div className='mt-1 flex gap-1'>
-            <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => retryAnnotation(entry.id)}>
+            <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => { beforeRetry?.(); retryAnnotation(entry.id); }}>
               {t('annotationSend.retry')}
             </Button>
             <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-discard' onClick={() => discardAnnotation(entry.id)}>

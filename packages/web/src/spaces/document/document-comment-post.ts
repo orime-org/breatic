@@ -6,19 +6,18 @@
  * `postDraft` for the user's own draft (#18, A1 · A2 · A21; inner#1509),
  * which goes to the send queue (inner#2291 design 7.1).
  *
- * Two steps in this order, because the thread's id is what the mark carries:
- * create the thread, then mark the words. The library does not offer the
- * second step — `YjsThreadStore.addThreadToDocument` is `undefined`, its own
- * comment saying the store does not support it — and the fallback it would
- * otherwise use is `setMark` on the current selection, which the block entry
- * has no way to hand a range to (design §6.1).
+ * The words go with the request that opens the thread, as relative positions,
+ * and collab marks them (inner#2291). Words gone by then leave the thread in
+ * the map with no mark, and the panel leaves it out like any thread whose
+ * words are gone (§9.2's S3).
  *
  * Writing it here is what makes every entry one operation: the bubble bar
  * opens the draft on the user's selection and the block handle opens it on
  * `selectionOverBlockContent`, both posting through `postDraft`, and an
  * Agent proposal landing calls `commentOn` with the range it aims at. Both
- * ask `requestOf`, and from there on they are identical — which is what A2 asks for, a whole-block
- * comment reading the same as selecting that block's text by hand.
+ * ask `requestOf`, and from there on they are identical — which is what A2
+ * asks for, a whole-block comment reading the same as selecting that block's
+ * text by hand.
  *
  * WHERE `postDraft` TAKES THE RANGE FROM: the draft plugin, as it stands at
  * the moment of posting. The plugin is the one thing that has
@@ -73,15 +72,6 @@ export interface CommentMetadata {
   comment?: Record<string, unknown>;
 }
 
-/**
- * Whether an aim found words to mark: a block with no text gives no ranges.
- * @param ranges - What the aim read off the body.
- * @returns True when there is at least one range.
- */
-function somewhere(ranges: ReturnType<CommentAim>): ranges is NonNullable<ReturnType<CommentAim>> {
-  return ranges !== null && ranges.length > 0;
-}
-
 /** A thread ready to be opened: the store it goes to and what the store takes. */
 interface ThreadRequest {
   store: CollabThreadStore;
@@ -100,17 +90,14 @@ interface ThreadRequest {
 function requestOf(editor: CommentableEditor, body: unknown, aim: CommentAim | MediaAim, metadata: CommentMetadata): ThreadRequest | null {
   const view = editor.prosemirrorView;
   if (view === null) return null;
-  if (typeof aim === 'function' ? !somewhere(aim(view.state)) : !canCommentOnMedia(view.state.doc, aim.mediaBlockId)) {
-    return null;
-  }
+  if (typeof aim !== 'function' && !canCommentOnMedia(view.state.doc, aim.mediaBlockId)) return null;
 
   const comments = commentsOn(editor);
   if (comments === undefined) return null;
   const store = comments.threadStore;
   if (!(store instanceof CollabThreadStore)) return null;
 
-  // The words go with the request that opens the thread, as relative
-  // positions; collab marks them (inner#2291).
+  // A block with no text gives no ranges, and nothing to comment on.
   const segments = typeof aim === 'function' ? segmentsOf(view.state, aim(view.state) ?? []) : undefined;
   if (segments !== undefined && segments.length === 0) return null;
 
@@ -123,13 +110,7 @@ function requestOf(editor: CommentableEditor, body: unknown, aim: CommentAim | M
 }
 
 /**
- * Creates a thread and marks the words it is about.
- *
- * The aim is read twice: once to see there is somewhere to comment before
- * anything is created, and again after the thread exists, because creating it
- * was a round trip and the words may have moved or gone meanwhile. Gone, the
- * thread stays in the map with no mark, so the panel leaves it out like any
- * thread whose words are gone -- §9.2's S3.
+ * Opens a thread on what an aim points at.
  *
  * A full Space creates nothing (inner#1790): the thread is an `add`, asked
  * for before anything is written.
@@ -169,7 +150,7 @@ export async function commentOn(
  * @param ranges - The ranges, in document positions.
  * @returns The runs; empty when the body is not bound to its shared document.
  */
-function segmentsOf(state: EditorState, ranges: ReadonlyArray<{ from: number; to: number }>): ThreadSegment[] {
+export function segmentsOf(state: EditorState, ranges: ReadonlyArray<{ from: number; to: number }>): ThreadSegment[] {
   const binding = (prosemirrorSyncKey.getState(state) as { binding?: { type: Y.XmlFragment; mapping: unknown } } | undefined)?.binding;
   if (binding === undefined) return [];
   /**
