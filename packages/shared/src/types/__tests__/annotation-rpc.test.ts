@@ -176,6 +176,11 @@ describe("AnnotationRpcRequestSchema — metadata whitelist (design 4.2)", () =>
 });
 
 describe("AnnotationRpcRequestSchema — document target", () => {
+  it("accepts a comment over a document of 1500 paragraphs, one segment each", () => {
+    const segments = Array.from({ length: 1500 }, () => SEGMENT);
+    expect(accepts(req("annotation:thread:create", { target: { ...DOCUMENT, segments }, body: BODY }))).toBe(true);
+  });
+
   it("refuses segments on a whole-media comment", () => {
     expect(
       accepts(req("annotation:thread:create", { target: { ...DOCUMENT, segments: [SEGMENT] }, body: BODY, threadMetadata: { mediaBlockId: "block-1" } })),
