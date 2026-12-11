@@ -2079,7 +2079,7 @@ export function renderProductGuide(): string {
       "with a switch between open and all. Pressing one, its mark on the slider or its pin on the picture shows that web animation at that time with the annotation's card " +
       "beside its spot, and opens this panel with the annotation in view (switched to all when it is resolved). In the card you can reply, resolve or reopen it; " +
       "the card stays open while you work elsewhere, and its X or Esc closes it. A reply you have not sent stays in its card until you send it. " +
-      postedShows("An annotation or reply", "in its card and in the panel") +
+      postedShows("An annotation", "in its card and in the panel, a reply in its card alone,") +
       "Closing an annotation you have started writing asks before throwing it away. Everyone in the Space sees annotations as they are written.",
     `Commenters and Viewers can open both panels, play, read annotations and download videos, without ${quoted(t("spaces.webAnimation.new"))} or any action that changes something; a Commenter also writes annotations.`,
     "## 3D spaces",
