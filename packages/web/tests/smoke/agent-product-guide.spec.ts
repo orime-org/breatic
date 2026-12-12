@@ -62,6 +62,27 @@ async function ask(p: Page, question: string): Promise<ReturnType<Page['getByTes
   return p.getByTestId('message-bubble').last();
 }
 
+/**
+ * Make a node in the middle of the canvas and read off its menu what the row that opens the generation panel says,
+ * as this user's screen shows it.
+ * @param p - The signed-in page, on a canvas.
+ * @param type - The node to make.
+ * @returns The row's words.
+ */
+async function generateLabelOfNewNode(p: Page, type: 'image' | 'video'): Promise<string> {
+  const box = await visibleSpace(p).locator('.react-flow__pane').boundingBox();
+  if (box === null) throw new Error('the canvas pane has no box');
+  await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await p.getByTestId(`create-node-${type}`).click();
+  const node = visibleSpace(p).locator('.react-flow__node').first();
+  await expect(node).toBeVisible({ timeout: 20_000 });
+  await node.click({ button: 'right' });
+  const label = (await p.getByTestId('node-menu-generate').innerText()).trim();
+  await p.keyboard.press('Escape');
+  expect(label.length).toBeGreaterThan(0);
+  return label;
+}
+
 test.beforeEach(async ({ browser }) => {
   page = await browser.newPage({
     viewport: { width: 1500, height: 900 },
@@ -78,18 +99,7 @@ test('asked how to generate, names the menu item the screen shows @needs-model',
   test.setTimeout(300_000);
   spaces.push(await createSpace(page, 'canvas', `guide-${String(Date.now())}`));
 
-  // The label as this user's screen shows it, read off a real node's menu.
-  const pane = visibleSpace(page).locator('.react-flow__pane');
-  const box = await pane.boundingBox();
-  if (box === null) throw new Error('the canvas pane has no box');
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
-  await page.getByTestId('create-node-image').click();
-  const node = visibleSpace(page).locator('.react-flow__node').first();
-  await expect(node).toBeVisible({ timeout: 20_000 });
-  await node.click({ button: 'right' });
-  const label = (await page.getByTestId('node-menu-generate').innerText()).trim();
-  await page.keyboard.press('Escape');
-  expect(label.length).toBeGreaterThan(0);
+  const label = await generateLabelOfNewNode(page, 'image');
 
   const reply = await ask(page, '我想用这个图片节点生成一张图，要点哪里？');
 
@@ -97,6 +107,20 @@ test('asked how to generate, names the menu item the screen shows @needs-model',
   expect(used, `tools used: ${used.join(', ')}`).toContain('get_product_guide');
   const text = await reply.innerText();
   expect(text, `the reply: ${text}`).toContain(label);
+});
+
+test('asked how to change a reference, never opens the panel by a double-click @needs-model', async () => {
+  test.setTimeout(300_000);
+  spaces.push(await createSpace(page, 'canvas', `guide-panel-${String(Date.now())}`));
+  await generateLabelOfNewNode(page, 'video');
+
+  const reply = await ask(page, '这个视频节点的参考图怎么换？');
+
+  const used = await toolsUsed(page);
+  expect(used, `tools used: ${used.join(', ')}`).toContain('get_product_guide');
+  const text = await reply.innerText();
+  // The panel opens from the node's menu or a click; a double-click on an empty node picks a file (inner#2317).
+  expect(text, `the reply: ${text}`).not.toMatch(/双击[^。\n不]*面板/);
 });
 
 test('asked how to make it always answer a certain way, names the Project instructions entry @needs-model', async () => {
