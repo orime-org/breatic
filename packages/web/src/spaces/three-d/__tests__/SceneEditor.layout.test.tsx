@@ -14,6 +14,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { applySceneCommand, readSceneDocument } from '@web/data/yjs/scene-document';
 import { SceneSession } from '@web/data/yjs/scene-session';
 import SceneEditor from '@web/spaces/three-d/SceneEditor';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { sceneViewfinderSafeArea } from '@web/spaces/three-d/SceneViewfinder';
 import { useUIStore } from '@web/stores/ui';
 
@@ -52,8 +53,16 @@ function setup(): { session: SceneSession; doc: Y.Doc; page: ReturnType<typeof r
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); owners.push({ doc, session, client });
   const page = render(tree(session, client)); return { session, doc, page, client };
 }
-function tree(session: SceneSession, client: QueryClient, mode: 'visible' | 'hidden' = 'visible'): React.JSX.Element {
-  return <QueryClientProvider client={client}><TooltipProvider><React.Activity mode={mode}><div data-space-outlet='scene'><Bound session={session} /></div></React.Activity></TooltipProvider></QueryClientProvider>;
+function tree(session: SceneSession, client: QueryClient, mode: 'visible' | 'hidden' = 'visible', right?: boolean): React.JSX.Element {
+  return <QueryClientProvider client={client}><TooltipProvider><EditRightProvider value={right}><React.Activity mode={mode}><div data-space-outlet='scene'><Bound session={session} /></div></React.Activity></EditRightProvider></TooltipProvider></QueryClientProvider>;
+}
+/**
+ * Sets whether the session refuses writes, as a role change does.
+ * @param session - The session.
+ * @param readOnly - Whether it refuses writes.
+ */
+function setReadOnly(session: SceneSession, readOnly: boolean): void {
+  session.setEnvironment({ readOnly, connected: true, hasEverSynced: true, writeAccess: 'granted', refused: false, awareness: null });
 }
 // jsdom clears its focused element before dispatching blur, unlike the browser.
 beforeEach(() => { vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
@@ -274,6 +283,49 @@ describe('approved scene layout (inner#1724)', () => {
     act(() => restored.focus()); fireEvent.keyDown(restored, { key: 'Enter' });
     expect(readSceneDocument(doc).objects[0]?.name).toBe('Unsubmitted figure name');
     expect(session.history.undoStack).toHaveLength(1);
+  });
+  // inner#2291 design 7.2: an unconfirmed draft goes with the right to edit, also when the Space was hidden at the time.
+  it('drops an unfinished name kept behind a hidden Space once the right to edit goes (inner#2291)', async () => {
+    const { session, doc, page, client } = setup(); await screen.findByTestId('scene-native-boundary');
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+    act(() => session.select(ID, false));
+    const input = await screen.findByLabelText(t('spaces.threeD.name'));
+    act(() => input.focus()); fireEvent.change(input, { target: { value: 'Typed before the loss' } });
+    await act(async () => page.rerender(tree(session, client, 'hidden', true)));
+    act(() => setReadOnly(session, true));
+    await act(async () => page.rerender(tree(session, client, 'hidden', false)));
+    await act(async () => page.rerender(tree(session, client, 'visible', false)));
+    fireEvent.click(screen.getByTestId('scene-properties-trigger'));
+    const readOnlyBox = await screen.findByLabelText(t('spaces.threeD.name'));
+    expect(readOnlyBox).toBeDisabled();
+    expect(readOnlyBox).toHaveValue('Figure');
+    act(() => setReadOnly(session, false));
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+    const back = await screen.findByLabelText(t('spaces.threeD.name'));
+    expect(back).toHaveValue('Figure');
+    act(() => back.focus()); fireEvent.keyDown(back, { key: 'Enter' });
+    expect(readSceneDocument(doc).objects[0]?.name).toBe('Figure');
+    expect(session.history.undoStack).toHaveLength(0);
+  });
+  it('drops an unfinished name in an open panel once the right to edit goes (inner#2291)', async () => {
+    const { session, doc, page, client } = setup(); await screen.findByTestId('scene-native-boundary');
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+    act(() => session.select(ID, false));
+    const input = await screen.findByLabelText(t('spaces.threeD.name'));
+    act(() => input.focus()); fireEvent.change(input, { target: { value: 'Typed before the loss' } });
+    act(() => setReadOnly(session, true));
+    await act(async () => page.rerender(tree(session, client, 'visible', false)));
+    // The panel is put away with the right; reopening it shows the stored name.
+    expect(screen.queryByTestId('scene-right-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('scene-properties-trigger'));
+    expect(await screen.findByLabelText(t('spaces.threeD.name'))).toHaveValue('Figure');
+    act(() => setReadOnly(session, false));
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+    const back = await screen.findByLabelText(t('spaces.threeD.name'));
+    expect(back).toHaveValue('Figure');
+    act(() => back.focus()); fireEvent.keyDown(back, { key: 'Enter' });
+    expect(readSceneDocument(doc).objects[0]?.name).toBe('Figure');
+    expect(session.history.undoStack).toHaveLength(0);
   });
   it.each((['position', 'rotation', 'scale'] as const).flatMap((field) => ['X', 'Y', 'Z'].map((axis) => ({ field, axis }))))(
     'retains the rejected $field $axis draft and error across Activity hiding', async ({ field, axis }) => {
