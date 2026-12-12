@@ -9,7 +9,7 @@ import { spaceFocusRoot } from '@web/lib/space-focus-root';
 import { useCanvasContext, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { flowNodeWrapper } from '@web/spaces/canvas/flow-node-wrapper';
 import { endKeptEditor } from '@web/spaces/canvas/kept-editors';
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { TextFullscreen } from '@web/spaces/canvas/nodes/_shared/TextFullscreen';
 import { TextNodeEditor } from '@web/spaces/canvas/nodes/TextNodeEditor';
 
@@ -93,7 +93,7 @@ export function TextNodeFullscreen({ nodeId, name, exists, locked }: TextNodeFul
   if (!exists) return null;
   return (
     <TextFullscreen
-      title={name && name.length > 0 ? name : MODALITY_LABEL.text}
+      title={name && name.length > 0 ? name : modalityName('text')}
       readOnly={!canWrite}
       onClose={close}
       onOpenFocus={(body) => {

@@ -22,9 +22,8 @@ describe('IMAGE_MODE_OPTIONS', () => {
     expect(IMAGE_MODE_OPTIONS.map((o) => o.value)).toEqual([...IMAGE_GENERATION_MODES]);
   });
 
-  it('每档都带 label 和 testId（选择器直接拿它渲染）', () => {
+  it('gives every option a test id', () => {
     for (const option of IMAGE_MODE_OPTIONS) {
-      expect(option.label.length, `${option.value} 的 label`).toBeGreaterThan(0);
       expect(option.testId.length, `${option.value} 的 testId`).toBeGreaterThan(0);
     }
   });

@@ -583,7 +583,7 @@ describe("what the guide says", () => {
     expect(audio).toContain("useReferenceKinds(vm.pool)");
     expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds a\s+connected one of the kinds it takes as well/);
     // Per mode (inner#2082): the Video to Audio pool takes sounds only.
-    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in Text to Speech takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
+    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in "Text to Speech" takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
     expect(section("Inside the generation panel")).toMatch(/The lyrics box mentions text only/);
   });
 
@@ -709,7 +709,7 @@ describe("what the guide says", () => {
 
   it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
     const generating = section("Generating");
-    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to Text to Image and draws from the prompt's words alone, with no picture of the user's/i);
+    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to "Text to Image" and draws from the prompt's words alone, with no picture of the user's/i);
   });
 
   it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {

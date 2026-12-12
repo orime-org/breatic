@@ -727,7 +727,9 @@
       "nodeText": "文本",
       "nodeImage": "图片",
       "nodeVideo": "视频",
-      "nodeAudio": "音频"
+      "nodeAudio": "音频",
+      "node3d": "3D",
+      "nodeWeb": "网页"
     },
     "emptyState": {
       "title": "Canvas 是空的",
@@ -1092,7 +1094,24 @@
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
       "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
-      "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分"
+      "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分",
+      "mode": {
+        "t2i": "文生图",
+        "i2i": "图生图",
+        "t2v": "文生视频",
+        "i2v": "图生视频",
+        "first_last": "首尾帧",
+        "animate": "动作模仿",
+        "ref": "参考生视频",
+        "talking_head": "数字人口播",
+        "tts": "语音合成",
+        "voice_clone": "声音克隆",
+        "sfx": "音效",
+        "t2m": "文生音乐",
+        "a2m": "参考生音乐",
+        "t23d": "文生 3D",
+        "i23d": "图生 3D"
+      }
     },
     "nodeMenu": {
       "generate": "生成",
@@ -3588,6 +3607,57 @@
       "draw": "画图",
       "audioHint": "点时间条跳转，在上面拖动标出时间段",
       "openCount": "{count} 条未解决的批注"
+    },
+    "defaultName": {
+      "note": "便签",
+      "group": "分组"
+    },
+    "nodeNamePrefix": {
+      "ADJUST": "调色",
+      "ANGLE": "多角度",
+      "ANIMATE": "动画化",
+      "COMPRESS": "压缩",
+      "CROP": "裁剪",
+      "CUT": "剪切",
+      "DENOISE": "降噪",
+      "DUB": "翻译配音",
+      "EDIT": "编辑",
+      "EFFECTS": "音效",
+      "EQ": "均衡",
+      "ERASE": "擦除",
+      "EXPAND": "外扩",
+      "EXTEND": "延长",
+      "FRAME": "抽帧",
+      "GRID": "宫格",
+      "HDR": "HDR",
+      "INPAINT": "局部修改",
+      "INSTRUMENTAL": "伴奏",
+      "LOUDNESS": "响度",
+      "MARK": "备注",
+      "MATTE": "去背景",
+      "MOTION": "动作迁移",
+      "MUSIC": "音乐",
+      "NOBG": "去背景",
+      "PAN": "声像",
+      "PITCH": "变调",
+      "RELIGHT": "重新打光",
+      "RESTYLE": "风格化",
+      "REVERB": "混响",
+      "ROTATE": "旋转",
+      "SKETCH": "涂鸦改图",
+      "SMOOTH": "补帧",
+      "SPEECH": "语音",
+      "SPEED": "变速",
+      "SPLIT": "分割",
+      "STABLE": "稳定",
+      "UPSCALE": "放大",
+      "VOCALS": "人声",
+      "VOICE": "人声增强",
+      "COPY": "副本",
+      "UNDERSTAND": "理解",
+      "TRANSCRIBE": "转写",
+      "JOIN-VIDEO": "拼接视频",
+      "JOIN-AUDIO": "拼接音频"
     }
   },
   "auth": {
@@ -6040,5 +6110,13 @@
       "commentGone": "这条批注已删除",
       "threadGone": "这条批注已删除"
     }
+  },
+  "glossary": {
+    "studio": "工作室",
+    "project": "项目",
+    "space": "空间",
+    "work": "作品",
+    "agent": "智能体",
+    "slug": "网址名"
   }
 }

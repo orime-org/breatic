@@ -103,9 +103,8 @@ describe('AUDIO_MODE_OPTIONS (#1960)', () => {
   });
 
 
-  it('gives every option a label and a test id, like the other two panels', () => {
+  it('gives every option a test id, like the other two panels', () => {
     for (const option of AUDIO_MODE_OPTIONS) {
-      expect(option.label.length).toBeGreaterThan(0);
       expect(option.testId).toMatch(/^generate-audio-mode-/);
     }
   });

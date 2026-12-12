@@ -19,6 +19,8 @@ import {
   paramValues,
   RELAXED_MODERATION,
   storyboardSpec,
+  generationModeKey,
+  t,
   type GenerationNodeType,
   type MissingSource,
   type ModelEntry,
@@ -319,10 +321,10 @@ function describeMode(
     const declared = config[bucket]?.modes[mode];
     if (!declared) continue;
     return {
-      // The picker's word for it, which the declaration holds: the mode code
-      // is nowhere on screen, so the label is the only thing a user can
-      // match this answer against.
-      label: declared.label,
+      // The picker's word for it, in the user's interface language: the mode
+      // code is nowhere on screen, so this is the only thing a user can match
+      // the answer against (inner#2384).
+      label: t(generationModeKey(mode)),
       // One line: the yaml folds these across several, and the agent reads the
       // whole answer as a list.
       what: oneLine(declared.description),

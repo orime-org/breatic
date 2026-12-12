@@ -11,6 +11,7 @@
  */
 
 import { GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateGoalsFor, templateStyleKey } from "@breatic/shared";
+import { NODE_NAME_PREFIXES, nodeNamePrefixKey } from "@breatic/shared/mini-tools";
 
 /** Why a message is not in the guide. */
 export const REASONS = {
@@ -108,7 +109,14 @@ const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntri
 );
 
 /** Every message the guide does not quote, and what the guide does with it. */
+/** The words a mini-tool's results are named with: the guide says what they are, not each one (inner#2384). */
+const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntries(
+  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE"].includes(prefix))
+    .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
+);
+
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
+  ...TOOL_NAME_PREFIXES,
   "canvas.miniTool.videoUI.analysisFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.miniTool.videoUI.cutPoint": { excluded: REASONS.SCREEN_READER, look: /each cut's seconds can be edited in its own numbered row/ },
   "canvas.miniTool.videoUI.viewerMode": { excluded: REASONS.VIEWERS_ONLY },

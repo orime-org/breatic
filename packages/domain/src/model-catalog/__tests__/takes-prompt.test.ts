@@ -148,7 +148,7 @@ describe("assertTakesPromptDeclared (#1966)", () => {
 // 变异验证发现少了它：把 `assertTakesPromptDeclared(modality, models)` 从
 // loader 里删掉，前面 20 条照样全绿，因为真实 yaml 现在每个都写了字段。
 // 所以要喂一份缺字段的 yaml 才钉得住这条接线。
-const MODES_YAML = ["video:", "  modes:", "    t2v:", "      label: text-to-video"].join("\n");
+const MODES_YAML = ["video:", "  modes:", "    t2v:", "      description: text-to-video"].join("\n");
 
 /**
  * A filesystem holding one modality fixture and the mode declarations.

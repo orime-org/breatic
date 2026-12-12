@@ -8,7 +8,7 @@ import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 import { cn } from '@web/lib/utils';
 import {
   MODALITY_ICONS,
-  MODALITY_LABEL,
+  modalityName,
 } from '@web/spaces/canvas/nodes/_shared/modality';
 import { useInlineRename } from '@web/spaces/canvas/nodes/_shared/use-inline-rename';
 import type { Modality } from '@web/data/yjs/node-view';
@@ -74,7 +74,7 @@ export function NodeHeader({
   sharesLine = false,
 }: NodeHeaderProps): React.JSX.Element {
   const Icon = MODALITY_ICONS[modality];
-  const display = name && name.length > 0 ? name : MODALITY_LABEL[modality];
+  const display = name && name.length > 0 ? name : modalityName(modality);
   const {
     editing,
     displayName,

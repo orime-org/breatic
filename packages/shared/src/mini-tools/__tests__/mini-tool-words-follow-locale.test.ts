@@ -26,8 +26,8 @@ function leaf(lang: string, key: string): string | undefined {
 describe("mini-tool words in every interface language", () => {
   const optionKeys = MINI_TOOLS.flatMap((tool) => [
     ...tool.params.flatMap((param) =>
-      param.kind === "enum" ? param.options.filter((o) => o.label !== undefined).map((o) => miniToolOptionKey(tool.id, param.key, o.value)) : []),
-    ...(tool.variant?.options ?? []).map((_, i) => miniToolVariantKey(tool.id, i)),
+      "kind" in param && param.kind === "enum" ? param.options.filter((o) => o.label !== undefined).map((o) => miniToolOptionKey(tool.id, param.key, o.value)) : []),
+    ...("variant" in tool && tool.variant !== undefined ? tool.variant.options : []).map((_, i) => miniToolVariantKey(tool.id, i)),
   ]);
 
   it.each(LOCALES)("%s names every labelled option and variant", (lang) => {
@@ -36,11 +36,16 @@ describe("mini-tool words in every interface language", () => {
   });
 
   it("names every prefix a tool, a copy or a reading gives a new node", () => {
-    const fromTools = MINI_TOOLS.flatMap((tool) => [...(tool.outputs ?? []), ...(tool.variant?.options.flatMap((o) => o.outputs) ?? [])].map((o) => o.namePrefix));
+    const fromTools = MINI_TOOLS.flatMap((tool) => [
+      ...("outputs" in tool && tool.outputs !== undefined ? tool.outputs : []),
+    ...("output" in tool && tool.output !== undefined ? [tool.output] : []),
+      ...("variant" in tool && tool.variant !== undefined ? tool.variant.options.flatMap((o) => o.outputs) : []),
+    ].map((o) => o.namePrefix));
     for (const prefix of [...fromTools, "COPY", "UNDERSTAND", "TRANSCRIBE", "FRAME", "SPLIT"]) expect(NODE_NAME_PREFIXES).toContain(prefix);
     for (const lang of LOCALES) {
       expect(NODE_NAME_PREFIXES.filter((prefix) => !(leaf(lang, nodeNamePrefixKey(prefix)) ?? "").trim()), lang).toEqual([]);
     }
-    expect(NODE_NAME_PREFIXES.filter((prefix) => /[A-Za-z]/.test(leaf("zh-CN", nodeNamePrefixKey(prefix)) ?? "A"))).toEqual([]);
+    // HDR reads the same in every language, as the tool itself is named.
+    expect(NODE_NAME_PREFIXES.filter((prefix) => /[A-Za-z]/.test((leaf("zh-CN", nodeNamePrefixKey(prefix)) ?? "A").replace(/HDR/g, "")))).toEqual([]);
   });
 });

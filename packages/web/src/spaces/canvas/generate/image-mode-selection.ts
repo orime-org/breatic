@@ -26,8 +26,8 @@ export type ImageGenMode = 't2i' | 'i2i';
  * reason.
  */
 export const IMAGE_MODE_OPTIONS: ReadonlyArray<ModeOption> = [
-  { value: 't2i', label: 'Text to Image', testId: 'generate-mode-t2i' },
-  { value: 'i2i', label: 'Image to Image', testId: 'generate-mode-i2i' },
+  { value: 't2i', testId: 'generate-mode-t2i' },
+  { value: 'i2i', testId: 'generate-mode-i2i' },
 ];
 
 /** Where a node lands when nothing it stored can be served (#1951). */

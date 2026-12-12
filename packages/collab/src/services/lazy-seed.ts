@@ -97,7 +97,7 @@ export async function lazySeedMeta(
   const { projectId } = parsed;
   // The Space type chosen at create time (stored on the project row; canvas for a missing or legacy row), and whether
   // the Project is a copy still being copied.
-  const { kind, copying } = await loadSeedFacts(projectId);
+  const { kind, copying, name } = await loadSeedFacts(projectId);
   if (copying) {
     logger.info({ projectId, documentName }, "meta_load_refused_copy_in_progress");
     throw new DuplicateInProgressError(projectId);
@@ -107,8 +107,10 @@ export async function lazySeedMeta(
   const spaceId = deriveId(projectId);
 
   // The Space's only name is the one on its tab, held in meta below — the
-  // content document carries no name of its own.
-  const spaceName = defaultSpaceName(kind);
+  // content document carries no name of its own. It is the name the server
+  // stored in its creator's language (inner#2384); a Project made before that
+  // is named by its type.
+  const spaceName = name ?? defaultSpaceName(kind);
 
   // Content doc FIRST, then meta — a Space must never be visible in meta
   // before its content doc exists. Both are `ON CONFLICT DO NOTHING` +
@@ -138,7 +140,7 @@ export async function lazySeedMeta(
         actorUserId: null,
         type: "space:created",
         spaceId,
-        payload: { spaceName: defaultSpaceName(kind) },
+        payload: { spaceName },
       });
     } catch (e) {
       logger.error({ err: e, projectId, spaceId }, "activity_seed_failed");

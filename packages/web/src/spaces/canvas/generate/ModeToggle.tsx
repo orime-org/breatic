@@ -3,6 +3,9 @@
 
 import * as React from 'react';
 
+import { generationModeKey } from '@breatic/shared';
+
+import { useTranslation } from '@web/i18n/use-translation';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 
@@ -10,12 +13,6 @@ import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-
 export interface ModeOption {
   /** The mode id written to the node (`t2i` / `i2v` / …). */
   value: string;
-  /**
-   * Display label — English only, never localized (user 2026-07-10 item 15).
-   * These are product mode names in the do-not-translate spirit of the DNT
-   * glossary, so they read identically across all locales.
-   */
-  label: string;
   /** Stable test id for this option row. */
   testId: string;
 }
@@ -94,9 +91,11 @@ interface ModePillProps extends ModeToggleProps {
  * @returns The pill.
  */
 export function ModePill({ value, options, onChange, triggerTestId, avoidCollisions, onOpenChange, disabled }: ModePillProps): React.JSX.Element {
+  const t = useTranslation();
   const select = React.useCallback((next: string | number): void => onChange(String(next)), [onChange]);
+  const named = options.map((option) => ({ ...option, label: t(generationModeKey(option.value)) }));
   return (
-    <ChoiceMenu value={value} options={options} onSelect={select} triggerTestId={triggerTestId} triggerClassName='shrink-0 rounded-full'
+    <ChoiceMenu value={value} options={named} onSelect={select} triggerTestId={triggerTestId} triggerClassName='shrink-0 rounded-full'
       side='top' avoidCollisions={avoidCollisions} onOpenChange={onOpenChange} disabled={disabled} />
   );
 }

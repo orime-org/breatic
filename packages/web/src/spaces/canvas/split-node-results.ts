@@ -27,7 +27,7 @@ import { planGroupAround } from '@web/spaces/canvas/group-creation';
 import { writeGroup } from '@web/spaces/canvas/group-write';
 import { nodeHeight } from '@web/spaces/canvas/mini-tool/output-placement';
 import type { BuiltGroup } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
 
@@ -72,7 +72,7 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
     const heights = cells.slice(row * cols, row * cols + cols).map((cell) => nodeHeight(cell.status === 'done' ? sizeOf(cell.result) : undefined));
     top += Math.max(...heights) + GAP_PX;
   }
-  const name = typeof data.get('name') === 'string' ? (data.get('name') as string) : MODALITY_LABEL[type];
+  const name = typeof data.get('name') === 'string' ? (data.get('name') as string) : modalityName(type);
   const built = cells.flatMap((cell, index) => {
     if (cell.status !== 'done') return [];
     const position = { x: base.x + ((index % cols) - firstCol) * NODE_STEP.x, y: base.y + tops[Math.floor(index / cols)] };

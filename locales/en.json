@@ -727,7 +727,9 @@
       "nodeText": "Text",
       "nodeImage": "Image",
       "nodeVideo": "Video",
-      "nodeAudio": "Audio"
+      "nodeAudio": "Audio",
+      "node3d": "3D",
+      "nodeWeb": "Web"
     },
     "emptyState": {
       "title": "The canvas is empty",
@@ -1113,7 +1115,24 @@
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
-      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
+      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits",
+      "mode": {
+        "t2i": "Text to Image",
+        "i2i": "Image to Image",
+        "t2v": "Text to Video",
+        "i2v": "Image to Video",
+        "first_last": "First-Last Frame",
+        "animate": "Image Animation",
+        "ref": "Reference to Video",
+        "talking_head": "Talking Head",
+        "tts": "Text to Speech",
+        "voice_clone": "Voice Cloning",
+        "sfx": "Sound Effects",
+        "t2m": "Text to Music",
+        "a2m": "Reference to Music",
+        "t23d": "Text to 3D",
+        "i23d": "Image to 3D"
+      }
     },
     "edge": {
       "delete": "Delete connection"
@@ -3588,6 +3607,57 @@
       "draw": "Draw",
       "audioHint": "Click the strip to jump, drag along it to mark a range",
       "openCount": "{count, plural, one {# open annotation} other {# open annotations}}"
+    },
+    "defaultName": {
+      "note": "Note",
+      "group": "Group"
+    },
+    "nodeNamePrefix": {
+      "ADJUST": "ADJUST",
+      "ANGLE": "ANGLE",
+      "ANIMATE": "ANIMATE",
+      "COMPRESS": "COMPRESS",
+      "CROP": "CROP",
+      "CUT": "CUT",
+      "DENOISE": "DENOISE",
+      "DUB": "DUB",
+      "EDIT": "EDIT",
+      "EFFECTS": "EFFECTS",
+      "EQ": "EQ",
+      "ERASE": "ERASE",
+      "EXPAND": "EXPAND",
+      "EXTEND": "EXTEND",
+      "FRAME": "FRAME",
+      "GRID": "GRID",
+      "HDR": "HDR",
+      "INPAINT": "INPAINT",
+      "INSTRUMENTAL": "INSTRUMENTAL",
+      "LOUDNESS": "LOUDNESS",
+      "MARK": "MARK",
+      "MATTE": "MATTE",
+      "MOTION": "MOTION",
+      "MUSIC": "MUSIC",
+      "NOBG": "NOBG",
+      "PAN": "PAN",
+      "PITCH": "PITCH",
+      "RELIGHT": "RELIGHT",
+      "RESTYLE": "RESTYLE",
+      "REVERB": "REVERB",
+      "ROTATE": "ROTATE",
+      "SKETCH": "SKETCH",
+      "SMOOTH": "SMOOTH",
+      "SPEECH": "SPEECH",
+      "SPEED": "SPEED",
+      "SPLIT": "SPLIT",
+      "STABLE": "STABLE",
+      "UPSCALE": "UPSCALE",
+      "VOCALS": "VOCALS",
+      "VOICE": "VOICE",
+      "COPY": "COPY",
+      "UNDERSTAND": "UNDERSTAND",
+      "TRANSCRIBE": "TRANSCRIBE",
+      "JOIN-VIDEO": "JOIN-VIDEO",
+      "JOIN-AUDIO": "JOIN-AUDIO"
     }
   },
   "auth": {
@@ -6040,5 +6110,13 @@
       "commentGone": "This comment was deleted",
       "threadGone": "This annotation was deleted"
     }
+  },
+  "glossary": {
+    "studio": "Studio",
+    "project": "Project",
+    "space": "Space",
+    "work": "Work",
+    "agent": "Agent",
+    "slug": "Slug"
   }
 }

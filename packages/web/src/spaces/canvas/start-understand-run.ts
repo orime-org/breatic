@@ -17,6 +17,7 @@
  * call the act. Everything else is shared, so a fix to one is a fix to both.
  */
 
+import { nodeNamePrefix } from '@breatic/shared/mini-tools';
 import { getLocale, t } from '@breatic/shared';
 
 import {
@@ -97,12 +98,12 @@ export type Reading = 'understand' | 'transcribe';
  */
 const READINGS: Readonly<Record<Reading, { prefix: string; sourceGone: string; couldNotStart: string }>> = {
   understand: {
-    prefix: 'UNDERSTAND-',
+    prefix: 'UNDERSTAND',
     sourceGone: 'canvas.understand.sourceGone',
     couldNotStart: 'canvas.understand.couldNotStart',
   },
   transcribe: {
-    prefix: 'TRANSCRIBE-',
+    prefix: 'TRANSCRIBE',
     sourceGone: 'canvas.transcribe.sourceGone',
     couldNotStart: 'canvas.transcribe.couldNotStart',
   },
@@ -265,7 +266,7 @@ function buildReadingRun(
     data: {
       ...built.data,
       ...(source.name !== undefined && {
-        name: READINGS[reading].prefix + source.name,
+        name: `${nodeNamePrefix(READINGS[reading].prefix)}-${source.name}`,
       }),
     },
   };

@@ -78,11 +78,11 @@ const MODES = [
   "video:",
   "  modes:",
   "    i2v:",
-  "      label: Image to Video",
+  "      description: Image to Video",
   "audio:",
   "  modes:",
   "    a2m:",
-  "      label: Reference to Music",
+  "      description: Reference to Music",
 ].join("\n");
 
 /**

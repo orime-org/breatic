@@ -117,6 +117,7 @@ export {
   VIDEO_GENERATION_MODES,
   AUDIO_GENERATION_MODES,
   THREE_D_GENERATION_MODES,
+  generationModeKey,
   SCENE_VIEW_SLOTS,
   GENERATION_NODE_BUCKETS,
   GENERATION_NODE_MODES,
@@ -241,7 +242,7 @@ export type {
 } from "@shared/types/project-invite.js";
 
 export type { SpaceType, Space } from "@shared/types/space.js";
-export { SpaceTypeSchema, spaceContentReadable } from "@shared/types/space.js";
+export { SpaceTypeSchema, spaceContentReadable, spaceTypeNameKey } from "@shared/types/space.js";
 
 export {
   PROJECT_ACTIVITY_TYPES,

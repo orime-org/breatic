@@ -28,6 +28,9 @@ import {
   SCENE_LOOK_MAX_PARTS,
   SCENE_POSE_MAX_KEYS,
   TIMELINE_MAX_GAIN,
+  AUDIO_GENERATION_MODES,
+  IMAGE_GENERATION_MODES,
+  VIDEO_GENERATION_MODES,
   canConnect,
   canGenerate,
   t,
@@ -138,6 +141,37 @@ function mentionsReach(where: string, thing: string, rewritable: boolean): strin
  */
 function quoted(message: string): string {
   return `"${message}"`;
+}
+
+/** Each generation mode's name, read with its message id spelled out (inner#2384). */
+const MODE_NAMES: Readonly<Record<string, () => string>> = {
+  t2i: () => t("canvas.generatePanel.mode.t2i"),
+  i2i: () => t("canvas.generatePanel.mode.i2i"),
+  t2v: () => t("canvas.generatePanel.mode.t2v"),
+  i2v: () => t("canvas.generatePanel.mode.i2v"),
+  first_last: () => t("canvas.generatePanel.mode.first_last"),
+  animate: () => t("canvas.generatePanel.mode.animate"),
+  ref: () => t("canvas.generatePanel.mode.ref"),
+  talking_head: () => t("canvas.generatePanel.mode.talking_head"),
+  tts: () => t("canvas.generatePanel.mode.tts"),
+  voice_clone: () => t("canvas.generatePanel.mode.voice_clone"),
+  sfx: () => t("canvas.generatePanel.mode.sfx"),
+  t2m: () => t("canvas.generatePanel.mode.t2m"),
+  a2m: () => t("canvas.generatePanel.mode.a2m"),
+  t23d: () => t("canvas.generatePanel.mode.t23d"),
+  i23d: () => t("canvas.generatePanel.mode.i23d"),
+};
+
+/**
+ * A generation mode as its picker names it, in the user's interface language.
+ * @param mode - The mode code.
+ * @returns The quoted name.
+ * @throws {Error} When the mode has no name here.
+ */
+function modeName(mode: string): string {
+  const name = MODE_NAMES[mode];
+  if (name === undefined) throw new Error(`the guide has no name for mode ${mode}`);
+  return quoted(name());
 }
 
 /**
@@ -861,11 +895,16 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.current"))}, and choosing one opens ${quoted(t("canvas.miniTool.video.extract-frames.label"))} ` +
       "on that node with that frame chosen.",
     "Every picture, video, sound and text node shows its name just above its top-left corner, after a type " +
-    "icon. A node the user makes is named Text, Image, Audio or Video in every language, and a node placed " +
-      "from a proposal card has the name the card showed. A copied node or group is named COPY- followed by the " +
-      "original's name, while nodes copied along inside a group keep their names; a node made by " +
-      `${quoted(t("canvas.nodeMenu.understand"))} is named UNDERSTAND- followed by the name of the node it read; ` +
-      `${quoted(t("canvas.nodeMenu.transcribe"))} makes one named TRANSCRIBE- followed by the source node's name. ` +
+    "icon. A new node is named by its kind as the screen of whoever made it names it, " +
+      `${quoted(t("canvas.handle.nodeText"))}, ${quoted(t("canvas.handle.nodeImage"))}, ${quoted(t("canvas.handle.nodeAudio"))}, ` +
+      `${quoted(t("canvas.handle.nodeVideo"))}, ${quoted(t("canvas.handle.node3d"))} or ${quoted(t("canvas.handle.nodeWeb"))}, a new sticky note ` +
+      `${quoted(t("canvas.defaultName.note"))} and a new group ${quoted(t("canvas.defaultName.group"))}; the name stays as it was written ` +
+      "when someone with another interface language opens it. A node placed from a proposal card has the name the card showed. " +
+      `A copied node or group is named ${quoted(t("canvas.nodeNamePrefix.COPY"))}, a hyphen and the original's name, ` +
+      "while nodes copied along inside a group keep their names; a node made by " +
+      `${quoted(t("canvas.nodeMenu.understand"))} is named ${quoted(t("canvas.nodeNamePrefix.UNDERSTAND"))}, a hyphen and the name of the node it read; ` +
+      `${quoted(t("canvas.nodeMenu.transcribe"))} makes one named ${quoted(t("canvas.nodeNamePrefix.TRANSCRIBE"))}, a hyphen and the source node's name; ` +
+      "a node a mini-tool makes is named with a word for what the tool did, a hyphen and the source node's name. " +
       "Double-click the name to rename it: Enter or clicking away saves, Esc or an empty name keeps the old one. " +
       "A group's name sits at its top-left and renames the same way. A locked node's or group's name cannot be " +
       "changed, and double-clicking it does nothing.",
@@ -1119,7 +1158,7 @@ export function renderProductGuide(): string {
       "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
       `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
       `${templateMenuLine("audio", "A sound node")} Film styles are text to image only: picking one sets the node to ` +
-      "Text to Image and draws from the prompt's words alone, with no picture of the user's. A template whose model this " +
+      `${modeName("t2i")} and draws from the prompt's words alone, with no picture of the user's. A template whose model this ` +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
       "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
       `buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first) that filters the list, and a set with pictures ` +
@@ -1257,7 +1296,7 @@ export function renderProductGuide(): string {
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
-    "The bottom row, left to right: the mode, named in English on every screen (for example Text to Image); the " +
+    `The bottom row, left to right: the mode (for example ${modeName("t2i")}); the ` +
       "model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · Medium, or " +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
       "when there is nothing to list yet; when the model's name or the pill is cut short, hovering it shows the " +
@@ -1274,6 +1313,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
       `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
+    `The mode list of a picture node holds ${IMAGE_GENERATION_MODES.map(modeName).join(", ")}; of a video node, ` +
+      `${VIDEO_GENERATION_MODES.map(modeName).join(", ")}; of a sound node, ${AUDIO_GENERATION_MODES.map(modeName).join(", ")}, ` +
+      "each shown only while a model this deployment reaches backs it.",
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
       "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
@@ -1394,7 +1436,7 @@ export function renderProductGuide(): string {
       "that takes them shows them again.",
     `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. In the prompt a ` +
       "connected text node can be mentioned, and on a model that takes reference pictures or sounds a connected one " +
-      "of the kinds it takes as well: Seed Audio 1.5 in Text to Speech takes connected pictures and sounds, and Seed " +
+      `of the kinds it takes as well: Seed Audio 1.5 in ${modeName("tts")} takes connected pictures and sounds, and Seed ` +
       "Audio 1.5 Video to Audio takes connected sounds only; anything else connected shows as a faded chip and goes in through a slot " +
       "where the model has one. The lyrics box mentions text only. On a model with voices the settings pill shows a speaker icon and the current voice and " +
       "settings, for example Alex · 1.00x, or " +
@@ -2120,8 +2162,8 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.force.low_poly_skips_parts"))} ${quoted(t("spaces.threeD.force.pbr_needs_texture"))} ${quoted(t("spaces.threeD.force.parts_geometry_only"))} or ${quoted(t("spaces.threeD.force.fast_uses_v35"))} ` +
       "A value a setting does not accept shows the rule it breaks under that setting. " +
       "The middle part holds the mode's own content and, below it, its own settings laid out the same way. " +
-      `For Text to 3D that is the ${quoted(t("spaces.threeD.generateDialog.prompt"))} box with a character count. ` +
-      `For Image to 3D it is ${quoted(t("spaces.threeD.generateDialog.views"))}: four view slots, ${quoted(t("spaces.threeD.generateDialog.view.front"))}, ` +
+      `For ${modeName("t23d")} that is the ${quoted(t("spaces.threeD.generateDialog.prompt"))} box with a character count. ` +
+      `For ${modeName("i23d")} it is ${quoted(t("spaces.threeD.generateDialog.views"))}: four view slots, ${quoted(t("spaces.threeD.generateDialog.view.front"))}, ` +
       `${quoted(t("spaces.threeD.generateDialog.view.left"))}, ${quoted(t("spaces.threeD.generateDialog.view.back"))} and ${quoted(t("spaces.threeD.generateDialog.view.right"))}, ` +
       `with ${quoted(t("spaces.threeD.generateDialog.view.front"))} marked ${quoted(t("spaces.threeD.generateDialog.required"))} and the line ` +
       `${quoted(t("spaces.threeD.generateDialog.viewsHint"))} The slot to fill next has a plus button whose menu offers ` +
@@ -2135,10 +2177,10 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.picker.project"))} lists this Project's pictures, and ${quoted(t("spaces.threeD.picker.more"))} reads the next page; ` +
       `${quoted(t("spaces.threeD.picker.local"))} takes ${quoted(t("spaces.threeD.picker.formats"))} through ${quoted(t("spaces.threeD.picker.chooseFile"))}, which uploads into the slot. ` +
       "Clicking a picture or choosing a file closes it and fills the slot. " +
-      "The bottom row has a rounded mode button at the left showing Text to 3D or Image to 3D, named in English on every screen, whose list opens upward to switch, " +
+      `The bottom row has a rounded mode button at the left showing ${modeName("t23d")} or ${modeName("i23d")}, whose list opens upward to switch, ` +
       "followed by the model that runs, Tripo H3.1; at the right, a star with the credit " +
       "estimate and the round button with an upward arrow, which generates. That button is unavailable while a view is uploading, a setting is not accepted, " +
-      "the prompt is empty (Text to 3D), no view is filled or a view's upload failed (Image to 3D). " +
+      `the prompt is empty (${modeName("t23d")}), no view is filled or a view's upload failed (${modeName("i23d")}). ` +
       `On the answer it closes and the ${quoted(t("spaces.threeD.tasks"))} panel opens on the new row, clearing the panel's filters if they would hide it; a generation that could not start gets its row too, with the reason and Retry. ` +
       "Closing the dialog while the generation is being submitted lets the submission carry on, and its answer still opens the panel on the new row. " +
       "A refusal, such as too few credits or a view that is not a picture of this Project, keeps the dialog open with everything in it and says why in a short message. " +
@@ -2216,7 +2258,7 @@ export function renderProductGuide(): string {
       "and the panel stays open for the next one; a row that timed out but whose model arrived later has it too. " +
       `A failed row, and a timed-out one with no model, has ${quoted(t("spaces.threeD.taskList.remove"))}; the page that uploaded a failed row also has ` +
       `${quoted(t("spaces.threeD.taskList.retry"))} when sending the same file again could succeed, until that page is reloaded. ` +
-      `A generation row shows its name (for Text to 3D, the start of its prompt), ${quoted(t("spaces.threeD.taskList.kindGeneration"))}, for Image to 3D the input pictures as thumbnails (resting the pointer on one previews it), ` +
+      `A generation row shows its name (for ${modeName("t23d")}, the start of its prompt), ${quoted(t("spaces.threeD.taskList.kindGeneration"))}, for ${modeName("i23d")} the input pictures as thumbnails (resting the pointer on one previews it), ` +
       `then the model · who started it · ${quoted(t("spaces.threeD.taskList.originSpace"))} or ${quoted(t("spaces.threeD.taskList.originAgent"))} (with a robot icon), and its state: ` +
       `${quoted(t("spaces.threeD.taskList.generating"))}, with the minutes after the first, ${quoted(t("spaces.threeD.taskList.done"))}, ` +
       `${quoted(t("spaces.threeD.taskList.failed"))} with its reason, or ${quoted(t("spaces.threeD.taskList.expired"))}; one whose model arrived after it timed out shows ${quoted(t("spaces.threeD.taskList.done"))}. ` +
@@ -2230,14 +2272,14 @@ export function renderProductGuide(): string {
       `Any row whose model is in the scene has ${quoted(t("spaces.threeD.taskList.locate"))}, which selects every object placed from it, turns the view so they are all in sight, and keeps the panel open. ` +
       `A row holding a model cannot be removed. A Viewer sees the list with no button but ${quoted(t("spaces.threeD.taskList.locate"))}. ` +
       `When there are none it says ${quoted(t("spaces.threeD.taskList.empty"))} The project activity records each import whose file was uploaded, under the model's name; importing a model this studio already has adds no activity entry.`,
-    `A 3D generation you propose appears in this chat as a card headed ${quoted(t("chat.sceneProposal.title"))}: your short reason, the mode (Text to 3D or Image to 3D, in English), ` +
+    `A 3D generation you propose appears in this chat as a card headed ${quoted(t("chat.sceneProposal.title"))}: your short reason, the mode (${modeName("t23d")} or ${modeName("i23d")}), ` +
       `the model, the estimated credits, the prompt or the input pictures, the main settings (the switches that are on, each switch that is on by default but turned off as its name followed by ${quoted(t("canvas.generatePanel.switchOff"))}, and each choice after its setting's name), and ${quoted(t("chat.sceneProposal.open"))}. ` +
       "The card belongs to no particular Space: pressing it opens the generation dialog in the middle of the screen of the 3D Space in front, filled with the proposal and saying " +
       `${quoted(t("spaces.threeD.generateDialog.descriptionAgent"))} The card itself generates nothing; the user checks the dialog and presses its round button. ` +
       `With no 3D Space in front it shows ${quoted(t("chat.sceneProposal.needScene"))} and opens nothing. ` +
       `While that Space is already submitting a generation, the card, like a generation row's Retry, shows ${quoted(t("spaces.threeD.proposalBusy"))} and changes nothing. ` +
       "The 3D Space only generates 3D models; images are generated on the Canvas. To start from a new picture, generate it on a Canvas first, " +
-      `then choose it in an Image to 3D view slot with ${quoted(t("spaces.threeD.generateDialog.pickProject"))}.`,
+      `then choose it in an ${modeName("i23d")} view slot with ${quoted(t("spaces.threeD.generateDialog.pickProject"))}.`,
     `The ${quoted(t("spaces.threeD.objects"))} panel lists scene objects; when empty it says ${quoted(t("spaces.threeD.empty"))} ` +
       "Click an object in the list or viewport to select it; Shift-click adds it to or removes it from the selection. " +
       "Click empty space to clear the selection. Selected objects have outlines; the list also marks selected rows and locked objects.",
@@ -2315,7 +2357,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.look.gloss"))}, ${quoted(t("spaces.threeD.look.metalness"))}, ${quoted(t("spaces.threeD.look.opacity"))} and ${quoted(t("spaces.threeD.look.transmission"))} sliders (transmission lets light through, for glass or water), ${quoted(t("spaces.threeD.look.emission"))} (its value and a swatch) and a ${quoted(t("spaces.threeD.look.emissionIntensity"))} slider. ` +
       `A slider or the colour picker shows the change while you drag and saves it once when you let go. ` +
       `With no image the image row has ${quoted(t("spaces.threeD.look.chooseImage"))}; with one it shows ${quoted(t("spaces.threeD.look.replaceImage"))} and ${quoted(t("spaces.threeD.look.removeImage"))}, followed by ${quoted(t("spaces.threeD.look.repeat"))} and ${quoted(t("spaces.threeD.look.offset"))} (two boxes each, X across and Y down, saved with Enter or on leaving the box; a value outside the range stays in its box, which shows ${quoted(t("spaces.threeD.valueFailed"))}) and a ${quoted(t("spaces.threeD.look.rotation"))} slider. ` +
-      `Choosing an image opens the same picker as Image to 3D: a picture of this Project, or a PNG, JPEG or WebP file from the computer, which uploads while you go on working; the Space cannot be closed while the file is still being sent, and once it is sent the image lands on the part it was chosen for even if the Space is closed; its row in the part list shows the percentage, and the image row shows it in place of the picture with ${quoted(t("spaces.threeD.taskList.running"))}, until the image is on the part. An uploaded image is put on by the server, so undo does not take it off; ${quoted(t("spaces.threeD.look.removeImage"))} does. ` +
+      `Choosing an image opens the same picker as ${modeName("i23d")}: a picture of this Project, or a PNG, JPEG or WebP file from the computer, which uploads while you go on working; the Space cannot be closed while the file is still being sent, and once it is sent the image lands on the part it was chosen for even if the Space is closed; its row in the part list shows the percentage, and the image row shows it in place of the picture with ${quoted(t("spaces.threeD.taskList.running"))}, until the image is on the part. An uploaded image is put on by the server, so undo does not take it off; ${quoted(t("spaces.threeD.look.removeImage"))} does. ` +
       `${quoted(t("spaces.threeD.look.removeImage"))} takes off an image you put on, with its tiling, and brings back the model's own; on the model's own image it turns the image off, leaving the colour. ` +
       `${quoted(t("spaces.threeD.look.resetPart"))} puts the part back as the model made it, and ${quoted(t("spaces.threeD.look.resetAll"))} does that for every part; each is one undo step. ` +
       `A part that is not lit says ${quoted(t("spaces.threeD.look.unlitNote"))} and a line or point part says ${quoted(t("spaces.threeD.look.lineNote"))} with the other settings greyed. ` +

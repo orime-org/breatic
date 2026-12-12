@@ -335,6 +335,9 @@ export const projects = pgTable(
     initialSpaceType: varchar("initial_space_type", { length: 16 })
       .default("canvas")
       .notNull(),
+    // The first Space's name in its creator's interface language (0161,
+    // inner#2384); null on a Project made before it, named by its type.
+    initialSpaceName: varchar("initial_space_name", { length: 80 }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     // Archive (0090, #1222): an archived project is read-only for every
     // member until its studio's admin restores it. The two move together —

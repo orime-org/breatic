@@ -52,14 +52,12 @@ export interface AudioModeOption extends ModeOption {
 export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   {
     value: 'tts',
-    label: 'Text to Speech',
     testId: 'generate-audio-mode-tts',
     slots: [],
     placeholderKey: 'canvas.generatePanel.audioPromptPlaceholder',
   },
   {
     value: 'voice_clone',
-    label: 'Voice Cloning',
     testId: 'generate-audio-mode-voice-clone',
     slots: ['refAudio'],
     // The same words as text to speech: both ask for lines to be spoken, and
@@ -68,14 +66,12 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   },
   {
     value: 'sfx',
-    label: 'Sound Effects',
     testId: 'generate-audio-mode-sfx',
     slots: ['soundVideo'],
     placeholderKey: 'canvas.generatePanel.sfxPromptPlaceholder',
   },
   {
     value: 't2m',
-    label: 'Text to Music',
     testId: 'generate-audio-mode-t2m',
     slots: ['moodImage'],
     // A style brief, not lines to speak — the words go in the lyrics box.
@@ -84,7 +80,6 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   },
   {
     value: 'a2m',
-    label: 'Reference to Music',
     testId: 'generate-audio-mode-a2m',
     slots: ['musicSong', 'coverSong', 'musicMelody', 'musicVocal', 'soundVideo'],
     placeholderKey: 'canvas.generatePanel.musicPromptPlaceholder',
@@ -95,7 +90,6 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
 /** What a mode this panel does not offer collects and asks for: nothing. */
 const NOT_OURS: AudioModeOption = {
   value: '',
-  label: '',
   testId: 'generate-audio-mode-none',
   slots: [],
   placeholderKey: 'canvas.generatePanel.audioPromptPlaceholder',

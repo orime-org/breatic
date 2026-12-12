@@ -54,11 +54,10 @@ describe("first-last frame config wiring (#1904)", () => {
   it("defines the mode in modes.yaml, where the agent reads its mode list", () => {
     const modes = parse(readFileSync(MODES_YAML, "utf8")) as Record<
       string,
-      { modes?: Record<string, { label?: string; description?: string }> }
+      { modes?: Record<string, { description?: string }> }
     >;
     const firstLast = modes.video?.modes?.first_last;
     expect(firstLast).toBeTruthy();
-    expect(typeof firstLast!.label).toBe("string");
     expect(firstLast!.description?.trim().length).toBeGreaterThan(0);
   });
 
