@@ -144,7 +144,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
   const labels = React.useMemo(() => ({ visual: [], nameOf: (trackId: string): string | null => {
     const at = TRANSITION_TRACK_IDS.indexOf(trackId as typeof TRANSITION_TRACK_IDS[number]);
     const item = at < 0 ? undefined : clips[at];
-    return item === undefined ? null : `${at + 1}. ${inputNames.get(item.inputId) ?? ''}`;
+    return item === undefined ? null : `${at + 1} · ${inputNames.get(item.inputId) ?? ''}`;
   } }), [clips, inputNames]);
   // A trimmed outer end has room to be dragged back into: before the first clip as much of its trimmed head, after the
   // second as much of its untrimmed remainder, each at most the kept timeline's length so that a short piece of a long
@@ -242,7 +242,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
         <h3 className='border-b border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineProperties')}</h3>
         <ScrollArea className='min-h-0'><fieldset disabled={disabled} className='grid min-w-0'>
           {clip === undefined ? <p className='p-3 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.selectedClipEmpty')}</p> : <div className='grid min-w-0 gap-3 p-3'>
-            <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.selectedClip')}<Select value={clip.clipId} onValueChange={setSelected}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{clips.map((item, index) => <SelectItem key={item.clipId} value={item.clipId}>{index + 1}. {inputNames.get(item.inputId)}</SelectItem>)}</SelectContent></Select></label>
+            <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.selectedClip')}<Select value={clip.clipId} onValueChange={setSelected}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{clips.map((item, index) => <SelectItem key={item.clipId} value={item.clipId}>{index + 1} · {inputNames.get(item.inputId)}</SelectItem>)}</SelectContent></Select></label>
             {clipGrid === undefined ? null : <div data-testid='video-clip-lengths' className='grid gap-1 text-xs tabular-nums text-muted-foreground'>
               <span>{t('canvas.miniTool.videoUI.sourceDuration')}: {gridSeconds(clipGrid, clipGrid.frameCount).toFixed(2)} s</span>
               <span>{t('canvas.miniTool.videoUI.clipDuration')}: {gridSeconds(clipGrid, clip.out - clip.in).toFixed(2)} s</span>
