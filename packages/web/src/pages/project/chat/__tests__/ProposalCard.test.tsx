@@ -974,6 +974,17 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     expect(screen.queryByTestId('proposal-run')).toBeNull();
   });
 
+  it('draws the button that runs as the filled one, and the button that only lands as outline', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard(EDIT);
+    expect(screen.getByTestId('proposal-apply-run').className).toContain('bg-primary');
+    expect(screen.getByTestId('proposal-apply').className).not.toContain('bg-primary');
+    cleanup();
+    renderCard();
+    expect(screen.getByTestId('proposal-run').className).toContain('bg-primary');
+    expect(screen.getByTestId('proposal-place').className).not.toContain('bg-primary');
+  });
+
   it('offers only Apply when nothing on the card generates, as a text node rewritten', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard(REWORD);

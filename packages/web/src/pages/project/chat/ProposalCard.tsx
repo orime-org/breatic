@@ -269,7 +269,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       {/* Placed against the whole row, so the menu lines up with the card whichever button opened it. */}
       <PopoverAnchor virtualRef={actionsRef} />
       <PopoverTrigger asChild>
-        <ProposalAction data-testid={`proposal-${kind}`} loading={waiting === kind} disabled={waiting !== null && waiting !== kind}>{label}</ProposalAction>
+        <ProposalAction data-testid={`proposal-${kind}`} runs={kind === 'run'} loading={waiting === kind} disabled={waiting !== null && waiting !== kind}>{label}</ProposalAction>
       </PopoverTrigger>
       <PopoverContent side='top' align='end' className='w-max min-w-48 max-w-72 p-1'>
         <p className='px-2 py-1.5 text-xs font-medium text-muted-foreground'>{t('chat.proposal.pickCanvas')}</p>
@@ -439,7 +439,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       >
         {/* Run follows the total it spends, so the line reads as one sentence. */}
         {boundTo === undefined ? withMenu('run', t('chat.proposal.run')) : generates && (
-          <ProposalAction data-testid='proposal-apply-run' loading={waiting === 'run'} disabled={waiting !== null && waiting !== 'run'} onClick={() => applyPress('run')}>
+          <ProposalAction data-testid='proposal-apply-run' runs loading={waiting === 'run'} disabled={waiting !== null && waiting !== 'run'} onClick={() => applyPress('run')}>
             {t('chat.proposal.applyAndRun')}
           </ProposalAction>
         )}

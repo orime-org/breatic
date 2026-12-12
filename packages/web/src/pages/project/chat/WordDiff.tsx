@@ -39,6 +39,20 @@ interface WordDiffProps {
 }
 
 /**
+ * A changed run with the white space at its two ends left outside its mark, so the mark hugs the words that changed;
+ * a run of white space alone is marked whole.
+ * @param root0 - The props.
+ * @param root0.value - The run.
+ * @param root0.children - Draws the mark around the words.
+ * @returns The run.
+ */
+function Marked({ value, children }: { value: string; children: (words: string) => React.ReactNode }): React.JSX.Element {
+  const [, lead = '', words = '', trail = ''] = /^(\s*)([\s\S]*?)(\s*)$/.exec(value) ?? [];
+  if (words === '') return <>{children(value)}</>;
+  return <>{lead}{children(words)}{trail}</>;
+}
+
+/**
  * Words compared, the removed ones struck through on red and the added ones
  * on green, the rest as they were: what a proposal card shows of a rewrite.
  * @param root0 - The component props.
@@ -54,13 +68,13 @@ export const WordDiff = React.memo(function WordDiff({ before, after, testIdPref
     <div className='whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
       {changes.map((part, i) =>
         part.removed ? (
-          <del key={i} data-testid={`${testIdPrefix}-removed`} className='rounded-content-xs bg-status-error-bg line-through'>
-            {part.value}
-          </del>
+          <Marked key={i} value={part.value}>
+            {(words) => <del data-testid={`${testIdPrefix}-removed`} className='rounded-content-xs bg-status-error-bg line-through'>{words}</del>}
+          </Marked>
         ) : part.added ? (
-          <ins key={i} data-testid={`${testIdPrefix}-added`} className='rounded-content-xs bg-status-success-bg no-underline'>
-            {part.value}
-          </ins>
+          <Marked key={i} value={part.value}>
+            {(words) => <ins data-testid={`${testIdPrefix}-added`} className='rounded-content-xs bg-status-success-bg no-underline'>{words}</ins>}
+          </Marked>
         ) : (
           <span key={i}>{part.value}</span>
         ),
