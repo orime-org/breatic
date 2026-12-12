@@ -25,8 +25,8 @@ describe('generation mode names in every interface language', () => {
     for (const name of Object.values(modes)) expect(name.trim()).not.toBe('');
   });
 
-  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('%s names them in its own language, 3D aside', (lang) => {
+  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('%s names them in its own language, 3D and AI aside', (lang) => {
     const modes = catalog(lang).canvas.generatePanel.mode ?? {};
-    for (const [mode, name] of Object.entries(modes)) expect(name.replace(/3D/g, ''), mode).not.toMatch(/[A-Za-z]/);
+    for (const [mode, name] of Object.entries(modes)) expect(name.replace(/3D|AI/g, ''), mode).not.toMatch(/[A-Za-z]/);
   });
 });

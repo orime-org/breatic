@@ -11,25 +11,25 @@
       "payload_too_large": "요청 내용이 {limit}을(를) 초과합니다. 프롬프트나 참조한 텍스트를 줄여 주세요.",
       "transfer_invalid": "업로드한 내용을 사용할 수 없습니다. 다시 시도해 주세요.",
       "internal": "내부 서버 오류",
-      "project_copying": "이 Project는 복사 중이라 아직 복사할 수 없습니다."
+      "project_copying": "이 프로젝트는 복사 중이라 아직 복사할 수 없습니다."
     },
     "credit": {
-      "not_studio_admin": "크레딧은 본인이 관리하는 Studio에만 지정할 수 있습니다.",
+      "not_studio_admin": "크레딧은 본인이 관리하는 스튜디오에만 지정할 수 있습니다.",
       "designation_locked": "이 결제는 환불 처리 중이라 지정을 변경할 수 없습니다.",
-      "designation_not_purchased": "이 크레딧은 지급된 것이라 개인 Studio에서만 사용할 수 있습니다.",
-      "in_debt": "이 Studio는 크레딧 {owed}을 미납했습니다. 다음에 지정하는 크레딧이 먼저 충당됩니다.",
-      "unassigned": "지정되지 않은 크레딧이 {available} 있습니다. 사용하려면 Studio에 지정하세요.",
+      "designation_not_purchased": "이 크레딧은 지급된 것이라 개인 스튜디오에서만 사용할 수 있습니다.",
+      "in_debt": "이 스튜디오는 크레딧 {owed}을 미납했습니다. 다음에 지정하는 크레딧이 먼저 충당됩니다.",
+      "unassigned": "지정되지 않은 크레딧이 {available} 있습니다. 사용하려면 스튜디오에 지정하세요.",
       "none": "크레딧이 부족합니다. 충전해 주세요.",
       "held_by_running": "크레딧 {held}이 실행 중인 작업에 묶여 있습니다. 지금 사용할 수 있는 크레딧은 {available}입니다.",
-      "granted_elsewhere": "보유한 크레딧은 지급된 것이라 개인 Studio에서만 사용할 수 있습니다.",
+      "granted_elsewhere": "보유한 크레딧은 지급된 것이라 개인 스튜디오에서만 사용할 수 있습니다.",
       "refund_already_asked": "이 구매는 이미 환불을 신청했습니다.",
       "refund_restored": "환불에 실패한 뒤 크레딧으로 복원된 구매라 더 이상 환불을 신청할 수 없습니다.",
       "refund_not_purchased": "이 크레딧은 지급된 것이라 결제 내역이 없어 환불할 수 없습니다.",
-      "refund_still_designated": "이 구매는 Studio에 배정되어 있습니다. 먼저 배정을 해제하세요.",
+      "refund_still_designated": "이 구매는 스튜디오에 배정되어 있습니다. 먼저 배정을 해제하세요.",
       "refund_already_spent": "이 구매의 크레딧을 사용했으므로 환불할 수 없습니다.",
       "refund_window_closed": "이 구매의 환불 기간이 종료되었습니다.",
       "refund_state_changed": "이 구매의 환불 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.",
-      "agent_tools_need_credits": "{refusal} {whose, select, self {직접 등록한 OpenRouter 키는} other {Studio Admin의 OpenRouter 키는}} Agent의 모델 비용만 지불합니다. 웹 검색, 이미지 검색, 페이지 읽기는 저희 서비스에서 실행되어 크레딧으로 결제됩니다.",
+      "agent_tools_need_credits": "{refusal} {whose, select, self {직접 등록한 OpenRouter 키는} other {스튜디오 관리자의 OpenRouter 키는}} 에이전트의 모델 비용만 지불합니다. 웹 검색, 이미지 검색, 페이지 읽기는 저희 서비스에서 실행되어 크레딧으로 결제됩니다.",
       "refund_offline_contract": "기업 크레딧 환불은 계약 담당자에게 문의하세요."
     },
     "auth": {
@@ -57,40 +57,40 @@
       "signup_code_send_failed": "인증 코드를 보내지 못했습니다. 다시 시도하세요."
     },
     "studio": {
-      "slug_taken": "이미 사용 중인 Slug입니다. 다른 것을 선택하세요.",
-      "team_limit_reached": "{limit, plural, =0 {현재 요금제에서는 팀 Studio를 만들 수 없습니다. 업그레이드하면 만들 수 있습니다.} other {현재 요금제에서는 팀 Studio를 최대 #개까지 만들 수 있습니다. 업그레이드하면 더 만들 수 있습니다.}}",
+      "slug_taken": "이미 사용 중인 슬러그입니다. 다른 것을 선택하세요.",
+      "team_limit_reached": "{limit, plural, =0 {현재 요금제에서는 팀 스튜디오를 만들 수 없습니다. 업그레이드하면 만들 수 있습니다.} other {현재 요금제에서는 팀 스튜디오를 최대 #개까지 만들 수 있습니다. 업그레이드하면 더 만들 수 있습니다.}}",
       "email_not_registered": "해당 이메일로 가입된 계정이 없습니다.",
       "already_member": "해당 사용자는 이미 멤버입니다.",
       "already_invited": "해당 사용자에게 이미 대기 중인 초대가 있습니다.",
-      "cannot_modify_personal": "개인 Studio는 멤버를 관리할 수 없습니다.",
-      "remove_last_admin": "제거하기 전에 먼저 Admin을 이전하세요.",
-      "cannot_change_admin_role": "Admin 역할은 이전을 통해서만 변경할 수 있습니다.",
-      "member_limit_reached": "{limit, plural, =0 {이 Studio의 요금제에서는 멤버를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 Studio의 요금제에서는 멤버를 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
-      "member_limit_reached_for_invitee": "이 Studio의 멤버 자리가 모두 찼습니다. Admin에게 자리를 비워 달라고 요청하세요.",
-      "leave_last_admin": "이 Studio를 나가기 전에 먼저 Admin을 이전하세요.",
-      "transfer_credits_designated": "이 Studio에 아직 크레딧 팩이 지정되어 있습니다. 아바타 메뉴 →「크레딧」→「지정」에서 해제한 뒤 양도하세요.",
-      "designation_during_transfer": "이 Studio에 대기 중인 양도가 있습니다. 양도를 취소하거나 양도가 끝난 뒤에 다시 팩을 지정할 수 있습니다.",
+      "cannot_modify_personal": "개인 스튜디오는 멤버를 관리할 수 없습니다.",
+      "remove_last_admin": "제거하기 전에 먼저 관리자를 이전하세요.",
+      "cannot_change_admin_role": "관리자 역할은 이전을 통해서만 변경할 수 있습니다.",
+      "member_limit_reached": "{limit, plural, =0 {이 스튜디오의 요금제에서는 멤버를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 스튜디오의 요금제에서는 멤버를 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
+      "member_limit_reached_for_invitee": "이 스튜디오의 멤버 자리가 모두 찼습니다. 관리자에게 자리를 비워 달라고 요청하세요.",
+      "leave_last_admin": "이 스튜디오를 나가기 전에 먼저 관리자를 이전하세요.",
+      "transfer_credits_designated": "이 스튜디오에 아직 크레딧 팩이 지정되어 있습니다. 아바타 메뉴 →「크레딧」→「지정」에서 해제한 뒤 양도하세요.",
+      "designation_during_transfer": "이 스튜디오에 대기 중인 양도가 있습니다. 양도를 취소하거나 양도가 끝난 뒤에 다시 팩을 지정할 수 있습니다.",
       "email_not_registered_no_mail": "등록되지 않은 이메일입니다. 이 배포에서는 이메일이 비활성화되어 있어 미등록 주소를 초대할 수 없습니다.",
       "invite_mail_failed": "이메일을 보내지 못했습니다. 다시 시도해 주세요."
     },
     "project": {
-      "join_already_member": "이미 이 Project의 멤버입니다.",
-      "join_already_pending": "이 Project에 이미 참여를 요청했습니다. Owner의 승인을 기다리는 중입니다.",
+      "join_already_member": "이미 이 프로젝트의 멤버입니다.",
+      "join_already_pending": "이 프로젝트에 이미 참여를 요청했습니다. 소유자의 승인을 기다리는 중입니다.",
       "email_not_registered": "해당 이메일로 가입된 계정이 없습니다.",
       "already_member": "해당 사용자는 이미 접근 권한을 가지고 있습니다.",
       "already_invited": "해당 사용자에게 이미 대기 중인 초대가 있습니다.",
-      "limit_reached": "{limit, plural, =0 {이 Studio의 요금제에서는 Project를 만들 수 없습니다. 업그레이드하면 만들 수 있습니다.} other {이 Studio의 요금제에서는 Project를 최대 #개까지 만들 수 있습니다. 업그레이드하면 더 만들 수 있습니다.}}",
-      "already_archived": "이미 보관된 Project입니다.",
-      "not_archived": "보관되지 않은 Project입니다.",
-      "restore_limit_reached": "{limit, plural, other {이 Studio의 요금제에서는 Project를 최대 #개까지 둘 수 있습니다. 다른 Project를 보관하거나 업그레이드하면 복원할 수 있습니다.}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {이 Project에는 협업자를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 Project의 협업자는 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
-      "collaborator_limit_reached_for_invitee": "이 Project의 협업자 자리가 모두 찼습니다. Owner에게 자리를 비워 달라고 요청하세요.",
-      "only_viewer_can_request_upgrade": "역할 승급은 Viewer만 신청할 수 있습니다",
-      "no_active_owner": "이 Project에는 현재 Owner가 없습니다",
-      "not_found": "Project를 찾을 수 없습니다",
-      "archived": "이 Project는 보관되어 보기만 할 수 있습니다.",
+      "limit_reached": "{limit, plural, =0 {이 스튜디오의 요금제에서는 프로젝트를 만들 수 없습니다. 업그레이드하면 만들 수 있습니다.} other {이 스튜디오의 요금제에서는 프로젝트를 최대 #개까지 만들 수 있습니다. 업그레이드하면 더 만들 수 있습니다.}}",
+      "already_archived": "이미 보관된 프로젝트입니다.",
+      "not_archived": "보관되지 않은 프로젝트입니다.",
+      "restore_limit_reached": "{limit, plural, other {이 스튜디오의 요금제에서는 프로젝트를 최대 #개까지 둘 수 있습니다. 다른 프로젝트를 보관하거나 업그레이드하면 복원할 수 있습니다.}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {이 프로젝트에는 협업자를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 프로젝트의 협업자는 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
+      "collaborator_limit_reached_for_invitee": "이 프로젝트의 협업자 자리가 모두 찼습니다. 소유자에게 자리를 비워 달라고 요청하세요.",
+      "only_viewer_can_request_upgrade": "역할 승급은 열람자만 신청할 수 있습니다",
+      "no_active_owner": "이 프로젝트에는 현재 소유자가 없습니다",
+      "not_found": "프로젝트를 찾을 수 없습니다",
+      "archived": "이 프로젝트는 보관되어 보기만 할 수 있습니다.",
       "copy_name": "사본 - {name}",
-      "leave_owner": "Owner는 소유권을 이전한 후에 나갈 수 있습니다.",
+      "leave_owner": "소유자는 소유권을 이전한 후에 나갈 수 있습니다.",
       "email_not_registered_no_mail": "등록되지 않은 이메일입니다. 이 배포에서는 이메일이 비활성화되어 있어 미등록 주소를 초대할 수 없습니다.",
       "invite_mail_failed": "이메일을 보내지 못했습니다. 다시 시도해 주세요."
     },
@@ -121,49 +121,49 @@
       "unavailable": "멤버십을 사용할 수 없습니다."
     },
     "storage": {
-      "quota_exceeded_upload": "Studio 저장 공간이 가득 찼습니다. 업로드할 수 없습니다.",
-      "quota_exceeded_generate": "Studio 저장 공간이 가득 찼습니다. 생성할 수 없습니다."
+      "quota_exceeded_upload": "스튜디오 저장 공간이 가득 찼습니다. 업로드할 수 없습니다.",
+      "quota_exceeded_generate": "스튜디오 저장 공간이 가득 찼습니다. 생성할 수 없습니다."
     },
     "chat": {
       "message_too_long": "이 메시지는 너무 깁니다. 최대 {limit, number}자까지이며, 이 메시지는 {actual, number}자입니다.",
       "attachments_too_long": "첨부한 내용이 너무 깁니다. 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
       "attachments_too_many": "첨부가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
-      "shared_spaces_too_long": "Space에서 읽은 내용이 너무 깁니다. 합계 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
+      "shared_spaces_too_long": "스페이스에서 읽은 내용이 너무 깁니다. 합계 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
       "selected_nodes_too_many": "선택한 노드가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
-      "spaces_too_many": "목록의 Space가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
+      "spaces_too_many": "목록의 스페이스가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
       "references_too_many": "첨부 참조가 너무 많습니다. 메시지 하나에 최대 {limit, number}번까지이며, 이 메시지에는 {actual, number}번 있습니다.",
       "ask_not_found": "이 대화에 이 질문 카드가 없습니다.",
       "ask_already_answered": "이 질문 카드에는 이미 답했습니다.",
       "model_unavailable": "선택한 모델은 더 이상 사용할 수 없습니다.",
       "answer_mismatch": "이 답변은 카드의 질문과 맞지 않습니다.",
-      "queue_full": "대기 중인 메시지가 너무 많습니다. Agent가 읽을 때까지 기다리거나 하나를 취소하세요.",
-      "turn_busy": "Agent가 아직 이 대화를 처리 중입니다. 끝난 뒤 다시 시도하세요.",
+      "queue_full": "대기 중인 메시지가 너무 많습니다. 에이전트가 읽을 때까지 기다리거나 하나를 취소하세요.",
+      "turn_busy": "에이전트가 아직 이 대화를 처리 중입니다. 끝난 뒤 다시 시도하세요.",
       "shutting_down": "서버를 다시 시작하는 중입니다. 잠시 후 다시 시도하세요."
     },
     "mail": {
       "studio_invite": {
         "subject": "{inviter} 님이 {studio}에 초대했습니다",
-        "lead": "<b>{inviter}</b> 님이 Studio <b>{studio}</b>에 <code>{role, select, maintainer {Maintainer} guest {Guest} other {Member}}</code>(으)로 초대했습니다.",
+        "lead": "<b>{inviter}</b> 님이 스튜디오 <b>{studio}</b>에 <code>{role, select, maintainer {유지관리자} guest {게스트} other {멤버}}</code>(으)로 초대했습니다.",
         "action": "초대 열기"
       },
       "project_invite": {
         "subject": "{inviter} 님이 {project}에 초대했습니다",
-        "lead": "<b>{inviter}</b> 님이 Project <b>{project}</b>에 <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code>(으)로 초대했습니다.",
+        "lead": "<b>{inviter}</b> 님이 프로젝트 <b>{project}</b>에 <code>{role, select, editor {편집자} viewer {열람자} other {멤버}}</code>(으)로 초대했습니다.",
         "action": "초대 열기"
       },
       "studio_transfer": {
         "subject": "{initiator} 님이 {studio}을(를) 넘기려고 합니다",
-        "lead": "<b>{initiator}</b> 님이 회원님을 Studio <b>{studio}</b>의 <code>Admin</code>으로 지정하려고 합니다.",
+        "lead": "<b>{initiator}</b> 님이 회원님을 스튜디오 <b>{studio}</b>의 <code>관리자</code>으로 지정하려고 합니다.",
         "action": "이 이전 요청 보기"
       },
       "project_transfer": {
         "subject": "{initiator} 님이 {project}을(를) 넘기려고 합니다",
-        "lead": "<b>{initiator}</b> 님이 Project <b>{project}</b>의 소유권을 회원님에게 넘기려고 합니다.",
+        "lead": "<b>{initiator}</b> 님이 프로젝트 <b>{project}</b>의 소유권을 회원님에게 넘기려고 합니다.",
         "action": "이 이전 요청 보기"
       },
       "role_upgrade": {
         "subject": "{requester} 님이 {project}에서 더 높은 역할을 요청했습니다",
-        "lead": "<b>{requester}</b> 님이 <b>{project}</b>에서 <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code>(이)가 되기를 요청했습니다.",
+        "lead": "<b>{requester}</b> 님이 <b>{project}</b>에서 <code>{role, select, editor {편집자} viewer {열람자} owner {소유자} other {{role}}}</code>(이)가 되기를 요청했습니다.",
         "action": "이 요청 보기"
       },
       "project_join": {
@@ -188,7 +188,7 @@
       },
       "storage_full": {
         "subject": "저장 공간이 가득 찼습니다",
-        "lead": "저장 공간이 가득 차서 <b>{studio}</b>에서 업로드와 생성이 거부되었습니다. 저장 공간은 이 Studio뿐 아니라 회원님이 관리하는 모든 Studio를 합산해 계산됩니다.",
+        "lead": "저장 공간이 가득 차서 <b>{studio}</b>에서 업로드와 생성이 거부되었습니다. 저장 공간은 이 스튜디오뿐 아니라 회원님이 관리하는 모든 스튜디오를 합산해 계산됩니다.",
         "footer": "멤버십을 업그레이드하면 더 많은 공간을 사용할 수 있습니다.",
         "footer_enterprise": "저장 공간은 계약으로 정해져 있습니다. 변경하려면 문의해 주세요."
       },
@@ -199,8 +199,8 @@
         "lead_gift": "선물로 <b>{credits}</b> 크레딧을 계정에 추가했습니다.",
         "lead_enterprise": "기업 구매로 <b>{credits}</b> 크레딧이 계정에 추가되었습니다.",
         "repaid": " 그중 <b>{repaid}</b> 크레딧은 미결제 잔액에 충당되었고, <b>{available}</b> 크레딧을 사용할 수 있습니다.",
-        "studio": " 이 크레딧은 Studio <b>{studio}</b>에서 사용할 수 있습니다.",
-        "unassigned": " 이 크레딧은 아직 Studio에 지정되지 않았습니다. 아바타 메뉴 →「크레딧」→「지정」에서 지정한 뒤 사용하세요."
+        "studio": " 이 크레딧은 스튜디오 <b>{studio}</b>에서 사용할 수 있습니다.",
+        "unassigned": " 이 크레딧은 아직 스튜디오에 지정되지 않았습니다. 아바타 메뉴 →「크레딧」→「지정」에서 지정한 뒤 사용하세요."
       },
       "password_reset": {
         "subject": "비밀번호 재설정",
@@ -222,12 +222,12 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 님이 {project}에 초대했습니다",
-        "lead": "<b>{inviter}</b> 님이 Project <b>{project}</b>에 <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code>(으)로 초대했습니다.",
+        "lead": "<b>{inviter}</b> 님이 프로젝트 <b>{project}</b>에 <code>{role, select, editor {편집자} viewer {열람자} other {멤버}}</code>(으)로 초대했습니다.",
         "action": "가입하고 참여"
       },
       "studio_signup_invite": {
         "subject": "{inviter} 님이 {studio}에 초대했습니다",
-        "lead": "<b>{inviter}</b> 님이 Studio <b>{studio}</b>에 <code>{role, select, maintainer {Maintainer} guest {Guest} other {Member}}</code>(으)로 초대했습니다.",
+        "lead": "<b>{inviter}</b> 님이 스튜디오 <b>{studio}</b>에 <code>{role, select, maintainer {유지관리자} guest {게스트} other {멤버}}</code>(으)로 초대했습니다.",
         "action": "가입하고 참여"
       }
     },
@@ -273,7 +273,7 @@
       "setting_text": "\"{param}\"은(는) 텍스트여야 하며 {value}은(는) 쓸 수 없습니다.",
       "setting_bounds": "현재 설정에서 \"{param}\"의 범위는 {min}~{max}이며 {value}은(는) 쓸 수 없습니다.",
       "setting_too_long": "\"{param}\"은(는) 최대 {max}자인데 {length}자입니다.",
-      "view_not_found": "뷰 슬롯 {index}({slot, select, front {정면} left {왼쪽} back {뒷면} right {오른쪽} other {초과}}): {input}은(는) 이 Project의 이미지가 아닙니다.",
+      "view_not_found": "뷰 슬롯 {index}({slot, select, front {정면} left {왼쪽} back {뒷면} right {오른쪽} other {초과}}): {input}은(는) 이 프로젝트의 이미지가 아닙니다.",
       "view_not_image": "뷰 슬롯 {index}({slot, select, front {정면} left {왼쪽} back {뒷면} right {오른쪽} other {초과}}): 이 파일은 {kind, select, video {동영상} audio {오디오} other {모델 등 다른 파일}}이며 이미지가 아닙니다.",
       "still_running": "이 생성은 아직 마무리 중이며 결과가 나올 수 있습니다. 잠시 후 다시 시도해 주세요.",
       "has_result": "이 생성은 결과가 나왔으며 작업 목록으로 돌아왔습니다."
@@ -302,7 +302,7 @@
       }
     },
     "document": {
-      "versions_full": "{limit, plural, other {이 Document의 스냅샷이 최대 #개로 가득 찼습니다. 오래된 스냅샷을 삭제한 뒤 저장하세요.}}"
+      "versions_full": "{limit, plural, other {이 문서의 스냅샷이 최대 #개로 가득 찼습니다. 오래된 스냅샷을 삭제한 뒤 저장하세요.}}"
     },
     "billing": {
       "unavailable": "구매 및 멤버십 서비스를 일시적으로 이용할 수 없습니다. 잠시 후 다시 시도해 주세요."
@@ -315,8 +315,8 @@
       "model_choice_refused": "저장된 키로는 이 제공자에서 이 모델을 실행할 수 없습니다."
     },
     "spend_cap": {
-      "member": "이 Studio에서 이번 달 사용 한도({limit} 크레딧)에 도달했습니다. 더 필요하면 Studio Admin에게 문의하세요.",
-      "studio": "이 Studio의 이번 달 사용 한도에 도달했습니다. Studio Admin에게 문의하세요."
+      "member": "이 스튜디오에서 이번 달 사용 한도({limit} 크레딧)에 도달했습니다. 더 필요하면 스튜디오 관리자에게 문의하세요.",
+      "studio": "이 스튜디오의 이번 달 사용 한도에 도달했습니다. 스튜디오 관리자에게 문의하세요."
     }
   },
   "chat": {
@@ -327,10 +327,10 @@
     },
     "composer": {
       "chipsAria": "선택된 칩",
-      "placeholder": "질문하거나 Canvas의 항목을 넘겨주세요…",
+      "placeholder": "질문하거나 캔버스의 항목을 넘겨주세요…",
       "inputAria": "채팅 입력",
       "send": "전송",
-      "sendWhileRunning": "전송 · Agent가 다음 단계에서 읽습니다",
+      "sendWhileRunning": "전송 · 에이전트가 다음 단계에서 읽습니다",
       "stop": "중지",
       "sending": "보내는 중",
       "atLimit": "{limit, number}자 제한에 도달했습니다",
@@ -349,12 +349,12 @@
     "empty": {
       "greetingWithName": "안녕하세요, {name}님!",
       "greetingDefault": "안녕하세요!",
-      "capabilities": "소재 찾기, 글과 대본 쓰기, Canvas에 생성 흐름 만들기, Document 수정을 도와드려요",
+      "capabilities": "소재 찾기, 글과 대본 쓰기, 캔버스에 생성 흐름 만들기, 문서 수정을 도와드려요",
       "quick": {
         "findReference": "사이버펑크 스타일 참고 이미지를 찾아줘",
         "writeScript": "3분짜리 단편 영화 대본을 써줘",
-        "buildWorkflow": "Canvas에 캐릭터 삼면도를 생성하는 흐름을 만들어줘",
-        "annotateDocument": "Document 수정안을 제안해줘",
+        "buildWorkflow": "캔버스에 캐릭터 삼면도를 생성하는 흐름을 만들어줘",
+        "annotateDocument": "문서 수정안을 제안해줘",
         "writePrompt": "일러스트 생성 프롬프트를 써줘"
       },
       "role": {
@@ -398,7 +398,7 @@
           "intro": "당신 이야기 속 한 인물을 연기합니다: 역할 해석, 제 모습, 출연 샷, 캐릭터 카드",
           "quick": {
             "q1": "이 인물을 어떻게 이해하는지 말해 줘",
-            "q2": "네 모습은 어느 Space에 적혀 있어?",
+            "q2": "네 모습은 어느 스페이스에 적혀 있어?",
             "q3": "네 캐릭터 카드를 만들어 줘",
             "q4": "장면 1은 어떻게 연기할 거야?"
           }
@@ -435,16 +435,16 @@
         "noConnection": "서비스에 연결할 수 없습니다. 잠시 후 다시 시도하세요",
         "refused": "서비스가 이 요청을 받지 않았습니다",
         "unavailable": "지금은 이 기능을 사용할 수 없습니다",
-        "accountKey": "이 Studio가 사용하는 BYOK 키를 사용할 수 없습니다",
+        "accountKey": "이 스튜디오가 사용하는 자체 키를 사용할 수 없습니다",
         "badAnswer": "서비스가 사용할 수 없는 결과를 보냈습니다",
         "linkUnreachable": "이 주소를 열 수 없습니다. 다른 링크를 사용해 보세요",
         "fileTooLarge": "파일이 너무 큽니다",
         "unsupportedType": "지원하지 않는 파일 형식입니다",
         "emptyFile": "파일이 비어 있습니다",
         "tooSlow": "파일 다운로드가 너무 느려 완료되지 않았습니다",
-        "storageFull": "Studio 저장 공간이 가득 찼습니다",
-        "noPermission": "이 Project의 편집 권한이 없습니다",
-        "notMember": "더 이상 이 Project의 멤버가 아닙니다",
+        "storageFull": "스튜디오 저장 공간이 가득 찼습니다",
+        "noPermission": "이 프로젝트의 편집 권한이 없습니다",
+        "notMember": "더 이상 이 프로젝트의 멤버가 아닙니다",
         "tooFrequent": "방금 가져온 링크가 너무 많습니다. 1분 후 다시 시도하세요",
         "pageNeedsLogin": "로그인이 필요합니다",
         "pageRefused": "사이트가 읽기를 거부했습니다",
@@ -462,7 +462,7 @@
       "searching": "“{query}” 검색 중",
       "readingPages": "{count, plural, =0 {웹페이지 읽는 중} =1 {{host} 읽는 중} other {웹페이지 #개 읽는 중}}",
       "searchingImages": "“{query}” 이미지 검색 중",
-      "checkingCanvas": "Canvas로 만들 수 있는 것 확인 중",
+      "checkingCanvas": "캔버스로 만들 수 있는 것 확인 중",
       "proposingNodes": "제안을 정리하는 중",
       "proposingDocumentEdit": "수정안을 정리하는 중",
       "savingImage": "이미지 저장 중",
@@ -476,7 +476,7 @@
       "searchingConversations": "대화 검색 중",
       "readingConversation": "대화 확인 중",
       "readingNodeHistory": "노드 기록 확인 중",
-      "readingActivity": "Project 활동 확인 중",
+      "readingActivity": "프로젝트 활동 확인 중",
       "savingMemory": "메모리에 저장 중",
       "deletingMemory": "메모리에서 삭제 중",
       "readingMemory": "메모리 확인 중",
@@ -491,24 +491,24 @@
         "proposeCanvas": "제안 작성",
         "proposeDocument": "수정안 작성",
         "listModels": "사용 가능한 모델 확인",
-        "canvasCapabilities": "Canvas 기능 확인",
+        "canvasCapabilities": "캔버스 기능 확인",
         "productGuide": "사용법 확인",
         "modelUsage": "모델 사용법 확인",
         "searchConversations": "대화 검색",
         "readConversation": "대화 확인",
         "readNodeHistory": "노드 기록 확인",
-        "readActivity": "Project 활동 확인",
+        "readActivity": "프로젝트 활동 확인",
         "saveMemory": "메모리 저장",
         "deleteMemory": "메모리 삭제",
         "readMemory": "메모리 확인",
         "other": "{tool} 실행",
         "readTemplate": "템플릿 확인",
         "readSkill": "제작 방법 확인",
-        "requestSpace": "Space 읽기",
+        "requestSpace": "스페이스 읽기",
         "proposeScene": "3D 생성 제안 작성"
       },
       "proposingSceneGeneration": "3D 생성 제안을 작성하는 중",
-      "readGaveUp": "Space를 읽지 못했습니다. 메시지를 보내면 계속됩니다."
+      "readGaveUp": "스페이스를 읽지 못했습니다. 메시지를 보내면 계속됩니다."
     },
     "loadEarlier": "이전 메시지 불러오기",
     "conversation": {
@@ -519,7 +519,7 @@
     },
     "load": {
       "failedTitle": "네트워크 오류",
-      "failedBody": "이 Project의 대화를 읽지 못했습니다.",
+      "failedBody": "이 프로젝트의 대화를 읽지 못했습니다.",
       "retry": "다시 불러오기",
       "refusedTitle": "이 대화를 열 수 없습니다"
     },
@@ -545,26 +545,26 @@
     },
     "proposal": {
       "failed": "만들지 못했습니다.",
-      "expired": "이 제안은 만료되었습니다. Agent에게 새로 제안해 달라고 하세요.",
+      "expired": "이 제안은 만료되었습니다. 에이전트에게 새로 제안해 달라고 하세요.",
       "promptReady": "프롬프트가 준비되었습니다. 노드의 생성 패널에서 확인할 수 있습니다.",
       "settingsReady": "설정이 준비되었습니다. 노드의 생성 패널에서 확인할 수 있습니다.",
       "place": "배치",
       "run": "실행",
-      "pickCanvas": "배치할 Canvas",
+      "pickCanvas": "배치할 캔버스",
       "currentCanvas": "현재",
-      "newCanvas": "새 Canvas",
+      "newCanvas": "새 캔버스",
       "total": "실행 약 {credits} 크레딧",
       "totalAtLeast": "실행 최소 {credits} 크레딧",
       "totalAtMost": "실행 최대 {credits} 크레딧",
       "totalLeftOut": "실행 약 {credits} 크레딧, 가격 미정 {count}건"
     },
     "documentProposal": {
-      "where": "Document「{name}」",
-      "whereInsert": "Document「{name}」에 삽입",
+      "where": "문서「{name}」",
+      "whereInsert": "문서「{name}」에 삽입",
       "insertAfter": "이 단락 뒤에 삽입",
       "headingBlock": "제목",
       "mediaLeftOut": "이미지, 동영상, 오디오 {count}개는 외부 링크라서 추가되지 않습니다.",
-      "gone": "이 변경 사항은 더 이상 이 Document에 없습니다.",
+      "gone": "이 변경 사항은 더 이상 이 문서에 없습니다.",
       "end": "맨 끝",
       "addComment": "댓글 추가",
       "apply": "바꾸기",
@@ -573,11 +573,11 @@
       "appliedComment": "댓글을 추가했습니다",
       "appliedRewrite": "바꿨습니다",
       "appliedInsert": "삽입했습니다",
-      "view": "Document에서 보기",
+      "view": "문서에서 보기",
       "changed": "이 단락은 제안 이후에 바뀌었습니다.",
       "blockGone": "이 단락은 삭제되었습니다.",
-      "readOnly": "이 Document는 지금 보기만 가능합니다.",
-      "spaceGone": "이 Document는 삭제되었습니다.",
+      "readOnly": "이 문서는 지금 보기만 가능합니다.",
+      "spaceGone": "이 문서는 삭제되었습니다.",
       "failedComment": "댓글을 추가하지 못했습니다. 다시 시도하세요.",
       "failedRewrite": "바꾸지 못했습니다. 다시 시도하세요.",
       "failedInsert": "삽입하지 못했습니다. 다시 시도하세요.",
@@ -588,7 +588,7 @@
     "thinkingNow": "생각 중",
     "thinkingFor": "{m, plural, =0 {} other {# 분 }}{s, number}초 동안 생각했습니다",
     "attachment": {
-      "kind": "{kind, select, canvas {Canvas} image {이미지} video {동영상} audio {오디오} text {텍스트} other {항목}}",
+      "kind": "{kind, select, canvas {캔버스} image {이미지} video {동영상} audio {오디오} text {텍스트} other {항목}}",
       "nodes": "노드 {count}개",
       "more": "외 {count}개"
     },
@@ -607,38 +607,38 @@
     },
     "sceneProposal": {
       "title": "3D 생성",
-      "open": "3D Space에서 열기",
-      "needScene": "먼저 3D Space를 여세요.",
+      "open": "3D 스페이스에서 열기",
+      "needScene": "먼저 3D 스페이스를 여세요.",
       "credits": "약 {credits} 크레딧",
       "setting": "{name}: {value}"
     },
     "instructions": {
-      "open": "Project 지침",
-      "title": "Project 지침",
-      "description": "이 Project의 모든 대화에서 Agent에게 전달됩니다. 모든 멤버가 함께 사용합니다.",
+      "open": "프로젝트 지침",
+      "title": "프로젝트 지침",
+      "description": "이 프로젝트의 모든 대화에서 에이전트에게 전달됩니다. 모든 멤버가 함께 사용합니다.",
       "placeholder": "예: 영어로 답하기, 색은 파란색과 흰색만 쓰기.",
       "atLimit": "{max, number}자 제한에 도달했습니다",
       "lastEdited": "{name}님이 {time}에 마지막으로 수정",
       "save": "저장",
       "saved": "저장했습니다",
-      "cleared": "Project 지침을 지웠습니다",
-      "readFailed": "Project 지침을 불러오지 못했습니다",
-      "saveFailed": "Project 지침을 저장하지 못했습니다"
+      "cleared": "프로젝트 지침을 지웠습니다",
+      "readFailed": "프로젝트 지침을 불러오지 못했습니다",
+      "saveFailed": "프로젝트 지침을 저장하지 못했습니다"
     },
     "waiting": {
-      "title": "Agent가 읽기를 기다리는 중 ({count})",
+      "title": "에이전트가 읽기를 기다리는 중 ({count})",
       "awaitingCard": "위 카드에 답하면 이어집니다. 바로 메시지를 보내도 됩니다.",
       "blocked": "크레딧이 부족합니다. 충전해 주세요.",
       "retract": "입력창으로 되돌리기",
       "delete": "삭제",
-      "listAria": "Agent가 읽기를 기다리는 메시지"
+      "listAria": "에이전트가 읽기를 기다리는 메시지"
     },
     "agent": {
-      "untitled": "이름 없는 Agent",
-      "new": "새 Agent",
-      "edit": "Agent 편집",
+      "untitled": "이름 없는 에이전트",
+      "new": "새 에이전트",
+      "edit": "에이전트 편집",
       "dialog": {
-        "description": "Agent마다 채팅 기록과 기억이 따로 있으며, 나만 볼 수 있습니다.",
+        "description": "에이전트마다 채팅 기록과 기억이 따로 있으며, 나만 볼 수 있습니다.",
         "name": "이름",
         "namePlaceholder": "비워 두면 첫 메시지로 이름이 정해집니다",
         "role": "역할",
@@ -686,7 +686,7 @@
         "uploadFailed": "아바타를 바꾸지 못했습니다. 다시 시도해 주세요"
       },
       "moveFailed": "순서를 저장하지 못해 원래대로 되돌렸습니다",
-      "deleteTitle": "'{name}'을(를) 삭제할까요?"
+      "deleteTitle": "‘{name}’을(를) 삭제할까요?"
     }
   },
   "canvas": {
@@ -711,7 +711,7 @@
       "arrangeRow": "가로로 배열",
       "arrangeColumn": "세로로 배열",
       "download": "일괄 다운로드",
-      "insertDocument": "Document에 삽입"
+      "insertDocument": "문서에 삽입"
     },
     "download": {
       "nothing": "선택한 노드에 다운로드할 수 있는 내용이 없습니다.",
@@ -720,18 +720,20 @@
       "failed": "다운로드에 실패했습니다."
     },
     "insertDocument": {
-      "none": "이 Project에는 아직 Document가 없습니다",
+      "none": "이 프로젝트에는 아직 문서가 없습니다",
       "nothing": "선택한 노드에 삽입할 수 있는 내용이 없습니다."
     },
     "handle": {
       "nodeText": "텍스트",
       "nodeImage": "이미지",
       "nodeVideo": "동영상",
-      "nodeAudio": "오디오"
+      "nodeAudio": "오디오",
+      "node3d": "3D",
+      "nodeWeb": "웹"
     },
     "emptyState": {
-      "title": "Canvas가 비어 있습니다",
-      "hint": "에셋을 Canvas로 드래그하거나, 왼쪽 메뉴에서 노드 유형을 선택해 만드세요."
+      "title": "캔버스가 비어 있습니다",
+      "hint": "에셋을 캔버스로 드래그하거나, 왼쪽 메뉴에서 노드 유형을 선택해 만드세요."
     },
     "nodePlaceholder": {
       "text": "더블클릭하여 작성",
@@ -759,7 +761,7 @@
       "deleteGroup": "그룹 삭제",
       "deleteSelection": "선택 항목 삭제",
       "clipboardError": "클립보드에 접근할 수 없습니다. 키보드 단축키를 사용하세요.",
-      "addToAgent": "Agent에 추가"
+      "addToAgent": "에이전트에 추가"
     },
     "gate": {
       "locked": "이 항목은 잠겨 있습니다. 변경하려면 잠금을 해제하세요.",
@@ -780,6 +782,27 @@
       "cannotWrite": "여기에는 더 이상 쓸 수 없습니다.",
       "unknownAuthor": "알 수 없음"
     },
+    "nodeMenu": {
+      "generate": "생성",
+      "upload": "업로드",
+      "replace": "바꾸기",
+      "tools": "도구",
+      "lock": "노드 잠금",
+      "unlock": "노드 잠금 해제",
+      "resetEmpty": "빈 이미지로 초기화",
+      "history": "기록",
+      "annotate": "주석",
+      "snapshot": "스냅샷 저장",
+      "download": "다운로드",
+      "understand": "내용 읽기",
+      "transcribe": "받아쓰기",
+      "openSourceAnimation": "원본 애니메이션 열기"
+    },
+    "replaceContent": {
+      "pickBanner": "같은 종류의 노드를 선택해 그 내용으로 바꾸기",
+      "failed": "바꾸지 못했습니다. 다시 시도하세요.",
+      "pending": "바꾸는 중…"
+    },
     "understand": {
       "couldNotStart": "시작하지 못했습니다. 다시 시도해 주세요.",
       "sourceGone": "읽어 들이던 노드가 없습니다. 이 읽기에는 연결선이 없습니다."
@@ -797,21 +820,21 @@
         "title": "완화된 심사 신청",
         "hint": "모델의 콘텐츠 심사를 완화합니다. 엔터프라이즈 전용",
         "bodySelf": "켜면 모델의 콘텐츠 심사가 완화됩니다. 계약한 엔터프라이즈만 사용할 수 있습니다. 아래 이메일을 보내 주세요. 계약 후에 켤 수 있습니다.",
-        "bodyAdmin": "켜면 모델의 콘텐츠 심사가 완화됩니다. 계약한 엔터프라이즈만 사용할 수 있습니다. 이 Project의 비용은 Studio Admin이 지불하므로 Studio Admin 계정에 엔터프라이즈가 필요합니다.",
+        "bodyAdmin": "켜면 모델의 콘텐츠 심사가 완화됩니다. 계약한 엔터프라이즈만 사용할 수 있습니다. 이 프로젝트의 비용은 스튜디오 관리자가 지불하므로 스튜디오 관리자 계정에 엔터프라이즈가 필요합니다.",
         "to": "받는 사람",
         "subject": "제목",
         "copy": "이메일 복사",
         "write": "이메일 쓰기",
         "copied": "이메일을 복사했습니다",
         "mailSubject": "Breatic 엔터프라이즈 신청 (완화된 심사)",
-        "mailBody": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\nBreatic 계정: {email}\nStudio: {studio}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다.",
-        "mailBodyAdmin": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 Studio {studio}의 Admin 계정으로 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\nStudio: {studio}\n신청자: {email}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다."
+        "mailBody": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\nBreatic 계정: {email}\n스튜디오: {studio}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다.",
+        "mailBodyAdmin": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 스튜디오 {studio}의 관리자 계정으로 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\n스튜디오: {studio}\n신청자: {email}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다."
       },
       "reference": "참조",
-      "referenceTip": "Canvas에서 이미지를 참조로 선택",
-      "referenceTipAudio": "Canvas에서 텍스트를 참조로 선택",
-      "referenceTipAudioMedia": "Canvas에서 텍스트, 이미지 또는 오디오를 참조로 선택",
-      "referenceTipAudioSound": "Canvas에서 텍스트 또는 오디오를 참조로 선택",
+      "referenceTip": "캔버스에서 이미지를 참조로 선택",
+      "referenceTipAudio": "캔버스에서 텍스트를 참조로 선택",
+      "referenceTipAudioMedia": "캔버스에서 텍스트, 이미지 또는 오디오를 참조로 선택",
+      "referenceTipAudioSound": "캔버스에서 텍스트 또는 오디오를 참조로 선택",
       "emptyImageReference": "아직 생성 또는 업로드되지 않음",
       "emptyTextReference": "내용 없음",
       "refuseInsertModeOff": "이 모드는 참조 소재를 사용하지 않습니다",
@@ -841,12 +864,12 @@
       "voiceVolume": "볼륨",
       "sfxDuration": "길이",
       "sfxDurationSeconds": "{n}초",
-      "selectFromCanvas": "Canvas에서 참조 선택",
-      "selectFirstFrameFromCanvas": "Canvas에서 첫 프레임으로 쓸 이미지 선택",
-      "selectEndFrameFromCanvas": "Canvas에서 마지막 프레임으로 쓸 이미지 선택",
-      "selectCharacterImageFromCanvas": "Canvas에서 캐릭터로 쓸 이미지 선택",
-      "selectDrivingVideoFromCanvas": "Canvas에서 동작을 가져올 영상 선택",
-      "selectDrivingAudioFromCanvas": "Canvas에서 입 모양이 따라갈 음성 선택",
+      "selectFromCanvas": "캔버스에서 참조 선택",
+      "selectFirstFrameFromCanvas": "캔버스에서 첫 프레임으로 쓸 이미지 선택",
+      "selectEndFrameFromCanvas": "캔버스에서 마지막 프레임으로 쓸 이미지 선택",
+      "selectCharacterImageFromCanvas": "캔버스에서 캐릭터로 쓸 이미지 선택",
+      "selectDrivingVideoFromCanvas": "캔버스에서 동작을 가져올 영상 선택",
+      "selectDrivingAudioFromCanvas": "캔버스에서 입 모양이 따라갈 음성 선택",
       "exitSelect": "종료",
       "locateSource": "소스 노드로 이동",
       "camera": "카메라",
@@ -871,7 +894,7 @@
       "voiceModelChanged": "모델이 변경되었습니다. 음성을 다시 선택하세요.",
       "catalogUnavailable": "모델 목록을 불러오지 못했습니다. 나중에 다시 시도해 주세요",
       "catalogOffline": "오프라인 상태라 모델 목록을 가져올 수 없습니다. 다시 연결한 후 시도하세요.",
-      "catalogNoModels": "사용 가능한 모델이 없습니다. provider의 API key를 설정하세요",
+      "catalogNoModels": "사용 가능한 모델이 없습니다. 제공업체의 API 키를 설정하세요",
       "insertReferenceNamed": "프롬프트에 삽입: {name}",
       "removeReferenceNamed": "참조 제거: {name}",
       "pickEnded": "선택이 종료되었습니다.",
@@ -900,17 +923,17 @@
       "sourceVideoTip": "영상을 고르세요",
       "removeSourceVideo": "영상 제거",
       "errorNoSourceVideo": "영상을 고르세요",
-      "selectSourceVideoFromCanvas": "Canvas에서 영상 선택",
+      "selectSourceVideoFromCanvas": "캔버스에서 영상 선택",
       "leftAudio": "왼쪽 음성",
       "leftAudioTip": "왼쪽 화자의 음성을 고르세요",
       "removeLeftAudio": "왼쪽 음성 제거",
       "errorNoLeftAudio": "왼쪽 음성을 고르세요",
-      "selectLeftAudioFromCanvas": "Canvas에서 왼쪽 화자의 음성 선택",
+      "selectLeftAudioFromCanvas": "캔버스에서 왼쪽 화자의 음성 선택",
       "rightAudio": "오른쪽 음성",
       "rightAudioTip": "오른쪽 화자의 음성을 고르세요",
       "removeRightAudio": "오른쪽 음성 제거",
       "errorNoRightAudio": "오른쪽 음성을 고르세요",
-      "selectRightAudioFromCanvas": "Canvas에서 오른쪽 화자의 음성 선택",
+      "selectRightAudioFromCanvas": "캔버스에서 오른쪽 화자의 음성 선택",
       "drivingAudio": "음성",
       "drivingVideoTip": "동작을 가져올 영상을 고르세요",
       "drivingAudioTip": "입 모양이 따라갈 음성을 고르세요",
@@ -921,7 +944,7 @@
       "promptNotUsed": "이 모드에는 프롬프트가 필요하지 않습니다.",
       "optionalParagraphHint": "{name}에 이미지를 넣으면 전송됩니다",
       "refuseInsertNoPrompt": "이 모드에는 프롬프트 입력란이 없어 넣을 수 없습니다",
-      "errorStorageFull": "Studio 저장 공간이 가득 찼습니다. 생성할 수 없습니다.",
+      "errorStorageFull": "스튜디오 저장 공간이 가득 찼습니다. 생성할 수 없습니다.",
       "refAudio": "음성 샘플",
       "refAudioTip": "오디오 노드를 선택하세요 (3~15초의 선명한 음성)",
       "removeRefAudio": "음성 샘플 제거",
@@ -1055,8 +1078,8 @@
         "shotPlaceholder": "이 샷을 설명하세요. @ 로 참조 추가",
         "shotCapReached": "최대 {max, number}개 샷",
         "noSecondToSpare": "샷을 추가하려면 영상 길이를 늘리세요",
-        "single": "Single shot",
-        "multi": "Multi-shot",
+        "single": "단일 샷",
+        "multi": "멀티 샷",
         "multiHint": "샷마다 직접 작성"
       },
       "refuseStoryboardShotEmpty": "샷 {shot, number}이(가) 비어 있습니다",
@@ -1064,7 +1087,7 @@
       "refuseStoryboardDurationMismatch": "샷 합계 {shots, number}초, 영상 {total, number}초",
       "style": "스타일",
       "styleTip": "이미지를 최대 3장 스타일 참조로 선택",
-      "selectStyleFromCanvas": "Canvas에서 스타일 참조 선택",
+      "selectStyleFromCanvas": "캔버스에서 스타일 참조 선택",
       "removeStyle": "스타일 참조 제거",
       "errorNoStyleImage": "먼저 스타일 이미지를 선택하세요",
       "cameraCommands": "카메라 무빙",
@@ -1088,38 +1111,34 @@
       "notePrefix": "안내: ",
       "integerBlank": "비우면 자동",
       "ownKeyLabel": "내 키",
-      "studioKeyLabel": "Studio 키",
+      "studioKeyLabel": "스튜디오 키",
       "usesOwnKey": "내 키 사용, 크레딧 차감 없음",
-      "usesStudioKey": "Studio 키 사용, 크레딧 차감 없음",
+      "usesStudioKey": "스튜디오 키 사용, 크레딧 차감 없음",
       "usesOwnKeyProcessing": "내 키 사용, 동영상 처리는 크레딧 차감",
-      "usesStudioKeyProcessing": "Studio 키 사용, 동영상 처리는 크레딧 차감"
-    },
-    "nodeMenu": {
-      "generate": "생성",
-      "upload": "업로드",
-      "replace": "바꾸기",
-      "tools": "도구",
-      "lock": "노드 잠금",
-      "unlock": "노드 잠금 해제",
-      "resetEmpty": "빈 이미지로 초기화",
-      "history": "기록",
-      "annotate": "주석",
-      "snapshot": "스냅샷 저장",
-      "download": "다운로드",
-      "understand": "내용 읽기",
-      "transcribe": "받아쓰기",
-      "openSourceAnimation": "원본 애니메이션 열기"
-    },
-    "replaceContent": {
-      "pickBanner": "같은 종류의 노드를 선택해 그 내용으로 바꾸기",
-      "failed": "바꾸지 못했습니다. 다시 시도하세요.",
-      "pending": "바꾸는 중…"
+      "usesStudioKeyProcessing": "스튜디오 키 사용, 동영상 처리는 크레딧 차감",
+      "mode": {
+        "t2i": "텍스트를 이미지로",
+        "i2i": "이미지를 이미지로",
+        "t2v": "텍스트를 동영상으로",
+        "i2v": "이미지를 동영상으로",
+        "first_last": "시작·끝 프레임",
+        "animate": "동작 따라 하기",
+        "ref": "참조를 동영상으로",
+        "talking_head": "디지털 휴먼",
+        "tts": "음성 합성",
+        "voice_clone": "음성 복제",
+        "sfx": "효과음",
+        "t2m": "텍스트를 음악으로",
+        "a2m": "참조를 음악으로",
+        "t23d": "텍스트를 3D로",
+        "i23d": "이미지를 3D로"
+      }
     },
     "edge": {
       "delete": "연결 삭제"
     },
     "close": {
-      "operationInProgress": "작업이 아직 진행 중입니다 — 이 Space를 닫기 전에 완료하세요."
+      "operationInProgress": "작업이 아직 진행 중입니다 — 이 스페이스를 닫기 전에 완료하세요."
     },
     "upload": {
       "typeMismatch": "파일 형식이 노드와 일치하지 않습니다.",
@@ -1127,7 +1146,7 @@
       "unsupportedType": "{kind, select, image {{filename}은(는) 지원하지 않는 형식입니다. 이미지는 {formats}을(를) 지원합니다.} video {{filename}은(는) 지원하지 않는 형식입니다. 동영상은 {formats}을(를) 지원합니다.} audio {{filename}은(는) 지원하지 않는 형식입니다. 오디오는 {formats}을(를) 지원합니다.} other {{filename}은(는) 지원하지 않는 형식입니다.}}",
       "empty": "{filename}은(는) 빈 파일이라 추가할 내용이 없습니다.",
       "hashUnavailable": "이 파일을 확인할 수 없습니다. 페이지를 새로 고친 후 다시 시도해 주세요.",
-      "storageFull": "Studio 저장 공간이 가득 찼습니다. 업로드할 수 없습니다.",
+      "storageFull": "스튜디오 저장 공간이 가득 찼습니다. 업로드할 수 없습니다.",
       "rateLimited": "업로드가 너무 잦습니다. 잠시 후 다시 시도해 주세요.",
       "failed": "업로드에 실패했습니다.",
       "extractionFailed": "{filename}의 텍스트를 읽을 수 없습니다."
@@ -1136,7 +1155,7 @@
       "failed": "붙여넣기에 실패했습니다."
     },
     "minimap": {
-      "label": "Canvas 미니맵"
+      "label": "캔버스 미니맵"
     },
     "connection": {
       "rejected": "{source}은(는) {target}에 연결할 수 없습니다",
@@ -1249,16 +1268,16 @@
         "prompt_not_taken": "이 모델은 현재 설정에서 프롬프트를 받지 않아 실행되지 않았습니다.",
         "too_many_inputs": "이 단계가 모델이 받는 개수보다 많은 같은 종류의 입력을 넘겨 실행되지 않았습니다.",
         "param_too_short": "이 모델에 필요한 설정이 비어 있어 실행되지 않았습니다.",
-        "storage_full": "Studio 저장 공간이 가득 차서 실행되지 않았습니다.",
+        "storage_full": "스튜디오 저장 공간이 가득 차서 실행되지 않았습니다.",
         "spend_cap_reached": "월간 사용 한도에 도달해 실행되지 않았습니다.",
         "account_inactive": "이 단계 차례가 왔을 때 실행한 사람의 계정에서 실행을 시작할 수 없어 실행되지 않았습니다.",
-        "no_access": "이 단계 차례가 왔을 때 실행한 사람이 이 Project를 더 이상 편집할 수 없어 실행되지 않았습니다.",
+        "no_access": "이 단계 차례가 왔을 때 실행한 사람이 이 프로젝트를 더 이상 편집할 수 없어 실행되지 않았습니다.",
         "cancelled": "취소되었습니다.",
         "input_refused": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요.",
         "model_not_configured": "이 배포에는 {model}이(가) 아직 설정되지 않았습니다. {envVars}을(를) 설정해야 합니다.",
         "relaxed_moderation_not_allowed": "완화된 심사는 계약한 엔터프라이즈 전용이라 실행되지 않았습니다.",
-        "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream}에서 내 키가 잘못되었다며 거부했습니다. BYOK 설정에서 키를 바꾸세요.} no_balance {내 {upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 내 키로 이 모델을 제공하지 않습니다. BYOK 설정에서 다른 업스트림을 고르세요.} rate_limited {{upstream}에서 내 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {내 {upstream} 키에서 오류가 났습니다. BYOK 설정에서 확인하세요.}}} admin {{keyReason, select, invalid {{upstream}에서 Studio Admin의 키가 잘못되었다며 거부했습니다. Studio Admin에게 키 변경을 요청하세요.} no_balance {Studio Admin의 {upstream} 키 잔액이 부족합니다. Studio Admin에게 {upstream} 충전을 요청하세요.} model_not_found {{upstream}에서 Studio Admin의 키로 이 모델을 제공하지 않습니다. Studio Admin에게 다른 업스트림 선택을 요청하세요.} rate_limited {{upstream}에서 Studio Admin의 키 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {Studio Admin의 {upstream} 키에서 오류가 났습니다. Studio Admin에게 확인을 요청하세요.}}} other {{keyReason, select, invalid {{upstream}에서 키가 잘못되었다며 거부했습니다. BYOK 설정에서 키를 바꾸세요.} no_balance {{upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 이 키로 이 모델을 제공하지 않습니다. BYOK 설정에서 다른 업스트림을 고르세요.} rate_limited {{upstream}에서 이 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {{upstream} 키에서 오류가 났습니다. BYOK 설정에서 확인하세요.}}}}",
-        "account_key_missing": "{whose, select, self {{upstream, select, none {이 실행에 쓴 내 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 내 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}} admin {{upstream, select, none {이 실행에 쓴 Studio Admin의 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 Studio Admin의 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}} other {{upstream, select, none {이 실행에 쓴 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}}}",
+        "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream}에서 내 키가 잘못되었다며 거부했습니다. 자체 키 설정에서 키를 바꾸세요.} no_balance {내 {upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 내 키로 이 모델을 제공하지 않습니다. 자체 키 설정에서 다른 업스트림을 고르세요.} rate_limited {{upstream}에서 내 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {내 {upstream} 키에서 오류가 났습니다. 자체 키 설정에서 확인하세요.}}} admin {{keyReason, select, invalid {{upstream}에서 스튜디오 관리자의 키가 잘못되었다며 거부했습니다. 스튜디오 관리자에게 키 변경을 요청하세요.} no_balance {스튜디오 관리자의 {upstream} 키 잔액이 부족합니다. 스튜디오 관리자에게 {upstream} 충전을 요청하세요.} model_not_found {{upstream}에서 스튜디오 관리자의 키로 이 모델을 제공하지 않습니다. 스튜디오 관리자에게 다른 업스트림 선택을 요청하세요.} rate_limited {{upstream}에서 스튜디오 관리자의 키 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {스튜디오 관리자의 {upstream} 키에서 오류가 났습니다. 스튜디오 관리자에게 확인을 요청하세요.}}} other {{keyReason, select, invalid {{upstream}에서 키가 잘못되었다며 거부했습니다. 자체 키 설정에서 키를 바꾸세요.} no_balance {{upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 이 키로 이 모델을 제공하지 않습니다. 자체 키 설정에서 다른 업스트림을 고르세요.} rate_limited {{upstream}에서 이 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {{upstream} 키에서 오류가 났습니다. 자체 키 설정에서 확인하세요.}}}}",
+        "account_key_missing": "{whose, select, self {{upstream, select, none {이 실행에 쓴 내 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 내 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}} admin {{upstream, select, none {이 실행에 쓴 스튜디오 관리자의 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 스튜디오 관리자의 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}} other {{upstream, select, none {이 실행에 쓴 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 {upstream} 키가 교체되었거나 삭제되었습니다. 다시 실행하세요.}}}}",
         "upstream_unavailable": "{upstream}에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
         "upstream_not_offered": "이번 실행에 사용한 업스트림은 여기서 더 이상 {model}을(를) 제공하지 않습니다. 다시 실행하세요.",
         "tool_not_offered": "이 도구는 더 이상 제공되지 않습니다.",
@@ -1310,7 +1329,13 @@
           "prompt": "그린 것을 무엇으로 바꿀지 입력하세요"
         },
         "crop": {
-          "label": "자르기"
+          "label": "자르기",
+          "option": {
+            "aspect": {
+              "free": "자유",
+              "original": "원본 비율"
+            }
+          }
         },
         "rotate": {
           "label": "회전/뒤집기"
@@ -1386,7 +1411,13 @@
           "prompt": "외형과 배경을 설명하세요"
         },
         "crop": {
-          "label": "자르기"
+          "label": "자르기",
+          "option": {
+            "aspect": {
+              "free": "자유",
+              "original": "원본 비율"
+            }
+          }
         },
         "speed": {
           "label": "속도 변경"
@@ -1433,14 +1464,26 @@
       },
       "audio": {
         "separate": {
-          "label": "트랙 분리"
+          "label": "트랙 분리",
+          "variant": {
+            "0": "보컬 / 반주",
+            "1": "음성 / 효과음 / 음악"
+          }
         },
         "denoise": {
           "label": "노이즈 제거"
         },
         "normalize": {
           "label": "라우드니스 정규화",
-          "note": "피크 상한 −1 dBTP"
+          "note": "피크 상한 −1 dBTP",
+          "option": {
+            "target": {
+              "-14": "−14 LUFS · Spotify / YouTube",
+              "-16": "−16 LUFS · 팟캐스트",
+              "-23": "−23 LUFS · EBU R128",
+              "-24": "−24 LUFS · ATSC A/85"
+            }
+          }
         },
         "speed": {
           "label": "속도"
@@ -1464,7 +1507,17 @@
           "label": "스테레오"
         },
         "reverb": {
-          "label": "리버브"
+          "label": "리버브",
+          "option": {
+            "room": {
+              "small_room": "작은 방",
+              "medium_room": "중간 방",
+              "large_room": "큰 방",
+              "church_hall": "교회 홀",
+              "cathedral": "대성당",
+              "bathroom": "욕실"
+            }
+          }
         },
         "voice": {
           "label": "음성 강화"
@@ -1698,7 +1751,7 @@
         "timeRange": "적용 구간",
         "playhead": "재생 위치",
         "outputCount": "{count} 출력",
-        "viewerMode": "Viewer 모드",
+        "viewerMode": "열람자 모드",
         "connectionUnavailable": "연결할 수 없음",
         "preparingVideo": "동영상 준비 중…",
         "preparationFailed": "동영상을 준비하지 못했습니다",
@@ -2062,7 +2115,7 @@
           }
         },
         "step": {
-          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 15초를 잘라 내고, 잘라 낸 클립(이름이 CUT- 로 시작)을 영상에 연결한 뒤 프롬프트가 요구하는 자리에서 @ 하세요."
+          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 15초를 잘라 내고, 잘라 낸 클립(이름이 컷-으로 시작)을 영상에 연결한 뒤 프롬프트가 요구하는 자리에서 @ 하세요."
         }
       },
       "song-with-lyrics": {
@@ -2130,7 +2183,7 @@
           }
         },
         "step": {
-          "trim": "내 곡을 Canvas에 넣으세요. 이 시트가 생성되면 곡 위에서 도구 → 자르기로 음악이 실제로 바뀌는 곳(벌스, 후렴, 브리지, 드롭, 아웃트로)에서 최대 15초씩, 파트마다 하나씩 잘라 내세요. 각 파트의 길이를 해당 클립 길이로 맞추고, 잘라 낸 클립(이름이 CUT- 로 시작)을 순서대로 각 파트에 연결한 뒤 그 파트의 프롬프트가 요구하는 자리에서 @ 하세요.",
+          "trim": "내 곡을 캔버스에 넣으세요. 이 시트가 생성되면 곡 위에서 도구 → 자르기로 음악이 실제로 바뀌는 곳(벌스, 후렴, 브리지, 드롭, 아웃트로)에서 최대 15초씩, 파트마다 하나씩 잘라 내세요. 각 파트의 길이를 해당 클립 길이로 맞추고, 잘라 낸 클립(이름이 컷-으로 시작)을 순서대로 각 파트에 연결한 뒤 그 파트의 프롬프트가 요구하는 자리에서 @ 하세요.",
           "more": "파트를 늘리고 싶다면 4파트를 복사해 번호와 보여 줄 것을 바꾸고, 스타일 보드, 이 시트, 곡의 다음 클립을 연결해 프롬프트가 요구하는 자리에서 각각 @ 한 뒤 생성하세요.",
           "join": "파트들을 순서대로 선택하고 오른쪽 클릭으로 '이어 붙이기'를 고른 뒤, 처음부터 재생해 이음매마다 박자가 맞는지 확인하세요."
         }
@@ -2794,9 +2847,9 @@
         "name": "두 사람의 대화",
         "description": "이름 있는 두 사람의 대화를 한 번에",
         "line": {
-          "1": "{✏️ Ava의 첫 대사}",
-          "2": "{✏️ Leo의 대답}",
-          "3": "{✏️ Ava의 다음 대사}"
+          "1": "{✏️ 서연의 첫 대사}",
+          "2": "{✏️ 민준의 대답}",
+          "3": "{✏️ 서연의 다음 대사}"
         }
       },
       "underscore-bgm": {
@@ -2887,7 +2940,7 @@
         },
         "step": {
           "trim": "각 파트는 보통 필요한 것보다 길게 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 프롬프트에 쓴 길이에 맞춰 잘라 주세요.",
-          "join": "잘라 낸 네 클립(이름이 CUT-…인 것)을 선택하고 오른쪽 클릭으로 '이어 붙이기'를 고르세요. 순서가 인트로, 본편, 하이라이트, 아웃트로인지 확인하고 크로스페이드를 1초쯤으로 합니다."
+          "join": "잘라 낸 네 클립(이름이 컷-…인 것)을 선택하고 오른쪽 클릭으로 '이어 붙이기'를 고르세요. 순서가 인트로, 본편, 하이라이트, 아웃트로인지 확인하고 크로스페이드를 1초쯤으로 합니다."
         }
       },
       "fight-duel-one-take": {
@@ -3267,7 +3320,7 @@
       "app-launch-promo": {
         "name": "앱 출시 홍보 영상",
         "description": "내 앱의 실제 화면으로, 훅부터 로고까지",
-        "prompt": "15초, 세로, 소리가 있는 출시 광고. 제품은 {✏️ 제품, 예: Streak라는 습관 기록 앱}. 주인공은 휴대폰: 최신 휴대폰 화면에 먼저 [📎 화면 1], 이어서 [📎 화면 2]가 나오고, 둘 다 그림과 똑같이 선명하고 읽을 수 있으며, 화면 내용은 다시 그리거나 지어내지 않는다. 0–2초 훅: 휴대폰이 어둠 속에서 떠올라 카메라 쪽으로 돌아서며 화면이 켜진다. 2–8초: 손이 휴대폰을 탭하고 스크롤하며 첫 번째 화면, 이어서 두 번째 화면을 보여 주고, 카메라가 각 화면에 가까이 미끄러진다. 8–12초: 이점: {✏️ 이점, 예: 연속 기록 숫자가 30일까지 올라가며 작은 색종이가 터진다}. 12–15초: 휴대폰이 깔끔한 배경 한가운데 자리 잡고, 그 위에 [📎 로고]가 그림 그대로 나타난다. 깔끔하고 부드러운 빛, 은은한 반사, 차분하고 현대적인 색보정. 소리: {✏️ 음악, 예: 경쾌한 일렉트로닉 비트}에 가벼운 탭 소리와 휙 하는 소리. 그 밖의 글자는 화면에 넣지 않는다.",
+        "prompt": "15초, 세로, 소리가 있는 출시 광고. 제품은 {✏️ 제품, 예: 루틴메이트라는 습관 기록 앱}. 주인공은 휴대폰: 최신 휴대폰 화면에 먼저 [📎 화면 1], 이어서 [📎 화면 2]가 나오고, 둘 다 그림과 똑같이 선명하고 읽을 수 있으며, 화면 내용은 다시 그리거나 지어내지 않는다. 0–2초 훅: 휴대폰이 어둠 속에서 떠올라 카메라 쪽으로 돌아서며 화면이 켜진다. 2–8초: 손이 휴대폰을 탭하고 스크롤하며 첫 번째 화면, 이어서 두 번째 화면을 보여 주고, 카메라가 각 화면에 가까이 미끄러진다. 8–12초: 이점: {✏️ 이점, 예: 연속 기록 숫자가 30일까지 올라가며 작은 색종이가 터진다}. 12–15초: 휴대폰이 깔끔한 배경 한가운데 자리 잡고, 그 위에 [📎 로고]가 그림 그대로 나타난다. 깔끔하고 부드러운 빛, 은은한 반사, 차분하고 현대적인 색보정. 소리: {✏️ 음악, 예: 경쾌한 일렉트로닉 비트}에 가벼운 탭 소리와 휙 하는 소리. 그 밖의 글자는 화면에 넣지 않는다.",
         "input": {
           "screen-1": {
             "name": "화면 1",
@@ -3325,25 +3378,25 @@
           }
         },
         "step": {
-          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 12초를 잘라 내세요. 가장 고조되는 부분을 고르고, 잘라 낸 클립(이름이 CUT- 로 시작)을 영상에 연결한 뒤 첫 번째 숏이 요구하는 자리에서 @ 하세요."
+          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 12초를 잘라 내세요. 가장 고조되는 부분을 고르고, 잘라 낸 클립(이름이 컷-으로 시작)을 영상에 연결한 뒤 첫 번째 숏이 요구하는 자리에서 @ 하세요."
         }
       },
       "promo-film-assembled": {
         "name": "1분 홍보 영상",
         "description": "한 곡의 음악에 맞춰 15초 4개를 만들고 잇는다",
-        "prompt": "60초 홍보 영상의 1부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 Nordlys}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 첫 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 훅: {✏️ 일어나는 일, 예: 바람이 울부짖는 가운데 클라이머의 손이 얼어붙은 바위 턱을 움켜쥔다}. 화면에 글자는 나오지 않는다.",
+        "prompt": "60초 홍보 영상의 1부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 노르들리스}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 첫 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 훅: {✏️ 일어나는 일, 예: 바람이 울부짖는 가운데 클라이머의 손이 얼어붙은 바위 턱을 움켜쥔다}. 화면에 글자는 나오지 않는다.",
         "node": {
           "part-2": {
             "name": "2부",
-            "prompt": "60초 홍보 영상의 2부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 Nordlys}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 두 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 세계: {✏️ 일어나는 일, 예: 새벽, 산장에서 팀이 장비를 꾸린다}. 화면에 글자는 나오지 않는다."
+            "prompt": "60초 홍보 영상의 2부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 노르들리스}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 두 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 세계: {✏️ 일어나는 일, 예: 새벽, 산장에서 팀이 장비를 꾸린다}. 화면에 글자는 나오지 않는다."
           },
           "part-3": {
             "name": "3부",
-            "prompt": "60초 홍보 영상의 3부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 Nordlys}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 세 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 전환: {✏️ 일어나는 일, 예: 폭풍이 걷히고 팀이 정상에 오른다}. 화면에 글자는 나오지 않는다."
+            "prompt": "60초 홍보 영상의 3부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 노르들리스}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 세 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 전환: {✏️ 일어나는 일, 예: 폭풍이 걷히고 팀이 정상에 오른다}. 화면에 글자는 나오지 않는다."
           },
           "part-4": {
             "name": "4부",
-            "prompt": "60초 홍보 영상의 4부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 Nordlys}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 네 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 브랜드 마무리: {✏️ 일어나는 일, 예: 금빛 속에서 클라이머들이 쉬고 재킷이 햇빛을 받는다}, 마지막은 [📎 브랜드]로 끝난다. 화면에 글자는 나오지 않는다."
+            "prompt": "60초 홍보 영상의 4부(전 4부), 브랜드는 {✏️ 브랜드, 예: 노르웨이 아웃도어 의류 브랜드 노르들리스}, 15초. 네 부 모두 같은 룩: {✏️ 룩, 예: 북쪽 나라의 차가운 빛, 채도 낮은 초록과 회색, 핸드헬드 다큐멘터리 카메라}, [📎 브랜드]는 브랜드의 제품 또는 마크이며 그림과 똑같다. 사운드트랙은 {✏️ 여기서 음악에서 잘라 낸 네 번째 15초를 @}, 컷은 그 박자에 맞춘다. 이번 부는 브랜드 마무리: {✏️ 일어나는 일, 예: 금빛 속에서 클라이머들이 쉬고 재킷이 햇빛을 받는다}, 마지막은 [📎 브랜드]로 끝난다. 화면에 글자는 나오지 않는다."
           },
           "score": {
             "name": "음악",
@@ -3357,7 +3410,7 @@
           }
         },
         "step": {
-          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기를 네 번 써서 이어지는 15초 네 개를 잘라 내세요(0–15초, 15–30초, 30–45초, 45–60초). 잘라 낸 클립(이름이 CUT- 로 시작)을 순서대로 각 부에 연결하고, 그 부의 프롬프트가 요구하는 자리에서 @ 하세요.",
+          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기를 네 번 써서 이어지는 15초 네 개를 잘라 내세요(0–15초, 15–30초, 30–45초, 45–60초). 잘라 낸 클립(이름이 컷-으로 시작)을 순서대로 각 부에 연결하고, 그 부의 프롬프트가 요구하는 자리에서 @ 하세요.",
           "join": "네 부를 순서대로 선택하고 오른쪽 클릭으로 '이어 붙이기'를 고르세요."
         }
       },
@@ -3510,7 +3563,7 @@
           }
         },
         "step": {
-          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 이어지는 10초 구간들을 잘라 내세요(0–10초, 10–20초, 20–30초, 30–40초). 잘라 낸 클립(이름이 CUT- 로 시작)을 순서대로 각 방에 연결하고, 그 방의 프롬프트가 요구하는 자리에서 @ 하세요.",
+          "trim": "음악은 보통 몇 분 길이로 생성됩니다. 생성되면 그 위에서 도구 → 자르기로 이어지는 10초 구간들을 잘라 내세요(0–10초, 10–20초, 20–30초, 30–40초). 잘라 낸 클립(이름이 컷-으로 시작)을 순서대로 각 방에 연결하고, 그 방의 프롬프트가 요구하는 자리에서 @ 하세요.",
           "more": "방이 더 있다면 방 노드를 복사하고 다음 방 사진을 연결한 뒤, 음악을 10초 더 잘라 내고 카메라 움직임을 쓰세요.",
           "join": "방들을 순서대로 선택하고 오른쪽 클릭으로 '이어 붙이기'를 고르세요."
         }
@@ -3547,7 +3600,7 @@
         "click": "클릭",
         "arrowKeys": "화살표 키",
         "scroll": "스크롤",
-        "spaceDrag": "Space + 드래그",
+        "spaceDrag": "스페이스 + 드래그",
         "pinch": "핀치",
         "wheel": "휠"
       },
@@ -3588,6 +3641,58 @@
       "draw": "그리기",
       "audioHint": "스트립을 클릭해 이동하고, 드래그해 구간을 표시하세요",
       "openCount": "미해결 주석 {count}개"
+    },
+    "defaultName": {
+      "note": "메모",
+      "group": "그룹",
+      "batch": "파일 {count}개"
+    },
+    "nodeNamePrefix": {
+      "ADJUST": "색보정",
+      "ANGLE": "멀티앵글",
+      "ANIMATE": "애니메이트",
+      "COMPRESS": "컴프레서",
+      "CROP": "자르기",
+      "CUT": "컷",
+      "DENOISE": "노이즈제거",
+      "DUB": "더빙",
+      "EDIT": "편집",
+      "EFFECTS": "효과음",
+      "EQ": "이퀄라이저",
+      "ERASE": "지우기",
+      "EXPAND": "확장",
+      "EXTEND": "연장",
+      "FRAME": "프레임",
+      "GRID": "격자",
+      "HDR": "HDR",
+      "INPAINT": "부분수정",
+      "INSTRUMENTAL": "반주",
+      "LOUDNESS": "라우드니스",
+      "MARK": "마크업",
+      "MATTE": "배경제거",
+      "MOTION": "모션전이",
+      "MUSIC": "음악",
+      "NOBG": "배경제거",
+      "PAN": "스테레오",
+      "PITCH": "피치",
+      "RELIGHT": "조명변경",
+      "RESTYLE": "스타일변환",
+      "REVERB": "리버브",
+      "ROTATE": "회전",
+      "SKETCH": "스케치",
+      "SMOOTH": "프레임보간",
+      "SPEECH": "음성",
+      "SPEED": "속도",
+      "SPLIT": "분할",
+      "STABLE": "흔들림보정",
+      "UPSCALE": "업스케일",
+      "VOCALS": "보컬",
+      "VOICE": "음성강화",
+      "COPY": "사본",
+      "UNDERSTAND": "내용읽기",
+      "TRANSCRIBE": "받아쓰기",
+      "JOIN-VIDEO": "이어붙이기-동영상",
+      "JOIN-AUDIO": "이어붙이기-오디오"
     }
   },
   "auth": {
@@ -3638,14 +3743,14 @@
       "inviteClosed": "이 초대는 더 이상 유효하지 않습니다."
     },
     "onboarding": {
-      "title": "Slug 선택",
+      "title": "슬러그 선택",
       "subtitle": "계정 설정을 마치려면 한 단계만 더 남았습니다.",
-      "slugLabel": "Slug",
+      "slugLabel": "슬러그",
       "slugPlaceholder": "your-slug",
       "helper": "홈은 /studio/…에 위치합니다. {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있고 고유해야 합니다.",
       "submit": "계속",
       "submitting": "설정 중...",
-      "failed": "Studio를 설정할 수 없습니다. 다시 시도해 주세요."
+      "failed": "스튜디오를 설정할 수 없습니다. 다시 시도해 주세요."
     },
     "recovery": {
       "title": "복구 코드를 저장하세요",
@@ -3721,21 +3826,21 @@
   },
   "roleTag": {
     "upgradeRequest": {
-      "ariaLabel": "Editor 권한 요청",
-      "title": "Editor 권한 요청",
-      "description": "현재 이 Project의 Viewer입니다. Owner에게 메시지를 보내 Editor 권한을 요청하세요.",
-      "placeholder": "Owner에게 보낼 메시지(선택)…",
+      "ariaLabel": "편집자 권한 요청",
+      "title": "편집자 권한 요청",
+      "description": "현재 이 프로젝트의 열람자입니다. 소유자에게 메시지를 보내 편집자 권한을 요청하세요.",
+      "placeholder": "소유자에게 보낼 메시지(선택)…",
       "submit": "요청 보내기",
       "sending": "보내는 중…",
       "toast": {
-        "sent": "요청을 보냈습니다 — Owner의 알림에 표시됩니다.",
+        "sent": "요청을 보냈습니다 — 소유자의 알림에 표시됩니다.",
         "failed": "요청을 보내지 못했습니다. 다시 시도해 주세요.",
         "withdrawn": "요청을 취소했습니다.",
         "withdrawFailed": "요청을 취소하지 못했습니다. 다시 시도해 주세요."
       },
-      "pendingAriaLabel": "Editor 권한 요청함",
+      "pendingAriaLabel": "편집자 권한 요청함",
       "pendingTitle": "요청을 보냈습니다",
-      "pendingDescription": "Owner가 아직 답하지 않았습니다. 나중에 다시 요청하려면 취소할 수 있습니다.",
+      "pendingDescription": "소유자가 아직 답하지 않았습니다. 나중에 다시 요청하려면 취소할 수 있습니다.",
       "withdraw": "취소",
       "withdrawing": "취소하는 중…"
     }
@@ -3752,27 +3857,27 @@
       "completeTitle": "계속할 수 있습니다"
     },
     "header": {
-      "renameFailed": "Project 이름을 변경하지 못했습니다"
+      "renameFailed": "프로젝트 이름을 변경하지 못했습니다"
     },
     "space": {
       "timeout": {
-        "create": "Space 생성 시간이 초과되었습니다",
+        "create": "스페이스 생성 시간이 초과되었습니다",
         "retry": "페이지를 새로고침한 후 다시 시도하세요"
       },
       "error": {
-        "create": "Space 생성에 실패했습니다",
-        "restore": "Space 복원에 실패했습니다",
+        "create": "스페이스 생성에 실패했습니다",
+        "restore": "스페이스 복원에 실패했습니다",
         "unreachable": "서버가 응답하지 않습니다 — 연결을 확인한 후 다시 시도하세요",
-        "notSynced": "Project를 아직 동기화 중입니다 — 잠시 후 다시 시도하세요",
-        "limit": "Space는 최대 {max}개까지입니다",
+        "notSynced": "프로젝트를 아직 동기화 중입니다 — 잠시 후 다시 시도하세요",
+        "limit": "스페이스는 최대 {max}개까지입니다",
         "busy": "다른 멤버가 작업 중입니다 — 잠시 후 다시 시도하세요",
-        "alreadyRestored": "이 Space는 이미 복원되었습니다",
-        "gone": "이 Space는 삭제되었습니다"
+        "alreadyRestored": "이 스페이스는 이미 복원되었습니다",
+        "gone": "이 스페이스는 삭제되었습니다"
       },
       "loading": {
-        "create": "Space를 생성하는 중…"
+        "create": "스페이스를 생성하는 중…"
       },
-      "noActive": "열려 있는 Spaces가 없습니다 — 드로어에서 열거나 + 를 클릭하여 새로 만드세요."
+      "noActive": "열려 있는 스페이스가 없습니다 — 드로어에서 열거나 + 를 클릭하여 새로 만드세요."
     },
     "update": {
       "available": "새 버전",
@@ -3784,13 +3889,13 @@
       "changelog": "업데이트 내역"
     },
     "archived": {
-      "banner": "이 Project는 보관되어 보기만 할 수 있습니다",
+      "banner": "이 프로젝트는 보관되어 보기만 할 수 있습니다",
       "restore": "복원"
     },
     "leave": {
-      "action": "Project 나가기",
+      "action": "프로젝트 나가기",
       "title": "‘{name}’에서 나갈까요?",
-      "body": "나가면 이 Project를 더 이상 열 수 없습니다.",
+      "body": "나가면 이 프로젝트를 더 이상 열 수 없습니다.",
       "confirm": "나가기",
       "done": "‘{name}’에서 나갔습니다",
       "failed": "나가지 못했습니다"
@@ -3801,8 +3906,8 @@
       "failed": "새로고침하지 못했습니다. 다시 시도해 주세요."
     },
     "copying": {
-      "title": "이 Project는 복사 중입니다. 완료되면 Studio에서 여세요.",
-      "backToStudio": "Studio로 돌아가기"
+      "title": "이 프로젝트는 복사 중입니다. 완료되면 스튜디오에서 여세요.",
+      "backToStudio": "스튜디오로 돌아가기"
     }
   },
   "common": {
@@ -3820,11 +3925,12 @@
       "fullscreen": "전체 화면으로 보기",
       "close": "닫기",
       "loadFailed": "이 파일을 불러올 수 없습니다"
-    }
+    },
+    "freeRatio": "자유"
   },
   "members": {
     "popover": {
-      "title": "Project 멤버",
+      "title": "프로젝트 멤버",
       "manage": "공동 작업자 관리",
       "isMe": "(나)",
       "online": "온라인",
@@ -3834,9 +3940,9 @@
     },
     "modal": {
       "title": "공동 작업자",
-      "description": "Project 멤버와 역할을 관리합니다",
+      "description": "프로젝트 멤버와 역할을 관리합니다",
       "membersSection": "멤버 ({count})",
-      "ownerNote": "Owner는 Project Creator에게 영구적으로 고정됩니다",
+      "ownerNote": "소유자는 프로젝트 생성자에게 영구적으로 고정됩니다",
       "roleSelectAria": "{name}의 역할 변경",
       "roleChanged": "역할을 업데이트했습니다.",
       "roleChangeFailed": "역할을 업데이트하지 못했습니다. 다시 시도해 주세요.",
@@ -3845,13 +3951,13 @@
       "isMe": "(나)",
       "remove": "제거",
       "removeConfirmTitle": "공동작업자를 제거할까요?",
-      "removeConfirmBody": "{name} 님은 이 Project에 대한 접근 권한을 잃게 됩니다. 이 작업은 되돌릴 수 없습니다.",
+      "removeConfirmBody": "{name} 님은 이 프로젝트에 대한 접근 권한을 잃게 됩니다. 이 작업은 되돌릴 수 없습니다.",
       "transferTitle": "소유권 이전",
-      "transferHint": "이 Project를 같은 Studio의 다른 멤버에게 넘깁니다. 상대가 수락하면 Owner가 되고 당신은 Editor가 됩니다.",
+      "transferHint": "이 프로젝트를 같은 스튜디오의 다른 멤버에게 넘깁니다. 상대가 수락하면 소유자가 되고 당신은 편집자가 됩니다.",
       "transferButton": "소유권 이전…",
       "transferSelectPlaceholder": "멤버 선택",
       "transferSend": "요청 보내기",
-      "transferNoCandidates": "대상 멤버가 없습니다. 먼저 같은 Studio에 속한 Editor 또는 Viewer를 추가하세요.",
+      "transferNoCandidates": "대상 멤버가 없습니다. 먼저 같은 스튜디오에 속한 편집자 또는 열람자를 추가하세요.",
       "transferSuccess": "{name}님에게 이전 요청을 보냈습니다.",
       "transferFailed": "이전 요청을 보내지 못했습니다. 다시 시도하세요.",
       "transferPending": "{name}의 수락을 기다리는 중입니다.",
@@ -3861,13 +3967,13 @@
       "transferPendingUnnamed": "수락을 기다리는 중입니다."
     },
     "stack": {
-      "triggerAria": "Project 멤버({count})"
+      "triggerAria": "프로젝트 멤버({count})"
     },
     "follow": {
       "bar": "{name} 님을 따라가는 중",
       "stop": "중지",
       "stoppedViewport": "뷰를 움직여 따라가기를 중지했습니다",
-      "stoppedSpace": "Space를 전환해 따라가기를 중지했습니다",
+      "stoppedSpace": "스페이스를 전환해 따라가기를 중지했습니다",
       "stoppedOffline": "{name} 님이 오프라인이라 따라가기를 중지했습니다",
       "stoppedLeaderFollows": "{name} 님이 {other} 님을 따라가기 시작해 따라가기를 중지했습니다",
       "stoppedLeaderFollowsYou": "{name} 님이 나를 따라가기 시작해 따라가기를 중지했습니다",
@@ -3877,29 +3983,29 @@
   },
   "spaces": {
     "tab": {
-      "closeAria": "Space 탭 닫기"
+      "closeAria": "스페이스 탭 닫기"
     },
     "drawer": {
-      "title": "모든 Spaces",
-      "label": "모든 Spaces",
-      "description": "{count, plural, one {# Space · 클릭하여 열거나 우측 메뉴 사용} other {# Space · 클릭하여 열거나 우측 메뉴 사용}}",
-      "empty": "아직 Spaces가 없습니다",
+      "title": "모든 스페이스",
+      "label": "모든 스페이스",
+      "description": "{count, plural, one {# 스페이스 · 클릭하여 열거나 우측 메뉴 사용} other {# 스페이스 · 클릭하여 열거나 우측 메뉴 사용}}",
+      "empty": "아직 스페이스가 없습니다",
       "openAria": "{name} 열기",
-      "rowActions": "이 Space 보기, 이름 변경, 잠금 또는 삭제",
+      "rowActions": "이 스페이스 보기, 이름 변경, 잠금 또는 삭제",
       "status": {
         "editing": "편집 중"
       },
       "action": {
         "view": "보기",
         "rename": "이름 변경",
-        "renameLocked": "잠긴 Spaces는 이름을 변경할 수 없습니다",
+        "renameLocked": "잠긴 스페이스는 이름을 변경할 수 없습니다",
         "lock": "잠금",
         "unlock": "잠금 해제",
         "delete": "삭제",
-        "deleteLocked": "잠긴 Spaces는 삭제할 수 없습니다",
-        "deleteLastSpace": "Project에는 Space가 최소 1개 필요합니다",
-        "deleteConfirmTitle": "Space \"{name}\"을(를) 삭제하시겠습니까?",
-        "deleteConfirmDescription": "이 Space와 콘텐츠는 소프트 삭제됩니다. Owner는 Project 메시지 채널에서 복원할 수 있습니다.",
+        "deleteLocked": "잠긴 스페이스는 삭제할 수 없습니다",
+        "deleteLastSpace": "프로젝트에는 스페이스가 최소 1개 필요합니다",
+        "deleteConfirmTitle": "스페이스 \"{name}\"을(를) 삭제하시겠습니까?",
+        "deleteConfirmDescription": "이 스페이스와 콘텐츠는 소프트 삭제됩니다. 소유자는 프로젝트 메시지 채널에서 복원할 수 있습니다.",
         "lockFail": "잠금에 실패했습니다",
         "unlockFail": "잠금 해제에 실패했습니다",
         "deleteFail": "삭제에 실패했습니다"
@@ -3909,22 +4015,22 @@
       "developmentBadge": "DEV",
       "threeD": "3D",
       "threeDSub": "3D에서 배치 및 공동 편집",
-      "canvas": "Canvas",
-      "canvasSub": "무한 Canvas + 노드",
-      "document": "Document",
+      "canvas": "캔버스",
+      "canvasSub": "무한 캔버스 + 노드",
+      "document": "문서",
       "documentSub": "리치 텍스트 + 협업",
-      "timeline": "Timeline",
+      "timeline": "타임라인",
       "timelineSub": "비디오 / 오디오 편집",
-      "webAnimation": "Motion",
+      "webAnimation": "애니메이션",
       "webAnimationSub": "코드로 애니메이션을 만들고 동영상으로 내보내기"
     },
     "create": {
-      "title": "새 Space",
-      "description": "Space 유형을 선택하고 이름을 입력하세요",
+      "title": "새 스페이스",
+      "description": "스페이스 유형을 선택하고 이름을 입력하세요",
       "typeLabel": "유형",
-      "typeAria": "Space 유형",
+      "typeAria": "스페이스 유형",
       "nameLabel": "이름",
-      "namePlaceholder": "예: Cyberpunk Concept",
+      "namePlaceholder": "예: 사이버펑크 콘셉트",
       "nameRemaining": "{count, plural, one {# 글자 남음} other {# 글자 남음}}",
       "cancel": "취소",
       "submit": "만들기",
@@ -3932,21 +4038,21 @@
       "scrollTypesEnd": "유형 오른쪽으로 스크롤"
     },
     "rename": {
-      "inputAriaLabel": "Space 이름 변경",
-      "locked": "잠김 — 이름을 변경하려면 먼저 Space의 잠금을 해제하세요.",
+      "inputAriaLabel": "스페이스 이름 변경",
+      "locked": "잠김 — 이름을 변경하려면 먼저 스페이스의 잠금을 해제하세요.",
       "error": {
-        "failed": "Space 이름을 변경할 수 없습니다. 다시 시도해 주세요."
+        "failed": "스페이스 이름을 변경할 수 없습니다. 다시 시도해 주세요."
       }
     },
-    "readOnlyNotice": "이 Space는 지금 보기만 가능합니다 —— 변경한 내용은 저장되지 않습니다.",
+    "readOnlyNotice": "이 스페이스는 지금 보기만 가능합니다 —— 변경한 내용은 저장되지 않습니다.",
     "lockedAria": "잠김",
     "document": {
       "loading": "편집기를 불러오는 중…",
       "unavailable": {
-        "text": "이 Document를 열 수 없습니다. 삭제되었거나 더 이상 접근 권한이 없을 수 있습니다.",
+        "text": "이 문서를 열 수 없습니다. 삭제되었거나 더 이상 접근 권한이 없을 수 있습니다.",
         "action": "다시 시도"
       },
-      "refusedNotice": "이 Document에 대한 연결이 거부되었습니다. 보고 있는 내용이 최신이 아닐 수 있으며 변경 사항도 저장되지 않습니다.",
+      "refusedNotice": "이 문서에 대한 연결이 거부되었습니다. 보고 있는 내용이 최신이 아닐 수 있으며 변경 사항도 저장되지 않습니다.",
       "placeholder": "작성을 시작하세요…",
       "clearConfirm": {
         "title": "모든 내용을 삭제할까요?",
@@ -4025,11 +4131,11 @@
         "filterOpen": "미해결",
         "filterAll": "전체",
         "closeRail": "댓글 창 닫기",
-        "empty": "이 Document에는 아직 댓글이 없습니다. 본문을 선택하거나 줄 왼쪽에서 댓글을 추가할 수 있습니다.",
+        "empty": "이 문서에는 아직 댓글이 없습니다. 본문을 선택하거나 줄 왼쪽에서 댓글을 추가할 수 있습니다.",
         "nothingUnresolved": "해결되지 않은 댓글이 없습니다.",
         "writeFailed": "이 변경 사항을 저장하지 못했습니다.",
         "unknownAuthor": "알 수 없음",
-        "fromAgent": "Agent에서",
+        "fromAgent": "에이전트에서",
         "folded": "{count}개 더",
         "reply": "답글…",
         "save": "저장",
@@ -4041,11 +4147,11 @@
         "edit": "이 댓글 수정"
       },
       "schemaOutdated": {
-        "headline": "Document 편집기가 업데이트되었습니다",
+        "headline": "문서 편집기가 업데이트되었습니다",
         "body": "이 페이지는 이전 버전으로 실행 중이며, 여기서 편집하면 다른 사람이 작성한 내용이 손상됩니다.",
         "published": "새 버전은 {when}에 배포되었습니다.",
         "risksLead": "새로고침하기 전에 확인하세요:",
-        "riskUploads": "진행 중인 업로드가 중단됩니다. 해당 Space로 이동해 먼저 확인할 수 있습니다.",
+        "riskUploads": "진행 중인 업로드가 중단됩니다. 해당 스페이스로 이동해 먼저 확인할 수 있습니다.",
         "action": "페이지 새로고침"
       },
       "outline": {
@@ -4117,13 +4223,13 @@
         "delete": "삭제",
         "leftOut": "이미지, 동영상, 오디오 {count}개는 붙여넣지 않았습니다. 파일을 직접 끌어다 놓거나 붙여넣으세요.",
         "captionReadOnly": "읽기 전용입니다. 이 초안을 복사할 수 있습니다.",
-        "captionRetained": "미디어가 삭제되었습니다. Space를 닫기 전에 초안을 복사하세요.",
+        "captionRetained": "미디어가 삭제되었습니다. 스페이스를 닫기 전에 초안을 복사하세요.",
         "notFinished": "업로드가 완료되지 않았습니다",
         "notUploaded": "미디어 업로드가 아직 완료되지 않았습니다.",
         "pendingExport": "{name} (업로드 미완료)",
         "uploadFailed": "업로드 실패",
         "failure": {
-          "storageFull": "Studio 저장 공간이 가득 찼습니다",
+          "storageFull": "스튜디오 저장 공간이 가득 찼습니다",
           "rateLimited": "업로드가 너무 잦습니다. 잠시 후 다시 시도해 주세요",
           "hashUnavailable": "파일을 확인할 수 없습니다. 페이지를 새로 고쳐 주세요",
           "unsupportedType": "지원하지 않는 형식입니다",
@@ -4233,7 +4339,7 @@
           "prop": "소품 설정",
           "shot": "샷 설정"
         },
-        "sourceNote": "Document「{document}」 전체에서 추출 · {date}",
+        "sourceNote": "문서「{document}」 전체에서 추출 · {date}",
         "source": "{space} {scenes}장면",
         "scenesOnly": "{scenes}장면",
         "missingCount": "{count, plural, other {#개 항목 비어 있음}}",
@@ -4276,7 +4382,7 @@
         "styles": "스타일 설정"
       },
       "extract": {
-        "read": "Document「{document}」 전체를 읽었습니다",
+        "read": "문서「{document}」 전체를 읽었습니다",
         "applyStyle": "스타일",
         "noStyle": "스타일 없음",
         "stylesGroup": "스타일 설정의 스타일",
@@ -4287,31 +4393,31 @@
         "reading": "전체를 읽는 중…",
         "scenes": "{scenes}장면",
         "empty": {
-          "character": "이 Document에서 캐릭터를 찾지 못했습니다",
-          "scene": "이 Document에서 장면을 찾지 못했습니다",
-          "prop": "이 Document에서 소품을 찾지 못했습니다",
-          "shot": "이 Document에서 샷을 나누지 못했습니다"
+          "character": "이 문서에서 캐릭터를 찾지 못했습니다",
+          "scene": "이 문서에서 장면을 찾지 못했습니다",
+          "prop": "이 문서에서 소품을 찾지 못했습니다",
+          "shot": "이 문서에서 샷을 나누지 못했습니다"
         },
         "close": "닫기",
         "stop": "중지",
         "retry": "다시 생성",
         "picked": "{count}개 선택",
         "insert": "삽입",
-        "insertHere": "이 Document 끝",
-        "insertOther": "다른 Document 끝",
-        "noOtherDocument": "이 Project에는 다른 Document가 없습니다",
-        "herePaused": "이 Document가 가득 찼습니다. 다른 Document를 고르세요",
+        "insertHere": "이 문서 끝",
+        "insertOther": "다른 문서 끝",
+        "noOtherDocument": "이 프로젝트에는 다른 문서가 없습니다",
+        "herePaused": "이 문서가 가득 찼습니다. 다른 문서를 고르세요",
         "inserted": "카드 {added}장 삽입",
-        "insertedOther": "Document「{document}」 끝에 카드 {count}장을 삽입했습니다",
-        "otherGone": "그 Document는 더 이상 없습니다",
+        "insertedOther": "문서「{document}」 끝에 카드 {count}장을 삽입했습니다",
+        "otherGone": "그 문서는 더 이상 없습니다",
         "insertFailed": "삽입하지 못했습니다",
         "failed": "추출하지 못했습니다. 다시 시도하세요",
-        "emptyDocument": "Document에 아직 내용이 없습니다",
-        "tooLong": "Document가 너무 깁니다. 최대 {limit}자까지 추출할 수 있습니다"
+        "emptyDocument": "문서에 아직 내용이 없습니다",
+        "tooLong": "문서가 너무 깁니다. 최대 {limit}자까지 추출할 수 있습니다"
       },
       "styles": {
         "title": "스타일 설정",
-        "intro": "Project 전체가 함께 씁니다. 추출할 때 하나를 골라 카드에 씁니다.",
+        "intro": "프로젝트 전체가 함께 씁니다. 추출할 때 하나를 골라 카드에 씁니다.",
         "done": "완료",
         "default": "기본",
         "makeDefault": "기본으로 설정",
@@ -4325,12 +4431,12 @@
         "deleted": "이 스타일은 삭제되었습니다",
         "loading": "불러오는 중…",
         "failed": "스타일을 불러오지 못했습니다. 페이지를 새로 고치세요",
-        "limit": "이 Project에는 이미 스타일이 4개 있습니다. 하나를 지워야 더 추가할 수 있습니다",
+        "limit": "이 프로젝트에는 이미 스타일이 4개 있습니다. 하나를 지워야 더 추가할 수 있습니다",
         "gone": "이 스타일은 삭제되었습니다",
         "added": "이 스타일은 이미 스타일 설정에 있습니다",
         "picker": {
           "title": "명작 화풍",
-          "count": "{count}개, Canvas 템플릿과 같은 세트",
+          "count": "{count}개, 캔버스 템플릿과 같은 세트",
           "all": "전체",
           "added": "추가됨",
           "write": "직접 쓰기",
@@ -4403,14 +4509,14 @@
         "imageOverLimit": "일부 파트의 이미지가 이 오브젝트의 이미지 한도를 넘어 표시되지 않습니다.",
         "pictureReadFailed": "{filename}을(를) 읽을 수 없습니다. 다시 시도하세요.",
         "objectTexturesTooLarge": "이 오브젝트의 이미지는 합계 {actual} MiB를 사용합니다. 한도는 {allowed} MiB입니다. 더 작은 이미지를 쓰거나 다른 파트의 이미지를 제거하세요.",
-        "objectGone": "이미지는 업로드되었지만 오브젝트가 삭제되었거나 잠겼습니다. 이미지는 Project 이미지에 있습니다",
-        "partChanged": "이미지는 업로드되었지만 업로드 중에 이 파트의 이미지가 변경되었습니다. 이미지는 Project 이미지에 있습니다",
-        "pickSpaceClosed": "Space가 닫혀 이미지가 적용되지 않았습니다",
+        "objectGone": "이미지는 업로드되었지만 오브젝트가 삭제되었거나 잠겼습니다. 이미지는 프로젝트 이미지에 있습니다",
+        "partChanged": "이미지는 업로드되었지만 업로드 중에 이 파트의 이미지가 변경되었습니다. 이미지는 프로젝트 이미지에 있습니다",
+        "pickSpaceClosed": "스페이스가 닫혀 이미지가 적용되지 않았습니다",
         "pickObjectGone": "오브젝트가 삭제되어 이미지가 적용되지 않았습니다",
         "checking": "확인 중",
         "partLimit": "이 오브젝트는 최대 {max}개 파트까지 외관을 바꿀 수 있습니다.",
         "partNotEditable": "이 파트는 바꿀 수 없습니다.",
-        "uploadedPartLimit": "이미지는 업로드되었지만 이 오브젝트는 이미 {max}개 파트의 외관을 바꿨습니다. 이미지는 Project 이미지에 있습니다"
+        "uploadedPartLimit": "이미지는 업로드되었지만 이 오브젝트는 이미 {max}개 파트의 외관을 바꿨습니다. 이미지는 프로젝트 이미지에 있습니다"
       },
       "pose": {
         "title": "포즈",
@@ -4512,8 +4618,8 @@
         "removeFailed": "작업을 제거하지 못했습니다. 다시 시도하세요.",
         "placeFailed": "모델을 장면에 배치하지 못했습니다.",
         "kindGeneration": "생성",
-        "originSpace": "Space 내",
-        "originAgent": "Agent",
+        "originSpace": "스페이스 내",
+        "originAgent": "에이전트",
         "rigFailed": "스켈레톤 리깅에 실패해 이 모델은 포즈를 잡을 수 없습니다",
         "rigged": "스켈레톤 리깅 완료",
         "willRig": "생성이 끝나면 스켈레톤을 리깅합니다",
@@ -4534,16 +4640,16 @@
         "filterEmpty": "필터에 맞는 작업이 없습니다."
       },
       "proposalBusy": "다른 생성을 제출하는 중입니다.",
-      "readOnlyCreate": "Viewer는 모델을 추가, 가져오기, 생성할 수 없습니다.",
+      "readOnlyCreate": "열람자는 모델을 추가, 가져오기, 생성할 수 없습니다.",
       "force": {
         "low_poly_skips_parts": "스마트 로우폴리에서는 파트를 분리하지 않습니다.",
         "parts_geometry_only": "파트 분리는 지오메트리만 생성합니다.",
         "pbr_needs_texture": "PBR에는 텍스처가 필요합니다.",
-        "fast_uses_v35": "Fast 텍스처는 v3.5만 지원합니다."
+        "fast_uses_v35": "‘빠름’ 텍스처는 v3.5만 지원합니다."
       },
       "generateDialog": {
         "descriptionBlank": "생성된 모델은 작업 목록에 들어가며 완료되면 장면에 배치할 수 있습니다.",
-        "descriptionAgent": "Agent의 제안으로 채워졌습니다. 확인 후 생성하세요.",
+        "descriptionAgent": "에이전트의 제안으로 채워졌습니다. 확인 후 생성하세요.",
         "descriptionRetry": "이전 작업 내용으로 채워졌습니다. 확인 후 생성하세요.",
         "common": "공통 설정",
         "prompt": "프롬프트",
@@ -4558,7 +4664,7 @@
         },
         "required": "필수",
         "upload": "업로드",
-        "pickProject": "Project에서 선택",
+        "pickProject": "프로젝트에서 선택",
         "removeView": "제거",
         "changeView": "{view} 이미지 변경",
         "addView": "{view} 이미지 추가",
@@ -4573,11 +4679,11 @@
       },
       "picker": {
         "title": "이미지 선택",
-        "description": "이 Project의 이미지에서 선택하거나 업로드하세요.",
-        "project": "Project",
+        "description": "이 프로젝트의 이미지에서 선택하거나 업로드하세요.",
+        "project": "프로젝트",
         "local": "로컬",
         "loadFailed": "이미지를 불러오지 못했습니다.",
-        "empty": "이 Project에는 아직 이미지가 없습니다.",
+        "empty": "이 프로젝트에는 아직 이미지가 없습니다.",
         "unnamed": "제목 없는 이미지",
         "more": "더 불러오기",
         "formats": "PNG, JPEG 또는 WebP",
@@ -4591,13 +4697,13 @@
         "confirm": "촬영",
         "modelsLoading": "모델을 불러오는 중입니다. 다 불러온 뒤 촬영하세요",
         "captureFailed": "촬영하지 못했습니다",
-        "toAgent": "Agent에 추가",
-        "toCanvas": "Canvas에 추가",
+        "toAgent": "에이전트에 추가",
+        "toCanvas": "캔버스에 추가",
         "copy": "복사",
         "reframe": "다시 구도 잡기",
-        "canvasListTitle": "Canvas에 추가",
-        "noCanvas": "이 Project에 아직 Canvas가 없습니다. 먼저 만드세요",
-        "addedToAgent": "Agent에 추가했습니다",
+        "canvasListTitle": "캔버스에 추가",
+        "noCanvas": "이 프로젝트에 아직 캔버스가 없습니다. 먼저 만드세요",
+        "addedToAgent": "에이전트에 추가했습니다",
         "addedToCanvas": "「{name}」에 추가했습니다",
         "view": "보기",
         "copied": "복사했습니다",
@@ -4636,17 +4742,17 @@
       }
     },
     "sizeCap": {
-      "noticeWarning": "이 Space는 {used}를 사용하고 있습니다. {limit}를 넘으면 더 이상 내용을 추가할 수 없습니다.",
-      "noticeFull": "이 Space가 가득 찼습니다({used} / {limit}). 한도 아래로 내려갈 때까지 내용을 삭제만 할 수 있습니다.",
-      "noticeOver": "이 Space가 한도를 초과했습니다({used} / {limit}). 노드, 클립, 모델, 단락 전체를 통째로만 삭제할 수 있습니다.",
-      "add": "이 Space가 가득 찼습니다. 계속 편집하려면 일부 내용을 삭제하세요.",
-      "compound": "이 Space가 가득 찼습니다. 이 삭제는 다른 내용도 바꾸어야 해서 지금은 실행할 수 없습니다.",
-      "over": "이 Space가 한도를 초과했습니다. 노드, 클립, 모델, 단락 전체를 통째로 삭제하세요.",
-      "resync": "방금 변경한 내용이 이 Space의 크기 한도를 넘어 저장되지 않았습니다.",
-      "proposal": "이 Space가 가득 차서 제안을 배치하지 못했습니다.",
-      "reason": "이 Space가 가득 찼습니다.",
-      "text": "텍스트가 추가되지 않았습니다. 이 Space가 가득 찼습니다.",
-      "wait": "이 Space가 가득 찼습니다. 일부 내용을 삭제하면 완료됩니다."
+      "noticeWarning": "이 스페이스는 {used}를 사용하고 있습니다. {limit}를 넘으면 더 이상 내용을 추가할 수 없습니다.",
+      "noticeFull": "이 스페이스가 가득 찼습니다({used} / {limit}). 한도 아래로 내려갈 때까지 내용을 삭제만 할 수 있습니다.",
+      "noticeOver": "이 스페이스가 한도를 초과했습니다({used} / {limit}). 노드, 클립, 모델, 단락 전체를 통째로만 삭제할 수 있습니다.",
+      "add": "이 스페이스가 가득 찼습니다. 계속 편집하려면 일부 내용을 삭제하세요.",
+      "compound": "이 스페이스가 가득 찼습니다. 이 삭제는 다른 내용도 바꾸어야 해서 지금은 실행할 수 없습니다.",
+      "over": "이 스페이스가 한도를 초과했습니다. 노드, 클립, 모델, 단락 전체를 통째로 삭제하세요.",
+      "resync": "방금 변경한 내용이 이 스페이스의 크기 한도를 넘어 저장되지 않았습니다.",
+      "proposal": "이 스페이스가 가득 차서 제안을 배치하지 못했습니다.",
+      "reason": "이 스페이스가 가득 찼습니다.",
+      "text": "텍스트가 추가되지 않았습니다. 이 스페이스가 가득 찼습니다.",
+      "wait": "이 스페이스가 가득 찼습니다. 일부 내용을 삭제하면 완료됩니다."
     },
     "webAnimation": {
       "addAnnotation": "주석 추가",
@@ -4658,8 +4764,8 @@
       "annotationsAll": "전체",
       "annotationsOpen": "미해결",
       "baseWithAnnotations": "{base} (미해결 주석 {count}개)",
-      "canvasUnreachable": "이 Canvas에 연결할 수 없습니다.",
-      "chooseCanvas": "놓을 Canvas",
+      "canvasUnreachable": "이 캔버스에 연결할 수 없습니다.",
+      "chooseCanvas": "놓을 캔버스",
       "closePanel": "닫기",
       "completed": "완료",
       "details": "세부 정보",
@@ -4685,19 +4791,19 @@
       "failed": "실패",
       "limitsUnavailable": "설정을 불러오지 못했습니다. 다시 시도하세요.",
       "listError": "목록을 불러오지 못했습니다.",
-      "madeInTimeline": "이전에 Timeline에서 만든 것",
+      "madeInTimeline": "이전에 타임라인에서 만든 것",
       "modifiedFromLabel": "수정 원본",
       "modify": "수정",
       "new": "새로 만들기",
       "noAnnotations": "아직 주석이 없습니다",
-      "noCanvas": "이 Project에는 아직 Canvas가 없습니다",
+      "noCanvas": "이 프로젝트에는 아직 캔버스가 없습니다",
       "noOpenAnnotations": "미해결 주석이 없습니다",
       "notFound": "이 웹 애니메이션을 찾을 수 없습니다.",
       "pickPoint": "화면을 클릭해 위치를 표시하거나 아래에 바로 적으세요",
-      "placeOnCanvas": "Canvas에 놓기",
+      "placeOnCanvas": "캔버스에 놓기",
       "placed": "{name}에 놓았습니다",
       "viewPlaced": "보기",
-      "placing": "동영상을 Canvas에 놓는 중입니다.",
+      "placing": "동영상을 캔버스에 놓는 중입니다.",
       "readOnlyNotice": "공동 작업 인원이 가득 차 주석은 지금 보기만 가능합니다. 새로 만들기, 수정, 내보내기는 그대로 쓸 수 있습니다.",
       "reexport": "다시 내보내기",
       "replies": "답글 {count}개",
@@ -4707,7 +4813,7 @@
       "unlistedResult": "기타 결과",
       "viewSource": "원본 애니메이션 보기",
       "viewVideo": "동영상 보기",
-      "sourceSpaceGone": "원본 애니메이션이 있던 Space가 더 이상 없습니다."
+      "sourceSpaceGone": "원본 애니메이션이 있던 스페이스가 더 이상 없습니다."
     }
   },
   "menu": {
@@ -4715,10 +4821,10 @@
     "item": {
       "nodes": "노드 라이브러리",
       "upload": "에셋 업로드 (혼합 파일)",
-      "comment": "Canvas에 주석 달기",
+      "comment": "캔버스에 주석 달기",
       "shortcuts": "키보드 단축키"
     },
-    "disabledTooltip": "Editor 권한이 필요합니다"
+    "disabledTooltip": "편집자 권한이 필요합니다"
   },
   "viewportToolbar": {
     "aria": "뷰포트 도구",
@@ -4743,9 +4849,9 @@
     "zoomCustomAria": "사용자 지정 확대/축소(%)"
   },
   "role": {
-    "owner": "Owner",
-    "editor": "Editor",
-    "viewer": "Viewer"
+    "owner": "소유자",
+    "editor": "편집자",
+    "viewer": "열람자"
   },
   "share": {
     "inviteSection": "초대",
@@ -4756,8 +4862,8 @@
     "inviteFailed": "초대를 보낼 수 없습니다. 다시 시도해 주세요.",
     "invalidEmail": "유효한 이메일 주소를 입력해 주세요.",
     "role": {
-      "view": "Viewer",
-      "edit": "Editor"
+      "view": "열람자",
+      "edit": "편집자"
     },
     "inviteSentPendingSignup": "{email}은 아직 등록되지 않았습니다. 가입을 안내하는 초대 이메일을 보냈습니다.",
     "awaitingSignup": "가입 대기 중",
@@ -4768,9 +4874,9 @@
     "revokeFailed": "초대를 취소하지 못했습니다. 다시 시도해 주세요.",
     "inviteButtonCount": "초대 보내기 ({count})",
     "inviteEmailRow": "{email} 초대",
-    "alreadyMember": "Project 참여 중 · {role}",
+    "alreadyMember": "프로젝트 참여 중 · {role}",
     "alreadyInvited": "초대됨",
-    "noOtherMembers": "이 Studio에 다른 멤버가 없습니다",
+    "noOtherMembers": "이 스튜디오에 다른 멤버가 없습니다",
     "noMatch": "일치하는 멤버가 없습니다",
     "invitesSent": "초대 {count}건을 보냈습니다."
   },
@@ -4802,11 +4908,11 @@
       }
     },
     "headline": {
-      "roleUpgradeRequest": "{actor}님이 {project}의 Editor 액세스를 요청했습니다",
-      "roleUpgradeApproved": "{actor}님이 {project}의 Editor 액세스를 승인했습니다",
-      "roleUpgradeRejected": "{actor}님이 {project}의 Editor 액세스를 거절했습니다",
+      "roleUpgradeRequest": "{actor}님이 {project}의 편집자 액세스를 요청했습니다",
+      "roleUpgradeApproved": "{actor}님이 {project}의 편집자 액세스를 승인했습니다",
+      "roleUpgradeRejected": "{actor}님이 {project}의 편집자 액세스를 거절했습니다",
       "studioTransferRequest": "{actor}님이 {studio} 인수를 요청했습니다",
-      "studioTransferApproved": "{actor}님이 {studio}의 Admin 이전을 수락했습니다",
+      "studioTransferApproved": "{actor}님이 {studio}의 관리자 이전을 수락했습니다",
       "projectTransferRequest": "{actor}님이 {project} 인수를 요청했습니다",
       "projectTransferApproved": "{actor}님이 {project}의 소유권 이전을 수락했습니다",
       "projectJoinRequest": "{actor}님이 {project} 참여를 요청했습니다",
@@ -4829,12 +4935,12 @@
     },
     "actorFallback": "누군가",
     "subtitle": {
-      "invitedAsMaintainer": "Maintainer로 참여",
-      "invitedAsGuest": "Guest로 참여",
-      "studioTransferHint": "수락하면 Studio Admin이 됩니다",
-      "projectTransferHint": "수락하면 Project Owner가 됩니다",
-      "invitedAsEditor": "Editor로 참여",
-      "invitedAsViewer": "Viewer로 참여"
+      "invitedAsMaintainer": "유지관리자로 참여",
+      "invitedAsGuest": "게스트로 참여",
+      "studioTransferHint": "수락하면 스튜디오 관리자가 됩니다",
+      "projectTransferHint": "수락하면 프로젝트 소유자가 됩니다",
+      "invitedAsEditor": "편집자로 참여",
+      "invitedAsViewer": "열람자로 참여"
     },
     "expiresLabel": {
       "expired": "만료됨",
@@ -4866,21 +4972,21 @@
   },
   "studio": {
     "recent": {
-      "projectsTitle": "최근 Projects",
+      "projectsTitle": "최근 프로젝트",
       "role": {
-        "owner": "Owner",
-        "editor": "Editor",
-        "viewer": "Viewer"
+        "owner": "소유자",
+        "editor": "편집자",
+        "viewer": "열람자"
       },
       "title": "최근",
-      "subtitle": "최근 편집하거나 참여한 Projects —— 모든 Studio에 걸쳐 최신순으로 표시됩니다.",
+      "subtitle": "최근 편집하거나 참여한 프로젝트 —— 모든 스튜디오에 걸쳐 최신순으로 표시됩니다.",
       "emptyTitle": "아직 최근 항목이 없습니다",
-      "emptyHint": "아직 Project를 만들거나 참여하지 않았습니다. 첫 Project를 만들거나 Studio를 열어 시작하세요 —— 편집한 내용이 여기에 표시됩니다.",
-      "loadError": "최근 Projects를 불러오지 못했습니다. 페이지를 새로고침해 주세요.",
+      "emptyHint": "아직 프로젝트를 만들거나 참여하지 않았습니다. 첫 프로젝트를 만들거나 스튜디오를 열어 시작하세요 —— 편집한 내용이 여기에 표시됩니다.",
+      "loadError": "최근 프로젝트를 불러오지 못했습니다. 페이지를 새로고침해 주세요.",
       "openedAt": "{time}에 열람"
     },
     "topBar": {
-      "home": "Studio 홈",
+      "home": "스튜디오 홈",
       "account": "계정",
       "signOut": "로그아웃",
       "notices": "라이선스 및 고지",
@@ -4889,7 +4995,7 @@
       "noticesThirdParty": "서드파티 고지",
       "logoutOthers": "다른 기기에서 로그아웃",
       "logoutOthersTitle": "다른 기기에서 로그아웃할까요?",
-      "logoutOthersBody": "이 기기는 로그인 상태로 유지됩니다. 다른 모든 기기는 로그아웃되고, 그곳에서 열려 있는 Canvas와 Document는 연결이 바로 끊깁니다.",
+      "logoutOthersBody": "이 기기는 로그인 상태로 유지됩니다. 다른 모든 기기는 로그아웃되고, 그곳에서 열려 있는 캔버스와 문서는 연결이 바로 끊깁니다.",
       "logoutOthersDone": "다른 기기에서 로그아웃되었습니다",
       "logoutOthersFailed": "다른 기기에서 로그아웃하지 못했습니다. 다시 시도해 주세요.",
       "credits": "크레딧",
@@ -4899,25 +5005,25 @@
     },
     "container": {
       "shell": {
-        "loading": "Studio 불러오는 중…",
-        "loadError": "이 Studio를 불러오지 못했습니다."
+        "loading": "스튜디오 불러오는 중…",
+        "loadError": "이 스튜디오를 불러오지 못했습니다."
       },
       "tabs": {
-        "projects": "Projects",
-        "works": "Works",
+        "projects": "프로젝트",
+        "works": "작품",
         "members": "멤버",
         "credits": "크레딧",
         "settings": "설정",
-        "navLabel": "Studio 섹션",
+        "navLabel": "스튜디오 섹션",
         "archived": "보관됨"
       },
       "works": {
-        "emptyHint": "Work은 Project에서 발행한 독립 완성물(완성된 동영상 / 미니게임…)로, Studio의 대외적인 얼굴입니다. 발행 기능이 출시되면 발행한 Work이 여기에 표시됩니다.",
-        "emptyTitle": "아직 Works이 없습니다"
+        "emptyHint": "작품은 프로젝트에서 발행한 독립 완성물(완성된 동영상 / 미니게임…)로, 스튜디오의 대외적인 얼굴입니다. 발행 기능이 출시되면 발행한 작품이 여기에 표시됩니다.",
+        "emptyTitle": "아직 작품이 없습니다"
       },
       "nonMember": {
-        "worksTitle": "Works",
-        "empty": "이 Studio에 게시된 Works이 없습니다."
+        "worksTitle": "작품",
+        "empty": "이 스튜디오에 게시된 작품이 없습니다."
       },
       "header": {
         "personalTag": "개인",
@@ -4925,9 +5031,9 @@
         "memberCount": "멤버 {count}명"
       },
       "badge": {
-        "roleOwner": "Owner",
-        "roleEditor": "Editor",
-        "roleViewer": "Viewer",
+        "roleOwner": "소유자",
+        "roleEditor": "편집자",
+        "roleViewer": "열람자",
         "typePersonal": "개인",
         "typeTeam": "팀",
         "kindImage": "이미지",
@@ -4942,12 +5048,12 @@
         "archive": "보관",
         "restore": "복원",
         "archivedBadge": "보관됨",
-        "renameTitle": "Project 이름 변경",
+        "renameTitle": "프로젝트 이름 변경",
         "renameLabel": "이름",
         "save": "저장",
         "cancel": "취소",
         "archiveTitle": "‘{name}’을(를) 보관할까요?",
-        "archiveBody": "보관하면 모두가 보기만 할 수 있고, 편집 중인 사람은 연결이 끊깁니다. Studio Admin이 복원할 수 있습니다.",
+        "archiveBody": "보관하면 모두가 보기만 할 수 있고, 편집 중인 사람은 연결이 끊깁니다. 스튜디오 관리자가 복원할 수 있습니다.",
         "duplicated": "‘{name}’(으)로 복제했습니다",
         "duplicateFailed": "복제하지 못했습니다",
         "archived": "보관했습니다",
@@ -4961,24 +5067,24 @@
         "copying": "복사 중"
       },
       "projects": {
-        "new": "새 Project",
-        "createError": "Project를 만들지 못했습니다",
-        "emptyTitle": "아직 Projects가 없습니다",
-        "emptyHint": "Project는 무한 Canvas에서 창작하는 공간입니다. 첫 Project를 만들어 시작하세요."
+        "new": "새 프로젝트",
+        "createError": "프로젝트를 만들지 못했습니다",
+        "emptyTitle": "아직 프로젝트가 없습니다",
+        "emptyHint": "프로젝트는 무한 캔버스에서 창작하는 공간입니다. 첫 프로젝트를 만들어 시작하세요."
       },
       "credits": {
-        "spendableLabel": "이 Studio에서 쓸 수 있는 크레딧",
+        "spendableLabel": "이 스튜디오에서 쓸 수 있는 크레딧",
         "unit": "크레딧",
-        "spendableHint": "이 Studio의 Project에서 생성하면 여기 크레딧을 씁니다.",
-        "noneHint": "이 Studio에 지정된 크레딧이 아직 없습니다.",
-        "nonePrompt": "크레딧은 Studio에 지정해야 쓸 수 있습니다. 계정 크레딧에서 지정하세요.",
+        "spendableHint": "이 스튜디오의 프로젝트에서 생성하면 여기 크레딧을 씁니다.",
+        "noneHint": "이 스튜디오에 지정된 크레딧이 아직 없습니다.",
+        "nonePrompt": "크레딧은 스튜디오에 지정해야 쓸 수 있습니다. 계정 크레딧에서 지정하세요.",
         "lotsTitle": "크레딧 팩 내역",
         "lotsDebt": "미납",
         "lotsTotal": "합계",
         "lotsHeld": "실행 중인 작업에 묶임",
         "lotsHeldNote": "작업이 끝나면 실제 비용만큼 차감되고 남는 부분은 돌아옵니다",
         "heldHint": "크레딧이 모두 실행 중인 작업이 끝날 때까지 묶여 있습니다.",
-        "depletedHint": "이 Studio의 크레딧을 모두 사용했습니다.",
+        "depletedHint": "이 스튜디오의 크레딧을 모두 사용했습니다.",
         "debtHint": "다음에 지정하는 크레딧은 미납분에 먼저 충당됩니다.",
         "depletedPrompt": "계정 크레딧에서 새로 지정하세요.",
         "debtPrompt": "계정 크레딧에서 새로 지정하세요. 미납분에 먼저 충당됩니다.",
@@ -4993,19 +5099,19 @@
         "activityPageError": "이 페이지를 불러오지 못했습니다. 계속 스크롤하면 다시 시도합니다.",
         "colTime": "날짜",
         "colWho": "누가",
-        "colProject": "Project",
+        "colProject": "프로젝트",
         "colModel": "모델",
         "colAmount": "크레딧",
         "loadError": "크레딧 정보를 불러오지 못했습니다. 페이지를 새로고침하세요.",
         "spendCap": {
           "title": "사용 한도",
-          "studioMonthly": "Studio 월간 총액 한도",
+          "studioMonthly": "스튜디오 월간 총액 한도",
           "studioMonthlyHint": "모든 사람 합계이며, 개인 한도와 별개입니다",
           "memberDefault": "1인당 월간 한도 기본값",
           "memberDefaultHint": "개별 설정이 없는 사람에게 적용됩니다",
           "notSet": "설정 안 함",
           "perMonth": "매월",
-          "studioSpent": "이번 달 Studio 사용액",
+          "studioSpent": "이번 달 스튜디오 사용액",
           "resetsAt": "초기화",
           "saved": "사용 한도를 저장했습니다.",
           "saveFailed": "사용 한도를 저장하지 못했습니다. 다시 시도하세요.",
@@ -5017,8 +5123,8 @@
           "colRelation": "관계",
           "colSpent": "이번 달 사용액",
           "colEffective": "적용 한도",
-          "relationStudioMember": "Studio 멤버",
-          "relationProjectCollaborator": "Project 협업자",
+          "relationStudioMember": "스튜디오 멤버",
+          "relationProjectCollaborator": "프로젝트 협업자",
           "relationFormer": "떠남(읽기 전용)",
           "unlimited": "무제한",
           "zero": "0(크레딧 사용 불가)",
@@ -5038,13 +5144,13 @@
         "colName": "이름",
         "colRole": "역할",
         "colJoined": "가입일",
-        "roleAdmin": "Admin",
-        "roleGuest": "Guest",
+        "roleAdmin": "관리자",
+        "roleGuest": "게스트",
         "remove": "삭제",
-        "roleMaintainer": "Maintainer",
+        "roleMaintainer": "유지관리자",
         "rowMenu": "멤버 작업",
-        "promoteToMaintainer": "Maintainer로 지정",
-        "demoteToGuest": "Guest로 지정",
+        "promoteToMaintainer": "유지관리자로 지정",
+        "demoteToGuest": "게스트로 지정",
         "inviteTitle": "멤버 초대",
         "inviteEmailLabel": "이메일",
         "inviteEmailPlaceholder": "name@example.com",
@@ -5053,7 +5159,7 @@
         "inviteFailed": "이 멤버를 초대할 수 없습니다. 다시 시도해 주세요.",
         "roleUpdated": "역할이 업데이트되었습니다.",
         "removeConfirmTitle": "멤버를 삭제할까요?",
-        "removeConfirmBody": "{name} 님은 이 Studio의 모든 Project에 대한 접근 권한을 잃고, 소유한 Project는 회원님에게 이전됩니다. 이 작업은 되돌릴 수 없습니다.",
+        "removeConfirmBody": "{name} 님은 이 스튜디오의 모든 프로젝트에 대한 접근 권한을 잃고, 소유한 프로젝트는 회원님에게 이전됩니다. 이 작업은 되돌릴 수 없습니다.",
         "removeConfirmAction": "삭제",
         "removeSuccess": "멤버를 삭제했습니다.",
         "transferConfirmAction": "요청 보내기",
@@ -5071,17 +5177,17 @@
       "settings": {
         "basicTitle": "기본 정보",
         "name": "이름",
-        "slug": "Slug",
+        "slug": "슬러그",
         "description": "설명",
         "dangerTitle": "위험 영역",
-        "transfer": "Studio 양도",
-        "dangerHint": "양도하면 Studio(Projects 포함)가 다른 멤버에게 이전됩니다. 먼저 이 Studio에 지정한 크레딧 팩을 해제하세요. Slug를 변경하면 기존 링크가 모두 끊어집니다. Admin만 가능합니다.",
-        "dangerHintPersonal": "Slug는 회원님의 @handle이자 이 Studio의 주소입니다. 변경은 되돌릴 수 없습니다.",
-        "transferTitle": "Studio 소유권 이전",
-        "transferBody": "새 Admin이 될 Maintainer를 선택하세요. 상대가 수락해야 이전이 적용되며, 당신은 Maintainer가 됩니다.",
-        "transferSelectPlaceholder": "Maintainer 선택",
-        "transferNoCandidates": "이전할 Maintainer가 없습니다. 먼저 멤버를 Maintainer로 승격하세요.",
-        "dangerHintMember": "나가면 이 Studio 안의 모든 항목에 대한 접근 권한을 잃습니다.",
+        "transfer": "스튜디오 양도",
+        "dangerHint": "양도하면 스튜디오(프로젝트 포함)가 다른 멤버에게 이전됩니다. 먼저 이 스튜디오에 지정한 크레딧 팩을 해제하세요. 슬러그를 변경하면 기존 링크가 모두 끊어집니다. 관리자만 가능합니다.",
+        "dangerHintPersonal": "슬러그는 회원님의 @사용자 이름이자 이 스튜디오의 주소입니다. 변경은 되돌릴 수 없습니다.",
+        "transferTitle": "스튜디오 소유권 이전",
+        "transferBody": "새 관리자가 될 유지관리자를 선택하세요. 상대가 수락해야 이전이 적용되며, 당신은 유지관리자가 됩니다.",
+        "transferSelectPlaceholder": "유지관리자 선택",
+        "transferNoCandidates": "이전할 유지관리자가 없습니다. 먼저 멤버를 유지관리자로 승격하세요.",
+        "dangerHintMember": "나가면 이 스튜디오 안의 모든 항목에 대한 접근 권한을 잃습니다.",
         "save": "변경 사항 저장",
         "saving": "저장 중…",
         "saved": "변경 사항이 저장되었습니다",
@@ -5091,7 +5197,7 @@
         "avatarHint": "정사각형 이미지가 가장 좋습니다. PNG 또는 JPEG, 최대 20 MB.",
         "avatarRemove": "제거",
         "avatarRemoveTitle": "이 아바타를 제거할까요?",
-        "avatarRemoveBody": "Studio는 이니셜 표시로 돌아갑니다. 언제든지 새 이미지를 업로드할 수 있습니다.",
+        "avatarRemoveBody": "스튜디오는 이니셜 표시로 돌아갑니다. 언제든지 새 이미지를 업로드할 수 있습니다.",
         "avatarSaved": "아바타가 업데이트되었습니다",
         "avatarRemoved": "아바타가 제거되었습니다",
         "avatarUploading": "업로드 중…",
@@ -5102,22 +5208,22 @@
         "avatarCropTitle": "아바타 자르기",
         "avatarCropHint": "사각형을 끌어 위치를, 모서리를 끌어 크기를 조정하세요.",
         "avatarCropConfirm": "아바타 저장",
-        "slugChangeOpen": "Slug 변경",
-        "slugChangeTitle": "이 Studio의 Slug를 변경할까요?",
+        "slugChangeOpen": "슬러그 변경",
+        "slugChangeTitle": "이 스튜디오의 슬러그를 변경할까요?",
         "slugChangeBody": "주소가 /studio/{oldSlug} 에서 /studio/{newSlug} 로 바뀝니다.",
-        "slugChangeLinks": "이 Studio를 가리키는 기존 링크는 모두 작동하지 않게 됩니다.",
-        "slugChangeReleased": "이전 Slug는 즉시 해제되어 누구나 가져갈 수 있습니다.",
+        "slugChangeLinks": "이 스튜디오를 가리키는 기존 링크는 모두 작동하지 않게 됩니다.",
+        "slugChangeReleased": "이전 슬러그는 즉시 해제되어 누구나 가져갈 수 있습니다.",
         "slugChangeNoRedirect": "리디렉션은 없습니다. 이전 주소는 404를 반환합니다.",
         "slugChangeMovesYou": "확인하면 새 주소로 이동합니다.",
-        "slugChangeHandle": "당신의 @handle이 표시되는 모든 곳에서 바뀝니다.",
+        "slugChangeHandle": "당신의 @사용자 이름이 표시되는 모든 곳에서 바뀝니다.",
         "slugChangeMembers": "이전 주소를 북마크한 멤버에게는 새 주소가 필요합니다.",
-        "slugChangeConfirm": "Slug 변경",
-        "leave": "Studio 나가기",
+        "slugChangeConfirm": "슬러그 변경",
+        "leave": "스튜디오 나가기",
         "leaveTitle": "{studio}에서 나갈까요?",
         "leaveBody": "다시 참여하려면 새 초대가 필요합니다.",
-        "leaveLosesProjects": "이 Studio의 모든 Project에 접근할 수 없게 됩니다.",
-        "leaveHandsOver": "여기서 당신이 소유한 Project는 Studio의 Admin에게 넘어갑니다.",
-        "leaveDone": "Studio에서 나갔습니다",
+        "leaveLosesProjects": "이 스튜디오의 모든 프로젝트에 접근할 수 없게 됩니다.",
+        "leaveHandsOver": "여기서 당신이 소유한 프로젝트는 스튜디오의 관리자에게 넘어갑니다.",
+        "leaveDone": "스튜디오에서 나갔습니다",
         "transferPending": "{name}의 수락을 기다리는 중입니다.",
         "transferWithdraw": "취소",
         "transferWithdrawn": "이전 요청을 취소했습니다.",
@@ -5125,31 +5231,31 @@
         "transferPendingUnnamed": "수락을 기다리는 중입니다."
       },
       "dialog": {
-        "newProjectTitle": "새 Project",
-        "newStudioTitle": "새 Studio",
-        "studioLabel": "Studio",
+        "newProjectTitle": "새 프로젝트",
+        "newStudioTitle": "새 스튜디오",
+        "studioLabel": "스튜디오",
         "nameLabel": "이름",
-        "namePlaceholder": "내 Project",
-        "slugLabel": "Slug",
+        "namePlaceholder": "내 프로젝트",
+        "slugLabel": "슬러그",
         "slugPlaceholder": "비워 두면 이름에 따라 자동으로 만들어집니다",
-        "slugHelperProject": "Project 주소의 일부로, 비워 두면 이름에 따라 자동으로 만들어집니다. {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
+        "slugHelperProject": "프로젝트 주소의 일부로, 비워 두면 이름에 따라 자동으로 만들어집니다. {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
         "create": "만들기",
         "cancel": "취소",
         "slugFormat": "소문자로 시작하고 소문자, 숫자, 하이픈만 사용하세요. 하이픈은 연속하거나 끝에 둘 수 없습니다.",
         "slugLength": "{min}–{max}자여야 합니다.",
-        "slugTaken": "이미 사용 중인 Slug입니다.",
-        "slugReserved": "이미 사용 중인 Slug입니다.",
+        "slugTaken": "이미 사용 중인 슬러그입니다.",
+        "slugReserved": "이미 사용 중인 슬러그입니다.",
         "slugChecking": "확인하는 중…",
-        "slugAvailable": "사용 가능한 Slug입니다",
-        "createStudioError": "Studio를 만들지 못했습니다",
-        "namePlaceholderStudio": "내 Studio",
+        "slugAvailable": "사용 가능한 슬러그입니다",
+        "createStudioError": "스튜디오를 만들지 못했습니다",
+        "namePlaceholderStudio": "내 스튜디오",
         "slugPlaceholderStudio": "my-studio",
-        "slugHelperStudio": "이 Studio 웹 주소의 일부입니다(/studio/…). {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
+        "slugHelperStudio": "이 스튜디오 웹 주소의 일부입니다(/studio/…). {min}–{max}자, 소문자로 시작하며 소문자, 숫자, 하이픈만 사용할 수 있습니다.",
         "nameRequired": "이름을 입력해 주세요.",
-        "slugRequired": "Slug를 입력해 주세요.",
+        "slugRequired": "슬러그를 입력해 주세요.",
         "emailRequired": "이메일 주소를 입력해 주세요.",
         "slugUnverified": "지금은 확인할 수 없습니다. 제출할 때 서버가 판단합니다.",
-        "slugLabelOptional": "Slug(선택)"
+        "slugLabelOptional": "슬러그(선택)"
       },
       "toolbar": {
         "sortLabel": "정렬",
@@ -5179,7 +5285,7 @@
       "cover": {
         "menuUpload": "커버 업로드",
         "cropTitle": "커버 자르기",
-        "cropHint": "Project 카드에 표시할 영역을 드래그해서 선택하세요.",
+        "cropHint": "프로젝트 카드에 표시할 영역을 드래그해서 선택하세요.",
         "upload": "업로드",
         "uploading": "업로드 중…",
         "error": {
@@ -5188,8 +5294,8 @@
         }
       },
       "archived": {
-        "emptyTitle": "보관된 Project가 없습니다",
-        "emptyHint": "보관한 Project는 여기에 표시되며 언제든 복원할 수 있습니다."
+        "emptyTitle": "보관된 프로젝트가 없습니다",
+        "emptyHint": "보관한 프로젝트는 여기에 표시되며 언제든 복원할 수 있습니다."
       },
       "list": {
         "columns": {
@@ -5200,23 +5306,23 @@
           "archived": "보관일",
           "role": "내 역할"
         },
-        "loadFailed": "Projects를 불러오지 못했습니다",
-        "pageFailed": "나머지 Projects를 불러오지 못했습니다",
+        "loadFailed": "프로젝트를 불러오지 못했습니다",
+        "pageFailed": "나머지 프로젝트를 불러오지 못했습니다",
         "retry": "다시 시도",
-        "end": "Project {count}개"
+        "end": "프로젝트 {count}개"
       }
     },
     "rail": {
-      "navLabel": "Studio 탐색",
-      "createProject": "새 Project",
-      "createStudio": "새 Studio",
+      "navLabel": "스튜디오 탐색",
+      "createProject": "새 프로젝트",
+      "createStudio": "새 스튜디오",
       "recent": "최근",
-      "personalStudio": "개인 Studio",
-      "personalStudioEmpty": "아직 개인 Studio가 없습니다",
-      "myStudios": "내 팀 Studio",
-      "joinedStudios": "참여 중인 Studio",
-      "myStudiosEmpty": "아직 팀 Studio가 없습니다",
-      "joinedEmpty": "아직 참여한 Studio가 없습니다",
+      "personalStudio": "개인 스튜디오",
+      "personalStudioEmpty": "아직 개인 스튜디오가 없습니다",
+      "myStudios": "내 팀 스튜디오",
+      "joinedStudios": "참여 중인 스튜디오",
+      "myStudiosEmpty": "아직 팀 스튜디오가 없습니다",
+      "joinedEmpty": "아직 참여한 스튜디오가 없습니다",
       "openNav": "탐색 열기"
     }
   },
@@ -5224,20 +5330,20 @@
     "tooltip": {
       "share": "초대",
       "notifications": "알림",
-      "newSpace": "새 Space",
-      "revealActiveTab": "현재 Space 표시",
-      "agentHide": "Agent 패널 숨기기",
-      "agentShow": "Agent 패널 표시"
+      "newSpace": "새 스페이스",
+      "revealActiveTab": "현재 스페이스 표시",
+      "agentHide": "에이전트 패널 숨기기",
+      "agentShow": "에이전트 패널 표시"
     },
     "aria": {
-      "backToStudio": "Studio로 돌아가기",
+      "backToStudio": "스튜디오로 돌아가기",
       "creditsBalance": "크레딧 잔액",
       "home": "홈",
       "scrollTabsLeft": "탭 왼쪽으로 스크롤",
       "scrollTabsRight": "탭 오른쪽으로 스크롤",
-      "spacesToolbar": "Spaces",
-      "openSpaces": "열려 있는 Space",
-      "agentColumnWidth": "Agent 패널 너비 조정",
+      "spacesToolbar": "스페이스",
+      "openSpaces": "열려 있는 스페이스",
+      "agentColumnWidth": "에이전트 패널 너비 조정",
       "language": "언어: {name}",
       "theme": "테마: {theme}"
     },
@@ -5251,25 +5357,25 @@
     }
   },
   "projectJoin": {
-    "title": "이 Project의 멤버가 아닙니다",
-    "body": "{project}에 들어가려면 Owner의 승인이 필요합니다.",
-    "messageLabel": "Owner에게 메시지 (선택)",
+    "title": "이 프로젝트의 멤버가 아닙니다",
+    "body": "{project}에 들어가려면 소유자의 승인이 필요합니다.",
+    "messageLabel": "소유자에게 메시지 (선택)",
     "messagePlaceholder": "참여하려는 이유",
     "cancel": "취소",
     "request": "참여 요청",
     "sentTitle": "요청을 보냈습니다",
-    "sentBody": "Owner가 승인하면 알림을 받습니다.",
+    "sentBody": "소유자가 승인하면 알림을 받습니다.",
     "ok": "확인",
     "pendingTitle": "승인 대기 중",
-    "pendingBody": "{date}에 {project} 참여를 요청했습니다. Owner가 아직 처리하지 않았습니다.",
+    "pendingBody": "{date}에 {project} 참여를 요청했습니다. 소유자가 아직 처리하지 않았습니다.",
     "withdraw": "요청 철회",
     "requestFailed": "요청을 보내지 못했습니다. 다시 시도하세요.",
     "withdrawFailed": "철회하지 못했습니다. 다시 시도하세요.",
-    "loadFailed": "이 Project를 열지 못했습니다. 다시 시도하세요.",
-    "archived": "이 Project는 보관되었습니다"
+    "loadFailed": "이 프로젝트를 열지 못했습니다. 다시 시도하세요.",
+    "archived": "이 프로젝트는 보관되었습니다"
   },
   "activity": {
-    "description": "업로드, 생성, Space 및 멤버 변경",
+    "description": "업로드, 생성, 스페이스 및 멤버 변경",
     "loading": "불러오는 중…",
     "type": {
       "assetUploaded": "{actor} 님이 소재를 업로드했습니다",
@@ -5283,22 +5389,22 @@
       "generationSucceededVideo": "{actor} 님이 동영상을 생성했습니다",
       "generationSucceededAudio": "{actor} 님이 오디오를 생성했습니다",
       "generationFailed": "{actor} 님의 생성이 실패했습니다",
-      "memberJoined": "{actor} 님이 Project에 참여했습니다",
+      "memberJoined": "{actor} 님이 프로젝트에 참여했습니다",
       "memberRemoved": "{actor} 님이 멤버를 제거했습니다",
-      "memberLeft": "{actor} 님이 Project에서 나갔습니다",
+      "memberLeft": "{actor} 님이 프로젝트에서 나갔습니다",
       "memberRoleChanged": "{actor} 님이 멤버 역할을 {role}(으)로 변경했습니다",
-      "ownershipTransferred": "{actor} 님이 Project 소유권을 이전했습니다",
-      "spaceCreated": "{actor}님이 Space {spaceName}을(를) 만들었습니다",
-      "spaceDeleted": "{actor}님이 Space {spaceName}을(를) 삭제했습니다",
-      "spaceLocked": "{actor}님이 Space {spaceName}을(를) 잠갔습니다",
-      "spaceUnlocked": "{actor}님이 Space {spaceName}의 잠금을 해제했습니다",
-      "spaceRestored": "{actor}님이 Space {spaceName}을(를) 복원했습니다",
-      "spaceRenamed": "{actor}님이 Space {oldSpaceName}의 이름을 {spaceName}(으)로 변경했습니다",
+      "ownershipTransferred": "{actor} 님이 프로젝트 소유권을 이전했습니다",
+      "spaceCreated": "{actor}님이 스페이스 {spaceName}을(를) 만들었습니다",
+      "spaceDeleted": "{actor}님이 스페이스 {spaceName}을(를) 삭제했습니다",
+      "spaceLocked": "{actor}님이 스페이스 {spaceName}을(를) 잠갔습니다",
+      "spaceUnlocked": "{actor}님이 스페이스 {spaceName}의 잠금을 해제했습니다",
+      "spaceRestored": "{actor}님이 스페이스 {spaceName}을(를) 복원했습니다",
+      "spaceRenamed": "{actor}님이 스페이스 {oldSpaceName}의 이름을 {spaceName}(으)로 변경했습니다",
       "assetUploadedModel": "{actor} 님이 모델 {name}을(를) 업로드했습니다"
     },
-    "header": "Project 활동",
-    "label": "Project 활동",
-    "empty": "아직 활동이 없습니다. 업로드, 생성, Space 및 멤버 변경이 여기에 표시됩니다.",
+    "header": "프로젝트 활동",
+    "label": "프로젝트 활동",
+    "empty": "아직 활동이 없습니다. 업로드, 생성, 스페이스 및 멤버 변경이 여기에 표시됩니다.",
     "action": {
       "restore": "복원",
       "restored": "복원됨"
@@ -5317,15 +5423,15 @@
   "decision": {
     "loadingTitle": "요청을 여는 중…",
     "loadingBody": "잠시만 기다려 주세요.",
-    "title": "{kind, select, studio_invite {Studio 초대를 받았습니다} project_invite {Project 초대를 받았습니다} role_upgrade {누군가 더 높은 역할을 요청했습니다} project_join {참여 요청} project_transfer {Project를 넘겨받도록 요청받았습니다} studio_transfer {Studio를 넘겨받도록 요청받았습니다} other {답변이 필요한 일이 있습니다}}",
-    "body": "{kind, select, studio_invite {{actor} 님이 {entity}에 {role, select, maintainer {Maintainer} guest {Guest} other {Member}}(으)로 초대했습니다.} project_invite {{actor} 님이 {entity}에 {role, select, editor {Editor} viewer {Viewer} other {Member}}(으)로 초대했습니다.} role_upgrade {{actor} 님이 {entity}에서 {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}(이)가 되기를 요청했습니다.} project_join {{actor}님이 {entity} 참여를 요청했습니다.} project_transfer {{actor} 님이 {entity}의 Owner를 넘기려고 합니다.} studio_transfer {{actor} 님이 {entity}의 Admin을 맡기려고 합니다.} other {{actor} 님이 {entity}에 대한 답변을 기다리고 있습니다.}}",
+    "title": "{kind, select, studio_invite {스튜디오 초대를 받았습니다} project_invite {프로젝트 초대를 받았습니다} role_upgrade {누군가 더 높은 역할을 요청했습니다} project_join {참여 요청} project_transfer {프로젝트를 넘겨받도록 요청받았습니다} studio_transfer {스튜디오를 넘겨받도록 요청받았습니다} other {답변이 필요한 일이 있습니다}}",
+    "body": "{kind, select, studio_invite {{actor} 님이 {entity}에 {role, select, maintainer {유지관리자} guest {게스트} other {멤버}}(으)로 초대했습니다.} project_invite {{actor} 님이 {entity}에 {role, select, editor {편집자} viewer {열람자} other {멤버}}(으)로 초대했습니다.} role_upgrade {{actor} 님이 {entity}에서 {role, select, editor {편집자} viewer {열람자} owner {소유자} other {{role}}}(이)가 되기를 요청했습니다.} project_join {{actor}님이 {entity} 참여를 요청했습니다.} project_transfer {{actor} 님이 {entity}의 소유자를 넘기려고 합니다.} studio_transfer {{actor} 님이 {entity}의 관리자를 맡기려고 합니다.} other {{actor} 님이 {entity}에 대한 답변을 기다리고 있습니다.}}",
     "reason": "남긴 말: {message}",
     "confirm": "{kind, select, role_upgrade {승인} project_join {승인} other {수락}}",
     "decline": "{kind, select, role_upgrade {거절} project_join {거절} other {거절}}",
     "grantRole": "역할",
     "field": {
       "requester": "요청자",
-      "project": "Project",
+      "project": "프로젝트",
       "message": "메시지",
       "expires": "유효 기간"
     },
@@ -5354,7 +5460,7 @@
     "notYoursTitle": "회원님이 답변할 요청이 아닙니다",
     "notYoursBody": "이 링크는 다른 사람에게 보낸 것입니다.",
     "goThere": "보러 가기",
-    "backHome": "내 Studio로 돌아가기",
+    "backHome": "내 스튜디오로 돌아가기",
     "actionFailed": "처리하지 못했습니다. 다시 시도해 주세요."
   },
   "membership": {
@@ -5363,9 +5469,9 @@
     "currentTier": "현재 멤버십",
     "chooseTier": "멤버십 선택",
     "tier": {
-      "base": "Starter",
-      "pro": "PRO",
-      "team": "Team",
+      "base": "스타터",
+      "pro": "프로",
+      "team": "팀",
       "self_hosted": "자체 호스팅",
       "enterprise": "엔터프라이즈"
     },
@@ -5374,12 +5480,12 @@
     "tierNote": "등급이 정하는 것은 용량과 협업 규모입니다. 모든 창작 기능과 모델은 어느 등급에서나 동일합니다.",
     "myQuota": "내 사용량",
     "quota": {
-      "teamStudios": "팀 Studio",
+      "teamStudios": "팀 스튜디오",
       "storage": "저장 공간",
-      "projectsPerStudio": "Studio당 Project 한도",
-      "studioMembers": "Studio당 멤버 한도",
-      "projectMembers": "Project당 멤버 한도",
-      "concurrentEditors": "Document당 동시 편집 수",
+      "projectsPerStudio": "스튜디오당 프로젝트 한도",
+      "studioMembers": "스튜디오당 멤버 한도",
+      "projectMembers": "프로젝트당 멤버 한도",
+      "concurrentEditors": "문서당 동시 편집 수",
       "runningTasksPerUser": "동시에 실행되는 작업 수"
     },
     "quotaValue": "{used} / {limit}",
@@ -5390,7 +5496,7 @@
     "overLimit": {
       "storage": "저장 공간이 한도를 초과했습니다. 기존 콘텐츠는 그대로 사용할 수 있지만 새로 업로드하거나 생성할 수 없습니다. 공간을 늘리려면 업그레이드하세요.",
       "storageEnterprise": "저장 공간이 계약 한도를 넘었습니다. 기존 내용은 그대로 쓸 수 있지만 새로 업로드하거나 생성할 수는 없습니다. 변경하려면 문의해 주세요.",
-      "teamStudios": "팀 Studio 수가 한도를 넘었습니다. 이미 만든 것은 그대로 쓸 수 있지만 새로 만들 수는 없습니다. 더 필요하면 업그레이드하세요."
+      "teamStudios": "팀 스튜디오 수가 한도를 넘었습니다. 이미 만든 것은 그대로 쓸 수 있지만 새로 만들 수는 없습니다. 더 필요하면 업그레이드하세요."
     },
     "enterpriseQuota": "그 밖의 사용 한도는 별도 계약으로 정해져 있어 여기에 표시되지 않습니다.",
     "compare": "등급 비교",
@@ -5434,8 +5540,8 @@
     "contactSales": "문의하기",
     "card": {
       "storage": "저장 공간 {value}",
-      "teamStudios": "{count, plural, =0 {팀 Studio 없음} other {팀 Studio #개}}",
-      "connections": "{count, plural, other {Document당 연결 #개}}",
+      "teamStudios": "{count, plural, =0 {팀 스튜디오 없음} other {팀 스튜디오 #개}}",
+      "connections": "{count, plural, other {문서당 연결 #개}}",
       "enterpriseScale": "용량은 협의로 결정",
       "enterpriseGovernance": "SSO, 감사, 지식재산 보증"
     },
@@ -5483,7 +5589,7 @@
     "countryPlaceholder": "선택",
     "channels": "홍보 채널",
     "channelsHint": "링크 또는 짧은 설명, 최대 10개",
-    "channelPlaceholder": "https://youtube.com/@yourchannel 또는 '200명 디자이너 모임'",
+    "channelPlaceholder": "https://youtube.com/@내채널 또는 '200명 디자이너 모임'",
     "addChannel": "하나 더 추가",
     "removeChannel": "이 항목 삭제",
     "plan": "홍보 방법",
@@ -5500,7 +5606,7 @@
     "submitted": "신청했습니다"
   },
   "byok": {
-    "heading": "BYOK 설정",
+    "heading": "자체 키 설정",
     "tabKeys": "업스트림 키",
     "tabModels": "모델",
     "languageModel": "언어 모델",
@@ -5548,7 +5654,7 @@
     "modelSaved": "{model}: {upstream} 사용",
     "modelSaveFailed": "변경하지 못했습니다. 다시 시도하세요.",
     "disabled": "이 배포에서는 자체 키 사용이 켜져 있지 않습니다.",
-    "loadFailed": "BYOK 설정을 불러오지 못했습니다.",
+    "loadFailed": "자체 키 설정을 불러오지 못했습니다.",
     "retry": "다시 시도",
     "showKey": "키 표시",
     "hideKey": "키 숨기기",
@@ -5584,7 +5690,7 @@
       "overview": "개요",
       "lots": "획득 내역",
       "ledger": "사용 내역",
-      "studios": "Studio 별",
+      "studios": "스튜디오 별",
       "buy": "크레딧 구매",
       "assign": "지정",
       "refunds": "환불"
@@ -5598,7 +5704,7 @@
       "trial": "체험 크레딧",
       "enterprise": "기업 크레딧"
     },
-    "pinnedToPersonalStudio": "개인 Studio에서만 사용",
+    "pinnedToPersonalStudio": "개인 스튜디오에서만 사용",
     "lifecycle": {
       "depleted": "모두 사용함",
       "refund_pending": "심사 중",
@@ -5616,50 +5722,50 @@
     },
     "total": "계정 총액",
     "unassigned": "미지정",
-    "unassignedWithNextStep": "미지정 — 왼쪽 「지정」에서 쓸 Studio에 나눠 주세요",
+    "unassignedWithNextStep": "미지정 — 왼쪽 「지정」에서 쓸 스튜디오에 나눠 주세요",
     "assigned": "지정됨",
     "pricingHint": "1 크레딧 = 1 미국 센트이며 만료되지 않습니다.",
-    "unassignedHint": "쓰려면 Studio에 지정해야 합니다.",
-    "distributionTitle": "어느 Studio에 있는지",
+    "unassignedHint": "쓰려면 스튜디오에 지정해야 합니다.",
+    "distributionTitle": "어느 스튜디오에 있는지",
     "overviewEmpty": {
-      "title": "구매한 크레딧은 Studio에 지정해야 쓸 수 있습니다",
-      "body": "왼쪽 「크레딧 구매」에서 충전하고, 「지정」에서 쓸 Studio에 나눠 주세요."
+      "title": "구매한 크레딧은 스튜디오에 지정해야 쓸 수 있습니다",
+      "body": "왼쪽 「크레딧 구매」에서 충전하고, 「지정」에서 쓸 스튜디오에 나눠 주세요."
     },
     "lotsEmpty": "크레딧이 아직 없습니다.",
     "lotsEmptyNotice": {
       "title": "크레딧을 어떻게 얻었는지 여기에 표시됩니다",
-      "body": "구매한 것과 지급받은 것 모두, 출처와 금액, 처리 상태, 어느 Studio에 배정했는지를 보여줍니다."
+      "body": "구매한 것과 지급받은 것 모두, 출처와 금액, 처리 상태, 어느 스튜디오에 배정했는지를 보여줍니다."
     },
     "assignedTo": "{studio}에 지정",
     "ofPurchased": "총 {amount}",
     "allSpending": "전체 사용",
-    "allStudios": "전체 Studio",
-    "filterByStudio": "Studio로 좁히기",
+    "allStudios": "전체 스튜디오",
+    "filterByStudio": "스튜디오로 좁히기",
     "ledgerEmpty": "사용 기록이 아직 없습니다.",
     "ledgerBillingOff": "셀프 호스팅에서는 크레딧을 차감하지 않습니다. 아래는 사용량 기록입니다.",
     "colDay": "날짜",
     "colWho": "사용자",
-    "colStudio": "Studio",
-    "colProject": "Project",
+    "colStudio": "스튜디오",
+    "colProject": "프로젝트",
     "colModel": "모델",
     "colAmount": "크레딧",
     "eventRepayment": "크레딧 지정, 미지급액 상환",
     "eventUnbilled": "미청구",
-    "studiosEmpty": "이 계정의 크레딧을 쓴 Studio가 아직 없습니다.",
-    "studiosNote": "미지급액은 사용 가능액에서 빼지 않고 따로 보여 줍니다. 삭제된 Studio도 남겨 둡니다. 그곳에서 실제로 쓴 돈이기 때문입니다.",
-    "deletedStudio": "삭제된 Studio",
+    "studiosEmpty": "이 계정의 크레딧을 쓴 스튜디오가 아직 없습니다.",
+    "studiosNote": "미지급액은 사용 가능액에서 빼지 않고 따로 보여 줍니다. 삭제된 스튜디오도 남겨 둡니다. 그곳에서 실제로 쓴 돈이기 때문입니다.",
+    "deletedStudio": "삭제된 스튜디오",
     "deletedBadge": "삭제됨",
-    "deletedStudioHint": "이 Studio가 없어져 남은 크레딧을 쓸 수 없습니다",
+    "deletedStudioHint": "이 스튜디오가 없어져 남은 크레딧을 쓸 수 없습니다",
     "assignedLots": "크레딧 패키지 {count}개 지정됨",
     "noLotsHere": "지정된 크레딧이 없습니다",
     "debtAndSpent": "미지급 {debt} · 사용 {spent}",
     "spentOnly": "사용 {spent}",
     "assignEmpty": "지정할 크레딧이 없습니다.",
     "assignEmptyNotice": {
-      "title": "구매한 크레딧을 여기에서 Studio에 나눠 줍니다",
-      "body": "충전 한 건은 Studio 하나에 통째로 지정하며, 언제든 바꿀 수 있습니다."
+      "title": "구매한 크레딧을 여기에서 스튜디오에 나눠 줍니다",
+      "body": "충전 한 건은 스튜디오 하나에 통째로 지정하며, 언제든 바꿀 수 있습니다."
     },
-    "assignNote": "목록에는 본인이 Admin인 Studio만 나옵니다. 바꾸면 원래 Studio는 그 즉시 이 크레딧을 잃습니다.",
+    "assignNote": "목록에는 본인이 관리자인 스튜디오만 나옵니다. 바꾸면 원래 스튜디오는 그 즉시 이 크레딧을 잃습니다.",
     "designationFor": "{amount} 충전의 지정 대상",
     "designateFailed": "저장하지 못했습니다. 다시 시도해 주세요.",
     "refundsEmpty": "아직 크레딧 패키지를 구매하지 않았습니다",
@@ -5668,7 +5774,7 @@
     "onlinePurchaseRefundTitle": "온라인 구매 크레딧 환불 규정",
     "buy": {
       "taxNotice": "표시 가격은 세금이 포함되지 않습니다. 결제 금액은 표시 가격에 거주 지역의 세액을 더한 금액이며, 결제 페이지에 최종 금액이 표시됩니다.",
-      "assignNotice": "크레딧은 Studio에 지정해야 사용할 수 있습니다.",
+      "assignNotice": "크레딧은 스튜디오에 지정해야 사용할 수 있습니다.",
       "action": "구매",
       "confirmTitle": "구매 확인",
       "confirmPack": "크레딧 패키지",
@@ -5700,7 +5806,7 @@
     "underRefundHint": "결과가 나올 때까지 어디에서도 사용할 수 없습니다",
     "confirmRefund": {
       "title": "환불을 신청할까요?",
-      "body": "이 패키지는 환불 심사에 들어갑니다. 심사 중에는 Studio에 지정할 수 없으며, 신청을 취소할 수도 없습니다.",
+      "body": "이 패키지는 환불 심사에 들어갑니다. 심사 중에는 스튜디오에 지정할 수 없으며, 신청을 취소할 수도 없습니다.",
       "cancel": "취소",
       "confirm": "환불 신청"
     },
@@ -5721,11 +5827,11 @@
     },
     "contractReference": "계약 {contract}",
     "refusal": {
-      "spendCap": "이번 달 사용 한도에 도달했습니다. Studio Admin에게 문의하세요."
+      "spendCap": "이번 달 사용 한도에 도달했습니다. 스튜디오 관리자에게 문의하세요."
     },
     "spendCap": {
-      "member": "이 Studio에서 이번 달 사용 한도({limit} 크레딧)에 도달했습니다. {date}에 초기화됩니다. 더 필요하면 Studio Admin에게 문의하세요.",
-      "studio": "이 Studio의 이번 달 사용 한도에 도달했습니다. {date}에 초기화됩니다. Studio Admin에게 문의하세요."
+      "member": "이 스튜디오에서 이번 달 사용 한도({limit} 크레딧)에 도달했습니다. {date}에 초기화됩니다. 더 필요하면 스튜디오 관리자에게 문의하세요.",
+      "studio": "이 스튜디오의 이번 달 사용 한도에 도달했습니다. {date}에 초기화됩니다. 스튜디오 관리자에게 문의하세요."
     }
   },
   "notFound": {
@@ -5767,7 +5873,7 @@
       },
       "analytics": {
         "title": "제품 분석",
-        "description": "기능 사용 현황을 집계합니다. Project 안의 내용은 포함하지 않습니다."
+        "description": "기능 사용 현황을 집계합니다. 프로젝트 안의 내용은 포함하지 않습니다."
       },
       "ads": {
         "title": "광고",
@@ -5783,10 +5889,10 @@
     }
   },
   "timeline": {
-    "loading": "Timeline 불러오는 중…",
-    "unavailable": "Timeline을 사용할 수 없습니다.",
-    "incompatible": "이 Timeline 콘텐츠를 열 수 없습니다.",
-    "empty": "미디어나 텍스트를 추가하여 Timeline 편집을 시작하세요.",
+    "loading": "타임라인 불러오는 중…",
+    "unavailable": "타임라인을 사용할 수 없습니다.",
+    "incompatible": "이 타임라인 콘텐츠를 열 수 없습니다.",
+    "empty": "미디어나 텍스트를 추가하여 타임라인 편집을 시작하세요.",
     "video": "{kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}}",
     "retry": "다시 시도",
     "play": "재생",
@@ -5805,17 +5911,17 @@
     },
     "material": {
       "description": "미디어를 선택하고 추가할 위치를 확인하세요.",
-      "project": "Project 미디어",
+      "project": "프로젝트 미디어",
       "local": "로컬 업로드",
       "duration": "{seconds}초",
       "durationPending": "길이 확인 대기 중",
-      "loading": "Project {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}} 불러오는 중…",
-      "listError": "Project {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}}을(를) 불러오지 못했습니다.",
-      "empty": "이 Project에는 아직 {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}}이(가) 없습니다.",
+      "loading": "프로젝트 {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}} 불러오는 중…",
+      "listError": "프로젝트 {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}}을(를) 불러오지 못했습니다.",
+      "empty": "이 프로젝트에는 아직 {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}}이(가) 없습니다.",
       "more": "더 불러오기",
       "chooseFile": "{kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}} 선택",
       "fileEmpty": "로컬 {kind, select, video {동영상} image {이미지} audio {오디오} text {텍스트} other {동영상}} 파일을 선택하세요.",
-      "confirm": "Timeline에 추가",
+      "confirm": "타임라인에 추가",
       "insertAfter": "{name} 뒤에 삽입",
       "insertFirst": "메인 트랙 맨 앞에 삽입",
       "size": "{width} × {height}"
@@ -5835,8 +5941,8 @@
       "id_taken": "이미 있는 항목입니다. 다시 시도하세요.",
       "main_track": "메인 트랙은 삭제할 수 없습니다.",
       "track_not_empty": "빈 트랙만 삭제할 수 있습니다.",
-      "full": "이 Space가 가득 찼습니다. 계속 편집하려면 일부 내용을 삭제하세요.",
-      "over_ceiling": "이 Space가 한도를 초과했습니다. 클립 전체를 삭제하세요.",
+      "full": "이 스페이스가 가득 찼습니다. 계속 편집하려면 일부 내용을 삭제하세요.",
+      "over_ceiling": "이 스페이스가 한도를 초과했습니다. 클립 전체를 삭제하세요.",
       "source_unresolved": "웹 애니메이션이 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요."
     },
     "mainTrack": "메인 트랙",
@@ -5934,14 +6040,14 @@
         "loading": "{track}: 웹 애니메이션 불러오는 중…"
       },
       "add": "웹 애니메이션 추가",
-      "goMake": "Motion에서 만들기",
-      "openInMotion": "Motion에서 열기",
+      "goMake": "애니메이션에서 만들기",
+      "openInMotion": "애니메이션에서 열기",
       "modifiedFrom": "수정 원본: {base}",
       "picker": {
         "title": "웹 애니메이션 추가",
         "description": "결과를 고르면 재생 헤드 위치에 사본을 놓습니다.",
-        "empty": "이 Project에는 아직 웹 애니메이션이 없습니다",
-        "deletedSpace": "삭제된 Space",
+        "empty": "이 프로젝트에는 아직 웹 애니메이션이 없습니다",
+        "deletedSpace": "삭제된 스페이스",
         "loadMore": "더 불러오기",
         "error": "웹 애니메이션을 불러오지 못했습니다."
       }
@@ -6036,9 +6142,17 @@
       "earlierMediaReadOnly": "이 주석은 이전 버전에 있습니다",
       "empty": "멤버가 없습니다",
       "noticeFailed": "알림을 보내지 못했습니다",
-      "spaceGone": "이 Space는 삭제되었습니다",
+      "spaceGone": "이 스페이스는 삭제되었습니다",
       "commentGone": "이 댓글은 삭제되었습니다",
       "threadGone": "이 주석은 삭제되었습니다"
     }
+  },
+  "glossary": {
+    "studio": "스튜디오",
+    "project": "프로젝트",
+    "space": "스페이스",
+    "work": "작품",
+    "agent": "에이전트",
+    "slug": "슬러그"
   }
 }

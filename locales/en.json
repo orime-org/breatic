@@ -3644,7 +3644,8 @@
     },
     "defaultName": {
       "note": "Note",
-      "group": "Group"
+      "group": "Group",
+      "batch": "{count} files"
     },
     "nodeNamePrefix": {
       "ADJUST": "ADJUST",

@@ -76,6 +76,16 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ).toEqual(['c reads "Pro"']);
   });
 
+  it("keeps a web path, a slug-shaped example and a vendor's model name", () => {
+    expect(
+      reported({
+        a: "地址会从 /studio/{oldSlug} 变成 /studio/{newSlug}",
+        b: "my-studio",
+        c: "改用 HappyWan Prime 运行；OpenAI 的模型",
+      }),
+    ).toEqual([]);
+  });
+
   it("reports a second name for a term the glossary names once", () => {
     expect(reported({ members: { owner: "拥有者" } })).toEqual(['members.owner reads "拥有者" where the glossary says "所有者"']);
   });

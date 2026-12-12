@@ -11,25 +11,25 @@
       "payload_too_large": "请求内容超过 {limit}，请缩短提示词或减少引用的文字。",
       "transfer_invalid": "上传的内容无法使用，请重试。",
       "internal": "服务器内部错误",
-      "project_copying": "这个 Project 正在复制，暂时不能复制。"
+      "project_copying": "这个项目正在复制，暂时不能复制。"
     },
     "credit": {
-      "not_studio_admin": "只能指定给你管理的 Studio。",
+      "not_studio_admin": "只能指定给你管理的工作室。",
       "designation_locked": "这笔积分在退款流程中，不能改指定。",
-      "designation_not_purchased": "这笔积分是赠送的，只能用在你的个人 Studio 里，不能改指定。",
-      "in_debt": "这个 Studio 欠着 {owed} 积分，指定新的积分会先抵掉它。",
-      "unassigned": "你有 {available} 积分未指定，指定给 Studio 后才能使用。",
+      "designation_not_purchased": "这笔积分是赠送的，只能用在你的个人工作室里，不能改指定。",
+      "in_debt": "这个工作室欠着 {owed} 积分，指定新的积分会先抵掉它。",
+      "unassigned": "你有 {available} 积分未指定，指定给工作室后才能使用。",
       "none": "积分不足，请先充值。",
       "held_by_running": "{held} 积分正被进行中的任务冻结，现在可用 {available}。",
-      "granted_elsewhere": "你的积分是赠送的，只能用在你的个人 Studio 里。",
+      "granted_elsewhere": "你的积分是赠送的，只能用在你的个人工作室里。",
       "refund_already_asked": "这笔已经提交过退款。",
       "refund_restored": "这笔退款失败后已恢复为积分，不能再申请退款。",
       "refund_not_purchased": "这笔积分是赠送的，没有付过款，所以不能退款。",
-      "refund_still_designated": "这笔已指定给某个 Studio，请先解除指定。",
+      "refund_still_designated": "这笔已指定给某个工作室，请先解除指定。",
       "refund_already_spent": "这笔的积分已经用过，不能退款。",
       "refund_window_closed": "这笔的退款期限已过。",
       "refund_state_changed": "这笔的退款状态已经变了，请刷新后再试。",
-      "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter key} other {Studio Admin 的 OpenRouter key}}只支付 Agent 的模型；联网搜索、图片搜索和网页读取走我们的服务，要用积分支付。",
+      "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 密钥} other {工作室管理员的 OpenRouter 密钥}}只支付智能体的模型；联网搜索、图片搜索和网页读取走我们的服务，要用积分支付。",
       "refund_offline_contract": "企业积分退款请联系合同负责人。"
     },
     "text_tool": {
@@ -62,40 +62,40 @@
       "signup_code_send_failed": "验证码发送失败，请重试。"
     },
     "studio": {
-      "slug_taken": "该 Slug 已被使用，请换一个。",
-      "team_limit_reached": "{limit, plural, =0 {你当前的会员等级不支持创建团队 Studio，升级后即可创建。} other {你当前的会员等级最多可创建 # 个团队 Studio，升级可创建更多。}}",
+      "slug_taken": "该网址名已被使用，请换一个。",
+      "team_limit_reached": "{limit, plural, =0 {你当前的会员等级不支持创建团队工作室，升级后即可创建。} other {你当前的会员等级最多可创建 # 个团队工作室，升级可创建更多。}}",
       "email_not_registered": "该邮箱未注册。",
       "already_member": "该用户已是成员。",
       "already_invited": "该用户已有一个待确认的邀请。",
-      "cannot_modify_personal": "个人 Studio 不能管理成员。",
-      "remove_last_admin": "移除前请先转让 Admin。",
-      "cannot_change_admin_role": "Admin 角色只能通过转让变更。",
-      "member_limit_reached": "{limit, plural, =0 {这个 Studio 的会员等级不支持添加成员，升级后即可添加。} other {这个 Studio 的会员等级最多可有 # 位成员，升级可添加更多。}}",
-      "member_limit_reached_for_invitee": "这个 Studio 的成员名额已满，请联系它的 Admin 腾出名额。",
-      "leave_last_admin": "离开这个 Studio 前请先转让 Admin。",
-      "transfer_credits_designated": "还有积分包指定给这个 Studio。请先在头像菜单 →「积分」→「指定」里取消指定，再发起转让。",
-      "designation_during_transfer": "这个 Studio 有待接受的转让，撤回或转让结束后才能再给它指定积分包。",
+      "cannot_modify_personal": "个人工作室不能管理成员。",
+      "remove_last_admin": "移除前请先转让管理员。",
+      "cannot_change_admin_role": "管理员角色只能通过转让变更。",
+      "member_limit_reached": "{limit, plural, =0 {这个工作室的会员等级不支持添加成员，升级后即可添加。} other {这个工作室的会员等级最多可有 # 位成员，升级可添加更多。}}",
+      "member_limit_reached_for_invitee": "这个工作室的成员名额已满，请联系它的管理员腾出名额。",
+      "leave_last_admin": "离开这个工作室前请先转让管理员。",
+      "transfer_credits_designated": "还有积分包指定给这个工作室。请先在头像菜单 →「积分」→「指定」里取消指定，再发起转让。",
+      "designation_during_transfer": "这个工作室有待接受的转让，撤回或转让结束后才能再给它指定积分包。",
       "email_not_registered_no_mail": "该邮箱未注册。这个部署没有开启邮件，无法邀请未注册的邮箱。",
       "invite_mail_failed": "邮件没发出去，请重试。"
     },
     "project": {
-      "join_already_member": "你已经是这个 Project 的成员。",
-      "join_already_pending": "你已经申请加入这个 Project，正在等 Owner 审核。",
+      "join_already_member": "你已经是这个项目的成员。",
+      "join_already_pending": "你已经申请加入这个项目，正在等所有者审核。",
       "email_not_registered": "该邮箱未注册。",
       "already_member": "该用户已有访问权限。",
       "already_invited": "该用户已有一个待确认的邀请。",
-      "limit_reached": "{limit, plural, =0 {这个 Studio 的会员等级不支持创建 Project，升级后即可创建。} other {这个 Studio 的会员等级最多可创建 # 个 Project，升级可创建更多。}}",
-      "already_archived": "这个 Project 已归档。",
-      "not_archived": "这个 Project 未归档。",
-      "restore_limit_reached": "{limit, plural, other {这个 Studio 的会员等级最多可有 # 个 Project，归档其他 Project 或升级后才能恢复。}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {这个 Project 不支持添加协作者，升级后即可添加。} other {这个 Project 最多可有 # 位协作者，升级可添加更多。}}",
-      "collaborator_limit_reached_for_invitee": "这个 Project 的协作者名额已满，请联系它的 Owner 腾出名额。",
-      "only_viewer_can_request_upgrade": "只有 Viewer 可以申请角色升级",
-      "no_active_owner": "这个 Project 没有在任的 Owner",
-      "not_found": "找不到这个 Project",
-      "archived": "这个 Project 已归档，只能查看。",
+      "limit_reached": "{limit, plural, =0 {这个工作室的会员等级不支持创建项目，升级后即可创建。} other {这个工作室的会员等级最多可创建 # 个项目，升级可创建更多。}}",
+      "already_archived": "这个项目已归档。",
+      "not_archived": "这个项目未归档。",
+      "restore_limit_reached": "{limit, plural, other {这个工作室的会员等级最多可有 # 个项目，归档其他项目或升级后才能恢复。}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {这个项目不支持添加协作者，升级后即可添加。} other {这个项目最多可有 # 位协作者，升级可添加更多。}}",
+      "collaborator_limit_reached_for_invitee": "这个项目的协作者名额已满，请联系它的所有者腾出名额。",
+      "only_viewer_can_request_upgrade": "只有查看者可以申请角色升级",
+      "no_active_owner": "这个项目没有在任的所有者",
+      "not_found": "找不到这个项目",
+      "archived": "这个项目已归档，只能查看。",
       "copy_name": "副本 - {name}",
-      "leave_owner": "Owner 需要先转让所有权才能退出。",
+      "leave_owner": "所有者需要先转让所有权才能退出。",
       "email_not_registered_no_mail": "该邮箱未注册。这个部署没有开启邮件，无法邀请未注册的邮箱。",
       "invite_mail_failed": "邮件没发出去，请重试。"
     },
@@ -121,49 +121,49 @@
       "unavailable": "会员当前不可用。"
     },
     "storage": {
-      "quota_exceeded_upload": "Studio 存储已满，当前无法上传。",
-      "quota_exceeded_generate": "Studio 存储已满，当前无法生成。"
+      "quota_exceeded_upload": "工作室存储已满，当前无法上传。",
+      "quota_exceeded_generate": "工作室存储已满，当前无法生成。"
     },
     "chat": {
       "message_too_long": "这条消息太长了。最多 {limit, number} 个字符，这条有 {actual, number} 个。",
       "attachments_too_long": "附带的内容太长了。最多 {limit, number} 个字符，现在有 {actual, number} 个。",
       "attachments_too_many": "附带的内容太多了。最多 {limit, number} 项，这条有 {actual, number} 项。",
-      "shared_spaces_too_long": "从 Space 读到的内容太长了。合计最多 {limit, number} 个字符，现在有 {actual, number} 个。",
+      "shared_spaces_too_long": "从空间读到的内容太长了。合计最多 {limit, number} 个字符，现在有 {actual, number} 个。",
       "selected_nodes_too_many": "列出的选中节点太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
-      "spaces_too_many": "列出的 Space 太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
+      "spaces_too_many": "列出的空间太多了。最多 {limit, number} 个，这条有 {actual, number} 个。",
       "references_too_many": "引用附件的次数太多。一条消息最多 {limit, number} 次，这条有 {actual, number} 次。",
       "ask_not_found": "这条会话里没有这张问题卡片。",
       "ask_already_answered": "这张问题卡片已经回答过了。",
       "model_unavailable": "所选模型已不可用。",
       "answer_mismatch": "这些答案和卡片上的问题对不上。",
-      "queue_full": "等待中的消息太多了。等 Agent 读完，或撤回一条。",
-      "turn_busy": "Agent 还在处理这个会话，等它完成后再试。",
+      "queue_full": "等待中的消息太多了。等智能体读完，或撤回一条。",
+      "turn_busy": "智能体还在处理这个会话，等它完成后再试。",
       "shutting_down": "服务器正在重启，请稍后再试。"
     },
     "mail": {
       "studio_invite": {
         "subject": "{inviter} 邀请你加入 {studio}",
-        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, maintainer {Maintainer} guest {Guest} other {Member}}</code> 身份加入 Studio <b>{studio}</b>。",
+        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, maintainer {维护者} guest {访客} other {成员}}</code> 身份加入工作室 <b>{studio}</b>。",
         "action": "打开邀请"
       },
       "project_invite": {
         "subject": "{inviter} 邀请你参与 {project}",
-        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> 身份参与 Project <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, editor {编辑者} viewer {查看者} other {成员}}</code> 身份参与项目 <b>{project}</b>。",
         "action": "打开邀请"
       },
       "studio_transfer": {
         "subject": "{initiator} 想把 {studio} 交给你",
-        "lead": "<b>{initiator}</b> 想让你成为 Studio <b>{studio}</b> 的 <code>Admin</code>。",
+        "lead": "<b>{initiator}</b> 想让你成为工作室 <b>{studio}</b> 的 <code>管理员</code>。",
         "action": "查看这次转让"
       },
       "project_transfer": {
         "subject": "{initiator} 想把 {project} 交给你",
-        "lead": "<b>{initiator}</b> 想把 Project <b>{project}</b> 的所有权交给你。",
+        "lead": "<b>{initiator}</b> 想把项目 <b>{project}</b> 的所有权交给你。",
         "action": "查看这次转让"
       },
       "role_upgrade": {
         "subject": "{requester} 申请在 {project} 中获得更高的角色",
-        "lead": "<b>{requester}</b> 申请在 <b>{project}</b> 中成为 <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code>。",
+        "lead": "<b>{requester}</b> 申请在 <b>{project}</b> 中成为 <code>{role, select, editor {编辑者} viewer {查看者} owner {所有者} other {{role}}}</code>。",
         "action": "查看这条申请"
       },
       "project_join": {
@@ -188,7 +188,7 @@
       },
       "storage_full": {
         "subject": "你的存储空间已满",
-        "lead": "你的存储空间已满，<b>{studio}</b> 中的上传和生成被拒绝了。存储按你管理的所有 Studio 合计，不只是这一个。",
+        "lead": "你的存储空间已满，<b>{studio}</b> 中的上传和生成被拒绝了。存储按你管理的所有工作室合计，不只是这一个。",
         "footer": "升级会员可以获得更多空间。",
         "footer_enterprise": "你的存储额度由协议约定，联系我们调整。"
       },
@@ -199,8 +199,8 @@
         "lead_gift": "我们给你的账号赠送了 <b>{credits}</b> 积分。",
         "lead_enterprise": "企业购买的 <b>{credits}</b> 积分已到账。",
         "repaid": "其中 <b>{repaid}</b> 积分已抵扣欠款，可用 <b>{available}</b> 积分。",
-        "studio": "这些积分可以在 Studio <b>{studio}</b> 里使用。",
-        "unassigned": "这些积分还没有指定给 Studio。请在头像菜单 →「积分」→「指定」里指定后再使用。"
+        "studio": "这些积分可以在工作室 <b>{studio}</b> 里使用。",
+        "unassigned": "这些积分还没有指定给工作室。请在头像菜单 →「积分」→「指定」里指定后再使用。"
       },
       "password_reset": {
         "subject": "重置密码",
@@ -222,12 +222,12 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀请你加入 {project}",
-        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> 身份参与 Project <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, editor {编辑者} viewer {查看者} other {成员}}</code> 身份参与项目 <b>{project}</b>。",
         "action": "注册并加入"
       },
       "studio_signup_invite": {
         "subject": "{inviter} 邀请你加入 {studio}",
-        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, maintainer {Maintainer} guest {Guest} other {Member}}</code> 身份加入 Studio <b>{studio}</b>。",
+        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, maintainer {维护者} guest {访客} other {成员}}</code> 身份加入工作室 <b>{studio}</b>。",
         "action": "注册并加入"
       }
     },
@@ -273,7 +273,7 @@
       "setting_text": "「{param}」需要文字，不能是 {value}。",
       "setting_bounds": "在当前设置下「{param}」的范围是 {min} 到 {max}，不能是 {value}。",
       "setting_too_long": "「{param}」最多 {max} 个字符，现在有 {length} 个。",
-      "view_not_found": "第 {index} 个视图槽（{slot, select, front {正面} left {左侧} back {背面} right {右侧} other {多余}}）：{input} 不是本 Project 里的图片。",
+      "view_not_found": "第 {index} 个视图槽（{slot, select, front {正面} left {左侧} back {背面} right {右侧} other {多余}}）：{input} 不是本项目里的图片。",
       "view_not_image": "第 {index} 个视图槽（{slot, select, front {正面} left {左侧} back {背面} right {右侧} other {多余}}）：这个文件是{kind, select, video {视频} audio {音频} other {模型或其他文件}}，不是图片。",
       "still_running": "这次生成还在收尾，可能还会出结果，请稍后再试。",
       "has_result": "这次生成已经出了结果，结果已回到任务列表。"
@@ -302,21 +302,21 @@
       }
     },
     "document": {
-      "versions_full": "{limit, plural, other {这个 Document 的快照已满 # 张。删掉旧的快照后再保存。}}"
+      "versions_full": "{limit, plural, other {这个文档的快照已满 # 张。删掉旧的快照后再保存。}}"
     },
     "billing": {
       "unavailable": "购买和会员服务暂时不可用，请稍后再试。"
     },
     "byok": {
-      "disabled": "这个部署没有开启自带 key。",
-      "upstream_not_offered": "这里不接受这家的 key。",
-      "key_malformed": "key 格式不对，请检查是否多了字符后重新粘贴。",
-      "key_not_connected": "这把 key 连不上，请检查后再试。",
-      "model_choice_refused": "这家用你已保存的 key 跑不了这个模型。"
+      "disabled": "这个部署没有开启自带密钥。",
+      "upstream_not_offered": "这里不接受这家的密钥。",
+      "key_malformed": "密钥格式不对，请检查是否多了字符后重新粘贴。",
+      "key_not_connected": "这个密钥连不上，请检查后再试。",
+      "model_choice_refused": "这家用你已保存的密钥跑不了这个模型。"
     },
     "spend_cap": {
-      "member": "你本月在这个 Studio 的花费已到上限（{limit} 积分）。需要更多请联系 Studio Admin。",
-      "studio": "这个 Studio 本月的花费已到上限。请联系 Studio Admin。"
+      "member": "你本月在这个工作室的花费已到上限（{limit} 积分）。需要更多请联系工作室管理员。",
+      "studio": "这个工作室本月的花费已到上限。请联系工作室管理员。"
     }
   },
   "chat": {
@@ -326,11 +326,11 @@
       "saveFailed": "选模型没保存上，已恢复原来的选择"
     },
     "composer": {
-      "chipsAria": "已选 chips",
-      "placeholder": "问点什么，或者把 Canvas 上的东西交给我…",
-      "inputAria": "Chat 输入",
+      "chipsAria": "已选内容",
+      "placeholder": "问点什么，或者把画布上的东西交给我…",
+      "inputAria": "聊天输入框",
       "send": "发送",
-      "sendWhileRunning": "发送 · Agent 会在下一步读到",
+      "sendWhileRunning": "发送 · 智能体会在下一步读到",
       "stop": "停止",
       "sending": "发送中",
       "atLimit": "已达 {limit, number} 字上限",
@@ -349,12 +349,12 @@
     "empty": {
       "greetingWithName": "嗨, {name}!",
       "greetingDefault": "嗨!",
-      "capabilities": "我可以帮你找素材、写文章和剧本、在 Canvas 上搭生成流程、修改 Document",
+      "capabilities": "我可以帮你找素材、写文章和剧本、在画布上搭生成流程、修改文档",
       "quick": {
         "findReference": "帮我找赛博朋克风格的参考图",
         "writeScript": "帮我写一个三分钟短片的剧本",
-        "buildWorkflow": "帮我在 Canvas 上搭一个生成角色三视图的流程",
-        "annotateDocument": "帮我给 Document 提修改意见",
+        "buildWorkflow": "帮我在画布上搭一个生成角色三视图的流程",
+        "annotateDocument": "帮我给文档提修改意见",
         "writePrompt": "帮我写一个生成插画的提示词"
       },
       "role": {
@@ -398,7 +398,7 @@
           "intro": "我演你故事里的一个人物：怎么理解角色、我的形象、出场镜头和角色卡",
           "quick": {
             "q1": "说说你对这个人物的理解",
-            "q2": "你的形象描述在哪个 Space 里",
+            "q2": "你的形象描述在哪个空间里",
             "q3": "帮我建你的角色卡",
             "q4": "第 1 场你打算怎么演"
           }
@@ -435,16 +435,16 @@
         "noConnection": "连不上服务，稍后可以再试",
         "refused": "服务没有接受这次请求",
         "unavailable": "这项功能暂时不可用",
-        "accountKey": "这个 Studio 用的 BYOK key 用不了",
+        "accountKey": "这个工作室用的自带密钥用不了",
         "badAnswer": "服务返回的内容用不了",
         "linkUnreachable": "这个地址打不开，可以换一个链接",
         "fileTooLarge": "文件太大",
         "unsupportedType": "不支持这种文件格式",
         "emptyFile": "文件是空的",
         "tooSlow": "文件下载太慢，没能下完",
-        "storageFull": "Studio 的存储空间已满",
-        "noPermission": "你在这个 Project 里没有编辑权限",
-        "notMember": "你已经不是这个 Project 的成员",
+        "storageFull": "工作室的存储空间已满",
+        "noPermission": "你在这个项目里没有编辑权限",
+        "notMember": "你已经不是这个项目的成员",
         "tooFrequent": "刚才取的链接太多，等一分钟再试",
         "pageNeedsLogin": "需要登录",
         "pageRefused": "网站拒绝了读取",
@@ -462,7 +462,7 @@
       "searching": "正在搜索「{query}」",
       "readingPages": "{count, plural, =0 {正在读网页} =1 {正在读 {host}} other {正在读 # 个网页}}",
       "searchingImages": "正在找「{query}」的图片",
-      "checkingCanvas": "正在查 Canvas 能做什么",
+      "checkingCanvas": "正在查画布能做什么",
       "proposingNodes": "正在拟一份提议",
       "proposingDocumentEdit": "正在拟一份修改提议",
       "savingImage": "正在保存图片",
@@ -476,7 +476,7 @@
       "searchingConversations": "正在查找你的对话",
       "readingConversation": "正在读对话记录",
       "readingNodeHistory": "正在查节点的历史",
-      "readingActivity": "正在查 Project 活动",
+      "readingActivity": "正在查项目活动",
       "savingMemory": "正在记下",
       "deletingMemory": "正在删掉这条记忆",
       "readingMemory": "正在查记忆",
@@ -491,24 +491,24 @@
         "proposeCanvas": "拟提议",
         "proposeDocument": "拟修改提议",
         "listModels": "查可用的模型",
-        "canvasCapabilities": "查 Canvas 能做什么",
+        "canvasCapabilities": "查画布能做什么",
         "productGuide": "查产品怎么用",
         "modelUsage": "查模型的用法",
         "searchConversations": "查找你的对话",
         "readConversation": "读对话记录",
         "readNodeHistory": "查节点的历史",
-        "readActivity": "查 Project 活动",
+        "readActivity": "查项目活动",
         "saveMemory": "记下",
         "deleteMemory": "删掉记忆",
         "readMemory": "查记忆",
         "other": "调用 {tool}",
         "readTemplate": "读模板",
         "readSkill": "读做法",
-        "requestSpace": "读取 Space",
+        "requestSpace": "读取空间",
         "proposeScene": "拟 3D 生成建议"
       },
       "proposingSceneGeneration": "正在拟一份 3D 生成建议",
-      "readGaveUp": "没能读取 Space。发一条消息即可继续。"
+      "readGaveUp": "没能读取空间。发一条消息即可继续。"
     },
     "loadEarlier": "加载更早的消息",
     "conversation": {
@@ -519,7 +519,7 @@
     },
     "load": {
       "failedTitle": "网络错误",
-      "failedBody": "没能读到这个 Project 的对话。",
+      "failedBody": "没能读到这个项目的对话。",
       "retry": "重新加载",
       "refusedTitle": "打不开这个对话"
     },
@@ -545,26 +545,26 @@
     },
     "proposal": {
       "failed": "没建成，可以再试一次。",
-      "expired": "这张提议已过期，请让 Agent 重新提议。",
+      "expired": "这张提议已过期，请让智能体重新提议。",
       "promptReady": "提示词已写好，可在节点的生成面板里查看",
       "settingsReady": "设置已配好，可在节点的生成面板里查看",
       "place": "放置",
       "run": "执行",
-      "pickCanvas": "放到哪个 Canvas",
+      "pickCanvas": "放到哪个画布",
       "currentCanvas": "当前",
-      "newCanvas": "新建 Canvas",
+      "newCanvas": "新建画布",
       "total": "执行约 {credits} 积分",
       "totalAtLeast": "执行至少 {credits} 积分",
       "totalAtMost": "执行最多 {credits} 积分",
       "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
     },
     "documentProposal": {
-      "where": "Document「{name}」",
-      "whereInsert": "插入到 Document「{name}」",
+      "where": "文档「{name}」",
+      "whereInsert": "插入到文档「{name}」",
       "insertAfter": "插在这一段之后",
       "headingBlock": "标题",
       "mediaLeftOut": "{count} 个图片、视频或音频是外部链接，不会加进去。",
-      "gone": "这条改动已经不在这个 Document 里了。",
+      "gone": "这条改动已经不在这个文档里了。",
       "end": "文末",
       "addComment": "增加批注",
       "apply": "直接修改",
@@ -573,11 +573,11 @@
       "appliedComment": "已增加批注",
       "appliedRewrite": "已修改",
       "appliedInsert": "已插入",
-      "view": "在 Document 中查看",
+      "view": "在文档中查看",
       "changed": "这一段在提议之后改过了。",
       "blockGone": "这一段已经删掉了。",
-      "readOnly": "这个 Document 现在只能查看。",
-      "spaceGone": "这个 Document 已经删掉了。",
+      "readOnly": "这个文档现在只能查看。",
+      "spaceGone": "这个文档已经删掉了。",
       "failedComment": "没能增加批注，再试一次。",
       "failedRewrite": "没能修改，再试一次。",
       "failedInsert": "没能插入，再试一次。",
@@ -588,7 +588,7 @@
     "thinkingNow": "思考中",
     "thinkingFor": "思考了 {m, plural, =0 {} other {# 分 }}{s, number} 秒",
     "attachment": {
-      "kind": "{kind, select, canvas {Canvas} image {图片} video {视频} audio {音频} text {文本} other {内容}}",
+      "kind": "{kind, select, canvas {画布} image {图片} video {视频} audio {音频} text {文本} other {内容}}",
       "nodes": "{count} 个节点",
       "more": "还有 {count} 个"
     },
@@ -607,38 +607,38 @@
     },
     "sceneProposal": {
       "title": "3D 生成",
-      "open": "在 3D Space 中打开",
-      "needScene": "先打开一个 3D Space。",
+      "open": "在 3D 空间中打开",
+      "needScene": "先打开一个 3D 空间。",
       "credits": "约 {credits} 积分",
       "setting": "{name}：{value}"
     },
     "instructions": {
-      "open": "Project 指令",
-      "title": "Project 指令",
-      "description": "这里写的内容会在这个 Project 的每次对话中发给 Agent，所有成员共用。",
+      "open": "项目指令",
+      "title": "项目指令",
+      "description": "这里写的内容会在这个项目的每次对话中发给智能体，所有成员共用。",
       "placeholder": "例如：回答用英文；配色只用蓝和白。",
       "atLimit": "已达到 {max, number} 字上限",
       "lastEdited": "最后由 {name} 修改于 {time}",
       "save": "保存",
       "saved": "已保存",
-      "cleared": "已清空 Project 指令",
-      "readFailed": "Project 指令读取失败",
-      "saveFailed": "Project 指令保存失败"
+      "cleared": "已清空项目指令",
+      "readFailed": "项目指令读取失败",
+      "saveFailed": "项目指令保存失败"
     },
     "waiting": {
-      "title": "等待 Agent 读取（{count}）",
+      "title": "等待智能体读取（{count}）",
       "awaitingCard": "回答上方的卡片后继续，或直接发消息。",
       "blocked": "积分不足，请先充值。",
       "retract": "撤回到输入框",
       "delete": "删除",
-      "listAria": "等待 Agent 读取的消息"
+      "listAria": "等待智能体读取的消息"
     },
     "agent": {
-      "untitled": "未命名 Agent",
-      "new": "新建 Agent",
-      "edit": "编辑 Agent",
+      "untitled": "未命名智能体",
+      "new": "新建智能体",
+      "edit": "编辑智能体",
       "dialog": {
-        "description": "每个 Agent 有自己的聊天记录和记忆，只有你自己看得到。",
+        "description": "每个智能体有自己的聊天记录和记忆，只有你自己看得到。",
         "name": "名字",
         "namePlaceholder": "可以先空着，发第一条消息后自动起名",
         "role": "角色",
@@ -711,7 +711,7 @@
       "arrangeRow": "横向排列",
       "arrangeColumn": "纵向排列",
       "download": "批量下载",
-      "insertDocument": "插入到 Document"
+      "insertDocument": "插入到文档"
     },
     "download": {
       "nothing": "选中的节点里没有可以下载的内容。",
@@ -720,7 +720,7 @@
       "failed": "下载失败。"
     },
     "insertDocument": {
-      "none": "这个 Project 里还没有 Document",
+      "none": "这个项目里还没有文档",
       "nothing": "选中的节点里没有可以插入的内容。"
     },
     "handle": {
@@ -732,8 +732,8 @@
       "nodeWeb": "网页"
     },
     "emptyState": {
-      "title": "Canvas 是空的",
-      "hint": "拖入素材到 Canvas,或从左侧菜单选择节点类型创建"
+      "title": "画布是空的",
+      "hint": "拖入素材到画布,或从左侧菜单选择节点类型创建"
     },
     "nodePlaceholder": {
       "text": "双击书写",
@@ -761,7 +761,7 @@
       "deleteGroup": "删除编组",
       "deleteSelection": "删除选中",
       "clipboardError": "无法访问剪贴板，请改用键盘快捷键。",
-      "addToAgent": "添加到 Agent"
+      "addToAgent": "添加到智能体"
     },
     "gate": {
       "locked": "此项已锁定，解锁后才能修改。",
@@ -799,21 +799,21 @@
         "title": "申请宽松审核",
         "hint": "放宽模型的内容审核，仅限企业版",
         "bodySelf": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用，把下面这封邮件发给我们，签约后就能打开。",
-        "bodyAdmin": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用。这个 Project 由 Studio Admin 付费，需要 Studio Admin 的账号开通企业版。",
+        "bodyAdmin": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用。这个项目由工作室管理员付费，需要工作室管理员的账号开通企业版。",
         "to": "收件人",
         "subject": "主题",
         "copy": "复制邮件",
         "write": "写邮件",
         "copied": "邮件已复制",
         "mailSubject": "申请开通 Breatic 企业版（宽松审核）",
-        "mailBody": "你好，\n\n我想开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nBreatic 账号：{email}\nStudio：{studio}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。",
-        "mailBodyAdmin": "你好，\n\n我想为 Studio {studio} 的 Admin 账号开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nStudio：{studio}\n申请人：{email}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。"
+        "mailBody": "你好，\n\n我想开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nBreatic 账号：{email}\n工作室：{studio}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。",
+        "mailBodyAdmin": "你好，\n\n我想为工作室 {studio} 的管理员账号开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\n工作室：{studio}\n申请人：{email}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。"
       },
       "reference": "参考",
-      "referenceTip": "从 Canvas 选图作为参考",
-      "referenceTipAudio": "从 Canvas 选文字作为参考",
-      "referenceTipAudioMedia": "从 Canvas 选文字、图片或音频作为参考",
-      "referenceTipAudioSound": "从 Canvas 选文字或音频作为参考",
+      "referenceTip": "从画布选图作为参考",
+      "referenceTipAudio": "从画布选文字作为参考",
+      "referenceTipAudioMedia": "从画布选文字、图片或音频作为参考",
+      "referenceTipAudioSound": "从画布选文字或音频作为参考",
       "emptyImageReference": "尚未生成或上传",
       "emptyTextReference": "暂无内容",
       "refuseInsertModeOff": "这一档不使用参考素材",
@@ -843,12 +843,12 @@
       "voiceVolume": "音量",
       "sfxDuration": "时长",
       "sfxDurationSeconds": "{n} 秒",
-      "selectFromCanvas": "从 Canvas 选择参考",
-      "selectFirstFrameFromCanvas": "在 Canvas 上选一张图片作为首帧",
-      "selectEndFrameFromCanvas": "在 Canvas 上选一张图片作为尾帧",
-      "selectCharacterImageFromCanvas": "在 Canvas 上选一张图片作为角色",
-      "selectDrivingVideoFromCanvas": "在 Canvas 上选一段视频来驱动动作",
-      "selectDrivingAudioFromCanvas": "在 Canvas 上选一段音频，口型跟着它动",
+      "selectFromCanvas": "从画布选择参考",
+      "selectFirstFrameFromCanvas": "在画布上选一张图片作为首帧",
+      "selectEndFrameFromCanvas": "在画布上选一张图片作为尾帧",
+      "selectCharacterImageFromCanvas": "在画布上选一张图片作为角色",
+      "selectDrivingVideoFromCanvas": "在画布上选一段视频来驱动动作",
+      "selectDrivingAudioFromCanvas": "在画布上选一段音频，口型跟着它动",
       "exitSelect": "退出",
       "locateSource": "定位到源节点",
       "camera": "摄像机",
@@ -873,7 +873,7 @@
       "voiceModelChanged": "模型已变更，请重新选择音色。",
       "catalogUnavailable": "模型列表加载失败,请稍后再试",
       "catalogOffline": "你现在离线，取不到模型列表。连上网络再试。",
-      "catalogNoModels": "没有可用模型，请配置 provider 的 API key",
+      "catalogNoModels": "没有可用模型，请配置服务商的 API 密钥",
       "insertReferenceNamed": "插入到提示词:{name}",
       "removeReferenceNamed": "移除参考:{name}",
       "pickEnded": "已退出选择。",
@@ -902,17 +902,17 @@
       "sourceVideoTip": "挑一段视频",
       "removeSourceVideo": "移除视频",
       "errorNoSourceVideo": "先挑一段视频",
-      "selectSourceVideoFromCanvas": "在 Canvas 上选一段视频",
+      "selectSourceVideoFromCanvas": "在画布上选一段视频",
       "leftAudio": "左侧音频",
       "leftAudioTip": "挑左边那个人的音频",
       "removeLeftAudio": "移除左侧音频",
       "errorNoLeftAudio": "先挑左侧音频",
-      "selectLeftAudioFromCanvas": "在 Canvas 上选左边那个人的音频",
+      "selectLeftAudioFromCanvas": "在画布上选左边那个人的音频",
       "rightAudio": "右侧音频",
       "rightAudioTip": "挑右边那个人的音频",
       "removeRightAudio": "移除右侧音频",
       "errorNoRightAudio": "先挑右侧音频",
-      "selectRightAudioFromCanvas": "在 Canvas 上选右边那个人的音频",
+      "selectRightAudioFromCanvas": "在画布上选右边那个人的音频",
       "drivingAudio": "驱动音频",
       "drivingVideoTip": "挑一段视频，它的动作会被套到角色上",
       "drivingAudioTip": "挑一段音频，口型会跟着它动",
@@ -923,7 +923,7 @@
       "promptNotUsed": "这一档不需要提示词。",
       "optionalParagraphHint": "{name}放入图片后才会发送",
       "refuseInsertNoPrompt": "这一档没有提示词框，插不进去",
-      "errorStorageFull": "Studio 存储已满，当前无法生成。",
+      "errorStorageFull": "工作室存储已满，当前无法生成。",
       "refAudio": "声音样本",
       "refAudioTip": "挑一个音频节点，3–15 秒清晰人声",
       "removeRefAudio": "移除声音样本",
@@ -1057,16 +1057,16 @@
         "shotPlaceholder": "描述这个镜头，@ 引用参考",
         "shotCapReached": "最多 {max, number} 个镜头",
         "noSecondToSpare": "加长总时长才能再加镜头",
-        "single": "Single shot",
-        "multi": "Multi-shot",
+        "single": "单镜头",
+        "multi": "多镜头",
         "multiHint": "逐个镜头自己写"
       },
       "refuseStoryboardShotEmpty": "镜头 {shot, number} 没有内容",
       "refuseStoryboardTooMany": "最多 {limit, number} 个镜头",
       "refuseStoryboardDurationMismatch": "镜头时长合计 {shots, number} 秒，视频时长 {total, number} 秒",
       "style": "风格",
-      "styleTip": "从 Canvas 选最多 3 张图作为风格参考",
-      "selectStyleFromCanvas": "从 Canvas 选择风格参考",
+      "styleTip": "从画布选最多 3 张图作为风格参考",
+      "selectStyleFromCanvas": "从画布选择风格参考",
       "removeStyle": "移除风格参考",
       "errorNoStyleImage": "先挑一张风格图",
       "cameraCommands": "运镜",
@@ -1089,12 +1089,12 @@
       "editProposalMarks": "请替换大括号里的内容。橙色的注意事项不会发给模型。",
       "notePrefix": "注意事项：",
       "integerBlank": "留空为自动",
-      "ownKeyLabel": "你的 key",
-      "studioKeyLabel": "Studio 的 key",
-      "usesOwnKey": "用你的 key，不扣积分",
-      "usesStudioKey": "用 Studio 的 key，不扣积分",
-      "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
-      "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分",
+      "ownKeyLabel": "你的密钥",
+      "studioKeyLabel": "工作室的密钥",
+      "usesOwnKey": "用你的密钥，不扣积分",
+      "usesStudioKey": "用工作室的密钥，不扣积分",
+      "usesOwnKeyProcessing": "用你的密钥；处理视频用积分",
+      "usesStudioKeyProcessing": "用工作室的密钥；处理视频用积分",
       "mode": {
         "t2i": "文生图",
         "i2i": "图生图",
@@ -1138,7 +1138,7 @@
       "delete": "删除连线"
     },
     "close": {
-      "operationInProgress": "有操作正在进行 — 请先完成再关闭此 Space。"
+      "operationInProgress": "有操作正在进行 — 请先完成再关闭此空间。"
     },
     "upload": {
       "typeMismatch": "文件类型与节点不符。",
@@ -1146,7 +1146,7 @@
       "unsupportedType": "{kind, select, image {{filename} 的格式不支持，图片只收 {formats}。} video {{filename} 的格式不支持，视频只收 {formats}。} audio {{filename} 的格式不支持，音频只收 {formats}。} other {{filename} 的格式不支持。}}",
       "empty": "{filename} 是空文件，没有内容可以添加。",
       "hashUnavailable": "无法校验此文件，请刷新页面后重试。",
-      "storageFull": "Studio 存储已满，当前无法上传。",
+      "storageFull": "工作室存储已满，当前无法上传。",
       "rateLimited": "上传太频繁，请稍后重试。",
       "failed": "上传失败。",
       "extractionFailed": "无法读取 {filename} 中的文字。"
@@ -1155,7 +1155,7 @@
       "failed": "粘贴失败。"
     },
     "minimap": {
-      "label": "Canvas 缩略图"
+      "label": "画布缩略图"
     },
     "connection": {
       "rejected": "{source}无法接入{target}",
@@ -1268,16 +1268,16 @@
         "prompt_not_taken": "这个模型在当前设置下不接受提示词，没有运行。",
         "too_many_inputs": "这一步给模型的同类输入超过了它能接受的个数，没有运行。",
         "param_too_short": "这个模型需要的一项设置是空的，没有运行。",
-        "storage_full": "Studio 存储已满，没有运行。",
+        "storage_full": "工作室存储已满，没有运行。",
         "spend_cap_reached": "已达到每月消耗上限，没有运行。",
         "account_inactive": "轮到这一步时，执行它的账号无法开始运行，没有运行。",
-        "no_access": "轮到这一步时，执行它的人已不能编辑这个 Project，没有运行。",
+        "no_access": "轮到这一步时，执行它的人已不能编辑这个项目，没有运行。",
         "cancelled": "已取消。",
         "input_refused": "{model} 接不了现在的设置，请改设置或换个模型。",
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
         "relaxed_moderation_not_allowed": "宽松审核只给签约的企业版使用，没有运行。",
-        "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
-        "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
+        "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的密钥：密钥无效。到自带密钥设置换密钥。} no_balance {你的 {upstream} 密钥余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的密钥跑不了这个模型。到自带密钥设置换一家上游。} rate_limited {{upstream} 在限制你这个密钥的请求，稍后再试。} other {你的 {upstream} 密钥出错了。到自带密钥设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了工作室管理员的密钥：密钥无效。请工作室管理员换密钥。} no_balance {工作室管理员的 {upstream} 密钥余额不足。请工作室管理员去 {upstream} 充值。} model_not_found {{upstream} 用工作室管理员的密钥跑不了这个模型。请工作室管理员换一家上游。} rate_limited {{upstream} 在限制工作室管理员这个密钥的请求，稍后再试。} other {工作室管理员的 {upstream} 密钥出错了。请工作室管理员检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这个密钥：密钥无效。到自带密钥设置换密钥。} no_balance {{upstream} 的密钥余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这个密钥跑不了这个模型。到自带密钥设置换一家上游。} rate_limited {{upstream} 在限制这个密钥的请求，稍后再试。} other {{upstream} 的密钥出错了。到自带密钥设置检查。}}}}",
+        "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的密钥已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} 密钥已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的工作室管理员的密钥已被替换或删除，请重新运行。} other {这次运行用的工作室管理员的 {upstream} 密钥已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的密钥已被替换或删除，请重新运行。} other {这次运行用的 {upstream} 密钥已被替换或删除，请重新运行。}}}}",
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
         "upstream_not_offered": "这次运行用的上游在这里已不再提供 {model}，请重新运行。",
         "tool_not_offered": "这个工具已不再提供。",
@@ -1751,7 +1751,7 @@
         "timeRange": "作用区间",
         "playhead": "播放头",
         "outputCount": "{count} 个产物",
-        "viewerMode": "Viewer 模式",
+        "viewerMode": "查看者模式",
         "connectionUnavailable": "连接不可用",
         "preparingVideo": "正在准备视频…",
         "preparationFailed": "视频准备失败",
@@ -1780,7 +1780,7 @@
         "promo": "宣传片与品牌故事",
         "food": "美食",
         "spaces": "空间、改造与房产",
-        "fashion": "时装 lookbook",
+        "fashion": "时装造型片",
         "social-hooks": "社媒钩子",
         "talking": "口播与对话",
         "posters": "海报与平面",
@@ -2086,7 +2086,7 @@
       "beat-synced-music-clip": {
         "name": "卡点 MV 片段",
         "description": "按你自己的歌卡点的 15 秒片段",
-        "prompt": "一段 15 秒的横屏 MV 片段，主角是 [📎 表演者] 里的这个人，按 [📎 歌曲片段] 剪辑。[📎 歌曲片段] 就是配乐，也是时钟：原样使用，不改它的节奏，不加别的音乐或声音。场景：{✏️ 场景，例如黄昏的天台，城市的灯正一盏盏亮起}。表演者：{✏️ 在做什么，例如独自跳舞，副歌一来就转身看向镜头}。脸、发型和身材和 [📎 表演者] 完全一样。能量跟着歌走，安静处收着，起势处放开。剪切落在强拍上，不要每拍都切；最大的镜头变化留给 drop。画面在最后一个音上干脆停住。画面里不出现文字。",
+        "prompt": "一段 15 秒的横屏 MV 片段，主角是 [📎 表演者] 里的这个人，按 [📎 歌曲片段] 剪辑。[📎 歌曲片段] 就是配乐，也是时钟：原样使用，不改它的节奏，不加别的音乐或声音。场景：{✏️ 场景，例如黄昏的天台，城市的灯正一盏盏亮起}。表演者：{✏️ 在做什么，例如独自跳舞，副歌一来就转身看向镜头}。脸、发型和身材和 [📎 表演者] 完全一样。能量跟着歌走，安静处收着，起势处放开。剪切落在强拍上，不要每拍都切；最大的镜头变化留给音乐的爆点。画面在最后一个音上干脆停住。画面里不出现文字。",
         "input": {
           "song": {
             "name": "歌曲片段",
@@ -2115,7 +2115,7 @@
           }
         },
         "step": {
-          "trim": "生成出来的音乐通常有几分钟长。生成后，在它上面用 工具 → 剪切 截出 15 秒；把截好的片段（名字以 CUT- 开头）连到视频，在提示词要求的位置 @ 它。"
+          "trim": "生成出来的音乐通常有几分钟长。生成后，在它上面用 工具 → 剪切 截出 15 秒；把截好的片段（名字以「剪切-」开头）连到视频，在提示词要求的位置 @ 它。"
         }
       },
       "song-with-lyrics": {
@@ -2183,7 +2183,7 @@
           }
         },
         "step": {
-          "trim": "把你的歌放到 Canvas 上。这张设定图生成后，在歌上用 工具 → 剪切，在音乐真正变化的地方（主歌、副歌、桥段、drop、尾声）截开，每段最长 15 秒，一段对应一节；把每一段视频的时长设成对应片段的长度，按顺序把截好的片段（名字以 CUT- 开头）连到对应的那一段，在那一段提示词要求的位置 @ 它。",
+          "trim": "把你的歌放到画布上。这张设定图生成后，在歌上用 工具 → 剪切，在音乐真正变化的地方（主歌、副歌、桥段、爆点、尾声）截开，每段最长 15 秒，一段对应一节；把每一段视频的时长设成对应片段的长度，按顺序把截好的片段（名字以「剪切-」开头）连到对应的那一段，在那一段提示词要求的位置 @ 它。",
           "more": "想要更多段？复制第 4 段，改掉里面的段号和画面内容，把风格板、这张设定图和歌的下一个片段连上去，在提示词要求的位置分别 @ 它们，然后生成。",
           "join": "按顺序选中各段，右键选「拼接」，然后从头播一遍，检查每个接缝处是不是卡在拍子上。"
         }
@@ -2753,7 +2753,7 @@
       "destination-festival-poster": {
         "name": "节日旅行海报",
         "description": "一张某地在节日或季节里的手绘旅行海报",
-        "prompt": "一张手绘旅行海报，画的是{✏️ 地点，例如 京都}的{✏️ 节日或季节，例如 秋季红叶季}。丝网印和 risograph 的质感：4 到 6 种平涂油墨色，套色略有错位，看得见颗粒和网点。这个地方的标志性建筑或景色占满海报，中景里有人在过节。画面里唯一的文字是标题{✏️ 标题，例如 京都·红叶}，大号手写字放在顶部，写法跟给的完全一致。不出现其他文字、标志或小字。"
+        "prompt": "一张手绘旅行海报，画的是{✏️ 地点，例如 京都}的{✏️ 节日或季节，例如 秋季红叶季}。丝网印和孔版印刷的质感：4 到 6 种平涂油墨色，套色略有错位，看得见颗粒和网点。这个地方的标志性建筑或景色占满海报，中景里有人在过节。画面里唯一的文字是标题{✏️ 标题，例如 京都·红叶}，大号手写字放在顶部，写法跟给的完全一致。不出现其他文字、标志或小字。"
       },
       "photo-paper-diorama": {
         "name": "照片纸艺拼贴",
@@ -2847,9 +2847,9 @@
         "name": "双人对白",
         "description": "两个具名的人对话，一遍生成",
         "line": {
-          "1": "{✏️ Ava 的第一句}",
-          "2": "{✏️ Leo 的回答}",
-          "3": "{✏️ Ava 的下一句}"
+          "1": "{✏️ 小雅的第一句}",
+          "2": "{✏️ 阿乐的回答}",
+          "3": "{✏️ 小雅的下一句}"
         }
       },
       "underscore-bgm": {
@@ -2940,7 +2940,7 @@
         },
         "step": {
           "trim": "每段生成出来通常比需要的长。生成后，在它上面用 工具 → 剪切，截到它提示词里写的长度。",
-          "join": "选中剪切后的四段（名字以 CUT- 开头），右键选「拼接」；确认顺序是片头、正文、揭示、片尾，交叉淡化设为 1 秒左右。"
+          "join": "选中剪切后的四段（名字以「剪切-」开头），右键选「拼接」；确认顺序是片头、正文、揭示、片尾，交叉淡化设为 1 秒左右。"
         }
       },
       "fight-duel-one-take": {
@@ -3248,9 +3248,9 @@
         }
       },
       "fashion-lookbook": {
-        "name": "时装 lookbook",
+        "name": "时装造型片",
         "description": "一位模特、一套造型、几个地点，结尾落在主打单品上",
-        "prompt": "一段 15 秒、竖屏、有声音的时装 lookbook 视频。[📎 模特] 穿着 [📎 造型] 里的整套衣服，每个镜头里从头到脚都不变：脸、头发和身材和模特图一样，每件单品都和造型图一模一样：{✏️ 逐件点名，例如米色羊毛大衣、黑色高领衫、灰色阔腿裤、白色皮质运动鞋}。0–2 秒钩子：模特转身时贴近面料的运动镜头。2–12 秒：模特走过{✏️ 两三个地点，例如水泥楼梯间、阳光下的街道、黄昏的屋顶}，一个镜头一个地点，每走一步面料都在摆动、起褶、反光。12–15 秒：镜头推近{✏️ 主打单品，例如大衣的领口}，再上摇到脸。柔和的自然光，杂志大片的色调。声音：{✏️ 音乐，例如缓慢的电子节拍}和脚步声。画面里不出现文字。",
+        "prompt": "一段 15 秒、竖屏、有声音的时装造型视频。[📎 模特] 穿着 [📎 造型] 里的整套衣服，每个镜头里从头到脚都不变：脸、头发和身材和模特图一样，每件单品都和造型图一模一样：{✏️ 逐件点名，例如米色羊毛大衣、黑色高领衫、灰色阔腿裤、白色皮质运动鞋}。0–2 秒钩子：模特转身时贴近面料的运动镜头。2–12 秒：模特走过{✏️ 两三个地点，例如水泥楼梯间、阳光下的街道、黄昏的屋顶}，一个镜头一个地点，每走一步面料都在摆动、起褶、反光。12–15 秒：镜头推近{✏️ 主打单品，例如大衣的领口}，再上摇到脸。柔和的自然光，杂志大片的色调。声音：{✏️ 音乐，例如缓慢的电子节拍}和脚步声。画面里不出现文字。",
         "input": {
           "model": {
             "name": "模特",
@@ -3278,9 +3278,9 @@
         }
       },
       "lookbook-multi-look": {
-        "name": "多套造型 lookbook",
+        "name": "多套造型片",
         "description": "三套衣服先各自试穿，再做一段依次换装的视频",
-        "prompt": "(💡 先生成造型 1)(💡 先生成造型 2)(💡 先生成造型 3)一段 15 秒、竖屏、有声音的 lookbook 视频，[📎 模特] 依次换上三套造型：脸、头发和身材始终和模特图一样，但不穿模特图里的衣服；每套造型都和它的图一模一样。0–2 秒钩子，已经穿着第一套：{✏️ 钩子，例如模特对着镜头打个响指}。2–7 秒：[📎 造型 1]，朝镜头走来。7–8 秒：模特转一圈，转回来已是下一套。8–11 秒：[📎 造型 2]。11–12 秒：一道闪光，换成下一套。12–15 秒：[📎 造型 3]，最后定格在一个姿势上。每套造型的轮廓明显不同。声音：{✏️ 音乐，例如轻快的 house 舞曲}，每次换装一声呼啸。画面里不出现文字。",
+        "prompt": "(💡 先生成造型 1)(💡 先生成造型 2)(💡 先生成造型 3)一段 15 秒、竖屏、有声音的造型展示视频，[📎 模特] 依次换上三套造型：脸、头发和身材始终和模特图一样，但不穿模特图里的衣服；每套造型都和它的图一模一样。0–2 秒钩子，已经穿着第一套：{✏️ 钩子，例如模特对着镜头打个响指}。2–7 秒：[📎 造型 1]，朝镜头走来。7–8 秒：模特转一圈，转回来已是下一套。8–11 秒：[📎 造型 2]。11–12 秒：一道闪光，换成下一套。12–15 秒：[📎 造型 3]，最后定格在一个姿势上。每套造型的轮廓明显不同。声音：{✏️ 音乐，例如轻快的浩室舞曲}，每次换装一声呼啸。画面里不出现文字。",
         "node": {
           "look-1": {
             "name": "造型 1",
@@ -3320,7 +3320,7 @@
       "app-launch-promo": {
         "name": "App 上线宣传片",
         "description": "用你 App 自己的界面，从开场钩子到 logo",
-        "prompt": "一段 15 秒、竖屏、有声音的上线广告，产品是{✏️ 产品，例如一款叫 Streak 的习惯打卡 App}。手机是主角：一部现代手机，屏幕先显示 [📎 截图 1]，再显示 [📎 截图 2]，每张都和它的图一模一样，清晰可读，界面上的内容不重画、不编造。0–2 秒钩子：手机从黑暗中升起，转向镜头，屏幕亮起。2–8 秒：一只手在手机上点击、滑动，先是第一屏，再是第二屏，镜头贴近每一屏滑过。8–12 秒：利益点：{✏️ 利益点，例如连续打卡数字跳到 30 天，冒出一小簇彩带}。12–15 秒：手机停在干净背景的正中，[📎 Logo] 出现在它上方，和图里一模一样。干净柔和的光，轻微的反光，沉稳现代的调色。声音：{✏️ 音乐，例如轻快的电子律动}，加上轻轻的点击声和呼啸声。画面里不出现其他文字。",
+        "prompt": "一段 15 秒、竖屏、有声音的上线广告，产品是{✏️ 产品，例如一款叫「连胜」的习惯打卡 App}。手机是主角：一部现代手机，屏幕先显示 [📎 截图 1]，再显示 [📎 截图 2]，每张都和它的图一模一样，清晰可读，界面上的内容不重画、不编造。0–2 秒钩子：手机从黑暗中升起，转向镜头，屏幕亮起。2–8 秒：一只手在手机上点击、滑动，先是第一屏，再是第二屏，镜头贴近每一屏滑过。8–12 秒：利益点：{✏️ 利益点，例如连续打卡数字跳到 30 天，冒出一小簇彩带}。12–15 秒：手机停在干净背景的正中，[📎 Logo] 出现在它上方，和图里一模一样。干净柔和的光，轻微的反光，沉稳现代的调色。声音：{✏️ 音乐，例如轻快的电子律动}，加上轻轻的点击声和呼啸声。画面里不出现其他文字。",
         "input": {
           "screen-1": {
             "name": "截图 1",
@@ -3378,25 +3378,25 @@
           }
         },
         "step": {
-          "trim": "生成出来的配乐通常有几分钟长。生成后，在它上面用 工具 → 剪切，截出 12 秒，选扬起最明显的那一段；把截好的片段（名字以 CUT- 开头）连到视频上，在第一个镜头要求的位置 @ 它。"
+          "trim": "生成出来的配乐通常有几分钟长。生成后，在它上面用 工具 → 剪切，截出 12 秒，选扬起最明显的那一段；把截好的片段（名字以「剪切-」开头）连到视频上，在第一个镜头要求的位置 @ 它。"
         }
       },
       "promo-film-assembled": {
         "name": "一分钟宣传片",
         "description": "按同一条配乐做 4 段 15 秒，再拼接",
-        "prompt": "一支 60 秒宣传片的第 1 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌 Nordlys}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第一段 15 秒}，剪切落在它的节拍上。这一段是钩子：{✏️ 发生什么，例如风声呼啸中，一只攀登者的手抓住结冰的岩沿}。画面里不出现文字。",
+        "prompt": "一支 60 秒宣传片的第 1 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌「北极光」}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第一段 15 秒}，剪切落在它的节拍上。这一段是钩子：{✏️ 发生什么，例如风声呼啸中，一只攀登者的手抓住结冰的岩沿}。画面里不出现文字。",
         "node": {
           "part-2": {
             "name": "第 2 段",
-            "prompt": "一支 60 秒宣传片的第 2 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌 Nordlys}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第二段 15 秒}，剪切落在它的节拍上。这一段是世界：{✏️ 发生什么，例如黎明时，一支队伍在山间小屋里收拾装备}。画面里不出现文字。"
+            "prompt": "一支 60 秒宣传片的第 2 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌「北极光」}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第二段 15 秒}，剪切落在它的节拍上。这一段是世界：{✏️ 发生什么，例如黎明时，一支队伍在山间小屋里收拾装备}。画面里不出现文字。"
           },
           "part-3": {
             "name": "第 3 段",
-            "prompt": "一支 60 秒宣传片的第 3 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌 Nordlys}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第三段 15 秒}，剪切落在它的节拍上。这一段是转变：{✏️ 发生什么，例如风暴散去，队伍登上山顶}。画面里不出现文字。"
+            "prompt": "一支 60 秒宣传片的第 3 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌「北极光」}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第三段 15 秒}，剪切落在它的节拍上。这一段是转变：{✏️ 发生什么，例如风暴散去，队伍登上山顶}。画面里不出现文字。"
           },
           "part-4": {
             "name": "第 4 段",
-            "prompt": "一支 60 秒宣传片的第 4 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌 Nordlys}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第四段 15 秒}，剪切落在它的节拍上。这一段是品牌签名：{✏️ 发生什么，例如攀登者在金色的光里休息，外套映着阳光}，结尾落在 [📎 品牌] 上。画面里不出现文字。"
+            "prompt": "一支 60 秒宣传片的第 4 段（共 4 段），品牌是{✏️ 品牌，例如挪威户外服装品牌「北极光」}，15 秒。四段共用一种画面风格：{✏️ 画面风格，例如北地清冷的光，低饱和的绿和灰，手持纪录片式摄影}，[📎 品牌] 是品牌的产品或标志，和它的图一模一样。配乐是{✏️ 在这里 @ 你从配乐里截出的第四段 15 秒}，剪切落在它的节拍上。这一段是品牌签名：{✏️ 发生什么，例如攀登者在金色的光里休息，外套映着阳光}，结尾落在 [📎 品牌] 上。画面里不出现文字。"
           },
           "score": {
             "name": "配乐",
@@ -3410,7 +3410,7 @@
           }
         },
         "step": {
-          "trim": "生成出来的配乐通常有几分钟长。生成后，在它上面用 工具 → 剪切 截四次，截出首尾相接的四段 15 秒（0–15 秒、15–30 秒、30–45 秒、45–60 秒）；按顺序把截好的片段（名字以 CUT- 开头）分别连到对应的那一段，在那一段提示词要求的位置 @ 它。",
+          "trim": "生成出来的配乐通常有几分钟长。生成后，在它上面用 工具 → 剪切 截四次，截出首尾相接的四段 15 秒（0–15 秒、15–30 秒、30–45 秒、45–60 秒）；按顺序把截好的片段（名字以「剪切-」开头）分别连到对应的那一段，在那一段提示词要求的位置 @ 它。",
           "join": "按顺序选中四段，右键选「拼接」。"
         }
       },
@@ -3563,7 +3563,7 @@
           }
         },
         "step": {
-          "trim": "生成出来的配乐通常有几分钟长。生成后，在它上面用 工具 → 剪切，截出首尾相接的几段 10 秒（0–10 秒、10–20 秒、20–30 秒、30–40 秒）；按顺序把截好的片段（名字以 CUT- 开头）分别连到对应的房间，在那个房间提示词要求的位置 @ 它。",
+          "trim": "生成出来的配乐通常有几分钟长。生成后，在它上面用 工具 → 剪切，截出首尾相接的几段 10 秒（0–10 秒、10–20 秒、20–30 秒、30–40 秒）；按顺序把截好的片段（名字以「剪切-」开头）分别连到对应的房间，在那个房间提示词要求的位置 @ 它。",
           "more": "房间更多？复制一个房间节点，把下一个房间的照片连上去，给它再截一段 10 秒的配乐，写好它的运镜。",
           "join": "按顺序选中各个房间，右键选「拼接」。"
         }
@@ -3644,7 +3644,8 @@
     },
     "defaultName": {
       "note": "便签",
-      "group": "分组"
+      "group": "分组",
+      "batch": "{count} 个文件"
     },
     "nodeNamePrefix": {
       "ADJUST": "调色",
@@ -3742,14 +3743,14 @@
       "inviteClosed": "这条邀请已失效。"
     },
     "onboarding": {
-      "title": "选择你的 Slug",
+      "title": "选择你的网址名",
       "subtitle": "再完成一步即可设置好你的账号。",
-      "slugLabel": "Slug",
+      "slugLabel": "网址名",
       "slugPlaceholder": "your-slug",
       "helper": "你的主页将位于 /studio/…。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符；必须唯一。",
       "submit": "继续",
       "submitting": "设置中...",
-      "failed": "无法设置你的 Studio,请重试。"
+      "failed": "无法设置你的工作室,请重试。"
     },
     "recovery": {
       "title": "保存你的恢复码",
@@ -3825,21 +3826,21 @@
   },
   "roleTag": {
     "upgradeRequest": {
-      "ariaLabel": "申请 Editor 权限",
-      "title": "申请 Editor 权限",
-      "description": "你当前是该 Project 的 Viewer。给 Project Owner 发送一条消息,申请 Editor 权限。",
-      "placeholder": "给 Project Owner 的留言(可选)…",
+      "ariaLabel": "申请编辑者权限",
+      "title": "申请编辑者权限",
+      "description": "你当前是该项目的查看者。给项目所有者发送一条消息,申请编辑者权限。",
+      "placeholder": "给项目所有者的留言(可选)…",
       "submit": "发送申请",
       "sending": "发送中…",
       "toast": {
-        "sent": "申请已发送 — Project Owner 会在通知中看到。",
+        "sent": "申请已发送 — 项目所有者会在通知中看到。",
         "failed": "申请发送失败,请重试。",
         "withdrawn": "申请已撤回。",
         "withdrawFailed": "撤回失败，请重试。"
       },
-      "pendingAriaLabel": "已申请 Editor 权限",
+      "pendingAriaLabel": "已申请编辑者权限",
       "pendingTitle": "申请已发出",
-      "pendingDescription": "Owner 还没有答复。想改天再问或换个说法，可以先撤回。",
+      "pendingDescription": "所有者还没有答复。想改天再问或换个说法，可以先撤回。",
       "withdraw": "撤回",
       "withdrawing": "撤回中…"
     }
@@ -3856,27 +3857,27 @@
       "completeTitle": "可以继续"
     },
     "header": {
-      "renameFailed": "重命名 Project 失败"
+      "renameFailed": "重命名项目失败"
     },
     "space": {
       "timeout": {
-        "create": "Space 创建超时",
+        "create": "空间创建超时",
         "retry": "请刷新页面重试"
       },
       "error": {
-        "create": "Space 创建失败",
-        "restore": "Space 恢复失败",
+        "create": "空间创建失败",
+        "restore": "空间恢复失败",
         "unreachable": "服务器没有响应,请检查网络后重试",
-        "notSynced": "Project 正在同步,请稍后再试",
-        "limit": "已达 {max} 个 Space 上限",
+        "notSynced": "项目正在同步,请稍后再试",
+        "limit": "已达 {max} 个空间上限",
         "busy": "其他成员正在操作，请稍后再试",
-        "alreadyRestored": "这个 Space 已经恢复了",
-        "gone": "这个 Space 已被删除"
+        "alreadyRestored": "这个空间已经恢复了",
+        "gone": "这个空间已被删除"
       },
       "loading": {
-        "create": "正在创建 Space…"
+        "create": "正在创建空间…"
       },
-      "noActive": "没有打开的 Space — 点抽屉里的 Space 打开,或点 + 新建。"
+      "noActive": "没有打开的空间 — 点抽屉里的空间打开,或点 + 新建。"
     },
     "update": {
       "available": "有新版本",
@@ -3888,13 +3889,13 @@
       "changelog": "更新记录"
     },
     "archived": {
-      "banner": "该 Project 已归档，只能查看",
+      "banner": "该项目已归档，只能查看",
       "restore": "恢复"
     },
     "leave": {
-      "action": "退出 Project",
+      "action": "退出项目",
       "title": "要退出「{name}」吗？",
-      "body": "退出后你将不能再打开这个 Project。",
+      "body": "退出后你将不能再打开这个项目。",
       "confirm": "退出",
       "done": "已退出「{name}」",
       "failed": "退出失败"
@@ -3905,8 +3906,8 @@
       "failed": "刷新失败，请重试。"
     },
     "copying": {
-      "title": "这个 Project 正在复制，完成后在 Studio 打开。",
-      "backToStudio": "返回 Studio"
+      "title": "这个项目正在复制，完成后在工作室打开。",
+      "backToStudio": "返回工作室"
     }
   },
   "common": {
@@ -3924,11 +3925,12 @@
       "fullscreen": "全屏查看",
       "close": "关闭",
       "loadFailed": "无法加载这个文件"
-    }
+    },
+    "freeRatio": "自由"
   },
   "members": {
     "popover": {
-      "title": "Project 成员",
+      "title": "项目成员",
       "manage": "管理协作者",
       "isMe": "(你)",
       "online": "在线",
@@ -3938,9 +3940,9 @@
     },
     "modal": {
       "title": "协作者管理",
-      "description": "管理 Project 成员及其权限",
+      "description": "管理项目成员及其权限",
       "membersSection": "成员 ({count})",
-      "ownerNote": "Owner 永久绑定 Project Creator",
+      "ownerNote": "所有者固定为项目创建者",
       "roleSelectAria": "修改 {name} 的角色",
       "roleChanged": "角色已更新。",
       "roleChangeFailed": "角色更新失败,请重试。",
@@ -3949,13 +3951,13 @@
       "isMe": "(你)",
       "remove": "移除",
       "removeConfirmTitle": "移除协作者？",
-      "removeConfirmBody": "{name} 将失去对这个 Project 的访问权限。此操作不可撤销。",
+      "removeConfirmBody": "{name} 将失去对这个项目的访问权限。此操作不可撤销。",
       "transferTitle": "转让所有权",
-      "transferHint": "把这个 Project 转让给本 Studio 的另一位成员。对方接受后成为 Owner,你会变成 Editor。",
+      "transferHint": "把这个项目转让给本工作室的另一位成员。对方接受后成为所有者,你会变成编辑者。",
       "transferButton": "转让所有权…",
       "transferSelectPlaceholder": "选择一位成员",
       "transferSend": "发送请求",
-      "transferNoCandidates": "暂无合适的成员。请先添加一位同属本 Studio 的 Editor 或 Viewer。",
+      "transferNoCandidates": "暂无合适的成员。请先添加一位同属本工作室的编辑者或查看者。",
       "transferSuccess": "已向 {name} 发送转让请求。",
       "transferFailed": "转让请求发送失败,请重试。",
       "transferPending": "等待 {name} 接受。",
@@ -3965,13 +3967,13 @@
       "transferPendingUnnamed": "等待接收人接受。"
     },
     "stack": {
-      "triggerAria": "Project 成员（{count}）"
+      "triggerAria": "项目成员（{count}）"
     },
     "follow": {
       "bar": "正在跟随 {name}",
       "stop": "停止",
       "stoppedViewport": "你动了视口，已停止跟随",
-      "stoppedSpace": "你切了 Space，已停止跟随",
+      "stoppedSpace": "你切了空间，已停止跟随",
       "stoppedOffline": "{name} 离线，已停止跟随",
       "stoppedLeaderFollows": "{name} 开始跟随 {other}，已停止跟随",
       "stoppedLeaderFollowsYou": "{name} 开始跟随你，已停止跟随",
@@ -3981,29 +3983,29 @@
   },
   "spaces": {
     "tab": {
-      "closeAria": "关闭 Space 标签页"
+      "closeAria": "关闭空间标签页"
     },
     "drawer": {
-      "title": "所有 Spaces",
-      "label": "所有 Spaces",
+      "title": "所有空间",
+      "label": "所有空间",
       "description": "{count, plural, other {# 个 · 点击切换或右侧操作}}",
-      "empty": "暂无 Spaces",
+      "empty": "暂无空间",
       "openAria": "打开 {name}",
-      "rowActions": "查看、重命名、加锁或删除这个 Space",
+      "rowActions": "查看、重命名、加锁或删除这个空间",
       "status": {
         "editing": "编辑中"
       },
       "action": {
         "view": "查看",
         "rename": "重命名",
-        "renameLocked": "锁住的 Spaces 无法重命名",
+        "renameLocked": "锁住的空间无法重命名",
         "lock": "加锁",
         "unlock": "解锁",
         "delete": "删除",
-        "deleteLocked": "锁住的 Spaces 无法删除",
-        "deleteLastSpace": "Project 至少保留一个 Space",
-        "deleteConfirmTitle": "删除 Space「{name}」？",
-        "deleteConfirmDescription": "此 Space 及其内容将被软删除。Owner 可从 Project 消息频道恢复。",
+        "deleteLocked": "锁住的空间无法删除",
+        "deleteLastSpace": "项目至少保留一个空间",
+        "deleteConfirmTitle": "删除空间「{name}」？",
+        "deleteConfirmDescription": "此空间及其内容将被软删除。所有者可从项目消息频道恢复。",
         "lockFail": "加锁失败",
         "unlockFail": "解锁失败",
         "deleteFail": "删除失败"
@@ -4013,22 +4015,22 @@
       "developmentBadge": "DEV",
       "threeD": "3D",
       "threeDSub": "在三维场景中布置与协作",
-      "canvas": "Canvas",
-      "canvasSub": "无限 Canvas + 节点",
-      "document": "Document",
+      "canvas": "画布",
+      "canvasSub": "无限画布 + 节点",
+      "document": "文档",
       "documentSub": "富文本 + 协作",
-      "timeline": "Timeline",
+      "timeline": "时间线",
       "timelineSub": "视频 / 音频剪辑",
-      "webAnimation": "Motion",
+      "webAnimation": "动画",
       "webAnimationSub": "用代码生成动画，可导出视频"
     },
     "create": {
-      "title": "新建 Space",
-      "description": "选 Space 类型 + 命名",
+      "title": "新建空间",
+      "description": "选空间类型 + 命名",
       "typeLabel": "类型",
-      "typeAria": "Space 类型",
+      "typeAria": "空间类型",
       "nameLabel": "名称",
-      "namePlaceholder": "例:Cyberpunk Concept",
+      "namePlaceholder": "例:赛博朋克概念",
       "nameRemaining": "{count, plural, other {还可输入 # 个字符}}",
       "cancel": "取消",
       "submit": "创建",
@@ -4036,21 +4038,21 @@
       "scrollTypesEnd": "向右滚动类型"
     },
     "rename": {
-      "inputAriaLabel": "重命名 Space",
+      "inputAriaLabel": "重命名空间",
       "locked": "已锁定 — 解锁后才能修改名称。",
       "error": {
         "failed": "重命名失败,请重试。"
       }
     },
-    "readOnlyNotice": "这个 Space 现在只能查看 —— 你做的改动不会被保存。",
+    "readOnlyNotice": "这个空间现在只能查看 —— 你做的改动不会被保存。",
     "lockedAria": "已锁定",
     "document": {
       "loading": "正在加载编辑器…",
       "unavailable": {
-        "text": "这个 Document 打不开。它可能已被删除，或者你已经没有访问权限了。",
+        "text": "这个文档打不开。它可能已被删除，或者你已经没有访问权限了。",
         "action": "重试"
       },
-      "refusedNotice": "与这个 Document 的连接被拒绝了。你看到的内容可能不是最新的，改动也不会被保存。",
+      "refusedNotice": "与这个文档的连接被拒绝了。你看到的内容可能不是最新的，改动也不会被保存。",
       "placeholder": "开始写作…",
       "clearConfirm": {
         "title": "删除全部内容？",
@@ -4129,11 +4131,11 @@
         "filterOpen": "未解决",
         "filterAll": "全部",
         "closeRail": "关闭批注栏",
-        "empty": "这个 Document 还没有批注。选中正文里的文字，或者点行左边的抓手。",
+        "empty": "这个文档还没有批注。选中正文里的文字，或者点行左边的抓手。",
         "nothingUnresolved": "没有未解决的批注。",
         "writeFailed": "这次改动没能保存。",
         "unknownAuthor": "未知",
-        "fromAgent": "来自 Agent",
+        "fromAgent": "来自智能体",
         "folded": "还有 {count} 条",
         "reply": "回复…",
         "save": "保存",
@@ -4145,11 +4147,11 @@
         "edit": "编辑这条评论"
       },
       "schemaOutdated": {
-        "headline": "Document 编辑器已更新",
+        "headline": "文档编辑器已更新",
         "body": "这个页面用的还是旧版本，继续编辑会破坏别人写的内容。",
         "published": "新版本发布于{when}。",
         "risksLead": "刷新前请留意：",
-        "riskUploads": "正在进行的上传会被中断，可以先切到对应的 Space 看一眼。",
+        "riskUploads": "正在进行的上传会被中断，可以先切到对应的空间看一眼。",
         "action": "刷新页面"
       },
       "outline": {
@@ -4221,13 +4223,13 @@
         "delete": "删除",
         "leftOut": "{count} 个图片、视频或音频没有粘贴进来，可以直接拖入或粘贴文件。",
         "captionReadOnly": "当前为只读，可复制这份草稿。",
-        "captionRetained": "媒体已移除，请在关闭 Space 前复制草稿。",
+        "captionRetained": "媒体已移除，请在关闭空间前复制草稿。",
         "notFinished": "上传没有完成",
         "notUploaded": "媒体还没上传完成。",
         "pendingExport": "{name}（尚未上传完成）",
         "uploadFailed": "上传失败",
         "failure": {
-          "storageFull": "Studio 存储已满",
+          "storageFull": "工作室存储已满",
           "rateLimited": "上传太频繁，请稍后重试",
           "hashUnavailable": "无法校验文件，请刷新页面",
           "unsupportedType": "格式不支持",
@@ -4337,7 +4339,7 @@
           "prop": "道具设定",
           "shot": "分镜设定"
         },
-        "sourceNote": "从 Document「{document}」全文提取 · {date}",
+        "sourceNote": "从文档「{document}」全文提取 · {date}",
         "source": "{space} 第 {scenes} 场",
         "scenesOnly": "第 {scenes} 场",
         "missingCount": "{count, plural, other {缺 # 项}}",
@@ -4380,7 +4382,7 @@
         "styles": "风格设定"
       },
       "extract": {
-        "read": "读了 Document「{document}」全文",
+        "read": "读了文档「{document}」全文",
         "applyStyle": "应用风格",
         "noStyle": "不用风格",
         "stylesGroup": "风格设定里的风格",
@@ -4391,31 +4393,31 @@
         "reading": "正在读全文…",
         "scenes": "第 {scenes} 场",
         "empty": {
-          "character": "这个 Document 里没有找到角色",
-          "scene": "这个 Document 里没有找到场景",
-          "prop": "这个 Document 里没有找到道具",
-          "shot": "这个 Document 里没有拆出镜头"
+          "character": "这个文档里没有找到角色",
+          "scene": "这个文档里没有找到场景",
+          "prop": "这个文档里没有找到道具",
+          "shot": "这个文档里没有拆出镜头"
         },
         "close": "关闭",
         "stop": "停止",
         "retry": "重新生成",
         "picked": "选了 {count} 个",
         "insert": "插入",
-        "insertHere": "这个 Document 末尾",
-        "insertOther": "另一个 Document 末尾",
-        "noOtherDocument": "这个 Project 里没有别的 Document",
-        "herePaused": "这个 Document 已满，请选另一个 Document",
+        "insertHere": "这个文档末尾",
+        "insertOther": "另一个文档末尾",
+        "noOtherDocument": "这个项目里没有别的文档",
+        "herePaused": "这个文档已满，请选另一个文档",
         "inserted": "插入 {added} 张卡",
-        "insertedOther": "在 Document「{document}」末尾插入 {count} 张卡",
-        "otherGone": "那个 Document 已经不在了",
+        "insertedOther": "在文档「{document}」末尾插入 {count} 张卡",
+        "otherGone": "那个文档已经不在了",
         "insertFailed": "插入失败",
         "failed": "提取失败，请重试",
-        "emptyDocument": "Document 里还没有内容",
-        "tooLong": "Document 太长，提取最多 {limit} 字"
+        "emptyDocument": "文档里还没有内容",
+        "tooLong": "文档太长，提取最多 {limit} 字"
       },
       "styles": {
         "title": "风格设定",
-        "intro": "整个 Project 共用。提取时选一个，写进卡片。",
+        "intro": "整个项目共用。提取时选一个，写进卡片。",
         "done": "完成",
         "default": "默认",
         "makeDefault": "设为默认",
@@ -4429,12 +4431,12 @@
         "deleted": "这个风格已被删除",
         "loading": "加载中…",
         "failed": "风格没有加载出来，请刷新页面",
-        "limit": "这个 Project 已经有 4 个风格，删掉一个才能再加",
+        "limit": "这个项目已经有 4 个风格，删掉一个才能再加",
         "gone": "这个风格已被删除",
         "added": "风格设定里已经有这个风格",
         "picker": {
           "title": "名作画风",
-          "count": "{count} 个，和 Canvas 模板里的是同一套",
+          "count": "{count} 个，和画布模板里的是同一套",
           "all": "全部",
           "added": "已添加",
           "write": "自己写一个",
@@ -4507,14 +4509,14 @@
         "imageOverLimit": "有部位的图片超出了这个对象的图片上限，没有显示。",
         "pictureReadFailed": "无法读取 {filename}，请重试。",
         "objectTexturesTooLarge": "这个对象的图片加起来要用 {actual} MiB，上限是 {allowed} MiB。请换一张小一点的图，或先移除其他部位的图。",
-        "objectGone": "图片已上传，但对象已被删除或锁定；图片在 Project 图片里",
-        "partChanged": "图片已上传，但这个部位的图片在上传期间被换了；图片在 Project 图片里",
-        "pickSpaceClosed": "Space 已关闭，图片没有放上去",
+        "objectGone": "图片已上传，但对象已被删除或锁定；图片在项目图片里",
+        "partChanged": "图片已上传，但这个部位的图片在上传期间被换了；图片在项目图片里",
+        "pickSpaceClosed": "空间已关闭，图片没有放上去",
         "pickObjectGone": "对象已被删除，图片没有放上去",
         "checking": "正在检查",
         "partLimit": "这个对象最多给 {max} 个部位改外观。",
         "partNotEditable": "这个部位不能修改。",
-        "uploadedPartLimit": "图片已上传，但这个对象已有 {max} 个部位改过外观；图片在 Project 图片里"
+        "uploadedPartLimit": "图片已上传，但这个对象已有 {max} 个部位改过外观；图片在项目图片里"
       },
       "pose": {
         "title": "姿势",
@@ -4616,8 +4618,8 @@
         "removeFailed": "移除失败，请重试。",
         "placeFailed": "模型未能放入场景。",
         "kindGeneration": "生成",
-        "originSpace": "Space 内",
-        "originAgent": "Agent",
+        "originSpace": "空间内",
+        "originAgent": "智能体",
         "rigFailed": "骨骼绑定失败，这个模型不能摆姿势",
         "rigged": "已绑定骨骼",
         "willRig": "生成完成后绑定骨骼",
@@ -4638,16 +4640,16 @@
         "filterEmpty": "没有符合筛选的任务。"
       },
       "proposalBusy": "正在提交另一次生成。",
-      "readOnlyCreate": "Viewer 不能添加、导入或生成模型。",
+      "readOnlyCreate": "查看者不能添加、导入或生成模型。",
       "force": {
         "low_poly_skips_parts": "智能低面数不拆分部件。",
         "parts_geometry_only": "拆分部件只生成几何。",
         "pbr_needs_texture": "PBR 需要贴图。",
-        "fast_uses_v35": "Fast 贴图只有 v3.5。"
+        "fast_uses_v35": "快速贴图只有 v3.5。"
       },
       "generateDialog": {
         "descriptionBlank": "生成的模型进入任务列表，完成后可放入场景。",
-        "descriptionAgent": "已按 Agent 的建议填好，确认后点生成。",
+        "descriptionAgent": "已按智能体的建议填好，确认后点生成。",
         "descriptionRetry": "已按原任务填好，确认后点生成。",
         "common": "通用设置",
         "prompt": "提示词",
@@ -4662,7 +4664,7 @@
         },
         "required": "必填",
         "upload": "上传",
-        "pickProject": "从 Project 选择",
+        "pickProject": "从项目选择",
         "removeView": "移除",
         "changeView": "更换{view}图",
         "addView": "添加{view}图",
@@ -4677,11 +4679,11 @@
       },
       "picker": {
         "title": "选择图片",
-        "description": "从本 Project 的图片中选择，或上传。",
-        "project": "Project",
+        "description": "从本项目的图片中选择，或上传。",
+        "project": "项目",
         "local": "本地",
         "loadFailed": "图片加载失败。",
-        "empty": "本 Project 还没有图片。",
+        "empty": "本项目还没有图片。",
         "unnamed": "未命名图片",
         "more": "加载更多",
         "formats": "PNG、JPEG 或 WebP",
@@ -4695,13 +4697,13 @@
         "confirm": "确定",
         "modelsLoading": "模型还在加载，加载完再截图",
         "captureFailed": "截图失败",
-        "toAgent": "添加到 Agent",
-        "toCanvas": "添加到 Canvas",
+        "toAgent": "添加到智能体",
+        "toCanvas": "添加到画布",
         "copy": "复制",
         "reframe": "重新取景",
-        "canvasListTitle": "添加到 Canvas",
-        "noCanvas": "这个 Project 还没有 Canvas，先新建一个",
-        "addedToAgent": "已添加到 Agent",
+        "canvasListTitle": "添加到画布",
+        "noCanvas": "这个项目还没有画布，先新建一个",
+        "addedToAgent": "已添加到智能体",
         "addedToCanvas": "已添加到「{name}」",
         "view": "查看",
         "copied": "已复制",
@@ -4740,17 +4742,17 @@
       }
     },
     "sizeCap": {
-      "noticeWarning": "这个 Space 已用 {used}，超过 {limit} 后将不能再添加内容。",
-      "noticeFull": "这个 Space 已满（{used} / {limit}），只能删除内容，降到上限以下后才能继续编辑。",
-      "noticeOver": "这个 Space 已超出上限（{used} / {limit}），只能整个删除节点、片段、模型或整段内容。",
-      "add": "这个 Space 已满，删除一些内容后才能继续编辑。",
-      "compound": "这个 Space 已满，这项删除还要改动其他内容，暂时不能执行。",
-      "over": "这个 Space 已超出上限，请整个删除节点、片段、模型或整段内容。",
-      "resync": "你刚才的改动超出了这个 Space 的大小上限，没有保存。",
-      "proposal": "这个 Space 已满，提案没有放进去。",
-      "reason": "这个 Space 已满。",
-      "text": "文字没有写入：这个 Space 已满。",
-      "wait": "这个 Space 已满，删除一些内容后会自动完成。"
+      "noticeWarning": "这个空间已用 {used}，超过 {limit} 后将不能再添加内容。",
+      "noticeFull": "这个空间已满（{used} / {limit}），只能删除内容，降到上限以下后才能继续编辑。",
+      "noticeOver": "这个空间已超出上限（{used} / {limit}），只能整个删除节点、片段、模型或整段内容。",
+      "add": "这个空间已满，删除一些内容后才能继续编辑。",
+      "compound": "这个空间已满，这项删除还要改动其他内容，暂时不能执行。",
+      "over": "这个空间已超出上限，请整个删除节点、片段、模型或整段内容。",
+      "resync": "你刚才的改动超出了这个空间的大小上限，没有保存。",
+      "proposal": "这个空间已满，提案没有放进去。",
+      "reason": "这个空间已满。",
+      "text": "文字没有写入：这个空间已满。",
+      "wait": "这个空间已满，删除一些内容后会自动完成。"
     },
     "webAnimation": {
       "addAnnotation": "添加批注",
@@ -4762,8 +4764,8 @@
       "annotationsAll": "全部",
       "annotationsOpen": "未解决",
       "baseWithAnnotations": "{base}（{count} 条未解决批注）",
-      "canvasUnreachable": "无法连接到这个 Canvas。",
-      "chooseCanvas": "放到哪个 Canvas",
+      "canvasUnreachable": "无法连接到这个画布。",
+      "chooseCanvas": "放到哪个画布",
       "closePanel": "关闭",
       "completed": "已完成",
       "details": "详情",
@@ -4789,19 +4791,19 @@
       "failed": "失败",
       "limitsUnavailable": "设置加载失败，请重试。",
       "listError": "列表加载失败。",
-      "madeInTimeline": "以前在 Timeline 里做的",
+      "madeInTimeline": "以前在时间线里做的",
       "modifiedFromLabel": "修改自",
       "modify": "修改",
       "new": "新建",
       "noAnnotations": "还没有批注",
-      "noCanvas": "本 Project 还没有 Canvas",
+      "noCanvas": "本项目还没有画布",
       "noOpenAnnotations": "没有未解决的批注",
       "notFound": "找不到这条网页动画。",
       "pickPoint": "点画面标出位置，或直接在下面写",
-      "placeOnCanvas": "放到 Canvas",
+      "placeOnCanvas": "放到画布",
       "placed": "已放到「{name}」",
       "viewPlaced": "查看",
-      "placing": "视频还在放到 Canvas 上。",
+      "placing": "视频还在放到画布上。",
       "readOnlyNotice": "协作人数已满，批注暂时只能查看。新建、修改、导出照常可用。",
       "reexport": "重新导出",
       "replies": "{count} 条回复",
@@ -4811,7 +4813,7 @@
       "unlistedResult": "其他结果",
       "viewSource": "查看源动画",
       "viewVideo": "查看视频",
-      "sourceSpaceGone": "源动画所在的 Space 已不在。"
+      "sourceSpaceGone": "源动画所在的空间已不在。"
     }
   },
   "menu": {
@@ -4819,10 +4821,10 @@
     "item": {
       "nodes": "节点库",
       "upload": "上传素材(多文件混合)",
-      "comment": "在 Canvas 加批注",
+      "comment": "在画布加批注",
       "shortcuts": "快捷键"
     },
-    "disabledTooltip": "需要 Editor 权限"
+    "disabledTooltip": "需要编辑者权限"
   },
   "viewportToolbar": {
     "aria": "视口工具",
@@ -4847,9 +4849,9 @@
     "zoomCustomAria": "自定义缩放(%)"
   },
   "role": {
-    "owner": "Owner",
-    "editor": "Editor",
-    "viewer": "Viewer"
+    "owner": "所有者",
+    "editor": "编辑者",
+    "viewer": "查看者"
   },
   "share": {
     "inviteSection": "邀请",
@@ -4860,8 +4862,8 @@
     "inviteFailed": "邀请发送失败,请重试。",
     "invalidEmail": "请输入有效的邮箱地址。",
     "role": {
-      "view": "Viewer",
-      "edit": "Editor"
+      "view": "查看者",
+      "edit": "编辑者"
     },
     "inviteSentPendingSignup": "{email} 还没注册，已发邮件邀请对方注册。",
     "awaitingSignup": "等待注册",
@@ -4872,9 +4874,9 @@
     "revokeFailed": "无法撤销邀请，请重试。",
     "inviteButtonCount": "发送邀请（{count}）",
     "inviteEmailRow": "邀请 {email}",
-    "alreadyMember": "已在 Project · {role}",
+    "alreadyMember": "已在项目中 · {role}",
     "alreadyInvited": "已邀请",
-    "noOtherMembers": "Studio 里没有其他成员",
+    "noOtherMembers": "工作室里没有其他成员",
     "noMatch": "没有匹配的成员",
     "invitesSent": "已发送 {count} 份邀请。"
   },
@@ -4906,11 +4908,11 @@
       }
     },
     "headline": {
-      "roleUpgradeRequest": "{actor} 申请 {project} 的 Editor 权限",
-      "roleUpgradeApproved": "{actor} 通过了你在 {project} 的 Editor 权限",
-      "roleUpgradeRejected": "{actor} 拒绝了你在 {project} 的 Editor 权限申请",
+      "roleUpgradeRequest": "{actor} 申请 {project} 的编辑者权限",
+      "roleUpgradeApproved": "{actor} 通过了你在 {project} 的编辑者权限",
+      "roleUpgradeRejected": "{actor} 拒绝了你在 {project} 的编辑者权限申请",
       "studioTransferRequest": "{actor} 邀请你接管 {studio}",
-      "studioTransferApproved": "{actor} 接受了你对 {studio} 的 Admin 转让",
+      "studioTransferApproved": "{actor} 接受了你对 {studio} 的管理员转让",
       "projectTransferRequest": "{actor} 邀请你接管 {project}",
       "projectTransferApproved": "{actor} 接受了你对 {project} 的所有权转让",
       "projectJoinRequest": "{actor} 申请加入 {project}",
@@ -4933,12 +4935,12 @@
     },
     "actorFallback": "某人",
     "subtitle": {
-      "invitedAsMaintainer": "以 Maintainer 身份加入",
-      "invitedAsGuest": "以 Guest 身份加入",
-      "studioTransferHint": "接受后即成为该 Studio 的 Admin",
-      "projectTransferHint": "接受后即成为该 Project 的 Owner",
-      "invitedAsEditor": "以 Editor 身份加入",
-      "invitedAsViewer": "以 Viewer 身份加入"
+      "invitedAsMaintainer": "以维护者身份加入",
+      "invitedAsGuest": "以访客身份加入",
+      "studioTransferHint": "接受后即成为该工作室的管理员",
+      "projectTransferHint": "接受后即成为该项目的所有者",
+      "invitedAsEditor": "以编辑者身份加入",
+      "invitedAsViewer": "以查看者身份加入"
     },
     "expiresLabel": {
       "expired": "已过期",
@@ -4952,7 +4954,7 @@
   "connection": {
     "banner": {
       "authFailed": {
-        "text": "登录已失效 — Project 内容无法加载,请重新登录。",
+        "text": "登录已失效 — 项目内容无法加载,请重新登录。",
         "action": "重新登录"
       },
       "disconnected": {
@@ -4970,21 +4972,21 @@
   },
   "studio": {
     "recent": {
-      "projectsTitle": "最近参与的 Projects",
+      "projectsTitle": "最近参与的项目",
       "role": {
-        "owner": "Owner",
-        "editor": "Editor",
-        "viewer": "Viewer"
+        "owner": "所有者",
+        "editor": "编辑者",
+        "viewer": "查看者"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的 Projects —— 跨你所有的 Studio,按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的项目 —— 跨你所有的工作室,按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
-      "emptyHint": "你还没有创建或参与任何 Project。创建第一个 Project,或进入一个 Studio 开始创作 —— 之后你最近编辑的内容会显示在这里。",
-      "loadError": "无法加载最近的 Projects，请刷新页面重试。",
+      "emptyHint": "你还没有创建或参与任何项目。创建第一个项目,或进入一个工作室开始创作 —— 之后你最近编辑的内容会显示在这里。",
+      "loadError": "无法加载最近的项目，请刷新页面重试。",
       "openedAt": "打开于 {time}"
     },
     "topBar": {
-      "home": "Studio 主页",
+      "home": "工作室主页",
       "account": "账号",
       "signOut": "退出登录",
       "notices": "许可与声明",
@@ -4993,7 +4995,7 @@
       "noticesThirdParty": "第三方声明",
       "logoutOthers": "登出其他设备",
       "logoutOthersTitle": "登出其他设备？",
-      "logoutOthersBody": "这台设备保持登录。其他设备上的登录都会失效，那里打开着的 Canvas 和 Document 会立即断开。",
+      "logoutOthersBody": "这台设备保持登录。其他设备上的登录都会失效，那里打开着的画布和文档会立即断开。",
       "logoutOthersDone": "已登出其他设备",
       "logoutOthersFailed": "登出其他设备失败，请重试。",
       "credits": "积分",
@@ -5003,25 +5005,25 @@
     },
     "container": {
       "shell": {
-        "loading": "正在加载 Studio…",
-        "loadError": "无法加载该 Studio。"
+        "loading": "正在加载工作室…",
+        "loadError": "无法加载该工作室。"
       },
       "tabs": {
-        "projects": "Projects",
-        "works": "Works",
+        "projects": "项目",
+        "works": "作品",
         "members": "成员",
         "credits": "积分",
         "settings": "设置",
-        "navLabel": "Studio 分区",
+        "navLabel": "工作室分区",
         "archived": "已归档"
       },
       "works": {
-        "emptyHint": "Works 是从 Project 发布出来的独立成品(完整视频 / 小游戏…),是 Studio 对外的门面。功能上线后,已发布的成品会在这里展示。",
-        "emptyTitle": "还没有 Works"
+        "emptyHint": "作品是从项目发布出来的独立成品(完整视频 / 小游戏…),是工作室对外的门面。功能上线后,已发布的成品会在这里展示。",
+        "emptyTitle": "还没有作品"
       },
       "nonMember": {
-        "worksTitle": "Works",
-        "empty": "该 Studio 暂无 Works 发布"
+        "worksTitle": "作品",
+        "empty": "该工作室暂无作品发布"
       },
       "header": {
         "personalTag": "个人",
@@ -5029,9 +5031,9 @@
         "memberCount": "{count} 名成员"
       },
       "badge": {
-        "roleOwner": "Owner",
-        "roleEditor": "Editor",
-        "roleViewer": "Viewer",
+        "roleOwner": "所有者",
+        "roleEditor": "编辑者",
+        "roleViewer": "查看者",
         "typePersonal": "个人",
         "typeTeam": "团队",
         "kindImage": "图片",
@@ -5046,12 +5048,12 @@
         "archive": "归档",
         "restore": "恢复",
         "archivedBadge": "已归档",
-        "renameTitle": "重命名 Project",
+        "renameTitle": "重命名项目",
         "renameLabel": "名称",
         "save": "保存",
         "cancel": "取消",
         "archiveTitle": "归档「{name}」？",
-        "archiveBody": "归档后所有人只能查看，正在编辑的人会被断开。Studio Admin 可以恢复。",
+        "archiveBody": "归档后所有人只能查看，正在编辑的人会被断开。工作室管理员可以恢复。",
         "duplicated": "已复制为「{name}」",
         "duplicateFailed": "复制失败",
         "archived": "已归档",
@@ -5065,24 +5067,24 @@
         "copying": "正在复制"
       },
       "projects": {
-        "new": "新建 Project",
-        "createError": "创建 Project 失败",
-        "emptyTitle": "还没有 Projects",
-        "emptyHint": "Project 是你在无限 Canvas 上创作的地方。创建第一个 Project,开始你的创作。"
+        "new": "新建项目",
+        "createError": "创建项目失败",
+        "emptyTitle": "还没有项目",
+        "emptyHint": "项目是你在无限画布上创作的地方。创建第一个项目,开始你的创作。"
       },
       "credits": {
-        "spendableLabel": "这个 Studio 可用",
+        "spendableLabel": "这个工作室可用",
         "unit": "积分",
-        "spendableHint": "在这个 Studio 的 Project 里生成，花的都是这里的积分。",
-        "noneHint": "还没有积分指定给这个 Studio。",
-        "nonePrompt": "买来的积分需要先指定给一个 Studio 才能使用。到账号积分里指定。",
+        "spendableHint": "在这个工作室的项目里生成，花的都是这里的积分。",
+        "noneHint": "还没有积分指定给这个工作室。",
+        "nonePrompt": "买来的积分需要先指定给一个工作室才能使用。到账号积分里指定。",
         "lotsTitle": "积分包明细",
         "lotsDebt": "欠账",
         "lotsTotal": "合计",
         "lotsHeld": "进行中冻结",
         "lotsHeldNote": "任务结束后按实际花费扣除，多出的部分会退回",
         "heldHint": "积分都被进行中的任务冻结，直到任务结束。",
-        "depletedHint": "这个 Studio 的积分已经用完。",
+        "depletedHint": "这个工作室的积分已经用完。",
         "debtHint": "新指定进来的积分会先抵掉欠账。",
         "depletedPrompt": "到账号积分里指定新的积分。",
         "debtPrompt": "到账号积分里指定新的积分，会先抵掉欠账。",
@@ -5097,19 +5099,19 @@
         "activityPageError": "这一页没能加载，继续滚动可重试。",
         "colTime": "日期",
         "colWho": "谁",
-        "colProject": "Project",
+        "colProject": "项目",
         "colModel": "模型",
         "colAmount": "积分",
         "loadError": "无法加载积分信息，请刷新页面重试。",
         "spendCap": {
           "title": "花费上限",
-          "studioMonthly": "Studio 每月总额上限",
+          "studioMonthly": "工作室每月总额上限",
           "studioMonthlyHint": "所有人合计，独立于每人上限",
           "memberDefault": "每人每月上限默认值",
           "memberDefaultHint": "对没有单独设置的人生效",
           "notSet": "不设",
           "perMonth": "每月",
-          "studioSpent": "本月 Studio 已花",
+          "studioSpent": "本月工作室已花",
           "resetsAt": "重置于",
           "saved": "花费上限已保存。",
           "saveFailed": "花费上限没能保存，请重试。",
@@ -5121,8 +5123,8 @@
           "colRelation": "关系",
           "colSpent": "本月已花",
           "colEffective": "生效上限",
-          "relationStudioMember": "Studio 成员",
-          "relationProjectCollaborator": "Project 协作者",
+          "relationStudioMember": "工作室成员",
+          "relationProjectCollaborator": "项目协作者",
           "relationFormer": "已离开（只读）",
           "unlimited": "不限",
           "zero": "0（禁止花积分）",
@@ -5142,13 +5144,13 @@
         "colName": "名称",
         "colRole": "角色",
         "colJoined": "加入时间",
-        "roleAdmin": "Admin",
-        "roleGuest": "Guest",
+        "roleAdmin": "管理员",
+        "roleGuest": "访客",
         "remove": "移除",
-        "roleMaintainer": "Maintainer",
+        "roleMaintainer": "维护者",
         "rowMenu": "成员操作",
-        "promoteToMaintainer": "设为 Maintainer",
-        "demoteToGuest": "设为 Guest",
+        "promoteToMaintainer": "设为维护者",
+        "demoteToGuest": "设为访客",
         "inviteTitle": "邀请成员",
         "inviteEmailLabel": "邮箱",
         "inviteEmailPlaceholder": "name@example.com",
@@ -5157,7 +5159,7 @@
         "inviteFailed": "无法邀请该成员，请重试。",
         "roleUpdated": "角色已更新。",
         "removeConfirmTitle": "移除成员？",
-        "removeConfirmBody": "{name} 将失去对本 Studio 所有 Project 的访问权限，其拥有的 Project 会转移给你。此操作不可撤销。",
+        "removeConfirmBody": "{name} 将失去对本工作室所有项目的访问权限，其拥有的项目会转移给你。此操作不可撤销。",
         "removeConfirmAction": "移除",
         "removeSuccess": "已移除成员。",
         "transferConfirmAction": "发送请求",
@@ -5175,17 +5177,17 @@
       "settings": {
         "basicTitle": "基本信息",
         "name": "名称",
-        "slug": "Slug",
+        "slug": "网址名",
         "description": "简介",
         "dangerTitle": "危险操作",
-        "transfer": "转让 Studio",
-        "dangerHint": "转让会把 Studio（含 Projects）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
-        "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是这个 Studio 的网址。修改不可撤销。",
-        "transferTitle": "转让 Studio 所有权",
-        "transferBody": "选择一位 Maintainer 成为新的 Admin。对方接受后转让才生效,你会变成 Maintainer。",
-        "transferSelectPlaceholder": "选择一位 Maintainer",
-        "transferNoCandidates": "没有可转让的 Maintainer。请先把一位成员提升为 Maintainer。",
-        "dangerHintMember": "退出后你将失去这个 Studio 内所有内容的访问权限。",
+        "transfer": "转让工作室",
+        "dangerHint": "转让会把工作室（含项目）交给另一位成员，发起前需先取消指定给它的积分包。修改网址名会让所有现有链接失效。仅管理员可操作。",
+        "dangerHintPersonal": "你的网址名就是你的 @ 用户名，也是这个工作室的网址。修改不可撤销。",
+        "transferTitle": "转让工作室所有权",
+        "transferBody": "选择一位维护者成为新的管理员。对方接受后转让才生效,你会变成维护者。",
+        "transferSelectPlaceholder": "选择一位维护者",
+        "transferNoCandidates": "没有可转让的维护者。请先把一位成员提升为维护者。",
+        "dangerHintMember": "退出后你将失去这个工作室内所有内容的访问权限。",
         "save": "保存更改",
         "saving": "保存中…",
         "saved": "更改已保存",
@@ -5195,7 +5197,7 @@
         "avatarHint": "方形图片效果最好。支持 PNG 和 JPEG，最大 20 MB。",
         "avatarRemove": "移除",
         "avatarRemoveTitle": "要移除这张头像吗？",
-        "avatarRemoveBody": "这个 Studio 会回到显示首字母。你随时可以再上传新图片。",
+        "avatarRemoveBody": "这个工作室会回到显示首字母。你随时可以再上传新图片。",
         "avatarSaved": "头像已更新",
         "avatarRemoved": "头像已移除",
         "avatarUploading": "上传中…",
@@ -5206,22 +5208,22 @@
         "avatarCropTitle": "裁剪头像",
         "avatarCropHint": "拖动方框调整位置，拖动四角调整大小。",
         "avatarCropConfirm": "保存头像",
-        "slugChangeOpen": "修改 Slug",
-        "slugChangeTitle": "要修改这个 Studio 的 Slug 吗？",
+        "slugChangeOpen": "修改网址名",
+        "slugChangeTitle": "要修改这个工作室的网址名吗？",
         "slugChangeBody": "地址会从 /studio/{oldSlug} 变成 /studio/{newSlug}。",
-        "slugChangeLinks": "所有指向这个 Studio 的现有链接都会失效。",
-        "slugChangeReleased": "旧的 Slug 会立刻释放，任何人都可以注册它。",
+        "slugChangeLinks": "所有指向这个工作室的现有链接都会失效。",
+        "slugChangeReleased": "旧的网址名会立刻释放，任何人都可以注册它。",
         "slugChangeNoRedirect": "不会做跳转 — 旧地址会返回 404。",
         "slugChangeMovesYou": "确认后会把你带到新地址。",
-        "slugChangeHandle": "你的 @handle 会在所有出现的地方跟着变。",
+        "slugChangeHandle": "你的 @ 用户名会在所有出现的地方跟着变。",
         "slugChangeMembers": "收藏了旧地址的成员需要换成新地址。",
-        "slugChangeConfirm": "修改 Slug",
-        "leave": "退出 Studio",
+        "slugChangeConfirm": "修改网址名",
+        "leave": "退出工作室",
         "leaveTitle": "要退出 {studio} 吗？",
         "leaveBody": "之后想回来需要重新收到邀请。",
-        "leaveLosesProjects": "你会失去这个 Studio 里所有 Project 的访问权限。",
-        "leaveHandsOver": "你在这里拥有的 Project 会转交给这个 Studio 的 Admin。",
-        "leaveDone": "已退出该 Studio",
+        "leaveLosesProjects": "你会失去这个工作室里所有项目的访问权限。",
+        "leaveHandsOver": "你在这里拥有的项目会转交给这个工作室的管理员。",
+        "leaveDone": "已退出该工作室",
         "transferPending": "等待 {name} 接受。",
         "transferWithdraw": "撤回",
         "transferWithdrawn": "转让申请已撤回。",
@@ -5229,31 +5231,31 @@
         "transferPendingUnnamed": "等待接收人接受。"
       },
       "dialog": {
-        "newProjectTitle": "新建 Project",
-        "newStudioTitle": "新建 Studio",
-        "studioLabel": "Studio",
+        "newProjectTitle": "新建项目",
+        "newStudioTitle": "新建工作室",
+        "studioLabel": "工作室",
         "nameLabel": "名称",
-        "namePlaceholder": "我的 Project",
-        "slugLabel": "Slug",
+        "namePlaceholder": "我的项目",
+        "slugLabel": "网址名",
         "slugPlaceholder": "不填会按名称自动生成",
-        "slugHelperProject": "Project 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
+        "slugHelperProject": "项目网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "create": "创建",
         "cancel": "取消",
         "slugFormat": "要以小写字母开头，只能用小写字母、数字和连字符，连字符不能连用或放在末尾。",
         "slugLength": "需 {min}–{max} 个字符。",
-        "slugTaken": "该 Slug 已被使用。",
-        "slugReserved": "该 Slug 已被使用。",
+        "slugTaken": "该网址名已被使用。",
+        "slugReserved": "该网址名已被使用。",
         "slugChecking": "正在检查…",
-        "slugAvailable": "该 Slug 可用",
-        "createStudioError": "无法创建 Studio",
-        "namePlaceholderStudio": "我的 Studio",
+        "slugAvailable": "该网址名可用",
+        "createStudioError": "无法创建工作室",
+        "namePlaceholderStudio": "我的工作室",
         "slugPlaceholderStudio": "my-studio",
-        "slugHelperStudio": "Studio 网址的一部分（/studio/…）。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
+        "slugHelperStudio": "工作室网址的一部分（/studio/…）。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "nameRequired": "请填写名称。",
-        "slugRequired": "请填写 Slug。",
+        "slugRequired": "请填写网址名。",
         "emailRequired": "请填写邮箱。",
         "slugUnverified": "暂时无法检查，提交时由服务器判断。",
-        "slugLabelOptional": "Slug（选填）"
+        "slugLabelOptional": "网址名（选填）"
       },
       "toolbar": {
         "sortLabel": "排序",
@@ -5283,7 +5285,7 @@
       "cover": {
         "menuUpload": "上传封面",
         "cropTitle": "裁剪封面",
-        "cropHint": "拖动选择要显示在 Project 卡片上的区域。",
+        "cropHint": "拖动选择要显示在项目卡片上的区域。",
         "upload": "上传",
         "uploading": "上传中…",
         "error": {
@@ -5292,8 +5294,8 @@
         }
       },
       "archived": {
-        "emptyTitle": "没有已归档的 Project",
-        "emptyHint": "归档的 Project 会出现在这里，可以随时恢复。"
+        "emptyTitle": "没有已归档的项目",
+        "emptyHint": "归档的项目会出现在这里，可以随时恢复。"
       },
       "list": {
         "columns": {
@@ -5304,23 +5306,23 @@
           "archived": "归档时间",
           "role": "我的角色"
         },
-        "loadFailed": "Projects 没加载出来",
-        "pageFailed": "后面的 Projects 没加载出来",
+        "loadFailed": "项目没加载出来",
+        "pageFailed": "后面的项目没加载出来",
         "retry": "重试",
-        "end": "共 {count} 个 Project"
+        "end": "共 {count} 个项目"
       }
     },
     "rail": {
-      "navLabel": "Studio 导航",
-      "createProject": "新建 Project",
-      "createStudio": "新建 Studio",
+      "navLabel": "工作室导航",
+      "createProject": "新建项目",
+      "createStudio": "新建工作室",
       "recent": "最近",
-      "personalStudio": "个人 Studio",
-      "personalStudioEmpty": "还没有个人 Studio",
-      "myStudios": "我的团队 Studio",
-      "joinedStudios": "我加入的 Studio",
-      "myStudiosEmpty": "还没有团队 Studio",
-      "joinedEmpty": "还没加入任何 Studio",
+      "personalStudio": "个人工作室",
+      "personalStudioEmpty": "还没有个人工作室",
+      "myStudios": "我的团队工作室",
+      "joinedStudios": "我加入的工作室",
+      "myStudiosEmpty": "还没有团队工作室",
+      "joinedEmpty": "还没加入任何工作室",
       "openNav": "打开导航"
     }
   },
@@ -5328,20 +5330,20 @@
     "tooltip": {
       "share": "邀请",
       "notifications": "通知",
-      "newSpace": "新建 Space",
-      "revealActiveTab": "显示当前 Space",
-      "agentHide": "收起 Agent 面板",
-      "agentShow": "展开 Agent 面板"
+      "newSpace": "新建空间",
+      "revealActiveTab": "显示当前空间",
+      "agentHide": "收起智能体面板",
+      "agentShow": "展开智能体面板"
     },
     "aria": {
-      "backToStudio": "返回 Studio",
+      "backToStudio": "返回工作室",
       "creditsBalance": "积分余额",
       "home": "首页",
       "scrollTabsLeft": "向左滚动标签",
       "scrollTabsRight": "向右滚动标签",
-      "spacesToolbar": "Spaces",
-      "openSpaces": "已打开的 Space",
-      "agentColumnWidth": "调整 Agent 面板宽度",
+      "spacesToolbar": "空间",
+      "openSpaces": "已打开的空间",
+      "agentColumnWidth": "调整智能体面板宽度",
       "language": "语言：{name}",
       "theme": "主题：{theme}"
     },
@@ -5355,25 +5357,25 @@
     }
   },
   "projectJoin": {
-    "title": "你还不是这个 Project 的成员",
-    "body": "「{project}」需要 Owner 同意后才能进入。",
-    "messageLabel": "给 Owner 留言（可选）",
+    "title": "你还不是这个项目的成员",
+    "body": "「{project}」需要所有者同意后才能进入。",
+    "messageLabel": "给所有者留言（可选）",
     "messagePlaceholder": "说说你为什么想加入",
     "cancel": "取消",
     "request": "申请加入",
     "sentTitle": "申请已发送",
-    "sentBody": "Owner 通过后你会收到通知。",
+    "sentBody": "所有者通过后你会收到通知。",
     "ok": "好的",
     "pendingTitle": "申请审核中",
-    "pendingBody": "你在 {date} 申请加入「{project}」，Owner 还没有处理。",
+    "pendingBody": "你在 {date} 申请加入「{project}」，所有者还没有处理。",
     "withdraw": "撤回申请",
     "requestFailed": "申请没有发出去，请重试。",
     "withdrawFailed": "撤回没有成功，请重试。",
-    "loadFailed": "没能打开这个 Project，请重试。",
-    "archived": "该 Project 已归档"
+    "loadFailed": "没能打开这个项目，请重试。",
+    "archived": "该项目已归档"
   },
   "activity": {
-    "description": "上传、生成、Space 与成员变更",
+    "description": "上传、生成、空间与成员变更",
     "loading": "加载中…",
     "type": {
       "assetUploaded": "{actor} 上传了素材",
@@ -5387,22 +5389,22 @@
       "generationSucceededVideo": "{actor} 生成了视频",
       "generationSucceededAudio": "{actor} 生成了音频",
       "generationFailed": "{actor} 的生成失败了",
-      "memberJoined": "{actor} 加入了 Project",
+      "memberJoined": "{actor} 加入了项目",
       "memberRemoved": "{actor} 移除了一名成员",
-      "memberLeft": "{actor} 退出了 Project",
+      "memberLeft": "{actor} 退出了项目",
       "memberRoleChanged": "{actor} 将一名成员的角色改为 {role}",
-      "ownershipTransferred": "{actor} 转移了 Project 所有权",
-      "spaceCreated": "{actor} 创建了 Space {spaceName}",
-      "spaceDeleted": "{actor} 删除了 Space {spaceName}",
-      "spaceLocked": "{actor} 锁定了 Space {spaceName}",
-      "spaceUnlocked": "{actor} 解锁了 Space {spaceName}",
-      "spaceRestored": "{actor} 恢复了 Space {spaceName}",
-      "spaceRenamed": "{actor} 把 Space {oldSpaceName} 改名为 {spaceName}",
+      "ownershipTransferred": "{actor} 转移了项目所有权",
+      "spaceCreated": "{actor} 创建了空间 {spaceName}",
+      "spaceDeleted": "{actor} 删除了空间 {spaceName}",
+      "spaceLocked": "{actor} 锁定了空间 {spaceName}",
+      "spaceUnlocked": "{actor} 解锁了空间 {spaceName}",
+      "spaceRestored": "{actor} 恢复了空间 {spaceName}",
+      "spaceRenamed": "{actor} 把空间 {oldSpaceName} 改名为 {spaceName}",
       "assetUploadedModel": "{actor} 上传了模型 {name}"
     },
-    "header": "Project 活动",
-    "label": "Project 活动",
-    "empty": "暂无活动。上传、生成、Space 与成员变更会显示在这里。",
+    "header": "项目活动",
+    "label": "项目活动",
+    "empty": "暂无活动。上传、生成、空间与成员变更会显示在这里。",
     "action": {
       "restore": "恢复",
       "restored": "已恢复"
@@ -5421,15 +5423,15 @@
   "decision": {
     "loadingTitle": "正在打开这个请求…",
     "loadingBody": "稍等，正在查找。",
-    "title": "{kind, select, studio_invite {有人邀请你加入一个 Studio} project_invite {有人邀请你加入一个 Project} role_upgrade {有人申请更高的角色} project_join {加入申请} project_transfer {有人要把一个 Project 交给你} studio_transfer {有人要把一个 Studio 交给你} other {有件事等你答复}}",
-    "body": "{kind, select, studio_invite {{actor} 邀请你以{role, select, maintainer {Maintainer} guest {Guest} other {Member}}身份加入 {entity}。} project_invite {{actor} 邀请你以{role, select, editor {Editor} viewer {Viewer} other {Member}}身份参与 {entity}。} role_upgrade {{actor} 申请在 {entity} 中成为 {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}。} project_join {{actor} 申请加入 {entity}。} project_transfer {{actor} 想把 {entity} 的所有权交给你。} studio_transfer {{actor} 想让你成为 {entity} 的 Admin。} other {{actor} 在等你对 {entity} 的答复。}}",
+    "title": "{kind, select, studio_invite {有人邀请你加入一个工作室} project_invite {有人邀请你加入一个项目} role_upgrade {有人申请更高的角色} project_join {加入申请} project_transfer {有人要把一个项目交给你} studio_transfer {有人要把一个工作室交给你} other {有件事等你答复}}",
+    "body": "{kind, select, studio_invite {{actor} 邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入 {entity}。} project_invite {{actor} 邀请你以{role, select, editor {编辑者} viewer {查看者} other {成员}}身份参与 {entity}。} role_upgrade {{actor} 申请在 {entity} 中成为 {role, select, editor {编辑者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor} 申请加入 {entity}。} project_transfer {{actor} 想把 {entity} 的所有权交给你。} studio_transfer {{actor} 想让你成为 {entity} 的管理员。} other {{actor} 在等你对 {entity} 的答复。}}",
     "reason": "附言：{message}",
     "confirm": "{kind, select, role_upgrade {批准} project_join {通过} other {接受}}",
     "decline": "{kind, select, role_upgrade {拒绝} project_join {拒绝} other {拒绝}}",
     "grantRole": "角色",
     "field": {
       "requester": "申请人",
-      "project": "Project",
+      "project": "项目",
       "message": "留言",
       "expires": "有效期"
     },
@@ -5458,7 +5460,7 @@
     "notYoursTitle": "这件事不该由你答复",
     "notYoursBody": "这个链接是发给别人的。",
     "goThere": "去看看",
-    "backHome": "回到你的 Studio",
+    "backHome": "回到你的工作室",
     "actionFailed": "操作没有成功，请再试一次。"
   },
   "membership": {
@@ -5467,9 +5469,9 @@
     "currentTier": "当前会员",
     "chooseTier": "选择会员",
     "tier": {
-      "base": "Starter",
-      "pro": "PRO",
-      "team": "Team",
+      "base": "入门版",
+      "pro": "专业版",
+      "team": "团队版",
       "self_hosted": "自托管",
       "enterprise": "企业版"
     },
@@ -5478,12 +5480,12 @@
     "tierNote": "这一档决定你的容量和协作规模。所有创作功能和模型在每一档都完全一样。",
     "myQuota": "我的额度",
     "quota": {
-      "teamStudios": "团队 Studio",
+      "teamStudios": "团队工作室",
       "storage": "存储",
-      "projectsPerStudio": "每个 Studio 可建 Project",
-      "studioMembers": "每个 Studio 成员上限",
-      "projectMembers": "每个 Project 成员上限",
-      "concurrentEditors": "每个 Document 同时可编辑",
+      "projectsPerStudio": "每个工作室可建项目",
+      "studioMembers": "每个工作室成员上限",
+      "projectMembers": "每个项目成员上限",
+      "concurrentEditors": "每个文档同时可编辑",
       "runningTasksPerUser": "同时运行的任务数"
     },
     "quotaValue": "{used} / {limit}",
@@ -5494,7 +5496,7 @@
     "overLimit": {
       "storage": "存储已超出上限。原有内容可正常使用，但不能再上传或生成新内容，需要更多空间请升级会员。",
       "storageEnterprise": "存储已超出协议上限。原有内容可正常使用，但不能再上传或生成新内容，需要调整请联系我们。",
-      "teamStudios": "团队 Studio 数量已超出上限。已建的可正常使用，但不能再建新的，需要更多请升级会员。"
+      "teamStudios": "团队工作室数量已超出上限。已建的可正常使用，但不能再建新的，需要更多请升级会员。"
     },
     "enterpriseQuota": "你的其他额度由单独协议约定，不在这里显示。",
     "compare": "各档对比",
@@ -5538,8 +5540,8 @@
     "contactSales": "联系我们",
     "card": {
       "storage": "{value} 存储",
-      "teamStudios": "{count, plural, =0 {不含团队 Studio} other {# 个团队 Studio}}",
-      "connections": "{count, plural, other {每个 Document # 条连接}}",
+      "teamStudios": "{count, plural, =0 {不含团队工作室} other {# 个团队工作室}}",
+      "connections": "{count, plural, other {每个文档 # 条连接}}",
       "enterpriseScale": "容量按协议约定",
       "enterpriseGovernance": "SSO、审计、知识产权保障"
     },
@@ -5587,7 +5589,7 @@
     "countryPlaceholder": "选择",
     "channels": "推广渠道",
     "channelsHint": "网址或一句描述，最多 10 条",
-    "channelPlaceholder": "https://youtube.com/@yourchannel 或「200 人的设计师群」",
+    "channelPlaceholder": "https://youtube.com/@你的频道 或「200 人的设计师群」",
     "addChannel": "再加一条",
     "removeChannel": "删除这一条",
     "plan": "推广方式",
@@ -5604,8 +5606,8 @@
     "submitted": "申请已提交"
   },
   "byok": {
-    "heading": "BYOK 设置",
-    "tabKeys": "上游 key",
+    "heading": "自带密钥设置",
+    "tabKeys": "上游密钥",
     "tabModels": "模型",
     "languageModel": "语言模型",
     "connected": "已连通",
@@ -5613,55 +5615,55 @@
     "lastChecked": "上次检测 {time}",
     "lastCheckedToday": "上次检测 今天 {time}",
     "balance": "余额 {amount}",
-    "balanceKeyLimit": "这把 key 剩余额度 {amount}",
-    "keyUsage": "这把 key 已用 {total}，本月 {month}",
-    "balanceForbidden": "这把 key 没有查余额的权限，换一把有账单权限的 key 就能看到。",
-    "balanceNoCap": "这把 key 没设额度上限。",
+    "balanceKeyLimit": "这个密钥剩余额度 {amount}",
+    "keyUsage": "这个密钥已用 {total}，本月 {month}",
+    "balanceForbidden": "这个密钥没有查余额的权限，换一个有账单权限的密钥就能看到。",
+    "balanceNoCap": "这个密钥没设额度上限。",
     "balanceUnsupported": "这家查不到余额。",
     "refresh": "刷新",
     "replace": "替换",
     "delete": "删除",
     "save": "保存",
-    "keyLabel": "API key",
-    "keyPlaceholder": "粘贴 key",
-    "keyEmpty": "请先粘贴 key。",
-    "saveHint": "保存前会先检测这把 key 能不能连通。",
-    "saveFailed": "没能保存 key，请重试。",
-    "saved": "{upstream} 的 key 已保存",
-    "deleted": "已删除 {upstream} 的 key",
-    "checkFailed": "没能检测 key，请重试。",
-    "deleteFailed": "没能删除 key，请重试。",
-    "getKey": "到 {upstream} 获取 key",
+    "keyLabel": "API 密钥",
+    "keyPlaceholder": "粘贴密钥",
+    "keyEmpty": "请先粘贴密钥。",
+    "saveHint": "保存前会先检测这个密钥能不能连通。",
+    "saveFailed": "没能保存密钥，请重试。",
+    "saved": "{upstream} 的密钥已保存",
+    "deleted": "已删除 {upstream} 的密钥",
+    "checkFailed": "没能检测密钥，请重试。",
+    "deleteFailed": "没能删除密钥，请重试。",
+    "getKey": "到 {upstream} 获取密钥",
     "runsModels": "这家能跑的模型",
     "runsNone": "这里没有能用它跑的模型。",
     "runsSummary": "{count} 个媒体模型",
     "runsSummaryOpenRouter": "语言模型和 {count} 个媒体模型",
-    "openrouterNote": "所有语言模型调用（含网页动画）都用这把 key，不扣积分；网页动画的渲染仍扣积分。",
-    "replaceTitle": "替换 {upstream} 的 key",
-    "replaceBody": "保存前会先检测新 key 能不能连通。替换后，正在用旧 key 的任务可能会中断或失败。旧 key 若已泄露，请同时到 {upstream} 作废它。",
-    "deleteTitle": "要删除 {upstream} 的 key 吗？",
-    "deleteBody": "删除后，正在用这把 key 的任务可能会中断或失败，设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
-    "deleteBodyOpenRouter": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用和设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
-    "platformKey": "平台的 key（扣积分）",
-    "modelsIntro": "没选的模型用平台的 key，扣积分。只列出你已填 key 的上游能跑的模型。",
-    "modelsEmpty": "添加上游的 key 后，在这里选模型用哪家；没选的都用平台的 key。",
-    "goAddKey": "去添加 key",
+    "openrouterNote": "所有语言模型调用（含网页动画）都用这个密钥，不扣积分；网页动画的渲染仍扣积分。",
+    "replaceTitle": "替换 {upstream} 的密钥",
+    "replaceBody": "保存前会先检测新密钥能不能连通。替换后，正在用旧密钥的任务可能会中断或失败。旧密钥若已泄露，请同时到 {upstream} 作废它。",
+    "deleteTitle": "要删除 {upstream} 的密钥吗？",
+    "deleteBody": "删除后，正在用这个密钥的任务可能会中断或失败，设为用它的模型改回平台的密钥。密钥若已泄露，请同时到 {upstream} 作废它。",
+    "deleteBodyOpenRouter": "删除后，正在用这个密钥的任务可能会中断或失败，语言模型调用和设为用它的模型改回平台的密钥。密钥若已泄露，请同时到 {upstream} 作废它。",
+    "platformKey": "平台的密钥（扣积分）",
+    "modelsIntro": "没选的模型用平台的密钥，扣积分。只列出你已填密钥的上游能跑的模型。",
+    "modelsEmpty": "添加上游的密钥后，在这里选模型用哪家；没选的都用平台的密钥。",
+    "goAddKey": "去添加密钥",
     "searchModels": "搜索模型",
     "noModelMatch": "没有匹配的模型",
     "noModelsInModality": "你填的上游都跑不了这类模型。",
     "modelSaved": "{model} 改用 {upstream}",
     "modelSaveFailed": "没能更改，请重试。",
-    "disabled": "这个部署没有开启自带 key。",
-    "loadFailed": "没能读取 BYOK 设置。",
+    "disabled": "这个部署没有开启自带密钥。",
+    "loadFailed": "没能读取自带密钥设置。",
     "retry": "重试",
-    "showKey": "显示 key",
-    "hideKey": "隐藏 key",
+    "showKey": "显示密钥",
+    "hideKey": "隐藏密钥",
     "failure": {
-      "invalid": "key 无效或已被撤销。",
+      "invalid": "密钥无效或已被撤销。",
       "unavailable": "连不上上游，稍后再试。",
-      "rate_limited": "上游正在限制这把 key 的请求，稍后再试。",
+      "rate_limited": "上游正在限制这个密钥的请求，稍后再试。",
       "refused": "上游拒绝了这次检测。",
-      "other": "这把 key 没有连通。"
+      "other": "这个密钥没有连通。"
     },
     "modality": {
       "image": "图片",
@@ -5688,7 +5690,7 @@
       "overview": "总览",
       "lots": "获取记录",
       "ledger": "消耗流水",
-      "studios": "各 Studio",
+      "studios": "各工作室",
       "buy": "购买积分",
       "assign": "指定",
       "refunds": "退款"
@@ -5702,7 +5704,7 @@
       "trial": "体验积分",
       "enterprise": "企业积分"
     },
-    "pinnedToPersonalStudio": "只能用在你的个人 Studio",
+    "pinnedToPersonalStudio": "只能用在你的个人工作室",
     "lifecycle": {
       "depleted": "已消耗完毕",
       "refund_pending": "审核中",
@@ -5720,50 +5722,50 @@
     },
     "total": "账号总额",
     "unassigned": "未指定",
-    "unassignedWithNextStep": "未指定，去左侧「指定」分给要用的 Studio",
+    "unassignedWithNextStep": "未指定，去左侧「指定」分给要用的工作室",
     "assigned": "已指定",
     "pricingHint": "1 积分 = 1 美分，永不过期。",
-    "unassignedHint": "需要指定给某个 Studio 才能用。",
-    "distributionTitle": "分给了哪些 Studio",
+    "unassignedHint": "需要指定给某个工作室才能用。",
+    "distributionTitle": "分给了哪些工作室",
     "overviewEmpty": {
-      "title": "买了积分之后，还要指定给某个 Studio 才能用",
-      "body": "左侧「购买积分」可以充值；充完在「指定」里把每个积分包分给要用它的 Studio。"
+      "title": "买了积分之后，还要指定给某个工作室才能用",
+      "body": "左侧「购买积分」可以充值；充完在「指定」里把每个积分包分给要用它的工作室。"
     },
     "lotsEmpty": "还没有积分。",
     "lotsEmptyNotice": {
       "title": "积分是怎么来的，都列在这里",
-      "body": "买来的、赠送的都会列出来，显示来源、花了多少、处理到哪一步，以及积分去了哪个 Studio。"
+      "body": "买来的、赠送的都会列出来，显示来源、花了多少、处理到哪一步，以及积分去了哪个工作室。"
     },
     "assignedTo": "指定给 {studio}",
     "ofPurchased": "共 {amount}",
     "allSpending": "全部消耗",
-    "allStudios": "全部 Studio",
-    "filterByStudio": "按 Studio 筛选",
+    "allStudios": "全部工作室",
+    "filterByStudio": "按工作室筛选",
     "ledgerEmpty": "还没有消耗记录。",
     "ledgerBillingOff": "自部署不计积分，下面是用量记录。",
     "colDay": "日期",
     "colWho": "谁花的",
-    "colStudio": "Studio",
-    "colProject": "Project",
+    "colStudio": "工作室",
+    "colProject": "项目",
     "colModel": "模型",
     "colAmount": "积分",
     "eventRepayment": "指定积分，抵扣欠账",
     "eventUnbilled": "未计费",
-    "studiosEmpty": "还没有 Studio 用过这个账号的积分。",
-    "studiosNote": "可用额不减欠账，两个数分开显示。已删除的 Studio 留在这里，因为那笔钱真的花过。",
-    "deletedStudio": "已删除的 Studio",
+    "studiosEmpty": "还没有工作室用过这个账号的积分。",
+    "studiosNote": "可用额不减欠账，两个数分开显示。已删除的工作室留在这里，因为那笔钱真的花过。",
+    "deletedStudio": "已删除的工作室",
     "deletedBadge": "已删除",
-    "deletedStudioHint": "这个 Studio 已经不在了，钱花不出去",
+    "deletedStudioHint": "这个工作室已经不在了，钱花不出去",
     "assignedLots": "已指定 {count} 个积分包",
     "noLotsHere": "还没有指定给它的积分",
     "debtAndSpent": "欠账 {debt} · 已消耗 {spent}",
     "spentOnly": "已消耗 {spent}",
     "assignEmpty": "没有可以指定的积分。",
     "assignEmptyNotice": {
-      "title": "买了积分之后在这里分给 Studio",
-      "body": "每个积分包整个指定给一个 Studio，随时可以改。"
+      "title": "买了积分之后在这里分给工作室",
+      "body": "每个积分包整个指定给一个工作室，随时可以改。"
     },
-    "assignNote": "下拉里只有你是 Admin 的 Studio。改了之后原来那个 Studio 立刻失去这个积分包。",
+    "assignNote": "下拉里只有你是管理员的工作室。改了之后原来那个工作室立刻失去这个积分包。",
     "designationFor": "{amount} 这个积分包的指定去向",
     "designateFailed": "指定没能保存，请重试。",
     "refundsEmpty": "还没有买过积分包",
@@ -5772,7 +5774,7 @@
     "onlinePurchaseRefundTitle": "线上购买积分退款规则",
     "buy": {
       "taxNotice": "标价不含税，实付金额为标价加上当地税额，结账页会显示最终金额。",
-      "assignNotice": "积分需要指定给某个 Studio 才能使用。",
+      "assignNotice": "积分需要指定给某个工作室才能使用。",
       "action": "购买",
       "confirmTitle": "确认购买",
       "confirmPack": "积分包",
@@ -5804,7 +5806,7 @@
     "underRefundHint": "在有结果之前哪里都花不出去",
     "confirmRefund": {
       "title": "申请退款？",
-      "body": "这一笔将进入退款审核，期间不能指定给 Studio，申请提交后也无法撤回。",
+      "body": "这一笔将进入退款审核，期间不能指定给工作室，申请提交后也无法撤回。",
       "cancel": "取消",
       "confirm": "申请退款"
     },
@@ -5825,11 +5827,11 @@
     },
     "contractReference": "合同 {contract}",
     "refusal": {
-      "spendCap": "本月花费已到上限。请联系 Studio Admin。"
+      "spendCap": "本月花费已到上限。请联系工作室管理员。"
     },
     "spendCap": {
-      "member": "你本月在这个 Studio 的花费已到上限（{limit} 积分），{date} 重置。需要更多请联系 Studio Admin。",
-      "studio": "这个 Studio 本月的花费已到上限，{date} 重置。请联系 Studio Admin。"
+      "member": "你本月在这个工作室的花费已到上限（{limit} 积分），{date} 重置。需要更多请联系工作室管理员。",
+      "studio": "这个工作室本月的花费已到上限，{date} 重置。请联系工作室管理员。"
     }
   },
   "notFound": {
@@ -5871,7 +5873,7 @@
       },
       "analytics": {
         "title": "产品分析",
-        "description": "统计功能的使用情况，不含你 Project 里的内容。"
+        "description": "统计功能的使用情况，不含你项目里的内容。"
       },
       "ads": {
         "title": "广告",
@@ -5887,10 +5889,10 @@
     }
   },
   "timeline": {
-    "loading": "正在加载 Timeline…",
-    "unavailable": "Timeline 不可用。",
-    "incompatible": "无法打开此 Timeline 内容。",
-    "empty": "添加素材或文字，开始编排 Timeline。",
+    "loading": "正在加载时间线…",
+    "unavailable": "时间线不可用。",
+    "incompatible": "无法打开此时间线内容。",
+    "empty": "添加素材或文字，开始编排时间线。",
     "video": "{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}",
     "retry": "重试",
     "play": "播放",
@@ -5909,17 +5911,17 @@
     },
     "material": {
       "description": "选择素材并确认添加位置。",
-      "project": "Project 素材",
+      "project": "项目素材",
       "local": "本地上传",
       "duration": "{seconds} 秒",
       "durationPending": "时长待获取",
-      "loading": "正在加载 Project {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}…",
-      "listError": "无法加载 Project {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
-      "empty": "此 Project 暂无{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
+      "loading": "正在加载项目 {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}…",
+      "listError": "无法加载项目 {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
+      "empty": "此项目暂无{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
       "more": "加载更多",
       "chooseFile": "选择{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}",
       "fileEmpty": "选择本地{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}文件。",
-      "confirm": "添加到 Timeline",
+      "confirm": "添加到时间线",
       "insertAfter": "将插在 {name} 之后",
       "insertFirst": "将插在主轨最前面",
       "size": "{width} × {height}"
@@ -5939,8 +5941,8 @@
       "id_taken": "该项已存在，请重试。",
       "main_track": "主轨不能删除。",
       "track_not_empty": "只能删除空轨道。",
-      "full": "这个 Space 已满，删除一些内容后才能继续编辑。",
-      "over_ceiling": "这个 Space 已超出上限，请删除整个片段。",
+      "full": "这个空间已满，删除一些内容后才能继续编辑。",
+      "over_ceiling": "这个空间已超出上限，请删除整个片段。",
       "source_unresolved": "网页动画尚未就绪，请稍后重试。"
     },
     "mainTrack": "主轨",
@@ -6038,14 +6040,14 @@
         "loading": "{track}：网页动画加载中…"
       },
       "add": "添加网页动画",
-      "goMake": "去 Motion 制作",
-      "openInMotion": "在 Motion 中打开",
+      "goMake": "去动画空间制作",
+      "openInMotion": "在动画空间中打开",
       "modifiedFrom": "修改自：{base}",
       "picker": {
         "title": "添加网页动画",
         "description": "选一个结果，在播放头处放一份副本。",
-        "empty": "本 Project 还没有网页动画",
-        "deletedSpace": "已删除的 Space",
+        "empty": "本项目还没有网页动画",
+        "deletedSpace": "已删除的空间",
         "loadMore": "加载更多",
         "error": "网页动画加载失败。"
       }
@@ -6140,7 +6142,7 @@
       "earlierMediaReadOnly": "这条批注在早先的版本上",
       "empty": "没有成员",
       "noticeFailed": "通知没有发出去",
-      "spaceGone": "这个 Space 已删除",
+      "spaceGone": "这个空间已删除",
       "commentGone": "这条批注已删除",
       "threadGone": "这条批注已删除"
     }

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { setLocale, setLocaleMessages, valueKeepsItsName } from '@breatic/shared';
+import { setLocale, setLocaleMessages, setModelWords, valueKeepsItsName } from '@breatic/shared';
 import type { ParamDescriptor } from '@breatic/shared';
 
 import { cameraCommandLabel, modelDescription, optionLabel } from '@web/spaces/canvas/generate/model-controls';
@@ -67,6 +67,7 @@ describe('model value names and descriptions in every interface language (inner#
   describe('as the screen shows them', () => {
     beforeEach(() => {
       setLocaleMessages('zh-CN', JSON.parse(readFileSync(resolve(LOCALES, 'zh-CN.json'), 'utf8')) as Record<string, unknown>);
+      setModelWords('zh-CN', catalog('zh-CN'));
       setLocale('zh-CN');
     });
     afterEach(() => { setLocale('en'); });
