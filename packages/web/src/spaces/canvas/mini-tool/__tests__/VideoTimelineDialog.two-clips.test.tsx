@@ -142,11 +142,11 @@ function consecutive(values: readonly number[]): boolean {
 const ui = (key: string): string => t(`canvas.miniTool.videoUI.${key}`);
 
 /**
- * Every transition type control: each combobox that is not the selected-clip control ("1. <name>").
+ * Every transition type control: each combobox that is not the selected-clip control ("1 · <name>").
  * @returns The triggers.
  */
 function transitionTypes(): HTMLElement[] {
-  return screen.getAllByRole('combobox').filter((box) => !/^\d+\./.test(box.textContent ?? ''));
+  return screen.getAllByRole('combobox').filter((box) => !/^\d+ · /.test(box.textContent ?? ''));
 }
 
 beforeEach(() => { vi.clearAllMocks(); });
@@ -416,5 +416,72 @@ describe('undo and redo work while the Dialog is open', () => {
     open(twoClips().draft);
     fireEvent.keyDown(screen.getByRole('button', { name: ui('swapClips') }), { key: 'z' });
     expect(useCanvasStore.getState().pendingHistoryCommand).toBeNull();
+  });
+});
+
+// Visual review round 2 (inner#2047 demo 2026-12-12), items 1, 3, 4, 6 and 7 as approved.
+describe('the trim lane reads at a glance (visual review round 2)', () => {
+  const tracksBox = (): HTMLElement => screen.getByTestId('timeline-lane-transition-clip-1').closest('[style*="width"]:has([data-testid^="timeline-track-"])') as HTMLElement;
+
+  it('item 1: a trim handle catches the pointer 24 px wide, its bar still 6 px', () => {
+    open(twoClips().draft);
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${HOST_CLIP}`));
+    const handle = screen.getByTestId(`timeline-trim-start-${HOST_CLIP}`);
+    expect(handle).toHaveClass('w-1.5');
+    expect(handle).toHaveClass('before:-inset-x-[9px]');
+  });
+
+  it('item 3: the drag readout of the first lane sits inside the lane, clear of the ruler', () => {
+    open(twoClips().draft);
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${HOST_CLIP}`));
+    pointer(screen.getByTestId(`timeline-trim-start-${HOST_CLIP}`), 'pointerDown', 0);
+    pointer(document, 'pointerMove', -10);
+    pointer(document, 'pointerMove', -40);
+    const label = screen.getByTestId('timeline-ghost-label');
+    // The readout's row is what the lane places; above the lane it falls under the sticky ruler.
+    expect(label.parentElement).not.toHaveClass('-top-5');
+    expect(screen.getByTestId('timeline-lane-transition-clip-1').contains(label)).toBe(true);
+  });
+
+  it('item 4: a clip too narrow for its name shows its icon alone; a wide one keeps its name', () => {
+    // Eight frames at four pixels a frame before layout: 32 px, joined by a Cut.
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [{ ...hostClip, transition: { kind: 'cut', duration: 0 } }, { ...picked, out: 8 }] } });
+    const short = screen.getByTestId(`timeline-clip-${PICKED_CLIP}`);
+    expect(short).not.toHaveTextContent('Picked');
+    expect(short.querySelector('svg')).not.toBeNull();
+    expect(screen.getByTestId(`timeline-clip-${HOST_CLIP}`)).toHaveTextContent('Current');
+  });
+
+  it('item 6: the room before frame 0 and after the composition end is marked as unused footage', () => {
+    // The first clip keeps 120 frames from 30 with a 15-frame fade into the second's 30 frames from 30: 135 kept frames,
+    // 30 trimmed off the head before them and 90 of the second source after them.
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [hostClip, { ...picked, in: 30, out: 60 }] } });
+    expect(tracksBox()).toBeTruthy();
+    const before = screen.getAllByTestId('timeline-room-before');
+    const after = screen.getAllByTestId('timeline-room-after');
+    expect(before.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    for (const band of before) expect(band.style).toMatchObject({ left: '0px', width: '120px' });
+    for (const band of after) expect(band.style.left).toBe(`${(30 + 135) * 4}px`);
+    // Ruler seconds past the composition end (4.5 s) read as outside it; those inside do not.
+    const ruler = screen.getByTestId('timeline-ruler');
+    expect(within(ruler).getByText('6s')).toHaveAttribute('data-outside', 'true');
+    expect(within(ruler).getByText('2s')).not.toHaveAttribute('data-outside', 'true');
+  });
+
+  it('item 6: a lane with no trimmed room draws no bands', () => {
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [{ ...hostClip, in: 0 }, { ...picked, in: 0, out: 150 }] } });
+    expect(screen.queryAllByTestId('timeline-room-before')).toHaveLength(0);
+    expect(screen.queryAllByTestId('timeline-room-after')).toHaveLength(0);
+  });
+
+  it('item 7: the tracks and the selected clip are numbered as the panel numbers them, "N · name"', () => {
+    open(twoClips().draft);
+    expect(screen.getAllByText('1 · Current').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2 · Picked').length).toBeGreaterThan(0);
+    expect(screen.queryByText('1. Current')).toBeNull();
   });
 });

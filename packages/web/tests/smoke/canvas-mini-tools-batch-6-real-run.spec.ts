@@ -650,7 +650,7 @@ test('transitions: a long name stays inside the panel and the Dialog, whose prev
     await dialog.locator('[data-track-id="transition-clip-2"]').click();
     // The picked clip goes by its node's name, cut short inside its box, which is as wide as the type below it.
     const [chosen, type] = [dialog.getByRole('combobox').nth(0), dialog.getByRole('combobox').nth(1)];
-    await expect(chosen).toContainText('2. A very long node name');
+    await expect(chosen).toContainText('2 · A very long node name');
     const [chosenBox, typeBox] = [(await chosen.boundingBox())!, (await type.boundingBox())!];
     expect(Math.abs(chosenBox.width - typeBox.width)).toBeLessThanOrEqual(1);
     // The clips fill the lane, and one row above the tracks holds the transport and Swap order.

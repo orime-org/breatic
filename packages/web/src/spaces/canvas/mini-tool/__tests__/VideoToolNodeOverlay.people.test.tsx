@@ -19,7 +19,7 @@ import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { t } from '@breatic/shared';
-import { VideoToolNodeOverlay } from '../video/VideoToolNodeOverlay';
+import { VideoToolNodeOverlay, personLabelPlacement } from '../video/VideoToolNodeOverlay';
 
 const props = { region: undefined, revision: 'revision-a', sourceEpoch: 1, seekEpoch: 1, disabled: false };
 type People = NonNullable<React.ComponentProps<typeof VideoToolNodeOverlay>['people']>;
@@ -99,5 +99,25 @@ describe('person labels stay inside the frame and are large enough to press', ()
   it('a label hangs above its face, clear of the controls under it', () => {
     render(overlay({ people: at(0.1, 0.2), activePersonId: null }));
     expect(personBoxes()[0]!.querySelector('span')!.classList.contains('top-full')).toBe(false);
+  });
+});
+
+// Visual review round 2 (inner#2047 demo 2026-12-12) item 2: a label that cannot fit above its face flips below the box,
+// and beside it when the player controls leave no room below either.
+describe('a person label goes where it leaves its face visible', () => {
+  // A 120 px tall frame, 32 px of player controls at its foot, a 26 px label with its 4 px gap.
+  const frame = { height: 120, reservedBottom: 32 };
+  it.each([
+    ['above when the room above holds it', { y: 0.5, height: 0.1 }, 'above'],
+    ['below when the face is at the top', { y: 0.05, height: 0.15 }, 'below'],
+    ['beside when neither above nor below has room', { y: 0.1, height: 0.5 }, 'side'],
+  ] as const)('goes %s', (_case, faceBox, placement) => {
+    expect(personLabelPlacement(faceBox, frame, 30)).toBe(placement);
+  });
+
+  it('stays above while the frame is not laid out', () => {
+    expect(personLabelPlacement({ y: 0.05, height: 0.15 }, { height: 0, reservedBottom: 0 }, 30)).toBe('above');
+    render(overlay({ people: { ...people, people: [{ ...people.people[0]!, faceBox: { x: 0.1, y: 0.02, width: 0.1, height: 0.1 } }] }, activePersonId: null }));
+    expect(personBoxes()[0]!.querySelector('span')).toHaveAttribute('data-placement', 'above');
   });
 });
