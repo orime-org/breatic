@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY } from '@breatic/shared';
+import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY, type MediaAnnotationAnchor } from '@breatic/shared';
 
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import type { MediaPlaybackState } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
@@ -84,10 +84,17 @@ let T1 = '';
  * @returns Its id.
  */
 async function writeThread(text: string, time: number): Promise<string> {
-  const created = await seeded.createThread({
-    initialComment: { body: asCommentBody(text) as never },
-    metadata: { mediaAnchor: { media: SRC, time: { start: time, end: time }, frame: null, pin: null, marks: [] } },
-  });
+  return writeAnchored(text, { media: SRC, time: { start: time, end: time }, frame: null, pin: null, marks: [] });
+}
+
+/**
+ * Write a thread into the node's thread map where it points, as collab writes one.
+ * @param text - Its words.
+ * @param anchor - Where it points.
+ * @returns Its id.
+ */
+async function writeAnchored(text: string, anchor: MediaAnnotationAnchor): Promise<string> {
+  const created = await seeded.createThread({ initialComment: { body: asCommentBody(text) as never }, metadata: { mediaAnchor: anchor } });
   return created.id;
 }
 
@@ -150,14 +157,16 @@ function entries(): Array<{ status: string | null; text: string }> {
 }
 
 /**
- * Collab writes the note (the document update first, as collab broadcasts before it answers), then answers.
+ * Collab writes the note where it was sent to point (the document update first, as collab broadcasts before it
+ * answers), then answers.
  * @param request - The note's request.
  * @returns The thread collab made.
  */
 async function lands(request: SentRequest): Promise<string> {
+  const { mediaAnchor } = (request.payload as { threadMetadata: { mediaAnchor: MediaAnnotationAnchor } }).threadMetadata;
   let threadId = '';
   await act(async () => {
-    threadId = await writeThread('next to the logo', 3);
+    threadId = await writeAnchored('next to the logo', mediaAnchor);
   });
   await act(async () => {
     provider.answer(request, { ok: true, result: { threadId } });
@@ -294,13 +303,40 @@ describe('what is selected when a sent media note lands after the dialog was clo
     render(dialog());
   }
 
-  it('selects it when nothing was selected, the playhead stayed and no new note was started', async () => {
+  it('selects it when nothing was selected, the playhead stood at its time and no new note was started', async () => {
     sendNote('next to the logo');
     const request = await provider.waitForOnlyRequest();
+    expect(request.payload).toMatchObject({ threadMetadata: { mediaAnchor: { time: { start: 0, end: 0 } } } });
     reopen();
     expect(entries()).toMatchObject([{ status: 'sending' }]);
     const written = await lands(request);
     expect(selected(written)).toBe(true);
+  });
+
+  /** The playhead at 5 seconds, as the player reports it. */
+  const at5: MediaPlaybackState = { time: 5, playing: false, muted: false, volume: 1, duration: 10, clock: { element: null, read: () => 5 } };
+
+  // The dialog opened again starts at the beginning: the playhead is not at the note sent at 5 seconds, and selecting
+  // it without seeking would show a selected note away from its frame (inner#2222 DD 7.2, `selected`).
+  it('selects nothing when the playhead of the dialog opened again does not stand at its time', async () => {
+    act(() => stub.onPlayback?.(at5));
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    expect(request.payload).toMatchObject({ threadMetadata: { mediaAnchor: { time: { start: 5, end: 5 } } } });
+    reopen();
+    const written = await lands(request);
+    expect(selected(written)).toBe(false);
+    expect(selected(T1)).toBe(false);
+  });
+
+  it('selects nothing when the playhead was moved to its time in the dialog opened again', async () => {
+    act(() => stub.onPlayback?.(at5));
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    reopen();
+    act(() => stub.onPlayback?.(at5));
+    const written = await lands(request);
+    expect(selected(written)).toBe(false);
   });
 
   it('selects nothing when a new note was started in the dialog opened again', async () => {

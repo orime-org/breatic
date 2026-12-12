@@ -308,3 +308,78 @@ describe('several overlays open when the right to edit is lost', () => {
     expect(warning).not.toHaveBeenCalled();
   });
 });
+
+// inner#2291 design 7.2, "tell first, read-only after": the Project page hands the Space region its read-only flag one
+// render after the right to edit (`ProjectPage.tsx`, the `space` state set in a layout effect), and what refuses writes
+// follows that flag. An owner that commits on close must find the writes already refused when it is told, or it writes
+// what the user never confirmed.
+describe('the owner of an overlay when the right to edit is lost while writes follow the region one render late', () => {
+  /** What refuses writes in the region, as the 3D session, the editors and the canvas do. */
+  const guard = { readOnly: false };
+
+  /**
+   * Refuses writes once the region it is given is read-only, switching as early as a layout effect can.
+   * @param props - The region.
+   * @param props.readOnly - Whether the region is read-only.
+   * @returns Nothing.
+   */
+  function Guard({ readOnly }: { readOnly: boolean }): null {
+    React.useLayoutEffect(() => {
+      guard.readOnly = readOnly;
+    }, [readOnly]);
+    return null;
+  }
+
+  /**
+   * The region as the Project page lays it out: the right to edit at once, the read-only flag one render later.
+   * @param props - The region.
+   * @param props.mayEdit - Whether the user may edit.
+   * @param props.children - The overlay's owner, before the guard as a Space body comes before its session's lifetime.
+   * @returns The region.
+   */
+  function Region({ mayEdit, children }: { mayEdit: boolean; children: React.ReactNode }): React.JSX.Element {
+    const [shown, setShown] = React.useState(mayEdit);
+    React.useLayoutEffect(() => {
+      setShown(mayEdit);
+    }, [mayEdit]);
+    return <EditRightProvider value={mayEdit}>{children}<Guard readOnly={!shown} /></EditRightProvider>;
+  }
+
+  it.each(SURFACES)('%s: tells its owner it closed only once writes are refused', async (_, SurfaceOf) => {
+    guard.readOnly = false;
+    const told: Array<{ open: boolean; refused: boolean }> = [];
+    /** Holds the overlay's open state and notes, when told, whether writes are refused. */
+    function Committing(): React.JSX.Element {
+      const [open, setOpen] = React.useState(false);
+      return <SurfaceOf open={open} onOpenChange={(next) => {
+        told.push({ open: next, refused: guard.readOnly });
+        setOpen(next);
+      }} />;
+    }
+    const { rerender } = render(<Region mayEdit><Committing /></Region>);
+    await openByHand();
+    told.length = 0;
+    rerender(<Region mayEdit={false}><Committing /></Region>);
+    expect(surface()).toBeNull();
+    expect(guard.readOnly).toBe(true);
+    expect(told).toEqual([{ open: false, refused: true }]);
+  });
+
+  it.each(SURFACES)('%s: tells a listener of one that keeps its own state only once writes are refused', async (_, SurfaceOf) => {
+    guard.readOnly = false;
+    const told: Array<{ open: boolean; refused: boolean }> = [];
+    /**
+     * Note, when told, whether writes are refused.
+     * @param next - Whether it is open.
+     */
+    const listen = (next: boolean): void => {
+      told.push({ open: next, refused: guard.readOnly });
+    };
+    const { rerender } = render(<Region mayEdit><SurfaceOf onOpenChange={listen} /></Region>);
+    await openByHand();
+    told.length = 0;
+    rerender(<Region mayEdit={false}><SurfaceOf onOpenChange={listen} /></Region>);
+    await waitFor(() => expect(told).toEqual([{ open: false, refused: true }]));
+    expect(surface()).toBeNull();
+  });
+});
