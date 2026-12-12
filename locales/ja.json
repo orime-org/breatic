@@ -793,6 +793,20 @@
       "sourceGone": "文字起こし元のノードがありません。この文字起こしに線はつながっていません。"
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "審査の緩和を申し込む",
+        "hint": "モデルのコンテンツ審査を緩和します。エンタープライズ限定",
+        "bodySelf": "オンにすると、モデルのコンテンツ審査が緩くなります。契約済みのエンタープライズ専用です。下のメールをお送りください。契約後にオンにできます。",
+        "bodyAdmin": "オンにすると、モデルのコンテンツ審査が緩くなります。契約済みのエンタープライズ専用です。この Project の費用は Studio Admin が支払うため、Studio Admin のアカウントでエンタープライズの契約が必要です。",
+        "to": "宛先",
+        "subject": "件名",
+        "copy": "メールをコピー",
+        "write": "メールを書く",
+        "copied": "メールをコピーしました",
+        "mailSubject": "Breatic エンタープライズの申し込み（審査の緩和）",
+        "mailBody": "ご担当者様\n\n「審査の緩和」を使うため、Breatic エンタープライズを申し込みます。\n\n会社名：\n国または地域：\n用途：\n担当者名と電話番号：\n\nBreatic アカウント：{email}\nStudio：{studio}\n\n生成するコンテンツについて、必要な許可をすべて得ること、未成年者を扱わないこと、同意のない実在の人物を扱わないことを確認します。違反した場合、Breatic は返金なしでアカウントを永久に停止できます。",
+        "mailBodyAdmin": "ご担当者様\n\n「審査の緩和」を使うため、Studio {studio} の Admin アカウントで Breatic エンタープライズを申し込みます。\n\n会社名：\n国または地域：\n用途：\n担当者名と電話番号：\n\nStudio：{studio}\n申請者：{email}\n\n生成するコンテンツについて、必要な許可をすべて得ること、未成年者を扱わないこと、同意のない実在の人物を扱わないことを確認します。違反した場合、Breatic は返金なしでアカウントを永久に停止できます。"
+      },
       "reference": "参照",
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
@@ -990,6 +1004,7 @@
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
         "keep_original_sound": "元の音声を保持",
+        "relaxed_moderation": "審査の緩和",
         "prime": "Prime",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
@@ -1241,6 +1256,7 @@
         "cancelled": "キャンセルしました。",
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "このデプロイでは {model} がまだ設定されていません。{envVars} の設定が必要です。",
+        "relaxed_moderation_not_allowed": "審査の緩和は契約済みのエンタープライズ専用のため、実行されませんでした。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} が Studio Admin のキーを無効として拒否しました。Studio Admin にキーの変更を依頼してください。} no_balance {Studio Admin の {upstream} のキーの残高が不足しています。Studio Admin に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} は Studio Admin のキーでこのモデルを提供していません。Studio Admin に別のアップストリームの選択を依頼してください。} rate_limited {{upstream} が Studio Admin のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {Studio Admin の {upstream} のキーでエラーが発生しました。Studio Admin に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",

@@ -82,7 +82,7 @@ function placeAndRun(proposal: CanvasProposal): { nodeIds: string[]; steps: Retu
   const placed = result.current.placeProposalAt(proposal, { x: 0, y: 0 }, []);
   if ('ok' in placed) throw new Error(`placement refused: ${placed.reason}`);
   const { nodeIds } = placed as PlacedProposal;
-  return { nodeIds, steps: runStepsFor({ projectId: 'p', spaceId: 's', proposal, nodeIds, catalog: CATALOG }) };
+  return { nodeIds, steps: runStepsFor({ projectId: 'p', spaceId: 's', proposal, nodeIds, catalog: CATALOG, keyPlan: undefined }) };
 }
 
 describe('runStepsFor', () => {
@@ -109,13 +109,31 @@ describe('runStepsFor', () => {
     });
     const [fox, night] = nodeIds;
     expect(steps.map((one) => [one.step, one.node_id])).toEqual([[0, fox], [1, night]]);
-    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: fox!, catalog: CATALOG }));
+    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: fox!, catalog: CATALOG, keyPlan: undefined }));
     expect(steps[1]?.request.params.images).toEqual([{ [FROM_NODE_KEY]: fox }]);
     expect(fromNodeIdsOf(steps[1]!.request.params)).toEqual([fox]);
     // Everything else is what the panel would send.
     const { images: _images, ...rest } = steps[1]!.request.params;
-    const { images: _none, ...panel } = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: night!, catalog: CATALOG }).params;
+    const { images: _none, ...panel } = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: night!, catalog: CATALOG, keyPlan: undefined }).params;
     expect(rest).toEqual(panel);
+  });
+
+  it('runs relaxed moderation as the panel would, by whether the Project may have it (inner#2376)', () => {
+    const relaxed: ModelEntry = {
+      ...BASE,
+      name: 'loose',
+      params: { relaxed_moderation: { description: '', values: [true, false], default: true, fill: 'panel' } },
+      availability: { upstreams: [], exclusive: 'orime' },
+    };
+    const catalog = { ...CATALOG, image: [relaxed] };
+    const proposal: CanvasProposal = { nodes: [{ role: 'generate', type: 'image', name: 'Fox', mode: 't2i', model: 'loose', takesPrompt: true, prompt: [{ text: 'a fox' }] }], edges: [], rationale: '' };
+    const { nodeIds } = placeAndRun(proposal);
+    const sent = (relaxedModeration: boolean): unknown =>
+      runStepsFor({
+        projectId: 'p', spaceId: 's', proposal, nodeIds, catalog,
+        keyPlan: { payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration, models: {}, upstreamNames: {} },
+      })[0]?.request.params.relaxed_moderation;
+    expect([sent(true), sent(false)]).toEqual([true, false]);
   });
 
   it('sends a source node\'s material as its real address', () => {
@@ -136,7 +154,7 @@ describe('runStepsFor', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0]?.node_id).toBe(nodeIds[1]);
     expect(steps[0]?.request.params.images).toEqual(['https://cdn/fox.png']);
-    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: nodeIds[1]!, catalog: CATALOG }));
+    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: nodeIds[1]!, catalog: CATALOG, keyPlan: undefined }));
   });
 
   it('sends the sounds an audio prompt mentions under its pool param, as the audio panel does', () => {
@@ -157,7 +175,7 @@ describe('runStepsFor', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0]?.request.params.audios).toEqual(['https://cdn/rain.mp3']);
     expect(steps[0]?.request.params.prompt).toContain('{{ref:audios:1}}');
-    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: nodeIds[1]!, catalog: CATALOG }));
+    expect(steps[0]?.request).toEqual(taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: nodeIds[1]!, catalog: CATALOG, keyPlan: undefined }));
   });
 
   it('puts a placeholder in the slot an upstream step is wired into, as a template wires it', () => {

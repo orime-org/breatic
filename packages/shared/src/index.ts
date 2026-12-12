@@ -270,6 +270,7 @@ export type {
 
 export {
   modelCatalogSchema,
+  RELAXED_MODERATION,
   sanitizeModelCatalog,
   PARAM_FILLS,
   IMAGE_GENERATION_MODES,

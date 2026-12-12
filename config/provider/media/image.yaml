@@ -1083,6 +1083,9 @@ models:
             values:
               "true": transparent
               "false": opaque
+        drops:
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 20000
@@ -1121,6 +1124,9 @@ models:
             values:
               "true": transparent
               "false": opaque
+        drops:
+          relaxed_moderation:
+            - false
         fixed:
           # WaveSpeed's default.
           output_format: png
@@ -1152,6 +1158,8 @@ models:
               "false": opaque
         drops:
           style_images: "*"
+          relaxed_moderation:
+            - false
         mentions:
           images: image {n}
         pricing:
@@ -1201,6 +1209,8 @@ models:
               "false": opaque
         drops:
           style_images: "*"
+          relaxed_moderation:
+            - false
         mentions:
           images: image {n}
         fixed:

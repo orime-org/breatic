@@ -220,6 +220,9 @@ export interface ModelAvailability {
   exclusive?: string;
 }
 
+/** The param that loosens a model's content moderation, for enterprise accounts alone (inner#2376). */
+export const RELAXED_MODERATION = "relaxed_moderation";
+
 /** A kind of node a source slot takes. */
 export type SourceType = "image" | "video" | "audio";
 

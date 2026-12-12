@@ -216,6 +216,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 500000
@@ -263,6 +265,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -307,6 +311,8 @@ models:
           videos: []
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -364,6 +370,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -410,6 +418,8 @@ models:
           videos: []
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -460,6 +470,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -503,6 +515,8 @@ models:
           videos: []
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -537,6 +551,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 700000
@@ -566,6 +582,8 @@ models:
             field: dynamic_range
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 157000
@@ -588,6 +606,8 @@ models:
             field: duration
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 94000
@@ -710,6 +730,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 700000
@@ -745,6 +767,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 500000
@@ -773,6 +797,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 900000
@@ -812,6 +838,8 @@ models:
               - 1080p
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - seed
@@ -848,6 +876,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         # WaveSpeed's page: $0.12 a second at 480p ($0.60 per 5 s), 720p, 1080p and 4k at 2, 5 and 10 times.
         pricing:
           kind: formula
@@ -887,6 +917,8 @@ models:
               - 720p
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - seed
@@ -926,6 +958,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 200000
@@ -967,6 +1001,8 @@ models:
               - 720p
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - seed
@@ -1009,6 +1045,8 @@ models:
             field: last_image
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 157000
@@ -1034,6 +1072,8 @@ models:
             field: image
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 94000
@@ -1117,6 +1157,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@Audio{n}"
           images: "@Image{n}"
@@ -1153,6 +1195,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           images: "@Image{n}"
           videos: "@Video{n}"
@@ -1295,6 +1339,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: <Audio {n}>
           images: <Picture {n}>
@@ -1428,6 +1474,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: Audio {n}
           images: Image {n}
@@ -1915,6 +1963,9 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 100000
@@ -1936,6 +1987,9 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - alibaba
@@ -1970,6 +2024,9 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 100000
@@ -2008,6 +2065,9 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - alibaba
@@ -2052,6 +2112,9 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          relaxed_moderation:
+            - false
         mentions:
           images: <Image {n}>
           videos: <Video {n}>
@@ -2095,6 +2158,9 @@ models:
             field: generate_audio
           resolution:
             field: resolution
+        drops:
+          relaxed_moderation:
+            - false
         fixed:
           task: generate
           provider.only:

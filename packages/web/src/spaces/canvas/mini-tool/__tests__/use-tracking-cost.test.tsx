@@ -39,7 +39,7 @@ const tracked = (usage: MiniToolAnalysisRecord['usage']): MiniToolAnalysisRecord
  * @returns The plan.
  */
 function plan(payer: 'self' | 'admin'): KeyPlan {
-  return { payer, payerUserId: null, llm: { usesAccountKey: false }, models: {}, upstreamNames: { wavespeed: 'WaveSpeed Cloud' } };
+  return { payer, payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: { wavespeed: 'WaveSpeed Cloud' } };
 }
 
 /**

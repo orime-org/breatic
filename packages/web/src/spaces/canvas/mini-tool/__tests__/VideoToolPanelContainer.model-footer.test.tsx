@@ -58,7 +58,7 @@ function footerText(toolId: VideoToolId, costs?: VideoToolCostText): string {
   return screen.getByTestId('mini-tool-credit').textContent ?? '';
 }
 
-beforeEach(() => { setLocale('en'); keyPlan.mockReset(); keyPlan.mockResolvedValue({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, models: {}, upstreamNames: {} }); });
+beforeEach(() => { setLocale('en'); keyPlan.mockReset(); keyPlan.mockResolvedValue({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} }); });
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
 
 describe('model-tool footers show the estimate (§97; canvas design §4)', () => {

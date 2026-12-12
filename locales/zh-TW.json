@@ -793,6 +793,20 @@
       "sourceGone": "被轉寫的節點已不存在。這次轉寫沒有連線。"
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "申請寬鬆審核",
+        "hint": "放寬模型的內容審核，僅限企業版",
+        "bodySelf": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用，把下面這封郵件寄給我們，簽約後就能開啟。",
+        "bodyAdmin": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用。這個 Project 由 Studio Admin 付費，需要 Studio Admin 的帳號開通企業版。",
+        "to": "收件人",
+        "subject": "主旨",
+        "copy": "複製郵件",
+        "write": "寫郵件",
+        "copied": "郵件已複製",
+        "mailSubject": "申請開通 Breatic 企業版（寬鬆審核）",
+        "mailBody": "您好，\n\n我想開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nBreatic 帳號：{email}\nStudio：{studio}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。",
+        "mailBodyAdmin": "您好，\n\n我想為 Studio {studio} 的 Admin 帳號開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nStudio：{studio}\n申請人：{email}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。"
+      },
       "reference": "參考",
       "referenceTip": "從 Canvas 選圖作為參考",
       "referenceTipAudio": "從 Canvas 選文字作為參考",
@@ -990,6 +1004,7 @@
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
         "keep_original_sound": "保留原聲",
+        "relaxed_moderation": "寬鬆審核",
         "prime": "Prime",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
@@ -1241,6 +1256,7 @@
         "cancelled": "已取消。",
         "input_refused": "{model} 無法使用目前的設定，請修改設定或換個模型。",
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
+        "relaxed_moderation_not_allowed": "寬鬆審核只提供給簽約的企業版，沒有執行。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的 key：key 無效。到 BYOK 設定換 key。} no_balance {你的 {upstream} key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用你的 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制你這把 key 的請求，稍後再試。} other {你的 {upstream} key 出錯了。到 BYOK 設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了 Studio Admin 的 key：key 無效。請 Studio Admin 換 key。} no_balance {Studio Admin 的 {upstream} key 餘額不足。請 Studio Admin 去 {upstream} 儲值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了這個模型。請 Studio Admin 換一家上游。} rate_limited {{upstream} 在限制 Studio Admin 這把 key 的請求，稍後再試。} other {Studio Admin 的 {upstream} key 出錯了。請 Studio Admin 檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把 key：key 無效。到 BYOK 設定換 key。} no_balance {{upstream} 的 key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用這把 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制這把 key 的請求，稍後再試。} other {{upstream} 的 key 出錯了。到 BYOK 設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的 key 已被替換或刪除，請重新執行。} other {你這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的 Studio Admin 的 key 已被替換或刪除，請重新執行。} other {這次執行用的 Studio Admin 的 {upstream} key 已被替換或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的 key 已被替換或刪除，請重新執行。} other {這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",

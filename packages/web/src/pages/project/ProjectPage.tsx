@@ -29,6 +29,7 @@ import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import { useBlockSelectAll } from '@web/lib/use-block-select-all';
 import { useTrackActiveRegion } from '@web/features/active-region/use-track-active-region';
 import { KeyFailureWordsProvider } from '@web/features/byok/key-failure-words';
+import { RelaxedModerationDialog } from '@web/features/membership/RelaxedModerationDialog';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { ProjectRpcProvider } from '@web/data/yjs/project-rpc-context';
 import { spaceRpcFailureNotice } from '@web/pages/project/space-rpc-failure';
@@ -232,6 +233,7 @@ export default function ProjectPage(): React.JSX.Element {
       <KeyFailureWordsProvider projectId={projectId}>
         <ProjectWorkspace key={projectId} projectId={projectId} project={projectQuery.data} onAuthenticated={recheckVisit} />
       </KeyFailureWordsProvider>
+      <RelaxedModerationDialog projectId={projectId} studio={projectQuery.data.studioSlug} />
     </CollabSocketProvider>
   );
 }

@@ -32,7 +32,7 @@ describe.each(ENDPOINTS)("HappyWan $task", ({ task, mode, params, openrouter }) 
   it("is in the catalog as HappyWan, in its panel modes, with the gateway's params and a Prime switch that starts off", () => {
     expect(entry?.display_name).toBe("HappyWan");
     expect(entry?.mode).toEqual(mode);
-    expect(Object.keys(entry?.params ?? {}).sort()).toEqual([...params, "prime"].sort());
+    expect(Object.keys(entry?.params ?? {}).sort()).toEqual([...params, "prime", ...(openrouter ? ["relaxed_moderation"] : [])].sort());
     expect(entry?.params.prime).toMatchObject({ values: [true, false], default: false });
   });
 

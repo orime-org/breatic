@@ -104,7 +104,7 @@ function output(id: string, content: string, createdAt: number): void {
   addEdge(projectId, spaceId, { id: `${nodeId}->${id}`, source: nodeId, target: id, toolId: 'video.remove-bg', createdAt });
 }
 
-beforeEach(() => { setLocale('en'); keyPlan.mockReset(); keyPlan.mockResolvedValue({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, models: {}, upstreamNames: {} }); });
+beforeEach(() => { setLocale('en'); keyPlan.mockReset(); keyPlan.mockResolvedValue({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} }); });
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
 
 describe('remove background waits for the selected version (frames-split §7.12)', () => {
@@ -239,7 +239,7 @@ describe('the remove background footer on the payer\'s key (execution design §1
     ['self', 'ownKeyLabel', 'usesOwnKeyProcessing'],
     ['admin', 'studioKeyLabel', 'usesStudioKeyProcessing'],
   ] as const)('on the %s payer\'s key reads key icon, %s, plus, credits star and the container credits, with the %s sentence on hover', async (payer, label, sentence) => {
-    keyPlan.mockResolvedValue({ payer, payerUserId: null, llm: { usesAccountKey: false }, models: {}, upstreamNames: {} });
+    keyPlan.mockResolvedValue({ payer, payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} });
     vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValue({ credits: 3, ownKey: true });
     const user = userEvent.setup();
     mount('video.remove-bg', facts(true));

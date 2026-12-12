@@ -362,6 +362,13 @@ models:
         modes: ["t2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "happywan-text-to-video"
     display_name: "HappyWan"
@@ -411,6 +418,13 @@ models:
         description: "Output resolution"
         default: "720p"
         values: ["480p", "720p", "1080p"]
+        fill: "panel"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
         fill: "panel"
 
   - name: "minimax-h3-reference-to-video"
@@ -540,6 +554,13 @@ models:
         first_into_prompt: "[Shot 1] {prompt}"
         into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "gemini-omni-1.1-flash-reference-to-video"
     display_name: "Gemini Omni 1.1 Flash"
@@ -722,6 +743,13 @@ models:
         modes: ["ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "happywan-reference-to-video"
     display_name: "HappyWan"
@@ -806,6 +834,13 @@ models:
         description: "Output resolution"
         default: "720p"
         values: ["480p", "720p", "1080p"]
+        fill: "panel"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
         fill: "panel"
 
   - name: "happyhorse-1.1-reference-to-video"
@@ -983,6 +1018,13 @@ models:
         modes: ["ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "kling-v4.0-flash-reference-to-video"
     display_name: "Kling 4.0 Flash"
@@ -1068,6 +1110,13 @@ models:
         modes: ["ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "magi-2-reference-to-video"
     display_name: "MAGI-2"
@@ -1266,6 +1315,13 @@ models:
         modes: ["t2v", "ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "seedance-2.5-flash-text-to-video"
     display_name: "Seedance 2.5 Flash"
@@ -1371,6 +1427,13 @@ models:
         modes: ["t2v", "ref"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "seedance-2.0-fast-text-to-video"
     display_name: "Seedance 2.0 Fast"
@@ -1479,6 +1542,13 @@ models:
         modes: ["t2v", "ref"]
         into_prompt: "Shot {n}: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "minimax-h3-text-to-video"
     display_name: "MiniMax H3"
@@ -1535,6 +1605,13 @@ models:
         first_into_prompt: "[Shot 1] {prompt}"
         into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "kling-v4.0-text-to-video"
     display_name: "Kling 4.0"
@@ -1591,6 +1668,13 @@ models:
         modes: ["t2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "kling-v4.0-flash-text-to-video"
     display_name: "Kling 4.0 Flash"
@@ -1634,6 +1718,13 @@ models:
         modes: ["t2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "magi-2-text-to-video"
     display_name: "MAGI-2"
@@ -1805,6 +1896,13 @@ models:
         first_into_prompt: "[Shot 1] {prompt}"
         into_prompt: "[Shot {n}] At {at}, {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "wan-3.0-image-to-video"
     display_name: "Wan 3.0"
@@ -1873,6 +1971,13 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "happywan-image-to-video"
     display_name: "HappyWan"
@@ -1938,6 +2043,13 @@ models:
         default: "720p"
         values: ["480p", "720p", "1080p"]
         fill: "panel"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "seedance-2.5-image-to-video"
     display_name: "Seedance 2.5"
@@ -2002,6 +2114,13 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "seedance-2.5-flash-image-to-video"
     display_name: "Seedance 2.5 Flash"
@@ -2066,6 +2185,13 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "kling-v4.0-image-to-video"
     display_name: "Kling 4.0"
@@ -2136,6 +2262,13 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "kling-v4.0-flash-image-to-video"
     display_name: "Kling 4.0 Flash"
@@ -2186,6 +2319,13 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n} [{start}-{end}s]: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "magi-2-image-to-video"
     display_name: "MAGI-2"
@@ -2321,6 +2461,13 @@ models:
         modes: ["i2v"]
         into_prompt: "Shot {n}: {prompt}"
         fill: "storyboard"
+      relaxed_moderation:
+        description: "Loosens the model's content moderation; for enterprise accounts"
+        label: "Relaxed Moderation"
+        switches_model: true
+        default: false
+        values: [true, false]
+        fill: "panel"
 
   - name: "wan-2.2-animate-2"
     display_name: "Wan 2.2 Animate 2"
