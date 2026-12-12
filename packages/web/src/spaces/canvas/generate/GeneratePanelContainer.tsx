@@ -203,9 +203,9 @@ function GeneratePanelBody({
   // The `@`-picked source ids, mirrored to a ref for the same reason as the
   // prompt text: onExecute reads them SYNCHRONOUSLY so the i2i source subset is
   // the prompt's state at click time (state would lag a frame). The state copy
-  // is for the render tree: the camera-angle sphere puts the first picked image
-  // on its card (inner#830). It changes only when the picks do, so typing
-  // elsewhere in the prompt does not redraw the panel.
+  // is for the render tree: the estimate prices the picked images. It changes
+  // only when the picks do, so typing elsewhere in the prompt does not redraw
+  // the panel.
   const atMentionedRef = React.useRef<string[]>([]);
   const [atMentioned, setAtMentioned] = React.useState<readonly string[]>([]);
   const handleAtMentionsChange = React.useCallback((sourceIds: string[]) => {
@@ -269,8 +269,7 @@ function GeneratePanelBody({
   );
   // The run as the click sends it: a model taking no prompt sends none, whatever the box last held. Priced, and
   // asked why no upstream here takes it (#1521), for the button and the click.
-  // The images the prompt `@`-mentions, as the submit sends them: the estimate prices them, and the camera-angle sphere
-  // puts the first on its card.
+  // The images the prompt `@`-mentions, as the submit sends them: the estimate prices them.
   const mentionedUrls = React.useMemo(
     () => mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(atMentioned), nodes }),
     [vm.references, atMentioned, nodes],
@@ -694,9 +693,6 @@ function GeneratePanelBody({
     ],
   );
 
-  // The first image the model is sent: the first `@`-mentioned picture, in rail order.
-  const subjectImageUrl = mentionedUrls.image[0];
-
   return (
     <GeneratePanel
       models={stableModels}
@@ -708,7 +704,6 @@ function GeneratePanelBody({
       promptRequired={vm.promptRequired}
       params={stableParams}
       references={stableReferences}
-      subjectImageUrl={subjectImageUrl}
       referenceKinds={referenceKinds}
       creditText={creditText}
       creditDetail={creditDetail}

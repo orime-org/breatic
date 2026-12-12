@@ -466,7 +466,6 @@ describe('generation templates', () => {
   it('fixes the mode, model and the params the real runs settled on', () => {
     const NANO = 'nano-banana-pro-edit-ultra';
     const MINIMAX = 'minimax-h3-reference-to-video';
-    const QWEN = 'qwen-image-edit-multiple-angles';
     const T2V = 'seedance-2.5-text-to-video';
     const I2V = 'seedance-2.5-image-to-video';
     const GPT_T2I = 'gpt-image-2.6-sunburst-text-to-image';
@@ -501,9 +500,9 @@ describe('generation templates', () => {
         result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '4:3', resolution: '4k' } },
       },
       'single-view-refs-scene': {
-        front: { type: 'image', mode: 'i2i', model: QWEN, params: { horizontal_angle: 0 } },
-        side: { type: 'image', mode: 'i2i', model: QWEN, params: { horizontal_angle: 90 } },
-        back: { type: 'image', mode: 'i2i', model: QWEN, params: { horizontal_angle: 180 } },
+        front: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3' } },
+        side: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3' } },
+        back: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3' } },
         result: {
           type: 'video',
           mode: 'ref',

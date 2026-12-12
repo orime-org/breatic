@@ -257,6 +257,16 @@ describe("a section that works inside a panel says how that panel opens (inner#2
   });
 });
 
+describe("the camera-angle sphere is a mini-tool's (inner#2381)", () => {
+  it("is described in Mini-tools, and the generation panel offers no model with it", () => {
+    const sphere = `"${t("canvas.generatePanel.cameraAngle.title")}"`;
+    expect(body("Inside the generation panel")).not.toContain("Multiple Angles");
+    expect(body("Inside the generation panel")).not.toContain(sphere);
+    expect(body("Mini-tools")).toContain(`"${t("canvas.miniTool.image.angle.label")}" opens the ${sphere} control`);
+    expect(body("Mini-tools")).toContain("the wheel moves it nearer or further");
+  });
+});
+
 describe("the index in the tool's description", () => {
   it("opens with who the agent is talking to", () => {
     expect(described()).toContain(PREAMBLE);

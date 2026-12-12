@@ -1320,18 +1320,6 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.focalLength"))} and ${quoted(t("canvas.generatePanel.aperture"))} as ` +
       "well as the camera itself; the wheels only apply while the switch reads " +
       `${quoted(t("canvas.generatePanel.switchOn"))}.`,
-    "- On Qwen Image Multiple Angles (picture panel, Image to Image), the settings popover holds a " +
-      `${quoted(t("canvas.generatePanel.cameraAngle.title"))} control: a small 3D view with the first picture the ` +
-      "model is sent on a card in the middle and a camera on a sphere round it. Dragging moves the camera under the " +
-      "pointer, round and over the card; the wheel moves it nearer or further; with the view focused, the arrow keys " +
-      "step it round and up or down, and + and - step it nearer and further. On release it settles on the nearest of " +
-      "the poses the model makes: eight sides (front, the subject's own right, back, the subject's own left and the " +
-      "four between) at four heights from a low angle to a high angle, and three distances from a close-up to a wide " +
-      "shot. The pose's name (in English in every interface language: Front, Eye level, Medium shot and so on) shows " +
-      "above the view and on the settings pill, three sliders beside the view follow it, " +
-      `and ${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a ` +
-      "medium shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
-      `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))}`,
     `- Video panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then after a thin divider one button ` +
       "for each source slot. " +
       "A model that takes style images adds the same style area at the end, after its own thin divider, and it " +
@@ -1647,8 +1635,17 @@ export function renderProductGuide(): string {
       `and when none can be used pressing the arrow says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
       "detail of its own. " +
-      `${quoted(t("canvas.miniTool.image.angle.label"))} shows the same ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
-      "sphere and sliders as the generation panel, with the picture on the card in the middle. " +
+      `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
+      "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
+      "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
+      "view focused, the arrow keys step it round and up or down, and + and - step it nearer and further. On release " +
+      "it settles on the nearest of the poses the model makes: eight sides (front, the subject's own right, back, the " +
+      "subject's own left and the four between) at four heights from a low angle to a high angle, and three distances " +
+      "from a close-up to a wide shot. The pose's name (in English in every interface language: Front, Eye level, " +
+      "Medium shot and so on) shows above the view, three sliders beside the view follow it, and " +
+      `${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a medium ` +
+      "shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
+      `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))} ` +
       `${quoted(t("canvas.miniTool.image.relight.label"))} opens a wider panel in two columns: on the left a ` +
       `${quoted(t("canvas.miniTool.relight.lightTitle"))} sphere, whose dot is the light, glowing in the colour chosen, with ` +
       `${quoted(t("canvas.generatePanel.param.light_azimuth"))} and ${quoted(t("canvas.generatePanel.param.light_elevation"))} ` +

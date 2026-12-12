@@ -140,7 +140,7 @@ exports[`every refusal states its fault, its rule and its facts > param-no-contr
 
 exports[`every refusal states its fault, its rule and its facts > param-not-number (0): is met and says what is wrong 1`] = `""speed" takes a number, not "fast"."`;
 
-exports[`every refusal states its fault, its rule and its facts > param-off-step (0): is met and says what is wrong 1`] = `""horizontal_angle" moves in steps of 45 from 0, so it takes 0, 45, 90, 135, 180, 225, 270, 315, not 50."`;
+exports[`every refusal states its fault, its rule and its facts > param-off-step (0): is met and says what is wrong 1`] = `""speed" moves in steps of 0.05 from 0.5, so it takes values from 0.5 to 1.5, not 0.52."`;
 
 exports[`every refusal states its fault, its rule and its facts > param-option (0): is met and says what is wrong 1`] = `"The control for "aspect_ratio" offers "1:1", "3:2", "2:3", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1", not "7:7"."`;
 
@@ -156,7 +156,7 @@ exports[`every refusal states its fault, its rule and its facts > param-storyboa
 
 exports[`every refusal states its fault, its rule and its facts > param-too-short (0): is met and says what is wrong 1`] = `""voice_description" takes at least 1 character once cleaned, and this one has 0."`;
 
-exports[`every refusal states its fault, its rule and its facts > param-undeclared (0): is met and says what is wrong, and its one fix clears it 1`] = `""qwen-image-edit-multiple-angles" declares no format. The ones set here: distance, horizontal_angle, vertical_angle. On node 1 ("Gen"), leave "format" out of params."`;
+exports[`every refusal states its fault, its rule and its facts > param-undeclared (0): is met and says what is wrong, and its one fix clears it 1`] = `""muse-image-edit" declares no format. The ones set here: aspect_ratio. On node 1 ("Gen"), leave "format" out of params."`;
 
 exports[`every refusal states its fault, its rule and its facts > prompt-box-gated-off (0): is met and says what is wrong 1`] = `""mureka-v9.5-generate-song" draws its prompt box only while "compose_from" is "references", so words, tweak marks and refs written there reach nobody."`;
 
@@ -174,7 +174,7 @@ exports[`every refusal states its fault, its rule and its facts > ref-missing (0
 
 exports[`every refusal states its fault, its rule and its facts > ref-not-pooled (0): is met and says what is wrong 1`] = `""Pic" is @'d by a ref in "Gen" but is not wired into its pool, and only a node in its pool takes a ref. "Pic" goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first, or by an edge with into: "style_images" and a note saying to pick it there and no ref. The pool of "Gen" takes 11 image node(s) and holds none."`;
 
-exports[`every refusal states its fault, its rule and its facts > ref-not-pooled (1): is met and says what is wrong 1`] = `""Pic 3" is @'d by a ref in "Gen" but is not wired into its pool, and only a node in its pool takes a ref. "Pic 3" goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first. The pool of "Gen" takes 3 image node(s) and holds "Pic 0", "Pic 1", "Pic 2"."`;
+exports[`every refusal states its fault, its rule and its facts > ref-not-pooled (1): is met and says what is wrong 1`] = `""Pic 3" is @'d by a ref in "Gen" but is not wired into its pool, and only a node in its pool takes a ref. "Pic 3" goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first, or by an edge with into: "style_images" and a note saying to pick it there and no ref. The pool of "Gen" takes 7 image node(s) and holds "Pic 0", "Pic 1", "Pic 2"."`;
 
 exports[`every refusal states its fault, its rule and its facts > ref-not-pooled (2): is met and says what is wrong 1`] = `""Pic" is @'d by 2 refs in "Gen" but is not wired into its pool, and only a node in its pool takes a ref. "Pic" goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first, or by an edge with into: "style_images" and a note saying to pick it there and no ref. The pool of "Gen" takes 11 image node(s) and holds none."`;
 
@@ -286,7 +286,7 @@ exports[`every refusal states its fault, its rule and its facts > text-source (0
 
 exports[`every refusal states its fault, its rule and its facts > too-many-shots (0): is met and says what is wrong 1`] = `""kling-v4.0-text-to-video" takes at most 6 shots, and this proposal gives 7."`;
 
-exports[`every refusal states its fault, its rule and its facts > way-over-room (0): is met and says what is wrong 1`] = `""qwen-image-edit-multiple-angles" takes 3 image node(s) by "pool", and 4 are going that way ("Pic 0", "Pic 1", "Pic 2", "Pic 3"). An empty image node goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first."`;
+exports[`every refusal states its fault, its rule and its facts > way-over-room (0): is met and says what is wrong 1`] = `""seed-audio-1.5" takes 1 image node(s) by "pool", and 2 are going that way ("Pic 0", "Pic 1"). An empty image node goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first."`;
 
 exports[`every refusal states its fault, its rule and its facts > way-over-room (1): is met and says what is wrong 1`] = `""nano-banana-pro-edit-ultra" takes 11 image node(s) by "pool", and 12 are going that way ("Pic 0", "Pic 1", "Pic 2", "Pic 3", "Pic 4", "Pic 5", "Pic 6", "Pic 7", "Pic 8", "Pic 9", "Pic 10", "Pic 11"). An empty image node goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first, or by an edge with into: "style_images" and a note saying to pick it there and no ref. "style_images" takes 3 image node(s) and holds none."`;
 

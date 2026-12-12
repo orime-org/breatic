@@ -72,7 +72,7 @@ const MATERIALS: MaterialTable = new Map<string, MaterialFacts | "missing">([
 
 const T2I = "nano-banana-2";
 const EDIT = "nano-banana-pro-edit-ultra";
-const ANGLES = "qwen-image-edit-multiple-angles";
+const MUSE = "muse-image-edit";
 const HEAD = "omnihuman-1.5";
 const SCORE = "sonilo-video-to-music";
 const SONG = "mureka-v9.5-generate-song";
@@ -238,8 +238,8 @@ function NOTES(count: number): (typeof NOTE)[] {
   return Array.from({ length: count }, () => NOTE);
 }
 
-/** The values the multiple-angles model has a control for. */
-const ANGLES_SETTABLE = ["distance", "horizontal_angle", "vertical_angle"];
+/** The values Muse Image Edit has a control for. */
+const MUSE_SETTABLE = ["aspect_ratio"];
 
 /** A note to generate a node first. */
 const GEN_FIRST = { slot: { kind: "note" as const, label: "Generate Still first" } };
@@ -719,8 +719,8 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     meets: group([EMPTY_PIC, gen("image", "i2i", EDIT, { prompt: [{ text: "Edit " }, { ref: 0 }, NOTE] })]),
     states: ['"Pic" is @\'d by a ref in "Gen" but is not wired into its pool, and only a node in its pool takes a ref.', '"Pic" goes into "Gen" by an edge with into: "pool" and a ref @\'ing it and a note saying what to do first, or by an edge with into: "style_images" and a note saying to pick it there and no ref.', 'The pool of "Gen" takes 11 image node(s) and holds none.'],
   }, {
-    meets: group(PICS(4).concat([gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, ...REFS(4), ...NOTES(4)] })]), [0, 1, 2].map((i) => ({ fromIndex: i, toIndex: 4, into: "pool" }))),
-    states: ['"Pic 3" is @\'d by a ref in "Gen" but is not wired into its pool', 'The pool of "Gen" takes 3 image node(s) and holds "Pic 0", "Pic 1", "Pic 2".'],
+    meets: group(PICS(4).concat([gen("image", "i2i", MUSE, { prompt: [{ text: "Edit " }, ...REFS(4), ...NOTES(4)] })]), [0, 1, 2].map((i) => ({ fromIndex: i, toIndex: 4, into: "pool" }))),
+    states: ['"Pic 3" is @\'d by a ref in "Gen" but is not wired into its pool', 'The pool of "Gen" takes 7 image node(s) and holds "Pic 0", "Pic 1", "Pic 2".'],
   }, {
     meets: group([EMPTY_PIC, gen("image", "i2i", EDIT, { prompt: [{ text: "Edit " }, { ref: 0 }, { text: " like " }, { ref: 0 }, NOTE] })]),
     states: ['"Pic" is @\'d by 2 refs in "Gen" but is not wired into its pool'],
@@ -744,8 +744,8 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     fix: group([EMPTY_PIC, gen("image", "t2i", T2I, { name: "G1", prompt: [{ text: "Draw " }, NOTE] }), gen("image", "i2i", EDIT, { name: "G2", prompt: [{ text: "Edit " }, { ref: 0 }, NOTE] })], [{ fromIndex: 0, toIndex: 2, into: "pool" }]),
   }],
   "way-over-room": [{
-    meets: group(PICS(4).concat([gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, ...REFS(4), ...NOTES(4)] })]), [0, 1, 2, 3].map((i) => ({ fromIndex: i, toIndex: 4, into: "pool" }))),
-    states: [`"${ANGLES}" takes 3 image node(s) by "pool", and 4 are going that way ("Pic 0", "Pic 1", "Pic 2", "Pic 3").`, 'An empty image node goes into "Gen" by an edge with into: "pool" and a ref @\'ing it and a note saying what to do first.'],
+    meets: group(PICS(2).concat([gen("audio", "tts", "seed-audio-1.5", { prompt: [{ text: "Say hello as " }, ...REFS(2), ...NOTES(2)] })]), [0, 1].map((i) => ({ fromIndex: i, toIndex: 2, into: "pool" }))),
+    states: ['"seed-audio-1.5" takes 1 image node(s) by "pool", and 2 are going that way ("Pic 0", "Pic 1").', 'An empty image node goes into "Gen" by an edge with into: "pool" and a ref @\'ing it and a note saying what to do first.'],
   }, {
     // Over the pool with another way open: the other way is said as a rule, with its room and who holds it.
     meets: group(PICS(12).concat([gen("image", "i2i", EDIT, { prompt: [{ text: "Edit " }, ...REFS(12), ...NOTES(12)] })]), Array.from({ length: 12 }, (_, i) => ({ fromIndex: i, toIndex: 12, into: "pool" }))),
@@ -910,9 +910,9 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: ['"Gen" types 1 mark(s) into its words as text: "{✏️ mood}".'],
   }],
   "param-undeclared": [{
-    meets: group([EMPTY_PIC, gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, { ref: 0 }, NOTE], params: { format: "png" } })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
-    states: [`"${ANGLES}" declares no format. The ones set here: ${ANGLES_SETTABLE.join(", ")}. On node 1 ("Gen"), leave "format" out of params.`],
-    fix: group([EMPTY_PIC, gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, { ref: 0 }, NOTE] })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
+    meets: group([EMPTY_PIC, gen("image", "i2i", MUSE, { prompt: [{ text: "Edit " }, { ref: 0 }, NOTE], params: { format: "png" } })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
+    states: [`"${MUSE}" declares no format. The ones set here: ${MUSE_SETTABLE.join(", ")}. On node 1 ("Gen"), leave "format" out of params.`],
+    fix: group([EMPTY_PIC, gen("image", "i2i", MUSE, { prompt: [{ text: "Edit " }, { ref: 0 }, NOTE] })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
   }],
   "param-from-list": [{
     meets: group([gen("audio", "tts", TTS, { prompt: [{ text: "Hello." }], params: { voice_id: "Dennis" } })]),
@@ -946,9 +946,9 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     fix: group([gen("video", "first_last", OMNI_SHOTS)]),
   }],
   "param-no-control": [{
-    meets: group([EMPTY_PIC, gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, { ref: 0 }, NOTE], params: { output_format: "png" } })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
+    meets: group([EMPTY_PIC, gen("image", "i2i", MUSE, { prompt: [{ text: "Edit " }, { ref: 0 }, NOTE], params: { output_format: "png" } })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
     states: ['On node 1 ("Gen"), leave "output_format" out of params.'],
-    fix: group([EMPTY_PIC, gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, { ref: 0 }, NOTE] })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
+    fix: group([EMPTY_PIC, gen("image", "i2i", MUSE, { prompt: [{ text: "Edit " }, { ref: 0 }, NOTE] })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
   }],
   "param-gated-off": [{
     meets: group([gen("image", "t2i", T2I, { params: { camera: "ARRI Alexa 35" } })]),
@@ -971,8 +971,8 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: ['"voice_description" takes at least 1 character'],
   }],
   "param-off-step": [{
-    meets: group([EMPTY_PIC, gen("image", "i2i", ANGLES, { prompt: [{ text: "Turn " }, { ref: 0 }, NOTE], params: { horizontal_angle: 50 } })], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
-    states: ["so it takes 0, 45"],
+    meets: group([gen("audio", "tts", TTS, { prompt: [{ text: "Hello." }], params: { speed: 0.52 } })]),
+    states: ['"speed" moves in steps of 0.05 from 0.5'],
   }],
   "edge-kind-not-taken": [{
     meets: group([HELD_PIC, DRAW, { ...gen("image", "i2i", EDIT), name: "Edit" }], [{ fromIndex: 0, toIndex: 1, into: "pool" }]),
