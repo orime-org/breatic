@@ -16,6 +16,7 @@
 
 import { useEditRight } from '@web/lib/edit-right';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
+import { columnResizingPluginKey } from '@tiptap/pm/tables';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
@@ -160,6 +161,13 @@ export function useDocumentEditor({
     if (!editor) return;
     const may = editable && right !== false;
     if (editor.isEditable !== may) editor.isEditable = may;
+    // A table column edge under the pointer or being dragged keeps its handle and the resize cursor while the view
+    // cannot be edited, since prosemirror-tables only clears it on a mouse event of an editable view; it is cleared
+    // here, as the library's own mouse leave does, and a drag under way ends with it (inner#2291 design 7.2).
+    const view = editor.prosemirrorView;
+    if (!may && view !== undefined && (columnResizingPluginKey.getState(view.state)?.activeHandle ?? -1) > -1) {
+      view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: -1 }));
+    }
   }, [handle, editable, right]);
 
   // Dim collaborators who have switched away, and tell them when we do.

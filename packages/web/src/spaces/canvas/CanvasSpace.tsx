@@ -1652,6 +1652,9 @@ function CanvasSpaceInner({
 
   const onConnect = React.useCallback(
     (connection: Connection): void => {
+      // A connection held while the right to edit goes is released without a further move, which xyflow still hands
+      // over; it is dropped, as a node drag is (inner#2291 design 7.2).
+      if (readOnlyRef.current) return;
       if (!connection.source || !connection.target) return;
       // Connection-rules backstop (spec §9.1). isValidConnection already
       // blocks an invalid drop in the UI, so this only fires if ReactFlow
