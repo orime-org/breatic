@@ -1005,7 +1005,8 @@ function CanvasSpaceInner({
     if (readOnly && editsNode) closeActivePanel();
   }, [readOnly, editsNode, closeActivePanel]);
   useEditRightLost(() => {
-    if (!editsNode) return false;
+    if (pickForNodeId !== null) endPick();
+    if (!editsNode) return pickForNodeId !== null;
     closeActivePanel();
     return true;
   });

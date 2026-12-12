@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useEditRightLosses } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { cn } from '@web/lib/utils';
@@ -196,6 +197,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   spaceId = null,
   writeAccess = 'unknown',
 }: DocumentEditorProps): React.JSX.Element {
+  // The link toolbar's key: each loss of the right remounts it, dropping a typed address (inner#2291 design 7.2).
+  const editRightLosses = useEditRightLosses();
   const body = React.useRef<HTMLDivElement>(null);
   // The same element as state, for the hooks that wait for it to exist.
   const [bodyRoot, setBodyRoot] = React.useState<HTMLDivElement | null>(null);
@@ -678,6 +681,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           editor is editable. */}
       {viewport !== null && !readOnly && (
         <DocumentLinkToolbar
+          key={editRightLosses}
           editor={handle.editor}
           viewport={viewport}
           yielding={selectionHoldsText}
