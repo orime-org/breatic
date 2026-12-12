@@ -385,7 +385,7 @@ export function renderProductGuide(): string {
   const joinCap = getMiniToolsConfig().join_max_clips;
   return [
     "## The top bar",
-    "Left to right: the brand mark, which opens our website in a new tab; an arrow with the word Studio, which " +
+    `Left to right: the brand mark, which opens our website in a new tab; an arrow with the word ${quoted(t("glossary.studio"))}, which ` +
       "goes back to the studio; the project's name, which the project's owner or the studio's admin renames by " +
       "double-clicking it (Enter or clicking away saves, Esc or an empty name keeps the old one); and the user's role, " +
       `${quoted(t("role.owner"))} or ${quoted(t("role.editor"))}.`,
@@ -814,7 +814,7 @@ export function renderProductGuide(): string {
       "the node shows the failure. Any other file becomes a text node holding its text: plain text, PDF, Word " +
       "(.docx) and Excel (.xlsx, .xls) files work; other kinds, older .doc files included, show an error in the " +
       "node. An empty file makes no node, and a message names it. Several files at once arrive four to a row " +
-      "inside a new group named, in every language, like 3 files; if only one of them is accepted, it arrives " +
+      `inside a new group named in the language of whoever dropped them, like ${quoted(t("canvas.defaultName.batch", { count: 3 }))}; if only one of them is accepted, it arrives ` +
       "alone. Files dropped on top of a node, or pasted while a node is selected, still make new nodes: to fill " +
       "a node that exists, use double-click or its right-click menu (the Node menus section).",
     `- ${quoted(t("menu.item.upload"))} (an arrow pointing up out of a tray) in that menu opens a file picker ` +
@@ -1145,7 +1145,7 @@ export function renderProductGuide(): string {
       "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
       "to click, and hides while a panel is open on the node. With two or more that succeeded, the last square, whose " +
       `tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with that number, puts each successful result ` +
-      "in a node of its own to the right, named such as SPLIT-1- and the node's name, in a new group named SPLIT- and " +
+      `in a node of its own to the right, named such as ${t("canvas.nodeNamePrefix.SPLIT")}-1- and the node's name, in a new group named ${t("canvas.nodeNamePrefix.SPLIT")}- and ` +
       "the node's name, with a line from the node to each. Each press makes another such group further right; one " +
       "undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
@@ -1707,7 +1707,7 @@ export function renderProductGuide(): string {
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
       `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
-      "Vocals / Instrumental makes two new nodes and Speech / Effects / Music three, a line under the choice naming them; " +
+      `${quoted(t("canvas.miniTool.audio.separate.variant.0"))} makes two new nodes and ${quoted(t("canvas.miniTool.audio.separate.variant.1"))} three, a line under the choice naming them; ` +
       "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
@@ -1732,9 +1732,9 @@ export function renderProductGuide(): string {
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
       "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
       "Pressing the arrow puts the result in new nodes to " +
-      "the right of the source, joined to it by a line and named after it (such as CROP- followed by its name); " +
+      `the right of the source, joined to it by a line and named after it (such as ${t("canvas.nodeNamePrefix.CROP")}- followed by its name); ` +
       `${quoted(t("canvas.miniTool.image.grid.label"))} cuts only the picked tiles and lays each out at the row and ` +
-      "column it was cut from, inside a new group named GRID- followed by the source's name (even when one tile is " +
+      `column it was cut from, inside a new group named ${t("canvas.nodeNamePrefix.GRID")}- followed by the source's name (even when one tile is ` +
       "picked), each tile named by its place (GRID-r1c1- and so on, then the source's name), and selects the group. " +
       "When the new nodes are not already in view, the canvas slides to show them, with the source too when both " +
       "fit at the current zoom, and zooms out only when the new nodes alone do not fit. " +

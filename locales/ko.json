@@ -153,7 +153,7 @@
       },
       "studio_transfer": {
         "subject": "{initiator} 님이 {studio}을(를) 넘기려고 합니다",
-        "lead": "<b>{initiator}</b> 님이 회원님을 스튜디오 <b>{studio}</b>의 <code>관리자</code>으로 지정하려고 합니다.",
+        "lead": "<b>{initiator}</b> 님이 회원님을 스튜디오 <b>{studio}</b>의 <code>관리자</code>로 지정하려고 합니다.",
         "action": "이 이전 요청 보기"
       },
       "project_transfer": {

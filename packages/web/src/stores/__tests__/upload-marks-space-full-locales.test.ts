@@ -40,11 +40,14 @@ function placeholders(message: string): string[] {
   return [...new Set([...message.matchAll(/\{\s*([A-Za-z_]\w*)\s*[,}]/g)].map((match) => match[1]))].sort();
 }
 
+/** The glossary name of the product noun Space in each translated language (inner#2384). */
+const SPACE_NAME = { 'zh-CN': '空间', 'zh-TW': '空間', ja: 'スペース', ko: '스페이스' } as const;
+
 const MESSAGES = [
   {
     name: 'full',
     en: 'Text not added: this Space is full.',
-    zhCN: '文字没有写入：这个 Space 已满。',
+    zhCN: '文字没有写入：这个空间已满。',
     args: [],
   },
 ] as const;
@@ -75,7 +78,7 @@ describe.each(MESSAGES)('the text node upload mark for $name', ({ en, zhCN, args
 
   it.each(
     LOCALE_CATALOGS.filter(([tag]) => tag !== 'en').map(([tag, catalog]) => [tag, catalog] as const),
-  )('keeps the product noun Space untranslated in %s', (_tag, catalog) => {
-    expect(readPath(catalog, keys[0] ?? '')).toEqual(expect.stringContaining('Space'));
+  )('names the product noun Space by its glossary name in %s', (tag, catalog) => {
+    expect(readPath(catalog, keys[0] ?? '')).toEqual(expect.stringContaining(SPACE_NAME[tag as keyof typeof SPACE_NAME]));
   });
 });

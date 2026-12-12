@@ -42,6 +42,7 @@ export const REASONS = {
   OLD_REPLIES: "Drawn only on replies stored before the feature that replaced it; nothing new shows it.",
   ONE_TEMPLATE_GOAL: "The name of a template that is the only one of its goal in every panel; the goal row stands for it, so the name is never drawn.",
   MOTION_NOT_OFFERED: "Shown only by a way to make a Motion Space, which the web does not offer for now (inner#2246).",
+  AGENT_TERMS: "Read only into the Agent's system prompt, which lists Breatic's things by their names on screen; no screen draws it by this key.",
 } as const;
 
 /** The guide describes the message: this phrase, which restates it, is in the guide. */
@@ -108,15 +109,29 @@ const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntri
   ]),
 );
 
-/** Every message the guide does not quote, and what the guide does with it. */
 /** The words a mini-tool's results are named with: the guide says what they are, not each one (inner#2384). */
 const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntries(
-  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE"].includes(prefix))
+  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT", "CROP", "GRID"].includes(prefix))
     .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
 );
 
+/** Every message the guide does not quote, and what the guide does with it. */
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   ...TOOL_NAME_PREFIXES,
+  // The names of Breatic's things the Agent's system prompt lists (inner#2384 design 6); the Studio roles show on the Studio page.
+  "glossary.project": { excluded: REASONS.AGENT_TERMS },
+  "glossary.space": { excluded: REASONS.AGENT_TERMS },
+  "glossary.work": { excluded: REASONS.AGENT_TERMS },
+  "glossary.agent": { excluded: REASONS.AGENT_TERMS },
+  "glossary.slug": { excluded: REASONS.AGENT_TERMS },
+  "studio.container.members.roleAdmin": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.members.roleMaintainer": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.members.roleGuest": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  // A mini-tool's option names, in the interface language (inner#2384 design 4).
+  "canvas.miniTool.image.crop.option.aspect.free": { described: /takes a ratio and a size in pixels in the panel/ },
+  "canvas.miniTool.image.crop.option.aspect.original": { described: /takes a ratio and a size in pixels in the panel/ },
+  "canvas.miniTool.video.crop.option.aspect.free": { described: /takes a ratio and a size in pixels in the panel/ },
+  "canvas.miniTool.video.crop.option.aspect.original": { described: /takes a ratio and a size in pixels in the panel/ },
   "canvas.miniTool.videoUI.analysisFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.miniTool.videoUI.cutPoint": { excluded: REASONS.SCREEN_READER, look: /each cut's seconds can be edited in its own numbered row/ },
   "canvas.miniTool.videoUI.viewerMode": { excluded: REASONS.VIEWERS_ONLY },
@@ -567,6 +582,12 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.param.pan.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.width.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.room.label": { excluded: REASONS.MODEL_SETTING_NAME },
+  "canvas.miniTool.audio.reverb.option.room.small_room": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.medium_room": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.large_room": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.church_hall": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.cathedral": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.bathroom": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.param.amount.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.semitones.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.cents.label": { excluded: REASONS.MODEL_SETTING_NAME },
@@ -576,6 +597,10 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.dynamics.release": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.dynamics.makeup": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.audio.normalize.note": { excluded: REASONS.TOOL_NOTE },
+  "canvas.miniTool.audio.normalize.option.target.-14": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.normalize.option.target.-16": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.normalize.option.target.-23": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.normalize.option.target.-24": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.param.range.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.value.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.intensity.label": { excluded: REASONS.MODEL_SETTING_NAME },
@@ -1482,7 +1507,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.shortcuts.gesture.wheel": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "chrome.help.trigger": { excluded: REASONS.SCREEN_READER, look: /question-mark icon/ },
   "chrome.aria.agentColumnWidth": { excluded: REASONS.SCREEN_READER, look: /dragging the line between it and the space/ },
-  "chrome.aria.backToStudio": { excluded: REASONS.SCREEN_READER, look: /an arrow with the word Studio/ },
+  "chrome.aria.backToStudio": { excluded: REASONS.SCREEN_READER, look: /an arrow with the word "Studio"/ },
   "chrome.aria.creditsBalance": { excluded: REASONS.SCREEN_READER, look: /a star with the credits left/ },
   "chrome.aria.home": { excluded: REASONS.SCREEN_READER, look: /the brand mark/ },
   "chrome.aria.language": { excluded: REASONS.SCREEN_READER, look: /a globe with the current language/ },
@@ -2046,7 +2071,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.threeD.importModel.dropFiles": { described: /or files dropped on it/ },
   "spaces.threeD.importModel.inputLimit": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.threeD.importModel.readOnly": { excluded: REASONS.VIEWERS_ONLY },
-  "spaces.threeD.viewfinder.ratio": { excluded: REASONS.SCREEN_READER, look: /the aspect ratio \(Free, 16:9/ },
+  "spaces.threeD.viewfinder.ratio": { excluded: REASONS.SCREEN_READER, look: /the aspect ratio \("Free", 16:9/ },
   "spaces.threeD.viewfinder.size": { described: /the still's size in pixels/ },
   "spaces.threeD.viewfinder.captureFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.threeD.viewfinder.copyFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },

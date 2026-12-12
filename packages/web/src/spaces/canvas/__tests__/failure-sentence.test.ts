@@ -152,21 +152,26 @@ describe('a run on an account key that failed', () => {
   });
 
   it('says whose key and which upstream in each language, for every reason', () => {
+    // The Studio Admin in each language's glossary name (Studio + Admin).
+    const studioAdmin: Record<string, string> = {
+      en: 'Studio Admin', 'zh-CN': '工作室管理员', 'zh-TW': '工作室管理員', ja: 'スタジオ管理者', ko: '스튜디오 관리자',
+    };
     for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
       setLocale(locale);
+      const admin = studioAdmin[locale];
       const t = renderHook(() => useTranslation()).result.current;
       for (const keyReason of ['invalid', 'no_balance', 'model_not_found', 'rate_limited', undefined] as const) {
         const stored = encodeTaskFailure('account_key_failed', { upstream: 'wavespeed', ...(keyReason === undefined ? {} : { keyReason }) });
         const mine = failureSentence(stored, t, undefined, own);
         const theirs = failureSentence(stored, t, undefined, admins);
         expect(mine, `${locale} ${keyReason}`).toContain('WaveSpeed Cloud');
-        expect(theirs, `${locale} ${keyReason}`).toContain('Studio Admin');
-        expect(mine, `${locale} ${keyReason}`).not.toContain('Studio Admin');
+        expect(theirs, `${locale} ${keyReason}`).toContain(admin);
+        expect(mine, `${locale} ${keyReason}`).not.toContain(admin);
         expect(`${mine}${theirs}`, `${locale} ${keyReason}`).not.toMatch(/[{}]|account_key/);
       }
       const missingMine = failureSentence('account_key_missing', t, undefined, own);
       const missingTheirs = failureSentence('account_key_missing', t, undefined, admins);
-      expect(missingTheirs, locale).toContain('Studio Admin');
+      expect(missingTheirs, locale).toContain(admin);
       expect(missingMine, locale).not.toBe(missingTheirs);
     }
   });

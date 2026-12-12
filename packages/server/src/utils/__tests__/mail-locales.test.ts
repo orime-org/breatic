@@ -13,8 +13,8 @@
  * `&`, `*`, `_` or a backtick shows as those characters, escaped once. And
  * every mail carries the same layout: the configured logo, the English
  * slogan, a heading, a button only when there is something to do, and the
- * footer — each in the recipient's language except the slogan, the product's
- * own names and the social links —
+ * footer — each in the recipient's language except the slogan, the Breatic
+ * name and the social links —
  * with a plain-text part saying the same thing.
  */
 
@@ -43,6 +43,14 @@ import { buildSignupCodeMail, buildPasswordResetMail } from "@server/modules/aut
 loadLocales();
 
 const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+/** Each role's name in each language, from the glossary every catalog follows (inner#2384). */
+const ROLE_NAMES: Record<(typeof LOCALES)[number], Record<"admin" | "maintainer" | "editor", string>> = {
+  en: { admin: "Admin", maintainer: "Maintainer", editor: "Editor" },
+  "zh-CN": { admin: "管理员", maintainer: "维护者", editor: "编辑者" },
+  "zh-TW": { admin: "管理員", maintainer: "維護者", editor: "編輯者" },
+  ja: { admin: "管理者", maintainer: "メンテナー", editor: "編集者" },
+  ko: { admin: "관리자", maintainer: "유지관리자", editor: "편집자" },
+};
 const SIGNUP_CODE = "048213";
 const NAME = "A<b>&_*`x";
 const ESCAPED = "A&lt;b&gt;&amp;_*`x";
@@ -182,11 +190,12 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
 
   it("puts the links, bold names and roles where the catalog marks them", () => {
     expect(mails.studioInvite!.html).toContain(`<strong>${ESCAPED}</strong>`);
-    expect(mails.studioInvite!.html).toMatch(/<code[^>]*>Maintainer<\/code>/);
-    expect(mails.projectInvite!.html).toMatch(/<code[^>]*>Editor<\/code>/);
+    const role = ROLE_NAMES[locale];
+    expect(mails.studioInvite!.html).toMatch(new RegExp(`<code[^>]*>${role.maintainer}</code>`));
+    expect(mails.projectInvite!.html).toMatch(new RegExp(`<code[^>]*>${role.editor}</code>`));
     expect(mails.roleUpgrade!.html).toContain(`<em>${ESCAPED}</em>`);
-    expect(mails.roleUpgrade!.html).toMatch(/<code[^>]*>Editor<\/code>/);
-    expect(mails.studioTransfer!.html).toMatch(/<code[^>]*>Admin<\/code>/);
+    expect(mails.roleUpgrade!.html).toMatch(new RegExp(`<code[^>]*>${role.editor}</code>`));
+    expect(mails.studioTransfer!.html).toMatch(new RegExp(`<code[^>]*>${role.admin}</code>`));
   });
 
   it.each(KINDS)("%s is laid out with the logo, slogan, heading and footer", (kind) => {

@@ -1615,7 +1615,10 @@ describe('sound, music and voice templates (inner#1825)', () => {
   it('has the four sections joined as the trimmed clips, named as the cut names them, in every language (round 2)', () => {
     const template = sound('section-mapped-score');
     for (const locale of LOCALES) {
-      expect(raw(locale, textKey(template, 'step.join')), locale).toContain('CUT-');
+      // The cut's results are named in each language's own word (inner#2384 design 5).
+      const cut = raw(locale, 'canvas.nodeNamePrefix.CUT');
+      expect(cut, `${locale} cut prefix`).toBeTruthy();
+      expect(raw(locale, textKey(template, 'step.join')), locale).toContain(`${cut ?? ''}-`);
     }
   });
 

@@ -111,11 +111,11 @@ describe('H-34 the spend caps section', () => {
     spendLimits.mockResolvedValue(LIMITS);
     renderTab(<CreditsTab slug='acme' />);
     expect(await screen.findByText('花费上限')).toBeInTheDocument();
-    for (const text of ['Studio 每月总额上限', '每人每月上限默认值', '本月 Studio 已花', '重置于', '本月已花', '生效上限']) {
+    for (const text of ['工作室每月总额上限', '每人每月上限默认值', '本月工作室已花', '重置于', '本月已花', '生效上限']) {
       expect(screen.getAllByText(text).length, text).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText('Studio 成员')).toHaveLength(3);
-    expect(screen.getByText('Project 协作者')).toBeInTheDocument();
+    expect(screen.getAllByText('工作室成员')).toHaveLength(3);
+    expect(screen.getByText('项目协作者')).toBeInTheDocument();
     expect(screen.getByText('已离开（只读）')).toBeInTheDocument();
     expect(screen.getByText('不限')).toBeInTheDocument();
     expect(screen.getByText('0（禁止花积分）')).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe('H-34 the spend caps section', () => {
     spendLimits.mockResolvedValue(LIMITS);
     renderTab(<CreditsTab slug='acme' />);
     await screen.findByText('花费上限');
-    for (const name of ['Studio 成员', 'Project 协作者']) {
+    for (const name of ['工作室成员', '项目协作者']) {
       for (const cell of screen.getAllByText(name)) expect(within(cell.closest('tr')!).getAllByRole('button')).toHaveLength(1);
     }
   });
@@ -149,7 +149,7 @@ describe('H-34 the spend caps section', () => {
   it('breaks a relation only between words', async () => {
     spendLimits.mockResolvedValue(LIMITS);
     renderTab(<CreditsTab slug='acme' />);
-    expect(await screen.findByText('Project 协作者')).toHaveClass('break-keep');
+    expect(await screen.findByText('项目协作者')).toHaveClass('break-keep');
   });
 
   // inner#1968 visual round 2: a name cut short shows in full under the pointer.
@@ -187,7 +187,7 @@ describe('the spend caps section when it cannot be read', () => {
     renderTab(<CreditsTab slug='acme' />);
     expect(await screen.findByText('无法读取花费上限。')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '再试一次' }));
-    expect(await screen.findByText('Studio 每月总额上限')).toBeInTheDocument();
+    expect(await screen.findByText('工作室每月总额上限')).toBeInTheDocument();
   });
 });
 

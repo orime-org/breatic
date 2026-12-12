@@ -60,18 +60,18 @@ export const COPY_V2_EN = {
   T_WAIT: 'This Space is full. It will finish once some content is deleted.',
 } as const;
 
-/** Copy literals (spec 0.5), Simplified Chinese. */
+/** Copy literals (spec 0.5), Simplified Chinese, naming Space by its glossary name (inner#2384). */
 export const COPY_V2_ZH_CN = {
-  N_WARNING: (u: string, l: string): string => `这个 Space 已用 ${u}，超过 ${l} 后将不能再添加内容。`,
-  N_FULL: (u: string, l: string): string => `这个 Space 已满（${u} / ${l}），只能删除内容，降到上限以下后才能继续编辑。`,
-  N_OVER: (u: string, l: string): string => `这个 Space 已超出上限（${u} / ${l}），只能整个删除节点、片段、模型或整段内容。`,
-  T_ADD: '这个 Space 已满，删除一些内容后才能继续编辑。',
-  T_COMPOUND: '这个 Space 已满，这项删除还要改动其他内容，暂时不能执行。',
-  T_OVER: '这个 Space 已超出上限，请整个删除节点、片段、模型或整段内容。',
-  T_OVER_CLIP: '这个 Space 已超出上限，请删除整个片段。',
-  T_RESYNC: '你刚才的改动超出了这个 Space 的大小上限，没有保存。',
-  T_PROPOSAL: '这个 Space 已满，提案没有放进去。',
-  T_REASON: '这个 Space 已满。',
-  T_TEXT: '文字没有写入：这个 Space 已满。',
-  T_WAIT: '这个 Space 已满，删除一些内容后会自动完成。',
+  N_WARNING: (u: string, l: string): string => `这个空间已用 ${u}，超过 ${l} 后将不能再添加内容。`,
+  N_FULL: (u: string, l: string): string => `这个空间已满（${u} / ${l}），只能删除内容，降到上限以下后才能继续编辑。`,
+  N_OVER: (u: string, l: string): string => `这个空间已超出上限（${u} / ${l}），只能整个删除节点、片段、模型或整段内容。`,
+  T_ADD: '这个空间已满，删除一些内容后才能继续编辑。',
+  T_COMPOUND: '这个空间已满，这项删除还要改动其他内容，暂时不能执行。',
+  T_OVER: '这个空间已超出上限，请整个删除节点、片段、模型或整段内容。',
+  T_OVER_CLIP: '这个空间已超出上限，请删除整个片段。',
+  T_RESYNC: '你刚才的改动超出了这个空间的大小上限，没有保存。',
+  T_PROPOSAL: '这个空间已满，提案没有放进去。',
+  T_REASON: '这个空间已满。',
+  T_TEXT: '文字没有写入：这个空间已满。',
+  T_WAIT: '这个空间已满，删除一些内容后会自动完成。',
 } as const;
