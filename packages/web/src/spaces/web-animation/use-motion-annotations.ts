@@ -92,9 +92,11 @@ export interface MotionAnnotations {
  */
 export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnotations {
   const { threads, sending, selectedId, focusThreadId, baseExecutionId, showResult, locate, openPanel, seek, onFocused } = input;
-  // The thread or the annotation being sent whose card is open.
-  const [activeThreadId, setActiveThreadId] = React.useState<string | null>(null);
-  const [cardKey, setCardKey] = React.useState<string | null>(null);
+  // The thread or the annotation being sent whose card is open, and the card's key: kept when a sent one is written, so
+  // the same card takes the thread.
+  const [openCard, setOpenCard] = React.useState<{ id: string; key: string } | null>(null);
+  const activeThreadId = openCard?.id ?? null;
+  const cardKey = openCard?.key ?? null;
   const [filter, setFilter] = React.useState<AnnotationFilter>('open');
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const [drafts, setDrafts] = React.useState<ReadonlyMap<string, string>>(() => new Map());
@@ -121,7 +123,7 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
   const [shownId, setShownId] = React.useState(selectedId);
   if (selectedId !== shownId) {
     setShownId(selectedId);
-    if (selectedId !== null && activeAnchor !== null && activeAnchor.executionId !== selectedId) setActiveThreadId(null);
+    if (selectedId !== null && activeAnchor !== null && activeAnchor.executionId !== selectedId) setOpenCard(null);
   }
   const unresolvedCount = threads.filter((thread) => !thread.resolved && thread.deletedAt === undefined).length;
   // The open threads on the result a modification started from, earliest first (design §10.1).
@@ -136,8 +138,7 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
     if (anchor === null) return;
     showResult(() => {
       setDetailsOpen(false);
-      setActiveThreadId(threadId);
-      setCardKey(threadId);
+      setOpenCard({ id: threadId, key: threadId });
       if (thread?.resolved === true) setFilter('all');
       setReveal({ threadId });
       openPanel();
@@ -156,12 +157,11 @@ export function useMotionAnnotations(input: MotionAnnotationsInput): MotionAnnot
       locate(baseExecutionId, null);
     });
   }, [openOnBase, openThread, baseExecutionId, showResult, locate]);
-  const closeThread = React.useCallback((): void => setActiveThreadId(null), []);
+  const closeThread = React.useCallback((): void => setOpenCard(null), []);
   const showSent = React.useCallback((id: string): void => {
-    setActiveThreadId(id);
-    setCardKey(id);
+    setOpenCard({ id, key: id });
   }, []);
-  const showWritten = React.useCallback((id: string, threadId: string): void => setActiveThreadId((open) => (open === id ? threadId : open)), []);
+  const showWritten = React.useCallback((id: string, threadId: string): void => setOpenCard((open) => (open?.id === id ? { id: threadId, key: open.key } : open)), []);
   const setDraft = React.useCallback((threadId: string, body: string): void => setDrafts((current) => {
     const next = new Map(current);
     if (body === '') next.delete(threadId);

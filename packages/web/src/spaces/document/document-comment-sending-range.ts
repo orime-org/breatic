@@ -18,6 +18,7 @@ import { relativePositionToAbsolutePosition } from 'y-prosemirror';
 import * as Y from 'yjs';
 
 import { DRAFT_MARK_CLASS } from '@web/spaces/document/document-comment-draft-range';
+import { mediaBlockIdOf } from '@web/spaces/document/document-comment-media';
 import { segmentsOf } from '@web/spaces/document/document-comment-post';
 import { syncBindingOf } from '@web/spaces/document/document-link-tracking';
 import { changesText, letterBounds, localRangeTracker, type HeldLocalRange, type LocalRange, type LocalRangeTracker } from '@web/spaces/document/document-local-range';
@@ -123,7 +124,7 @@ function placed(state: EditorState, queued: readonly QueuedAnnotation[]): readon
     const known = current.find((item) => item.id === id);
     if (known !== undefined) return [known];
     const { target, threadMetadata } = write.payload;
-    const mediaBlockId = threadMetadata !== undefined && 'mediaBlockId' in threadMetadata ? threadMetadata.mediaBlockId ?? null : null;
+    const mediaBlockId = mediaBlockIdOf(threadMetadata);
     return [{ id, mediaBlockId, slots: stretchesOf(state, target.surface === 'document' ? target.segments ?? [] : []), entry: 0 }];
   });
   return comments.length === current.length && comments.every((comment, index) => comment === current[index]) ? current : comments;

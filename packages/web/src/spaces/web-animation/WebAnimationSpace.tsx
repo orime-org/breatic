@@ -341,8 +341,8 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   const queued = useQueuedAnnotations(threadSendGroup(store, NEW_THREADS) ?? '');
   const sending = React.useMemo(() => sendingAnnotations(queued), [queued]);
   const unlistedIds = React.useMemo(() => {
-    const annotated = [...threads.map((thread) => anchorOf(thread)?.executionId), ...sending.map(({ anchor }) => anchor.executionId)];
-    return [...new Set(annotated.filter((id) => id !== undefined && id !== selectedId && !lists.byId.has(id)))] as string[];
+    const annotated = [...threads.flatMap((thread) => anchorOf(thread)?.executionId ?? []), ...sending.map(({ anchor }) => anchor.executionId)];
+    return [...new Set(annotated.filter((id) => id !== selectedId && !lists.byId.has(id)))];
   }, [threads, sending, lists.byId, selectedId]);
   const unlistedRows = useQueries({
     queries: unlistedIds.map((id) => byIdQuery(projectId, spaceId, id)),

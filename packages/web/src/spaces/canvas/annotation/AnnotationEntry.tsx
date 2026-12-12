@@ -155,6 +155,18 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
         ? NOTE_BOX_MAX_HEIGHT
         : null;
 
+  /**
+   * Words under this entry's cap, if it has one.
+   * @param inner - The words, or the box rewriting them.
+   * @returns Them, in a scroller when capped.
+   */
+  const scrolled = (inner: React.ReactNode): React.ReactNode =>
+    cap === null ? inner : (
+      <NoteScroller cap={cap} viewportRef={boxViewport} data-testid={`${testId}-scroller`}>
+        {inner}
+      </NoteScroller>
+    );
+
   // What a cap applies to: the words, settled or being rewritten. The buttons
   // below stay out of it — swept in, they went below the fold on anything long
   // enough to fill the cap and the user had to scroll the box they were
@@ -166,7 +178,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
         lead={lead}
         statusAtEnd
         textClassName='text-xs'
-        scroller={cap === null ? undefined : (scrolled) => <NoteScroller cap={cap}>{scrolled}</NoteScroller>}
+        scroller={scrolled}
       />
     ) : editing === undefined ? (
       <AnnotationBody source={content} />
@@ -297,17 +309,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             the box grows with what is typed and nothing else bounds it, so
             inside the thread's own 180px scroller a long rewrite pushed its
             buttons below the fold — the body's shape, one level down. */}
-        {cap === null || rewrite !== undefined ? (
-          words
-        ) : (
-          <NoteScroller
-            cap={cap}
-            viewportRef={boxViewport}
-            data-testid={`${testId}-scroller`}
-          >
-            {words}
-          </NoteScroller>
-        )}
+        {rewrite === undefined ? scrolled(words) : words}
         {buttons}
       </div>
     </div>
