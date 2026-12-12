@@ -98,6 +98,8 @@ afterEach(async () => {
 
 /** Mounts the page over the editor. */
 function mountPage(): void {
+  // As DocumentSpace does for a body the user may not change.
+  handle.editor.isEditable = role === 'editor';
   const page = (
     <AnnotationPlaceProvider place={PLACE}>
       <DocumentEditor handle={handle} myRole={role} readOnly={role !== 'editor'} />

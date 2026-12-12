@@ -18,12 +18,14 @@ import { relativePositionToAbsolutePosition } from 'y-prosemirror';
 import * as Y from 'yjs';
 
 import { DRAFT_MARK_CLASS } from '@web/spaces/document/document-comment-draft-range';
+import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
 import { mediaBlockIdOf } from '@web/spaces/document/document-comment-media';
 import { segmentsOf } from '@web/spaces/document/document-comment-post';
 import { syncBindingOf } from '@web/spaces/document/document-link-tracking';
 import { changesText, letterBounds, localRangeTracker, type HeldLocalRange, type LocalRange, type LocalRangeTracker } from '@web/spaces/document/document-local-range';
 import { watchPluginState } from '@web/spaces/document/document-plugin-watch';
-import { reviseAnnotation, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { onAnnotationLanded, reviseAnnotation, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import type { AnnotationWriteResult } from '@web/data/yjs/annotation-rpc-client';
 
 /** One comment being sent: its stretches of words, or the block it is on. */
 interface SendingComment extends HeldLocalRange {
@@ -130,6 +132,27 @@ function placed(state: EditorState, queued: readonly QueuedAnnotation[]): readon
   return comments.length === current.length && comments.every((comment, index) => comment === current[index]) ? current : comments;
 }
 
+/**
+ * Mark the words a comment was following once collab has written its thread, for a user who may change the body
+ * (inner#2291 design 4.4). Collab marked them by the request's positions, which the body may have outrun; marks already
+ * there are left as they are.
+ * @param editor - Whether the user may change the body now.
+ * @param editor.isEditable - The editor's own answer.
+ * @param view - The editor view.
+ * @param id - The comment's id in the send queue.
+ * @param result - Collab's answer, with the thread's id.
+ */
+function markWritten(editor: { readonly isEditable: boolean }, view: EditorView, id: string, result: AnnotationWriteResult): void {
+  if (!editor.isEditable) return;
+  const comment = sendingIn(view.state).find((item) => item.id === id);
+  const markType = view.state.schema.marks[COMMENT_MARK];
+  if (comment === undefined || comment.mediaBlockId !== null || markType === undefined) return;
+  const mark = markType.create({ threadId: (result as { threadId: string }).threadId, orphan: false });
+  const tr = view.state.tr;
+  for (const { from, to } of stretchesLeft(comment)) tr.addMark(from, to, mark);
+  if (tr.docChanged) view.dispatch(tr);
+}
+
 const watch = watchPluginState(sendingIn);
 
 /** Hear about every change to where the comments being sent stand. */
@@ -145,7 +168,7 @@ interface Carrying {
  * The extension that keeps the comments being sent on their words.
  * @returns The extension, for the assembly to register.
  */
-export const documentCommentSending = createExtension(() => {
+export const documentCommentSending = createExtension(({ editor }: { editor: { readonly isEditable: boolean } }) => {
   const carryings = new Map<string, Carrying>();
   /**
    * One comment's carrying, made when first asked for.
@@ -218,6 +241,8 @@ export const documentCommentSending = createExtension(() => {
          */
         view: (view) => {
           const watching = watch.view(view);
+          // Heard before the comment leaves the queue, so its words are marked in the frame its card goes.
+          const stopLanded = onAnnotationLanded((note, result) => markWritten(editor, view, note.id, result));
           return {
             update: (next: EditorView, prev: EditorState): void => {
               const held = sendingIn(next.state);
@@ -236,6 +261,7 @@ export const documentCommentSending = createExtension(() => {
             destroy: (): void => {
               for (const { naming } of carryings.values()) naming?.destroy();
               carryings.clear();
+              stopLanded();
               watching.destroy?.();
             },
           };
