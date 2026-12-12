@@ -18,13 +18,14 @@ import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
 import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
 
-import { nodeDataMap, readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
+import { readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
+import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 import type { FitInput } from '@web/pages/project/chat/canvas-fit';
@@ -116,7 +117,7 @@ export function readCanvas(
   const snapshot = snapshotOfPick(
     { nodes, edges: links },
     picked ?? nodes.map((n) => n.id),
-    { dataOf: (id) => nodeDataMap(doc, id), catalog, firstVoiceOf },
+    pickReaders(catalog, doc, firstVoiceOf),
   );
   if (snapshot === null) return { nodes: [], edges: [], links: [] };
   const selected = selectedOn(spaceId, nodes);

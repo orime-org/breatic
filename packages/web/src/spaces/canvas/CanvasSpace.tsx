@@ -127,7 +127,7 @@ import {
 import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
-import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
+import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { conflictsPressedAgain, editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -2593,7 +2593,7 @@ function CanvasSpaceInner({
       // Checked in the same tick as the write, so nothing changes between the two (inner#2039 design 5.5).
       if (proposal.spaceId !== undefined && models !== undefined) {
         const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-        const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(queryClient, models, doc) });
+        const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, cachedFirstVoiceOf(queryClient)) });
         const landed = nodesLandedBy(projectId, spaceId, card);
         const stopped = landed.size === 0 ? conflicts : conflictsPressedAgain(proposal, conflicts, landed);
         if (landed.size > 0 && stopped.length === 0) {
@@ -2671,7 +2671,7 @@ function CanvasSpaceInner({
       }
       const doc = getDoc(name);
       void withFirstVoices(queryClient, (firstVoiceOf) =>
-        editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: { ...pickReaders(queryClient, models, doc), firstVoiceOf } }),
+        editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, firstVoiceOf) }),
       ).then(() => {
         // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
         if (!hasDoc(name)) { settle('failed'); return; }
