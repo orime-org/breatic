@@ -547,10 +547,18 @@ describe("a song node's lyrics written from a text node (implementation adversar
   it("records the lyrics the node's mode held when a lyrics edge goes into it", async () => {
     const SONG = songCanvas();
     const lyrics = { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] };
-    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, lyrics], {
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }, lyrics], {
       edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],
     }), [SONG]));
     expect(beforeOf(answer, 0)).toEqual(recordOf(SONG, "n-song"));
+  });
+
+  it("asks for a rerun of a song whose lyrics an edge rewrites, as a slot edge does", async () => {
+    const lyrics = { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] };
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, lyrics], {
+      edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }],
+    }), [songCanvas()]));
+    expect(reason).toContain("mark \"Song\" (n-song) rerun");
   });
 });
 
@@ -955,7 +963,7 @@ describe("an existing node judged by what it ends with (implementation adversary
 
   it("writes lyrics into an empty song node", async () => {
     const canvas = withNode({ id: "n-song", type: "audio", name: "Song", generation: { mode: "t2m", model: SONG_MODEL, params: {} } });
-    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] }), [canvas]));
+    const answer = await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", prompt: [{ text: "A pop song." }] }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] }), [canvas]));
     expect(answer.nodes[0]).toMatchObject({ role: "generate", existing: "n-song" });
   });
 
@@ -1013,7 +1021,7 @@ describe("an existing node judged by what it ends with (implementation adversary
   it("turns away a replacement of lyrics or a param that reached the agent cut short", async () => {
     const canvas = songCanvas();
     const cut = (field: string): ReadCanvas => ({ ...canvas, nodes: canvas.nodes.map((node) => (node.id === "n-song" ? { ...node, cut: [field] } : node)) });
-    const lyrics = onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
+    const lyrics = onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
     expect((await failureOf(propose(lyrics, [cut("lyrics")])))?.forModel).toContain("lyrics");
     const param = onCanvas([{ role: "generate", type: "audio", existing: "n-song", params: { compose_from: "melody" } }]);
     expect((await failureOf(propose(param, [cut("compose_from")])))?.forModel).toContain("compose_from");
@@ -1102,7 +1110,7 @@ describe("an existing node judged by what it ends with (implementation adversary
   it("holds lyrics written into a node to its lock and to its having been read", async () => {
     const canvas = songCanvas();
     const song = (fields: Partial<ReadCanvas["nodes"][number]>): ReadCanvas => ({ ...canvas, nodes: canvas.nodes.map((node) => (node.id === "n-song" ? { ...node, ...fields } : node)) });
-    const sing = onCanvas([{ role: "generate", type: "audio", existing: "n-song" }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
+    const sing = onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
     expect(await refusal(propose(sing, [song({ locked: true })]))).toContain("is locked");
     expect(await failureOf(propose(sing, [song({ partial: true })]))).toMatchObject({ kind: "turned_away" });
   });

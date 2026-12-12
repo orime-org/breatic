@@ -24,7 +24,6 @@ import {
   markedSegments,
   readRecordOf,
   runsOnRun,
-  slotEdgesInto,
   type CanvasProposal,
   type ProposalNode,
   type ReadCanvas,
@@ -511,11 +510,11 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       return { reason: `${named(read)} is a generation that holds no result yet and does not run here, so what draws on it has nothing to take; mark it rerun to generate it first.` };
     }
   }
-  // A result goes into a slot when the node holding the slot runs; one already on the canvas that does not run keeps its slot as it is.
+  // A slot or the lyrics box is what its node runs on: an edge into one changes the node's run, as new words do.
   for (const [index, read] of readAt) {
-    const [edge] = runs.has(index) ? [] : slotEdgesInto(sent.edges, index);
+    const edge = runs.has(index) ? undefined : sent.edges.find((one) => one.toIndex === index && one.into !== undefined && one.into !== "pool");
     if (edge === undefined) continue;
-    return { reason: `An edge puts node ${String(edge.fromIndex)} into the "${edge.into}" slot of ${named(read)}, which does not run here; a slot takes what feeds it when its node runs, so mark ${named(read)} rerun.` };
+    return { reason: `An edge puts node ${String(edge.fromIndex)} into "${String(edge.into)}" of ${named(read)}, which does not run here; ${named(read)} runs on what feeds it there, so mark ${named(read)} rerun.` };
   }
 
   const unwired = new Set((sent.removeEdges ?? []).map(({ fromIndex, toIndex }) => `${sent.nodes[fromIndex]?.existing ?? ""}>${String(toIndex)}`));
