@@ -204,7 +204,7 @@ describe('a dialogue starting past the video\'s end', () => {
   it.each([5, 99])('at %s s is said under its row and does not run while the result is cut off there', async (startTime) => {
     const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
     const run = await mount(WIDE, onRunVideo, undefined, { startTime });
-    expect(screen.getByText('Enter a time before 5.00 s, the end of the video.')).toBeInTheDocument();
+    expect(screen.getByText('Enter a time of 4.99 s or earlier, before the video ends.')).toBeInTheDocument();
     act(() => run.click());
     expect(onRunVideo).not.toHaveBeenCalled();
   });
@@ -212,7 +212,7 @@ describe('a dialogue starting past the video\'s end', () => {
   it.each([{ startTime: 4.9 }, { startTime: 5, syncMode: 'loop' as const }])('runs where it is heard: %o', async (over) => {
     const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
     const run = await mount(WIDE, onRunVideo, undefined, over);
-    expect(screen.queryByText(/the end of the video/)).toBeNull();
+    expect(screen.queryByText(/before the video ends/)).toBeNull();
     act(() => run.click());
     expect(onRunVideo).toHaveBeenCalledOnce();
   });
