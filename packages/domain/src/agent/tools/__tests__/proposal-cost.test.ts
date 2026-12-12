@@ -21,9 +21,9 @@ vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => {
   return {
     ...original,
     estimateModelCredits: async (...args: Parameters<typeof original.estimateModelCredits>) => (unpriced.has(args[0]) ? undefined : original.estimateModelCredits(...args)),
-    inputRefusalFor: async (...args: Parameters<typeof original.inputRefusalFor>) => {
+    inputRefusalsFor: async (...args: Parameters<typeof original.inputRefusalsFor>) => {
       refusalAsked.push({ model: args[0], params: args[1].params });
-      return original.inputRefusalFor(...args);
+      return original.inputRefusalsFor(...args);
     },
   };
 });

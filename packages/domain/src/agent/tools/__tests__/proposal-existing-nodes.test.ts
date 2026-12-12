@@ -1160,4 +1160,33 @@ describe("the upstream's limits on a node on the canvas the proposal runs (imple
     expect(await refusal(propose(longer, [song("b".repeat(1500))]))).toContain("1024");
     await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }]), [song("b".repeat(1500))]));
   });
+
+  it("refuses a limit the proposal breaks behind one the node already breaks as it stands", async () => {
+    const ref = withNode({
+      id: "n-ref", type: "video", name: "Ref", content: "https://resource.example/video/3.mp4",
+      generation: { mode: "ref", model: "kling-v4.0-reference-to-video", params: { resolution: "720p", dynamic_range: "hdr" }, prompt: "A cat.", promptsByMode: { ref: "A cat." } },
+    });
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "video", existing: "n-ref", params: { keep_original_sound: true } }]), [ref]));
+    expect(reason).toContain("keep_original_sound");
+  });
+
+  it("refuses lyrics an edge writes past their limit, even where the node breaks other limits or the same one as it stands", async () => {
+    /**
+     * A canvas holding a song with a prompt and lyrics.
+     * @param prompt - The prompt it holds.
+     * @param lyrics - The lyrics it holds.
+     * @returns The canvas.
+     */
+    const song = (prompt: string, lyrics: string): ReadCanvas => withNode({
+      id: "n-song", type: "audio", name: "Song", content: "https://resource.example/audio/2.mp3",
+      generation: { mode: "t2m", model: "mureka-v9.5-generate-song", params: {}, prompt, promptsByMode: { t2m: prompt }, lyricsByMode: { t2m: lyrics } },
+    });
+    const sing = onCanvas([
+      { role: "generate", type: "audio", existing: "n-song", rerun: true },
+      { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "y".repeat(6000) }] },
+    ], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
+    expect(await refusal(propose(sing, [song("b".repeat(1500), "Old words.")]))).toContain("5000");
+    expect(await refusal(propose(sing, [song("A pop song.", "x".repeat(6000))]))).toContain("5000");
+    await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }]), [song("A pop song.", "x".repeat(6000))]));
+  });
 });

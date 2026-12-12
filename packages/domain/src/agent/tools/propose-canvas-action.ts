@@ -81,7 +81,7 @@ import { settleStyle } from "@domain/agent/tools/proposal-style.js";
 import { expandAt, templatePlace, type TemplatePlace } from "@domain/agent/tools/template-expansion.js";
 import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, REQUEST_SPACE_CONTENT, SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
-import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
+import { estimateModelCredits, inputRefusalsFor } from "@domain/model-catalog/model-catalog.js";
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
 import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import type { KeySet, RejectedInput } from "@breatic/provider";
@@ -415,51 +415,55 @@ export async function checkedAnswerFor(
     if (resolved.keyId !== null) onPayerKey.add(run.model);
     // What reaches the pool through an edge is sent as a param too, so both checks read it.
     const params = sentParams(proposal, node, index, run.params, kept?.sources);
-    const refusal = await inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
-    if (refusal === null) continue;
-    // A limit a node on the canvas already breaks as it stands, on a field the proposal does not send, is the run's
-    // to report, as a validation ratchet lets an object keep an error the update does not touch.
-    if (kept !== undefined && !sentInto(refusal, kept, !existing.wordsRead.has(index))) {
-      if (sameRefusal(refusal, await standingRefusal(proposal, index, existing.standing(index), keysFor))) continue;
-    }
-    return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
+    const keys = resolved.keyId === null ? undefined : resolved.keys;
+    const [first] = (await inputRefusalsFor(run.model, { params, prompt: run.prompt }, resolved.route, keys)) ?? [];
+    if (first === undefined) continue;
+    // Each limit a node on the canvas already breaks as it stands, on a field the proposal does not send, is the
+    // run's to report, as a baseline keeps the errors already there and reports only new ones.
+    const standing = kept === undefined ? [] : await standingRefusals(proposal, index, existing.standing(index), { model: run.model, upstream: first.upstream, route: resolved.route, keys });
+    const brought = first.refusals.find((refusal) => kept === undefined || sentInto(refusal, kept, !existing.wordsRead.has(index)) || !standing.some((one) => sameRefusal(refusal, one)));
+    if (brought !== undefined) return { placed: false, reason: upstreamRefusal(node.name, run.model, brought) };
   }
   const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
   return { ...keyed, prices: await pricesOf(keyed, proposal, existing) };
 }
 
 /**
- * Why no upstream takes a generation on the canvas run as it stands, with none of the proposal's changes (inner#2039).
+ * Every limit a generation on the canvas breaks on one upstream when run as it stands, with none of the proposal's
+ * changes (inner#2039): none when it runs another model as it stands, or makes no run.
  * @param proposal - The proposal as judged.
  * @param index - Where the node sits.
  * @param standing - The node as it stands.
- * @param keysFor - The keys and route the Studio's payer runs a model on.
- * @returns The refusal; null when an upstream takes it, undefined when it makes no run as it stands.
+ * @param on - The model the proposal runs it on, and the upstream, route and keys of that run's refusal.
+ * @param on.model - The model.
+ * @param on.upstream - The upstream whose limits are compared.
+ * @param on.route - How the run chooses its upstream.
+ * @param on.keys - The key set it goes out on; the deployment's when absent.
+ * @returns The refusals.
  * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
  */
-async function standingRefusal(
+async function standingRefusals(
   proposal: CanvasProposal,
   index: number,
   standing: StandingNode | undefined,
-  keysFor: (purpose: KeyPurpose) => Promise<ProposalKeys>,
-): Promise<RejectedInput | null | undefined> {
-  if (standing === undefined) return undefined;
+  on: { model: string; upstream: string; route: ProposalKeys["route"]; keys: KeySet | undefined },
+): Promise<readonly RejectedInput[]> {
+  if (standing === undefined) return [];
   const alone = { ...proposal, nodes: proposal.nodes.map((node, at) => (at === index ? standing.node : node)), edges: proposal.edges.filter((edge) => edge.toIndex !== index) };
   const run = generateRunOf(alone, standing.node, index, standing.kept);
-  if (run === undefined) return undefined;
-  const resolved = await keysFor({ kind: "media", model: run.model });
+  if (run?.model !== on.model) return [];
   const params = sentParams(alone, standing.node, index, run.params, standing.kept.sources);
-  return inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
+  const refused = await inputRefusalsFor(on.model, { params, prompt: run.prompt }, on.route, on.keys);
+  return refused?.find(({ upstream }) => upstream === on.upstream)?.refusals ?? [];
 }
 
 /**
  * Whether two refusals name the same limit.
  * @param refusal - One refusal.
- * @param other - The other; none when absent.
+ * @param other - The other.
  * @returns True when both name the same value refused or the same reason.
  */
-function sameRefusal(refusal: RejectedInput, other: RejectedInput | null | undefined): boolean {
-  if (other === null || other === undefined) return false;
+function sameRefusal(refusal: RejectedInput, other: RejectedInput): boolean {
   if ("param" in refusal) return "param" in other && other.param === refusal.param && JSON.stringify(other.value) === JSON.stringify(refusal.value);
   return "reason" in other && other.reason === refusal.reason;
 }

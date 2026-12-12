@@ -46,7 +46,7 @@ import type {
 } from "@breatic/shared";
 import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
 import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
-import type { KeySet, RejectedInput, Route } from "@breatic/provider";
+import type { KeySet, RejectedInput, Route, UpstreamRefusals } from "@breatic/provider";
 import { provider } from "@domain/provider/instance.js";
 
 /** Root directory for model YAML configs. */
@@ -407,8 +407,7 @@ export async function estimateModelCredits(
 ): Promise<CreditEstimate | undefined> {
   const entry = findCatalogEntry(model);
   if (entry === undefined) return undefined;
-  const prepared = prepareRunParams(entry, { ...input, params: resolveParams(entry, input.params) });
-  return estimateForResults(creditEstimateOf(await provider().estimate(model, prepared, route, keys), env.CREDIT_MULTIPLIER), input.outputCount);
+  return estimateForResults(creditEstimateOf(await provider().estimate(model, preparedRun(entry, input), route, keys), env.CREDIT_MULTIPLIER), input.outputCount);
 }
 
 /**
@@ -424,9 +423,33 @@ export async function estimateModelCredits(
  */
 export async function inputRefusalFor(model: string, input: EstimateInput, route: Route = { mode: "default" }, keys?: KeySet): Promise<RejectedInput | null> {
   const entry = findCatalogEntry(model);
-  if (entry === undefined) return null;
-  const prepared = prepareRunParams(entry, { ...input, params: resolveParams(entry, input.params) });
-  return provider().refusal(model, prepared, route, keys);
+  return entry === undefined ? null : provider().refusal(model, preparedRun(entry, input), route, keys);
+}
+
+/**
+ * {@link inputRefusalFor} with every limit the run breaks on each upstream the route would try, so a caller can tell
+ * which limits another run of the same node breaks too (inner#2039).
+ * @param model - Model name.
+ * @param input - The run as the request describes it.
+ * @param route - How the run chooses its upstream; the weights when left out.
+ * @param keys - The key set the run goes out on; the deployment's when absent.
+ * @returns The upstreams and their refusals in the order the route tries them, or null when one takes the run, the
+ *   model is not in the catalog, or no upstream has its key.
+ * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
+ */
+export async function inputRefusalsFor(model: string, input: EstimateInput, route: Route = { mode: "default" }, keys?: KeySet): Promise<UpstreamRefusals[] | null> {
+  const entry = findCatalogEntry(model);
+  return entry === undefined ? null : provider().refusals(model, preparedRun(entry, input), route, keys);
+}
+
+/**
+ * A run laid out the way it is priced and sent: its params resolved, then prepared.
+ * @param entry - The model's catalog entry.
+ * @param input - The run as the request describes it.
+ * @returns The prepared run.
+ */
+function preparedRun(entry: NonNullable<ReturnType<typeof findCatalogEntry>>, input: EstimateInput): ReturnType<typeof prepareRunParams> {
+  return prepareRunParams(entry, { ...input, params: resolveParams(entry, input.params) });
 }
 
 /** Whether a run of a model can be served here on its route, and if not, why. */
