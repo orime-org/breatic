@@ -119,10 +119,11 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   inline = false,
 }: ModelParamControlsProps): React.JSX.Element | null {
   const t = useTranslation();
-  const controls = React.useMemo(
-    () => (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true),
-    [given, model, mode, include],
-  );
+  const controls = React.useMemo(() => {
+    const shown = (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true);
+    // Relaxed moderation is set per account, not per picture: it goes last, in a section of its own (inner#2376).
+    return [...shown.filter((control) => control.name !== RELAXED_MODERATION), ...shown.filter((control) => control.name === RELAXED_MODERATION)];
+  }, [given, model, mode, include]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;
   const tint = React.useMemo(
     () => lightTintOf({ light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity }),
@@ -131,7 +132,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   if (controls.length === 0) return null;
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      {controls.map((control) =>
+      {controls.map((control, index) =>
         control.kind === 'cameraAngle' || control.kind === 'lightAngle' ? (
           <CameraAngleControl
             key={control.name}
@@ -142,6 +143,22 @@ export const ModelParamControls = React.memo(function ModelParamControls({
             onChange={onChange}
             subjectUrl={subjectUrl}
           />
+        ) : control.name === RELAXED_MODERATION ? (
+          // Its line comes from the popover's own section break when nothing of the model's sits above it.
+          <div key={control.name} data-testid='generate-relaxed-moderation-section' className={index > 0 ? 'border-t border-border pt-3' : undefined}>
+            <ModelControlRow
+              control={control}
+              label={t(`canvas.generatePanel.param.${control.name}`)}
+              shown={value[control.name]}
+              customShown={undefined}
+              onChange={onChange}
+              autoNote={autoNote}
+              even={evenOptions}
+              lockedReason={locked?.[control.name]}
+              error={errors?.[control.name]}
+              inline={inline}
+            />
+          </div>
         ) : (
           <ModelControlRow
             key={control.name}

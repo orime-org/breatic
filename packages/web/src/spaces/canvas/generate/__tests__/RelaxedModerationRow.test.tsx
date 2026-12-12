@@ -22,16 +22,17 @@ const MODEL: ModelEntry = {
 /**
  * Draw the switch, off, and answer what it reports.
  * @param relaxedModeration - Whether the payer may turn it on.
+ * @param model - The model whose params are drawn.
  * @returns The change handler.
  */
-function draw(relaxedModeration: boolean): ReturnType<typeof vi.fn> {
+function draw(relaxedModeration: boolean, model: ModelEntry = MODEL): ReturnType<typeof vi.fn> {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(keyPlanKey('p1'), { payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration, models: {}, upstreamNames: {} });
   const onChange = vi.fn();
   render(
     <QueryClientProvider client={client}>
       <CanvasContext.Provider value={{ projectId: 'p1', spaceId: 's1', readOnly: false, myRole: 'editor', caretProvider: null }}>
-        <ModelParamControls mode='t2i' model={MODEL} value={{ relaxed_moderation: false }} onChange={onChange} />
+        <ModelParamControls mode='t2i' model={model} value={{ relaxed_moderation: false }} onChange={onChange} />
       </CanvasContext.Provider>
     </QueryClientProvider>,
   );
@@ -58,5 +59,19 @@ describe('the relaxed moderation switch', () => {
     fireEvent.click(toggle);
     expect(onChange).not.toHaveBeenCalled();
     expect(useRelaxedModerationDialog.getState().open).toBe(true);
+  });
+
+  it('sits last, in a section of its own under the model\'s other params', () => {
+    const transparency = { description: '', label: 'Transparent background', values: [true, false], default: false, fill: 'panel' as const };
+    draw(true, { ...MODEL, params: { relaxed_moderation: MODEL.params.relaxed_moderation!, transparency } });
+    const section = screen.getByTestId('generate-relaxed-moderation-section');
+    expect(section).toHaveClass('border-t');
+    const rows = [...document.querySelectorAll('[id^="generate-param-"][id$="-toggle"]')].map((el) => el.id);
+    expect(rows).toEqual(['generate-param-transparency-toggle', 'generate-param-relaxed_moderation-toggle']);
+  });
+
+  it('draws no line of its own when it is the only param, so the panel\'s own section line stays the only one', () => {
+    draw(true);
+    expect(screen.getByTestId('generate-relaxed-moderation-section')).not.toHaveClass('border-t');
   });
 });

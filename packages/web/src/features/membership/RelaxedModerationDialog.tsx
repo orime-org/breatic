@@ -63,7 +63,7 @@ export function RelaxedModerationDialog({ projectId, studio }: { projectId: stri
                   <span className='select-text'>{value}</span>
                 </div>
               ))}
-              <p className='select-text whitespace-pre-wrap px-3 py-2'>{body}</p>
+              <p className='select-text whitespace-pre-wrap px-3 py-2 leading-6'>{body}</p>
             </div>
           </DialogBody>
         </ScrollArea>

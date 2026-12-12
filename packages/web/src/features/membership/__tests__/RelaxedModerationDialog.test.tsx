@@ -44,6 +44,8 @@ describe('the relaxed moderation application', () => {
     expect(dialog).toHaveTextContent('Breatic account: lin@example.com');
     expect(dialog).toHaveTextContent('Studio: lin-studio');
     expect(dialog).not.toHaveTextContent('Studio Admin');
+    // Set apart in paragraphs a user reads before sending.
+    expect(screen.getByText(/^Hello,/)).toHaveClass('leading-6');
   });
 
   it('says the Studio Admin\'s account needs the plan when theirs pays, and the email asks for it, from the user', () => {
