@@ -25,6 +25,7 @@ import {
   estimateCost,
   inForce,
   inputRefusal,
+  inputRefusals,
   type Availability,
   type Estimate,
   type EstimateInput,
@@ -34,6 +35,7 @@ import {
   type RejectedInput,
   type Route,
   type UpstreamPricing,
+  type UpstreamRefusals,
 } from "@provider/pricing/estimate.js";
 
 /** What the caller hands provider. */
@@ -71,6 +73,8 @@ export interface Provider {
   estimate(model: string, input: EstimateInput, route: Route, keys?: KeySet): Promise<Estimate | null>;
   /** Why no upstream the key set holds a key for and the route may use takes the run; null when one does, none is configured or none configured is priced. */
   refusal(model: string, input: EstimateInput, route: Route, keys?: KeySet): Promise<RejectedInput | null>;
+  /** The same upstreams, each with every limit the run breaks there, in the order `refusal` tries them; null when one takes it. */
+  refusals(model: string, input: EstimateInput, route: Route, keys?: KeySet): Promise<UpstreamRefusals[] | null>;
   /**
    * Check a key a user filled in for one upstream: whether it reaches the upstream, and what balance it may read. The
    * answer and any error never hold the key.
@@ -138,6 +142,7 @@ export function createProvider(options: ProviderOptions): Provider {
     inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined || !inForce(reject) ? [] : [reject.limit])),
     estimate: (model, input, route, keys) => estimateCost(pricingRules(model), availability(model, keys), input, route),
     refusal: (model, input, route, keys) => inputRefusal(pricingRules(model), availability(model, keys), input, route),
+    refusals: (model, input, route, keys) => inputRefusals(pricingRules(model), availability(model, keys), input, route),
     checkKey: (upstream, key) => checkKey(config, upstream, key),
     llm: createLlm(config, options, deploymentKeys),
     cost: {

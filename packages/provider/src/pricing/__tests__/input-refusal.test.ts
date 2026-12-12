@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { createProvider } from "../../provider.js";
 import { parseProviderConfig } from "../../config/schema.js";
-import { inputRefusal, type EstimateInput } from "../estimate.js";
+import { inputRefusal, inputRefusals, type EstimateInput } from "../estimate.js";
 
 const pricing = { kind: "formula", base_price: 100, formula: '{"total_price": base_price}', discount_rate: 100 };
 
@@ -118,6 +118,47 @@ describe("inputRefusal", () => {
     const p = bound();
     expect(await p.refusal("m", run("x".repeat(25)), { mode: "default" })).toMatchObject({ limit: { max: 10 } });
     expect(await p.refusal("m", run("x"), { mode: "default" })).toBeNull();
+  });
+});
+
+describe("inputRefusals", () => {
+  /**
+   * Every refusal the route gives a run.
+   * @param p - The provider.
+   * @param input - The run.
+   * @returns Each upstream's refusals, or null.
+   */
+  const refusals = (p: ReturnType<typeof createProvider>, input: EstimateInput) => inputRefusals(p.pricingRules("m"), p.availability("m"), input, { mode: "default" });
+
+  it("refuses nothing while some configured upstream on the route takes the run", async () => {
+    expect(await refusals(bound(), run("x".repeat(15)))).toBeNull();
+    expect(await refusals(bound([false, false]), run("x".repeat(25)))).toBeNull();
+  });
+
+  it("gives every upstream in route order, each with every limit the run breaks there, the vendor's first", async () => {
+    const vendor = { reason: "vendor prompt maxLength 30", limit: { field: "prompt", measure: "characters", max: 30 }, size: 31 };
+    expect(await refusals(bound(), run("x".repeat(31)))).toEqual([
+      { upstream: "wavespeed", refusals: [vendor, { reason: "WaveSpeed text maxLength 10", limit: { field: "prompt", measure: "characters", max: 10 }, size: 31 }] },
+      { upstream: "reseller", refusals: [vendor, { reason: "reseller prompt maxLength 20" }] },
+    ]);
+  });
+
+  it("lists every value an upstream does not take before the limits the run breaks, and is what inputRefusal reads first", async () => {
+    const p = bound([true, false]);
+    const [wavespeed] = p.pricingRules("m").upstreams as Array<Record<string, unknown>>;
+    const rules = { ...p.pricingRules("m"), upstreams: [{ ...wavespeed, limits: { size: ["s"], tone: ["warm"] } }] } as ReturnType<typeof p.pricingRules>;
+    const input = { ...run("x".repeat(15)), params: { size: "l", tone: "cold" } };
+    expect(await inputRefusals(rules, p.availability("m"), input, { mode: "default" })).toEqual([{
+      upstream: "wavespeed",
+      refusals: [{ param: "size", value: "l" }, { param: "tone", value: "cold" }, { reason: "WaveSpeed text maxLength 10", limit: { field: "prompt", measure: "characters", max: 10 }, size: 15 }],
+    }]);
+    expect(await inputRefusal(rules, p.availability("m"), input, { mode: "default" })).toEqual({ param: "size", value: "l" });
+  });
+
+  it("is what the provider answers for a model", async () => {
+    const p = bound();
+    expect(await p.refusals("m", run("x".repeat(25)), { mode: "default" })).toEqual(await refusals(p, run("x".repeat(25))));
+    expect(await p.refusals("m", run("x"), { mode: "default" })).toBeNull();
   });
 });
 
