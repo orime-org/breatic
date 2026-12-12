@@ -121,7 +121,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   const t = useTranslation();
   const controls = React.useMemo(() => {
     const shown = (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true);
-    // Relaxed moderation is set per account, not per picture: it goes last, in a section of its own (inner#2376).
+    // Whether relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
     return [...shown.filter((control) => control.name !== RELAXED_MODERATION), ...shown.filter((control) => control.name === RELAXED_MODERATION)];
   }, [given, model, mode, include]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;

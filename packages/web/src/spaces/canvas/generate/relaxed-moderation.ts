@@ -11,8 +11,9 @@ import { RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 import type { KeyPlan } from '@web/data/api/byok';
 
 /**
- * The models as a panel's controls draw them: one whose runs cannot have relaxed moderation, or not known to yet,
- * has no switch for it.
+ * The models as a panel's controls draw them: one whose runs do not go to our gateway (no gateway binding here, or the
+ * payer's own key), or before the key plan is read, has no switch for it; a payer without an enterprise agreement still
+ * sees it, dimmed.
  * @param models - The models on offer.
  * @param plan - The Project's key plan; undefined until it is read.
  * @returns The models; one with nothing to hide is the same entry.
