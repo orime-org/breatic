@@ -31,6 +31,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { useStore as useStoreOf } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { useEditRight } from '@web/lib/edit-right';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
 import { toast } from '@web/lib/toast';
@@ -720,9 +721,12 @@ function CanvasSpaceInner({
   // Commenter reads the canvas but writes notes (inner#2291).
   const mayComment = !readOnly || canComment(myRole);
   const readOnlyRef = React.useRef(readOnly);
-  React.useEffect(() => {
-    readOnlyRef.current = readOnly;
-  }, [readOnly]);
+  // By the live right as well, before any passive effect: an overlay told of a lost right may commit on close
+  // (inner#2291 design 7.2).
+  const editRight = useEditRight();
+  React.useLayoutEffect(() => {
+    readOnlyRef.current = readOnly || editRight === false;
+  }, [readOnly, editRight]);
   // Banner Exit (a11y, adversarial round-1): the Exit button unmounts with
   // the banner, dropping keyboard focus to <body>. Hand focus to the panel's
   // pick trigger — still mounted, because the pick keeps the panel open. The
@@ -1881,7 +1885,7 @@ function CanvasSpaceInner({
   const newStickies = annotationSendGroup(docName.canvasSpace(projectId, spaceId), 'new-stickies');
   const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
   // The pin whose sticky is open, written: the written sticky opens in its place (design 7.1), whichever mount sent it.
-  useAnnotationLanded(newStickies, (id, result) => {
+  useAnnotationLanded(newStickies, ({ id }, result) => {
     if (id !== pendingSticky) return;
     setPendingSticky(null);
     openAnnotationPanel((result as { nodeId: string }).nodeId);

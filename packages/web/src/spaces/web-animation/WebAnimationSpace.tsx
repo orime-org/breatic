@@ -605,7 +605,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   sentCards.current = annotations;
   // The open card of a sent annotation, written: the same card shows the thread (design 7.1), whichever mount sent it.
   const { showWritten } = annotations;
-  useAnnotationLanded(threadSendGroup(store, NEW_THREADS), (id, result) => showWritten(id, (result as { threadId: string }).threadId));
+  useAnnotationLanded(threadSendGroup(store, NEW_THREADS), ({ id }, result) => showWritten(id, (result as { threadId: string }).threadId));
   // Sent and then written, an annotation keeps the one card, and the focus stays where the user has it.
   const activeCard = activeThread ?? activeSending;
   const addAnnotation = React.useCallback((): void => {

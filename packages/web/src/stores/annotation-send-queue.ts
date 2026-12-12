@@ -117,7 +117,7 @@ function announceLanding(note: Held, result: AnnotationWriteResult): void {
  * @param listener - Called for each of its notes.
  * @throws {never} Never.
  */
-export function useAnnotationLanded(group: string | null, listener: (id: string, result: AnnotationWriteResult) => void): void {
+export function useAnnotationLanded(group: string | null, listener: AnnotationLandedListener): void {
   const latest = React.useRef(listener);
   const heardUpTo = React.useRef(landingSeq);
   React.useLayoutEffect(() => {
@@ -126,10 +126,10 @@ export function useAnnotationLanded(group: string | null, listener: (id: string,
   React.useLayoutEffect(() => {
     if (group === null) return undefined;
     for (const { seq, note, result } of landings) {
-      if (seq > heardUpTo.current && note.group === group) latest.current(note.id, result);
+      if (seq > heardUpTo.current && note.group === group) latest.current(note, result);
     }
     const stop = onAnnotationLanded((note, result) => {
-      if (note.group === group) latest.current(note.id, result);
+      if (note.group === group) latest.current(note, result);
     });
     return () => {
       stop();

@@ -30,6 +30,7 @@ import { buildCollabExtensions } from '@web/features/collab-editor/collab-extens
 import { SelectionDragImage } from '@web/features/drag-image/selection-drag-image';
 import { useCollabCaretPresence } from '@web/features/collab-editor/use-collab-caret-presence';
 import { useCollaboratorNames } from '@web/features/collab-editor/collaborator-names-context';
+import { useEditRight } from '@web/lib/edit-right';
 import { whenBlurLeaves } from '@web/lib/blur-left';
 import { cn } from '@web/lib/utils';
 import { keptEditor } from '@web/spaces/canvas/kept-editors';
@@ -298,9 +299,13 @@ export function TextNodeEditor({
     bound.wiring.onLeave = onLeave;
     bound.wiring.placeholder = placeholder;
   }
-  React.useEffect(() => {
-    if (editor.isEditable !== editable) editor.setEditable(editable);
-  }, [editor, editable]);
+  // By the live right as well, before any passive effect: an overlay told of a lost right may commit on close
+  // (inner#2291 design 7.2).
+  const right = useEditRight();
+  React.useLayoutEffect(() => {
+    const may = editable && right !== false;
+    if (editor.isEditable !== may) editor.setEditable(may);
+  }, [editor, editable, right]);
   // Back on screen after a switch of Space, the caret goes back in: the user
   // was writing here when they left.
   useFocusReturn(

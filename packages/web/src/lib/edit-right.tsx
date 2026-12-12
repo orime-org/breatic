@@ -19,6 +19,15 @@ const EditRightContext = React.createContext<boolean | undefined>(undefined);
 export const EditRightProvider = EditRightContext.Provider;
 
 /**
+ * Whether the user may edit the region now. The region's own props follow one render later (ProjectPage); whatever
+ * refuses writes reads this too, so it is read-only before any overlay's owner hears of the close (design 7.2).
+ * @returns The right; undefined outside any region.
+ */
+export function useEditRight(): boolean | undefined {
+  return React.useContext(EditRightContext);
+}
+
+/**
  * Answers the loss of the right to edit.
  * @param onLost - Puts away what is open, and says whether anything was; the user is then told why.
  * @returns Whether the user may edit; undefined outside any region.
@@ -85,12 +94,25 @@ export function closesWithEditRight<P extends object>(Root: React.ComponentType<
     }, [own, onOpenChange]);
     // Off the screen while an owner that is waiting for the server keeps it open.
     const [putAway, setPutAway] = React.useState(false);
+    const lost = React.useRef(false);
     const right = useEditRightLost(() => {
       if (!open || keepWithoutEditRight) return false;
       setPutAway(true);
-      change(false);
+      lost.current = true;
       return true;
     });
+    // The owner hears of the close in the passive phase of the render that took the right: after the region's write
+    // guards went read-only in its layout phase, so a commit on close is refused, and before the next render, which
+    // may take away the entry that holds this root (design 7.2).
+    React.useEffect(() => {
+      if (!lost.current) return;
+      lost.current = false;
+      if (held === undefined) {
+        told.current = false;
+        setOwn(false);
+      }
+      onOpenChange?.(false);
+    }, [right, held, onOpenChange]);
     if (putAway && (!open || right !== false)) setPutAway(false);
     return <Root {...(root as P)} open={open && !putAway} onOpenChange={change} />;
   };

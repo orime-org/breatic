@@ -14,6 +14,7 @@
  * present or away.
  */
 
+import { useEditRight } from '@web/lib/edit-right';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import * as React from 'react';
 import type * as Y from 'yjs';
@@ -151,11 +152,15 @@ export function useDocumentEditor({
   // (`content: "blockGroup"`), and over an empty fragment ProseMirror fills
   // one in locally — what changed is that the flip no longer flushes it out
   // (#108; pinned in no-client-side-repair.test.ts, which measures the bytes).
-  React.useEffect(() => {
+  // In the layout phase, by the live right as well: an overlay told of a lost right may commit on close, and must
+  // find the body read-only (inner#2291 design 7.2).
+  const right = useEditRight();
+  React.useLayoutEffect(() => {
     const editor = handle?.editor;
     if (!editor) return;
-    if (editor.isEditable !== editable) editor.isEditable = editable;
-  }, [handle, editable]);
+    const may = editable && right !== false;
+    if (editor.isEditable !== may) editor.isEditable = may;
+  }, [handle, editable, right]);
 
   // Dim collaborators who have switched away, and tell them when we do.
   useCollabCaretPresence(handle?.editor ?? null, caretProvider);

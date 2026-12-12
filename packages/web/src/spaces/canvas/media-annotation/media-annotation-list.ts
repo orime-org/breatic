@@ -164,6 +164,22 @@ export function selectionSeek(anchor: MediaAnnotationAnchor, grid: BrowserFrameG
 }
 
 /**
+ * Whether the playhead stands where selecting the annotation would put it (inner#2222 DD §7.2): on its frame, at its
+ * time, or anywhere for a note with nowhere to seek.
+ * @param anchor - The annotation's anchor.
+ * @param playhead - The playhead, in seconds.
+ * @param grid - The selected version's grid, null before it is known or on audio.
+ * @returns Whether selecting it needs no seek.
+ * @throws {never} Never.
+ */
+export function standsAt(anchor: MediaAnnotationAnchor, playhead: number, grid: BrowserFrameGrid | null): boolean {
+  const at = selectionSeek(anchor, grid);
+  if (at === undefined) return true;
+  if (anchor.frame !== null && grid !== null) return frameIndexOfMediaTime(playhead, grid) === frameIndexOfMediaTime(at, grid);
+  return playhead === at;
+}
+
+/**
  * The selection the dialog acts on: none once the selected annotation is no longer shown (hidden as resolved,
  * deleted, or written on another picture), as inner#2222 DD §7.2 has a deleted thread leave nothing selected.
  * @param shown - The annotations shown.

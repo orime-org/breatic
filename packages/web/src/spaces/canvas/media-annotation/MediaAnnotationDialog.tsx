@@ -46,6 +46,7 @@ import {
   selectionSeek,
   showsOnPicture,
   shownSelection,
+  standsAt,
   type ListedMediaAnnotation,
 } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { MediaAnnotationPicture, type PicturePin, type PictureTool } from '@web/spaces/canvas/media-annotation/MediaAnnotationPicture';
@@ -276,11 +277,14 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   React.useEffect(() => {
     opened.current = moved.current;
   }, []);
-  useAnnotationLanded(sendGroup, (id, result) => {
-    const threadId = (result as { threadId: string }).threadId;
-    const at = sentAt.current.get(id) ?? opened.current;
+  useAnnotationLanded(sendGroup, ({ id, write }, result) => {
+    const sent = sentAt.current.get(id);
     sentAt.current.delete(id);
-    if (moved.current === at && pickedId === null) setPickedId(threadId);
+    // One sent before this opening stood where the playhead was then; the playhead of this opening must stand there too.
+    const metadata = write.type === 'annotation:thread:create' ? write.payload.threadMetadata : undefined;
+    const anchor = metadata !== undefined && 'mediaAnchor' in metadata ? metadata.mediaAnchor : undefined;
+    const stands = sent !== undefined || anchor === undefined || standsAt(anchor, transport.playhead, grid);
+    if (stands && moved.current === (sent ?? opened.current) && pickedId === null) setPickedId((result as { threadId: string }).threadId);
   });
   /**
    * Hand a sent note to the send queue (inner#2291 design 7.1). Once written, it is selected only if nothing moved

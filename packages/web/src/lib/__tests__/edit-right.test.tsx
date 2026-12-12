@@ -21,7 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popo
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@web/components/ui/sheet';
 import { Toaster } from '@web/components/ui/sonner';
-import { EditRightProvider } from '@web/lib/edit-right';
+import { EditRightProvider, useEditRight } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 
 /** What the primitive's root takes: nothing when it keeps its own open state. */
@@ -310,23 +310,24 @@ describe('several overlays open when the right to edit is lost', () => {
 });
 
 // inner#2291 design 7.2, "tell first, read-only after": the Project page hands the Space region its read-only flag one
-// render after the right to edit (`ProjectPage.tsx`, the `space` state set in a layout effect), and what refuses writes
-// follows that flag. An owner that commits on close must find the writes already refused when it is told, or it writes
-// what the user never confirmed.
+// render after the right to edit (`ProjectPage.tsx`, the `space` state set in a layout effect); what refuses writes
+// follows that flag and the live right (`useEditRight`). An owner that commits on close must find the writes already
+// refused when it is told, or it writes what the user never confirmed.
 describe('the owner of an overlay when the right to edit is lost while writes follow the region one render late', () => {
   /** What refuses writes in the region, as the 3D session, the editors and the canvas do. */
   const guard = { readOnly: false };
 
   /**
-   * Refuses writes once the region it is given is read-only, switching as early as a layout effect can.
+   * Refuses writes once the region or the live right says read-only, switching as early as a layout effect can.
    * @param props - The region.
    * @param props.readOnly - Whether the region is read-only.
    * @returns Nothing.
    */
   function Guard({ readOnly }: { readOnly: boolean }): null {
+    const right = useEditRight();
     React.useLayoutEffect(() => {
-      guard.readOnly = readOnly;
-    }, [readOnly]);
+      guard.readOnly = readOnly || right === false;
+    }, [readOnly, right]);
     return null;
   }
 
