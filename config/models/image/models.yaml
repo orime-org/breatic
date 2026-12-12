@@ -1069,16 +1069,15 @@ models:
 
   - name: "qwen-image-edit-multiple-angles"
     display_name: "Qwen Image Multiple Angles"
-    mode: "i2i"
+    mode: "angle"
     takes_prompt: true
-    tier: "optional"
+    tier: "internal"
     description: "Exact camera angle, 96 poses"
     guide: "Re-shoots a subject from an exact camera position on a fixed 96-pose grid of rotation, tilt and distance, for front, side and back views."
     usage:
       strengths: "WaveSpeed's endpoint generates specific camera angles from a single image with a 96-pose camera system, creating front, side and back views and more. Rotation runs in 45° steps around the subject, tilt is low angle, eye level, elevated or high angle, and distance is close-up, medium or wide."
       limits: "Angles are rounded to the nearest valid angle, so only the 96 poses are reachable. WaveSpeed advises clear, well-lit input images for the best results. It takes up to 3 images."
-      inputs:
-        images: "The subject to re-shoot from the chosen camera angle; WaveSpeed takes up to 3 reference images."
+      inputs: {}
       prompt: "Optional extra guidance, appended to the angle prompt; the camera position itself comes from the angle and distance settings."
       sources:
         - "https://wavespeed.ai/models/wavespeed-ai/qwen-image/edit-multiple-angles/llms.txt"
@@ -1098,7 +1097,7 @@ models:
         max: 2
         step: 1
         value_labels: {"0": "Close-up", "1": "Medium shot", "2": "Wide shot"}
-        fill: "panel"
+        fill: "tool"
       horizontal_angle:
         description: "Camera angle around the subject, degrees: 0 front, 90 the subject's own right side, 180 back, 270 the subject's own left side; 45 between front and right, and so on"
         label: "Horizontal angle"
@@ -1107,15 +1106,14 @@ models:
         max: 315
         step: 45
         value_labels: {"0": "Front", "45": "Front right", "90": "Right", "135": "Back right", "180": "Back", "225": "Back left", "270": "Left", "315": "Front left"}
-        fill: "panel"
+        fill: "tool"
       images:
         description: "Images to edit"
         default: null
         type: "list"
         max_items: 3
         accepts: "image"
-        fill: "pool"
-        mention: "image {n}"
+        fill: "tool"
       output_format:
         description: "Output file format"
         default: "png"
@@ -1130,7 +1128,7 @@ models:
         max: 60
         step: 30
         value_labels: {"-30": "Low angle", "0": "Eye level", "30": "Elevated", "60": "High angle"}
-        fill: "panel"
+        fill: "tool"
 
   - name: "pro-upscaler"
     display_name: "Pro Upscaler"
