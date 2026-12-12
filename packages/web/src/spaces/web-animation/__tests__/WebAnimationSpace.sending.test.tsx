@@ -334,6 +334,40 @@ describe('a new Motion annotation while collab answers (A13)', () => {
   });
 });
 
+// Design 7.1, "written": the Space page mounted when the annotation lands changes its own open card, though another
+// one sent it.
+describe('a new Motion annotation written after its Space tab was closed and opened again (A13)', () => {
+  it('gives its place to the written annotation\'s card when its card was opened again from its pin', async () => {
+    await show();
+    await saveUnanswered();
+    cleanup();
+    await show();
+    await user.click(screen.getByTestId(SENDING_PIN));
+    expect(sendingCard().status).toBe('sending');
+    await collabAnswers();
+
+    expect(await screen.findByTestId('motion-thread-card')).toHaveTextContent('Logo too small');
+    expect(screen.queryByTestId('motion-sending-card')).toBeNull();
+    expect(threadCount()).toBe(1);
+  });
+
+  it('gives its place to the written annotation\'s card on Retry from its card opened again from its pin', async () => {
+    await show();
+    await saveUnanswered();
+    await collabRefuses();
+    cleanup();
+    await show();
+    await user.click(screen.getByTestId(SENDING_PIN));
+    expect(sendingCard().status).toBe('failed');
+    await user.click(within(sendingCard().card).getByTestId('annotation-send-retry'));
+    await act(() => fakeCollab.settled());
+
+    expect(await screen.findByTestId('motion-thread-card')).toHaveTextContent('Logo too small');
+    expect(screen.queryByTestId('motion-sending-card')).toBeNull();
+    expect(threadCount()).toBe(1);
+  });
+});
+
 // One card that changes what it holds: nothing opens, so nothing takes the keyboard (design 7.1).
 describe('where the keyboard is when a sent Motion annotation is written (A13)', () => {
   /** Let collab write the annotation, and wait for its card to hold the thread. */

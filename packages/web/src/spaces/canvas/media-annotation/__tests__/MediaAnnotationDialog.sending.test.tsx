@@ -16,7 +16,7 @@
 import * as React from 'react';
 import { DefaultThreadStoreAuth } from '@blocknote/core/comments';
 import { YjsThreadStore } from '@blocknote/core/yjs';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -283,6 +283,35 @@ describe('what is selected when a sent media note lands', () => {
     fillMentionBox(box(), 'and brighter');
     const written = await lands(request);
     expect(selected(written)).toBe(false);
+  });
+});
+
+// inner#2291 design 7.1, "written": the dialog open when the note lands applies the rule, though another one sent it.
+describe('what is selected when a sent media note lands after the dialog was closed and opened again', () => {
+  /** Close the dialog and open it again on the same node. */
+  function reopen(): void {
+    cleanup();
+    render(dialog());
+  }
+
+  it('selects it when nothing was selected, the playhead stayed and no new note was started', async () => {
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    reopen();
+    expect(entries()).toMatchObject([{ status: 'sending' }]);
+    const written = await lands(request);
+    expect(selected(written)).toBe(true);
+  });
+
+  it('selects nothing when a new note was started in the dialog opened again', async () => {
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    reopen();
+    fireEvent.pointerDown(box());
+    fillMentionBox(box(), 'and brighter');
+    const written = await lands(request);
+    expect(selected(written)).toBe(false);
+    expect(mentionBoxText(box())).toBe('and brighter');
   });
 });
 

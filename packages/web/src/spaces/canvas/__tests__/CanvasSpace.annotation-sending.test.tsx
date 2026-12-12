@@ -749,6 +749,54 @@ describe('a new sticky across a switch of Space', () => {
   });
 });
 
+// Design 7.1, "written": the Space page mounted when the note lands opens it, though another one sent it.
+describe('a new sticky retried after its Space tab was closed and opened again (A13)', () => {
+  /**
+   * Send a note, have it refused, and open its failed pin's sticky, the canvas having been taken off and put back or not.
+   * @param reopened - Whether the tab was closed and opened again before the pin is opened.
+   * @returns The canvas on screen.
+   */
+  async function failedAndOpened(reopened: boolean): Promise<ReturnType<typeof render>> {
+    let view = mount('s');
+    send('a cooler shot here');
+    await answer(await provider.waitForOnlyRequest(), REFUSED);
+    if (reopened) {
+      view.unmount();
+      view = mount('s');
+    }
+    fireEvent.click(pins()[0]!);
+    expect(screen.getByTestId('annotation-pending-sticky')).toHaveTextContent('a cooler shot here');
+    return view;
+  }
+
+  /**
+   * Press Retry, and have collab write the note and answer.
+   * @param view - The canvas on screen.
+   */
+  async function retryLands(view: ReturnType<typeof render>): Promise<void> {
+    fireEvent.click(screen.getByTestId('annotation-send-retry'));
+    const requests = provider.annotationRequests();
+    expect(requests).toHaveLength(2);
+    boardHolds([note('a cooler shot here')]);
+    view.rerender(tree('s'));
+    await answer(requests[1]!, { ok: true, result: { nodeId: 'n-note' } });
+  }
+
+  it('control: opens the written note in place of its pending sticky when the tab stayed open', async () => {
+    await retryLands(await failedAndOpened(false));
+    expect(pins()).toEqual([]);
+    expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull();
+    expect(await screen.findByTestId('annotation-sticky')).toHaveTextContent('a cooler shot here');
+  });
+
+  it('opens the written note in place of its pending sticky, which was opened after the tab came back', async () => {
+    await retryLands(await failedAndOpened(true));
+    expect(pins()).toEqual([]);
+    expect(screen.queryByTestId('annotation-pending-sticky')).toBeNull();
+    expect(await screen.findByTestId('annotation-sticky')).toHaveTextContent('a cooler shot here');
+  });
+});
+
 // The round-9 bug: a rewrite belonged to the open sticky, so closing it threw the words away, and an answer that never
 // came lost them for good.
 describe('a sticky closed while its rewrite is out (A13)', () => {

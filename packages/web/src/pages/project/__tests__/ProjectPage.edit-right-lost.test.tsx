@@ -78,9 +78,10 @@ function serve(myRole: ProjectRole, archivedAt: string | null = null): void {
 
 /**
  * Open the page as an editor.
- * @returns Reads the Project again, as the page does once told it changed.
+ * @returns Reads the Project again, as the page does once told it changed, as it now stands or with the right to
+ *   edit back.
  */
-async function openAsEditor(): Promise<{ readAgain: () => Promise<void> }> {
+async function openAsEditor(): Promise<{ readAgain: () => Promise<void>; readAgainAsEditor: () => Promise<void> }> {
   serve('editor');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
@@ -98,6 +99,11 @@ async function openAsEditor(): Promise<{ readAgain: () => Promise<void> }> {
     readAgain: async () => {
       await act(async () => { await client.invalidateQueries({ queryKey: ['project', PID] }); });
       await waitFor(() => expect(screen.getByTestId('tool-nodes')).toBeDisabled());
+    },
+    readAgainAsEditor: async () => {
+      serve('editor');
+      await act(async () => { await client.invalidateQueries({ queryKey: ['project', PID] }); });
+      await waitFor(() => expect(screen.getByTestId('tool-nodes')).toBeEnabled());
     },
   };
 }
@@ -130,6 +136,20 @@ describe.each([
     await readAgain();
     expect(screen.queryByTestId('space-drawer')).toBeNull();
     expect(notices()).toEqual([t('project.editRightLost')]);
+  });
+
+  it('closes the New Space dialog, whose button goes with the right, saying why, and keeps it closed once the right is back', async () => {
+    const user = userEvent.setup();
+    const { readAgain, readAgainAsEditor } = await openAsEditor();
+    await user.click(screen.getByTestId('new-space-button'));
+    await screen.findByTestId('new-space-dialog');
+    serve(role, archivedAt);
+    await readAgain();
+    expect(screen.queryByTestId('new-space-dialog')).toBeNull();
+    expect(notices()).toEqual([t('project.editRightLost')]);
+    await readAgainAsEditor();
+    expect(screen.getByTestId('new-space-button')).toBeInTheDocument();
+    expect(screen.queryByTestId('new-space-dialog')).toBeNull();
   });
 
   it('ends a Space tab rename, showing the name it had', async () => {

@@ -23,7 +23,7 @@ import { documentCommentThreads } from '@breatic/shared';
 import { annotationNoticesApi } from '@web/data/api/annotation-notices';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { _resetForTests, destroyDoc, docName, getDoc } from '@web/data/yjs/manager';
-import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import { FAKE_COLLAB_ORIGIN, fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { SIZE_COPY_EN, enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { AnnotationPlaceProvider } from '@web/features/annotation-mentions/use-annotation-notices';
 import { toast } from '@web/lib/toast';
@@ -32,7 +32,8 @@ import { openCommentDraft, openMediaCommentDraft } from '@web/spaces/document/do
 import { MEDIA_BLOCK_ID } from '@web/spaces/document/document-comment-media';
 import { _resetDocumentEditorCacheForTests, evictDocumentEditor, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
-import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
+import { NEW_THREADS } from '@web/spaces/document/document-comment-thread-store';
+import { annotationSendGroup, resetAnnotationSendQueueForTests, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 
@@ -53,6 +54,8 @@ const WORDS = { id: 'words', type: 'paragraph', content: 'alpha bravo charlie' }
 const PICTURE = { id: 'pic', type: 'image', props: { url: 'https://cdn.test/a.png', name: 'a.png' } };
 
 let doc: Y.Doc;
+/** The user's role in the Project: an Editor unless a case says otherwise. */
+let role: 'editor' | 'commenter' = 'editor';
 let awareness: Awareness;
 let handle: DocumentEditorHandle;
 /** Takes the page off and puts it back over the same editor, as a Space tab switch does. */
@@ -67,7 +70,7 @@ async function openEditor(): Promise<void> {
   doc = getDoc(NAME);
   awareness = new Awareness(doc);
   const { result, unmount } = renderHook(() =>
-    useDocumentEditor({ doc, name: NAME, caretProvider: { awareness }, readWho: () => ({ role: 'editor', viewerId: 'u1' }) }),
+    useDocumentEditor({ doc, name: NAME, caretProvider: { awareness }, readWho: () => ({ role, viewerId: 'u1' }) }),
   );
   letGo = unmount;
   await waitFor(() => expect(result.current).not.toBeNull());
@@ -90,13 +93,14 @@ afterEach(async () => {
   awareness.destroy();
   _resetForTests();
   fakeCollab.reset();
+  role = 'editor';
 });
 
 /** Mounts the page over the editor. */
 function mountPage(): void {
   const page = (
     <AnnotationPlaceProvider place={PLACE}>
-      <DocumentEditor handle={handle} myRole='editor' readOnly={false} />
+      <DocumentEditor handle={handle} myRole={role} readOnly={role !== 'editor'} />
     </AnnotationPlaceProvider>
   );
   let shown = render(page);
@@ -902,5 +906,81 @@ describe('the card of a Document comment not written yet follows the body (desig
     undo();
 
     await expectPanel('failed: a.png [Retry]');
+  });
+});
+
+describe('a new Document comment whose words were moved before collab wrote it (design 4.4, 7.1)', () => {
+  beforeEach(() => fakeCollab.keepCopy(NAME));
+
+  it('control: is marked by collab when its words stayed put', async () => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    await collabAnswers();
+
+    expect(marked()).toEqual(['words:bravo']);
+    await expectPanel('written: bravo');
+  });
+
+  it.each(EDITS)('marks the words it was following when their line was %s while it was being sent', async (_edited, edit) => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    edit();
+    expect(highlighted()).toEqual(['words:bravo']);
+    await collabAnswers();
+
+    expect(marked()).toEqual(['words:bravo']);
+    await expectPanel('written: bravo');
+  });
+
+  it('holds the mark already at the moment its sending card goes, so the comment never vanishes from the panel', async () => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    act(() => {
+      handle.editor.updateBlock('words', { type: 'bulletListItem' } as never);
+    });
+    const seen: Array<{ queued: number; marked: string[] }> = [];
+    renderHook(() => {
+      const queued = useQueuedAnnotations(annotationSendGroup(NAME, NEW_THREADS)).length;
+      seen.push({ queued, marked: marked() });
+    });
+    expect(seen.at(-1)).toEqual({ queued: 1, marked: [] });
+    await collabAnswers();
+
+    const afterLanding = seen.filter(({ queued }) => queued === 0);
+    expect(afterLanding.length).toBeGreaterThan(0);
+    expect(afterLanding.map(({ marked: words }) => words)).toEqual(afterLanding.map(() => ['words:bravo']));
+  });
+
+  it('changes nothing more in the body when collab already marked its words', async () => {
+    show([WORDS, NEXT]);
+    await send('bravo');
+    const fromPage: Uint8Array[] = [];
+    doc.on('update', (update: Uint8Array, origin: unknown) => {
+      if (origin !== FAKE_COLLAB_ORIGIN) fromPage.push(update);
+    });
+    await collabAnswers();
+
+    expect(marked()).toEqual(['words:bravo']);
+    expect(fromPage).toHaveLength(0);
+  });
+
+  it('leaves the marking to collab alone for a Commenter, who cannot change the body', async () => {
+    role = 'commenter';
+    fakeCollab.caller = { userId: 'u1', role: 'commenter' };
+    show([WORDS, NEXT]);
+    await send('bravo');
+    // Someone who can edit makes the line a list item meanwhile; collab's positions no longer resolve.
+    act(() => {
+      handle.editor.updateBlock('words', { type: 'bulletListItem' } as never);
+    });
+    const fromPage: Uint8Array[] = [];
+    doc.on('update', (update: Uint8Array, origin: unknown) => {
+      if (origin !== FAKE_COLLAB_ORIGIN) fromPage.push(update);
+    });
+    await collabAnswers();
+
+    expect(fakeCollab.types()).toEqual(['annotation:thread:create']);
+    expect(marked()).toEqual([]);
+    expect(fromPage).toHaveLength(0);
   });
 });
