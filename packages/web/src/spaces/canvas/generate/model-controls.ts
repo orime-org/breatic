@@ -27,6 +27,9 @@ import {
   type ItemField,
   type ModelEntry,
   type ParamDescriptor,
+  modelDescriptionText,
+  modelValueName,
+  switchHintText,
 } from '@breatic/shared';
 
 import type { AngleParams } from '@web/spaces/canvas/generate/angle-spheres';
@@ -104,11 +107,12 @@ export function controlParams(control: ModelControl): string[] {
  * How one value of a choice, or one step of a range, reads on screen.
  * @param spec - The param's declaration.
  * @param value - One of its values.
- * @returns The declared label, else the value with a capital first letter.
+ * @returns The declared label, else the value with a capital first letter, in the
+ *   interface language where the model catalog's words name it (inner#2384).
  */
 export function optionLabel(spec: Pick<ParamDescriptor, 'value_labels'>, value: string | number): string {
   const raw = String(value);
-  return spec.value_labels?.[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
+  return modelValueName(spec.value_labels?.[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1));
 }
 
 /**
@@ -118,7 +122,7 @@ export function optionLabel(spec: Pick<ParamDescriptor, 'value_labels'>, value: 
  */
 export function rangeStops(spec: Pick<ParamDescriptor, 'value_labels'>): SliderStop[] {
   return Object.entries(spec.value_labels ?? {})
-    .map(([at, label]) => ({ value: Number(at), label }))
+    .map(([at, label]) => ({ value: Number(at), label: modelValueName(label) }))
     .sort((a, b) => a.value - b.value);
 }
 
@@ -126,9 +130,10 @@ export function rangeStops(spec: Pick<ParamDescriptor, 'value_labels'>): SliderS
  * The control one labelled panel param calls for.
  * @param name - The param name.
  * @param spec - Its declaration.
+ * @param model - The model's name, which a switch's hint is translated under.
  * @returns The control, or undefined for a shape nothing here draws.
  */
-function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefined {
+function controlFor(name: string, spec: ParamDescriptor, model: string): ModelControl | undefined {
   if (spec.type === 'items') {
     const fields = Object.entries(spec.fields ?? {}).map(([field, declared]) => fieldControl(field, declared));
     return { kind: 'items', name, max: spec.max_items, fields };
@@ -138,7 +143,7 @@ function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefin
   const values = spec.values;
   if (values && values.length > 0) {
     if (values.every((v) => typeof v === 'boolean')) {
-      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: spec.description } : { kind: 'toggle', name };
+      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: switchHintText(model, name, spec.description ?? '') } : { kind: 'toggle', name };
     }
     const options = values
       .filter((v): v is string | number => typeof v !== 'boolean')
@@ -183,7 +188,7 @@ export function modelControls(model: ModelEntry, mode: string): ModelControl[] {
   for (const [name, spec] of Object.entries(model.params)) {
     if (spec.fill !== 'panel' || typeof spec.label !== 'string') continue;
     if (!appliesInMode(spec, mode)) continue;
-    const control = controlFor(name, spec);
+    const control = controlFor(name, spec, model.name);
     if (control) controls.push(control);
   }
   return controls;
@@ -228,7 +233,7 @@ export function controlsForKeys(
       continue;
     }
     if (name === custom) continue;
-    const control = controlFor(name, spec);
+    const control = controlFor(name, spec, model.name);
     if (control?.kind === 'choice' && display[name] === 'languages') {
       /**
        * The language tag the catalog names one value by.
@@ -335,15 +340,15 @@ export function ownControlSummary(
  * @returns Its name on screen.
  */
 export function cameraCommandLabel(name: string): string {
-  return name;
+  return modelValueName(name);
 }
 
 /**
  * How a model's one-line description reads on screen.
- * @param _model - The model's name.
+ * @param model - The model's name.
  * @param description - Its English description from the catalog.
  * @returns The description on screen.
  */
-export function modelDescription(_model: string, description: string): string {
-  return description;
+export function modelDescription(model: string, description: string): string {
+  return modelDescriptionText(model, description);
 }

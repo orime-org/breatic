@@ -6,6 +6,8 @@ import * as React from 'react';
 
 import { modelLabel, type ModelEntry } from '@breatic/shared';
 
+import { modelDescription } from '@web/spaces/canvas/generate/model-controls';
+
 import { Button } from '@web/components/ui/button';
 import {
   Popover,
@@ -132,7 +134,7 @@ export const ModelPicker = React.memo(function ModelPicker({
                   {m.description !== '' && (
                     // Muted text falls under 4.5:1 on the chosen and hovered fills; the row token is set for them.
                     <span className={cn('w-full truncate text-left text-xs', m.name === value ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>
-                      {m.description}
+                      {modelDescription(m.name, m.description)}
                     </span>
                   )}
                 </span>
