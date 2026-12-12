@@ -4,7 +4,8 @@
 /**
  * inner#2291 design 7.2, "tell first, read-only after": once the right to edit is lost, the 3D session refuses writes
  * before any overlay's owner is told it closed, so a field that commits on close (the light colour box) cannot write
- * a value the user never confirmed. The unconfirmed colour is dropped and the light keeps the one it had.
+ * a value the user never confirmed. The unconfirmed colour is dropped without being submitted (no refused write, so no
+ * second toast), and the light keeps the one it had.
  *
  * The real Project page drives it, because the order in which the page hands out the right to edit (at once) and the
  * Space's read-only flag (one render later) is what is under test. The open Space is the real inspector, with its real
@@ -216,5 +217,8 @@ describe.each([
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     expect(screen.queryByDisplayValue('ff0000')).toBeNull();
     expect(lightColour()).toBe('#ffffff');
+    // Nothing was submitted: a refused write would set the session's error, which the 3D editor shows as a second
+    // toast beside the edit-right warning (design 7.2: one toast).
+    expect(getSceneSession(getDoc(NAME), NAME).getSnapshot().commandError).toBeNull();
   });
 });

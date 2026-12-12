@@ -296,6 +296,13 @@ describe('what is selected when a sent media note lands', () => {
 });
 
 // inner#2291 design 7.1, "written": the dialog open when the note lands applies the rule, though another one sent it.
+/** Lets the picture take pins: the presented video plays, and its picture has a size. */
+function pictureTakesPins(): void {
+  act(() => stub.onVideoBinding?.({ status: 'ready', binding: {}, error: null }));
+  fireEvent.click(screen.getByTestId('media-annotation-tool-pin'));
+  vi.spyOn(screen.getByTestId('media-annotation-picture'), 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, toJSON: () => ({}) } as DOMRect);
+}
+
 describe('what is selected when a sent media note lands after the dialog was closed and opened again', () => {
   /** Close the dialog and open it again on the same node. */
   function reopen(): void {
@@ -309,6 +316,19 @@ describe('what is selected when a sent media note lands after the dialog was clo
     expect(request.payload).toMatchObject({ threadMetadata: { mediaAnchor: { time: { start: 0, end: 0 } } } });
     reopen();
     expect(entries()).toMatchObject([{ status: 'sending' }]);
+    const written = await lands(request);
+    expect(selected(written)).toBe(true);
+  });
+
+  // The grid is known (PRESENTATION), the pin is on frame 0 and the dialog opened again starts on frame 0: the
+  // playhead is at its frame (inner#2222 DD 7.2), though not at the middle of the frame a selection would seek.
+  it('selects a pinned note on the first frame when the dialog opened again stands on that frame', async () => {
+    pictureTakesPins();
+    fireEvent.pointerDown(screen.getByTestId('media-annotation-pin-target'), { button: 0, clientX: 100, clientY: 50 });
+    sendNote('next to the logo');
+    const request = await provider.waitForOnlyRequest();
+    expect(request.payload).toMatchObject({ threadMetadata: { mediaAnchor: { frame: 0, pin: { x: 0.5, y: 0.5 } } } });
+    reopen();
     const written = await lands(request);
     expect(selected(written)).toBe(true);
   });
@@ -354,13 +374,6 @@ describe('what is selected when a sent media note lands after the dialog was clo
 // A sent note's row carries what a written row carries: where it points and whether it has a pin or a drawing
 // (`Item` in MediaAnnotationList.tsx).
 describe('the row of a sent media note says where it points (A13)', () => {
-  /** Lets the picture take pins: the presented video plays, and its picture has a size. */
-  function pictureTakesPins(): void {
-    act(() => stub.onVideoBinding?.({ status: 'ready', binding: {}, error: null }));
-    fireEvent.click(screen.getByTestId('media-annotation-tool-pin'));
-    vi.spyOn(screen.getByTestId('media-annotation-picture'), 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, toJSON: () => ({}) } as DOMRect);
-  }
-
   it('shows the time of a pinned note and Pinned while it is sending, and still when it failed', async () => {
     pictureTakesPins();
     fireEvent.pointerDown(screen.getByTestId('media-annotation-pin-target'), { button: 0, clientX: 100, clientY: 50 });
