@@ -26,6 +26,7 @@ import { docName, getDoc } from '@web/data/yjs/manager';
 import { useSpaceConnection } from '@web/data/yjs/space-connection';
 import { useTranslation } from '@web/i18n/use-translation';
 import { downloadAsset } from '@web/lib/download';
+import { useEditRightLost } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -539,7 +540,14 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   const openNew = React.useCallback((): void => openDialog({}), [openDialog]);
   const editDraft = React.useCallback((patch: Partial<CreationDraftInput>): void => dispatchDraft({ type: 'edit', patch }), []);
   const closeDraft = React.useCallback((): void => dispatchDraft({ type: 'close' }), []);
+  // The effect covers a Space opened read-only; the loss itself is answered even when the right came back while this
+  // Space was hidden (design 7.2).
   React.useEffect(() => { if (readOnly) dispatchDraft({ type: 'drop' }); }, [readOnly]);
+  useEditRightLost(() => {
+    if (draft.status === 'closed') return false;
+    dispatchDraft({ type: 'drop' });
+    return true;
+  });
   const execute = React.useCallback((): void => {
     if (draft.status !== 'drafting' || readOnly) return;
     const { input } = draft;

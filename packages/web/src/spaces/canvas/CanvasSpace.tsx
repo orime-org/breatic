@@ -31,7 +31,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { useStore as useStoreOf } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { useEditRight } from '@web/lib/edit-right';
+import { useEditRight, useEditRightLost } from '@web/lib/edit-right';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
 import { toast } from '@web/lib/toast';
@@ -998,9 +998,17 @@ function CanvasSpaceInner({
 
   // A panel edits its node, so it closes on a user who no longer may: an Editor made Commenter or Viewer, or the
   // Project archived (inner#2291 A5). A note and the task list are there to read.
+  // The effect covers a Space opened read-only; the loss itself is answered even when the right came back while this
+  // Space was hidden (design 7.2).
+  const editsNode = panelKind !== null && panelKind !== 'annotation' && panelKind !== 'tasks';
   React.useEffect(() => {
-    if (readOnly && panelKind !== null && panelKind !== 'annotation' && panelKind !== 'tasks') closeActivePanel();
-  }, [readOnly, panelKind, closeActivePanel]);
+    if (readOnly && editsNode) closeActivePanel();
+  }, [readOnly, editsNode, closeActivePanel]);
+  useEditRightLost(() => {
+    if (!editsNode) return false;
+    closeActivePanel();
+    return true;
+  });
 
   const pendingViewportCommand = useCanvasStore(
     (s) => s.pendingViewportCommand,

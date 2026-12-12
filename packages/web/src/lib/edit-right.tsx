@@ -12,11 +12,34 @@ import { t } from '@breatic/shared';
 
 import { toast } from '@web/lib/toast';
 
-/** Whether the user may edit what the region shows; undefined outside any such region. */
-const EditRightContext = React.createContext<boolean | undefined>(undefined);
+/** The region's right to edit, and how many times it has been lost. */
+interface EditRight {
+  /** Whether the user may edit what the region shows; undefined outside any such region. */
+  right: boolean | undefined;
+  /** How many times the right went from true to false. */
+  losses: number;
+}
 
-/** Marks a region whose content the user may or may not edit. */
-export const EditRightProvider = EditRightContext.Provider;
+const EditRightContext = React.createContext<EditRight>({ right: undefined, losses: 0 });
+
+/**
+ * Marks a region whose content the user may or may not edit, and counts each loss of that right. The count is kept
+ * where the right is given, which is always on screen, so a Space hidden while the right goes and comes back still
+ * answers the loss once it shows again (design 7.2).
+ * @param root0 - The provider's props.
+ * @param root0.value - Whether the user may edit the region now.
+ * @param root0.children - The region.
+ * @returns The region with its right.
+ */
+export function EditRightProvider({ value, children }: { value: boolean | undefined; children?: React.ReactNode }): React.JSX.Element {
+  const [state, setState] = React.useState<EditRight>({ right: value, losses: 0 });
+  let current = state;
+  if (state.right !== value) {
+    current = { right: value, losses: state.losses + (state.right === true && value === false ? 1 : 0) };
+    setState(current);
+  }
+  return <EditRightContext.Provider value={current}>{children}</EditRightContext.Provider>;
+}
 
 /**
  * Whether the user may edit the region now. The region's own props follow one render later (ProjectPage); whatever
@@ -24,27 +47,27 @@ export const EditRightProvider = EditRightContext.Provider;
  * @returns The right; undefined outside any region.
  */
 export function useEditRight(): boolean | undefined {
-  return React.useContext(EditRightContext);
+  return React.useContext(EditRightContext).right;
 }
 
 /**
- * Answers the loss of the right to edit.
+ * Answers each loss of the right to edit, once, even when the right has come back by the time a hidden Space shows.
  * @param onLost - Puts away what is open, and says whether anything was; the user is then told why.
  * @returns Whether the user may edit; undefined outside any region.
  */
 export function useEditRightLost(onLost: () => boolean): boolean | undefined {
-  const right = React.useContext(EditRightContext);
-  // Kept in effects alone, so a loss while a hidden Space's effects rest is answered once it shows again.
-  const had = React.useRef(right);
+  const { right, losses } = React.useContext(EditRightContext);
+  const seen = React.useRef(losses);
   const latest = React.useRef(onLost);
   React.useLayoutEffect(() => {
     latest.current = onLost;
   });
+  // Runs again when a hidden Space shows, which is when a loss it slept through is answered.
   React.useLayoutEffect(() => {
-    const lost = had.current === true && right === false;
-    had.current = right;
-    if (lost && latest.current()) toast.warning(t('project.editRightLost'));
-  }, [right]);
+    if (seen.current === losses) return;
+    seen.current = losses;
+    if (latest.current()) toast.warning(t('project.editRightLost'));
+  }, [losses]);
   return right;
 }
 

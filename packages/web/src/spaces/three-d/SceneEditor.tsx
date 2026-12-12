@@ -335,13 +335,6 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     toast.info(t('spaces.threeD.director.cameraDeleted'));
   }, [lookSourceId, lookCamera, snapshot.status, t]);
 
-  // Drafts kept for a hidden Space go with the right to edit (inner#2291 design 7.2), and say whether any were held.
-  useEditRightLost(() => {
-    const held = fieldDrafts.size > 0;
-    if (held) setFieldDrafts(new Map());
-    return held;
-  });
-
   const couldEdit = React.useRef(snapshot.canEdit);
   React.useEffect(() => {
     if (couldEdit.current && !snapshot.canEdit) { dispatchViewfinder({ type: 'permissionLost' }); dropAmbient(); }
@@ -478,6 +471,18 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
   /** Open the generation dialog filled from a generation row's Retry (design 4.6). */
   const retryGeneration = React.useCallback((task: SpaceTask): void => useSceneProposals.getState().request(fillFromTask(task)), []);
   const [filterHost, setFilterHost] = React.useState<HTMLSpanElement | null>(null);
+
+  // Drafts kept for a hidden Space, and a model import not yet confirmed, go with the right to edit (inner#2291
+  // design 7.2); an import already starting is left to finish. Says whether anything was held.
+  useEditRightLost(() => {
+    const imported = importController?.getSnapshot();
+    const importing = imported !== undefined && imported.phase !== 'starting' && imported.phase !== 'disposed'
+      && (imported.phase !== 'idle' || imported.name !== '');
+    const held = fieldDrafts.size > 0 || importing;
+    if (fieldDrafts.size > 0) setFieldDrafts(new Map());
+    if (importing) importController?.reset();
+    return held;
+  });
 
   // A placement holds its model through the viewport's own cache until the
   // viewport holds the placed object too, so the model is loaded once.

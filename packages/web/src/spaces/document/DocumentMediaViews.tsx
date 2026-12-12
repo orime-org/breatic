@@ -9,6 +9,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
+import { useEditRightLost } from '@web/lib/edit-right';
 import { captionDraftsFor } from '@web/spaces/document/document-caption-drafts';
 import { useTranslation } from '@web/i18n/use-translation';
 import { DocumentMediaBlock, type MediaCommentActions } from '@web/spaces/document/DocumentMediaBlock';
@@ -61,13 +62,25 @@ export function DocumentMediaViews({ editor, readOnly = false, mayComment = !rea
   const drafts = captionDraftsFor(editor);
   const subscribeDrafts = React.useCallback((listener: () => void): (() => void) => drafts.subscribe(listener), [drafts]);
   const saved = React.useSyncExternalStore(subscribeDrafts, () => drafts.all());
+  // A loss marks open drafts read-only before the sync below reads the right, so a loss this hidden Space slept
+  // through still drops them once it shows with the right back (inner#2291 design 7.2).
+  const right = useEditRightLost(() => {
+    let held = false;
+    for (const draft of drafts.all()) {
+      if (draft.phase === 'closed') continue;
+      held ||= draft.dirty;
+      drafts.event(draft.blockId, { type: 'sync', caption: draft.shared, readOnly: true, exists: draft.exists });
+    }
+    return held;
+  });
+  const shut = readOnly || right === false;
   React.useLayoutEffect(() => {
     const present = new Set(views.map(([, entry]) => entry.blockId));
-    for (const [, entry] of views) drafts.event(entry.blockId, { type: 'sync', caption: entry.props.caption, readOnly, exists: true });
+    for (const [, entry] of views) drafts.event(entry.blockId, { type: 'sync', caption: entry.props.caption, readOnly: shut, exists: true });
     for (const draft of drafts.all()) {
-      if (draft.exists && !present.has(draft.blockId)) drafts.event(draft.blockId, { type: 'sync', caption: draft.shared, readOnly, exists: false });
+      if (draft.exists && !present.has(draft.blockId)) drafts.event(draft.blockId, { type: 'sync', caption: draft.shared, readOnly: shut, exists: false });
     }
-  }, [views, drafts, readOnly]);
+  }, [views, drafts, shut]);
   // The document editor, which every caller hands in; typed loosely above
   // for the media views it shares with the editor's own extensions.
   const documentEditor = editor as unknown as ToolEditor;
