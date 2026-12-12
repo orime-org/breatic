@@ -99,12 +99,31 @@ describe('one dialogue row (tools design §2 item 3)', () => {
 
 describe('a start past the video\'s end', () => {
   // A 74-frame picture at 24.7 fps ends between two hundredths of a second.
-  it('names a time the field takes', () => {
-    mount(draftWith([{ ...fresh, startTime: 9 }]), undefined, { videoEnd: 2.9959 });
-    expect(screen.getByText(t('canvas.miniTool.videoUI.dialogueStartPastEnd', { end: '2.99' }))).toBeInTheDocument();
+  // Round 7 finding 2: the message names the last start of whole hundredths the field takes, whatever the end.
+  it.each([
+    ['ends between two hundredths', 2.9959],
+    ['ends on a whole hundredth', 3],
+  ] as const)('names the last start the field takes when the video %s', (_case, videoEnd) => {
+    mount(draftWith([{ ...fresh, startTime: 9 }]), undefined, { videoEnd });
+    expect(screen.getByText(t('canvas.miniTool.videoUI.dialogueStartPastEnd', { last: '2.99' }))).toBeInTheDocument();
     const input = screen.getByTestId(`video-start-${ROW}`);
     fireEvent.change(input, { target: { value: '2.99' } });
     expect(input).toHaveAttribute('aria-invalid', 'false');
+  });
+
+  it('says the named start is still taken', () => {
+    mount(draftWith([{ ...fresh, startTime: 9 }]), undefined, { videoEnd: 3 });
+    expect(screen.getByText(/2\.99 s or earlier/)).toBeInTheDocument();
+  });
+});
+
+describe('an audio slot whose input has no name', () => {
+  // Round 7 finding 3: a slot's name comes only from the names the panel gives, never from the stored file.
+  it('shows no storage file name', () => {
+    const input = { inputId: '60000000-0000-4000-8000-000000000009', url: 'https://media.example.test/audio/1796989292641_storage-key.mp3', mediaInfo: { duration: 2, mimeType: 'audio/mpeg' } };
+    const draft = { ...draftWith([{ ...fresh, audioInputId: input.inputId }]), inputs: [input] } as unknown as Draft;
+    mount(draft);
+    expect(screen.getByTestId(`video-audio-${ROW}`)).not.toHaveTextContent('storage-key');
   });
 });
 

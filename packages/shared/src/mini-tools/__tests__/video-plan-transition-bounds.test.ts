@@ -96,6 +96,22 @@ describe("transition duration bounds (§13.5; canvas design §4, frames-split §
     expect(api.transitionDurationBounds(clips(100, 1), rates(fps(25)))).toBeNull();
   });
 
+  // The field takes whole hundredths: a junction whose bounds hold none takes no transition (round 7 finding 4).
+  it.each([[30, 2], [30, 3], [24, 2], [24, 3]])("is null when no whole hundredth lies within the bounds: %d fps, a %d-frame shorter clip", (rate, frames) => {
+    expect(api.transitionDurationBounds(clips(100, frames), rates(fps(rate)))).toBeNull();
+    const [first, second] = clips(100, frames);
+    expect(api.fitTransitions([{ ...first!, transition: { kind: "fade", duration: 1 / rate } }, second!], rates(fps(rate)))[0]!.transition).toEqual(CUT);
+  });
+
+  it("always holds a whole hundredth when it is not null (property)", () => {
+    const pool = [fps(24), fps(25), fps(30), fps(30000, 1001), fps(60), fps(120)];
+    fc.assert(fc.property(fc.constantFrom(...pool), fc.constantFrom(...pool), fc.integer({ min: 1, max: 400 }), fc.integer({ min: 1, max: 400 }), (rateA, rateB, lengthA, lengthB) => {
+      const bounds = api.transitionDurationBounds(clips(lengthA, lengthB), rates(rateA, rateB));
+      if (bounds === null) return;
+      expect(Math.ceil(bounds.min * 100 - 1e-9)).toBeLessThanOrEqual(Math.floor(bounds.max * 100 + 1e-9));
+    }), { seed: 204707, numRuns: 300 });
+  });
+
   it("TR03 at exactly two output frames the window is one frame wide", () => {
     expectBounds(api.transitionDurationBounds(clips(2, 100), rates(fps(25))), 0.04, 0.04);
   });
@@ -127,12 +143,9 @@ describe("a Dialog edit clamps a junction to its bounds (canvas design §4 转�
     expect(api.clampTransitions([{ ...first!, transition: { kind: "fade", duration: 9 } }, second!], rates(fps(rate)))[0]!.transition).toEqual({ kind: "fade", duration: held });
   });
 
-  it("a longest length under the shortest hundredth inside the bounds is held as it is", () => {
+  it("makes a junction a Cut when no whole hundredth of a second lies within its bounds", () => {
     const [first, second] = clips(100, 2);
-    const bounds = api.transitionDurationBounds([first!, second!], rates(fps(30)))!;
-    const { duration } = api.clampTransitions([{ ...first!, transition: { kind: "fade", duration: 9 } }, second!], rates(fps(30)))[0]!.transition;
-    expect(duration).toBeGreaterThanOrEqual(bounds.min);
-    expect(duration).toBeLessThanOrEqual(bounds.max);
+    expect(api.clampTransitions([{ ...first!, transition: { kind: "fade", duration: 9 } }, second!], rates(fps(30)))[0]!.transition).toEqual(CUT);
   });
 
   it("TR08 makes a junction no transition fits a Cut", () => {

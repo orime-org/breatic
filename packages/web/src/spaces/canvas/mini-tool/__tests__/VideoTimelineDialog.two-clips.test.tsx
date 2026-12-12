@@ -302,6 +302,13 @@ describe('a transition length out of its bounds is said under its field', () => 
     expect(screen.getByTestId('video-clip-overlap-message')).toHaveTextContent(t('canvas.miniTool.videoUI.overlapLimit', { limit: '1.46 s' }));
   });
 
+  // Round 7 finding 4: one frame at 30 fps is 0.0333 s, which no field value of whole hundredths can name.
+  it('offers no length when no whole hundredth fits, the shorter clip being two frames at 30 fps', () => {
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [hostClip, { ...picked, out: 2 }] } });
+    expect(screen.queryByTestId('video-clip-overlap')).toBeNull();
+  });
+
   it('a valid length keeps the limit as a quiet hint', () => {
     open(twoClips().draft);
     const message = screen.getByTestId('video-clip-overlap-message');
@@ -355,10 +362,33 @@ describe('a trimmed end has room to be dragged back into', () => {
     expect(screen.getByTestId('timeline-ghost-label')).toHaveTextContent(t('timeline.clipFrames', { start: 0, duration: 130 }));
   });
 
-  it('keeps one scale however far the two outer ends are trimmed', () => {
+  // Round 7 finding 1: the room on each side is at most the kept timeline, so the clips keep a third of the lane.
+  it('gives each side at most the kept timeline\'s length of room', () => {
+    // 60 + 30 frames with a 15-frame fade keep 75 frames; 90 frames were trimmed off the head and 120 off the tail.
     const { draft, picked } = twoClips();
     open({ ...draft, params: { clips: [{ ...hostClip, in: 90 }, { ...picked, in: 0, out: 30 }] } });
-    expect(tracksWidth()).toBe((30 + 105 + 150 + 1) * 4 + 112);
+    expect(tracksWidth()).toBe((75 + 75 + 75 + 1) * 4 + 112);
+  });
+
+  it('keeps short pieces of two long videos a third of the tracks wide', () => {
+    // Two ten-minute videos at 30 fps, the last three seconds of one and the first three of the other.
+    const long: VideoPlanGrid = { fps: { numerator: 30, denominator: 1 }, frameCount: 18000 };
+    const { draft, picked } = twoClips();
+    const kept = 90 + 90 - 15;
+    render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><VideoTimelineDialog open onOpenChange={vi.fn()}
+      draft={{ ...draft, params: { clips: [{ ...hostClip, in: 17910, out: 18000 }, { ...picked, in: 0, out: 90 }] } }} onChange={vi.fn()}
+      inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} inputGrids={new Map([[CURRENT_INPUT, long], [PICKED_INPUT, long]])}
+      disabled={false} onRun={vi.fn()} /></TooltipProvider></QueryClientProvider>);
+    expect(tracksWidth()).toBe((kept * 3 + 1) * 4 + 112);
+  });
+
+  it('takes back at most the kept length of a long trimmed head in one drag', async () => {
+    // 90 frames trimmed off the head and 75 kept: one drag takes 75 back, the next the last 15.
+    const { draft, picked } = twoClips();
+    const onChange = open({ ...draft, params: { clips: [{ ...hostClip, in: 90 }, { ...picked, in: 0, out: 30 }] } });
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${HOST_CLIP}`));
+    await drag(screen.getByTestId(`timeline-trim-start-${HOST_CLIP}`), -400);
+    expect(lastDraft(onChange).params.clips[0]!.in).toBe(15);
   });
 });
 
