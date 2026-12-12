@@ -15,6 +15,7 @@ import { addNode, addReply, getLyricsFragment, getPromptFragment, getTextBody, r
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
+import { cachedFirstVoiceOf } from '@web/spaces/canvas/generate/first-voice-query';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { ARRAY_FIELD_RULES, FIELD_RULES, fitPartsOf } from '@web/pages/project/chat/canvas-fields';
 import { fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
@@ -98,7 +99,7 @@ describe('the field table', () => {
     typeInto(setStoryboardShots(PID, SID, 'n2', [3])[0] ?? null, 'shot one');
     const doc = getDoc(docName.canvasSpace(PID, SID));
     const nodes = readNodes(doc);
-    const snapshot = snapshotOfPick({ nodes, edges: readEdges(doc) }, nodes.map((n) => n.id), pickReaders(new QueryClient(), CATALOG, doc));
+    const snapshot = snapshotOfPick({ nodes, edges: readEdges(doc) }, nodes.map((n) => n.id), pickReaders(CATALOG, doc, cachedFirstVoiceOf(new QueryClient())));
 
     const unnamed: string[] = [];
     for (const entry of snapshot?.nodes ?? []) {
@@ -277,7 +278,7 @@ describe('a sticky with a mention (inner#2342)', () => {
     addReply(PID, SID, 'a1', { id: 'r1', content: `${MENTION} ok`, createdBy: 'u2', createdAt: 3 });
     const doc = getDoc(docName.canvasSpace(PID, SID));
     const nodes = readNodes(doc);
-    const snapshot = snapshotOfPick({ nodes, edges: readEdges(doc) }, ['a1'], pickReaders(new QueryClient(), CATALOG, doc));
+    const snapshot = snapshotOfPick({ nodes, edges: readEdges(doc) }, ['a1'], pickReaders(CATALOG, doc, cachedFirstVoiceOf(new QueryClient())));
     const entry = snapshot!.nodes[0]!;
     const whole = fitCanvas({ nodes: [fitNodeOf(entry, undefined, false)], edges: [] }, 100_000).text;
     expect(whole).toContain('ask @Ann now');

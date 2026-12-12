@@ -2479,7 +2479,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 's',
+      card: 'call-1', spaceId: 's',
       kind: 'place',
       settle,
       proposal: {
@@ -2513,7 +2513,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 's',
+      card: 'call-1', spaceId: 's',
       kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
@@ -2531,7 +2531,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 's',
+      card: 'call-1', spaceId: 's',
       kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
@@ -2554,7 +2554,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 'another-canvas',
+      card: 'call-1', spaceId: 'another-canvas',
       kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
@@ -4580,7 +4580,12 @@ describe('how the camera follows a landed proposal', () => {
   // With a panel opening on it, the landing is framed once with the panel
   // (inner#1345); `viewportToShowPlaced` has its own tests.
   it('frames a landing whose panel opens together with that panel, in one move', () => {
-    expect(follow).toContain('showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS)');
+    expect(follow).toContain('showPlaced(left, focus.panel.nodeId, PROPOSAL_FRAME_MS)');
+  });
+
+  it('frames what a landing beside nodes already there adds, the nodes it deletes left out', () => {
+    expect(follow).toContain('showPlaced(left, added, PROPOSAL_FRAME_MS)');
+    expect(follow).toContain('node.remove === true ? [] : [i]');
   });
 });
 

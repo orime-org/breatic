@@ -30,6 +30,7 @@ import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
 import { parseAttribution, type Attribution } from "@shared/analytics/attribution.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
+import { readCanvasSchema } from "@shared/types/read-canvas.js";
 import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
 import type { NodeMediaFields } from "@shared/canvas/node-media.js";
@@ -416,6 +417,16 @@ const sharedReadSpaceSchema = chatSpaceSchema
      * model reads, so the read is not sent twice.
      */
     blocks: z.array(chatDocumentBlockSchema).optional(),
+    /**
+     * A read canvas's node fields (inner#2039): a canvas proposal on existing
+     * nodes is checked against them. Kept apart from what the model reads.
+     */
+    canvas: readCanvasSchema.optional(),
+  })
+  .refine((s) => s.canvas === undefined || s.kind === "canvas", {
+    message: "a canvas record comes with a canvas and nothing else",
+    path: ["canvas"],
+    params: REQUEST_SHAPE_PARAMS,
   })
   .refine((s) => (s.kind === "canvas") === (s.detail !== undefined), {
     message: "a read canvas carries detail and nothing else does",

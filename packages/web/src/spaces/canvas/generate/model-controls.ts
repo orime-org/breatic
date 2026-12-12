@@ -328,3 +328,21 @@ export function ownControlSummary(
   }
   return parts;
 }
+
+/** The settings the panel's shared controls draw under a name of their own, not under `canvas.generatePanel.param.*`. */
+const SHARED_CONTROL_LABEL_KEY: Readonly<Record<string, string>> = {
+  aspect_ratio: 'canvas.generatePanel.ratio',
+  resolution: 'canvas.generatePanel.resolution',
+  duration: 'canvas.generatePanel.duration',
+  generate_audio: 'canvas.generatePanel.generateAudio',
+};
+
+/**
+ * The message key of a setting's name as the generation panel shows it.
+ * @param name - The setting, as its param is named.
+ * @returns The key.
+ * @throws {never} Never.
+ */
+export function paramLabelKey(name: string): string {
+  return SHARED_CONTROL_LABEL_KEY[name] ?? `canvas.generatePanel.param.${name}`;
+}

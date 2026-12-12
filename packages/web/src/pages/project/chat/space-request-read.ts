@@ -30,6 +30,7 @@ import { createCollabSocket } from '@web/data/yjs/collab-socket';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipDocument, fitCanvasContent, holdsSynced, readCanvas } from '@web/pages/project/chat/space-context';
+import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { readTopBlocks } from '@web/spaces/document/document-blocks-read';
@@ -118,11 +119,14 @@ async function readWhole(
   if (space.type === 'canvas') {
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
-    const canvas = readCanvas(doc, space.id, source.queryClient, catalog, picked);
-    if (picked === undefined) return (max) => ({ ...head, ...fitCanvasContent(canvas, max) });
+    // Each audio node's first voice is fetched as handing nodes to the Agent and the press do, so the three agree.
+    const canvas = await withFirstVoices(source.queryClient, (firstVoiceOf) => readCanvas(doc, space.id, catalog, firstVoiceOf, picked));
+    // The read record rides beside the content for a proposal on these nodes to be checked against (inner#2039).
+    const where = { id: space.id, name: space.name };
+    if (picked === undefined) return (max) => ({ ...head, ...fitCanvasContent(canvas, max, where) });
     const present = new Set(canvas.nodes.map((n) => n.id));
     const missing = picked.filter((id) => !present.has(id)).length;
-    return (max) => ({ ...head, part: { node_ids: picked }, ...fitCanvasContent(canvas, max), nodes_missing: missing });
+    return (max) => ({ ...head, part: { node_ids: picked }, ...fitCanvasContent(canvas, max, where), nodes_missing: missing });
   }
   const editor = peekDocumentEditor(name)?.editor;
   const blocks = editor === undefined ? storedBlocks(doc) : readTopBlocks(editor, anchoredMediaIds(documentCommentThreads(doc)));

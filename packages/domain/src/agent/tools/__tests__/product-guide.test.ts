@@ -96,13 +96,20 @@ type MessageCall = [id: string, values: Record<string, number | string> | undefi
  * @returns The calls, in source order.
  */
 function messageCalls(): MessageCall[] {
-  // A value the guide reads from the deployment's config, by the local it names it with.
-  const locals: Record<string, number> = { joinCap: getMiniToolsConfig().join_max_clips };
+  // A value the guide reads from the deployment's config, or a sample it fills a message with, by the local it names
+  // it with; a sample built from another message is read in the language the guide is rendered in.
+  const locals: Record<string, number | string> = {
+    joinCap: getMiniToolsConfig().join_max_clips,
+    sampleCanvas: "Board",
+    sampleNode: "Hero",
+    sampleSource: "Sketch",
+    sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
+  };
   return [...source.matchAll(/\bt\("([\w.-]+)"(?:, (\{[^}]*\}))?\)/g)].map((m) => [
     m[1] ?? "",
     m[2] === undefined
       ? undefined
-      : (JSON.parse(m[2].replace(/: ([a-z]\w*)/g, (_, name: string) => `: ${String(locals[name])}`).replace(/(\w+):/g, '"$1":')) as Record<string, number | string>),
+      : (JSON.parse(m[2].replace(/: ([a-z]\w*)/g, (_, name: string) => `: ${JSON.stringify(locals[name])}`).replace(/(\w+):/g, '"$1":')) as Record<string, number | string>),
   ]);
 }
 
@@ -895,7 +902,8 @@ describe("in the user's language", () => {
     // fragment no id accounts for.
     const text = runWithLocale("zh-CN", renderProductGuide);
     const ids: MessageCall[] = [
-      ...messageCalls(),
+      // Read in Chinese, as the guide is: a sample built from another message is in the guide's language.
+      ...runWithLocale("zh-CN", messageCalls),
       ...MINI_TOOLS.map((tool): MessageCall => [tool.labelKey, undefined]),
       ...TEMPLATE_GOALS.map((goal): MessageCall => [`canvas.template.goal.${goal}`, undefined]),
       ...GENERATION_TEMPLATES.flatMap((template): MessageCall[] => [

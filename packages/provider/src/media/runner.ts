@@ -836,7 +836,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       // The rules come from the same configuration as the candidates, so every candidate has one; undefined is for the type.
       /* v8 ignore next -- @preserve */
       if (read === undefined) return c;
-      if ("rejected" in read) return { ...c, unsupported: read.rejected };
+      if ("refusals" in read) return { ...c, unsupported: read.refusals[0] };
       // Ranked by what the run costs these keys there, the upstream's top-up fee in it, as every estimate is.
       const priced = withFee(read.estimate, feeOf(config, c.upstream, keys.owner));
       return { ...c, estimate: { usd: priced.usd, atLeast: priced.bound === "at_least" } };

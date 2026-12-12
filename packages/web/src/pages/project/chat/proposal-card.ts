@@ -10,14 +10,21 @@
  * display name.
  */
 
-import { TEMPLATE_GUIDE_KEY, currentModelName, layersOf, layoutFeedsOf, modelLabel, proposalMarkSegments } from '@breatic/shared';
-import type { CanvasProposal, ModelCatalog, ProposalNode } from '@breatic/shared';
+import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun, slotEdgesInto } from '@breatic/shared';
+import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
+
+import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
+import { readSlotPicks } from '@web/spaces/canvas/generate/slots';
 
 /** What one node contributes to the little shape drawn on the card. */
 export interface ShapeChip {
   label: string;
   /** True for a node the user still has to fill in, drawn as an outline. */
   empty: boolean;
+  /** True for a node already on the canvas (inner#2039). */
+  existing: boolean;
+  /** True for a node already on the canvas the proposal deletes. */
+  removed: boolean;
 }
 
 /**
@@ -80,7 +87,8 @@ export interface PanelLines {
  * @throws {never} Never.
  */
 export function writtenOf(proposal: CanvasProposal): ProposalNode[] {
-  return proposal.nodes.filter((n) => n.role === 'written' && !isGuide(n));
+  // Words rewritten on a node already there show as a change against what it held.
+  return proposal.nodes.filter((n) => n.role === 'written' && !isGuide(n) && n.existing === undefined);
 }
 
 /**
@@ -135,7 +143,13 @@ export function shapeOf(proposal: CanvasProposal): ShapeGroup[] {
   const groups = new Map<number, Map<number, ShapeChip[]>>();
   proposal.nodes.forEach((node, at) => {
     // A template's resource lands holding the template's file: we fill it, not the user.
-    const chip = { label: node.name, empty: node.role === 'source' && node.material === undefined && node.resource === undefined };
+    const existing = node.existing !== undefined;
+    const chip = {
+      label: node.name,
+      empty: !existing && node.role === 'source' && node.material === undefined && node.resource === undefined,
+      existing,
+      removed: node.remove === true,
+    };
     const depth = layer[at] ?? 0;
     const home = groups.get(run[at] ?? at) ?? new Map<number, ShapeChip[]>();
     home.set(depth, [...(home.get(depth) ?? []), chip]);
@@ -205,7 +219,8 @@ export function todosOf(proposal: CanvasProposal, lines: PanelLines): NodeTodos[
       // A note is its own line; the other marks carry the line to draw.
       held.push(slot.kind === 'note' ? slot.label : slot.note);
     }
-    if (node.role === 'generate') {
+    // A node already there shows what changes on it instead.
+    if (node.role === 'generate' && node.existing === undefined) {
       // A model drawing no prompt box shows nothing the agent wrote, so saying
       // the prompt is written would send the user looking for a box that is
       // not there. The check has already answered which kind this is.
@@ -236,7 +251,7 @@ export function todosOf(proposal: CanvasProposal, lines: PanelLines): NodeTodos[
  * @returns Its entry, or undefined when the catalog does not carry it.
  * @throws {never} Never.
  */
-function entryOf(
+export function entryOf(
   catalog: ModelCatalog | undefined,
   model: string | undefined,
 ): ModelCatalog['image'][number] | undefined {
@@ -277,4 +292,167 @@ export function nameOf(
   if (!entry || !catalog) return model;
   const peers = (catalog[entry.modality] ?? []).filter((m) => mode !== undefined && [m.mode].flat().includes(mode));
   return modelLabel(entry, peers) || model;
+}
+
+/** A setting of a node already on the canvas a proposal changes, as one row of old and new (inner#2039). */
+export interface ChangedSetting {
+  /** A setting by name, or a param; a slot's param carries the slot's own label. */
+  field: 'name' | 'mode' | 'model' | 'outputCount' | 'multiShot' | { param: string; labelKey?: string };
+  before: string;
+  after: string;
+}
+
+/** Words on a node already on the canvas a proposal rewrites, compared word by word. */
+export interface ChangedWords {
+  field: 'prompt' | 'text' | 'lyrics' | { shot: number };
+  before: string;
+  after: string;
+  /** The seconds before and after of a shot kept, when they change. */
+  seconds?: { before: number; after: number };
+}
+
+/** A node already on the canvas the proposal changes. */
+export interface NodeEdit {
+  nodeId: string;
+  name: string;
+  /** The model it ran and the one it ends on, which name the values of its params. */
+  models: { before?: string; after?: string };
+  settings: ChangedSetting[];
+  words: ChangedWords[];
+}
+
+/** What a proposal does to the nodes already on its canvas. */
+export interface CanvasEdits {
+  changes: NodeEdit[];
+  /** Nodes generated again with nothing changed. */
+  reruns: Array<{ nodeId: string; name: string }>;
+  /** Nodes deleted, by name. */
+  removedNodes: string[];
+  /** Edges deleted, each as its two ends' names. */
+  removedEdges: Array<{ from: string; to: string }>;
+}
+
+/** What the card shows for a setting that holds nothing. */
+export const NOTHING = '—';
+
+/**
+ * A value as the card shows it: a list entry by entry, an entry of several
+ * fields (a speaker and their voice) with its fields side by side by name,
+ * since a stored card comes back with its keys reordered.
+ * @param value - Anything a setting holds.
+ * @returns Its text; a dash for nothing.
+ */
+function shown(value: unknown): string {
+  if (value === undefined || value === null || value === '') return NOTHING;
+  if (Array.isArray(value)) {
+    return value.map((one: unknown) => (typeof one === 'object' && one !== null ? Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, field]) => shown(field)).join(' · ') : shown(one))).join(', ') || NOTHING;
+  }
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+/**
+ * Proposed words as the canvas will read them: an @ as the name of the node it
+ * names, a mark as the words it stands for.
+ * @param segments - The words.
+ * @param names - Each proposal node's name.
+ * @returns The text.
+ */
+function wordsOf(segments: readonly PromptSegment[], names: readonly string[]): string {
+  return segments.map((segment) => {
+    if (segment.ref !== undefined) return `@${names[segment.ref] ?? ''}`;
+    if (segment.slot) return markText(segment.slot);
+    return segment.text ?? '';
+  }).join('');
+}
+
+/**
+ * What a proposal does to the nodes already on its canvas: each node it
+ * changes with the settings and words that change, the nodes it generates
+ * again with nothing changed, and the nodes and edges it deletes.
+ * @param proposal - The proposal the card draws.
+ * @returns The edits.
+ * @throws {never} Never.
+ */
+export function editsOf(proposal: CanvasProposal): CanvasEdits {
+  const names = proposal.nodes.map((node) => node.name);
+  /**
+   * The lyrics the proposal writes into a node: one @ per text node wired into its lyrics box, a line each.
+   * @param index - The node.
+   * @returns The lines, or undefined when no lyrics edge goes into it.
+   */
+  const lyricsInto = (index: number): string | undefined => {
+    const into = proposal.edges.filter((edge) => edge.toIndex === index && edge.into === PANEL_EDITOR_PARAM);
+    return into.length === 0 ? undefined : into.map((edge) => `@${names[edge.fromIndex] ?? ''}`).join('\n');
+  };
+  const changes: NodeEdit[] = [];
+  const reruns: CanvasEdits['reruns'] = [];
+  for (const [index, node] of proposal.nodes.entries()) {
+    if (node.existing === undefined || node.remove === true) continue;
+    const was = node.before?.generation;
+    const settings: ChangedSetting[] = [];
+    const words: ChangedWords[] = [];
+    const before = node.before;
+    if (before !== undefined && before.name !== node.name) settings.push({ field: 'name', before: before.name, after: node.name });
+    if (node.mode !== undefined && was !== undefined && was.mode !== node.mode) settings.push({ field: 'mode', before: was.mode, after: node.mode });
+    if (node.model !== undefined && was !== undefined && was.model !== node.model) settings.push({ field: 'model', before: was.model, after: node.model });
+    for (const [param, value] of Object.entries(node.params ?? {})) {
+      const old = was?.params?.[param];
+      if (shown(old) !== shown(value)) settings.push({ field: { param }, before: shown(old), after: shown(value) });
+    }
+    // A slot the proposal fills or wires a step into holds what it puts there and nothing else.
+    const slotsPut = new Map(Object.entries(node.fills ?? {}).map(([param, indices]) => [param, indices.map((at) => names[at] ?? '')]));
+    for (const edge of slotEdgesInto(proposal.edges, index)) slotsPut.set(edge.into, [...(slotsPut.get(edge.into) ?? []), `@${names[edge.fromIndex] ?? ''}`]);
+    // Modes share param names for different slots: the slot is the one of the mode the node ends on.
+    const endsOn = node.mode ?? was?.mode ?? '';
+    for (const [param, after] of slotsPut) {
+      const slot = slotForParam(node.type, endsOn, param);
+      const held = slot === undefined ? [] : readSlotPicks(slot, was?.slots?.[endsOn]?.[param]);
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: held.map(({ url }) => url.split('/').pop() ?? url).join(', ') || NOTHING, after: after.join(', ') || NOTHING });
+    }
+    // A node that sets no count asks for one.
+    const count = was?.outputCount ?? 1;
+    if (node.outputCount !== undefined && count !== node.outputCount) settings.push({ field: 'outputCount', before: shown(count), after: shown(node.outputCount) });
+    // One prompt or shots sent to a clip turn Multi-shot off or on.
+    const multiShot = node.shots !== undefined;
+    if (was?.multiShot !== undefined && (node.shots !== undefined || node.prompt !== undefined) && was.multiShot !== multiShot) {
+      settings.push({ field: 'multiShot', before: was.multiShot ? 'multi' : 'single', after: multiShot ? 'multi' : 'single' });
+    }
+    // Words replace the whole box of the mode the node ends on: a dialogue's notes go with its lines.
+    const box = was?.promptsByMode?.[endsOn] ?? '';
+    if (node.prompt !== undefined) {
+      const after = wordsOf(node.prompt, names);
+      if (node.role === 'written') words.push({ field: 'text', before: before?.text ?? '', after });
+      else words.push({ field: 'prompt', before: box, after });
+    }
+    if (node.lines !== undefined) {
+      const speakers = (node.params?.speakers ?? was?.params?.speakers ?? []) as ReadonlyArray<{ speaker?: unknown }>;
+      const script = dialogueText(node.lines.map((line) => ({ speaker: line.speaker, text: wordsOf(line.prompt, names) })), speakers.map((one) => ({ speaker: String(one.speaker ?? '') })));
+      words.push({ field: 'prompt', before: box, after: script });
+    }
+    // The shots sent replace every shot held: one past the proposal's end is dropped.
+    const shotsHeld = node.shots === undefined ? [] : (was?.shots ?? was?.heldShots ?? []);
+    for (let k = 0; k < Math.max(node.shots?.length ?? 0, shotsHeld.length); k += 1) {
+      const sent = node.shots?.[k];
+      const held = shotsHeld[k];
+      words.push({
+        field: { shot: k + 1 },
+        before: held?.prompt ?? '',
+        after: sent === undefined ? '' : wordsOf(sent.prompt, names),
+        ...(held !== undefined && sent !== undefined && held.duration !== sent.duration ? { seconds: { before: held.duration, after: sent.duration } } : {}),
+      });
+    }
+    const lyrics = lyricsInto(index);
+    if (lyrics !== undefined) {
+      words.push({ field: 'lyrics', before: was?.lyricsByMode?.[endsOn] ?? '', after: lyrics });
+    }
+    if (settings.length > 0 || words.length > 0) changes.push({ nodeId: node.existing, name: node.name, models: { before: was?.model, after: node.model ?? was?.model }, settings, words });
+    // A node that runs with nothing shown changed is still generated again, so the card says so.
+    else if (runsOnRun(node)) reruns.push({ nodeId: node.existing, name: node.name });
+  }
+  return {
+    changes,
+    reruns,
+    removedNodes: proposal.nodes.filter((node) => node.existing !== undefined && node.remove === true).map((node) => node.name),
+    removedEdges: (proposal.removeEdges ?? []).map((edge) => ({ from: names[edge.fromIndex] ?? '', to: names[edge.toIndex] ?? '' })),
+  };
 }

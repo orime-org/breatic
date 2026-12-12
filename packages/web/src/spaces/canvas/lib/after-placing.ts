@@ -9,7 +9,7 @@
  * flow in `CanvasSpace` (`frameProposal`, inner#1443).
  */
 
-import type { CanvasProposal, GenerationNodeType } from '@breatic/shared';
+import { runsOnRun, type CanvasProposal, type GenerationNodeType } from '@breatic/shared';
 
 import type { PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 
@@ -31,20 +31,18 @@ export interface Focus {
  * and hangs under the node it belongs to, so opening one covers the others.
  * The card already says what each node needs; they open the one they want.
  *
- * Anything else selects nothing. A flow with nothing that generates is turned
- * away before it reaches a card, so what is left here is a payload that took
- * some other route in, and pointing the user at a guess is worse than
- * leaving their selection alone.
+ * Anything else selects nothing: a card that only renames, rewrites or
+ * deletes nodes has nothing to open.
  * @param proposal - What was proposed.
  * @param placed - What placing it left on the canvas.
- * @param run - Whether the card's Run placed it, after which the server generates every node.
+ * @param run - Whether the card's Run placed it, after which the server generates each node that runs.
  * @returns What to select and what to open.
  * @throws {never} Never.
  */
 export function whatToFocus(proposal: CanvasProposal, placed: Pick<PlacedProposal, 'nodeIds' | 'groupId'>, run = false): Focus {
   const generates = proposal.nodes
     .map((node, index) => ({ node, index }))
-    .filter(({ node }) => node.role === 'generate');
+    .filter(({ node }) => runsOnRun(node));
   const only = generates.length === 1 ? generates[0] : undefined;
   if (only) {
     const nodeId = placed.nodeIds[only.index];

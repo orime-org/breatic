@@ -17,6 +17,8 @@ import { z } from "zod";
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
 import { isGenerationNodeType, type GenerationNodeType } from "@shared/types/model-catalog.js";
 import type { TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
+import { readRecordSchema } from "@shared/types/read-canvas.js";
+import { PANEL_EDITOR_PARAM } from "@shared/types/generate-panel.js";
 
 /**
  * What a marked spot in the prompt asks of the user (inner#977): `asset`
@@ -426,6 +428,22 @@ const proposalNodeSchema = z.object({
   templateNode: z
     .object({ template: z.string(), key: z.string(), anchor: z.number().int().nonnegative().optional(), input: z.literal(true).optional() })
     .optional(),
+  /**
+   * The canvas node this index stands for (inner#2039): the fields given are
+   * what it changes to, the fields left out stay as they are.
+   */
+  existing: z.string().optional(),
+  /** An existing generation run again on Run with nothing changed. */
+  rerun: z.literal(true).optional(),
+  /** An existing node the proposal deletes. */
+  remove: z.literal(true).optional(),
+  /**
+   * An existing node as the check read it, whole, for every node the proposal
+   * changes, runs again, removes or wires into its lyrics box or a slot: the
+   * card shows its old values from it, and the press lands only while the node
+   * still reads the same. Written by the check, never by the model.
+   */
+  before: readRecordSchema.optional(),
 });
 
 /** One node, as {@link proposalNodeSchema} describes it. */
@@ -457,7 +475,29 @@ export const canvasProposalSchema = z.object({
    * no name.
    */
   groupName: z.string().optional(),
+  /** The canvas the proposal's existing nodes are on (inner#2039); a proposal naming none is placed where the user picks. */
+  spaceId: z.string().optional(),
+  spaceName: z.string().optional(),
+  /** The edges between existing nodes the proposal deletes, by the indices of their ends. */
+  removeEdges: z.array(z.object({ fromIndex: z.number(), toIndex: z.number() })).optional(),
 });
+
+/** The settings of a generation an existing node's proposal can change; a change to any of them runs it again. */
+export const GENERATION_SETTINGS = ["mode", "model", "params", "prompt", "shots", "lines", "outputCount", "fills"] as const;
+
+/**
+ * Whether a proposed node generates when the user presses Run (inner#2039):
+ * a new generation, an existing one whose generation settings change, or one
+ * marked to run again. A rename, a reference or a removal runs nothing.
+ * @param node - The proposed node.
+ * @returns True when Run generates it.
+ * @throws {never} Never.
+ */
+export function runsOnRun(node: ProposalNode): boolean {
+  if (node.role !== "generate" || node.remove === true) return false;
+  if (node.existing === undefined) return true;
+  return node.rerun === true || GENERATION_SETTINGS.some((key) => node[key] !== undefined);
+}
 
 /** A whole proposal, as {@link canvasProposalSchema} describes it. */
 export type CanvasProposal = z.infer<typeof canvasProposalSchema>;
@@ -504,6 +544,19 @@ export function feedsOf(proposal: CanvasProposal): Array<{ fromIndex: number; to
     Object.values(node.fills ?? {}).flatMap((indices) => indices.map((fromIndex) => ({ fromIndex, toIndex }))),
   );
   return [...proposal.edges.map(({ fromIndex, toIndex }) => ({ fromIndex, toIndex })), ...fills];
+}
+
+/**
+ * The edges of a proposal into one node that go into a slot: not its
+ * reference pool, not its lyrics box. The card and landing read the same
+ * edges, routed, so they agree on which slots a proposal replaces.
+ * @param edges - The proposal's edges.
+ * @param index - The node.
+ * @returns Those edges, in order.
+ * @throws {never} Never.
+ */
+export function slotEdgesInto<E extends { readonly toIndex: number; readonly into?: string }>(edges: readonly E[], index: number): Array<E & { into: string }> {
+  return edges.filter((edge): edge is E & { into: string } => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool" && edge.into !== PANEL_EDITOR_PARAM);
 }
 
 /** The key a template's guide text node carries; no template node may use it. */

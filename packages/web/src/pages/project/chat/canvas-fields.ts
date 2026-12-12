@@ -110,6 +110,7 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   taskCounts: 'other',
   taskResultEventId: 'other',
   miniToolResultOrigin: 'other',
+  landedBy: 'other',
   // Which template node it was placed as: part of who the node is.
   templateNode: 'identity',
   width: 'other',

@@ -88,14 +88,15 @@ function placesByKind(proposal: CanvasProposal): Map<string, number> {
  * by clicking any node of its kind: an empty node placed beside one generation
  * is as reachable from the next one's panel.
  * @param proposal - The proposal being read.
+ * @param onCanvas - The indices of nodes already on the canvas, which the proposal does not place.
  * @returns Whether it stands, and which kind is over its room when it does not.
  * @throws {never} Never.
  */
-export function checkSourceNodesFit(proposal: CanvasProposal): ProposalVerdict {
+export function checkSourceNodesFit(proposal: CanvasProposal, onCanvas: ReadonlySet<number> = new Set()): ProposalVerdict {
   const room = placesByKind(proposal);
   const placed = new Map<string, number>();
-  for (const node of proposal.nodes) {
-    if (node.role !== "source") continue;
+  for (const [index, node] of proposal.nodes.entries()) {
+    if (node.role !== "source" || onCanvas.has(index)) continue;
     placed.set(node.type, (placed.get(node.type) ?? 0) + 1);
   }
   for (const [kind, count] of placed) {
@@ -120,10 +121,11 @@ export function checkSourceNodesFit(proposal: CanvasProposal): ProposalVerdict {
  * of its kind, so the notes the group's generations carry beyond those their
  * wired nodes use have to cover every such node.
  * @param proposal - The proposal, its generations already judged.
+ * @param onCanvas - The indices of nodes already on the canvas, which stay where they are whatever uses them.
  * @returns Whether it stands, and which nodes lack a note when it does not.
  * @throws {never} Never.
  */
-export function checkUnsentNotes(proposal: CanvasProposal): ProposalVerdict {
+export function checkUnsentNotes(proposal: CanvasProposal, onCanvas: ReadonlySet<number> = new Set()): ProposalVerdict {
   const sent = new Set<ProposalNode>();
   const slotKinds = new Set<string>();
   let spare = 0;
@@ -141,15 +143,17 @@ export function checkUnsentNotes(proposal: CanvasProposal): ProposalVerdict {
       const from = proposal.nodes[at];
       if (from) sent.add(from);
     }
-    spare += notesIn(node) - notesAsked(routing.routed).length;
+    // A node run on its own words carries no note for what is wired into it.
+    spare += Math.max(0, notesIn(node) - notesAsked(routing.routed).length);
   }
   // Material reaches a generation only through fills or an edge into the
   // pool; held anywhere else it lands beside the work with nothing using it.
-  const unused = proposal.nodes.find((node) => (node.material !== undefined || node.resource !== undefined) && !sent.has(node));
+  const placed = proposal.nodes.filter((_, index) => !onCanvas.has(index));
+  const unused = placed.find((node) => (node.material !== undefined || node.resource !== undefined) && !sent.has(node));
   if (unused) {
     return refuse("material-unused", `"${unused.name}" holds material that nothing here uses, and material reaches a generation only through fills or an edge into its pool. ${waysAcrossGroup(proposal, unused)}`);
   }
-  const loose = proposal.nodes.filter((node) => node.role === "source" && !sent.has(node) && slotKinds.has(node.type));
+  const loose = placed.filter((node) => node.role === "source" && !sent.has(node) && slotKinds.has(node.type));
   if (loose.length <= spare) return { ok: true };
   return refuse("loose-without-note", `${loose.map((n) => `"${n.name}"`).join(", ")} ${loose.length === 1 ? "goes" : "go"} into no generation, so the user picks ${loose.length === 1 ? "it" : "each"} into a slot in the panel, and a note tells them which. The generations here carry ${String(spare)} note(s) beyond those their wired nodes use.`);
 }

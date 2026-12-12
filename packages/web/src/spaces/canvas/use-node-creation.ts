@@ -12,6 +12,9 @@ import {
   PANEL_EDITOR_PARAM,
   promptPlainText,
   proposalMarkSegments,
+  slotEdgesInto,
+  STAND_IN_ON,
+  standInOf,
   type CanvasProposal,
   type ModelCatalog,
 } from '@breatic/shared';
@@ -25,10 +28,11 @@ import {
   expandGroup,
   getLyricsFragment,
   getPromptFragment,
-  getTextBody,
+  ensureTextBody,
   CANVAS_ROLLED_BACK,
   readCanvasGraph,
   readNodePlacements,
+  removeElements,
   restoreNodeMedia,
   runCanvasUndoBatch,
   setGroupBackground,
@@ -38,6 +42,7 @@ import {
   setNodeOutputCount,
   setNodeParent,
   setNodeShots,
+  setNodeLandedBy,
   setNodeTemplateNode,
   writeSnapshotNodes,
   type CanvasNodeView,
@@ -53,7 +58,10 @@ import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
-import { writeProposalFills } from '@web/spaces/canvas/generate/proposal-fills';
+import { writeProposalSlots } from '@web/spaces/canvas/generate/proposal-fills';
+import { computeDeletedAssetEntries, type AssetNodeLike } from '@web/spaces/canvas/canvas-upload';
+import { assetsApi } from '@web/data/api/assets';
+import type { ContentNodeView } from '@web/data/yjs/node-view';
 import { withStandInOn } from '@web/spaces/canvas/generate/stand-in';
 import {
   proposalMentionOf,
@@ -181,7 +189,8 @@ export interface NodeCreation {
    * undo history, and the error is rethrown. The whole flow is one `add` for
    * the size cap (inner#1790): when it does not fit nothing is written and the
    * refusal is returned, with its toast unless `notify` is false (an Agent
-   * proposal reports it through its card instead).
+   * proposal reports it through its card instead). `card` is the Agent's card
+   * that places it, by its tool call.
    * @throws {Error} When a write fails part way; nothing is left on the canvas
    *   or in undo history.
    */
@@ -192,6 +201,7 @@ export interface NodeCreation {
     existing?: ReadonlyMap<number, ExistingNode>,
     order?: readonly number[],
     notify?: boolean,
+    card?: string,
   ) => PlacedProposal | SpaceRefusal;
 }
 
@@ -231,6 +241,7 @@ interface Arrangement {
  * @param occupied - What a proposal placed on its own must not cover.
  * @param existing - The indices already on the canvas.
  * @param order - Each index's rank within its column, as {@link planFlowLayout} takes it.
+ * @param removed - The indices of nodes already there that the press deletes; nothing lines up on them.
  * @returns The arrangement.
  * @throws {never} Never.
  */
@@ -242,6 +253,7 @@ function arrangeProposal(
   occupied: readonly Rect[],
   existing: ReadonlyMap<number, ExistingNode>,
   order?: readonly number[],
+  removed: ReadonlySet<number> = new Set(),
 ): Arrangement {
   if (existing.size === 0) {
     const aimed = planFlowLayout(proposal, start, order);
@@ -272,7 +284,8 @@ function arrangeProposal(
     return fromIndex === undefined || toIndex === undefined ? [] : [{ fromIndex, toIndex }];
   });
   const aimed = planFlowLayout({ ...proposal, edges: [...proposal.edges, ...wired] }, { x: 0, y: 0 }, order);
-  const anchorIndex = Math.min(...existing.keys());
+  const staying = [...existing.keys()].filter((index) => !removed.has(index));
+  const anchorIndex = Math.min(...(staying.length > 0 ? staying : [...existing.keys()]));
   const anchorId = existing.get(anchorIndex)?.nodeId;
   const placements = readNodePlacements(projectId, spaceId);
   /**
@@ -356,14 +369,50 @@ function fetchTemplateResources(
 
 /** What a placed proposal left on the canvas. */
 export interface PlacedProposal {
-  /** The new node ids, in the proposal's own order. */
+  /** Each node's id, new or already there, in the proposal's own order. */
   nodeIds: string[];
   /** The group this press made for the new nodes, when it made one; unset when they joined a group already there. */
   groupId?: string;
-  /** Where a proposal placed on its own landed: its group's rect, or the one node's; unset for a template built on nodes already there. */
+  /** Where a proposal placed on its own landed: its group's rect, or the one node's; unset when any of its nodes was already there. */
   bounds?: Rect;
   /** Each node's rect as laid out, in the proposal's own order; a node already on the canvas is not moved, and its entry is where the layout would put it. */
   rects: Rect[];
+}
+
+/**
+ * The canvas nodes an Agent proposal names with `existing` (inner#2039), each
+ * as the landing takes it: mentioned by the card's name where the card acts on
+ * it and by its name on the canvas where the card only refers to it, and, where
+ * the proposal sets a model, with that model's record laid under the proposed
+ * params and its records for other models kept.
+ * @param proposal - The proposal.
+ * @param views - The canvas's nodes.
+ * @param catalog - The model catalog, once loaded, for a dialogue's switch.
+ * @returns Each named node still on the canvas, by index.
+ */
+function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[], catalog: ModelCatalog | undefined): Map<number, ExistingNode> {
+  const byId = new Map(views.map((view) => [view.id, view]));
+  return new Map(proposal.nodes.flatMap((node, i): Array<[number, ExistingNode]> => {
+    const view = node.existing === undefined ? undefined : byId.get(node.existing);
+    if (view === undefined) return [];
+    const data = view.data as ContentNodeView;
+    const records: Record<string, Record<string, unknown>> = { ...(data.paramsByModel ?? {}) };
+    // The params as the check judged them: on the same model laid over its record, on another model on their own, as a
+    // new node's are (a model's old record was never read, so it was never checked or priced). The speakers proposed
+    // say which side a dialogue model is on: its switch is on with complete speakers and off without.
+    const entry = catalog && catalogEntryOf(catalog, node.model ?? '');
+    const proposed = withStandInOn(entry, node.params ?? {});
+    const speakers = standInOf(entry)?.name;
+    const { [STAND_IN_ON]: side, ...record } = records[node.model ?? ''] ?? {};
+    const held = side === undefined || (speakers !== undefined && speakers in proposed) ? record : { ...record, [STAND_IN_ON]: side };
+    // The model the node was read on, which the press check has just found it still runs: its stored model field can be
+    // empty (a node never moved off its default model), and its params live under the model it runs.
+    const sameModel = node.model === (node.before?.generation?.model ?? data.model);
+    const paramsByModel = node.model === undefined ? undefined : { ...records, [node.model]: sameModel ? { ...held, ...proposed } : proposed };
+    // A node the card acts on is @'d by the name it ends with, as the card shows it; one only referenced keeps its own.
+    const label = node.before !== undefined ? node.name : typeof data.name === 'string' && data.name !== '' ? data.name : node.name;
+    return [[i, { nodeId: view.id, mention: { sourceNodeId: view.id, label, kind: node.type }, ...(paramsByModel === undefined ? {} : { paramsByModel }) }]];
+  }));
 }
 
 /**
@@ -510,17 +559,24 @@ export function useNodeCreation(
       asked: CanvasProposal,
       start: Spot,
       occupied: readonly Rect[],
-      existing: ReadonlyMap<number, ExistingNode> = new Map(),
+      given: ReadonlyMap<number, ExistingNode> = new Map(),
       order?: readonly number[],
       notify = true,
+      card?: string,
     ): PlacedProposal | SpaceRefusal => {
       // A proposal kept in the chat history may name a model since retired; it
       // lands on the replacement, whose entry decides the dialogue side (#1521).
       const proposal = withCurrentProposalModels(asked);
+      // The Agent's proposal names the canvas nodes it acts on itself (inner#2039).
+      const live = readCanvasGraph(projectId, spaceId);
+      const named = namedExisting(proposal, live.nodes, catalog);
+      const existing = new Map([...given, ...named]);
+      const removed = new Set(proposal.nodes.flatMap((node, i) => (node.remove === true && named.has(i) ? [i] : [])));
       const fresh = proposal.nodes.map((_, i) => !existing.has(i));
-      const arrangement = arrangeProposal(projectId, spaceId, proposal, start, occupied, existing, order);
+      const arrangement = arrangeProposal(projectId, spaceId, proposal, start, occupied, existing, order, removed);
       const { spots, bounds, aimedGroup, joinGroup } = arrangement;
       const nodeIds: string[] = proposal.nodes.map((_, i) => existing.get(i)?.nodeId ?? '');
+      const gone = new Set([...removed].map((i) => nodeIds[i] ?? ''));
       let groupId: string | undefined;
       // Takes back everything this press writes when a write fails part way.
       // The failed transaction is marked so the canvas undo manager skips it,
@@ -531,9 +587,11 @@ export function useNodeCreation(
       // prompts, lyrics and shots written inside it are part of it.
       let written: ReturnType<typeof runCanvasUndoBatch>;
       try {
-        written = runCanvasUndoBatch(projectId, spaceId, { kind: 'add', notify }, (tr) => {
+        // A press that changes or removes nodes already there is more than an addition.
+        written = runCanvasUndoBatch(projectId, spaceId, { kind: named.size > 0 ? 'compound' : 'add', notify }, (tr) => {
           try {
             proposal.nodes.forEach((node, i) => {
+              if (removed.has(i)) return;
               const settled = existing.get(i);
               if (settled === undefined) {
                 const at = spots[i] ?? { x: start.x, y: start.y };
@@ -555,6 +613,8 @@ export function useNodeCreation(
                 }
               }
               const id = nodeIds[i];
+              // A node already there takes a new name only when the proposal renames it.
+              if (named.has(i) && node.before !== undefined && node.before.name !== node.name) setNodeName(projectId, spaceId, id, node.name);
               // Mode and model go together in one write, so a collaborator never
               // sees the proposed mode paired with whatever model the node
               // defaulted to. A source node carries neither. A node already on
@@ -599,13 +659,19 @@ export function useNodeCreation(
             // reference rail -- which lists a node's edges by when they were
             // drawn -- reads them as the proposal lists them.
             let stamp = Date.now() - 1;
-            proposal.edges.forEach((edge) => {
+            // Every node a fills reads from is wired to the node it fills, so the
+            // canvas shows what feeds what (inner#1446); the edge changes no request.
+            const fillEdges = proposal.nodes.flatMap((node, i) =>
+              Object.values(node.fills ?? {}).flat().map((from) => ({ fromIndex: from, toIndex: i })));
+            const drawn = new Set(live.edges.map((edge) => `${edge.source}->${edge.target}`));
+            [...proposal.edges, ...fillEdges].forEach((edge) => {
               const source = nodeIds[edge.fromIndex];
               const target = nodeIds[edge.toIndex];
               // Indices that point nowhere are refused before a card is ever
               // drawn (`checkProposal`); skipping rather than throwing keeps the
               // rest of the flow from being rolled back by one bad wire.
-              if (source && target) {
+              if (source && target && !drawn.has(`${source}->${target}`)) {
+                drawn.add(`${source}->${target}`);
                 stamp += 1;
                 addEdge(projectId, spaceId, { id: `${source}->${target}`, source, target, createdAt: stamp });
               }
@@ -632,40 +698,63 @@ export function useNodeCreation(
              * @returns The mention, or undefined when nothing is there.
              */
             const mentionOf: MentionOf = (index) => existing.get(index)?.mention ?? placedMention(index);
+            // A node already on the canvas fills a slot with what it holds there.
+            const sources = proposal.nodes.map((node, i) => {
+              const view = named.has(i) ? live.nodes.find((one) => one.id === nodeIds[i]) : undefined;
+              const data = view?.data as { content?: unknown; coverUrl?: unknown; duration?: unknown } | undefined;
+              return typeof data?.content === 'string' && data.content !== ''
+                ? {
+                  ...node,
+                  material: data.content,
+                  materialMedia: {
+                    coverUrl: typeof data.coverUrl === 'string' ? data.coverUrl : null,
+                    width: null,
+                    height: null,
+                    duration: typeof data.duration === 'number' ? data.duration : null,
+                    mimeType: null,
+                    size: null,
+                  },
+                }
+                : node;
+            });
             proposal.nodes.forEach((node, i) => {
               const id = nodeIds[i];
-              if (!id) return;
+              if (!id || removed.has(i)) return;
+              // A written node's words are its body, not a prompt: nothing generates there, and the body is what
+              // the user reads and edits. One a template lands on keeps its own.
+              if (node.role === 'written') {
+                const body = node.prompt && (fresh[i] || named.has(i)) ? ensureTextBody(projectId, spaceId, id) : null;
+                if (body && node.prompt) writePlainTextIntoBody(body, promptPlainText(node.prompt));
+                return;
+              }
               // A node already there that does not generate keeps what it holds.
               if (!fresh[i] && node.role !== 'generate') return;
               // A reused generation takes its fills too: a template input already
               // holding material lands in its slot this way (inner#1825 §4.1).
-              writeProposalFills(projectId, spaceId, id, node, proposal.nodes);
-              if (node.role === 'written') {
-                // A written node's words are its body, not a prompt: nothing
-                // generates there, and the body is what the user reads and edits.
-                const body = getTextBody(projectId, spaceId, id);
-                if (body && node.prompt) writePlainTextIntoBody(body, promptPlainText(node.prompt));
-                return;
-              }
-              if (!node.mode) return;
+              // A template landing on a node keeps what the user picked into its slots.
+              const into = named.has(i) ? slotEdgesInto(proposal.edges, i).map((edge) => edge.into) : [];
+              writeProposalSlots(projectId, spaceId, id, node, sources, into);
+              const mode = node.mode;
+              if (!mode) return;
               // Words sent into a song model's lyrics box are @'d there, the way
               // the user would @ them, and nowhere else.
               const lyrics = proposal.edges.filter((edge) => edge.toIndex === i && edge.into === PANEL_EDITOR_PARAM);
-              const lyricsBox = lyrics.length > 0 ? getLyricsFragment(projectId, spaceId, id, node.mode) : null;
+              const lyricsBox = lyrics.length > 0 ? getLyricsFragment(projectId, spaceId, id, mode) : null;
               // One line each, the way a user @'ing them by hand would: two
               // mentions on one line send their words run together.
               const lyricsLines = lyrics.flatMap((edge, k) =>
                 k === 0 ? [{ ref: edge.fromIndex }] : [{ text: '\n' }, { ref: edge.fromIndex }],
               );
               if (lyricsBox) writeProposalPrompt(lyricsBox, lyricsLines, mentionOf);
-              // A video proposal carrying shots is on Multi-shot, one without on Single shot (inner#2192).
-              if (node.type === 'video') setNodeShots(projectId, spaceId, id, node.shots !== undefined);
+              // A video proposal carrying shots is on Multi-shot, one without on Single shot (inner#2192); a
+              // node already there changes only when the proposal gives it words, shots or one prompt.
+              if (node.type === 'video' && (fresh[i] || node.shots !== undefined || node.prompt !== undefined)) setNodeShots(projectId, spaceId, id, node.shots !== undefined);
               // A model drawing no prompt box shows nothing written there; the
               // card lists its marks instead.
               if (node.takesPrompt === false) return;
               // The main prompt goes into the proposal's own mode (#2218), then
               // each shot.
-              const fragment = getPromptFragment(projectId, spaceId, id, node.mode);
+              const fragment = getPromptFragment(projectId, spaceId, id, mode);
               if (fragment && node.prompt) writeProposalPrompt(fragment, node.prompt, mentionOf);
               if (fragment && node.lines) writeDialogueLines(fragment, node.lines, mentionOf);
               if (node.shots) {
@@ -676,6 +765,21 @@ export function useNodeCreation(
                 });
               }
             });
+            // A card that changes nodes already here marks what it landed on, so pressed again it finds it.
+            if (card !== undefined && named.size > 0) {
+              proposal.nodes.forEach((node, at) => {
+                const id = nodeIds[at];
+                if (id && !removed.has(at) && (fresh[at] || node.before !== undefined)) setNodeLandedBy(projectId, spaceId, id, { card, at });
+              });
+            }
+            // Edges and nodes the proposal deletes go last, a deleted node with
+            // every edge it has, as the canvas's own delete takes them (inner#2039).
+            const unwired = new Set(live.edges.filter((edge) => gone.has(edge.source) || gone.has(edge.target)).map((edge) => edge.id));
+            for (const { fromIndex, toIndex } of proposal.removeEdges ?? []) {
+              const edge = live.edges.find((one) => one.source === nodeIds[fromIndex] && one.target === nodeIds[toIndex]);
+              if (edge) unwired.add(edge.id);
+            }
+            if (gone.size > 0 || unwired.size > 0) removeElements(projectId, spaceId, [...gone], [...unwired]);
             // The new nodes join that group last, and its frame grows
             // to keep its padding around them.
             if (joinGroup) {
@@ -704,6 +808,16 @@ export function useNodeCreation(
         rollback.destroy();
       }
       if (!written.ok) return written;
+      // The deletion ran, so what the removed nodes held is reported as deleted (inner#1790), silently, as the canvas does.
+      const deleted = live.nodes.filter((view) => gone.has(view.id));
+      /**
+       * A node as the deleted-asset report reads it.
+       * @param view - The node.
+       * @returns Its id, type and data.
+       */
+      const assetLike = (view: CanvasNodeView): AssetNodeLike => ({ id: view.id, type: view.type, data: view.data as AssetNodeLike['data'] });
+      const entries = deleted.length === 0 ? [] : computeDeletedAssetEntries(deleted.map(assetLike), live.nodes.map(assetLike), spaceId);
+      if (entries.length > 0) void assetsApi.reportDeleted({ projectId, entries }).catch(() => undefined);
       fetchTemplateResources(projectId, spaceId, proposal, nodeIds, fresh, (key) => toast.error(t(key)));
       // Words in braces are the user's to write. Saying so is all: what
       // they leave as it is goes out as it is (inner#977). A proposal's

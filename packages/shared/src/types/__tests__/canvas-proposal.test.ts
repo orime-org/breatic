@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import {
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   promptLines,
@@ -119,5 +120,18 @@ describe("a prompt's lines, as the box lays them out (inner#1811)", () => {
 
   it("gives one empty line for no segments", () => {
     expect(promptLines([])).toEqual([[]]);
+  });
+});
+
+describe("slotEdgesInto", () => {
+  it("is the edges into a node that go into a slot, past the pool and the lyrics box", () => {
+    const edges = [
+      { fromIndex: 0, toIndex: 2, into: "image" },
+      { fromIndex: 1, toIndex: 2, into: "pool" },
+      { fromIndex: 3, toIndex: 2, into: "lyrics" },
+      { fromIndex: 4, toIndex: 2 },
+      { fromIndex: 5, toIndex: 6, into: "image" },
+    ];
+    expect(slotEdgesInto(edges, 2)).toEqual([{ fromIndex: 0, toIndex: 2, into: "image" }]);
   });
 });

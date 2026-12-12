@@ -271,6 +271,16 @@ describe('an input that goes straight into a slot (inner#1825 §4.1)', () => {
     expect(readCanvasGraph('p', 's').nodes.map((n) => n.id).sort()).toEqual(['clip', 'target']);
   });
 
+  it('keeps the clip the user picked into the anchor’s video slot when the template places its own input', () => {
+    seed('target', 'audio', { mode: 'sfx', model: 'model-score', soundVideo: { url: CLIP, cover: POSTER, duration: 6 } });
+    const { result: creation } = renderHook(() => useNodeCreation('p', 's'));
+    apply(INTO, 'target', (proposal, existing, order) => creation.current.placeProposalAt(proposal, { x: 0, y: 0 }, [], existing, order));
+
+    const { nodes } = readCanvasGraph('p', 's');
+    expect((nodes.find((n) => n.id === 'target')?.data as { soundVideo?: unknown } | undefined)?.soundVideo).toEqual({ url: CLIP, cover: POSTER, duration: 6 });
+    expect(nodes).toHaveLength(2);
+  });
+
   it('does not add a second input node to an instance the agent placed with fills and no edge', () => {
     seed('target', 'audio', { mode: 'sfx', model: 'model-score', soundVideo: { url: CLIP, cover: POSTER, duration: 6 } });
     seed('target-clip', 'video', {

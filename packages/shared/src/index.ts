@@ -250,6 +250,10 @@ export type {
   ProposalRefused,
   ProposalAnswer,
   ProposalPrice,
+  ReadCanvas,
+  ReadCanvasNode,
+  ReadGeneration,
+  ReadRecord,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -287,6 +291,10 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  runsOnRun,
+  GENERATION_SETTINGS,
+  readCanvasSchema,
+  readRecordOf,
   proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
@@ -295,6 +303,7 @@ export {
   hasWords,
   occurrences,
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   TEMPLATE_GUIDE_KEY,

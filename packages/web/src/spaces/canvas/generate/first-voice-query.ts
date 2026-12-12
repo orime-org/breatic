@@ -44,6 +44,15 @@ export function firstVoiceQuery(
 }
 
 /**
+ * Each model's first voice as the cache holds it now, asking for nothing.
+ * @param queryClient - Holds each model's first voice.
+ * @returns The reader: the voice, null for an empty list, undefined when not cached yet.
+ */
+export function cachedFirstVoiceOf(queryClient: QueryClient): FirstVoiceOf {
+  return (model) => queryClient.getQueryData<Voice | null>(firstVoiceKey(model));
+}
+
+/**
  * Build something that reads each model's first voice, fetching the lists the cache does not hold yet and building
  * again: what a node hands the agent and what Run sends both name the voice its panel would. A list that cannot be
  * read leaves that voice out, as it does in the panel.
@@ -53,13 +62,14 @@ export function firstVoiceQuery(
  */
 export async function withFirstVoices<T>(queryClient: QueryClient, build: (firstVoiceOf: FirstVoiceOf) => T): Promise<T> {
   const unknown = new Set<string>();
+  const cached = cachedFirstVoiceOf(queryClient);
   /**
-   * A model's first voice as the cache holds it now.
+   * A model's first voice as the cache holds it now, noting one it does not hold.
    * @param model - The model.
    * @returns The voice, null for an empty list, undefined when not cached yet.
    */
   const firstVoiceOf: FirstVoiceOf = (model) => {
-    const first = queryClient.getQueryData<Voice | null>(firstVoiceKey(model));
+    const first = cached(model);
     if (first === undefined) unknown.add(model);
     return first;
   };

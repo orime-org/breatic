@@ -556,7 +556,37 @@
       "total": "執行約 {credits} 積分",
       "totalAtLeast": "執行至少 {credits} 積分",
       "totalAtMost": "執行最多 {credits} 積分",
-      "totalLeftOut": "執行約 {credits} 積分，另有 {count} 個未定價"
+      "totalLeftOut": "執行約 {credits} 積分，另有 {count} 個未定價",
+      "apply": "修改",
+      "applyAndRun": "修改並執行",
+      "where": "在 {name} 上",
+      "existing": "已有",
+      "rerun": "重新生成",
+      "delete": "刪除",
+      "deleteNode": "節點：{name}",
+      "deleteEdge": "連線：{from} → {to}",
+      "locate": "定位",
+      "conflicted": "沒有套用：{list}。請讓 Agent 重新讀取這個 Canvas。",
+      "conflict": {
+        "gone": "「{name}」已不在 Canvas 上",
+        "type": "「{name}」已變成另一種節點",
+        "locked": "「{name}」已鎖定",
+        "running": "「{name}」正在生成，不能刪除",
+        "model": "「{name}」在提議之後換了模式或模型",
+        "changed": "「{name}」在提議之後被改過"
+      },
+      "field": {
+        "name": "名字",
+        "mode": "模式",
+        "model": "模型",
+        "outputCount": "數量",
+        "prompt": "提示詞",
+        "text": "文字",
+        "lyrics": "歌詞",
+        "shot": "分鏡 {n}",
+        "multiShot": "分鏡",
+        "shotSeconds": "分鏡 {n} · {before} 秒 → {after} 秒"
+      }
     },
     "documentProposal": {
       "where": "Document「{name}」",

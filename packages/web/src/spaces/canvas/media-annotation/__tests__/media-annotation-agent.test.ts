@@ -21,6 +21,7 @@ import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { annotationsForAgent } from '@web/spaces/canvas/media-annotation/media-annotation-agent';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
+import { cachedFirstVoiceOf } from '@web/spaces/canvas/generate/first-voice-query';
 
 const PID = 'p1';
 const SID = 's1';
@@ -103,7 +104,7 @@ describe('a media node as the Agent receives it', () => {
     });
     await store.addComment({ threadId: thread.id, comment: { body: asCommentBody('agreed, by a stop') } });
 
-    const snapshot = snapshotOfPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ['n1'], pickReaders(new QueryClient(), CATALOG, doc));
+    const snapshot = snapshotOfPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ['n1'], pickReaders(CATALOG, doc, cachedFirstVoiceOf(new QueryClient())));
     const entry = snapshot?.nodes[0];
     expect(entry?.data).toMatchObject({ annotations: [{ current: true, text: 'warmer sky' }] });
     expect(entry?.data).not.toHaveProperty(MEDIA_ANNOTATION_THREADS_KEY);

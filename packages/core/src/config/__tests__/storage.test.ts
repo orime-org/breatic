@@ -129,7 +129,7 @@ describe("storageConfigSchema — the idle window", () => {
 describe("storageConfigSchema — the transfer section", () => {
   const TRANSFER_DEFAULTS = {
     route_max_bytes: {
-      chat_message: 6291456,
+      chat_message: 25165824,
       canvas_paste: 25165824,
       node_history_snapshot: 25165824,
       document_version_save: 25165824,

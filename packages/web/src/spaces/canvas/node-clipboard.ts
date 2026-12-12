@@ -279,7 +279,7 @@ export function canvasTakesPaste(target: EventTarget | null, text: string): bool
  * Fields that are a node's state or its running work, not its content
  * (2026-10-09), and the retired fields old documents still hold.
  */
-const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'miniToolResultOrigin', 'errorMessage', MEDIA_ANNOTATION_THREADS_KEY, ...RETIRED_NODE_FIELDS] as const;
+const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'miniToolResultOrigin', 'errorMessage', 'landedBy', MEDIA_ANNOTATION_THREADS_KEY, ...RETIRED_NODE_FIELDS] as const;
 
 /** What {@link cloneForPaste} produces. */
 export interface PastedClones {

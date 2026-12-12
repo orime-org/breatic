@@ -459,23 +459,25 @@ export function inForce(reject: Reject, now = Date.now()): boolean {
 }
 
 /**
- * The first of some conditions in effect now that holds on a run: one whose `from` is still to come is not read.
+ * Every one of some conditions in effect now that holds on a run, in order: one whose `from` is still to come is not
+ * read.
  * @param rejects - The conditions, in order.
  * @param read - The run in the names they read.
- * @returns Its reason, or its reason and the evaluator's message when it cannot be evaluated; undefined when none holds.
+ * @returns Each one's reason, or its reason and the evaluator's message when it cannot be evaluated.
  */
-async function firstHeld(rejects: readonly Reject[], read: ReturnType<typeof runIn>): Promise<RejectedInput | undefined> {
+async function allHeld(rejects: readonly Reject[], read: ReturnType<typeof runIn>): Promise<RejectedInput[]> {
   const now = Date.now();
+  const held: RejectedInput[] = [];
   for (const reject of rejects) {
     if (!inForce(reject, now)) continue;
     const { when, reason, limit } = reject;
     try {
-      if (await holds(when, read.fields, read.durations)) return limit === undefined ? { reason } : { reason, limit };
+      if (await holds(when, read.fields, read.durations)) held.push(limit === undefined ? { reason } : { reason, limit });
     } catch (error) {
-      return { reason, evaluationError: evaluationMessage(error) };
+      held.push({ reason, evaluationError: evaluationMessage(error) });
     }
   }
-  return undefined;
+  return held;
 }
 
 /**
@@ -526,30 +528,33 @@ export function parsePricingRules(raw: unknown): PricingRules {
  * @param vendor - The model vendor's limits, read in our param names.
  * @returns Why it cannot take the run, or what it would charge.
  */
-async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: readonly Reject[]): Promise<{ rejected: RejectedInput } | { estimate: Estimate }> {
+async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: readonly Reject[]): Promise<Assessment> {
   const allowed = [...Object.entries(rule.limits ?? {}), ...Object.entries(rule.voices ?? {})];
-  for (const [param, values] of allowed) {
+  const outside: RejectedInput[] = allowed.flatMap(([param, values]) => {
     const value = input.params[param];
-    if (!isPresent(value)) continue;
-    if (!values.some((v) => String(v) === String(value))) return { rejected: { param, value } };
-  }
+    return isPresent(value) && !values.some((v) => String(v) === String(value)) ? [{ param, value }] : [];
+  });
   const written = input.prompt === "" ? "" : mentionsWritten(rule.mentions, input.prompt);
   // The vendor's limits read our names, the upstream's own its fields; the vendor's are checked first.
-  const vendorHit = await vendorRefusal(vendor, { ...input, prompt: written });
-  if (vendorHit !== undefined) return { rejected: vendorHit };
   const run = runIn(input, fieldNamer(rule));
   if (rule.prompt_field !== undefined && written !== "") run.fields[rule.prompt_field] = written;
   // A dialogue goes as turns, and the upstream's limits on a turn read the turn it is sent.
   const turns = rule.dialogue === undefined ? undefined : dialogueTurns(rule.dialogue, input.params, written);
   if (rule.dialogue !== undefined && turns !== undefined) run.fields[rule.dialogue.field] = turns;
-  const hit = await firstHeld(rule.rejects ?? [], run);
-  if (hit !== undefined) return { rejected: sized(hit, written) };
+  const own = (await allHeld(rule.rejects ?? [], run)).map((hit) => sized(hit, written));
+  const held = [...(await vendorRefusals(vendor, { ...input, prompt: written })), ...own];
+  const [first, ...more] = [...outside, ...held];
+  if (first !== undefined) return { refusals: [first, ...more] };
   try {
     return { estimate: await estimateOn(rule, input, run) };
   } catch (error) {
-    return { rejected: { reason: `${rule.upstream}'s price for this run could not be computed`, evaluationError: evaluationMessage(error) } };
+    const priceless = { reason: `${rule.upstream}'s price for this run could not be computed`, evaluationError: evaluationMessage(error) };
+    return { refusals: [priceless] };
   }
 }
+
+/** One upstream's answer on a run: every reason it cannot take it, the first one first, or what it would charge. */
+type Assessment = { refusals: readonly [RejectedInput, ...RejectedInput[]] } | { estimate: Estimate };
 
 /**
  * The rejection half of `assess`, for tests and the body script.
@@ -560,7 +565,7 @@ async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: rea
  */
 export async function rejectedInput(rules: PricingRules, upstream: string, input: EstimateInput): Promise<RejectedInput | undefined> {
   const read = await assess(rules, upstream, input);
-  return read !== undefined && "rejected" in read ? read.rejected : undefined;
+  return read !== undefined && "refusals" in read ? read.refusals[0] : undefined;
 }
 
 /**
@@ -583,7 +588,7 @@ function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>
 
 /**
  * One upstream's whole answer on a run, worked out once: why it cannot take the run, or what it would charge (as each
- * estimate reads it). It cannot take the run for a value outside its limits, a voice it does not have, the first of
+ * estimate reads it). It cannot take the run for a value outside its limits, a voice it does not have, one of
  * the model vendor's conditions (read in our param names) or of its own (`rejects`) that holds, or a check that cannot be made on this run (one of those conditions fails
  * to evaluate, or its price cannot be computed), which keeps this upstream out with the evaluator's message and leaves
  * every other upstream to its own rules. A param the run leaves out or empty is always taken, and is not there for a
@@ -591,10 +596,10 @@ function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>
  * @param rules - The model's pricing rules, whose entries carry each upstream's input limits.
  * @param upstream - The upstream.
  * @param input - The prepared run, with the caller's live clones when it knows them.
- * @returns The param and value it cannot take, the reason of its condition, or the reason and the evaluation error; or
- *   the estimate; undefined when the rules list no such upstream.
+ * @returns Every reason it cannot take the run (a param and value, the reason of a condition, or the reason and the
+ *   evaluation error), the first one first; or the estimate; undefined when the rules list no such upstream.
  */
-export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<{ rejected: RejectedInput } | { estimate: Estimate } | undefined> {
+export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<Assessment | undefined> {
   const listed = ruleOf(rules, upstream);
   const rule = listed === undefined ? undefined : forRun(listed, input.params);
   return rule === undefined ? undefined : assessed(rule, input, rules.rejects ?? []);
@@ -700,21 +705,44 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param given - The caller's mode.
+ * @param route - The caller's mode.
  * @returns The refusal, or null when one of them takes the run, none is configured (which servability answers), or
  *   none of the configured ones has pricing for the model.
  */
-export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<RejectedInput | null> {
-  if (availability.exclusive !== undefined) return (await vendorRefusal(rules.rejects ?? [], input)) ?? null;
-  const pool = routePool(availability, given);
-  let first: RejectedInput | null = null;
-  for (const { upstream } of pool) {
+export async function inputRefusal(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<RejectedInput | null> {
+  return (await inputRefusals(rules, availability, input, route))?.[0]?.refusals[0] ?? null;
+}
+
+/** Every reason one upstream cannot take a run, in the order {@link assess} reads them. */
+export interface UpstreamRefusals {
+  upstream: string;
+  refusals: readonly RejectedInput[];
+}
+
+/**
+ * Why no configured upstream the route may use takes a run, each of them with every limit the run breaks there, in
+ * the order {@link inputRefusal} tries them: what a caller compares with another run to tell which limits are new. On
+ * the exclusive gateway, the vendor's limits alone, under the exclusive upstream's name.
+ * @param rules - The model's pricing rules.
+ * @param availability - Which upstreams are configured, and the exclusive one when there is one.
+ * @param input - The prepared run.
+ * @param route - The caller's mode.
+ * @returns The upstreams and their refusals, or null when one of them takes the run, none is configured, or none of
+ *   the configured ones has pricing for the model.
+ */
+export async function inputRefusals(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<UpstreamRefusals[] | null> {
+  if (availability.exclusive !== undefined) {
+    const [first, ...more] = await vendorRefusals(rules.rejects ?? [], input);
+    return first === undefined ? null : [{ upstream: availability.exclusive, refusals: [first, ...more] }];
+  }
+  const refused: UpstreamRefusals[] = [];
+  for (const { upstream } of routePool(availability, route)) {
     const read = await assess(rules, upstream, input);
     if (read === undefined) continue;
     if ("estimate" in read) return null;
-    first ??= read.rejected;
+    refused.push({ upstream, refusals: read.refusals });
   }
-  return first;
+  return refused.length === 0 ? null : refused;
 }
 
 /**
@@ -726,10 +754,19 @@ export async function inputRefusal(rules: PricingRules, availability: Availabili
  * @returns The first limit the run breaks, or undefined.
  */
 export async function vendorRefusal(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput | undefined> {
+  return (await vendorRefusals(rejects, input))[0];
+}
+
+/**
+ * Every limit of the model's vendor a run breaks, read as {@link vendorRefusal} reads them.
+ * @param rejects - The vendor's limits (the model's `rejects`).
+ * @param input - The prepared run, its prompt as the upstream is sent it.
+ * @returns The limits it breaks, in order; empty when it breaks none.
+ */
+async function vendorRefusals(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput[]> {
   const ours = runIn(input);
   if (input.prompt !== "") ours.fields.prompt = input.prompt;
-  const hit = await firstHeld(rejects, ours);
-  return hit === undefined ? undefined : sized(hit, input.prompt);
+  return (await allHeld(rejects, ours)).map((hit) => sized(hit, input.prompt));
 }
 
 /**

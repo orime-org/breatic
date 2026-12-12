@@ -967,6 +967,54 @@ export function setNodeTemplateNode(
   });
 }
 
+/** One card's mark on a node. */
+type LandedBy = NonNullable<CanvasNodeFields['data']['landedBy']>[number];
+
+/**
+ * The cards that landed on a node, the latest last.
+ * @param data - The node's data map.
+ * @returns Their marks.
+ */
+function landedByOf(data: Y.Map<unknown> | undefined): readonly LandedBy[] {
+  return (data?.get('landedBy') as readonly LandedBy[] | undefined) ?? [];
+}
+
+/**
+ * Marks a node as one an Agent's card landed on (inner#2039), inside that
+ * landing's undo step.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The node.
+ * @param landedBy - The card, and the node's place in its proposal.
+ */
+export function setNodeLandedBy(projectId: string, spaceId: string, nodeId: string, landedBy: LandedBy): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = nodeDataMap(doc, nodeId);
+  if (data === null) return;
+  const { name, options } = canvasWrite(projectId, spaceId, 'edit');
+  writeSpaceDoc(name, options, () => {
+    doc.transact(() => data.set('landedBy', [...landedByOf(data).filter(({ card }) => card !== landedBy.card), { ...landedBy }]), CANVAS_UNDO);
+  });
+}
+
+/**
+ * The nodes a card has landed on, by their place in its proposal.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space.
+ * @param card - The card's tool call.
+ * @returns Each node's id by its place, and whether no card has landed on it since; empty when none carries the card's mark.
+ */
+export function nodesLandedBy(projectId: string, spaceId: string, card: string): Map<number, { nodeId: string; latest: boolean }> {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const found = new Map<number, { nodeId: string; latest: boolean }>();
+  for (const [nodeId, node] of doc.getMap<Y.Map<unknown>>(NODES_KEY)) {
+    const marks = landedByOf(node.get('data') as Y.Map<unknown> | undefined);
+    const own = marks.find((mark) => mark.card === card);
+    if (own !== undefined) found.set(own.at, { nodeId, latest: marks.at(-1) === own });
+  }
+  return found;
+}
+
 /**
  * Lock / unlock a node — frontend-owned operation. Writes into the nested
  * `data` Y.Map so the flag merges field-wise with concurrent collaborator /
@@ -1257,14 +1305,14 @@ export function setNodeShots(projectId: string, spaceId: string, nodeId: string,
  * @param spaceId - Canvas space containing the node.
  * @param nodeId - Id of the node whose slot to write.
  * @param key - The data-map key this slot owns.
- * @param value - The pick to store, or `null` to empty the slot.
+ * @param value - The pick to store, the whole list for a slot holding several, or `null` to empty the slot.
  */
 export function setNodeSlotValue(
   projectId: string,
   spaceId: string,
   nodeId: string,
   key: string,
-  value: string | Readonly<Record<string, string | number>> | null,
+  value: string | readonly string[] | Readonly<Record<string, string | number>> | null,
 ): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const nodesMap = doc.getMap<Y.Map<unknown>>(NODES_KEY);

@@ -20,6 +20,7 @@ import type { ChatCanvasDetail, ParamDescriptor } from '@breatic/shared';
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import { fitPartsOf } from '@web/pages/project/chat/canvas-fields';
 import type { FitParts } from '@web/pages/project/chat/canvas-fields';
+import type { NodeFit } from '@web/spaces/canvas/canvas-node-fields';
 
 /** A node as the fit sees it. */
 export interface FitNode extends FitParts {
@@ -39,11 +40,29 @@ export interface FitInput {
   edges: readonly CanvasEdge[];
 }
 
-/** What goes, how long the whole canvas was, and what was done. */
+/** What goes, how long the whole canvas was, what was done, and how each node went. */
 export interface FittedCanvas {
   text: string;
   total: number;
   detail: ChatCanvasDetail;
+  /** Each node by id: whether it went by its name alone or not at all, and which of its fields' words were cut. */
+  fits: ReadonlyMap<string, NodeFit>;
+}
+
+/**
+ * The field a proposal on a node changes that a text the fit may cut belongs to
+ * (inner#2039): a prompt, a shot, a text node's words, its lyrics, or a param by its name.
+ * @param path - Where the text sits in the node's entry.
+ * @param type - The node's type.
+ * @returns The field names.
+ */
+function fieldsOfText(path: readonly (string | number)[], type: unknown): string[] {
+  if (path[0] === 'current') return [String(path[2])];
+  const key = path[1];
+  if (key === 'prompts') return ['prompt', 'lines'];
+  if (key === 'shots') return ['shots'];
+  if (key === 'body' || key === 'content') return type === 'text' ? ['text'] : [];
+  return [String(key)];
 }
 
 /**
@@ -224,6 +243,22 @@ class Fitting {
       edges: this.edges.flatMap((_, j) => (this.edgeListed(j) ? [this.edgeForm(j)] : [])),
       nodes: this.nodes.flatMap((n, i) => (this.level[i] === 3 ? [] : [this.render(n, i)])),
     });
+  }
+
+  /**
+   * How each node went: whole, slim with the texts its tier's cut shortens, or
+   * by name only or not at all, which the read records as partial.
+   * @returns Each node's fit, by id.
+   */
+  nodeFits(): Map<string, NodeFit> {
+    return new Map(this.nodes.map((n, i): [string, NodeFit] => {
+      const at = this.level[i] ?? 0;
+      if (at >= 2) return [n.id, { partial: true, cut: [] }];
+      if (at === 0) return [n.id, { partial: false, cut: [] }];
+      const keep = this.keep[this.tierOf(n)];
+      const cut = n.texts.filter((t) => cutText(t.text, keep) !== t.text).flatMap((t) => fieldsOfText(t.path, n.whole.type));
+      return [n.id, { partial: false, cut: [...new Set(cut)] }];
+    }));
   }
 
   /**
@@ -509,5 +544,5 @@ export function fitCanvas(input: FitInput, max: number): FittedCanvas {
   const fitting = new Fitting(input, max);
   const total = fitting.length();
   fitting.fit();
-  return { text: fitting.text(), total, detail: fitting.detail() };
+  return { text: fitting.text(), total, detail: fitting.detail(), fits: fitting.nodeFits() };
 }

@@ -244,7 +244,7 @@ describe('cloneForPaste', () => {
     expect(nodes[0]?.data).toMatchObject({ content: 'clip.mp4', ...media });
   });
 
-  it('copies content only: no lock, task counts, result version or failure message (R2-F)', () => {
+  it('copies content only: no lock, task counts, result version, failure message or card mark (R2-F)', () => {
     const p = payload([
       node('g', 'group', { x: 0, y: 0 }, { locked: true, width: 100, height: 100 }),
       node(
@@ -253,6 +253,7 @@ describe('cloneForPaste', () => {
         { x: 10, y: 10 },
         {
           locked: true, taskCounts: { done: 1 }, taskResultEventId: '1700-3', errorMessage: 'boom',
+          landedBy: [{ card: 'call-1', at: 0 }],
         },
         { parentId: 'g' },
       ),
@@ -262,6 +263,7 @@ describe('cloneForPaste', () => {
       expect(clone.data).not.toHaveProperty('taskCounts');
       expect(clone.data).not.toHaveProperty('taskResultEventId');
       expect(clone.data).not.toHaveProperty('errorMessage');
+      expect(clone.data).not.toHaveProperty('landedBy');
     }
   });
 

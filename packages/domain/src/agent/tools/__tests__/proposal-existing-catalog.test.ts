@@ -1,0 +1,125 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A node on every model the catalog serves, as a read shows it, can be run
+ * again and rewritten by a proposal (inner#2039). A read holds every param the
+ * run would send -- the ones with no control, the ones behind a switch that is
+ * off, a voice off the list -- and none of them is the agent's doing.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { loadLocales } from "@breatic/core";
+import { GENERATION_NODE_MODES, isGenerationNodeType, paramsForMode, setLocale, storyboardSpec, wireParams, type ProposalAnswer, type ReadCanvas, type ReadGeneration } from "@breatic/shared";
+
+import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
+import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
+import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
+import { listVoices } from "@domain/model-catalog/voice-catalog.js";
+import { inputSchema } from "../proposal-input.js";
+
+vi.mock("@domain/asset/material-facts.js", () => ({ materialFacts: vi.fn(async () => new Map()) }));
+
+const { makeProposeCanvasAction } = await import("../propose-canvas-action.js");
+
+/** A model a node of some type runs in some mode. */
+interface Served {
+  type: "image" | "video" | "audio";
+  mode: string;
+  model: string;
+}
+
+/**
+ * Every model the catalog serves, in each mode of each node type.
+ * @returns The models.
+ */
+function served(): Served[] {
+  useFullCatalog();
+  return (["image", "video", "audio"] as const).flatMap((type) =>
+    GENERATION_NODE_MODES[type].flatMap((mode) => {
+      const reachable = modelsForMode(type, mode);
+      return (reachable.available ? reachable.models : []).map((model) => ({ type, mode, model: model.name }));
+    }));
+}
+
+/**
+ * The params a read shows for a node on a model nobody touched a setting of.
+ * @param model - The model.
+ * @param mode - The mode.
+ * @returns The params.
+ */
+async function paramsRead(model: string, mode: string): Promise<ReadGeneration["params"]> {
+  const entry = proposalModelEntry({ model });
+  if (entry === undefined) throw new Error(`no ${model}`);
+  const [voice] = Object.values(entry.params).some((spec) => spec.remote_source !== undefined) ? (await listVoices(model, {})).voices : [];
+  const all = Object.fromEntries(Object.entries(entry.params).flatMap(([name, spec]) =>
+    spec.fill === "storyboard" ? [] : [[name, spec.remote_source === undefined ? (spec.default ?? null) : (voice?.id ?? null)]]));
+  return paramsForMode(wireParams(entry, all), entry.params, mode) as ReadGeneration["params"];
+}
+
+/**
+ * A canvas holding one node.
+ * @param node - What the node is on.
+ * @param generation - What else its generation holds.
+ * @returns The canvas.
+ */
+async function canvasOf({ type, mode, model }: Served, generation: Partial<ReadGeneration> = {}): Promise<ReadCanvas> {
+  const words = "A quiet street at night, seen from a window.";
+  return {
+    spaceId: "c1",
+    spaceName: "Cast",
+    nodes: [{
+      id: "n-1", type, name: "One", locked: false, content: `https://resource.example/${type}/1`, partial: false, cut: [],
+      generation: { mode, model, params: await paramsRead(model, mode), prompt: words, promptsByMode: { [mode]: words }, lyricsByMode: { [mode]: "La la la, all night long." }, ...generation },
+    }],
+    edges: [],
+  };
+}
+
+/**
+ * The tool's answer to a proposal on that node.
+ * @param canvas - The canvas.
+ * @param type - The node's type.
+ * @param fields - What the proposal sends on it.
+ * @returns Why it was refused, or nothing.
+ */
+async function refusalOf(canvas: ReadCanvas, type: string, fields: Record<string, unknown>): Promise<string | undefined> {
+  const execute = makeProposeCanvasAction().execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+  const sent = { space_id: "c1", nodes: [{ role: "generate", type, existing: "n-1", ...fields }], edges: [], rationale: "r" };
+  const answer = await execute(inputSchema.parse(sent), { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases: [canvas] } });
+  return answer.placed ? undefined : answer.reason;
+}
+
+beforeAll(() => {
+  loadLocales();
+  setLocale("en");
+  useFullCatalog();
+});
+
+afterAll(() => {
+  restoreProcessEnv();
+});
+
+describe.each(served())("a $type node on $model in $mode", (one) => {
+  it("runs again", async () => {
+    expect(await refusalOf(await canvasOf(one), one.type, { rerun: true })).toBeUndefined();
+  });
+
+  it("takes a count back to one", async () => {
+    expect(await refusalOf(await canvasOf(one, { outputCount: 4 }), one.type, { outputCount: 1 })).toBeUndefined();
+  });
+
+  it("runs again holding what another model or mode of its type left on it", async () => {
+    const left: Partial<ReadGeneration> = { outputCount: 4 };
+    const entry = proposalModelEntry({ model: one.model });
+    const takesShots = one.type === "video" && storyboardSpec(entry?.params ?? {}, one.mode) !== undefined;
+    if (one.type === "video" && !takesShots) Object.assign(left, { prompt: undefined, multiShot: true, shots: [{ prompt: "In.", duration: 2 }, { prompt: "Out.", duration: 3 }] });
+    expect(await refusalOf(await canvasOf(one, left), one.type, { rerun: true })).toBeUndefined();
+  });
+});
+
+it("covers every type a generation is made on", () => {
+  const types = new Set<string>(served().map((one) => one.type));
+  expect([...types].every(isGenerationNodeType)).toBe(true);
+  expect(types.size).toBe(3);
+});
