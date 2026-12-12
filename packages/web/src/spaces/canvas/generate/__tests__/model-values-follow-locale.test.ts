@@ -1,0 +1,89 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { setLocale, setLocaleMessages, valueKeepsItsName } from '@breatic/shared';
+import type { ParamDescriptor } from '@breatic/shared';
+
+import { cameraCommandLabel, modelDescription, optionLabel } from '@web/spaces/canvas/generate/model-controls';
+
+const CONFIG = resolve(process.cwd(), '../../config/models');
+const LOCALES = resolve(process.cwd(), '../../locales');
+const TRANSLATED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
+
+interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[] }
+
+/**
+ * Every model in the yaml, as written.
+ * @returns The models.
+ */
+function models(): YamlModel[] {
+  return readdirSync(CONFIG, { withFileTypes: true }).filter((d) => d.isDirectory()).flatMap((d) =>
+    readdirSync(resolve(CONFIG, d.name)).filter((f) => f.endsWith('.yaml')).flatMap((f) =>
+      ((parse(readFileSync(resolve(CONFIG, d.name, f), 'utf8')) as { models?: YamlModel[] }).models ?? [])));
+}
+
+/**
+ * Every English value name a panel shows: what optionLabel gives for each value and step, and each camera command.
+ * @returns Param name and English name pairs.
+ */
+function shownValueNames(): [string, string][] {
+  return models().flatMap((model) => [
+    ...Object.entries(model.params ?? {}).flatMap(([param, spec]) => {
+      if (spec.value_locales !== undefined || (spec.fill !== 'panel' && spec.fill !== 'tool')) return [];
+      const values = (spec.values ?? []).filter((v): v is string | number => typeof v !== 'boolean');
+      return [...values.map((v) => optionLabel({ value_labels: spec.value_labels }, v)), ...Object.values(spec.value_labels ?? {})]
+        .map((label): [string, string] => [param, label]);
+    }),
+    ...(model.camera_commands ?? []).map((command): [string, string] => ['camera_commands', command.name]),
+  ]).filter(([param, label]) => /[A-Za-z]/.test(label) && !valueKeepsItsName(param, label));
+}
+
+/**
+ * One translated model catalog.
+ * @param lang - Its locale code.
+ * @returns Its tables.
+ */
+function catalog(lang: string): { values?: Record<string, string>; descriptions?: Record<string, string> } {
+  return JSON.parse(readFileSync(resolve(LOCALES, 'model-catalog', `${lang}.json`), 'utf8')) as never;
+}
+
+describe('model value names and descriptions in every interface language (inner#2384)', () => {
+  it.each(TRANSLATED)('%s translates every value name a panel shows, and nothing else', (lang) => {
+    const names = new Set(shownValueNames().map(([, label]) => label));
+    const values = catalog(lang).values ?? {};
+    expect([...names].filter((name) => !(values[name] ?? '').trim())).toEqual([]);
+    expect(Object.keys(values).filter((name) => !names.has(name))).toEqual([]);
+  });
+
+  it.each(TRANSLATED)('%s describes every model', (lang) => {
+    const descriptions = catalog(lang).descriptions ?? {};
+    expect(models().filter((m) => m.description && !(descriptions[m.name] ?? '').trim()).map((m) => m.name)).toEqual([]);
+  });
+
+  describe('as the screen shows them', () => {
+    beforeEach(() => {
+      setLocaleMessages('zh-CN', JSON.parse(readFileSync(resolve(LOCALES, 'zh-CN.json'), 'utf8')) as Record<string, unknown>);
+      setLocale('zh-CN');
+    });
+    afterEach(() => { setLocale('en'); });
+
+    it('names a value, a labelled step and a camera command in the interface language', () => {
+      expect(optionLabel({}, 'high')).not.toMatch(/[A-Za-z]/);
+      expect(optionLabel({ value_labels: { '1': 'Medium shot' } }, 1)).not.toMatch(/[A-Za-z]/);
+      expect(cameraCommandLabel('Pan left')).not.toMatch(/[A-Za-z]/);
+    });
+
+    it('keeps a name that reads the same everywhere', () => {
+      expect(optionLabel({ value_labels: { '4k': '4K' } }, '4k')).toBe('4K');
+    });
+
+    it('describes a model in the interface language', () => {
+      const one = models().find((m) => m.description);
+      expect(modelDescription(one?.name ?? '', one?.description ?? '')).not.toBe(one?.description);
+    });
+  });
+});

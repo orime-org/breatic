@@ -328,3 +328,22 @@ export function ownControlSummary(
   }
   return parts;
 }
+
+/**
+ * How a camera command's name reads on screen.
+ * @param name - The command's English name, as the model reads it.
+ * @returns Its name on screen.
+ */
+export function cameraCommandLabel(name: string): string {
+  return name;
+}
+
+/**
+ * How a model's one-line description reads on screen.
+ * @param _model - The model's name.
+ * @param description - Its English description from the catalog.
+ * @returns The description on screen.
+ */
+export function modelDescription(_model: string, description: string): string {
+  return description;
+}

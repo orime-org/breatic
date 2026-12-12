@@ -94,13 +94,18 @@ describe("get_canvas_capabilities", () => {
     expect(rendered.length).toBeGreaterThan(200);
   });
 
-  it("names a mode the way its picker names it", async () => {
+  it("names a mode the way its picker names it, in the user's interface language (inner#2384)", async () => {
     // The label is what the user has to find on screen: the mode code is
-    // nowhere in the picker. Two of them were written a second time in the
-    // catalog and came out as something no selector shows.
-    const rendered = renderCapabilitiesForModel(await run<CanvasCapabilityAnswer>(canvasCapabilities, {}));
-    expect(rendered).toContain("(Reference to Music)");
-    expect(rendered).toContain("(Talking Head)");
+    // nowhere in the picker, and the picker names it in the interface language.
+    const { loadLocales, runWithLocale } = await import("@breatic/core");
+    const { t } = await import("@breatic/shared");
+    loadLocales();
+    const rendered = await runWithLocale("zh-CN", async () => renderCapabilitiesForModel(await run<CanvasCapabilityAnswer>(canvasCapabilities, {})));
+    for (const mode of ["a2m", "talking_head", "i2i"]) {
+      const name = runWithLocale("zh-CN", () => t(`canvas.generatePanel.mode.${mode}`));
+      expect(name).not.toMatch(/[A-Za-z]/);
+      expect(rendered).toContain(`(${name})`);
+    }
   });
 
   it("never names a mode the node's picker does not offer", async () => {
