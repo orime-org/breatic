@@ -89,6 +89,9 @@ export interface ContainerStep {
   failed: (reason: string) => StepEnded;
   /** The intermediate keys it consumes (a stitch's chunks), retired with a done result, never before (§7.15, §93 D5-10). */
   retire?: readonly string[];
+  /** The class it runs on and that class's output limits when not the run's (a transition window on the GL class, §13.5). */
+  containerClass?: string;
+  limits?: MiniToolPlanJobRequest["limits"];
 }
 
 /**
@@ -106,7 +109,8 @@ export interface ContainerStep {
  */
 export async function advanceAttempts(run: ContainerRun, planned: ContainerStep, deadlineAt: number, open: boolean): Promise<StepEnded | Unopened> {
   let reason = "tool_failed";
-  const { containerClass } = run.container;
+  const containerClass = planned.containerClass ?? run.container.containerClass;
+  const limits = planned.limits ?? run.container.limits;
   for (let attempt = 1; attempt <= run.container.chunkRetries + 1; attempt += 1) {
     const jobId = planned.jobId(attempt);
     const steps = await upstreamStepRepo.listSteps(run.taskId);
@@ -126,7 +130,7 @@ export async function advanceAttempts(run: ContainerRun, planned: ContainerStep,
     if (existing !== undefined && state?.result?.outcome === "done") return { key: storedRequest(existing)!.outputs[0]!.storageKey };
     const built = existing === undefined ? await planned.build() : null;
     const candidate: MiniToolPlanJobRequest = existing === undefined
-      ? { schemaVersion: 2, jobId, containerClass, deadlineAt, limits: run.container.limits, ...planCompletion("tasks", run.taskId), inputs: built!.inputs,
+      ? { schemaVersion: 2, jobId, containerClass, deadlineAt, limits, ...planCompletion("tasks", run.taskId), inputs: built!.inputs,
         outputs: [{ outputIndex: 0, storageKey: planned.outputKey(jobId), contentType: planned.contentType, recipe: built!.recipe }] }
       : storedRequest(existing)!;
     const step = existing ?? await appendStep(run.taskId, { kind: "container_job", endpoint: containerClass, itemIndex: steps.length });

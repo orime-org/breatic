@@ -15,6 +15,7 @@ import { Button } from '@web/components/ui/button';
 import type { MarkCanvasController } from '@web/spaces/canvas/mini-tool/mark-canvas';
 import { markHostOf, type MarkStoreState } from '@web/stores/mark-draft';
 import { cn } from '@web/lib/utils';
+import { useBoxSize } from '@web/lib/use-box-size';
 
 /** A pin to draw. */
 export interface PicturePin {
@@ -44,27 +45,6 @@ interface MediaAnnotationPictureProps {
   onPin: (point: { x: number; y: number }) => void;
   /** The drawing being written, while the user may write. */
   drawing: StoreApi<MarkStoreState> | null;
-}
-
-/**
- * The picture box's size, followed as it resizes.
- * @param el - The box.
- * @returns Its size, or null before it is laid out.
- * @throws {never} Never.
- */
-function useBoxSize(el: HTMLElement | null): { width: number; height: number } | null {
-  const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
-  React.useEffect(() => {
-    if (el === null) return undefined;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry === undefined) return;
-      const { width, height } = entry.contentRect;
-      setSize((held) => (held !== null && held.width === width && held.height === height ? held : { width, height }));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [el]);
-  return size;
 }
 
 /**

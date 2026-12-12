@@ -214,6 +214,66 @@ describe('effect-owned video surface lifecycle', () => {
     expect(result.current.binding!.getPresentedFrame()?.mediaTime).toBe(2.25);
   });
 
+  // Chromium fires seeking and seeked for a seek to the element's current time but presents no new frame, so no frame
+  // callback ever commits one (inner#2047 finding: the node's handoff seek to 0 on an alpha-packed video that has already
+  // drawn frame 0). Such a seek keeps the presented frame and does not touch the element; a seek elsewhere still drops it.
+  it.each([['native'], ['alpha-packed']] as const)('keeps the %s frame already presented when asked to seek to the current time', (kind) => {
+    const { result } = mount();
+    const session = sessions[0];
+    let at = 0;
+    const set = vi.fn((value: number): void => { at = value; });
+    Object.defineProperty(session.element, 'currentTime', { configurable: true, get: () => at, set });
+    Object.defineProperty(session.element, 'duration', { configurable: true, value: 1 });
+    act(() => session.callbacks.ready(session.element, kind === 'native' ? session.element : document.createElement('canvas')));
+    act(() => session.callbacks.frame(0, result.current.binding!.getSeekEpoch()));
+    const shown = result.current.binding!.getPresentedFrame();
+    expect(shown?.mediaTime).toBe(0);
+    const epoch = result.current.binding!.getSeekEpoch();
+    act(() => result.current.binding!.seek(0));
+    expect(set).not.toHaveBeenCalled();
+    expect(result.current.binding!.getPresentedFrame()).toBe(shown);
+    expect(result.current.binding!.getSeekEpoch()).toBe(epoch);
+    act(() => result.current.binding!.seek(0.5));
+    expect(set).toHaveBeenCalledExactlyOnceWith(0.5);
+    expect(result.current.binding!.getPresentedFrame()).toBeNull();
+    expect(result.current.binding!.getSeekEpoch()).toBeGreaterThan(epoch);
+  });
+
+  // Chromium holds currentTime in whole microseconds, truncating a seek target, and elides a seek whose truncated target is
+  // the current time: a frame card's midpoint such as 31/30 s reads back as 1.033333 and a second seek there presents no frame.
+  it('keeps the presented frame for a seek whose target truncates to the current microsecond', () => {
+    const { result } = mount();
+    const session = sessions[0];
+    let at = 0;
+    const set = vi.fn((value: number): void => { at = Math.trunc(value * 1e6) / 1e6; });
+    Object.defineProperty(session.element, 'currentTime', { configurable: true, get: () => at, set });
+    Object.defineProperty(session.element, 'duration', { configurable: true, value: 3 });
+    act(() => session.callbacks.ready(session.element, session.element));
+    act(() => result.current.binding!.seek(31 / 30));
+    expect(at).toBe(1.033333);
+    act(() => session.callbacks.frame(1.033333, result.current.binding!.getSeekEpoch()));
+    const shown = result.current.binding!.getPresentedFrame();
+    expect(shown).not.toBeNull();
+    const epoch = result.current.binding!.getSeekEpoch();
+    act(() => result.current.binding!.seek(31 / 30));
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(result.current.binding!.getPresentedFrame()).toBe(shown);
+    expect(result.current.binding!.getSeekEpoch()).toBe(epoch);
+    // One microsecond later is a seek Chromium performs.
+    act(() => result.current.binding!.seek(1.033334));
+    expect(set).toHaveBeenCalledTimes(2);
+    expect(result.current.binding!.getPresentedFrame()).toBeNull();
+  });
+
+  it('still drops the frame and seeks when nothing is presented yet, even to the current time', () => {
+    const { result } = mount();
+    ready();
+    const epoch = result.current.binding!.getSeekEpoch();
+    act(() => result.current.binding!.seek(sessions[0].element.currentTime));
+    expect(result.current.binding!.getSeekEpoch()).toBeGreaterThan(epoch);
+    expect(result.current.binding!.getPresentedFrame()).toBeNull();
+  });
+
 });
 
 /**

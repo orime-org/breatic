@@ -167,6 +167,7 @@ function replayConfig(message: string): Record<string, unknown> {
 /** Make the original initial request independently from the new orchestration. @returns The stored first plan. */
 function initialRequest(original: Execution = execution()): MiniToolPlanJobRequest {
   const input = original.record.analysisInput;
+  if (input.kind !== "scene_cuts") throw new Error("The fixture is a scene_cuts analysis");
   // Design §7.17 scene_cuts row, 「去掉inspect_video步骤」: one scene_cuts output on the range's grid frames, no inspect_video.
   const outputs: MiniToolPlanJobRequest["outputs"] = [
     { outputIndex: 0, storageKey: "persisted/scenes.txt", contentType: "text/plain", recipe: sceneCutsRecipeOf(version, toolInputOf(version, SOURCE_KEY, SOURCE), input.range, input.profile) },

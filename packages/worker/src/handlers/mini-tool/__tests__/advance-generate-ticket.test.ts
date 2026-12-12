@@ -210,6 +210,43 @@ describe("refused sends and cut calls", () => {
     expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: { kind: "failed", category: "timeout", error: { code: "timeout", message: "tool_failed" } }, costs: [] }));
   });
 
+  it("G11b a lip-sync person's send the upstream refused every time ends the step naming the person (inner#2047 §13.6)", async () => {
+    h.run.mockRejectedValue(new SendNotAccepted("wavespeed", new Error("busy")));
+    h.refused.mockResolvedValue(3);
+    const ended = await advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" }, { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", DEADLINE, true) as { failed: string; message: string };
+    expect(ended.failed).toBe("timeout");
+    expect(readTaskFailure(ended.message)).toEqual({ reason: "lipsync_model_failed", person: 2 });
+    expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: { kind: "failed", category: "timeout", error: { code: "timeout", message: ended.message } }, costs: [] }));
+  });
+
+  it("G11c a lip-sync person's run that answered no link ends the step naming the person, and another tool's is tool_failed", async () => {
+    h.run.mockResolvedValue({ outputs: [], costs: [KNOWN], servedBy: "wavespeed", passedOverCosts: [] });
+    const ended = await advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" }, { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", DEADLINE, true) as { failed: string; message: string };
+    expect(readTaskFailure(ended.message)).toEqual({ reason: "lipsync_model_failed", person: 2 });
+    expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "failed", message: "tool_failed" });
+  });
+
+  it("G11d a tracking send the upstream refused every time stays tool_failed, a lip-sync person's included", async () => {
+    h.run.mockRejectedValue(new SendNotAccepted("wavespeed", new Error("busy")));
+    h.refused.mockResolvedValue(3);
+    expect(await advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" }, { ...PLANNED, failure: { step: "track", person: 2 } }, "u", DEADLINE, true)).toEqual({ failed: "timeout", message: "tool_failed" });
+    expect(await advanceGenerate({ ...RUN, tool: "tracked_mask" }, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "timeout", message: "tool_failed" });
+  });
+
+  // inner#1953: provider tells a key's rate limit or an upstream that stays down only on the caller's last try.
+  it.each([[undefined, false], [1, false], [2, true], [3, true]])("G11e with %s sends refused before of three, the send is the last try: %s", async (before, last) => {
+    h.list.mockResolvedValue([row("submitted", { providerTicket: { version: 1 }, ...(before === undefined ? {} : { sendNotAccepted: before }) })]);
+    h.run.mockRejectedValue(new StillRunning(Date.now() + 1000));
+    await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).rejects.toBeInstanceOf(StillRunning);
+    expect((h.run.mock.calls[0]![0] as { lastAttempt: boolean }).lastAttempt).toBe(last);
+  });
+
+  it.each(["video.lip-sync", "video.erase", "video.expand", "video.remove-bg"] as const)("G11f a %s step whose key is still rate limited on the last try names the key and its owner", async (tool) => {
+    h.run.mockRejectedValue(new MediaRunFailed(new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited" }), [], "Model"));
+    const ended = await advanceGenerate({ ...RUN, tool }, { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", DEADLINE, true) as { message: string };
+    expect(readTaskFailure(ended.message)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "rate_limited", keyOwner: OWNER });
+  });
+
   it("G12 keeps the costs a cut call handed over, then rethrows with the ticket kept", async () => {
     const cut = new DeadlinePassed(Object.assign(new Error("cut"), { costs: [KNOWN] }));
     h.run.mockRejectedValue(cut);

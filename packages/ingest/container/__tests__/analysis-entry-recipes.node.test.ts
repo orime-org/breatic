@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * S6d D5-8: the scene_cuts recipe on the frame grid (inner#1306 test plan §93 D5-8; frames-split design §7.16, §7.17
- * scene_cuts row).
+ * S6d D5-8: the people and scene_cuts recipes on the frame grid (inner#1306 test plan §93 D5-8; frames-split design §7.16,
+ * §7.17 people anchor row and scene_cuts row; execution design §13.4 people row).
  *
- * The worker writes the window's grid frames (`grid`, `source`, `frames` [start, end)) and the display target; the container
- * decodes those grid frames from the tool source and runs the detector on them. Scene JSON records each
+ * The worker writes the anchor's grid frame (people: `grid`, `source`, `frameIndex`) or the window's grid frames (scene_cuts:
+ * `grid`, `source`, `frames` [start, end)) and the display target; the container decodes those grid frames from the tool
+ * source and runs the detector on them. People JSON is measured in the target's display geometry. Scene JSON records each
  * cut by its grid frame number: `{ schemaVersion: 1, kind: 'scene_cuts', cuts: [{ frameIndex, detectionScore }] }`. The
  * detector process is mocked (its rows are inputs here); the job runs through `runPlanJob` with real FFmpeg for the frame
  * preparation. The source is 25 fps with keyframes at frames 0 and 25; its grid is read with the harness's `gridOf`.
@@ -37,7 +38,9 @@ vi.mock('@shared/upload/frame-grid.js', async (original) => {
 const run = promisify(execFile);
 const SOURCE = '10000000-0000-4000-8000-000000000001';
 const LIMITS = { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 };
+const PNG_TARGET = { width: 160, height: 96, colorMatrix: 'bt709', toneMap: 'none', pngBitDepth: 8, alpha: 'none' };
 const SCENE_TARGET = { width: 160, height: 96, colorMatrix: 'bt709', toneMap: 'none' };
+const PEOPLE = { id: 'opencv-yunet-2023mar', version: '2023mar', weightsHash: '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4', params: { scoreThreshold: 0.6, nmsThreshold: 0.3, topK: 5000 } };
 const SCENE = { id: 'pyscenedetect-content', version: '0.7.2', weightsHash: null, params: { threshold: 27, minSceneLength: 15 } };
 
 let dir: string;
@@ -82,6 +85,24 @@ beforeEach(() => {
     if (url !== 'http://inputs.test/source') return new Response(null, { status: 404 });
     return servedObject(await readFile(served), init);
   }));
+});
+
+describe('people on the anchor grid frame (§93 D5-8; design §7.17 people anchor row)', () => {
+  it('CA01 detects on the target-size frame and writes display people', async () => {
+    // One YuNet row: box 16,8 32x24 in the 160x96 display frame, five landmarks, score 0.9.
+    vi.mocked(runAnalysisPipeline).mockResolvedValue(JSON.stringify({ faces: [[16, 8, 32, 24, 20, 12, 40, 12, 30, 20, 22, 28, 38, 28, 0.9]] }));
+    const json = await analyse({ kind: 'people', frameIndex: 25, target: PNG_TARGET, profile: PEOPLE });
+    expect(vi.mocked(runAnalysisPipeline).mock.calls[0]![0]).toMatchObject({ width: 160, height: 96, expectedFrameCount: 1 });
+    expect(json).toEqual({ schemaVersion: 1, kind: 'people', coordinateSpace: 'display', width: 160, height: 96,
+      candidates: [{ detectionIndex: 0, faceBox: { x: 0.1, y: 8 / 96, width: 0.2, height: 0.25 }, pixelCrop: { x: 16, y: 8, width: 32, height: 24 } }] });
+  });
+
+  // §13.4 people row: an empty list is a successful analysis, never a failure.
+  it('CA02 an anchor with no face writes an empty people list and reports ok', async () => {
+    vi.mocked(runAnalysisPipeline).mockResolvedValue(JSON.stringify({ faces: null }));
+    const json = await analyse({ kind: 'people', frameIndex: 25, target: PNG_TARGET, profile: PEOPLE });
+    expect(json).toEqual({ schemaVersion: 1, kind: 'people', coordinateSpace: 'display', width: 160, height: 96, candidates: [] });
+  });
 });
 
 describe('scene cuts over the window grid frames (§93 D5-8; design §7.17 scene_cuts row)', () => {

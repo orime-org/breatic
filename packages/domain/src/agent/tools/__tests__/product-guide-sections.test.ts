@@ -65,6 +65,7 @@ const SPACE_SECTIONS: Record<string, readonly string[]> = {
     "Source slots",
     "Connections",
     "Mini-tools",
+    "Video mini-tools",
     "Mentions",
     "Groups and undo",
     "Proposal cards",

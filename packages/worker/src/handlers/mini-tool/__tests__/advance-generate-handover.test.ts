@@ -28,7 +28,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type * as sharedModule from "@breatic/shared";
-import { UploadHttpError, workflowInstanceId } from "@breatic/shared";
+import { readTaskFailure, UploadHttpError, workflowInstanceId } from "@breatic/shared";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceGenerate, type GenerateStep, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
@@ -364,5 +364,49 @@ describe("pickups and the pull loop's write in any order (state table F15 invari
       expect(h.run.mock.calls.length).toBeLessThanOrEqual(1);
       expect(h.record).not.toHaveBeenCalled();
     }), { numRuns: 60 });
+  });
+});
+
+// inner#2047 §13.6: a person's lip-sync model step whose finished result never landed names the person and the next step.
+describe("a lip-sync person's result that does not land", () => {
+  const lipSync = (): ReturnType<typeof advanceGenerate> => advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" },
+    { ...PLANNED, failure: { step: "generate", person: 2 } }, "u", FINAL(), true);
+  const tracked = (): ReturnType<typeof advanceGenerate> => advanceGenerate({ ...RUN, tool: "video.lip-sync", log: "lip_sync" },
+    { ...PLANNED, failure: { step: "track", person: 2 } }, "u", FINAL(), true);
+  const failedState = (message: string): Record<string, unknown> => ({ ...doneState(), result: { outcome: "failed",
+    result: { stepKey: PLANNED.stepKey, object: OBJECT, providerURL: LINK }, error: { code: "failed", message } } });
+  const named = { reason: "lipsync_model_failed", person: 2 };
+
+  it.each<[string, () => void | Promise<void>]>([
+    ["its pull could not be created", (): void => { h.derivedFetch.mockRejectedValue(new UploadHttpError(503, null)); }],
+    ["its pull errored", async (): Promise<void> => { h.list.mockResolvedValue([row(await markedOutput())]); h.read.mockResolvedValue({ found: true, status: "errored" }); }],
+    ["its pull could not be read", async (): Promise<void> => { h.list.mockResolvedValue([row(await markedOutput())]); h.read.mockRejectedValue(new UploadHttpError(503, null)); }],
+    ["the pull loop wrote it failed", (): void => { h.list.mockResolvedValue([row({ ...RETURNED, miniToolStep: failedState("tool_failed") }, "failed")]); }],
+  ])("HO41 %s: the step fails as lipsync_model_failed naming the person", async (_name, set) => {
+    await set();
+    const ended = await lipSync() as { failed: string; message: string };
+    expect(ended.failed).toBe("failed");
+    expect(readTaskFailure(ended.message)).toEqual(named);
+  });
+
+  it("HO42 this worker stores a pull that did not land as the pull loop does, and a pickup that reads it back gives the same failure", async () => {
+    h.derivedFetch.mockRejectedValue(new UploadHttpError(503, null));
+    await lipSync();
+    const written = h.record.mock.calls[0]![0] as { error: { message: string } };
+    // The pull loop may write the same step first: a different value would be a conflict.
+    expect(written.error).toEqual({ code: "failed", message: "tool_failed" });
+    h.list.mockResolvedValue([row({ ...RETURNED, miniToolStep: failedState(written.error.message) }, "failed")]);
+    expect(readTaskFailure((await lipSync() as { message: string }).message)).toEqual(named);
+  });
+
+  it("HO43 a tracking result that does not land, and another tool's, stay tool_failed", async () => {
+    h.list.mockResolvedValue([row({ ...RETURNED, miniToolStep: failedState("tool_failed") }, "failed")]);
+    expect(await tracked()).toEqual({ failed: "failed", message: "tool_failed" });
+    expect(await pickUp(FINAL())).toEqual({ failed: "failed", message: "tool_failed" });
+  });
+
+  it("HO44 a result refused for its size keeps that cause", async () => {
+    h.list.mockResolvedValue([row({ ...RETURNED, miniToolStep: failedState("over_cap") }, "failed")]);
+    expect(await pickUp(FINAL())).toEqual({ failed: "failed", message: "over_cap" });
   });
 });

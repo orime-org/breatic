@@ -31,7 +31,7 @@ beforeAll(() => {
 
 describe("U07 the product guide describes the frame grid's waiting and failures (§10.12)", () => {
   it("U07: video tools wait for \"Preparing video…\", not for a frame table", () => {
-    const tools = section("Mini-tools");
+    const tools = section("Video mini-tools");
     expect(tools).not.toMatch(/frame table/i);
     expect(tools).not.toContain(`"${t("canvas.miniTool.videoUI.loadingFrames")}"`);
     expect(tools).toContain(`"${t("canvas.miniTool.videoUI.preparingVideo")}"`);
@@ -39,7 +39,7 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
   });
 
   it("U07: a presentation failure is described by its reason: temporary with Retry, too long without", () => {
-    const tools = section("Mini-tools");
+    const tools = section("Video mini-tools");
     expect(tools).toContain(`"${t("canvas.miniTool.videoUI.preparationFailed")}"`);
     expect(tools).toContain(`"${t("canvas.miniTool.videoUI.tooLongToPrepare")}"`);
     expect(t("canvas.miniTool.videoUI.preparationFailed")).toBe("Couldn't prepare the video");
@@ -51,11 +51,12 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
     expect(sentence).toContain(`"${t("canvas.miniTool.panel.free")}"`);
   });
 
-  // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split.
+  // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split;
+  // inner#2047 (execution design §13.1): lip sync and transitions join them.
   it("U07: the Mini-tools list still names the panel video tools", () => {
     const tools = section("Mini-tools");
-    expect(VIDEO_TOOL_IDS).toHaveLength(5);
-    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.remove-bg", "video.split"]);
+    expect(VIDEO_TOOL_IDS).toHaveLength(7);
+    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.lip-sync", "video.remove-bg", "video.split", "video.transitions"]);
     for (const id of VIDEO_TOOL_IDS) expect(tools).toContain(t(`canvas.miniTool.video.${id.slice("video.".length)}.label`));
   });
 });

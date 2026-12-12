@@ -1,0 +1,23 @@
+{
+  "model": "pixverse-lipsync",
+  "upstream": "orime",
+  "model_id": "pixverse-lipsync",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "pixverse-lipsync",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

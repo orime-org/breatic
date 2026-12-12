@@ -247,7 +247,16 @@
       "trackingStale": "The tracking no longer matches this selection. Track the selection again.",
       "transparentSource": "This tool doesn't work on videos with transparency.",
       "expandTooLong": "Expand takes videos up to {max} s long.",
-      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller."
+      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller.",
+      "lipSyncModelUnavailable": "This lip-sync model isn't available. Choose another model.",
+      "lipSyncDurationOutOfRange": "{max, select, none {This model takes a result of at least {min} s.} other {This model takes a result of {min}–{max} s.}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {Person tracking takes at least {min} s of video.} other {Person tracking takes {min}–{max} s of video.}}",
+      "lipSyncTooManyPeople": "Lip sync works with up to {max} people at a time.",
+      "lipSyncTooManyDialogues": "Lip sync takes up to {max} dialogue lines.",
+      "lipSyncPeopleRunning": "Person detection is still running. Try again when it finishes.",
+      "lipSyncPeopleStale": "The detected people no longer match this video. Detect people again.",
+      "lipSyncStepTooLong": "This lip-sync run is too long for one processing step. Shorten the dialogue or the video.",
+      "lipSyncAnchorTooLate": "The frame you detected people on is too far from the start of the video to track back in one run. Detect people on an earlier frame, or use a shorter or lower-resolution video."
     },
     "idempotency": {
       "missing": "This page was updated. Refresh it and try again.",
@@ -1298,6 +1307,9 @@
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
         "tracking_empty": "The selection was not found in the video. Change the selection or the description and track again.",
+        "lipsync_no_face": "{person, select, none {A person has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.} other {Person {person} has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.}}",
+        "lipsync_rejected": "{person, select, none {The model would not take one person's video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, or choose another model, then run again.} other {The model would not take Person {person}'s video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, or choose another model, then run again.}}",
+        "lipsync_model_failed": "{person, select, none {The model could not finish one person's lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again or choose another model.} other {The model could not finish Person {person}'s lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again or choose another model.}}",
         "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again."
       },
       "kind": {
@@ -1456,6 +1468,12 @@
         },
         "split": {
           "label": "Split"
+        },
+        "lip-sync": {
+          "label": "Lip sync"
+        },
+        "transitions": {
+          "label": "Transitions"
         },
         "translate": {
           "label": "Translate video"
@@ -1732,7 +1750,58 @@
         "connectionUnavailable": "Connection unavailable",
         "preparingVideo": "Preparing video…",
         "preparationFailed": "Couldn't prepare the video",
-        "tooLongToPrepare": "Too long to prepare"
+        "tooLongToPrepare": "Too long to prepare",
+        "dialoguePairs": "People and dialogue",
+        "targetPerson": "Target person",
+        "dialogueAudio": "Dialogue audio",
+        "dialogueStartTime": "Start time",
+        "dialogueStartInvalid": "Enter a time of 0 seconds or later.",
+        "dialogueStartPastEnd": "Enter a time of {last} s or earlier, before the video ends.",
+        "dialogueTimingHint": "Times refer to the video. Silence within each audio is kept.",
+        "identifyingPeople": "Detecting people…",
+        "peopleEmpty": "No suitable person found. Re-detect or choose another source video.",
+        "peopleIdle": "Detect people to select a target.",
+        "personCapReached": "Person limit: {count}",
+        "personNumber": "Person {number}",
+        "pickAudio": "Choose an audio node on the Canvas.",
+        "removeDialogue": "Remove dialogue",
+        "lipSyncDurationRange": "{max, select, none {This model takes at least {min} s; the result is {duration} s.} other {This model takes {min}–{max} s; the result is {duration} s.}}",
+        "lipSyncTrackingRange": "{max, select, none {Person tracking takes at least {min} s of video; this run uses {length} s.} other {Person tracking takes {min}–{max} s of video; this run uses {length} s.}}",
+        "choosePerson": "Choose",
+        "chooseDialogueAudio": "Choose",
+        "redetectPeople": "Re-detect",
+        "addDialogue": "Add dialogue",
+        "swapClips": "Swap order",
+        "transition": "Type",
+        "transitionCut": "Cut",
+        "transitionFade": "Crossfade",
+        "transitionWipeLeft": "Wipe left",
+        "transitionWipeRight": "Wipe right",
+        "transitionDuration": "Transition duration",
+        "export": "Export",
+        "editTimeline": "Edit timeline",
+        "preview": "Preview",
+        "previewUnavailable": "Preview unavailable. Try again.",
+        "timelineComposition": "Composition",
+        "timelineEmpty": "The timeline is empty",
+        "timelineProperties": "Clip settings",
+        "timelineExportHint": "Export creates one new video node from this timeline.",
+        "transitionTooShort": "Clips too short for a transition",
+        "timelineSlotHint": "Choose one video; it joins the current video in a transition.",
+        "clipDuration": "Clip duration",
+        "overlapLimit": "At most {limit}, half the length of the shorter clip.",
+        "transitionDurationInvalid": "Enter {min} to {max} s.",
+        "selectedClip": "Selected clip",
+        "selectedClipEmpty": "Select a clip to edit its settings.",
+        "transitionBetween": "Transition",
+        "timelineInstructions": "Drag either end of a clip to set its in and out points, press Swap order to swap the two clips, and set the transition between them. Play the preview, then export.",
+        "videoInputs": "Video inputs",
+        "addVideoSlot": "Add video",
+        "pickVideo": "Click a video node to fill the slot. Press Escape to finish.",
+        "rewind": "Back to start",
+        "pause": "Pause",
+        "sourceDuration": "Source duration",
+        "video": "Video"
       }
     },
     "template": {

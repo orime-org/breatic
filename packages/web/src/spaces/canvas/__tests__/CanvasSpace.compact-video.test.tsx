@@ -106,7 +106,9 @@ describe('S4 actual Canvas → bindings → tools on the frame grid', () => {
     mount(); await waitFor(() => expect(screen.getByTestId('mini-tool-run')).not.toBeDisabled());
     expect(screen.getByText(/1.*(?:segment|clip)/i)).toBeInTheDocument();
   });
-  it.each(['video.extract-frames', 'video.split'] as const)('C02 %s waits while the video is being prepared', async (tool) => {
+  // inner#2047 (restore DD lip-sync web row on the C02 `video.lip-sync` entry and C08 of this file, restored as is;
+  // §13.5 panel row): lip-sync and transitions wait for the selected version like the other planned tools.
+  it.each(['video.extract-frames', 'video.split', 'video.lip-sync', 'video.transitions'] as const)('C02 %s waits while the video is being prepared', async (tool) => {
     mount(); await waitFor(() => expect(screen.getByTestId('mini-tool-run')).not.toBeDisabled());
     act(() => {
       publish(unselected(null));
@@ -154,6 +156,14 @@ describe('S4 actual Canvas → bindings → tools on the frame grid', () => {
     // The cut lands on the current grid frame and one arrow step moves it one grid frame (§10.7 split row).
     expect(reading.draft.params).toEqual({ cuts: [CURRENT_FRAME + 1] });
     expect(screen.getByTestId('video-cut-count')).toHaveTextContent('1 cut point · 2 segments');
+  });
+  // inner#2047 (§13.4 people identification row; restore DD C08, restored as is): opening lip-sync identifies people on the frame the page shows,
+  // read on the selected version's grid (round(2.62 × 25) = 66), never on registry FPS, against that version's tool input.
+  it('C08 the lip-sync anchor is the current grid frame, not registry FPS', async () => {
+    const start = vi.spyOn(miniToolAnalysesApi, 'start').mockImplementation(() => new Promise(() => undefined));
+    mount('video.lip-sync');
+    await waitFor(() => expect(start).toHaveBeenCalledOnce());
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ kind: 'people', params: { anchor: { frameIndex: CURRENT_FRAME } }, presentationRef: PRESENTATION_REF });
   });
   // §96 (design §7.12 step 3, §7.8, §3.3): while the page still shows the earlier version the panel waits for the
   // presentation; it moves on only once the page reports the selected version.

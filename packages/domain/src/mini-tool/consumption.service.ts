@@ -16,6 +16,21 @@ import {
 } from "@domain/mini-tool/consumption.types.js";
 
 /**
+ * The key row a step's calls went out on (inner#2047 §13.4): its own model's frozen key row in a run with more than one
+ * model, otherwise the task's.
+ * @param task - The locked task.
+ * @param task.keyId - Its key row.
+ * @param task.modelKeys - Its frozen key row per model, when it has more than one model.
+ * @param endpoint - The step's model, or its container class.
+ * @returns The key row; null on our keys.
+ * @throws {never} Never.
+ */
+export function stepKeyId(task: { keyId: string | null; modelKeys?: Record<string, { keyId: string | null }> | null }, endpoint: string): string | null {
+  const frozen = task.modelKeys?.[endpoint];
+  return frozen === undefined ? task.keyId : frozen.keyId;
+}
+
+/**
  * Advance the recording period after a known consumption becomes recorded.
  * @param previous - The current period read while holding the task lock.
  * @param pendingConsumptionKeys - Outstanding pending and known facts from steps.
@@ -76,7 +91,7 @@ export async function recordMiniToolConsumption(input: RecordMiniToolConsumption
       operationKey: key, feature: "mini_tool", actorUserId: task.userId, projectId: task.projectId,
       multiplier,
       // What the payer's own key paid is written under its key row at 0 credits (inner#2048 §12.4 recording row).
-      keyId: task.keyId,
+      keyId: stepKeyId(task, step.endpoint),
       write: (row) => insertUsageRecord(row, tx),
       // A model step's cost no upstream could name is recorded at zero, as a canvas generation's is (cost-wait.ts);
       // the worker logs `cost_unavailable` where the step's run or lookup handed it over.

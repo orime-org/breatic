@@ -6,9 +6,9 @@
  * inner#2048 §12.3 and §12.4): each `generate` step is one provider ticket kept on its own step row, run by `runMedia`; a
  * returned link is handed to an ft_ instance that pulls it into the derived key `generate:<itemIndex>:<stepId>`, or into the
  * grant the step was staged into, and the pull loop writes the instance's message on the step (ingest completion design
- * 4.15); a failed step stores the task row code its failure maps to, which every later pickup reads back. A run is one
- * whole (frames-split §7.19): no step of another run is ever reused, and a pickup that may not open new work only recovers
- * what is stored.
+ * 4.15); a failed step stores the task row code its failure maps to, which every later pickup reads back, and a result that
+ * did not land stores `tool_failed`, mapped whenever it is read. A run is one whole (frames-split §7.19): no step of another run is ever reused, and a pickup
+ * that may not open new work only recovers what is stored.
  */
 import { z } from "zod";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
@@ -87,7 +87,10 @@ export function trackedCodeOf(ended: { failed: ModelStepCategory; message: strin
 export interface ModelStepRun extends ContainerRun {
   /** The tool whose failure table names the step's task row code; `tracked_mask` for the tracking analysis. */
   tool: VideoModelTool | "tracked_mask";
-  /** The payer's media key row the model calls go out on (`tasks.key_id`); null on our keys. */
+  /**
+   * The payer's media key row the model calls go out on, null on our keys: `tasks.key_id` for a one-model run, the step's own
+   * model's frozen key row for a lip-sync run (inner#2047 §13.4).
+   */
   keyId: string | null;
 }
 
@@ -109,6 +112,11 @@ export interface GenerateStep {
   route: MiniToolModelRoute;
   /** The model's configured asynchronous rejection, for `modelStepCategory`. */
   rejection?: ModelAsyncRejection;
+  /**
+   * Where the step's failure is told and whom it is about (a lip-sync track or generation of one person, §13.6); `generate`
+   * about no person when absent.
+   */
+  failure?: { step: string; person?: number };
   /** Work that must exist before the step's first send (an output grant), run once per pickup that would send it. */
   beforeSend?: (stepId: string) => Promise<void>;
   /**
@@ -124,8 +132,18 @@ const stepResult = { kind: "generate" as const, parse: (value: unknown): z.infer
 const storedFailure = z.looseObject({ category: z.enum(["model_rejected", "timeout", "failed"]).optional(), message: z.string().min(1).optional() });
 
 /**
+ * The end of a model step whose returned link did not land.
+ * @param run - The run.
+ * @param planned - The step.
+ * @returns The failure, with the task row code it maps to.
+ */
+async function unlandedEnd(run: ModelStepRun, planned: GenerateStep): Promise<ModelStepEnded> {
+  return { failed: "failed", message: await failureMessage(run, planned, new Error("The run's link did not land"), "failed") };
+}
+
+/**
  * Record a model step whose returned link could not be handed over or pulled as failed, nothing sent again; `retire` names
- * the object it may have half written.
+ * the object it may have half written. The pull loop may write the same step first, so both store the same error.
  * @param run - The run.
  * @param planned - The step.
  * @param stepId - Its row.
@@ -139,7 +157,7 @@ async function recordUnlanded(run: ModelStepRun, planned: GenerateStep, stepId: 
   const error = { code: "failed", message: "tool_failed" };
   await recordMiniToolStepResult({ taskId: run.taskId, stepId, identity: { kind: "provider", stepId }, outcome: "failed",
     result: { stepKey: planned.stepKey, object, providerURL: link }, error, ...(retire ? { presentation: { retire: [object] } } : {}) }, stepResult);
-  return { failed: "failed", message: error.message };
+  return unlandedEnd(run, planned);
 }
 
 /** Where a returned link is pulled to: the step's derived key, or the grant its run's product is staged into. */
@@ -218,17 +236,21 @@ async function createThenSleep(run: ModelStepRun, planned: GenerateStep, step: S
 }
 
 /**
- * A step's stored end: its object, or the task row code it stored; null while it has no result.
+ * A step's stored end: its object, or the task row code of its failure; null while it has no result.
+ * @param run - The run.
+ * @param planned - The step.
  * @param step - Its row.
  * @returns The end, or null.
  * @throws {Error} When a stored result is not a model step's.
  */
-function storedEnd(step: Step): ModelStepEnded | null {
+async function storedEnd(run: ModelStepRun, planned: GenerateStep, step: Step): Promise<ModelStepEnded | null> {
   const state = stateOf(step);
   if (state?.result?.outcome === "done") return { key: objectResult.parse(state.result.result).object };
   if (step.status === "failed" || state?.result?.outcome === "failed") {
-    // The task row code was mapped once, when the step ended or its link failed to land; it is read back, never mapped again.
+    // A task row code the step ended with is read back as it is; a result that did not land is stored as `tool_failed`,
+    // the pull loop not knowing the person the step is about, and is mapped here.
     const ended = storedFailure.parse(step.output.modelStepError ?? state?.result?.error ?? {});
+    if (step.output.modelStepError === undefined && ended.message === "tool_failed") return unlandedEnd(run, planned);
     return { failed: ended.category ?? "failed", message: ended.message ?? "tool_failed" };
   }
   return null;
@@ -276,7 +298,7 @@ async function handOver(run: ModelStepRun, planned: GenerateStep, step: Step, li
     if (parsed.success && parsed.data.kind === "fetch_finished" && parsed.data.stepOutput !== undefined) {
       await recordModelStepOutput({ ...parsed.data, stepOutput: parsed.data.stepOutput });
       const written = (await upstreamStepRepo.listSteps(run.taskId)).find((candidate) => candidate.id === step.id);
-      const ended = written === undefined ? null : storedEnd(written);
+      const ended = written === undefined ? null : await storedEnd(run, planned, written);
       if (ended !== null) return ended;
     }
     logger.error({ ctx: { taskId: run.taskId, stepId: step.id, instanceId } }, `mini_tool_${run.log}_output_instance_unreadable`);
@@ -317,17 +339,18 @@ function stepRunDeps(taskId: string, deadlineAt: number, upstream: string): Medi
 }
 
 /**
- * The task row code a failed model step stores (§12.3): the tool's own row, or the tracking table's.
+ * The task row code a failed model step stores (§12.3): the tool's own row for its step and person, or the tracking table's.
  * @param run - The run.
+ * @param planned - The step.
  * @param error - What the step's run threw.
  * @param category - Its category.
  * @returns The code, or a key failure's stored text naming whose key it was.
  * @throws {Error} When the key row's owner cannot be read.
  */
-async function failureMessage(run: ModelStepRun, error: unknown, category: ModelStepCategory): Promise<string> {
+async function failureMessage(run: ModelStepRun, planned: GenerateStep, error: unknown, category: ModelStepCategory): Promise<string> {
   const keyOwner = accountKeyFailureIn(error) === undefined ? undefined : await keyOwnerOf(run.keyId);
-  return run.tool === "tracked_mask" ? trackedMaskFailure("track", error, keyOwner).message
-    : videoToolFailure(run.tool, "generate", { thrown: error, category }, keyOwner).message;
+  if (run.tool === "tracked_mask") return trackedMaskFailure("track", error, keyOwner).message;
+  return videoToolFailure(run.tool, planned.failure?.step ?? "generate", { thrown: error, category }, keyOwner, planned.failure?.person).message;
 }
 
 /**
@@ -365,9 +388,10 @@ function displayNameOf(model: string): string {
 /**
  * Run a model step's provider ticket against its row until the upstream answered (execution design §11.2): a done run ends
  * the step returned with its link and costs; a failed run ends it failed with its category, costs and task row code; a
- * send the upstream did not take comes back after `job_backoff_delay_ms × 2^n` and ends the step `timeout` after
- * `job_attempts`; any other throw keeps the costs it handed over on the step and is thrown again, the ticket and send mark
- * kept for the next pickup. The payer's key is read here, only now that `runMedia` is called (§12.4 worker pickup).
+ * send the upstream did not take comes back after `job_backoff_delay_ms × 2^n`, and the `job_attempts`th, sent as the last
+ * attempt, ends the step: with the key's own failure on an account's keys, `timeout` otherwise; any other throw keeps the
+ * costs it handed over on the step and is thrown again, the ticket and send mark kept for the next pickup. The payer's key
+ * is read here, only now that `runMedia` is called (§12.4 worker pickup).
  * @param run - The run.
  * @param step - The step's row.
  * @param planned - The step.
@@ -385,7 +409,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
   try {
     done = await runMedia({
       taskId: step.id, studioId: null, model: planned.model, displayName: displayNameOf(planned.model),
-      input: () => planned.input(), route: planned.route, deadlineAt, outputCount: 1, lastAttempt: false,
+      input: () => planned.input(), route: planned.route, deadlineAt, outputCount: 1,
+      lastAttempt: ((step.output.sendNotAccepted as number | undefined) ?? 0) + 1 >= getWorkerConfig().job_attempts,
       ...(keys !== null && { keys: keys.keys }),
       // A clone lives on the upstream account the key belongs to, so the key row names it.
       cloneOwner: run.keyId ?? "deployment",
@@ -396,14 +421,14 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       const category = modelStepCategory(error, planned.rejection);
       logger.error({ err: error, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
       // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
-      return endFailed(run, step, category, await failureMessage(run, error, category), error.costs, planned.route.upstream);
+      return endFailed(run, step, category, await failureMessage(run, planned, error, category), error.costs, planned.route.upstream);
     }
     if (error instanceof SendNotAccepted) {
       const refused = await recordStepSendNotAccepted(run.taskId, step.id);
       const { job_attempts: attempts, job_backoff_delay_ms: delay } = getWorkerConfig();
       if (refused < attempts) throw new StillRunning(Date.now() + delay * 2 ** refused);
       logger.error({ err: error, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
-      return endFailed(run, step, "timeout", "tool_failed", [], null);
+      return endFailed(run, step, "timeout", await failureMessage(run, planned, error, "timeout"), [], null);
     }
     // The run did not end: what it billed stays on the step, which keeps its ticket for the next pickup to recover.
     await appendMiniToolStepDeliveredCosts(run.taskId, step.id, costsOf(error));
@@ -413,7 +438,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
   const costs = [...done.costs, ...done.passedOverCosts];
   if (link === undefined || link.kind !== "url") {
     logger.error({ ctx }, `mini_tool_${run.log}_provider_output_unreadable`);
-    return endFailed(run, step, "failed", "tool_failed", costs, done.servedBy);
+    return endFailed(run, step, "failed", await failureMessage(run, planned, new Error("The run answered no link"), "failed"), costs, done.servedBy);
   }
   await endMiniToolModelStep({ taskId: run.taskId, stepId: step.id, end: { kind: "returned", link: link.url }, costs, servedBy: done.servedBy });
   return { link: link.url };
@@ -421,8 +446,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
 
 /**
  * Advance a model step (execution design §11.2, §12.4): a done step gives its object again; a failed step gives the task row
- * code it stored; a returned step is only landed through its ft_; otherwise its ticket is run and the returned link landed.
- * With `open` false only a ticket already stored is recovered and a returned step landed: no step is appended and no new
+ * code of its failure; a returned step is only landed through its ft_; otherwise its ticket is run and the returned link
+ * landed. With `open` false only a ticket already stored is recovered and a returned step landed: no step is appended and no new
  * ticket sent.
  * @param run - The run.
  * @param planned - The step.
@@ -444,7 +469,7 @@ export async function advanceGenerate(run: ModelStepRun, planned: GenerateStep, 
     if (Date.now() >= deadlineAt) return EXPIRED;
     step = await appendStep(run.taskId, { kind: "generate", endpoint: planned.model, itemIndex: planned.itemIndex });
   }
-  const stored = storedEnd(step);
+  const stored = await storedEnd(run, planned, step);
   if (stored !== null) return stored;
   const returned = step.output.providerReturn as { link: string } | undefined;
   if (returned === undefined && step.output.providerTicket === undefined && step.output.providerSendingAt === undefined && !open) return UNOPENED;

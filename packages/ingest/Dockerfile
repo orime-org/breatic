@@ -17,6 +17,10 @@
 # The analysis process uses the same musl base as the media programs. Its
 # limited OpenCV build has no FFmpeg, GStreamer, GUI or backend plugins.
 ARG ALPINE_IMAGE=alpine:3.23@sha256:ff7f0c727dd796aa36787bfcd9a64bf35a6ce72a73451b3359fde849b6703d63
+# Which image this build ends as: `standard` for the media and mini-tool containers, `gl` for MiniToolContainerGl, the
+# standard image plus the transition renderer. One Dockerfile and one context for both keep the GL image's service, FFmpeg
+# and x264 those of the standard-4 chunks it is stitched with (frames-split design §5.4 dispatch and stitch rows).
+ARG VARIANT=standard
 FROM ${ALPINE_IMAGE} AS opencv-builder
 ARG BUILD_JOBS=2
 RUN apk add --no-cache \
@@ -79,6 +83,12 @@ RUN curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 \
       --output /build/scenedetect.whl \
  && echo '583fd5dbc2418f027a1c17c3444d0bbd8cb630357e19705c4f68ae4c1aa51ef2  /build/scenedetect.whl' | sha256sum -c - \
  && python3 -m zipfile -e /build/scenedetect.whl /opt/scenedetect
+# Freeze the actual model bytes; a moving download URL cannot change accepted weights.
+RUN mkdir -p /opt/analysis/models \
+ && curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 \
+      https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx \
+      --output /opt/analysis/models/face_detection_yunet_2023mar.onnx \
+ && echo '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4  /opt/analysis/models/face_detection_yunet_2023mar.onnx' | sha256sum -c -
 
 # ── Bundle the service into one file ─────────────────────────────────────
 # The official Node image for this stage only: it carries npm, and nothing
@@ -108,9 +118,11 @@ COPY packages/shared/src/upload/frame-grid.ts /shared/src/upload/frame-grid.ts
 COPY packages/shared/src/upload/mini-tool-plan-types.ts /shared/src/upload/mini-tool-plan-types.ts
 COPY packages/shared/src/media/long-media-job-types.ts /shared/src/media/long-media-job-types.ts
 COPY packages/shared/src/upload/video-presentation-types.ts /shared/src/upload/video-presentation-types.ts
-# The erase and expand recipes read the model grid and decode the RLE tracks with these (container/model-recipes.ts).
+# The erase and expand recipes read the model grid and decode the RLE tracks with these (container/model-recipes.ts);
+# the lip-sync recipes map result frames to source frames with the timeline (container/lipsync-recipes.ts).
 COPY packages/shared/src/mini-tools/model-grid.ts /shared/src/mini-tools/model-grid.ts
 COPY packages/shared/src/mini-tools/coco-rle.ts /shared/src/mini-tools/coco-rle.ts
+COPY packages/shared/src/mini-tools/lipsync-timeline.ts /shared/src/mini-tools/lipsync-timeline.ts
 COPY scripts/release.mjs ./scripts/release.mjs
 ARG RELEASE_VERSION=0.0.0-dev
 ARG VCS_REF=unknown
@@ -134,7 +146,7 @@ RUN npm install --no-audit --no-fund --global esbuild@0.25.12 \
 # Alpine rather than a Node base image: the service is that one bundled file,
 # so npm and the rest of a Node distribution would be weight with no reader,
 # and image size is what the cold start is paid in.
-FROM ${ALPINE_IMAGE}
+FROM ${ALPINE_IMAGE} AS standard
 ARG RELEASE_VERSION=0.0.0-dev
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.version=$RELEASE_VERSION \
@@ -149,11 +161,13 @@ RUN apk add --no-cache \
     libstdc++ libgcc zlib libjpeg-turbo libpng
 COPY --from=opencv-builder /opt/opencv /opt/opencv
 COPY --from=opencv-builder /opt/scenedetect /opt/scenedetect
+COPY --from=opencv-builder /opt/analysis/models /app/models
 COPY packages/ingest/container/analysis-runtime.py /app/analysis-runtime.py
 COPY packages/ingest/container/ANALYSIS-SOURCE /usr/share/analysis-source/SOURCE
 COPY packages/ingest/container/COPYING.GPLv3 /usr/share/analysis-source/GCC-COPYING3
 COPY packages/ingest/container/COPYING.RUNTIME /usr/share/analysis-source/GCC-COPYING.RUNTIME
 COPY packages/ingest/container/OpenBLAS-LICENSE.txt /usr/share/analysis-source/OpenBLAS-LICENSE.txt
+COPY packages/ingest/container/YuNet-LICENSE.txt /usr/share/analysis-source/YuNet-LICENSE.txt
 ENV PYTHONPATH=/opt/opencv/lib/python3.12/site-packages:/opt/scenedetect
 ENV OPENBLAS_NUM_THREADS=1
 RUN set -eu; \
@@ -296,7 +310,7 @@ RUN set -eu; \
     echo "The licence texts are in this directory."; \
   } > /usr/share/sox-source/SOURCE
 
-# Exercise the actual Python subprocess, the pinned detector and full raw-input
+# Exercise the actual Python subprocess, actual weights and full raw-input
 # contract during every image build. The test source is mounted, not shipped.
 RUN --network=none --mount=type=bind,source=packages/ingest/container/__tests__/analysis-runtime.test.py,target=/tmp/analysis-runtime.test.py,ro \
     python3 /tmp/analysis-runtime.test.py
@@ -309,6 +323,57 @@ COPY --from=build /out/build-info.json /app/build-info.json
 # container spends waiting.
 EXPOSE 8080
 CMD ["node", "/app/server.mjs"]
+
+# headless-gl publishes no binary for Node 24 (ABI 137) or musl arm64, so it is compiled from source here (node-gyp and
+# its bundled ANGLE); only the installed directory reaches the image. The builder is the Node 24 musl image, the ABI of
+# the standard stage's Alpine nodejs=~24.
+FROM node:24-alpine3.23 AS gl-renderer
+ARG BUILD_JOBS=2
+RUN apk add --no-cache python3 build-base pkgconf libx11-dev libxext-dev libxi-dev mesa-dev
+WORKDIR /app/gl-renderer
+COPY packages/ingest/container/gl-renderer/package.json packages/ingest/container/gl-renderer/package-lock.json ./
+RUN JOBS="$BUILD_JOBS" npm ci --no-audit --no-fund
+COPY packages/ingest/container/gl-renderer/render.mjs ./render.mjs
+
+# The MiniToolContainerGl image: the transitions export's overlap windows (frames-split design §5.4, §7.17
+# transition_window row). It adds one separate program, the headless-gl renderer
+# (container/gl-renderer/render.mjs) with its own node_modules at the versions packages/web/package.json pins
+# (container/__tests__/gl-renderer-pins.node.test.ts); the service still loads only Node built-ins and this
+# repository's code (packages/ingest/AGENTS.md#two-runtimes). WebGL runs on Mesa's llvmpipe under Xvfb, which the image
+# starts itself (`xvfb-run` hangs on Alpine).
+FROM standard AS gl
+RUN apk add --no-cache libx11 libxext libxcb libdrm zlib xvfb mesa-gl mesa-dri-gallium
+COPY --from=gl-renderer /app/gl-renderer /app/gl-renderer
+
+# What the renderer brings and under what terms (THIRD-PARTY.md "The transition renderer"), read out of the installed
+# packages and modules while the image is built, beside the media programs' records.
+RUN set -eu; \
+  mkdir -p /usr/share/gl-renderer-source; \
+  for module in gl gl-transition gl-transitions; do \
+    for licence in /app/gl-renderer/node_modules/$module/LICENSE*; do \
+      cp -R "$licence" "/usr/share/gl-renderer-source/$module-$(basename "$licence")"; \
+    done; \
+  done; \
+  { \
+    echo "The transition renderer's modules (npm), with their declared licences:"; \
+    for module in gl gl-transition gl-transitions; do \
+      node -e "const p=require('/app/gl-renderer/node_modules/$module/package.json'); console.log('  ' + p.name + ' ' + p.version + ', ' + p.license)"; \
+    done; \
+    echo; \
+    echo "The Alpine packages this image adds to its base, every one the renderer pulls in (version, licence, exact recipe commit):"; \
+    apk info -vv 2>/dev/null | sed 's/ - .*//' | sort > /tmp/after; \
+    sed 's/ - .*//' /opt/opencv/build-record/runtime-apk-packages.txt | sort > /tmp/before; \
+    comm -13 /tmp/before /tmp/after | while read -r installed; do \
+      p=$(awk -v want="$installed" '/^P:/{name=substr($0,3)} /^V:/{if (name "-" substr($0,3) == want) print name}' /lib/apk/db/installed); \
+      info=$(awk "/^P:$p\$/,/^\$/" /lib/apk/db/installed); \
+      echo "  $p $(printf '%s\n' "$info" | sed -n 's/^V://p'), $(printf '%s\n' "$info" | sed -n 's/^L://p'), aports $(printf '%s\n' "$info" | sed -n 's/^c://p')"; \
+    done; \
+  } > /usr/share/gl-renderer-source/SOURCE
+
+ENV DISPLAY=:99
+CMD ["/bin/sh", "-c", "Xvfb :99 -screen 0 1280x720x24 -nolisten tcp >/dev/null 2>&1 & exec node /app/server.mjs"]
+
+FROM ${VARIANT}
 
 # Which copy of the repository built this image, set by `image_vars` in a
 # local wrangler.toml and empty for a deploy. Copies building the same content

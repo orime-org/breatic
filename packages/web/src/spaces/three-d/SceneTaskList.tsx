@@ -370,7 +370,7 @@ export const SceneTaskList = React.memo(function SceneTaskList({ projectId, spac
           </> : <p className='mt-1 text-xs text-muted-foreground'>{`${starter} · ${state}`}</p>}
           {task.status === 'running' && percent !== undefined && own?.phase !== 'registering'
             ? <Progress value={percent} className='mt-1.5' indicatorClassName='rounded-full' /> : null}
-          {failure === null ? null : <p className='mt-1 text-xs text-status-error'>{failure}</p>}
+          {failure === null ? null : <p className='mt-1 break-words text-xs text-status-error'>{failure}</p>}
           {placeable || locatable || removable || retryable || cancellable ? <div className='mt-2 flex flex-wrap gap-1.5'>
             {cancellable ? <Button size='compact' variant='outline' loading={cancelling.has(task.id)} onClick={() => cancel(task)}>{t('common.cancel')}</Button> : null}
             {placeable ? <Button size='compact' loading={placing.has(task.id)} onClick={() => place(task)}>{t('spaces.threeD.taskList.place')}</Button> : null}

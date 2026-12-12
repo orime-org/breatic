@@ -70,6 +70,10 @@ const modelRunClaims = {
 const plannedContainerClasses = {
   "video.extract-frames": "MiniToolContainerStd4",
   "video.split": "MiniToolContainerStd4",
+  // Lip-sync prepares, composites and stitches on standard-4 (frames-split §5.4; inner#2047 execution design §13.4).
+  "video.lip-sync": "MiniToolContainerStd4",
+  // Transitions encode and stitch on standard-4; their window chunks run on the GL class (inner#2047 §13.5 GL 容器类 row).
+  "video.transitions": "MiniToolContainerStd4",
 } as const;
 
 /**
@@ -114,7 +118,9 @@ describe("model tools against the catalog", () => {
       expect(execution).toMatchObject({ container_class: plannedContainerClasses[operation as keyof typeof plannedContainerClasses],
         precheck_seconds: expect.any(Number), max_outputs: expect.any(Number) });
     }
+    expect(config.executions["video.transitions"]).toMatchObject({ window_container_class: "MiniToolContainerGl", max_outputs: 1 });
     expect(config.classes.MiniToolContainerStd4).toMatchObject({ vcpu: 4, memory_gib: 12 });
+    expect(config.classes.MiniToolContainerGl).toMatchObject({ vcpu: 4, memory_gib: 12, render_pixels_per_second: expect.any(Number) });
   });
   it.each(toolModels)(
     "%s names a served model whose params it declares",

@@ -97,6 +97,14 @@ describe('previewTimelineGesture trims', () => {
     expect(previewTimelineGesture(document, A, 'trim-start', -20, null, FREE)).toMatchObject({ startFrame: 0, sourceInFrame: 25, durationFrames: 25 });
   });
 
+  it('takes the start edge before frame 0 into the room kept there, down to the source start', () => {
+    const document = timeline([clip(A, MAIN, 0, 20, { sourceInFrame: 30 })]);
+    const roomy = { ...FREE, lead: 30 };
+    expect(previewTimelineGesture(document, A, 'trim-start', -20, null, roomy)).toMatchObject({ startFrame: -20, sourceInFrame: 10, durationFrames: 40 });
+    expect(previewTimelineGesture(document, A, 'trim-start', -50, null, roomy)).toMatchObject({ startFrame: -30, sourceInFrame: 0, durationFrames: 50 });
+    expect(previewTimelineGesture(document, A, 'trim-start', -20, null, FREE)).toMatchObject({ startFrame: 0, sourceInFrame: 30, durationFrames: 20 });
+  });
+
   it('keeps at least one frame when trimming the start', () => {
     expect(previewTimelineGesture(DOC, B, 'trim-start', 100, null, FREE)).toMatchObject({ startFrame: 147, sourceInFrame: 57, durationFrames: 1 });
   });

@@ -2940,6 +2940,250 @@ models:
         accepts: "video"
         fill: "canvas"
 
+  - name: "sync-lipsync-2-pro"
+    display_name: "Sync Lipsync 2 Pro"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Finer teeth and beards, audio to 5 min"
+    guide: "Re-dubbing with Sync's pro model — keep the footage and replace only the mouth, for audio of up to five minutes."
+    usage:
+      strengths: "Re-syncs the speaker's lips in existing footage to new audio, keeping the speaker's timing and articulation across languages. It works on live action, 2D and 3D animation and AI avatars, and its diffusion-based super resolution adds detail to beards, teeth and facial features and handles larger faces than lipsync-2."
+      limits: "Audio is trimmed to 300 seconds and the face is processed at 512x512. A still-frame segment gets no lip movement, animals and non-humanoid characters are not supported, and it runs 1.5 to 2 times slower than lipsync-2."
+      inputs:
+        audio: "The speech the lips follow."
+        video: "The footage to re-sync; a relatively stable talking-head or upper-body shot where the speaker is naturally talking works best."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/sync/lipsync-2-pro"
+        - "https://sync.so/docs/models.md"
+    generation_time: 600
+    icon: "sync"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "sync-lipsync-2"
+    display_name: "Sync Lipsync 2"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Fast redubs of videos up to 2 minutes"
+    guide: "Re-dubbing with Sync's earlier model — change only the mouth, on a video of up to two minutes."
+    usage:
+      strengths: "Re-syncs the speaker's lips in existing footage to new audio, preserving the speaker's style across languages, dubbing and character types. It works on live action, stylised 3D and AI avatars; Sync calls it fast and cost-efficient, for most videos."
+      limits: "Video is trimmed to 120 seconds and the face is processed at 512x512. A still-frame segment gets no lip movement, and animals and non-humanoid characters are not supported."
+      inputs:
+        audio: "The speech the lips follow; clean speech with minimal background noise and no strong music."
+        video: "The footage to re-sync: a clear, well-lit face that is not heavily occluded, in frontal or three-quarter view, with stable framing and the speaker visibly talking."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/sync/lipsync-2"
+        - "https://sync.so/docs/models.md"
+    generation_time: 600
+    icon: "sync"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "bytedance-latentsync"
+    display_name: "ByteDance LatentSync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Dubs footage with front-facing faces"
+    guide: "Lip-syncing an existing video to new speech with ByteDance's LatentSync model."
+    usage:
+      strengths: "Lip-syncs existing video to new audio with an audio-conditioned latent diffusion model supervised by SyncNet, moving the mouth frame by frame; aimed at dubbing and localization."
+      limits: "Its documentation states no length or resolution limit. It asks for a front-facing face with minimal head movement and the mouth visible throughout."
+      inputs:
+        audio: "The speech the lips follow; clear, high-quality audio."
+        video: "The footage with the face to sync: front-facing, well lit, minimal head movement, mouth visible throughout."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/latentsync"
+        - "https://github.com/bytedance/LatentSync"
+    generation_time: 600
+    icon: "seedream"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "veed-lipsync"
+    display_name: "VEED Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Simple redubs of talking footage"
+    guide: "Lip-syncing talking footage to new speech with VEED's model."
+    usage:
+      strengths: "Lip-syncs existing footage to new audio from a video and an audio file alone, with no settings."
+      limits: "Its documentation states no length or resolution limit. It asks for a front-facing face with minimal head movement and the mouth visible throughout."
+      inputs:
+        audio: "The speech the lips follow; clear, high-quality audio."
+        video: "The footage with the face to sync: clearly visible, well lit, front-facing, minimal head movement, mouth visible throughout."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/veed/lipsync"
+    generation_time: 600
+    icon: "veed"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "veed-lipsync-v2"
+    display_name: "VEED Lipsync v2"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Production-quality mouth movement"
+    guide: "Lip-syncing talking footage to new speech with VEED's second-generation model."
+    usage:
+      strengths: "Lip-syncs existing footage to a replacement audio track with production-quality mouth movement, with no settings."
+      limits: "The output is as long as the audio. Heavy face occlusion and fast camera movement are to be avoided."
+      inputs:
+        audio: "The track that drives the mouth, which also sets the output's length; clean audio with minimal background noise."
+        video: "The footage with a visible speaker: a clear, well-lit face with the mouth visible."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/veed/lipsync-v2"
+    generation_time: 600
+    icon: "veed"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "pixverse-lipsync"
+    display_name: "PixVerse Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Made for video avatars"
+    guide: "Lip-syncing an existing video to new speech with PixVerse's model."
+    usage:
+      strengths: "Lip-syncs a video to new audio with precise mouth movement and timing; made for video avatars."
+      limits: "Its documentation states no length or resolution limit. It asks for a front-facing face with minimal head movement."
+      inputs:
+        audio: "The speech the lips follow; clear, high-quality audio."
+        video: "The footage with the face to sync: clearly visible, well lit, front-facing, minimal head movement."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/pixverse/lipsync"
+    generation_time: 600
+    icon: "pixverse"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "kling-lipsync"
+    display_name: "Kling Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Speech or singing, 2 to 10 s clips"
+    guide: "Short clips only — re-syncs the mouth on a video of two to ten seconds."
+    usage:
+      strengths: "Lip-syncs speech or singing onto an existing video, Kling-made or not. Only the face is re-rendered; background, clothing, hands, lighting and camera stay as in the source."
+      limits: "The video runs 2 to 10 seconds and the audio at least 2 seconds; a large gap between their lengths can make the timing drift. Extreme motion blur, rapid cuts at key moments of speech and heavy occlusion are to be avoided."
+      inputs:
+        audio: "The voice or singing the lips follow, close to the video's length and without heavy background noise or music."
+        video: "The footage to re-sync, 2 to 10 seconds, with a clear view of the speaker's face."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/kwaivgi/kling-lipsync/audio-to-video"
+        - "https://wavespeed.ai/docs/docs-api/kwaivgi/kwaivgi-kling-lipsync-audio-to-video"
+    generation_time: 600
+    icon: "kling"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
+  - name: "bytedance-lipsync"
+    display_name: "ByteDance Lipsync"
+    mode: "talking_head"
+    takes_prompt: false
+    tier: "optional"
+    description: "Lifelike talking videos"
+    guide: "Lip-syncing an existing video to new speech with ByteDance's lip-sync model."
+    usage:
+      strengths: "Lip-syncs a video to new audio with precise lip movement, for lifelike talking videos."
+      limits: "Its documentation states no length or resolution limit; it asks for audio and video of matching length."
+      inputs:
+        audio: "The speech the lips follow, about as long as the video."
+        video: "The footage with the face to sync: clearly visible, well lit, front-facing, minimal head movement, mouth visible throughout."
+      prompt: "Takes no prompt; a video and an audio track are the only inputs."
+      sources:
+        - "https://wavespeed.ai/models/bytedance/lipsync/audio-to-video"
+    generation_time: 600
+    icon: "seedream"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "canvas"
+
   - name: "infinitetalk-video-to-video"
     display_name: "InfiniteTalk"
     variant: "Video-to-Video"

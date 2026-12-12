@@ -281,6 +281,7 @@ describe("the gateway as the exclusive media upstream (inner#2339)", () => {
     const failed = expectState(await run.send(first.ticket, live()), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamRequestRejected);
     expect((failed.reason as UpstreamRequestRejected).message).toContain("`ratio` must be one of 16:9, 1:1");
+    expect((failed.reason as UpstreamRequestRejected).upstreamError).toBe("`ratio` must be one of 16:9, 1:1");
   });
 
   it("uploads a reference through the gateway's step model and sends the run its reference", async () => {

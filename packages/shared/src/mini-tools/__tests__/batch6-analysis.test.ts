@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as miniTools from "@shared/mini-tools/index.js";
 
-type AnalysisKind = "scene_cuts" | "tracked_mask";
+type AnalysisKind = "people" | "scene_cuts" | "tracked_mask";
 type ObjectValue = Record<string, unknown>;
 
 interface AnalysisRecord {
@@ -15,7 +15,7 @@ interface AnalysisRecord {
   kind: AnalysisKind;
   analysisRunId: string;
   acceptedAt: string;
-  status: "pending" | "running" | "completed" | "failed";
+  status: "pending" | "running" | "completed" | "failed" | "cancelled";
   binding: ObjectValue;
   analysisInput: ObjectValue;
   inputFingerprint: string;
@@ -51,8 +51,9 @@ interface AnalysisApi {
 
 // Namespace access keeps collection working before the new public API exists.
 const api = miniTools as unknown as AnalysisApi;
-const kinds: AnalysisKind[] = ["scene_cuts", "tracked_mask"];
-const toolOf: Record<AnalysisKind, string> = { scene_cuts: "video.split", tracked_mask: "video.erase" };
+// inner#2047 (execution design §13.4 人物识别 row): the people analysis is restored beside the other two.
+const kinds: AnalysisKind[] = ["people", "scene_cuts", "tracked_mask"];
+const toolOf: Record<AnalysisKind, string> = { people: "video.lip-sync", scene_cuts: "video.split", tracked_mask: "video.erase" };
 const earlyId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 const laterId = "00000000-0000-4000-8000-000000000002";
 const failedId = "00000000-0000-4000-8000-000000000003";
@@ -99,6 +100,8 @@ function inputFor(kind: AnalysisKind): AnalysisInputSource {
 
 /** States the complete dependency projection, independently of its implementation. @throws {Error} Never. */
 function expectedInput(kind: AnalysisKind): ObjectValue {
+  // A people analysis reads the anchor frame alone (execution design §9.1).
+  if (kind === "people") return { schemaVersion: 1, kind, sourceURL: binding.canonicalURL, profile: structuredClone(profile), anchor: { frameIndex: 3 } };
   const common = { schemaVersion: 1, kind, sourceURL: binding.canonicalURL, profile: structuredClone(profile), range: { start: 0, end: 5 } };
   if (kind === "scene_cuts") return common;
   return {
@@ -125,16 +128,47 @@ function recordFor(kind: AnalysisKind, analysisRunId = earlyId, acceptedAt = ear
     inputFingerprint: "b".repeat(64),
   };
   // Execution design §10.3: a tracked mask carries the grid fps and frame count, its anchor and the one joined RLE.
-  const data: ObjectValue = kind === "scene_cuts"
-    ? { fps: { numerator: 25, denominator: 1 }, frameCount: 125, cuts: [] }
-    : { fps: { numerator: 25, denominator: 1 }, frameCount: 125, width: 960, height: 540, anchor: { frameIndex: 3 }, regionFingerprint: "c".repeat(64), artifactRefs: [structuredClone(rleRef)] };
-  return { ...identity, status: "completed", result: { ...structuredClone(identity), ...data }, error: null, usage: [], artifactUnavailable: false };
+  // A people result is its anchor and the candidates found there; an empty list is a successful analysis (§9.1).
+  const data: Record<AnalysisKind, ObjectValue> = {
+    people: { anchor: { frameIndex: 3 }, people: [] },
+    scene_cuts: { fps: { numerator: 25, denominator: 1 }, frameCount: 125, cuts: [] },
+    tracked_mask: { fps: { numerator: 25, denominator: 1 }, frameCount: 125, width: 960, height: 540, anchor: { frameIndex: 3 }, regionFingerprint: "c".repeat(64), artifactRefs: [structuredClone(rleRef)] },
+  };
+  return { ...identity, status: "completed", result: { ...structuredClone(identity), ...data[kind] }, error: null, usage: [], artifactUnavailable: false };
 }
 
 /** Extracts only the two run identities asserted by the independent selection oracle. @throws {Error} Never. */
 function selectedIds(kind: AnalysisKind, records: unknown[]): { latestAccepted: string | null; latestSuccessful: string | null } {
   const selected = api.selectMiniToolAnalyses(records, { draftId: recordFor(kind).draftId, kind, inputFingerprint: "b".repeat(64) });
   return { latestAccepted: selected.latestAccepted?.analysisRunId ?? null, latestSuccessful: selected.latestSuccessful?.analysisRunId ?? null };
+}
+
+/** Builds the independently specified two-person result with registered thumbnails. @throws {Error} Never. */
+function peopleRecord(): AnalysisRecord {
+  const record = recordFor("people");
+  return {
+    ...record,
+    result: {
+      ...record.result,
+      people: [
+        {
+          personId: "60000000-0000-4000-8000-000000000001",
+          faceBox: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 },
+          artifactRefs: [{ role: "thumbnail", assetId: "70000000-0000-4000-8000-000000000001", canonicalURL: "https://media.example.test/person-1.jpg", contentHash: "1".repeat(64), kind: "image", mimeType: "image/jpeg", size: 1024, frameMetadata: null }],
+        },
+        {
+          personId: "60000000-0000-4000-8000-000000000002",
+          faceBox: { x: 0.6, y: 0.2, width: 0.2, height: 0.3 },
+          artifactRefs: [{ role: "thumbnail", assetId: "70000000-0000-4000-8000-000000000002", canonicalURL: "https://media.example.test/person-2.jpg", contentHash: "2".repeat(64), kind: "image", mimeType: "image/jpeg", size: 1536, frameMetadata: null }],
+        },
+      ],
+    },
+  };
+}
+
+/** Reads the fixture's person array without relying on a production type export. @throws {Error} Never. */
+function fixturePeople(record: AnalysisRecord): ObjectValue[] {
+  return record.result?.people as ObjectValue[];
 }
 
 describe("batch six analysis public contract", () => {
@@ -217,7 +251,8 @@ describe("batch six analysis public contract", () => {
       const newer = recordFor(kind, laterId, laterTime);
       const otherDraft = { ...newer, draftId: otherDraftId, result: { ...newer.result, draftId: otherDraftId } };
       const otherInput = { ...newer, inputFingerprint: "d".repeat(64), result: { ...newer.result, inputFingerprint: "d".repeat(64) } };
-      expect(selectedIds(kind, [early, otherDraft, { ...newer, kind: "people", result: { ...newer.result, kind: "people" } }, otherInput])).toEqual({ latestAccepted: earlyId, latestSuccessful: earlyId });
+      const otherKind = recordFor(kinds.find((candidate) => candidate !== kind)!, laterId, laterTime);
+      expect(selectedIds(kind, [early, otherDraft, otherKind, otherInput])).toEqual({ latestAccepted: earlyId, latestSuccessful: earlyId });
       expect(selectedIds(kind, [{ ...newer, revision: nextRevision, result: { ...newer.result, revision: nextRevision } }])).toEqual({ latestAccepted: laterId, latestSuccessful: laterId });
       expect(selectedIds(kind, [])).toEqual({ latestAccepted: null, latestSuccessful: null });
       expect(selectedIds(kind, [otherInput])).toEqual({ latestAccepted: null, latestSuccessful: null });
@@ -267,6 +302,31 @@ describe("batch six analysis public contract", () => {
   });
 
   describe("nonempty typed analysis results", () => {
+    it("preserves both independently specified people and their registered thumbnails", () => {
+      const record = peopleRecord();
+      expect(api.miniToolAnalysisRecordSchema.parse(record)).toEqual(record);
+    });
+
+    it.each([
+      { x: 0.8, y: 0.2, width: 0.3, height: 0.4 },
+      { x: 0.1, y: 0.8, width: 0.3, height: 0.4 },
+    ])("rejects a face box extending beyond the source %j", (faceBox) => {
+      const record = peopleRecord();
+      const people = fixturePeople(record);
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, people: [{ ...people[0], faceBox }, people[1]] } }).success).toBe(false);
+    });
+
+    it("rejects repeated person IDs even when their registered thumbnails differ", () => {
+      const record = peopleRecord();
+      const people = fixturePeople(record);
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, people: [people[0], { ...people[1], personId: people[0]?.personId }] } }).success).toBe(false);
+    });
+
+    it("refuses a people result anchor that differs from the frozen input", () => {
+      const record = recordFor("people");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, anchor: { frameIndex: 4 } } }).success).toBe(false);
+    });
+
     it("preserves the independently specified nonempty scene cuts", () => {
       const record = recordFor("scene_cuts");
       const nonempty = { ...record, result: { ...record.result, cuts: [{ frameIndex: 25, detectionScore: 0.7 }, { frameIndex: 75, detectionScore: 0.8 }] } };
@@ -321,6 +381,12 @@ describe("batch six analysis public contract", () => {
       expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, artifactRefs: [rleRef, { ...rleRef, role, assetId: "30000000-0000-4000-8000-000000000002" }] } }).success).toBe(false);
     });
 
+    // Restore DD analysis-record superRefine row: with the thumbnail role back, a tracked mask still takes its RLE alone.
+    it("rejects a thumbnail standing in for the RLE", () => {
+      const record = recordFor("tracked_mask");
+      expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, artifactRefs: [{ ...rleRef, role: "thumbnail", kind: "image", mimeType: "image/jpeg" }] } }).success).toBe(false);
+    });
+
     it("rejects the retired binary mask polarity", () => {
       const record = recordFor("tracked_mask");
       expect(api.miniToolAnalysisRecordSchema.safeParse({ ...record, result: { ...record.result, polarity: { remove: 0, keep: 255 } } }).success).toBe(false);
@@ -328,6 +394,7 @@ describe("batch six analysis public contract", () => {
   });
 
   it.each([
+    ["people", "468a01a4f422d72908214d61573b4d13720cf5d0c32d093bf34a5bcaec07c737"],
     ["scene_cuts", "2d9dfe5d020cba42028e4112bb584093bcf0032361a29ae6533ded981fffdbb8"],
     ["tracked_mask", "23ad477494dc3c30f6c14585f56b2351ffebc13ffaca1867c0b68376a9b90e3e"],
   ] as const)("matches the independent version-one %s fingerprint golden value", async (kind, expected) => {
@@ -380,6 +447,14 @@ describe("batch six analysis public contract", () => {
     it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("rejects non-finite relevant profile parameter %s", (threshold) => {
       expect(() => api.projectMiniToolAnalysisInput({ ...inputFor(kind), profile: { ...profile, params: { ...profile.params, threshold } } })).toThrow();
     });
+  });
+
+  it("people anchor changes invalidate reuse", async () => {
+    const source = inputFor("people");
+    const original = await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput(source));
+    for (const anchor of [{ frameIndex: 4 }, { frameIndex: 2 }]) {
+      expect(await api.fingerprintMiniToolAnalysisInput(api.projectMiniToolAnalysisInput({ ...source, params: { ...source.params, anchor } }))).not.toBe(original);
+    }
   });
 
   it.each<AnalysisKind>(["scene_cuts", "tracked_mask"])("%s range changes invalidate reuse", async (kind) => {

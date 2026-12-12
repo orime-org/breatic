@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { getMiniToolsConfig, logger } from "@breatic/core";
-import { miniToolSceneAnalysis, openContainerOutputs, upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
-import { assertBeforeDeadline, DeadlinePassed, miniToolPlanJobRequestSchema, type MiniToolPlanJobRequest, type MiniToolPlanRecipe } from "@breatic/shared";
-import { miniToolAnalysisRecordSchema, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
-import { sceneCutsRecipeOf, toolInputOf } from "@worker/handlers/video-presentation-recipes.js";
+import { miniToolPeopleAnalysis, miniToolSceneAnalysis, openContainerOutputs, upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
+import {
+  assertBeforeDeadline, DeadlinePassed, MINI_TOOL_JOB_MAX_OUTPUTS, miniToolPlanJobRequestSchema, type MiniToolPlanJobRequest, type MiniToolPlanRecipe,
+} from "@breatic/shared";
+import { chunkVideoOutputs, miniToolAnalysisRecordSchema, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
+import { originalInputOf, peopleRecipeOf, sceneCutsRecipeOf, toolInputOf } from "@worker/handlers/video-presentation-recipes.js";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { advanceRegisteredMiniToolPlanJob, type RegisteredMiniToolPlanJob } from "@worker/handlers/mini-tool/registered-plan-job.js";
 import { planCompletion, planReadUntil } from "@worker/handlers/mini-tool/advance-plan-job.js";
@@ -113,8 +115,56 @@ async function analysisJson(analysis: AnalysisJob, outputIndex: number): Promise
 }
 
 /**
- * Advance the accepted scene analysis through its original container step, or a tracked mask through its own steps, its recipe on the frozen version's grid (§7.16,
- * §7.17); scene cuts come back as grid frame numbers (§7.17 scene_cuts row).
+ * The people recipe a stored people job carries (the anchor's grid frame and PNG target).
+ * @param job - The people job.
+ * @returns Its recipe.
+ * @throws {Error} When the job is not a people job.
+ */
+function peopleRecipe(job: RegisteredMiniToolPlanJob): Extract<MiniToolPlanRecipe, { kind: "people" }> {
+  const recipe = job.request.outputs[0]?.recipe;
+  if (recipe?.kind !== "people") throw new Error("People analysis requires its people recipe on the anchor frame");
+  return recipe;
+}
+
+/**
+ * A people analysis (execution design §9.1, §13.4): one job detects on the anchor's grid frame of the original, then the
+ * thumbnails are cropped from that frame in jobs of at most `MINI_TOOL_JOB_MAX_OUTPUTS`; an empty detection opens none.
+ * @param execution - The original SQL-owned execution identity, source and context.
+ * @param deadlineAt - The task's unchanged computation deadline.
+ * @returns The people result.
+ * @throws {Error} When an original step, artifact or the candidates cannot be completed.
+ */
+async function runPeopleAnalysis(execution: Execution, deadlineAt: number): Promise<MiniToolAnalysisResult> {
+  const record = miniToolAnalysisRecordSchema.parse(execution.record);
+  const input = record.analysisInput;
+  if (input.kind !== "people") throw new Error("A people analysis requires its people input");
+  const version = execution.params.analysis.presentations.source;
+  const { sourceKey } = execution.params;
+  // The anchor and its thumbnails read the original under the binding's id, the source the people assembly checks.
+  const original = originalInputOf(version, sourceKey, record.binding.assetId);
+  const initial = await advanceAnalysisJob(execution, deadlineAt, 0, () => Promise.resolve([
+    { outputIndex: 0, modality: "text", recipe: peopleRecipeOf(version, original, input.anchor.frameIndex, input.profile) },
+  ]));
+  const anchor = peopleRecipe(initial.job);
+  const observations = miniToolPeopleAnalysis.readMiniToolDisplayPeople(record, await analysisJson(initial, 0), anchor.target);
+  const jobs: RegisteredMiniToolPlanJob[] = [];
+  for (const [index, candidates] of chunkVideoOutputs(observations.candidates, MINI_TOOL_JOB_MAX_OUTPUTS).entries()) {
+    // Each crop is the stored anchor recipe's grid frame and PNG target, cropped in the display geometry the detector measured.
+    const outputs: AnalysisOutput[] = candidates.map((candidate) => ({
+      outputIndex: candidate.detectionIndex, modality: "image", recipe: {
+        kind: "frame", inputId: anchor.inputId, grid: anchor.grid, source: anchor.source, frameIndex: anchor.frameIndex, target: anchor.target,
+        crop: { sourceWidth: observations.width, sourceHeight: observations.height, rect: candidate.pixelCrop },
+      },
+    }));
+    jobs.push((await advanceAnalysisJob(execution, initial.job.request.deadlineAt, index + 1, () => Promise.resolve(outputs), initial.job.request)).job);
+  }
+  return miniToolPeopleAnalysis.assembleMiniToolPeopleAnalysis(record, sourceKey, observations, jobs);
+}
+
+/**
+ * Advance the accepted analysis: a tracked mask through its own steps, people through the anchor and thumbnail jobs, scene
+ * cuts through its original container step, every recipe on the frozen version's grid (§7.16, §7.17); scene cuts come back as
+ * grid frame numbers (§7.17 scene_cuts row).
  * @param execution - The original SQL-owned execution identity, source and context.
  * @param deadlineAt - The task's unchanged computation deadline.
  * @returns The complete owned result after its registered dependencies are available.
@@ -125,6 +175,7 @@ export async function runMiniToolContainerAnalysis(execution: Execution, deadlin
   const input = record.analysisInput;
   // A tracked mask runs its own model and container steps (execution design §10.3); loaded here, as it builds on this module.
   if (input.kind === "tracked_mask") return (await import("@worker/handlers/mini-tool/run-tracked-mask.js")).runMiniToolTrackedMaskAnalysis(execution, deadlineAt);
+  if (input.kind === "people") return runPeopleAnalysis(execution, deadlineAt);
   const version = execution.params.analysis.presentations.source;
   // The detector reads the range's grid frames from the tool source, bound under the binding's id (§7.17 scene_cuts row).
   const tool = toolInputOf(version, execution.params.sourceKey, record.binding.assetId);

@@ -19,6 +19,7 @@ import {
   DeadlinePassed as ProviderDeadlinePassed,
   NoUpstreamAvailable,
   SendNotAccepted,
+  UpstreamRequestRejected,
   UpstreamTaskFailed,
   type Cost,
   type KeySet,
@@ -50,7 +51,10 @@ export interface MediaRun {
   deadlineAt: number;
   /** How many outputs the task writes: 1 for a canvas generation; absent for a mini-tool, which gets every output back. */
   outputCount?: number;
-  /** Whether this pickup is the queue's last try, so provider gives an optional step up on any failure. */
+  /**
+   * Whether this is the last try of a send, so provider gives an optional step up on any failure and ends the run on a
+   * passing failure of an account's key.
+   */
   lastAttempt: boolean;
   /** The account's keys the media steps run on (inner#1953); absent on our keys. */
   keys?: KeySet;
@@ -106,8 +110,8 @@ export interface MediaRunDone {
 }
 
 /**
- * What the task row and the node hold about a failed run: an upstream's failure as it read before provider, its own
- * words after the upstream's name; a model none of whose upstreams has its key, or a run every upstream here with its
+ * What the task row and the node hold about a failed run: an upstream's failure or refusal by the upstream's name, its
+ * own words after it when it gave any; a model none of whose upstreams has its key, or a run every upstream here with its
  * key refused for its input (#1521), or a run an account's own key failed (inner#1953), as a code each viewer reads in
  * their own language, naming the model and the variables, the limit or the key's upstream; anything else in provider's
  * words.
@@ -119,7 +123,9 @@ function failureMessage(reason: Error, displayName: string): string {
   // An account's own key failed or is gone (inner#1953): the row names the key's code, the model, the upstream and why.
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
-  if (reason instanceof UpstreamTaskFailed) return redactText(`${reason.upstream} task failed: ${reason.upstreamError}`);
+  if (reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected) {
+    return redactText(reason.upstreamError === undefined ? `${reason.upstream} task failed` : `${reason.upstream} task failed: ${reason.upstreamError}`);
+  }
   if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");
   // The run ended because its upstream is no longer offered here (inner#2312): running it again picks another. Only the
   // last reason ended it; a withdrawn upstream the run moved off earlier stays before it in the list.

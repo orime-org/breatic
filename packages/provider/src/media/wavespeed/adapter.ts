@@ -96,9 +96,9 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
   const data = parsed.success ? parsed.data.data : undefined;
   if (data === undefined) return { state: "running" };
   if (data.status === "completed") return { state: "done", outputs: data.outputs ?? [] };
-  // The upstream's error as text whatever its type, "unknown" when it gave none.
+  // The upstream's error as text whatever its type, absent when it gave none.
   if (data.status === "failed") {
-    const error = data.error === undefined || data.error === null ? "unknown" : String(data.error);
+    const error = data.error === undefined || data.error === null ? undefined : String(data.error);
     const detail = { ...(data.code === undefined ? {} : { code: data.code }), ...(data.error === undefined ? {} : { error: data.error }) };
     const failed = Object.keys(detail).length > 0 ? { state: "failed" as const, error, detail } : { state: "failed" as const, error };
     return data.code === INSUFFICIENT_CREDITS ? { ...failed, refusal: "insufficient_balance" } : failed;
@@ -145,17 +145,34 @@ const MODEL_NOT_FOUND = "Model not found.";
 const INSUFFICIENT_CREDITS = 1407;
 
 /**
+ * How the message of a 400 starts for an account without enough credits, which carries the HTTP status as its code
+ * instead of 1407 (recorded from a real run 2026-11-14).
+ */
+const INSUFFICIENT_CREDITS_WORDS = "Insufficient credits";
+
+/**
+ * What a refused submit's answer holds, as far as it is read.
+ * @param error - The refusal.
+ * @returns Its envelope code, and its message when it holds one.
+ */
+function refused(error: HttpStatus): { code: unknown; message: string | undefined } {
+  const body = parsed(error.body) as { message?: unknown; code?: unknown } | null | undefined;
+  return { code: body?.code, message: typeof body?.message === "string" && body.message !== "" ? body.message : undefined };
+}
+
+/**
  * What a refused submit says: WaveSpeed's no-such-model answer is a 400 told
  * apart from a refusal of the request's params by its message, and an account
- * without credits by its code.
+ * without credits by its code or by a 400's message.
  * @param error - The refusal.
  * @returns `model_not_found` or `insufficient_balance` for those answers, otherwise nothing.
  */
 function refusal(error: HttpStatus): Refusal {
-  const body = parsed(error.body) as { message?: unknown; code?: unknown } | null | undefined;
-  if (body?.code === INSUFFICIENT_CREDITS) return "insufficient_balance";
+  const { code, message } = refused(error);
+  if (code === INSUFFICIENT_CREDITS) return "insufficient_balance";
   if (error.status !== 400) return undefined;
-  return body?.message === MODEL_NOT_FOUND ? "model_not_found" : undefined;
+  if (message?.startsWith(INSUFFICIENT_CREDITS_WORDS) === true) return "insufficient_balance";
+  return message === MODEL_NOT_FOUND ? "model_not_found" : undefined;
 }
 
 /**
@@ -200,6 +217,7 @@ export const wavespeedAdapter: MediaAdapter = {
   ask,
   billed,
   refusal,
+  refusalWords: (error) => refused(error).message,
   gone: vendorCloneGone,
   steps: STEPS,
 };

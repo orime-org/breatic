@@ -29,7 +29,7 @@ export function openRouterRefusal(status: number, body: unknown): Refusal | unde
  * @param field - The field.
  * @returns Its value, when the body names one.
  */
-function metadataOf(body: unknown, field: "limit_source" | "provider_name"): unknown {
+export function metadataOf(body: unknown, field: "limit_source" | "provider_name" | "raw"): unknown {
   const metadata = errorOf(body).metadata;
   return typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>)[field] : undefined;
 }

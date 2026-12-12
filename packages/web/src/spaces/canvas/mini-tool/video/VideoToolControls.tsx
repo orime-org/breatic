@@ -5,12 +5,13 @@ import * as React from 'react';
 import { useVideoFrameThumbnails } from '@web/spaces/canvas/mini-tool/video/use-video-frame-thumbnails';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 import { Skeleton } from '@web/components/ui/skeleton';
-import { ArrowUpRight, Check, MousePointer2, Plus, RotateCcw, Scan, Square, Trash2 } from 'lucide-react';
-import { newId } from '@breatic/shared';
-import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
+import { newId, type ModelEntry } from '@breatic/shared';
+import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { secondsLabel, useShownTime, VideoPlaybackStrip, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import type { SourceRangePlayback } from '@web/spaces/canvas/video-presentation/play-source-range';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -22,8 +23,22 @@ import { toast } from '@web/lib/toast';
 import { PARAM_OPTION_CLASS } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { EXPAND_RATIOS, frameForRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
-import type { EraseTrackingStatus } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
+import { currentPeopleResult, editDialogue, overPeopleLimit, transitionHostInputId, type EraseTrackingStatus } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
+import { PreviewImg } from '@web/components/PreviewImg';
+import { SlotTool } from '@web/spaces/canvas/generate/generate-tools';
+import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
+import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
+import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
+import type { CanvasSecondsRange } from '@web/data/api/canvas';
+
+/** Lip-sync duration modes, named in English like every generation-panel value (web AGENTS "Product terms"). */
+const SYNC_MODES = (['cut_off', 'silence', 'loop', 'bounce', 'remap'] as const).map((value) => ({ value, label: { cut_off: 'Cut off', silence: 'Silence', loop: 'Loop', bounce: 'Bounce', remap: 'Remap' }[value], testId: `video-sync-${value}` }));
+
+/** A lip-sync model as the panel offers it: its catalog entry and the seconds its call takes, the maximum null where none. */
+export type LipSyncModel = ModelEntry & CanvasSecondsRange;
+/** The offered lip-sync models in order, the first the default, the tracking model's seconds and the run caps. */
+export interface LipSyncChoices { models: LipSyncModel[]; tracking: CanvasSecondsRange; maxPeople?: number; maxDialogues?: number }
 
 /** The erase panel's tracking line for each tracking status. */
 const TRACKING_STATUS_KEY = {
@@ -47,7 +62,8 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   /** The source player's live clock, which the playback strip follows while the source plays. */
   liveClock?: VideoPlaybackLiveClock;
   disabled: boolean;
-  onAnalyse: (kind: 'scene_cuts' | 'tracked_mask') => void;
+  /** Starts an analysis; false when nothing was sent, as before the player shows a frame for an anchored one. */
+  onAnalyse: (kind: 'people' | 'scene_cuts' | 'tracked_mask') => boolean;
   /** Starts a new tracking of the selection a failed one was made for (execution design §10.3), leaving the draft as it is. */
   onRetryTracking?: (failed: MiniToolAnalysisRecord) => void;
   analysing: boolean;
@@ -83,6 +99,194 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   expandSize?: { width: number; height: number };
   /** Opens the newest ready remove-background result of this source; absent while there is none. */
   onOpenResult?: () => void;
+  /** The draft slot a running canvas pick fills, such as a dialogue row's audio (`dialogue:<id>`). */
+  pickingSlot?: string | null;
+  /** Each draft input's name on screen, by input id. */
+  inputNames?: ReadonlyMap<string, string>;
+  /** The cover of the node each draft input came from, by input id, for an input that holds none. */
+  inputCovers?: ReadonlyMap<string, string>;
+  /** Starts or ends the canvas pick that fills a draft slot. */
+  onPick?: (key: string) => void;
+  /** Ends a running canvas pick. */
+  onEndPick?: () => void;
+  /** Makes a lip-sync dialogue row the active one, which a person box pressed on the node fills. */
+  onActiveDialogue?: (dialogueId: string) => void;
+  /** The lip-sync models to choose from, the tracking range and the caps. */
+  lipSync?: LipSyncChoices;
+  /** Where the source's real picture ends, in seconds, which a cut-off lip-sync dialogue starts before; absent while unknown. */
+  videoEnd?: number;
+  /** Each transitions input's selected version grid, by input id, which the clip lengths are read on. */
+  inputGrids?: ReadonlyMap<string, VideoPlanGrid>;
+  /** Opens the transitions timeline Dialog. */
+  onEditTimeline?: () => void;
+}
+
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
+
+type IdentifiedPerson = Extract<MiniToolAnalysisResult, { kind: 'people' }>['people'][number];
+
+/**
+ * A person's face thumbnail, or the people icon for a person without one.
+ * @param props - Component props.
+ * @param props.person - The person; absent while none is chosen.
+ * @returns The 20px picture.
+ * @throws {never} Never.
+ */
+function PersonFace({ person }: { person: IdentifiedPerson | undefined }): React.JSX.Element {
+  const thumbnail = person?.artifactRefs.find((artifact) => artifact.role === 'thumbnail')?.canonicalURL;
+  return <span className='relative size-5 shrink-0 overflow-hidden rounded-content-xs bg-muted'>{thumbnail === undefined ? <Users className='absolute inset-0 m-auto size-3.5 text-muted-foreground' /> : <img src={thumbnail} alt='' className='size-full object-cover' />}</span>;
+}
+
+/**
+ * The lip-sync people and dialogue section (canvas design line 98; demo lip-sync-controls.tsx): identification, one row per
+ * dialogue with its person, audio and start time, Add dialogue, the source's playback strip and the model and duration
+ * mode. A failed identification says its host task row's sentence and offers Retry (execution design §12.3, §13.6).
+ * @param props - The panel props.
+ * @returns The section.
+ * @throws {never} Never.
+ */
+function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
+  const t = useTranslation();
+  const keys = useKeyFailureWords();
+  const draft = props.draft as VideoToolDraftById['video.lip-sync'];
+  const [open, setOpen] = React.useState(false);
+  useFollowCanvasViewport(open);
+  const record = latestMiniToolAnalysis(props.analyses.filter((item) => item.kind === 'people'));
+  // Only the newest identification counts: a running or failed re-detect hides the earlier people (demo redetectPatch).
+  const result = currentPeopleResult(props.analyses);
+  const people = result?.people ?? [];
+  const ready = result !== undefined;
+  const failed = record?.status === 'failed';
+  // A failed identification is said as its host node's task row says it: the stored task row code (§12.3).
+  const stored = failed ? record.error : null;
+  const failureText = stored === null ? null : settledNote({ status: stored.code === 'expired' ? 'expired' : 'failed', errorMessage: typeof stored.message === 'string' ? stored.message : 'tool_failed', content: null }, t, 'video', keys);
+  const analysisOff = props.disabled || props.analysing || props.analysisDisabled === true;
+  const rows = draft.params.dialogues;
+  const maxPeople = props.lipSync?.maxPeople;
+  const maxDialogues = props.lipSync?.maxDialogues;
+  const rowsFull = maxDialogues !== undefined && rows.length >= maxDialogues;
+  const names = props.inputNames ?? NO_NAMES;
+  /**
+   * Commits all rows at once, keeping only the audio inputs a row still uses.
+   * @param next - The complete next rows.
+   * @throws {never} Never.
+   */
+  function changeRows(next: typeof rows): void {
+    const referenced = new Set(next.map((row) => row.audioInputId));
+    props.onChange({ ...draft, inputs: draft.inputs.filter((input) => referenced.has(input.inputId)), params: { ...draft.params, dialogues: next } });
+  }
+  // Cut off drops what lies past the video's end, so a dialogue starting there would never be heard.
+  const startEnd = draft.params.syncMode === 'cut_off' ? props.videoEnd : undefined;
+  // The field ends before the video does and takes whole hundredths, so the last start it takes is the hundredth below the end.
+  const lastStart = startEnd === undefined ? undefined : ((Math.ceil(startEnd * 100 - 1e-9) - 1) / 100).toFixed(2);
+  // The start fields whose text is no time a dialogue can start at, each said under its own row (demo DialogueStartTime), by
+  // whether it lies past the video's end.
+  const [invalidStarts, setInvalidStarts] = React.useState<ReadonlyMap<string, boolean>>(new Map());
+  const { onInvalidChange } = props;
+  /**
+   * Records a start field's validity for its row and reports it to the panel.
+   * @param key - The field's test id.
+   * @param invalid - Whether its text is invalid.
+   * @param overMax - Whether it lies past the video's end.
+   * @throws {never} Never.
+   */
+  const startInvalidChange = React.useCallback((key: string, invalid: boolean, overMax = false): void => {
+    setInvalidStarts((before) => {
+      if (!invalid && !before.has(key)) return before;
+      const next = new Map(before);
+      if (invalid) next.set(key, overMax); else next.delete(key);
+      return next;
+    });
+    onInvalidChange?.(key, invalid);
+  }, [onInvalidChange]);
+  /**
+   * Starts a people identification, saying the video is not ready when nothing could be sent.
+   * @throws {never} Never.
+   */
+  function identifyPeople(): void {
+    if (!props.onAnalyse('people')) toast.warning(t('canvas.miniTool.videoUI.preparingVideo'));
+  }
+  const status = props.analysing ? t('canvas.miniTool.videoUI.identifyingPeople') : failed ? failureText : ready ? (people.length === 0 ? t('canvas.miniTool.videoUI.peopleEmpty') : null) : t('canvas.miniTool.videoUI.peopleIdle');
+  return <section className='grid min-w-0 gap-2.5' data-testid='video-lip-sync-controls'>
+    <div className='flex items-center justify-between gap-3'>
+      <span className='flex items-center gap-1.5 text-xs font-medium'><Users className='size-3.5' aria-hidden='true' />{t('canvas.miniTool.videoUI.dialoguePairs')}</span>
+      <Button variant='outline' size='compact' data-testid='video-identify-people' loading={props.analysing} disabled={analysisOff} icon={<RefreshCw className='size-3' />} onClick={identifyPeople}>{t('canvas.miniTool.videoUI.redetectPeople')}{props.analysisCreditText === undefined ? null : <span className='text-xs text-muted-foreground'>{props.analysisCreditText}</span>}</Button>
+    </div>
+    {status === null ? null : failed && !props.analysing
+      ? <div data-testid='video-people-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span className='min-w-0 break-words'>{status}</span><Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={identifyPeople}>{t('canvas.task.action.retry')}</Button></div>
+      : <p className='rounded-chrome border border-border p-2.5 text-xs text-muted-foreground'>{status}</p>}
+    <div className='grid grid-cols-[max-content_minmax(0,1fr)_8ch_24px] items-center gap-x-2 gap-y-1.5'>
+      <span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.targetPerson')}</span><span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueAudio')}</span><span className='whitespace-nowrap text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueStartTime')}</span><span />
+      {rows.map((row, index) => {
+        const input = draft.inputs.find((item) => item.inputId === row.audioInputId);
+        const selected = row.analysisRunId === result?.analysisRunId ? people.find((person) => person.personId === row.personId) : undefined;
+        const startKey = `video-start-${row.dialogueId}`;
+        const slotKey = `dialogue:${row.dialogueId}`;
+        return <div key={row.dialogueId} className='col-span-4 grid grid-cols-subgrid items-center gap-x-2 gap-y-1.5' data-testid={`video-dialogue-${row.dialogueId}`} onFocusCapture={() => props.onActiveDialogue?.(row.dialogueId)}>
+          <Select onOpenChange={setOpen} value={selected?.personId ?? ''} disabled={props.disabled || props.analysing || !ready || people.length === 0} onValueChange={(personId) => {
+            if (overPeopleLimit(rows, row.dialogueId, personId, maxPeople)) { toast.warning(t('server.mini_tool.lipSyncTooManyPeople', { max: maxPeople ?? 0 })); return; }
+            changeRows(editDialogue(rows, row.dialogueId, { personId, analysisRunId: result?.analysisRunId ?? null }));
+          }}>
+            <SelectTrigger data-testid={`video-person-${row.dialogueId}`} className='w-auto gap-1.5 px-2 text-xs data-[placeholder]:text-muted-foreground'><PersonFace person={selected} /><span className='min-w-0 flex-1 truncate text-left'><SelectValue placeholder={t('canvas.miniTool.videoUI.choosePerson')}>{selected === undefined ? undefined : t('canvas.miniTool.videoUI.personNumber', { number: people.indexOf(selected) + 1 })}</SelectValue></span></SelectTrigger>
+            <SelectContent avoidCollisions={false}>{people.map((person, personIndex) => { const capped = overPeopleLimit(rows, row.dialogueId, person.personId, maxPeople); return <SelectItem key={person.personId} value={person.personId} aria-disabled={capped ? true : undefined} className='aria-disabled:opacity-50'><span className='flex items-center gap-2'><PersonFace person={person} />{t('canvas.miniTool.videoUI.personNumber', { number: personIndex + 1 })}{capped ? <span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.personCapReached', { count: maxPeople ?? 0 })}</span> : null}</span></SelectItem>; })}</SelectContent>
+          </Select>
+          <div className={'min-w-0 [&>div]:min-w-0 [&>div>button:first-child]:h-[var(--control-height)] [&>div>button:first-child]:w-full [&>div>button:first-child]:min-w-0 [&>div>button:first-child]:flex-row [&>div>button:first-child]:justify-start [&>div>button:first-child]:gap-1.5 [&>div>button:first-child]:pr-6 [&>div>button:first-child>span]:truncate [&>div>button[aria-pressed=false]]:border-border [&>div>button[aria-pressed=true]]:border-active-border [&>div>button[aria-pressed=true]]:bg-accent [&>div>button[aria-pressed=true]]:text-foreground' + (input === undefined ? '' : ' [&>div>button:first-child>svg]:hidden [&>div>button:first-child]:pl-2')}>
+            <SlotTool testId={`video-audio-${row.dialogueId}`} thumbnailTestId={`video-audio-thumbnail-${row.dialogueId}`} clearTestId={`video-audio-clear-${row.dialogueId}`} Icon={AudioLines} onPick={() => props.onPick?.(slotKey)} active={props.pickingSlot === slotKey} pick={input === undefined ? undefined : { kind: 'audio', url: input.url }} disabled={props.disabled} onClear={() => { if (props.pickingSlot === slotKey) props.onEndPick?.(); changeRows(editDialogue(rows, row.dialogueId, { audioInputId: null })); }} clearLabel={t('canvas.miniTool.panel.clearSlot')} label={input === undefined ? t('canvas.miniTool.videoUI.chooseDialogueAudio') : names.get(input.inputId) ?? ''} tip={t('canvas.miniTool.videoUI.pickAudio')} />
+          </div>
+          <div className='flex min-w-0 items-center gap-1'><VideoNumericInput value={row.startTime} label={`${t('canvas.miniTool.videoUI.dialogueStartTime')} ${index + 1}`} testId={startKey} min={0} max={startEnd} exclusiveMax disabled={props.disabled} onInvalidChange={startInvalidChange} onChange={(startTime) => changeRows(editDialogue(rows, row.dialogueId, { startTime }))} /><span className='text-xs text-muted-foreground'>s</span></div>
+          <Button variant='ghost' size='compact' className='size-6 px-0' disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeDialogue')} onClick={() => { if (props.pickingSlot === slotKey) props.onEndPick?.(); changeRows(rows.length > 1 ? rows.filter((item) => item.dialogueId !== row.dialogueId) : [{ dialogueId: newId(), personId: null, analysisRunId: null, audioInputId: null, startTime: 0 }]); }}><Trash2 className='size-3.5' /></Button>
+          {invalidStarts.has(startKey) ? <p className='col-span-4 text-right text-xs text-status-error-foreground'>{invalidStarts.get(startKey) === true && lastStart !== undefined ? t('canvas.miniTool.videoUI.dialogueStartPastEnd', { last: lastStart }) : t('canvas.miniTool.videoUI.dialogueStartInvalid')}</p> : null}
+        </div>;
+      })}
+    </div>
+    <Button variant='outline' size='compact' className='w-fit aria-disabled:opacity-50' disabled={props.disabled || props.analysing || !ready || people.length === 0} aria-disabled={rowsFull ? true : undefined} onClick={() => {
+      if (rowsFull) { toast.warning(t('server.mini_tool.lipSyncTooManyDialogues', { max: maxDialogues })); return; }
+      const dialogueId = newId();
+      changeRows([...rows, { dialogueId, personId: null, analysisRunId: null, audioInputId: null, startTime: 0 }]);
+      // The new row is the active one, so the next box pressed on the node fills it (demo addDialogue).
+      props.onActiveDialogue?.(dialogueId);
+    }} icon={<Plus className='size-3.5' />}>{t('canvas.miniTool.videoUI.addDialogue')}</Button>
+    <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueTimingHint')}</p>
+    {/* Demo lip-sync-controls.tsx: the source's playback strip, on which people are identified, above the model row. */}
+    <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height}
+      presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} />
+    {/* Canvas design §4 lip-sync row: the bottom row holds the model on the left and the duration mode on the right. */}
+    <div data-testid='video-lipsync-bottom-row' className='flex items-center gap-1.5'>{props.lipSync === undefined || props.lipSync.models.length === 0 ? null : <ModelPicker models={props.lipSync.models} value={draft.params.modelId ?? props.lipSync.models[0]!.name} disabled={props.disabled} onChange={(modelId) => props.onChange({ ...draft, params: { ...draft.params, modelId } })} />}<ModeToggle value={draft.params.syncMode} options={SYNC_MODES} triggerTestId='video-sync-mode' disabled={props.disabled} onChange={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
+  </section>;
+}
+
+/**
+ * The transitions input (canvas design §4 transitions row, §28): one slot for the video joined to the current one, the two
+ * clips' summary in timeline order with each clip's length on its own grid, and Edit timeline once a video is picked.
+ * @param props - The panel props.
+ * @returns The section.
+ * @throws {never} Never.
+ */
+function TransitionsInput(props: VideoToolControlsProps): React.JSX.Element {
+  const t = useTranslation();
+  const draft = props.draft as VideoToolDraftById['video.transitions'];
+  const names = props.inputNames ?? NO_NAMES;
+  const hostId = transitionHostInputId(draft);
+  const input = draft.inputs.find((item) => item.inputId !== hostId);
+  return <><span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.videoInputs')}</span>
+    <div className='flex flex-wrap gap-2'><SlotTool testId='video-timeline-input' thumbnailTestId='video-timeline-thumbnail' clearTestId='video-timeline-clear' Icon={Film} onPick={() => props.onPick?.('timeline')} active={props.pickingSlot === 'timeline'}
+      pick={input === undefined ? undefined : { kind: 'video', url: input.url, thumbnail: input.cover }} disabled={props.disabled}
+      onClear={() => {
+        if (input === undefined) return;
+        if (props.pickingSlot === 'timeline') props.onEndPick?.();
+        const { [input.inputId]: _cleared, ...refs } = draft.presentationRef ?? {};
+        props.onChange({ ...draft, inputs: draft.inputs.filter((item) => item.inputId !== input.inputId), ...(draft.presentationRef === undefined ? {} : { presentationRef: refs }),
+          params: { clips: draft.params.clips.filter((clip) => clip.inputId !== input.inputId).map((clip) => ({ ...clip, transition: { kind: 'cut' as const, duration: 0 } })) } });
+      }} clearLabel={t('canvas.miniTool.panel.clearSlot')} label={t(input === undefined ? 'canvas.miniTool.videoUI.addVideoSlot' : 'canvas.miniTool.videoUI.video')} tip={t('canvas.miniTool.videoUI.pickVideo')} /></div>
+    <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.timelineSlotHint')}</p>
+    {/* What Run will join, in timeline order (tools design §4 transitions row: the two clips' summary). */}
+    <div className='grid grid-cols-[minmax(0,1fr)] gap-2'>{draft.params.clips.map((clip, index) => {
+      const clipInput = draft.inputs.find((item) => item.inputId === clip.inputId);
+      const cover = clipInput?.cover ?? props.inputCovers?.get(clip.inputId);
+      const grid = props.inputGrids?.get(clip.inputId);
+      return <div key={clip.clipId} data-testid='video-timeline-clip-summary' className='flex items-center gap-2 rounded-chrome border border-border p-2 text-xs'>{cover === undefined ? <span className='flex h-8 w-14 shrink-0 items-center justify-center'><Film className='size-4 text-muted-foreground' aria-hidden='true' /></span> : <PreviewImg src={cover} alt='' className='h-8 w-14 shrink-0 rounded-content-xs object-cover' />}<span className='min-w-0 flex-1 truncate'>{index + 1} · {names.get(clip.inputId) ?? t('canvas.miniTool.videoUI.video')}</span>{grid === undefined ? null : <span className='shrink-0 tabular-nums text-muted-foreground'>{((clip.out - clip.in) * grid.fps.denominator / grid.fps.numerator).toFixed(2)} s</span>}</div>;
+    })}</div>
+    {input === undefined || props.onEditTimeline === undefined ? null : <Button variant='outline' size='sm' onClick={props.onEditTimeline}>{t('canvas.miniTool.videoUI.editTimeline')}</Button>}</>;
 }
 
 interface NumericProps {
@@ -95,7 +299,8 @@ interface NumericProps {
   exclusiveMax?: boolean;
   disabled: boolean;
   onChange: (value: number) => void;
-  onInvalidChange?: (key: string, invalid: boolean) => void;
+  /** Reports whether the shown text is invalid, and whether that is a number past `max`. */
+  onInvalidChange?: (key: string, invalid: boolean, overMax?: boolean) => void;
   /** Shows the stored value unmarked even outside the limits; typed text is still checked. */
   storedUnmarked?: boolean;
   /** Marks the field invalid whatever it holds, as a value found outside the selected version is. */
@@ -117,7 +322,8 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   const onChange = React.useRef(props.onChange);
   onChange.current = props.onChange;
   const shown = text.trim() === '' ? NaN : Number(text);
-  const invalid = !Number.isFinite(shown) || shown < props.min || (props.exclusiveMin === true && shown === props.min) || (props.max !== undefined && (shown > props.max || props.exclusiveMax === true && shown === props.max));
+  const overMax = Number.isFinite(shown) && props.max !== undefined && (shown > props.max || props.exclusiveMax === true && shown === props.max);
+  const invalid = !Number.isFinite(shown) || shown < props.min || (props.exclusiveMin === true && shown === props.min) || overMax;
   // The one writer: the shown number once it is accepted and not yet written, after a keystroke or after a limit moved
   // under refused text. Declared before the sync below, so in the commit where the stored value changes elsewhere the
   // shown text is not written back over it.
@@ -136,9 +342,9 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   // Reported under the field's current key whenever the shown text, a limit or the key changes, so a row that moves to
   // another position or a limit that moves under the text still blocks the run.
   React.useEffect(() => {
-    onInvalidChange?.(testId, invalid);
+    onInvalidChange?.(testId, invalid, overMax);
     return () => onInvalidChange?.(testId, false);
-  }, [onInvalidChange, testId, invalid]);
+  }, [onInvalidChange, testId, invalid, overMax]);
   const { onSettle } = props;
   return <Input type='text' inputMode='decimal' autoComplete='off' value={text} aria-label={props.label} data-testid={props.testId} aria-invalid={props.marked === true || invalid && !(props.storedUnmarked === true && shown === persisted)} disabled={props.disabled} className='h-[var(--control-height)] min-w-0 px-2 text-xs tabular-nums md:text-xs' onBlur={onSettle} onKeyDown={(event) => {
     if (event.key === 'Enter' && onSettle !== undefined) event.currentTarget.blur();
@@ -186,6 +392,8 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
     return planVideoFrames(props.grid, request).map((frame) => frame.frameIndex);
   }, [props.toolId, props.grid, props.draft, props.presentedTime]);
   switch (props.toolId) {
+    case 'video.lip-sync': return <PeopleDialogues {...props} />;
+    case 'video.transitions': return <TransitionsInput {...props} />;
     case 'video.expand': {
       const draft = props.draft as VideoToolDraftById['video.expand'];
       // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid.
@@ -246,7 +454,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
                 : <CreditLine text={t('canvas.miniTool.videoUI.trackingEstimate', { credits: props.analysisCreditText })} testId='video-tracking-cost' />}
           <Button variant='outline' size='sm' loading={props.analysing} icon={<Scan className='size-3.5' />} aria-disabled={props.trackBlockedReason === undefined ? undefined : true} disabled={analysisOff || !hasSelection} className='aria-disabled:opacity-50' onClick={() => { if (props.trackBlockedReason !== undefined) toast.warning(props.trackBlockedReason); else props.onAnalyse('tracked_mask'); }}>{t('canvas.miniTool.videoUI.trackObject')}</Button>
         </div>
-        {failure === null || tracking === null ? null : <div data-testid='video-tracking-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{failureText}</span>{trackedMaskRetryable(failure.code) ? <Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onRetryTracking?.(tracking)}>{t('canvas.task.action.retry')}</Button> : null}</div>}
+        {failure === null || tracking === null ? null : <div data-testid='video-tracking-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span className='min-w-0 break-words'>{failureText}</span>{trackedMaskRetryable(failure.code) ? <Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onRetryTracking?.(tracking)}>{t('canvas.task.action.retry')}</Button> : null}</div>}
         <VideoPromptInput value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onCommit={(trackingPrompt, focus) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt } }, focus)} />
       </>;
     }

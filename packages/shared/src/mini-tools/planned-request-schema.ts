@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { miniToolRequestSchema, type MiniToolRequest } from "@shared/mini-tools/request-schema.js";
-import { miniToolPresentationRefSchema, videoToolAnalysisRefSchema, videoToolDraftSchema } from "@shared/mini-tools/video-draft.js";
+import { inputPresentationRefSchema, miniToolPresentationRefSchema, videoToolAnalysisRefSchema, videoToolDraftSchema } from "@shared/mini-tools/video-draft.js";
 
 const index = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const range = z.strictObject({ start: index, end: index }).refine((value) => value.end > value.start);
@@ -16,7 +16,9 @@ const frameRecipe = z.strictObject({ kind: z.literal("frame"), frameIndex: index
 const segmentRecipe = z.strictObject({ kind: z.literal("segment"), range });
 const eraseRecipe = z.strictObject({ kind: z.literal("erase") });
 const expandRecipe = z.strictObject({ kind: z.literal("expand") });
-export const miniToolExecutionRecipeSchema = z.discriminatedUnion("kind", [removalRecipe, frameRecipe, segmentRecipe, eraseRecipe, expandRecipe]);
+const lipSyncRecipe = z.strictObject({ kind: z.literal("lip-sync") });
+const transitionsRecipe = z.strictObject({ kind: z.literal("transitions") });
+export const miniToolExecutionRecipeSchema = z.discriminatedUnion("kind", [removalRecipe, frameRecipe, segmentRecipe, eraseRecipe, expandRecipe, lipSyncRecipe, transitionsRecipe]);
 const common = { project_id: z.uuid(), space_id: z.uuid(), run_id: z.uuid(), analysis_refs: z.array(videoToolAnalysisRefSchema), presentation_ref: miniToolPresentationRefSchema };
 const destination = { outputIndex: index, nodeId: z.uuid() };
 const removal = z.strictObject({
@@ -36,15 +38,40 @@ const erase = z.strictObject({
   ...common, tool: z.literal("video.erase"), draft: videoToolDraftSchema("video.erase"),
   outputs: z.array(z.strictObject({ ...destination, recipe: eraseRecipe })),
 }).refine((request) => request.analysis_refs.length === 1 && request.analysis_refs[0]!.toolId === "video.erase", { path: ["analysis_refs"], message: "An erase names exactly one tracking analysis" });
+// One output over the node's video; the people the rows name come from the one referenced people analysis (frames-split
+// §10.8); whether each row's person belongs to it is admission's check.
+const lipSync = z.strictObject({
+  ...common, tool: z.literal("video.lip-sync"), draft: videoToolDraftSchema("video.lip-sync"),
+  outputs: z.array(z.strictObject({ ...destination, recipe: lipSyncRecipe })),
+}).refine((request) => request.analysis_refs.length === 1 && request.analysis_refs[0]!.toolId === "video.lip-sync", { path: ["analysis_refs"], message: "A lip-sync names exactly one people analysis" });
 // One output over the whole source; expand reads no analysis (§10.5).
 const expand = z.strictObject({
   ...common, tool: z.literal("video.expand"), draft: videoToolDraftSchema("video.expand"),
   outputs: z.array(z.strictObject({ ...destination, recipe: expandRecipe })),
 }).refine((request) => request.analysis_refs.length === 0, { path: ["analysis_refs"], message: "An expand names no analysis" });
+// Two clips, one on the node's current video and one on the picked input, in either order, a ref per clip input and one
+// output (execution design §13.5; frames-split §7.13).
+const transitions = z.strictObject({
+  ...common, presentation_ref: inputPresentationRefSchema, tool: z.literal("video.transitions"), draft: videoToolDraftSchema("video.transitions"),
+  outputs: z.array(z.strictObject({ ...destination, recipe: transitionsRecipe })),
+}).superRefine((request, ctx) => {
+  const { clips } = request.draft.params;
+  const inputs = new Map(request.draft.inputs.map((input) => [input.inputId, input]));
+  const held = clips.map((clip) => inputs.get(clip.inputId));
+  const current = held.filter((input) => input?.sourceNodeId === request.draft.source.nodeId).length;
+  if (clips.length !== 2 || held.some((input) => input === undefined) || current !== 1) {
+    ctx.addIssue({ code: "custom", path: ["draft", "params", "clips"], message: "A transition joins the current video and one picked input" });
+  }
+  const refs = Object.keys(request.presentation_ref).sort();
+  const played = [...new Set(clips.map((clip) => clip.inputId))].sort();
+  if (refs.length !== played.length || refs.some((key, at) => key !== played[at])) {
+    ctx.addIssue({ code: "custom", path: ["presentation_ref"], message: "Each clip input has exactly one tool input ref" });
+  }
+});
 /** The tools a planned run has exactly one output for. */
-const SINGLE_OUTPUT = new Set(["video.remove-bg", "video.erase", "video.expand"]);
+const SINGLE_OUTPUT = new Set(["video.remove-bg", "video.lip-sync", "video.erase", "video.expand", "video.transitions"]);
 /** Complete press-frozen drafts and ordered output mappings for planned execution. */
-export const miniToolPlannedRequestSchema = z.discriminatedUnion("tool", [removal, frames, split, erase, expand]).superRefine((request, ctx) => {
+export const miniToolPlannedRequestSchema = z.discriminatedUnion("tool", [removal, frames, split, lipSync, erase, expand, transitions]).superRefine((request, ctx) => {
   if (request.outputs.length === 0 || request.outputs.some((output, position) => output.outputIndex !== position)
     || (SINGLE_OUTPUT.has(request.tool) && request.outputs.length !== 1)) {
     ctx.addIssue({ code: "custom", path: ["outputs"], message: "A fresh execution requires its complete ordered output indices" });
