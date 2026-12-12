@@ -1329,7 +1329,13 @@
           "prompt": "Describe what your drawing should become"
         },
         "crop": {
-          "label": "Crop"
+          "label": "Crop",
+          "option": {
+            "aspect": {
+              "free": "Free",
+              "original": "Original"
+            }
+          }
         },
         "rotate": {
           "label": "Rotate & flip"
@@ -1405,7 +1411,13 @@
           "prompt": "Describe the look and background"
         },
         "crop": {
-          "label": "Crop"
+          "label": "Crop",
+          "option": {
+            "aspect": {
+              "free": "Free",
+              "original": "Original"
+            }
+          }
         },
         "speed": {
           "label": "Speed"
@@ -1452,14 +1464,26 @@
       },
       "audio": {
         "separate": {
-          "label": "Separate tracks"
+          "label": "Separate tracks",
+          "variant": {
+            "0": "Vocals / Instrumental",
+            "1": "Speech / Effects / Music"
+          }
         },
         "denoise": {
           "label": "Denoise"
         },
         "normalize": {
           "label": "Normalize loudness",
-          "note": "Peak limit −1 dBTP"
+          "note": "Peak limit −1 dBTP",
+          "option": {
+            "target": {
+              "-14": "−14 LUFS · Spotify / YouTube",
+              "-16": "−16 LUFS · Podcasts",
+              "-23": "−23 LUFS · EBU R128",
+              "-24": "−24 LUFS · ATSC A/85"
+            }
+          }
         },
         "speed": {
           "label": "Speed"
@@ -1483,7 +1507,17 @@
           "label": "Stereo"
         },
         "reverb": {
-          "label": "Reverb"
+          "label": "Reverb",
+          "option": {
+            "room": {
+              "small_room": "Small room",
+              "medium_room": "Medium room",
+              "large_room": "Large room",
+              "church_hall": "Church hall",
+              "cathedral": "Cathedral",
+              "bathroom": "Bathroom"
+            }
+          }
         },
         "voice": {
           "label": "Voice enhance"

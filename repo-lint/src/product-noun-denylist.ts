@@ -29,7 +29,7 @@ export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "Glob
  * single letter.
  */
 export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
-  "breatic", "Breatic", "Google", "OpenRouter", "Finder", "Word", "Markdown", "LaTeX",
+  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "EBU", "ATSC", "Finder", "Word", "Markdown", "LaTeX",
   "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
   "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
   "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",

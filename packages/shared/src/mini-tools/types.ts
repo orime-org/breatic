@@ -112,6 +112,7 @@ export type MiniToolIcon =
  */
 export interface MiniToolOption {
   readonly value: string;
+  /** The option's English name, present when it is not shown as its value; the panel shows `canvas.miniTool.<tool>.option.<param>.<value>` in the interface language (inner#2384). */
   readonly label?: string;
 }
 
@@ -251,7 +252,7 @@ export interface MiniToolModelParam {
 /** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
 export interface MiniToolVariantOption {
   readonly value: string;
-  /** The option's name, the same words in every language, as a model param's value names are. */
+  /** The option's English name; the panel shows `canvas.miniTool.<tool>.variant.<index>` in the interface language (inner#2384). */
   readonly label: string;
   readonly model: string;
   readonly outputs: readonly MiniToolOutput[];

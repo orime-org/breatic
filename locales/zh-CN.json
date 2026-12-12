@@ -1329,7 +1329,13 @@
           "prompt": "写你的涂鸦要变成什么"
         },
         "crop": {
-          "label": "裁剪"
+          "label": "裁剪",
+          "option": {
+            "aspect": {
+              "free": "自由",
+              "original": "原图比例"
+            }
+          }
         },
         "rotate": {
           "label": "旋转/翻转"
@@ -1405,7 +1411,13 @@
           "prompt": "描述外观和背景"
         },
         "crop": {
-          "label": "裁剪"
+          "label": "裁剪",
+          "option": {
+            "aspect": {
+              "free": "自由",
+              "original": "原图比例"
+            }
+          }
         },
         "speed": {
           "label": "变速"
@@ -1452,14 +1464,26 @@
       },
       "audio": {
         "separate": {
-          "label": "音轨分离"
+          "label": "音轨分离",
+          "variant": {
+            "0": "人声 / 伴奏",
+            "1": "语音 / 音效 / 音乐"
+          }
         },
         "denoise": {
           "label": "降噪"
         },
         "normalize": {
           "label": "响度标准化",
-          "note": "峰值上限 −1 dBTP"
+          "note": "峰值上限 −1 dBTP",
+          "option": {
+            "target": {
+              "-14": "−14 LUFS · Spotify / YouTube",
+              "-16": "−16 LUFS · 播客",
+              "-23": "−23 LUFS · EBU R128",
+              "-24": "−24 LUFS · ATSC A/85"
+            }
+          }
         },
         "speed": {
           "label": "变速"
@@ -1483,7 +1507,17 @@
           "label": "声像"
         },
         "reverb": {
-          "label": "混响"
+          "label": "混响",
+          "option": {
+            "room": {
+              "small_room": "小房间",
+              "medium_room": "中等房间",
+              "large_room": "大房间",
+              "church_hall": "教堂礼堂",
+              "cathedral": "大教堂",
+              "bathroom": "浴室"
+            }
+          }
         },
         "voice": {
           "label": "人声增强"

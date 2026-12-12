@@ -28,6 +28,7 @@ import {
   type MiniToolSlotValue,
   type MiniToolSpec,
   type NumberParam,
+  miniToolOptionKey,
 } from '@breatic/shared/mini-tools';
 
 import { Button } from '@web/components/ui/button';
@@ -795,7 +796,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots }: Loc
           label={label}
           options={param.options.map((option) => ({
             value: option.value,
-            label: option.label ?? option.value,
+            label: option.label === undefined ? option.value : t(miniToolOptionKey(spec.id, param.key, option.value)),
           }))}
           value={typeof params[param.key] === 'string' ? (params[param.key] as string) : param.default}
           onSelect={(value) => {
