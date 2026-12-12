@@ -31,7 +31,7 @@ beforeAll(() => {
 
 describe("U07 the product guide describes the frame grid's waiting and failures (§10.12)", () => {
   it("U07: video tools wait for \"Preparing video…\", not for a frame table", () => {
-    const tools = section("Mini-tools");
+    const tools = section("Video mini-tools");
     expect(tools).not.toMatch(/frame table/i);
     expect(tools).not.toContain(`"${t("canvas.miniTool.videoUI.loadingFrames")}"`);
     expect(tools).toContain(`"${t("canvas.miniTool.videoUI.preparingVideo")}"`);
@@ -39,7 +39,7 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
   });
 
   it("U07: a presentation failure is described by its reason: temporary with Retry, too long without", () => {
-    const tools = section("Mini-tools");
+    const tools = section("Video mini-tools");
     expect(tools).toContain(`"${t("canvas.miniTool.videoUI.preparationFailed")}"`);
     expect(tools).toContain(`"${t("canvas.miniTool.videoUI.tooLongToPrepare")}"`);
     expect(t("canvas.miniTool.videoUI.preparationFailed")).toBe("Couldn't prepare the video");

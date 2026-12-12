@@ -69,6 +69,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Source slots", "filling a model's source slots on screen"],
       ["Connections", "wiring nodes together"],
       ["Mini-tools", "the tools on a picture, video or sound node, such as Upscale"],
+      ["Video mini-tools", "the panels of the video tools (extracting frames, splitting, erasing, expanding, removing the background, lip sync and transitions), their saved settings and waiting for a video to be prepared"],
       ["Mentions", "mentioning nodes in a prompt"],
       ["Groups and undo", "groups, locking and undo"],
       ["Proposal cards", "placing a canvas proposal from this chat and what to do once it lands"],
@@ -1515,121 +1516,8 @@ export function renderProductGuide(): string {
       "its right with every tool for that kind of node, each an icon and a name. Text, 3D and web nodes, groups and " +
       "notes have no such row. The tools are:",
     ...miniToolLines(),
-    "Video tools keep their settings when their panel is closed and reopened; undo and redo restore parameter edits. " +
-      `A saved setting that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.unsupportedDraft"))} with ` +
-      `${quoted(t("canvas.miniTool.videoUI.rebuildDraft"))}. A changed source shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.sourceChanged"))} with ${quoted(t("canvas.miniTool.videoUI.useCurrentSource"))}; ` +
-      "review the settings after switching to the current source. A source that cannot be read shows " +
-      `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
-      `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
-      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
-      `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
-      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
-      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
-      "So do lip sync, when the frame people were identified on lies past the updated end, and transitions, when a clip's out point does. " +
-      "Move or remove the cut, or change the range, then press it again.",
-    `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
-      "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
-      `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
-      "words and Retry as the panel, and a prepared video whose playback cannot load shows " +
-      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
-      `A tool panel's heading says how many outputs a run makes, such as ${quoted(t("canvas.miniTool.videoUI.outputCount", { count: 3 }))}; ` +
-      `a time that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.invalidNumber"))} and the tool cannot run until it is fixed; ` +
-      `while the connection is lost the panel says ${quoted(t("canvas.miniTool.videoUI.connectionUnavailable"))} and takes no edits. ` +
-      "If preparing fails for a reason " +
-      `that may pass, the panel shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))}, or ` +
-      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} when the prepared video cannot be shown, with ` +
-      `${quoted(t("canvas.task.action.retry"))}; Retry stays busy until the video's facts have refreshed, and ` +
-      "closing the panel does not cancel accepted work. A video longer than can be prepared shows " +
-      `${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} and other unusable content shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without Retry.`,
-    `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
-      `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
-      "and, once the tool has settings for this video, stay choosable while it is being prepared; only Run waits for it. " +
-      `Current requires an actually displayed frame. Until one is available, ` +
-      `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why Current cannot run; ` +
-      `the other modes can still run. ` +
-      "The current-frame mode uses the frame actually shown by the player. One preview of the selected frame fills " +
-      "the row below the modes; click it to move the player there; if it cannot be read it shows " +
-      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
-      `In ${quoted(t("canvas.miniTool.video.split.label"))}, ${quoted(t("canvas.miniTool.videoUI.detectScenes"))} ` +
-      `finds candidate cut points within this same tool; after a detection the button reads ${quoted(t("canvas.miniTool.videoUI.detectAgain"))}, and a detection that failed shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.detectionError"))} with ${quoted(t("canvas.task.action.retry"))}, which detects again. Below the button, once the video's frames are read, each cut is a numbered ` +
-      "handle on the filmstrip: drag it, or click it and move it one frame with the arrow keys or remove it with Delete; " +
-      "clicking the strip elsewhere moves the player there. With no cuts the panel says " +
-      `${quoted(t("canvas.miniTool.videoUI.noCuts"))} A detection that finishes after the cuts were edited leaves the edit ` +
-      `as it is and says ${quoted(t("canvas.miniTool.videoUI.detectionSuperseded"))} ` +
-      "Under the strip a line counts the cut points and segments, " +
-      `${quoted(t("canvas.miniTool.videoUI.atCursor"))} adds a cut at the player cursor (greyed where one already is), each cut's ` +
-      "seconds can be edited in its own numbered row, and the bin beside a cut removes it. A bar below has one numbered " +
-      "button per segment, as wide as its share of the video; clicking one plays exactly that segment in the node's player, " +
-      `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
-      "The segment count reflects the complete split plan" + splitLimit() + ". " +
-      `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
-    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
-      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
-      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
-      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
-      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
-      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
-      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
-      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
-      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
-      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
-      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
-      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
-      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
-      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
-      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
-      "run the tool again from its panel. Video expansion uses the frame around the " +
-      "fixed source, with the same ratio buttons as picture expansion, and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
-      "video with transparency, such as a background removal result.",
-    `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
-      `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
-      `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +
-      `${quoted(t("canvas.miniTool.videoUI.dialogueStartTime"))} in seconds on the right. The dropdown and slot initially say ` +
-      `${quoted(t("canvas.miniTool.videoUI.choosePerson"))} and ${quoted(t("canvas.miniTool.videoUI.chooseDialogueAudio"))}. ` +
-      `${quoted(t("canvas.miniTool.videoUI.redetectPeople"))} identifies people again on the current frame, which takes no credits; choose a person for each row. ` +
-      "An identification that failed says why on the video node's task row, and the same sentence in the panel, with " +
-      `${quoted(t("canvas.task.action.retry"))} there when identifying again can help. ` +
-      "Once a run's people limit is reached, other people are dimmed in the person dropdown with the limit beside them. " +
-      "Once people are identified, each is outlined on the video node with its number; pressing an outline puts that person in the row " +
-      "being edited (the first row, the row last focused, or a newly added row), only that row's person is drawn selected, " +
-      "and a person over the limit is dimmed there too. " +
-      "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
-      "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
-      "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
-      `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
-      "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
-      "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
-      "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
-      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) and quoting any reason the model gave, " +
-      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
-    `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
-      "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
-      `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; ` +
-      "drag either end of a clip on its track to set its in and out points, or into the hatched trimmed footage to bring frames back. " +
-      `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
-      "and the round arrow before it goes back to the start; it matches the export. Undo and redo work in the dialog. " +
-      `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
-      `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
-      `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
-      `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
-      "its length in seconds, to the hundredth; any type but Cut lasts at most half the shorter clip and at least one frame, " +
-      "and clips too short for one leave only Cut. " +
-      "Trimming pulls the length into that range, making it Cut only when none fits; picking a shorter video turns the transition into Cut " +
-      `when its length no longer fits, as does ${quoted(t("canvas.miniTool.videoUI.applyToVideo"))} after an update. ` +
-      `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos; it keeps any transparency. ` +
-      "A failed transition says why in one sentence on its output node's task row, which offers only " +
-      `${quoted(t("canvas.task.action.clear"))}; run the tool again from its panel.`,
-    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
-      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
-      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
-      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "What each video tool's panel holds, how video tools keep their settings and how they wait for a video being " +
+      "prepared: see the Video mini-tools section.",
     "A click that leaves a picture, video or sound node the only one selected also shows a bar of these tools above " +
       "it: the first five tools of the right-click list, and " +
       `${quoted(t("canvas.toolsBar.more"))} for a menu of the rest. The bar does not show ` +
@@ -1752,6 +1640,125 @@ export function renderProductGuide(): string {
       "its task list, the same as a generation. If the node's picture, video or sound changes while the panel is open, " +
       "the crop, range and turns go back to their start, the expand frame goes back over the picture, and " +
       "anything drawn or written on it is cleared.",
+    "",
+    "## Video mini-tools",
+    `The video tools open from a video node's ${quoted(t("canvas.nodeMenu.tools"))} list; how a tool's panel opens and ` +
+      "closes, what it costs and where its results go: see the Mini-tools section.",
+    "Video tools keep their settings when their panel is closed and reopened; undo and redo restore parameter edits. " +
+      `A saved setting that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.unsupportedDraft"))} with ` +
+      `${quoted(t("canvas.miniTool.videoUI.rebuildDraft"))}. A changed source shows ` +
+      `${quoted(t("canvas.miniTool.videoUI.sourceChanged"))} with ${quoted(t("canvas.miniTool.videoUI.useCurrentSource"))}; ` +
+      "review the settings after switching to the current source. A source that cannot be read shows " +
+      `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
+      `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
+      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
+      `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
+      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
+      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      "So do lip sync, when the frame people were identified on lies past the updated end, and transitions, when a clip's out point does. " +
+      "Move or remove the cut, or change the range, then press it again.",
+    `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
+      "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
+      `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
+      "words and Retry as the panel, and a prepared video whose playback cannot load shows " +
+      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
+      `A tool panel's heading says how many outputs a run makes, such as ${quoted(t("canvas.miniTool.videoUI.outputCount", { count: 3 }))}; ` +
+      `a time that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.invalidNumber"))} and the tool cannot run until it is fixed; ` +
+      `while the connection is lost the panel says ${quoted(t("canvas.miniTool.videoUI.connectionUnavailable"))} and takes no edits. ` +
+      "If preparing fails for a reason " +
+      `that may pass, the panel shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))}, or ` +
+      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} when the prepared video cannot be shown, with ` +
+      `${quoted(t("canvas.task.action.retry"))}; Retry stays busy until the video's facts have refreshed, and ` +
+      "closing the panel does not cancel accepted work. A video longer than can be prepared shows " +
+      `${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} and other unusable content shows ` +
+      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without Retry.`,
+    `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
+      "and, once the tool has settings for this video, stay choosable while it is being prepared; only Run waits for it. " +
+      `Current requires an actually displayed frame. Until one is available, ` +
+      `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why Current cannot run; ` +
+      `the other modes can still run. ` +
+      "The current-frame mode uses the frame actually shown by the player. One preview of the selected frame fills " +
+      "the row below the modes; click it to move the player there; if it cannot be read it shows " +
+      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
+      `In ${quoted(t("canvas.miniTool.video.split.label"))}, ${quoted(t("canvas.miniTool.videoUI.detectScenes"))} ` +
+      `finds candidate cut points within this same tool; after a detection the button reads ${quoted(t("canvas.miniTool.videoUI.detectAgain"))}, and a detection that failed shows ` +
+      `${quoted(t("canvas.miniTool.videoUI.detectionError"))} with ${quoted(t("canvas.task.action.retry"))}, which detects again. Below the button, once the video's frames are read, each cut is a numbered ` +
+      "handle on the filmstrip: drag it, or click it and move it one frame with the arrow keys or remove it with Delete; " +
+      "clicking the strip elsewhere moves the player there. With no cuts the panel says " +
+      `${quoted(t("canvas.miniTool.videoUI.noCuts"))} A detection that finishes after the cuts were edited leaves the edit ` +
+      `as it is and says ${quoted(t("canvas.miniTool.videoUI.detectionSuperseded"))} ` +
+      "Under the strip a line counts the cut points and segments, " +
+      `${quoted(t("canvas.miniTool.videoUI.atCursor"))} adds a cut at the player cursor (greyed where one already is), each cut's ` +
+      "seconds can be edited in its own numbered row, and the bin beside a cut removes it. A bar below has one numbered " +
+      "button per segment, as wide as its share of the video; clicking one plays exactly that segment in the node's player, " +
+      `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
+      "The segment count reflects the complete split plan" + splitLimit() + ". " +
+      `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
+    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
+      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
+      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
+      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
+      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
+      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
+      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
+      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
+      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
+      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
+      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
+      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
+      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
+      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
+      "run the tool again from its panel. Video expansion uses the frame around the " +
+      "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
+      "video with transparency, such as a background removal result.",
+    `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
+      `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueStartTime"))} in seconds on the right. The dropdown and slot initially say ` +
+      `${quoted(t("canvas.miniTool.videoUI.choosePerson"))} and ${quoted(t("canvas.miniTool.videoUI.chooseDialogueAudio"))}. ` +
+      `${quoted(t("canvas.miniTool.videoUI.redetectPeople"))} identifies people again on the current frame, which takes no credits; choose a person for each row. ` +
+      "An identification that failed says why on the video node's task row, and the same sentence in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when identifying again can help. ` +
+      "Once a run's people limit is reached, other people are dimmed in the person dropdown with the limit beside them. " +
+      "Once people are identified, each is outlined on the video node with its number; pressing an outline puts that person in the row " +
+      "being edited (the first row, the row last focused, or a newly added row), only that row's person is drawn selected, " +
+      "and a person over the limit is dimmed there too. " +
+      "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
+      "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
+      "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
+      `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
+      "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
+      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
+      "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
+      "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
+      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) and quoting any reason the model gave, " +
+      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
+    `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
+      "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
+      `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; ` +
+      "drag either end of a clip on its track to set its in and out points, or into the hatched trimmed footage to bring frames back. " +
+      `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
+      "and the round arrow before it goes back to the start; it matches the export. Undo and redo work in the dialog. " +
+      `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
+      `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
+      "its length in seconds, to the hundredth; any type but Cut lasts at most half the shorter clip and at least one frame, " +
+      "and clips too short for one leave only Cut. " +
+      "Trimming pulls the length into that range, making it Cut only when none fits; picking a shorter video turns the transition into Cut " +
+      `when its length no longer fits, as does ${quoted(t("canvas.miniTool.videoUI.applyToVideo"))} after an update. ` +
+      `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos; it keeps any transparency. ` +
+      "A failed transition says why in one sentence on its output node's task row, which offers only " +
+      `${quoted(t("canvas.task.action.clear"))}; run the tool again from its panel.`,
+    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
+      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
+      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
+      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
     "",
     "## Mentions",
     "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
