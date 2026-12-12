@@ -60,7 +60,8 @@ executions:
     max_duration_seconds: 180
     max_target_side: 4096
   # Lip-sync (inner#2047): each person's crop is sent to the selected single-person model; each model's seconds are its
-  # vendor's, written once as provider rejects (config/provider/media/video.yaml), as are the tracker's.
+  # vendor's, written once as provider rejects (config/provider/media/video.yaml), as are the tracker's; where the
+  # vendor's limit depends on the plan (sync-lipsync-3), the reject holds the limit we offer.
   video.lip-sync:
     container_class: "MiniToolContainerStd4"
     precheck_seconds: 300
