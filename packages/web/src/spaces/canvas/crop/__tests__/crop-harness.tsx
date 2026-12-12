@@ -20,7 +20,6 @@ import { NodeDrawLayer } from '@web/spaces/canvas/mini-tool/NodeDrawLayer';
 import { NodeAdjustLayer } from '@web/spaces/canvas/mini-tool/NodeAdjustLayer';
 import { NodeExpandLayer } from '@web/spaces/canvas/mini-tool/NodeExpandLayer';
 import { NodeGridLayer } from '@web/spaces/canvas/mini-tool/NodeGridLayer';
-import { NodeMarkLayer } from '@web/spaces/canvas/mini-tool/NodeMarkLayer';
 import { bindVideoDisplay } from '@web/spaces/canvas/video-presentation/video-display-geometry';
 
 /** The media's box on screen, and its layout size unless {@link LAYOUT} says otherwise. Mutable. */
@@ -79,7 +78,6 @@ function MediaNode({ id, data }: NodeProps<Node<MediaNodeData>>): React.JSX.Elem
       <NodeGridLayer nodeId={id} wrapper={wrapper} />
       <NodeAdjustLayer nodeId={id} wrapper={wrapper} />
       <NodeExpandLayer nodeId={id} wrapper={wrapper} />
-      <NodeMarkLayer nodeId={id} wrapper={wrapper} />
     </div>
   );
 }

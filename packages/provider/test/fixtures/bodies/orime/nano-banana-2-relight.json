@@ -1,0 +1,41 @@
+{
+  "model": "nano-banana-2-relight",
+  "upstream": "orime",
+  "model_id": "nano-banana-2-relight",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "light_azimuth": 315,
+        "light_color": "auto",
+        "light_elevation": 30,
+        "light_intensity": "auto",
+        "light_quality": "auto",
+        "output_format": "png",
+        "resolution": "1k"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "nano-banana-2-relight",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "light_azimuth": 315,
+          "light_color": "auto",
+          "light_elevation": 30,
+          "light_intensity": "auto",
+          "light_quality": "auto",
+          "output_format": "png",
+          "resolution": "1k"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

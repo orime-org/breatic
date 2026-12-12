@@ -24,7 +24,9 @@ import {
   REQUEST_SPACE_CONTENT,
   GET_CANVAS_CAPABILITIES,
   GET_GENERATION_TEMPLATE,
+  GET_SKILL,
   GET_PRODUCT_GUIDE,
+  GET_MODEL_USAGE,
   JUDGE_LIKELIHOOD,
   LIST_GENERATION_MODELS,
   LIST_PROJECT_ACTIVITY,
@@ -49,7 +51,9 @@ import { makeWebTools } from "@domain/agent/tools/web-tools.js";
 import { makeUnderstandMediaTool } from "@domain/agent/tools/understand-media.js";
 import { canvasCapabilities } from "@domain/agent/tools/canvas-capabilities.js";
 import { generationModels } from "@domain/agent/tools/generation-models.js";
+import { modelUsageTool } from "@domain/agent/tools/model-usage.js";
 import { getGenerationTemplate } from "@domain/agent/tools/get-generation-template.js";
+import { makeGetSkill } from "@domain/agent/tools/get-skill.js";
 import { productGuide } from "@domain/agent/tools/product-guide.js";
 import { proposeCanvasAction } from "@domain/agent/tools/propose-canvas-action.js";
 import { makeProposeDocumentEdit } from "@domain/agent/tools/propose-document-edit.js";
@@ -125,9 +129,12 @@ export const TOOL_MAP: Readonly<Record<string, (context?: ToolContext) => Tool>>
   [GET_CANVAS_CAPABILITIES]: () => canvasCapabilities,
   [LIST_GENERATION_MODELS]: () => generationModels,
   [GET_PRODUCT_GUIDE]: () => productGuide,
+  [GET_MODEL_USAGE]: () => modelUsageTool,
   // Renders a template in the turn's language when called, so one object
   // serves every turn.
   [GET_GENERATION_TEMPLATE]: () => getGenerationTemplate,
+  // Built each turn from the skills loadSkills read once and keeps; a skills/ that does not load fails the turn's tool set.
+  [GET_SKILL]: () => makeGetSkill(),
   // Holds nothing between calls, so one object serves every turn.
   [PROPOSE_CANVAS_ACTION]: () => proposeCanvasAction,
   // Holds nothing between calls, so one object serves every turn.
@@ -165,6 +172,9 @@ export const BASELINE_TOOLS: readonly string[] = [
   UNDERSTAND_MEDIA,
   ASK_USER,
   REQUEST_SPACE_CONTENT,
+  // A way of working, read before planning a whole piece or a kind of step;
+  // about the work, not the Space in front of the user.
+  GET_SKILL,
   // JUDGE_LIKELIHOOD stays registered in TOOL_MAP but is not offered until
   // the product decides whether and how the Agent uses it (inner#2178).
   // The user's own records: about the project, not the Space in front of
@@ -185,6 +195,7 @@ export const BASELINE_TOOLS: readonly string[] = [
 export const CANVAS_TOOLS: readonly string[] = [
   GET_CANVAS_CAPABILITIES,
   LIST_GENERATION_MODELS,
+  GET_MODEL_USAGE,
   GET_PRODUCT_GUIDE,
   GET_GENERATION_TEMPLATE,
   PROPOSE_CANVAS_ACTION,
@@ -202,6 +213,7 @@ export {
   GET_CANVAS_CAPABILITIES,
   GET_GENERATION_TEMPLATE,
   GET_PRODUCT_GUIDE,
+  GET_MODEL_USAGE,
   JUDGE_LIKELIHOOD,
   LIST_GENERATION_MODELS,
   PROPOSE_CANVAS_ACTION,

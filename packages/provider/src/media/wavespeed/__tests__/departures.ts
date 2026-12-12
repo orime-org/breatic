@@ -21,8 +21,8 @@ export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-s
  * ignores the field (inner#1872, inner#1873), or a field WaveSpeed gained since, fixed to the value the run had before.
  */
 export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; add?: Record<string, unknown>; prompt?: (prompt: string) => string }>> = {
-  // WaveSpeed's prompt description names reference videos <VIDEO_REF_0>, ... from 0; the prompt before provider wrote "the reference video 1".
-  "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/the reference video (\d+)/g, (_m, n: string) => `<VIDEO_REF_${Number(n) - 1}>`) },
+  // Google deprecates control strings such as <IMAGE_REF_0> and asks for plain words (inner#2040); the prompt before provider wrote images as <IMAGE_REF_0>, ... from 0.
+  "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/<IMAGE_REF_(\d+)>/g, (_m, i: string) => `the reference image ${Number(i) + 1}`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
   "muse-image-edit": { rename: { image_urls: "images" } },
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
@@ -80,6 +80,15 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seed-audio-1.5": ["duration", "speed"],
   "seed-audio-1.5-video-to-audio": ["video", "audios"],
   "seed-audio-1.5-video-dubbing": ["video", "language", "glossaries"],
+  // HappyWan, added after the freeze (inner#2350); its bodies are checked in `happywan.test.ts`.
+  "happywan-text-to-video": ["aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-image-to-video": ["image", "end_image", "aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution"],
+  "happywan-motion-control": ["video", "images", "generate_audio", "resolution"],
+  "happywan-talking-avatar": ["image", "audio", "resolution"],
+  // Nano Banana 3, added after the freeze (inner#2352); its bodies are checked in `config/__tests__/nano-banana-3.test.ts`.
+  "nano-banana-3-text-to-image": ["aspect_ratio", "resolution", "transparency", "enable_web_search", "enable_image_search"],
+  "nano-banana-3-edit": ["aspect_ratio", "images", "resolution", "transparency", "enable_web_search", "enable_image_search"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],

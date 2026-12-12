@@ -45,6 +45,7 @@ import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { usersApi } from '@web/data/api/users';
+import { fillMentionBox, mentionBoxEditor, mentionBoxText } from '@web/test-utils/mention-box';
 
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -190,10 +191,7 @@ describe('what a card lets a user do', () => {
     await comment('the first thing');
     await read();
 
-    await userEvent.type(
-      await screen.findByTestId('doc-comment-reply-input'),
-      'the second thing',
-    );
+    fillMentionBox(await screen.findByTestId('doc-comment-reply-input'), 'the second thing');
     await userEvent.click(screen.getByTestId('doc-comment-reply-save'));
 
     expect(await screen.findByText('the second thing')).toBeInTheDocument();
@@ -210,10 +208,9 @@ describe('what a card lets a user do', () => {
     await comment('the first thing');
     await read();
 
-    await userEvent.type(
-      await screen.findByTestId('doc-comment-reply-input'),
-      '   {Enter}',
-    );
+    const box = await screen.findByTestId('doc-comment-reply-input');
+    fillMentionBox(box, '   ');
+    fireEvent.keyDown(box, { key: 'Enter' });
 
     expect(onlyThread().comments).toHaveLength(1);
   });
@@ -294,10 +291,13 @@ describe('what a card lets a user do', () => {
     await comment('the first thing');
     await read();
 
-    expect(screen.getByTestId('doc-comment-reply-input')).toHaveAttribute(
-      'maxlength',
-      String(NOTE_MAX_CHARS),
-    );
+    // The box takes words up to the cap and refuses any letter past it.
+    const box = screen.getByTestId('doc-comment-reply-input');
+    fillMentionBox(box, 'x'.repeat(NOTE_MAX_CHARS));
+    act(() => {
+      mentionBoxEditor(box).chain().focus('end').insertContent('y').run();
+    });
+    expect(mentionBoxText(box)).toBe('x'.repeat(NOTE_MAX_CHARS));
   });
 
   it('offers nothing to press until the reply box holds words', async () => {
@@ -308,10 +308,7 @@ describe('what a card lets a user do', () => {
     expect(screen.queryByTestId('doc-comment-reply-save')).toBeNull();
     expect(screen.queryByTestId('doc-comment-reply-cancel')).toBeNull();
 
-    await userEvent.type(
-      screen.getByTestId('doc-comment-reply-input'),
-      'half a thought',
-    );
+    fillMentionBox(screen.getByTestId('doc-comment-reply-input'), 'half a thought');
 
     expect(screen.getByTestId('doc-comment-reply-save')).toBeInTheDocument();
     expect(screen.getByTestId('doc-comment-reply-cancel')).toBeInTheDocument();
@@ -321,14 +318,11 @@ describe('what a card lets a user do', () => {
     await open();
     await comment('the first thing');
     await read();
-    await userEvent.type(
-      screen.getByTestId('doc-comment-reply-input'),
-      'never mind',
-    );
+    fillMentionBox(screen.getByTestId('doc-comment-reply-input'), 'never mind');
 
     await userEvent.click(screen.getByTestId('doc-comment-reply-cancel'));
 
-    expect(screen.getByTestId('doc-comment-reply-input')).toHaveValue('');
+    expect(mentionBoxText(screen.getByTestId('doc-comment-reply-input'))).toBe('');
     expect(screen.queryByTestId('doc-comment-reply-save')).toBeNull();
     expect(onlyThread().comments).toHaveLength(1);
   });
@@ -338,10 +332,9 @@ describe('what a card lets a user do', () => {
     await comment('the first thing');
     await read();
 
-    await userEvent.type(
-      screen.getByTestId('doc-comment-reply-input'),
-      'answered from the keyboard{Enter}',
-    );
+    const box = screen.getByTestId('doc-comment-reply-input');
+    fillMentionBox(box, 'answered from the keyboard');
+    fireEvent.keyDown(box, { key: 'Enter' });
 
     expect(
       await screen.findByText('answered from the keyboard'),
@@ -358,12 +351,14 @@ describe('what a card lets a user do', () => {
     await comment('the first thing');
     await read();
     const box = screen.getByTestId('doc-comment-reply-input');
-    await userEvent.type(box, 'half a thought');
+    fillMentionBox(box, 'half a thought');
 
+    // A browser starts the composition before the key that picks a character.
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
 
     expect(onlyThread().comments).toHaveLength(1);
-    expect(box).toHaveValue('half a thought');
+    expect(mentionBoxText(box)).toBe('half a thought');
   });
 
   it('takes Shift+Enter as a line inside the reply', async () => {
@@ -371,12 +366,18 @@ describe('what a card lets a user do', () => {
     await comment('the first thing');
     await read();
     const box = screen.getByTestId('doc-comment-reply-input');
-    await userEvent.type(box, 'one');
+    fillMentionBox(box, 'one');
+    act(() => {
+      mentionBoxEditor(box).commands.focus('end');
+    });
 
-    await userEvent.type(box, '{Shift>}{Enter}{/Shift}two');
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
+    act(() => {
+      mentionBoxEditor(box).commands.insertContent('two');
+    });
 
     expect(onlyThread().comments).toHaveLength(1);
-    expect(box).toHaveValue('one\ntwo');
+    expect(mentionBoxText(box)).toBe('one\ntwo');
   });
 
   it('folds a thread nobody is reading down to two comments', async () => {
@@ -477,7 +478,7 @@ describe('what a card lets a user do', () => {
     await comment('the first');
     await read();
 
-    await userEvent.type(screen.getByTestId('doc-comment-reply-input'), '   ');
+    fillMentionBox(screen.getByTestId('doc-comment-reply-input'), '   ');
 
     expect(screen.queryByTestId('doc-comment-reply-save')).toBeNull();
   });
@@ -608,10 +609,7 @@ describe('what a card lets a user do', () => {
     const store = handle.editor.getExtension(CommentsExtension)!.threadStore;
     vi.spyOn(store, 'addComment').mockRejectedValue(new Error('refused'));
 
-    await userEvent.type(
-      screen.getByTestId('doc-comment-reply-input'),
-      'a reply',
-    );
+    fillMentionBox(screen.getByTestId('doc-comment-reply-input'), 'a reply');
     await userEvent.click(screen.getByTestId('doc-comment-reply-save'));
 
     await waitFor(() => {

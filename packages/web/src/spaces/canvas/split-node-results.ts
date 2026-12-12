@@ -14,7 +14,7 @@
  */
 
 import * as Y from 'yjs';
-import { newId, nodeMediaEntries, t, type NodeTaskResult } from '@breatic/shared';
+import { CANVAS_NODES_KEY, newId, nodeMediaEntries, t, type NodeTaskResult } from '@breatic/shared';
 import { canvasApi } from '@web/data/api/canvas';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
@@ -45,7 +45,7 @@ const SPLIT_PREFIX = 'SPLIT';
  */
 export function splitNodeResults(projectId: string, spaceId: string, nodeId: string, userId: string): BuiltGroup | undefined {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
+  const nodes = doc.getMap<Y.Map<unknown>>(CANVAS_NODES_KEY);
   const node = nodes.get(nodeId);
   const type = node?.get('type');
   const data = node?.get('data');

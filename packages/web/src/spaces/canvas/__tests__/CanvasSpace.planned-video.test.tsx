@@ -178,3 +178,17 @@ describe('actual Canvas planned split callback wire', () => {
     expect(miniToolAnalysesApi.start).not.toHaveBeenCalled();
   });
 });
+
+// Annotate names the node in the canvas session; the node pauses its own player from there (inner#2222 design 4.1).
+describe('Annotate on a video node', () => {
+  it('names the node whose annotations are open', () => {
+    vi.mocked(useCanvasVideoBindings).mockReturnValue(presentation(GRID));
+    act(() => canvasSessions.of(SPACE).getState().closeActivePanel());
+    mount();
+    const node = document.querySelector(`.react-flow__node[data-id="${SOURCE}"]`);
+    if (node === null) throw new Error('Video node was not rendered');
+    fireEvent.contextMenu(node);
+    fireEvent.click(screen.getByTestId('node-menu-annotate'));
+    expect(canvasSessions.of(SPACE).getState().mediaAnnotationNodeId).toBe(SOURCE);
+  });
+});

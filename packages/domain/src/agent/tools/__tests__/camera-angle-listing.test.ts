@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The agent learns from the model listing what each camera-angle value of
- * Qwen Image Multiple Angles means, so a proposal for "the right side" lands on
- * the subject's right rather than on the viewer's.
+ * The multi-angle model belongs to the multi-angle mini-tool (inner#2381): the
+ * agent's image-to-image listing does not offer it, so no proposal reaches it.
  */
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -15,14 +14,14 @@ import {
   type PricedModelsForMode,
 } from "@domain/agent/tools/generation-models.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
 } from "@domain/model-catalog/__tests__/catalog-env.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {
@@ -46,14 +45,8 @@ async function qwenBlock(): Promise<string> {
   return lines.slice(start, end < 0 ? undefined : end).join("\n");
 }
 
-describe("camera angles in the model listing", () => {
-  it("says which side 90 and 270 are, on the grid the model takes", async () => {
-    const line = await qwenBlock();
-    expect(line).not.toBe("");
-    expect(line).toContain("90 the subject's own right side");
-    expect(line).toContain("270 the subject's own left side");
-    expect(line).toContain("0 to 315 in steps of 45");
-    expect(line).toContain("-30 to 60 in steps of 30");
-    expect(line).toContain("0 close-up, 1 medium shot, 2 wide shot");
+describe("the multi-angle model in the model listing", () => {
+  it("is not offered in image to image", async () => {
+    expect(await qwenBlock()).toBe("");
   });
 });

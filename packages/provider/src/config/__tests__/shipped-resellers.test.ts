@@ -6,7 +6,7 @@ import { buildBody } from "../../media/body.js";
 import { estimateCost, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { droppedValues, type MediaBinding } from "../schema.js";
-import { catalog, disjuncts, resolvedParams, shipped } from "./shipped.js";
+import { catalog, disjuncts, resolvedParams, shipped, directKeys } from "./shipped.js";
 
 /**
  * The reseller each catalog model is bound to besides WaveSpeed and its id there: on OpenRouter
@@ -30,6 +30,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "gpt-image-2.6-flare-text-to-image": { openrouter: "openai/gpt-image-2.6-flare" },
   "grok-imagine-image-v2.0-text-to-image": { openrouter: "x-ai/grok-imagine-image-2.0" },
   "nano-banana-2": { openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-3-text-to-image": { openrouter: "google/gemini-nano-banana-3" },
+  "nano-banana-3-edit": { openrouter: "google/gemini-nano-banana-3" },
   "nano-banana-2-relight": { openrouter: "google/gemini-3.1-flash-image" },
   "nano-banana-2-quick-edit": { openrouter: "google/gemini-3.1-flash-image" },
   "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },
@@ -97,6 +99,11 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "seedance-2.5-flash-motion-control": {},
   "omnihuman-1.5": {},
   "seedance-2.5-talking-avatar": {},
+  "happywan-text-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-image-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-reference-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-motion-control": {},
+  "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
   "sam3-video-rle": {},
@@ -170,8 +177,8 @@ describe("the reseller upstreams", () => {
 });
 
 describe("the reseller bindings that serve only part of a model, or always send a field", () => {
-  it("names Gemini Omni reference videos on WaveSpeed the way its schema says", () => {
-    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "<IMAGE_REF_{i}>", videos: "<VIDEO_REF_{i}>" });
+  it("names Gemini Omni references on WaveSpeed in plain words, as Google's guide asks", () => {
+    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "the reference image {n}", videos: "the reference video {n}" });
   });
 
   it.each(["wavespeed", "openrouter"])("names HappyHorse 1.1 reference images on %s as [Image n]", (upstream) => {
@@ -185,7 +192,7 @@ describe("the reseller bindings that serve only part of a model, or always send 
 });
 
 describe("the limits a reseller states beyond its schema", () => {
-  const provider = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+  const provider = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: JUDGED_AT });
@@ -325,6 +332,10 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [0.5] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1] } }, "[1, 15]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
+    ["happywan-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 23] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 22] } }, "45 seconds"],
+    ["happywan-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 23] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 22] } }, "45 seconds"],
+    ["happywan-motion-control", { prompt: "x".repeat(5001), params: { video: URL_A } }, { prompt: "x".repeat(5000), params: { video: URL_A } }, "5,000"],
+    ["happywan-talking-avatar", { prompt: "x".repeat(5001), params: { image: URL_A, audio: URL_A } }, { prompt: "x".repeat(5000), params: { image: URL_A, audio: URL_A } }, "5,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
     ["gpt-image-2.6-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
@@ -732,7 +743,7 @@ describe("the limits a reseller states beyond its schema", () => {
         for (const when of movedByOne(reject.when)) {
           const key = `${model}: ${when}`;
           const moved = { ...definition, rejects: rejects.map((r, j) => (j === i ? { ...r, when } : r)) };
-          const mutant = createProvider({ config: { ...config, media: { models: { [model]: moved } } }, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+          const mutant = createProvider({ config: { ...config, media: { models: { [model]: moved } } }, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
           const told = (await verdicts(mutant.pricingRules(model))).some((v, k) => v !== before[k]);
           if (EQUIVALENT[key] === undefined) {
             if (!told) loose.push(key);

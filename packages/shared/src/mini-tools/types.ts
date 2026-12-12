@@ -334,11 +334,10 @@ interface MiniToolBase {
   /** Present on a tool the user draws on the node for. */
   readonly drawing?: MiniToolDrawing;
   /**
-   * Present on a tool the user marks the picture up with — shapes, arrows,
-   * lines, pen strokes and text that stay selectable until the run — for
-   * people to read rather than for a model.
+   * Present on a tool no node offers any more. It stays in the registry so the
+   * records it left (task rows, activity, node history) still find its name.
    */
-  readonly markup?: true;
+  readonly retired?: true;
   /**
    * Present on a tool that grows the picture past its edges: the run sends,
    * in place of the source, the picture padded onto the larger canvas under

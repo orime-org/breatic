@@ -279,3 +279,13 @@ export function useProjectSpaceList(projectId: string): ReadonlyArray<ProjectSpa
   }, [doc]);
   return spaces;
 }
+
+/**
+ * A Space's name as the project meta document holds it now (inner#2342: an annotation notice keeps it).
+ * @param projectId - The project.
+ * @param spaceId - The Space.
+ * @returns Its name, or empty when the document does not list it.
+ */
+export function spaceNameOf(projectId: string, spaceId: string): string {
+  return readSpaces(getDoc(docName.projectMeta(projectId))).find((space) => space.id === spaceId)?.name ?? '';
+}

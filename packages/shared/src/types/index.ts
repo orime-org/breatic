@@ -110,6 +110,7 @@ export type {
 } from "@shared/types/model-catalog.js";
 export {
   modelCatalogSchema,
+  RELAXED_MODERATION,
   sanitizeModelCatalog,
   PARAM_FILLS,
   IMAGE_GENERATION_MODES,

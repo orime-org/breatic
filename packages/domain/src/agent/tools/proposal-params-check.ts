@@ -28,9 +28,6 @@ export function theirsToFill(name: string, info: ParamInfo): boolean {
   return info.valuesFrom !== undefined || name === PANEL_EDITOR_PARAM;
 }
 
-/** How many values a refusal lists before it falls back to the range and step. */
-const LISTED_STEPS = 12;
-
 /**
  * Why a number sits between two steps of its slider, or null when it is on one.
  *
@@ -45,12 +42,7 @@ function offStepReason(key: string, value: number, info: ParamInfo): string | nu
   const { min, max, step } = info;
   if (min === undefined || max === undefined || step === undefined || step <= 0) return null;
   if (onStep(value, min, step)) return null;
-  const count = Math.floor((max - min) / step + 1e-9) + 1;
-  const takes =
-    count <= LISTED_STEPS
-      ? Array.from({ length: count }, (_, i) => Number((min + i * step).toFixed(6))).join(", ")
-      : `values from ${String(min)} to ${String(max)}`;
-  return `"${key}" moves in steps of ${String(step)} from ${String(min)}, so it takes ${takes}, not ${String(value)}.`;
+  return `"${key}" moves in steps of ${String(step)} from ${String(min)}, so it takes values from ${String(min)} to ${String(max)}, not ${String(value)}.`;
 }
 
 /**

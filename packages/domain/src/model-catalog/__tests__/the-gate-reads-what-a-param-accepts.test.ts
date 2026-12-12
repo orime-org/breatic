@@ -21,6 +21,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   useFixtureCatalog,
   restoreRealCatalog,
+  fixtureUsage,
 } from "@domain/model-catalog/__tests__/fixture-catalog.js";
 
 /** A video model taking one picture, under a name of its own. */
@@ -30,6 +31,7 @@ const VIDEO = [
   '    display_name: "Own Spelling Model"',
   '    mode: "i2v"',
   "    takes_prompt: true",
+  ...fixtureUsage(["portrait"]),
   "    cost_per_call: 1",
   "    generation_time: 10",
   "    params:",

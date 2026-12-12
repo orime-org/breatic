@@ -25,7 +25,7 @@ import { cellsItem } from '@web/spaces/document/document-to-agent';
 import { cellsClipped, writeClipped, type Clipped } from '@web/spaces/document/document-table-copy';
 import { canDragFrom } from '@web/spaces/document/document-table-drag';
 import { PASTED_MEDIA_KEY, type PastedMediaJudge } from '@web/spaces/document/document-external-media';
-import { readTransfer, type Transfer } from '@web/spaces/document/document-paste-read';
+import { readTransfer, transferOf } from '@web/spaces/document/document-paste-read';
 import { judgedTable } from '@web/spaces/document/document-put';
 import { withoutRowIds } from '@web/spaces/document/document-comment-paste';
 import { readClipboard, type ClipboardText } from '@web/lib/read-clipboard';
@@ -207,16 +207,6 @@ export async function cutTableLine(editor: LineEditor, cellPos: number, scope: L
   } finally {
     held.release();
   }
-}
-
-/**
- * One type of the clipboard, as a paste event's data hands it.
- * @param type - The type.
- * @param value - Its text.
- * @returns The transfer.
- */
-function transferOf(type: 'text/html' | 'text/plain', value: string): Transfer {
-  return { types: [type], getData: (asked: string) => (asked === type ? value : '') };
 }
 
 /**

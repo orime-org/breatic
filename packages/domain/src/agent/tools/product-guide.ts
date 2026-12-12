@@ -36,7 +36,7 @@ import {
   type GenerationTemplate,
   type NodeType,
 } from "@breatic/shared";
-import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
+import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
@@ -50,7 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
   {
     group: "Everywhere in a Project",
     sections: [
-      ["The top bar", "the project name, members, sharing, credits and the account menu"],
+      ["The top bar", "the project name, members, sharing, credits, the bell and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
@@ -61,8 +61,8 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
-      ["Node menus", "a node's right-click menu and toolbar, and the menus for a group or several nodes"],
-      ["Notes", "sticky notes on the canvas"],
+      ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
@@ -79,10 +79,11 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["Document spaces", "writing, formatting, pasting and media in a document"],
       ["Document formulas", "typing, inserting and editing LaTeX formulas in a document"],
-      ["Document comments", "leaving, answering, resolving and deleting comments in a document"],
+      ["Document comments", "leaving, answering, resolving and deleting comments in a document, and mentioning members in them"],
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
+      ["Document opening files", "opening a PDF, Word, Markdown, TXT or HTML file into a document, at the end or over the whole body"],
       ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
@@ -113,12 +114,42 @@ export const CREATABLE = ["text", "image", "audio", "video"] as const satisfies 
 type Creatable = (typeof CREATABLE)[number];
 
 /**
+ * How @ mentions a member and whom an annotation's notices reach (inner#2342), said of one kind of annotation, as
+ * the notice rules in `annotation-notices.service.ts` and web `notice-recipients.ts` decide them.
+ * @param where - The boxes that offer @, as the section names them.
+ * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @param rewritable - Whether its words can be rewritten after posting.
+ * @returns The sentences.
+ * @throws {never} Never.
+ */
+function mentionsReach(where: string, thing: string, rewritable: boolean): string {
+  return `Typing @ in ${where} lists the Project's members, viewers included, and typing on narrows the list by name; ` +
+    `picking one puts @ and their name in the words. Once the ${thing} or reply is posted, each Project member it ` +
+    "mentions gets a notice in their bell, the writer excepted" +
+    (rewritable ? "; rewriting it tells only those newly mentioned. " : ". ") +
+    `Whoever wrote the ${thing}, replied to it or was mentioned in it is told in their bell of every reply someone ` +
+    "else posts later, once each: someone that reply mentions gets only the mention. ";
+}
+
+/**
  * A message as the user's screen shows it, quoted.
  * @param message - The message, already translated.
  * @returns The message between double quotes.
  */
 function quoted(message: string): string {
   return `"${message}"`;
+}
+
+/**
+ * How the generation panel opens, for each section that works inside it: sections are read alone, and a reply built
+ * on one that leaves this out starts inside a panel the user has not opened (inner#2317).
+ * @returns The sentence.
+ * @throws {never} Never.
+ */
+function opensGenerationPanel(): string {
+  return `The generation panel opens just below a picture, video or sound node: right-click the node and choose ` +
+    `${quoted(t("canvas.nodeMenu.generate"))}, or click it so that it is the only node selected, unless ` +
+    `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the canvas's shortcuts list. `;
 }
 
 /**
@@ -266,7 +297,7 @@ const BILLED_BY_RUN_TIME = "billed by how long it runs";
 function miniToolLines(): string[] {
   return MINI_TOOL_SOURCES.flatMap(([source, name]) => [
     `- ${name}:`,
-    ...MINI_TOOLS.filter((tool) => tool.source === source).map(
+    ...miniToolsFor(source).map(
       (tool) =>
         `  - ${quoted(t(tool.labelKey))}: ${tool.guide}${tool.run.kind === "container" ? ` (${BILLED_BY_RUN_TIME})` : ""}.`,
     ),
@@ -416,10 +447,19 @@ export function renderProductGuide(): string {
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +
-      `goes once it is answered or runs out. Any other item shows ${quoted(t("notifications.markRead"))}, ` +
-      "which takes it off the list. While any such item is there, the header has " +
-      `${quoted(t("notifications.markAllRead"))} beside the count, which takes all of them off at once and leaves ` +
-      "the items someone is waiting on.",
+      `goes once it is answered or runs out. Someone mentioning the user in an annotation, or replying to one ` +
+      `the user wrote, replied to or was mentioned in, shows who and in which Space, the words written, and ` +
+      `${quoted(t("notifications.openAnnotation"))}, which opens that Project and Space with the annotation open, ` +
+      `even one marked resolved; ${quoted(t("annotation.mention.spaceGone"))}, ` +
+      `${quoted(t("annotation.mention.threadGone"))} or, for a document comment, ` +
+      `${quoted(t("annotation.mention.commentGone"))} says when it is gone, ` +
+      `${quoted(t("annotation.mention.contentGone"))} when the words or media block a document comment was on were ` +
+      `deleted (the comment comes back with them), and ${quoted(t("annotation.mention.earlierMedia"))} when the note is on a picture, video ` +
+      `or sound its node no longer shows, where someone who can only view is told ` +
+      `${quoted(t("annotation.mention.earlierMediaReadOnly"))}; opening one also takes it off the list. ` +
+      `Any other item shows ${quoted(t("notifications.markRead"))}, which takes it off the list. While any item no one ` +
+      `is waiting on is there, the header has ${quoted(t("notifications.markAllRead"))} beside the count, which takes ` +
+      "all of those off at once, annotation notices included, and leaves the items someone is waiting on.",
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
@@ -840,6 +880,17 @@ export function renderProductGuide(): string {
       "On a picture, video, sound or text node the rows are, top to bottom:",
     `- ${quoted(t("canvas.nodeMenu.generate"))}${generateNotOffered()} and ` +
       `${quoted(t("canvas.nodeMenu.upload"))}.`,
+    `- ${quoted(t("canvas.nodeMenu.replace"))}: puts the content of another node on the canvas into this one. A bar ` +
+      `at the top of the canvas says ${quoted(t("canvas.replaceContent.pickBanner"))}; nodes of the same kind that ` +
+      "hold something different stay bright and glow under the pointer, and every other node, this one included, " +
+      "fades. Clicking a bright one gives this node its content (on a picture, video or sound node, together with " +
+      `its row of results; until the new content lands, the node's bottom edge says ` +
+      `${quoted(t("canvas.replaceContent.pending"))}); this node keeps its name, place, links, group and the @ ` +
+      "references to it, and the other " +
+      `node does not change. Esc or ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar cancels. The old ` +
+      "content and the new one both go into the node's history, from which the old one can be put back (its row is " +
+      `described further down this list). A locked node refuses it, and a replacement that does not go through says ` +
+      `${quoted(t("canvas.replaceContent.failed"))}`,
     `- On a picture node, ${quoted(t("canvas.nodeMenu.resetEmpty"))}: a panel under the node, headed ` +
       `${quoted(t("canvas.emptyImage.title"))}, has ${quoted(t("canvas.emptyImage.sections.ratio"))}, ` +
       `${quoted(t("canvas.emptyImage.sections.resolution"))} (width ${quoted(t("canvas.emptyImage.width"))} and ` +
@@ -854,7 +905,8 @@ export function renderProductGuide(): string {
       `an earlier one back, and a failed attempt shows ${quoted(t("canvas.history.failed"))}. The panel is headed ` +
       `${quoted(t("canvas.history.title"))} with the number of entries, closes with its X, and ends with ` +
       `${quoted(t("canvas.history.end"))} once everything is loaded. A pasted or duplicated picture, video or ` +
-      `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry, and a text ` +
+      `sound node that holds a file starts with one ${quoted(t("canvas.history.typeUpload"))} entry for it and one ` +
+      `for each other finished result in its row of results, and a text ` +
       `node with words in it with one ` +
       `${quoted(t("canvas.history.typeSnapshot"))} entry. A node with none shows ` +
       `${quoted(t("canvas.history.empty.title"))} and ${quoted(t("canvas.history.empty.hint"))} If it cannot ` +
@@ -905,6 +957,38 @@ export function renderProductGuide(): string {
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.tools"))}, described under Mini-tools, ` +
       "greyed while the node holds nothing.",
+    `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.annotate"))}, which everyone on the project ` +
+      "sees, viewers too (theirs is the only item on their menu): it opens the node's picture, video or sound full " +
+      `screen, headed with the word for annotations and the node's name, and a list down ` +
+      `the right with ${quoted(t("canvas.mediaAnnotation.filterOpen"))} and ${quoted(t("canvas.mediaAnnotation.filterAll"))} ` +
+      "at its top and each note numbered in time order, notes with no time first. A video has its player with a " +
+      `filmstrip under it; a sound shows its time large, with ${quoted(t("canvas.mediaAnnotation.audioHint"))} under it ` +
+      "for anyone who can write there, and its waveform below. Each note with a time shows on that strip as a mark, a " +
+      "range as a band (over a video's filmstrip, as a thin bar just above it), with a small tab at the top edge of the strip over where it starts that names the note on hover. " +
+      "Pressing anywhere else on the strip moves the playhead. Pressing a note in the list, its tab on the strip or its numbered pin selects it: the player " +
+      "pauses and goes to its time (on a video, to the frame its pin or drawing is on), and its card opens under it in the list, its row keeping only its number and where it points, where it can be replied to, resolved, " +
+      "reopened or deleted, and where the author's own words carry a small pencil that opens them for rewriting. Pressing the selected note again lets go of it and closes its card. " +
+      mentionsReach("a box there", "note", true) +
+      "Anyone but a viewer writes in the box at the bottom of the list, unless the node is locked, when the window only reads, " +
+      `which shows ${quoted(t("canvas.mediaAnnotation.placeholder"))}: on a video or sound the note takes the ` +
+      "playhead's time, shown above the box; dragging along the strip, or pressing I and O, makes it a range, and " +
+      "pressing the time shown takes the time off so the note is about the whole video or sound, and pressing it " +
+      "again puts it back. The left and right arrow keys move the playhead by one frame on a video and a " +
+      `hundredth of a second on a sound. On a picture or video, ${quoted(t("canvas.mediaAnnotation.pin"))} above ` +
+      `the picture places a numbered pin where the picture is pressed, and ${quoted(t("canvas.mediaAnnotation.draw"))} ` +
+      `offers ${quoted(t("canvas.miniTool.mark.select"))}, ${quoted(t("canvas.miniTool.mark.arrow"))}, ` +
+      `${quoted(t("canvas.miniTool.mark.rect"))}, ${quoted(t("canvas.miniTool.mark.ellipse"))}, ` +
+      `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
+      `${quoted(t("canvas.miniTool.mark.text"))} with a size slider and colour dots, plus undo, redo and clear, in the same row; ` +
+      "while drawing, Delete or Backspace deletes the selected shape and Cmd+Z or Ctrl+Z steps through the drawing. " +
+      "On a video a pin and drawing belong to the frame on screen when the note is sent and show only on that frame or while " +
+      "their note is selected. Notes belong to what the node shows: a node given a new picture, video or sound " +
+      "lists that one's notes, and the earlier ones come back when it is restored from History. Notes go with " +
+      "the node when it is deleted, come back when that is undone, and are not copied with it. A node with open notes on " +
+      "what it shows carries a small speech-bubble mark with their count at its top right, above the full-screen button " +
+      "on a picture or video; with none open the mark has no number and shows only while the pointer is on the node. " +
+      "Pressing it opens the annotations, so anyone on the project can reach them without the node menu. Closing with words " +
+      `not yet sent asks ${quoted(t("canvas.mediaAnnotation.discardTitle"))}`,
     `- ${quoted(t("canvas.contextMenu.copy"))} (Cmd/Ctrl+C) and ${quoted(t("canvas.contextMenu.duplicate"))} ` +
       "(Cmd/Ctrl+D), which places a copy slightly below and to the right, a step further while another node " +
       "already starts there. A copy, pasted or duplicated, carries the original's content but not its history, " +
@@ -950,7 +1034,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))} under the box; ` +
       `${quoted(t("canvas.annotation.save"))} or Enter posts it, Shift+Enter starts a new line. With words in the ` +
       "box, the first Esc clears them; closing the note any other way keeps an unsent reply for when it is " +
-      "opened again. The note and each " +
+      "opened again. " +
+      mentionsReach("the box that writes a note, a reply or a rewrite", "note", true) +
+      "The note and each " +
       "reply have their own three dots: the author's offer " +
       `${quoted(t("canvas.annotation.edit"))}, which opens the words in a box with ` +
       `${quoted(t("canvas.annotation.cancel"))} and ${quoted(t("canvas.annotation.save"))}, and ` +
@@ -1164,7 +1250,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.task.alreadyStarted"))} A node with a waiting task cannot be deleted, as with a running one.`,
     "",
     "## Inside the generation panel",
-    "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
+    opensGenerationPanel() +
+      "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
       "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
       "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
       "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
@@ -1238,18 +1325,6 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.focalLength"))} and ${quoted(t("canvas.generatePanel.aperture"))} as ` +
       "well as the camera itself; the wheels only apply while the switch reads " +
       `${quoted(t("canvas.generatePanel.switchOn"))}.`,
-    "- On Qwen Image Multiple Angles (picture panel, Image to Image), the settings popover holds a " +
-      `${quoted(t("canvas.generatePanel.cameraAngle.title"))} control: a small 3D view with the first picture the ` +
-      "model is sent on a card in the middle and a camera on a sphere round it. Dragging moves the camera under the " +
-      "pointer, round and over the card; the wheel moves it nearer or further; with the view focused, the arrow keys " +
-      "step it round and up or down, and + and - step it nearer and further. On release it settles on the nearest of " +
-      "the poses the model makes: eight sides (front, the subject's own right, back, the subject's own left and the " +
-      "four between) at four heights from a low angle to a high angle, and three distances from a close-up to a wide " +
-      "shot. The pose's name (in English in every interface language: Front, Eye level, Medium shot and so on) shows " +
-      "above the view and on the settings pill, three sliders beside the view follow it, " +
-      `and ${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a ` +
-      "medium shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
-      `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))}`,
     `- Video panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then after a thin divider one button ` +
       "for each source slot. " +
       "A model that takes style images adds the same style area at the end, after its own thin divider, and it " +
@@ -1257,10 +1332,20 @@ export function renderProductGuide(): string {
       "will not run without one still needs it mentioned with @. The " +
       "settings pill shows values such as 16:9 · 720p · 8s; clicking it opens " +
       `${quoted(t("canvas.generatePanel.ratio"))}, ${quoted(t("canvas.generatePanel.resolution"))}, ` +
-      `${quoted(t("canvas.generatePanel.duration"))}, ${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
+      `${quoted(t("canvas.generatePanel.duration"))} (one button per length, or a slider showing the seconds beside ` +
+      "it when the model offers more than eight lengths), " +
+      `${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
-      "out.",
+      "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. Some " +
+      `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
+      "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
+      "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
+      `and clicking it opens ${quoted(t("canvas.generatePanel.relaxedModeration.title"))}, a dialog with the email ` +
+      `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
+      `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
+      "there for a model that runs on the payer's own key, and only the user can turn it on.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +
@@ -1298,7 +1383,7 @@ export function renderProductGuide(): string {
       "adding up to the video's length: the plus takes a second from another shot and the minus gives one to " +
       "the shot after it, or to the one before it on the last shot, so the minus is greyed at one second or " +
       "when there is only one shot, and the plus is greyed when no other shot has a second to spare. In the " +
-      "settings pill a duration shorter than the number of shots is greyed, and picking another one, or another " +
+      "settings pill a duration shorter than the number of shots is greyed, or out of the duration slider's reach, and picking another one, or another " +
       "model, re-splits the shots. A duration shortened while the shots were not showing can leave fewer seconds than shots; " +
       "they then stay as they were and pressing generate says they do not add up: remove shots until there are " +
       "no more shots than seconds, and the rest are re-split, or pick a duration at least as long as the number " +
@@ -1360,7 +1445,8 @@ export function renderProductGuide(): string {
       "prompt box; make a new node instead.",
     "",
     "## Source slots",
-    "Some modes and models take a particular source in a place of its own and show a button for each, after the " +
+    opensGenerationPanel() +
+      "Some modes and models take a particular source in a place of its own and show a button for each, after the " +
       "divider, an icon over its name, which says on hover what to pick. On the video panel: " +
       `${quoted(t("canvas.generatePanel.firstFrame"))}, ${quoted(t("canvas.generatePanel.endFrame"))}, ` +
       `${quoted(t("canvas.generatePanel.characterImage"))}, ${quoted(t("canvas.generatePanel.drivingVideo"))}, ` +
@@ -1410,7 +1496,8 @@ export function renderProductGuide(): string {
       "else connected into a sound node shows faded in the strip above the prompt; a model that reads one takes it " +
       "in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
-    `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
+    opensGenerationPanel() +
+      `In it, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
       `${quoted(t("canvas.generatePanel.reference"))} again stops. To remove a connection, select it and press the ` +
       `scissors at its middle, right-click it and choose ${quoted(t("canvas.edge.delete"))}, or press the X on ` +
@@ -1531,21 +1618,7 @@ export function renderProductGuide(): string {
       "the picture. A rectangle or ellipse fills on a mask and is an outline on a sketch; the eraser removes only " +
       "what was drawn. While the panel is open, Cmd+Z or Ctrl+Z and the undo and redo in the view bar step through " +
       "the drawing, and the arrow stays greyed out until something is drawn. " +
-      `${quoted(t("canvas.miniTool.image.mark.label"))} writes notes on the picture for people to read: its panel ` +
-      `starts with ${quoted(t("canvas.miniTool.mark.select"))}, ${quoted(t("canvas.miniTool.mark.arrow"))}, ` +
-      `${quoted(t("canvas.miniTool.mark.rect"))}, ${quoted(t("canvas.miniTool.mark.ellipse"))}, ` +
-      `${quoted(t("canvas.miniTool.mark.line"))}, ${quoted(t("canvas.miniTool.mark.pen"))} and ` +
-      `${quoted(t("canvas.miniTool.mark.text"))}, then undo, redo and clear, with the same size slider and colour ` +
-      "dots below. A shape or text drawn goes back to selecting; until the arrow is pressed, anything drawn can be " +
-      "selected, moved, resized, restyled or deleted with Delete or Backspace, which then deletes that object and " +
-      "not the node. Shapes, lines and pen strokes are picked by pressing on or right beside their line, and a " +
-      "press inside an outlined shape reaches what is under it, except that the selected one can be dragged from " +
-      "anywhere inside its frame, unless the press lands on something drawn above it, which is picked instead; a " +
-      "text is picked anywhere in its box. While the panel is open, Cmd+Z or Ctrl+Z and the view bar's undo and redo step through the " +
-      "markup as a whole, and the [ and ] keys step the size of the selected object, or of the next one drawn when " +
-      "none is selected; while a text is being typed, these keys act on the text itself. " +
-      "The arrow stays greyed out until something is drawn or written, and the result is a plain " +
-      `picture. ${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
+      `${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
       "picture: drag them out past its edges, and once the frame is larger the picture can be dragged inside it. " +
       `The panel's ${quoted(t("canvas.miniTool.param.aspect.label"))} offers Free, 1:1, 2:3, 3:2, 3:4, 4:3, ` +
       "9:16 and 16:9; picking a ratio reshapes the frame around the picture and puts the picture back where it " +
@@ -1567,8 +1640,17 @@ export function renderProductGuide(): string {
       `and when none can be used pressing the arrow says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
       "detail of its own. " +
-      `${quoted(t("canvas.miniTool.image.angle.label"))} shows the same ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
-      "sphere and sliders as the generation panel, with the picture on the card in the middle. " +
+      `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
+      "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
+      "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
+      "view focused, the arrow keys step it round and up or down, and + and - step it nearer and further. On release " +
+      "it settles on the nearest of the poses the model makes: eight sides (front, the subject's own right, back, the " +
+      "subject's own left and the four between) at four heights from a low angle to a high angle, and three distances " +
+      "from a close-up to a wide shot. The pose's name (in English in every interface language: Front, Eye level, " +
+      "Medium shot and so on) shows above the view, three sliders beside the view follow it, and " +
+      `${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a medium ` +
+      "shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
+      `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))} ` +
       `${quoted(t("canvas.miniTool.image.relight.label"))} opens a wider panel in two columns: on the left a ` +
       `${quoted(t("canvas.miniTool.relight.lightTitle"))} sphere, whose dot is the light, glowing in the colour chosen, with ` +
       `${quoted(t("canvas.generatePanel.param.light_azimuth"))} and ${quoted(t("canvas.generatePanel.param.light_elevation"))} ` +
@@ -1603,13 +1685,12 @@ export function renderProductGuide(): string {
       "Once every clip's length is known, the bottom line starts with how long the joined result runs, which follows the crossfade. " +
       `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the arrow stays greyed out. ` +
       `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the arrow, until clips are taken out. The result is ` +
-      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust, markup and " +
+      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
       `grid split are free, ${quoted(t("canvas.miniTool.video.extract-frames.label"))} uses no credits and its bottom line shows ` +
       `${quoted(t("canvas.miniTool.panel.free"))}, the tools marked (${BILLED_BY_RUN_TIME}) in this section's list are billed that way, ` +
-      "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel; in " +
-      `${quoted(t("canvas.miniTool.image.mark.label"))}, Esc first leaves the text being typed, then lets go of ` +
-      "the selected object, and only then closes the panel. While a tool that draws on the picture itself is open " +
-      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), the " +
+      "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel. " +
+      "While a tool that draws on the picture itself is open " +
+      "(a crop box, an expand frame, the grid's lines and tiles or a drawing), the " +
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
       "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
       "Pressing the arrow puts the result in new nodes to " +
@@ -1628,7 +1709,10 @@ export function renderProductGuide(): string {
       "anything drawn or written on it is cleared.",
     "",
     "## Mentions",
-    "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
+    "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
+      "Mentioning a node is done in a generation panel's prompt. " +
+      opensGenerationPanel() +
+      "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
       "up to eight rows and goes away while they match none; the arrow keys move through it, Enter picks and Esc closes it. Only choosing a row makes " +
@@ -1820,7 +1904,8 @@ export function renderProductGuide(): string {
     "- Into one of the mode's source slots: it is not @'d. A slot a proposal filled from a node holding material " +
       "arrives holding it. For an empty node an orange note says which slot to pick it into, and a required slot " +
       "left empty stops the run. Once that node holds its file or its generated result, the user opens the panel " +
-      "of the node it feeds, presses that slot's button and clicks the node.",
+      `of the node it feeds (right-click it and choose ${quoted(t("canvas.nodeMenu.generate"))}), presses that slot's ` +
+      "button and clicks the node.",
     "- Into a song model's lyrics box: a text node @'d in the lyrics box, where a proposal arrives with it " +
       "already @'d; it is not @'d in the style prompt above it.",
     "",
@@ -2257,7 +2342,8 @@ export function renderProductGuide(): string {
       `with no reload button, and says ${quoted(t("spaces.threeD.unsupportedOld"))}`,
     "",
     "## 3D appearance",
-    `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, the properties panel has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
+    `Selecting an object opens the properties panel on the right, unless the viewfinder or the director console is open; ${quoted(t("spaces.threeD.properties"))} in the bar at the bottom right opens it too. ` +
+      `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, it has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
       `Its title row has ${quoted(t("spaces.threeD.look.resetAll"))} at the right, greyed while the object has no changes. Below it is one row per part of the model: a small swatch of the part's colour, or of its image, ` +
       `the part's name from the model (a part without a name, or with the name of an earlier part, is called Part followed by its place in the list), and a dot on parts that were changed. ` +
       `Parts are listed in the model's order; ${quoted(t("spaces.threeD.look.defaultPart"))} holds whatever has no material of its own and comes last. Built-in models name every part by number. ` +
@@ -2585,7 +2671,8 @@ export function renderProductGuide(): string {
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
     `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
-      "stands a column of buttons, each showing only its name on hover. First is a speech bubble, " +
+      "stands a column of buttons, each showing only its name on hover. First, for those who can edit, is an open-folder " +
+      "button (see the Document opening files section), then a line, then a speech bubble, " +
       `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
       "opens the comments panel. Then come a clock button (see Document snapshots), " +
       "four extract buttons and a palette button (see Document setting cards). " +
@@ -2593,10 +2680,11 @@ export function renderProductGuide(): string {
       "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
+    "- Opening a file: putting a PDF, Word, Markdown, TXT or HTML file at the end of the body or over it is in the Document opening files section.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the comments button, opens and shuts " +
+    "- The heading outline: an icon at the top left of the body, level with the first button of the column at the top right, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
@@ -2625,10 +2713,14 @@ export function renderProductGuide(): string {
       `a highlight, and a box, ${quoted(t("spaces.document.comment.placeholder"))}, waits next to them. Enter ` +
       `or ${quoted(t("spaces.document.comment.save"))} posts it, Shift+Enter starts a new line, and Esc or ` +
       `${quoted(t("spaces.document.comment.cancel"))} drops it; both buttons appear once something is typed. ` +
-      "With nothing typed yet, clicking anywhere outside its card also drops it. A comment holds up to 300 " +
+      "With nothing typed yet, clicking anywhere outside its card also drops it. " +
+      mentionsReach("the box that writes a comment or a reply", "comment", false) +
+      "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
-      `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
+      `${quoted(t("spaces.document.comment.cannotWrite"))} ` +
+      `The speech bubble in the column at the body's top right, ${quoted(t("spaces.document.rail.comments"))} on hover, opens the panel ` +
+      "without writing a comment. The panel's header has " +
       `${quoted(t("spaces.document.comment.filterOpen"))} (chosen when opening from the document menu), ` +
       `${quoted(t("spaces.document.comment.filterAll"))}, each followed by a small grey count of the cards ` +
       "it holds when it holds any, and an X that closes it; closing it drops anything not " +
@@ -2651,8 +2743,8 @@ export function renderProductGuide(): string {
       `writer or an owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
       `the card under ${quoted(t("spaces.document.comment.filterAll"))}, where ` +
       `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. Viewers can open the panel and read, but ` +
-      "not comment, answer, resolve or delete. A card whose words are all deleted leaves the panel until undo " +
-      `brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
+      "not comment, answer, resolve or delete. A card whose words or media block are all deleted leaves the panel " +
+      `until undo brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
       `was typed is kept. With no comments the panel shows ${quoted(t("spaces.document.comment.empty"))} ` +
       `With only resolved ones, ${quoted(t("spaces.document.comment.filterOpen"))} shows ` +
       `${quoted(t("spaces.document.comment.nothingUnresolved"))}`,
@@ -2699,6 +2791,17 @@ export function renderProductGuide(): string {
       "for everyone at once; Cmd/Ctrl+Z takes it back. Comments are kept: those the snapshot had go back where they " +
       "were; later ones lose their place as if their text were deleted. " +
       "Deleting a snapshot asks first and cannot be undone.",
+    "",
+    "## Document opening files",
+    `The open-folder button at the top of the column at the top right of the body, ${quoted(t("spaces.document.rail.open"))} on hover (not for a Viewer), opens the computer's file ` +
+      "picker for a PDF, a Word file (.docx), Markdown, TXT or HTML; the button spins while the file is read in the browser. " +
+      "Headings, lists, tables, links and a Word file's pictures come in as they are, and a PDF or a TXT as paragraphs; a " +
+      "scanned PDF has no words to read, and pictures a Markdown or HTML file points to on the computer are left out with a " +
+      "notice saying how many. A dialog named after the file asks where it goes: " +
+      `${quoted(t("spaces.document.open.insert"))} puts it after the last block and scrolls to the first new block, marking it; ` +
+      `${quoted(t("spaces.document.open.replace"))} replaces the whole body with the file's content for everyone at once and marks its first block the same way. ` +
+      "Either is one Cmd/Ctrl+Z. A file of another kind, one with neither words nor a picture that can come in, or one that is damaged or has a password is not " +
+      "opened, and a message says which.",
     "",
     "## Document setting cards",
     "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +

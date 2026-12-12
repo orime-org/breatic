@@ -71,10 +71,10 @@ describe("paramsToSend", () => {
   });
 });
 
-describe("Nano Banana 2's camera", () => {
+describe.each(["nano-banana-2", "nano-banana-3-text-to-image"])("the camera of %s", (name) => {
   const CAMERA = { camera: "ARRI Alexa 35", lens: "Cooke S4/i", focal_length: 85, aperture: "f/4" };
   const NANO: SendableModel = {
-    name: "nano-banana-2",
+    name,
     takes_prompt: true,
     params: {
       resolution: { fill: "panel", default: "1k" },

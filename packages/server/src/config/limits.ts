@@ -43,6 +43,7 @@ export const limitsConfigSchema = z.object({
   account_management_page_size: z.number().int().positive().default(25),
   account_management_scan_batch: z.number().int().positive().default(100),
   decision_window_days: z.number().int().positive().default(7),
+  annotation_notice_max_recipients: z.number().int().positive().default(100),
   request_body_max_bytes: z.number().int().positive().default(1048576),
   // At most Node's own requestTimeout default; a timer cannot hold more than 2^31-1 ms.
   request_body_linger_seconds: z.number().int().positive().max(300).default(30),
@@ -187,6 +188,14 @@ export const MS_PER_DAY = SECONDS_PER_DAY * 1000;
  */
 export function getDecisionWindowDays(): number {
   return loadConfig().decision_window_days;
+}
+
+/**
+ * The most people one annotation write may ask to notify in each of its two groups (inner#2342).
+ * @returns The cap.
+ */
+export function getAnnotationNoticeMaxRecipients(): number {
+  return loadConfig().annotation_notice_max_recipients;
 }
 
 /**

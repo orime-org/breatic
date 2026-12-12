@@ -18,7 +18,8 @@ import { waitReason } from '@web/spaces/canvas/tasks/wait-reason';
 import { cancelIntent, endedSentence, exportIntent, phaseKey } from '@web/spaces/web-animation/execution-text';
 import { ListLoadError, ListPending, LoadMoreButton, listShows } from '@web/spaces/web-animation/list-states';
 import type { MotionTab } from '@web/spaces/web-animation/motion-panels';
-import { MotionPanel, revealWithin, rowSeconds } from '@web/spaces/web-animation/motion-parts';
+import { MotionPanel, rowSeconds } from '@web/spaces/web-animation/motion-parts';
+import { revealWithin } from '@web/lib/reveal-within';
 import { rowsOf, type MotionLists } from '@web/spaces/web-animation/use-motion-lists';
 import { webAnimationTitle } from '@web/spaces/web-animation/web-animation-title';
 

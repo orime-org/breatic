@@ -3,7 +3,10 @@
 
 import * as React from 'react';
 
+import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
+import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
+import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 import { NodeOccupantsContext } from '@web/spaces/canvas/nodes/_shared/node-occupants-context';
 import { NodeOccupantTags } from '@web/spaces/canvas/nodes/_shared/NodeOccupantTags';
 import { NodeHeader } from '@web/spaces/canvas/nodes/_shared/NodeHeader';
@@ -101,6 +104,11 @@ export function ContentNodeFrame({
   // badge matters more than the overlap.
   const occupants = React.useContext(NodeOccupantsContext);
   const badgeShown = resolution !== undefined;
+  const t = useTranslation();
+  const nodeId = React.useContext(NodeIdContext);
+  // A Replace waiting on its request (inner#2329): the node says so until the new content lands or the replacement
+  // fails, as the approved demo draws it.
+  const replacing = useCanvasSession((s) => nodeId !== null && s.replacingNodeIds.includes(nodeId));
   return (
     // `group/media`: the media's full-screen button shows while the pointer is on the node.
     <div className='group/media relative'>
@@ -150,6 +158,14 @@ export function ContentNodeFrame({
         testId={testId}
       >
         {children}
+        {replacing ? (
+          <div
+            data-testid='node-replacing'
+            className='absolute inset-x-0 bottom-0 border-t border-border bg-card px-2 py-1 text-xs text-muted-foreground'
+          >
+            {t('canvas.replaceContent.pending')}
+          </div>
+        ) : null}
       </NodeShell>
     </div>
   );

@@ -16,18 +16,19 @@
 
 import * as React from 'react';
 
-import { Textarea } from '@web/components/ui/textarea';
+import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
 import { useTranslation } from '@web/i18n/use-translation';
-import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { whenBlurLeaves } from '@web/lib/blur-left';
 import {
   pressLandedOnTheBox,
   usePressKeepsFocus,
 } from '@web/lib/use-press-keeps-focus';
+import { cn } from '@web/lib/utils';
 import {
-  NOTE_BOX_CLASS,
   NOTE_BOX_MAX_HEIGHT,
+  NOTE_EDITOR_CLASS,
   NOTE_MAX_CHARS,
+  NOTE_MENTION_CLASS,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
 import { NoteScroller } from '@web/spaces/canvas/annotation/NoteScroller';
@@ -62,7 +63,6 @@ export function AnnotationComposer({
 }: AnnotationComposerProps): React.JSX.Element {
   const t = useTranslation();
   const { spaceId } = useCanvasContext();
-  const boxRef = React.useRef<HTMLTextAreaElement>(null);
   // A press anywhere in the shell but the box leaves the caret where it is:
   // losing focus is how this box is told the person is done, and for a note
   // that does not exist yet that means the words go.
@@ -75,17 +75,6 @@ export function AnnotationComposer({
   // stay pure, and under StrictMode it runs twice, so the commit is written
   // from the handler instead. `apply` is the only writer of both.
   const draftRef = React.useRef(draft);
-  // Always exactly as tall as what is written, so the box itself never
-  // scrolls and never draws the browser's scrollbar; the panel below owns
-  // the cap and the bar.
-  useAutosizeTextarea(boxRef, draft.text);
-
-  // Somebody pressed the tool and then clicked a spot; typing is the next
-  // thing they mean to do. A ref rather than `autoFocus`, which the a11y rule
-  // refuses.
-  React.useEffect(() => {
-    boxRef.current?.focus();
-  }, []);
 
   const apply = React.useCallback(
     (action: DraftAction): void => {
@@ -106,30 +95,40 @@ export function AnnotationComposer({
   return (
     <div
       ref={setShell}
-      className='w-[200px] rounded-chrome border border-note-border bg-note p-2 text-note-foreground shadow-md'
+      className={cn('w-[200px] rounded-chrome border border-note-border bg-note p-2 text-note-foreground shadow-md', NOTE_MENTION_CLASS)}
       data-testid='annotation-composer'
     >
       <NoteScroller
         cap={NOTE_BOX_MAX_HEIGHT}
         data-testid='annotation-composer-scroller'
       >
-        <Textarea
-          ref={boxRef}
-          rows={2}
-          maxLength={NOTE_MAX_CHARS}
-          value={draft.text}
-          placeholder={t('canvas.annotation.placeholder')}
-          className={NOTE_BOX_CLASS}
-          data-testid='annotation-composer-input'
-          onChange={(e) => apply({ type: 'type', text: e.target.value })}
-          {...placingBoxKeys.box}
+        <div
+          onCompositionStart={placingBoxKeys.box.onCompositionStart}
+          onCompositionEnd={placingBoxKeys.box.onCompositionEnd}
           onBlur={() => {
             // This box is the one whose content exists nowhere else, so a
             // blur that is not the user leaving must not end it.
             if (placingBoxKeys.composing()) return;
             whenBlurLeaves(spaceId, () => apply({ type: 'blur' }));
           }}
-        />
+        >
+          {/* Somebody pressed the tool and then clicked a spot; typing is the
+              next thing they mean to do. */}
+          <MentionTextBox
+            value={draft.text}
+            onChange={(text) => apply({ type: 'type', text })}
+            onSubmit={() => apply({ type: 'save' })}
+            onEscape={() => {
+              apply({ type: 'escape' });
+              return true;
+            }}
+            placeholder={t('canvas.annotation.placeholder')}
+            maxLength={NOTE_MAX_CHARS}
+            focusOnArrival
+            testId='annotation-composer-input'
+            className={NOTE_EDITOR_CLASS}
+          />
+        </div>
       </NoteScroller>
     </div>
   );

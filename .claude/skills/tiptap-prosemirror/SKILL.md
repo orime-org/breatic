@@ -59,7 +59,7 @@ A model position at a soft-wrap boundary has two visual places (end of the line,
 
 ### Floating mention list on the canvas
 
-**The `@` list is positioned with floating-ui directly and its middleware is `[offset(6)]` only.** `flip()` and `shift()` move the list away from the caret to stay on screen, so near a viewport edge it detaches from its `@`; on the canvas the list should stay anchored and clip. It follows the canvas through `autoUpdate({ animationFrame: true })` (`features/reference-mention/mention-suggestion.tsx`). To verify, measure `popup.x - caret.x` and `dy` in at least three positions (centred, caret past the bottom edge, caret past the left edge) with a long list; they must all match.
+**The `@` list is positioned with floating-ui directly: `top-start` with `offset(6)`, plus `shift({ padding: 8 })` only for a box fixed by the window edge (`keepOnScreen`), and never `flip()`.** `flip()` moves the list away from its `@`, and `shift()` on the canvas detaches it near a viewport edge; there the list stays anchored and clips. Its reference is `listAnchor`: an `@` on the box's first line takes the gap from the box's visible top edge, which the box's own border and padding would otherwise swallow, and an `@` further down takes it from its own line. It follows the canvas through `autoUpdate({ animationFrame: true })` (`features/reference-mention/mention-suggestion.tsx`). To verify, measure `popup.x - caret.x` and `dy` in at least three positions (centred, caret past the bottom edge, caret past the left edge) with a long list; they must all match.
 
 ## ProseMirror mechanics
 

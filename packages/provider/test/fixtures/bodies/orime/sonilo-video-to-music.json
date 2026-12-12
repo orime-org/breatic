@@ -1,0 +1,21 @@
+{
+  "model": "sonilo-video-to-music",
+  "upstream": "orime",
+  "model_id": "sonilo-video-to-music",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "sonilo-video-to-music",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

@@ -54,6 +54,8 @@ export interface KeyPlan {
   payerUserId: string | null;
   /** Whether language model calls run on the payer's OpenRouter key. */
   llm: { usesAccountKey: boolean };
+  /** Whether the account that pays may turn relaxed moderation on (inner#2376). */
+  relaxedModeration: boolean;
   /** Non-language models on the payer's key, with the availability counted on that payer's keys. */
   models: Record<string, { upstream: string; availability: ModelAvailability }>;
   /** Each upstream's name on screen, for a failure that names the upstream a key failed on. */

@@ -311,6 +311,30 @@ describe("a canvas generation", () => {
     expect(await keyColumns(taskId)).toEqual({ key_id: null, llm_key_id: null });
   });
 
+  it("takes relaxed moderation only from a Studio whose admin has an enterprise agreement in force, and writes nothing when it refuses (inner#2376)", async () => {
+    // Only our gateway runs a model this way.
+    deploy("ORIME_API_KEY");
+    const fx = await seed(100_000);
+    const relaxed = (): Promise<Response> =>
+      post(fx, "/canvas/tasks", { project_id: fx.projectId, space_id: fx.spaceId, task_type: "image", model: "seedream-v5.5-text-to-image", mode: "append", params: { prompt: "a red fox", relaxed_moderation: true } });
+
+    const refused = await relaxed();
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toContain("Relaxed Moderation is only for enterprise accounts with a signed agreement");
+    expect(await taskCount(fx.userId)).toBe(0);
+    expect(await sql`SELECT 1 FROM credit_holds WHERE studio_id = ${fx.studioId}`).toHaveLength(0);
+
+    await sql`UPDATE users SET membership_tier = 'enterprise' WHERE id = ${fx.userId}`;
+    await sql`INSERT INTO enterprise_memberships (user_id, expires_at, entry_timezone, contract_number, team_studios, projects_per_studio, concurrent_editors, studio_members, project_members, storage_bytes, fallback_tier, revision)
+      VALUES (${fx.userId}, '2070-01-01T00:00:00Z', 'UTC', 'TEST-2376', 8, 20, 30, 200, 80, 1099511627776, 'base', 1)`;
+    const { taskId } = await acceptedTask(await relaxed());
+    const [task] = await sql<{ params: Record<string, unknown> }[]>`SELECT params FROM tasks WHERE id = ${taskId}`;
+    expect(task!.params.relaxed_moderation).toBe(true);
+
+    await sql`UPDATE enterprise_memberships SET expires_at = '2000-01-01T00:00:00Z' WHERE user_id = ${fx.userId}`;
+    expect((await relaxed()).status).toBe(403);
+  });
+
   it("refuses a run on our keys that the Studio's credits cannot cover, as before", async () => {
     const fx = await seed(0);
 

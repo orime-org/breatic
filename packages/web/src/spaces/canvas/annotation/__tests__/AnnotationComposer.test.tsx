@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 import { AnnotationComposer } from '@web/spaces/canvas/annotation/AnnotationComposer';
 import { CanvasContext, type CanvasContextValue } from '@web/spaces/canvas/canvas-context';
 
 import { NOTE_BOX_MAX_HEIGHT } from '@web/spaces/canvas/annotation/caps';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 /** A canvas on Space `s1`, the outlet these cases put on the page. */
 const CANVAS: CanvasContextValue = {
@@ -23,7 +24,7 @@ const onClose = vi.fn();
 
 /**
  * Mount the box that opens where somebody clicked.
- * @returns The textarea it focuses.
+ * @returns The write box's editable element, which it focuses.
  */
 function open(): HTMLElement {
   render(<AnnotationComposer onCommit={onCommit} onClose={onClose} />);
@@ -37,7 +38,7 @@ describe('the box that opens at the drop point', () => {
 
   it('hands the words over on Enter and closes', () => {
     const box = open();
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
     expect(onClose).toHaveBeenCalled();
@@ -46,16 +47,16 @@ describe('the box that opens at the drop point', () => {
   it('keeps the box and its words when the Space has no room for the note', () => {
     onCommit.mockReturnValueOnce(false);
     const box = open();
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTestId('annotation-composer-input')).toHaveValue('a cooler shot here');
+    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
   });
 
   it('keeps the Enter that confirms an IME candidate to itself', () => {
     const box = open();
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
     expect(onCommit).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -63,7 +64,7 @@ describe('the box that opens at the drop point', () => {
 
   it('takes Shift+Enter as a line, not as a submit', () => {
     const box = open();
-    fireEvent.change(box, { target: { value: 'first line' } });
+    fillMentionBox(box, 'first line');
     fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
     expect(onCommit).not.toHaveBeenCalled();
   });
@@ -72,7 +73,7 @@ describe('the box that opens at the drop point', () => {
     // Yjs never holds a note with a blank body (§6.3), so a blank Enter is
     // not a note — the box stays up and the caret stays where it was.
     const box = open();
-    fireEvent.change(box, { target: { value: '   ' } });
+    fillMentionBox(box, '   ');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -80,7 +81,7 @@ describe('the box that opens at the drop point', () => {
 
   it('throws the words away on Escape', () => {
     const box = open();
-    fireEvent.change(box, { target: { value: 'never mind' } });
+    fillMentionBox(box, 'never mind');
     fireEvent.keyDown(box, { key: 'Escape' });
     expect(onCommit).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -88,29 +89,30 @@ describe('the box that opens at the drop point', () => {
 
   it('stays open when Escape only dismisses an IME candidate window', () => {
     const box = open();
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
     fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
     expect(onClose).not.toHaveBeenCalled();
-    expect(box).toHaveValue('镜头');
+    expect(mentionBoxText(box)).toBe('镜头');
   });
 
   it('leaves the keystroke to the IME that reports owning it', () => {
-    // The platform says so on the keystroke itself. Reading it there is what
-    // the canvas, the crop overlay and the chat composer all do, and it
-    // cannot fall out of step with the IME the way a stored copy can.
+    // A keystroke flagged as composing only comes between compositionstart
+    // and compositionend (UI Events), and while the editor is composing it
+    // hands no key to its key handlers.
     const box = open();
-    fireEvent.change(box, { target: { value: '镜头' } });
+    fillMentionBox(box, '镜头');
+    fireEvent.compositionStart(box);
     fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
     expect(onCommit).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: 'Escape', isComposing: true });
     expect(onClose).not.toHaveBeenCalled();
-    expect(box).toHaveValue('镜头');
+    expect(mentionBoxText(box)).toBe('镜头');
   });
 
   it('throws them away on blur too — nothing here existed yet', async () => {
     const box = open();
-    fireEvent.change(box, { target: { value: 'half a thought' } });
-    fireEvent.blur(box);
+    fillMentionBox(box, 'half a thought');
+    fireEvent.focusOut(box);
     await Promise.resolve();
     expect(onCommit).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -128,14 +130,14 @@ describe('the box that opens at the drop point', () => {
       { container: outlet.appendChild(document.createElement('div')) },
     );
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'half a thought' } });
+    fillMentionBox(box, 'half a thought');
 
-    fireEvent.blur(box);
+    fireEvent.focusOut(box);
     outlet.style.setProperty('display', 'none', 'important');
     await Promise.resolve();
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(box).toHaveValue('half a thought');
+    expect(mentionBoxText(box)).toBe('half a thought');
   });
 
   it('keeps them when the whole window loses focus', () => {
@@ -148,13 +150,13 @@ describe('the box that opens at the drop point', () => {
     // document still has focus at all. Same criterion the text node's editor
     // asks (`TextNodeEditor.tsx`).
     const box = open();
-    fireEvent.change(box, { target: { value: 'half a thought' } });
+    fillMentionBox(box, 'half a thought');
     const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
 
-    fireEvent.blur(box);
+    fireEvent.focusOut(box);
 
     expect(onClose).not.toHaveBeenCalled();
-    expect(box).toHaveValue('half a thought');
+    expect(mentionBoxText(box)).toBe('half a thought');
     hasFocus.mockRestore();
   });
 
@@ -166,25 +168,25 @@ describe('the box that opens at the drop point', () => {
     // is done" would drop what they are in the middle of typing.
     const box = open();
     fireEvent.compositionStart(box);
-    fireEvent.change(box, { target: { value: '镜头' } });
-    fireEvent.blur(box);
+    fillMentionBox(box, '镜头');
+    fireEvent.focusOut(box);
     expect(onClose).not.toHaveBeenCalled();
-    expect(box).toHaveValue('镜头');
+    expect(mentionBoxText(box)).toBe('镜头');
     // And once the IME hands the words back, the box is ordinary again.
     fireEvent.compositionEnd(box);
-    fireEvent.blur(box);
+    fireEvent.focusOut(box);
     await Promise.resolve();
     expect(onClose).toHaveBeenCalled();
     expect(onCommit).not.toHaveBeenCalled();
   });
 
   it('keeps the draft when the press lands on the box own padding', () => {
-    // The shell is 8px of padding and a border around the textarea, and a
+    // The shell is 8px of padding and a border around the editor, and a
     // press on any of it moves focus to <body>, which used to blur the box
     // and throw the words away. Repositioning the caret by clicking near the
     // text is the ordinary way to miss by 4px.
     const box = open();
-    fireEvent.change(box, { target: { value: 'make this slower' } });
+    fillMentionBox(box, 'make this slower');
     const shell = screen.getByTestId('annotation-composer');
     const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     shell.dispatchEvent(press);
@@ -193,21 +195,22 @@ describe('the box that opens at the drop point', () => {
   });
 
   it('lets the press through when it lands on the box itself', () => {
-    // The textarea is the one thing in here allowed to take focus.
+    // The editor is the one thing in here allowed to take focus.
     const box = open();
     const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     box.dispatchEvent(press);
     expect(press.defaultPrevented).toBe(false);
   });
 
-  it('puts the caret in the box without being asked', () => {
+  it('puts the caret in the box without being asked', async () => {
     // Somebody pressed the tool and then clicked a spot. Typing is the next
-    // thing they mean to do.
-    expect(open()).toHaveFocus();
+    // thing they mean to do. The editor takes focus on the next frame.
+    const box = open();
+    await waitFor(() => expect(box).toHaveFocus());
   });
 
   it('never scrolls itself -- the panel around it does', () => {
-    // A textarea left to scroll itself draws the browser's scrollbar, which
+    // A box left to scroll itself draws the browser's scrollbar, which
     // is a different shape in every engine, and every visible scroller in
     // this app belongs to `ScrollArea`
     // (packages/web/AGENTS.md#every-scroller-is-a-scrollarea). Measured on
@@ -225,8 +228,10 @@ describe('the box that opens at the drop point', () => {
       viewport?.querySelector('[data-testid="annotation-composer-input"]'),
     ).not.toBeNull();
     // Always as tall as what is written, so there is nothing for it to
-    // scroll past.
-    expect(box.style.height).not.toBe('');
+    // scroll past: the editor grows with its words, and nothing fixes its
+    // height or makes it a scroller of its own.
+    expect(box.style.height).toBe('');
+    expect(box.className).not.toMatch(/(?:^|\s)(?:overflow-(?:y-)?(?:auto|scroll)|max-h-\S+|h-\S+)(?:\s|$)/);
   });
 
   it('claims the wheel for the draft', () => {

@@ -53,7 +53,8 @@ type Translate = ReturnType<typeof useTranslation>;
  * @returns Them, in catalog order.
  */
 function runsOn(entries: ModelEntry[], upstream: string): ModelEntry[] {
-  return entries.filter((entry) => entry.availability.upstreams.some((u) => u.upstream === upstream));
+  // The upstreams a model is bound to, apart from where the deployment's own keys run it (inner#2339).
+  return entries.filter((entry) => (entry.bound_upstreams ?? []).includes(upstream));
 }
 
 /**
@@ -143,7 +144,7 @@ const UpstreamList = React.memo(function UpstreamList({
                   {/* The row fills drop muted text under 4.5:1, so a chosen or hovered row reads it in the row token. */}
                   <span
                     className={cn(
-                      'truncate text-2xs',
+                      'whitespace-normal text-2xs',
                       failed ? 'text-status-error-foreground' : chosen ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted',
                     )}
                     data-testid='byok-runs-summary'

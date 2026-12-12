@@ -1,0 +1,23 @@
+{
+  "model": "ideogram-v3-quality",
+  "upstream": "orime",
+  "model_id": "ideogram-v3-quality",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "rendering": "Auto"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "ideogram-v3-quality",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "1:1",
+          "rendering": "Auto"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

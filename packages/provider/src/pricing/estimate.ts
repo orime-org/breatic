@@ -142,6 +142,11 @@ export interface Estimate {
  */
 export interface Availability {
   upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
+  /**
+   * The exclusive upstream every call on these keys goes to alone (inner#2339): a route that names another upstream is
+   * served there as the default route is.
+   */
+  exclusive?: string;
 }
 
 /**
@@ -252,6 +257,11 @@ const upstreamPricingSchema = z.looseObject({
   /** Our param name to the upstream's field, for the params whose names differ. */
   fields: z.record(z.string(), z.string()),
   pricing: pricingRuleSchema,
+  /**
+   * The rule for each value of a param that chooses the model a run is sent to, in place of `pricing`; null for a value
+   * whose model has no price, which leaves its runs unpriced here.
+   */
+  pricing_by: z.strictObject({ param: z.string(), rules: z.record(z.string(), pricingRuleSchema.nullable()) }).optional(),
   /** Calls the run makes besides the model's own. */
   steps: z.array(z.looseObject({
     /** What the step does; a clone's kind keys the clone it makes. */
@@ -526,14 +536,13 @@ async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: rea
   });
   const written = input.prompt === "" ? "" : mentionsWritten(rule.mentions, input.prompt);
   // The vendor's limits read our names, the upstream's own its fields; the vendor's are checked first.
-  const ours = runIn(input);
-  if (written !== "") ours.fields.prompt = written;
   const run = runIn(input, fieldNamer(rule));
   if (rule.prompt_field !== undefined && written !== "") run.fields[rule.prompt_field] = written;
   // A dialogue goes as turns, and the upstream's limits on a turn read the turn it is sent.
   const turns = rule.dialogue === undefined ? undefined : dialogueTurns(rule.dialogue, input.params, written);
   if (rule.dialogue !== undefined && turns !== undefined) run.fields[rule.dialogue.field] = turns;
-  const held = [...(await allHeld(vendor, ours)), ...(await allHeld(rule.rejects ?? [], run))].map((hit) => sized(hit, written));
+  const own = (await allHeld(rule.rejects ?? [], run)).map((hit) => sized(hit, written));
+  const held = [...(await vendorRefusals(vendor, { ...input, prompt: written })), ...own];
   const [first, ...more] = [...outside, ...held];
   if (first !== undefined) return { refusals: [first, ...more] };
   try {
@@ -560,6 +569,24 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
 }
 
 /**
+ * An upstream's pricing for one run: its own call priced at the rule `pricing_by` lists for the run's value of the
+ * param that chooses the model, in place of `pricing`.
+ * @param rule - The upstream's pricing.
+ * @param params - The run's params.
+ * @returns The pricing, or undefined when `pricing_by` lists the value with no rule: the model it chooses has no price.
+ */
+function forRun(rule: UpstreamPricing, params: Readonly<Record<string, unknown>>): UpstreamPricing | undefined {
+  const by = rule.pricing_by;
+  const value = by === undefined ? undefined : params[by.param];
+  if (by === undefined || value === undefined || value === null) return rule;
+  // The value comes from a request: read only the rules' own keys.
+  const key = String(value);
+  if (!Object.hasOwn(by.rules, key)) return rule;
+  const chosen = by.rules[key];
+  return chosen === null ? undefined : { ...rule, pricing: chosen! };
+}
+
+/**
  * One upstream's whole answer on a run, worked out once: why it cannot take the run, or what it would charge (as each
  * estimate reads it). It cannot take the run for a value outside its limits, a voice it does not have, one of
  * the model vendor's conditions (read in our param names) or of its own (`rejects`) that holds, or a check that cannot be made on this run (one of those conditions fails
@@ -573,7 +600,8 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
  *   evaluation error), the first one first; or the estimate; undefined when the rules list no such upstream.
  */
 export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<Assessment | undefined> {
-  const rule = ruleOf(rules, upstream);
+  const listed = ruleOf(rules, upstream);
+  const rule = listed === undefined ? undefined : forRun(listed, input.params);
   return rule === undefined ? undefined : assessed(rule, input, rules.rejects ?? []);
 }
 
@@ -648,12 +676,13 @@ async function unwrittenBelow(rules: PricingRules, input: EstimateInput, order: 
  * the cheapest one does (inner#2160), the cheapest after each upstream's fee and equal prices by weight. With the
  * prompt not written yet, an upstream priced by it below that known price makes the estimate its lower bound.
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured, and the fee each carries.
+ * @param availability - Which upstreams are configured, the fee each carries, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param route - The caller's mode.
+ * @param given - The caller's mode; a pin is served as the default route on the exclusive gateway.
  * @returns The estimate, or null when the route reaches no configured upstream that can take the run and price it.
  */
-export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<Estimate | null> {
+export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, given: Route): Promise<Estimate | null> {
+  const route = routeOn(availability.exclusive, given);
   if (route.mode !== "upstream") {
     const order = await orderByPrice(rules, availability, input);
     const [head] = order;
@@ -671,11 +700,12 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
 /**
  * Why no configured upstream the route may use takes a run: the refusal of the first of them in weight order (every
  * configured upstream on the default and cheapest routes, which try the same ones by price; only the named one on an
- * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it.
+ * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it. On the
+ * exclusive gateway, the vendor's limits alone (`vendorRefusal`).
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured.
+ * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param route - The caller's mode.
+ * @param given - The caller's mode.
  * @returns The refusal, or null when one of them takes the run, none is configured (which servability answers), or
  *   none of the configured ones has pricing for the model.
  */
@@ -691,15 +721,20 @@ export interface UpstreamRefusals {
 
 /**
  * Why no configured upstream the route may use takes a run, each of them with every limit the run breaks there, in
- * the order {@link inputRefusal} tries them: what a caller compares with another run to tell which limits are new.
+ * the order {@link inputRefusal} tries them: what a caller compares with another run to tell which limits are new. On
+ * the exclusive gateway, the vendor's limits alone, under the exclusive upstream's name.
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured.
+ * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
  * @param route - The caller's mode.
  * @returns The upstreams and their refusals, or null when one of them takes the run, none is configured, or none of
  *   the configured ones has pricing for the model.
  */
 export async function inputRefusals(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<UpstreamRefusals[] | null> {
+  if (availability.exclusive !== undefined) {
+    const [first, ...more] = await vendorRefusals(rules.rejects ?? [], input);
+    return first === undefined ? null : [{ upstream: availability.exclusive, refusals: [first, ...more] }];
+  }
   const refused: UpstreamRefusals[] = [];
   for (const { upstream } of routePool(availability, route)) {
     const read = await assess(rules, upstream, input);
@@ -708,4 +743,39 @@ export async function inputRefusals(rules: PricingRules, availability: Availabil
     refused.push({ upstream, refusals: read.refusals });
   }
   return refused.length === 0 ? null : refused;
+}
+
+/**
+ * Why the model's vendor refuses a run, by its own limits alone, read in our param names with the prompt as given: every
+ * upstream's first check, and on the exclusive gateway, which applies each reseller's limits itself and whose price for
+ * a run, if our evaluator cannot compute it, only leaves the run unpriced (inner#2339), the only one.
+ * @param rejects - The vendor's limits (the model's `rejects`).
+ * @param input - The prepared run, its prompt as the upstream is sent it.
+ * @returns The first limit the run breaks, or undefined.
+ */
+export async function vendorRefusal(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput | undefined> {
+  return (await vendorRefusals(rejects, input))[0];
+}
+
+/**
+ * Every limit of the model's vendor a run breaks, read as {@link vendorRefusal} reads them.
+ * @param rejects - The vendor's limits (the model's `rejects`).
+ * @param input - The prepared run, its prompt as the upstream is sent it.
+ * @returns The limits it breaks, in order; empty when it breaks none.
+ */
+async function vendorRefusals(rejects: readonly Reject[], input: EstimateInput): Promise<RejectedInput[]> {
+  const ours = runIn(input);
+  if (input.prompt !== "") ours.fields.prompt = input.prompt;
+  return (await allHeld(rejects, ours)).map((hit) => sized(hit, input.prompt));
+}
+
+/**
+ * The route a call is served, priced and checked on: on the exclusive gateway, the one upstream our keys reach, every
+ * route is served as the default one (inner#2339); otherwise the caller's.
+ * @param exclusive - The exclusive upstream the call's keys reach, if any.
+ * @param route - The caller's mode.
+ * @returns The route.
+ */
+export function routeOn(exclusive: string | undefined, route: Route): Route {
+  return exclusive === undefined ? route : { mode: "default" };
 }

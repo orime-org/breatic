@@ -207,10 +207,10 @@ test('video: history replacement leaves a playable resource @needs-ffmpeg @needs
       await page.getByTestId('node-history-row').filter({ hasText: `clip-${index}.mp4` })
         .getByTestId('node-history-restore').click();
       if (index === 1) {
-        // While the restored clip is still preparing there is nothing to
-        // start: no renderer, and Play offered but unavailable.
-        await expect(media).toHaveCount(0);
-        await expect(toggle).toBeDisabled();
+        // While the restored clip is still preparing the node shows its own
+        // original file, paused, with Play offered (frames-split §7.8).
+        await expect(media).toHaveAttribute('src', urls[1]!);
+        await expect.poll(() => media.evaluate((el: HTMLMediaElement) => el.paused)).toBe(true);
         await expect(toggle).toHaveAttribute('aria-label', 'Play');
         gate(urls[1]!).open();
       }

@@ -68,6 +68,12 @@ enterprise_account_scan_batch: 100
 # rotated.)
 decision_window_days: 7
 
+# ── Annotation notices ─────────────────────────────
+# annotation_notice_max_recipients: how many people one annotation write may
+#   ask to notify, separately for the people it mentions and the people its
+#   reply concerns (inner#2342). Larger requests are refused with 422.
+annotation_notice_max_recipients: 100
+
 # ── Request body ───────────────────────────────────
 # request_body_max_bytes: the largest request body any public API route
 #   reads (inner#1006). Larger bodies are refused with 413 before a route

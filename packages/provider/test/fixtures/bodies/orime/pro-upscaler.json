@@ -1,0 +1,25 @@
+{
+  "model": "pro-upscaler",
+  "upstream": "orime",
+  "model_id": "pro-upscaler",
+  "runs": [
+    {
+      "params": {
+        "creativity": 0,
+        "image": "https://example.com/image.png",
+        "target_megapixels": 4
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "pro-upscaler",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "creativity": 0,
+          "image": "https://example.com/image.png",
+          "target_megapixels": 4
+        }
+      }
+    }
+  ],
+  "steps": []
+}

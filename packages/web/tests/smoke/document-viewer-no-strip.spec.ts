@@ -269,6 +269,36 @@ test('the same gesture on the owner page does bring a handle', async () => {
   expect(await handlesAfterHover(owner)).toBe(1);
 });
 
+test('a viewer gets no open-file button on the rail, and the owner does (inner#2351 A1)', async () => {
+  await openTheSpace(viewer);
+  await expect(viewer.locator(EDITOR)).toContainText(ROW, { timeout: 20_000 });
+  // The rail is drawn for the viewer, so a missing button is not a missing rail.
+  await expect(visibleSpace(viewer).getByTestId('doc-rail-comments')).toBeVisible();
+  await expect(visibleSpace(viewer).getByTestId('doc-rail-open')).toHaveCount(0);
+
+  await openTheSpace(owner);
+  await expect(visibleSpace(owner).getByTestId('doc-rail-open')).toBeVisible({ timeout: 20_000 });
+});
+
+test('a file the owner opens reaches the viewer at once, and so does its undo (inner#2351 A4)', async () => {
+  const words = `Opened scene ${Date.now()}`;
+  await openTheSpace(viewer);
+  await openTheSpace(owner);
+
+  const chooser = owner.waitForEvent('filechooser');
+  await visibleSpace(owner).getByTestId('doc-rail-open').click();
+  await (await chooser).setFiles({ name: 'scene.md', mimeType: 'text/markdown', buffer: Buffer.from(`# ${words}\n`) });
+  await owner.getByTestId('doc-open-insert').click();
+  await expect(owner.locator(EDITOR)).toContainText(words);
+
+  // The viewer's page is not reloaded: the write arrives as a live edit.
+  await expect(viewer.locator(EDITOR)).toContainText(words, { timeout: 15_000 });
+
+  await owner.keyboard.press('ControlOrMeta+z');
+  await expect(owner.locator(EDITOR)).not.toContainText(words);
+  await expect(viewer.locator(EDITOR)).not.toContainText(words, { timeout: 15_000 });
+});
+
 test('a viewer cannot open a Space name for editing, and the owner can (inner#956 A7)', async () => {
   const name = `space-tab-name-${String(spaceId)}`;
   const field = `space-tab-name-input-${String(spaceId)}`;

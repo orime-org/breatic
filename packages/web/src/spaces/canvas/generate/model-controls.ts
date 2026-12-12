@@ -40,7 +40,8 @@ export type ItemFieldControl =
 
 /** One control a model's own param calls for. */
 export type ModelControl =
-  | { kind: 'toggle'; name: string }
+  /** `hint` says under a switch that runs another model what turning it on does. */
+  | { kind: 'toggle'; name: string; hint?: string }
   | { kind: 'choice'; name: string; options: ParamOption[] }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' }
   | { kind: 'text'; name: string }
@@ -136,7 +137,9 @@ function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefin
   if (spec.type === 'integer') return { kind: 'integer', name };
   const values = spec.values;
   if (values && values.length > 0) {
-    if (values.every((v) => typeof v === 'boolean')) return { kind: 'toggle', name };
+    if (values.every((v) => typeof v === 'boolean')) {
+      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: spec.description } : { kind: 'toggle', name };
+    }
     const options = values
       .filter((v): v is string | number => typeof v !== 'boolean')
       .map((v) => ({ value: v, label: optionLabel(spec, v) }));
@@ -177,16 +180,9 @@ function fieldControl(name: string, field: ItemField): ItemFieldControl {
  */
 export function modelControls(model: ModelEntry, mode: string): ModelControl[] {
   const controls: ModelControl[] = [];
-  const pose = model.camera_angle;
-  const inPose = new Set(pose ? CAMERA_ANGLE_AXES.map((axis) => pose[axis]) : []);
   for (const [name, spec] of Object.entries(model.params)) {
     if (spec.fill !== 'panel' || typeof spec.label !== 'string') continue;
     if (!appliesInMode(spec, mode)) continue;
-    // The three params of one pose are one control, drawn where the first of them is declared.
-    if (pose && inPose.has(name)) {
-      if (!controls.some((c) => c.kind === 'cameraAngle')) controls.push({ kind: 'cameraAngle', name: 'camera_angle', params: pose });
-      continue;
-    }
     const control = controlFor(name, spec);
     if (control) controls.push(control);
   }
@@ -292,8 +288,7 @@ export function ownControlValues(
  * choice by its option's name, a range by its step's `value_labels` name or
  * else its number, a switch by its name
  * while it is on (and, given `offText`, a switch on by default by its name
- * and `offText` while it is off), a text box or a list by its name while it holds something,
- * a camera pose by the names of its azimuth, elevation and distance.
+ * and `offText` while it is off), a text box or a list by its name while it holds something.
  * @param model - The active model.
  * @param mode - The mode the panel is in.
  * @param params - What the node holds for it, with the model's defaults resolved in.
@@ -317,14 +312,6 @@ export function ownControlSummary(
   const parts: string[] = [];
   for (const control of modelControls(model, mode)) {
     if (include && !include(control)) continue;
-    if (control.kind === 'cameraAngle') {
-      const { azimuth, elevation, distance } = control.params;
-      const [a, e, d] = [params[azimuth], params[elevation], params[distance]];
-      if (typeof a === 'number' && typeof e === 'number' && typeof d === 'number') {
-        parts.push(...cameraAngleNames(model.params, control.params, { azimuth: a, elevation: e, distance: d }));
-      }
-      continue;
-    }
     const shown = params[control.name];
     if ((control.kind === 'choice' && (typeof shown === 'string' || typeof shown === 'number')) || (control.kind === 'range' && typeof shown === 'number')) {
       const value = optionLabel(model.params[control.name] ?? {}, shown);

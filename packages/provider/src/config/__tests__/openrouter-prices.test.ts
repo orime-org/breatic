@@ -17,7 +17,7 @@ import { estimateCost, orderByPrice, rejectedInput, type EstimateInput } from ".
 import { priceUsd } from "../../pricing/evaluate.js";
 import { createProvider } from "../../provider.js";
 import type { MediaBinding } from "../schema.js";
-import { ROOT, shipped } from "./shipped.js";
+import { ROOT, shipped, directKeys } from "./shipped.js";
 
 /** What `pnpm provider:prices` stores for one OpenRouter model. */
 interface PriceFact {
@@ -32,6 +32,8 @@ interface PriceCase {
   readonly input: Readonly<Record<string, unknown>>;
   /** Clip lengths in seconds by upstream field, for a formula priced on its sources. */
   readonly durations?: Readonly<Record<string, readonly number[]>>;
+  /** The OpenRouter model whose stated price the run is held to, when a switch sends it to another than the binding's. */
+  readonly fact?: string;
   readonly usd: (fact: PriceFact) => number;
 }
 
@@ -40,6 +42,8 @@ interface PriceCase {
  * (https://ai.google.dev/gemini-api/docs/pricing).
  */
 const FLASH_IMAGE_TOKENS: Readonly<Record<string, number>> = { "0.5k": 747, "1k": 1120, "2k": 1680, "4k": 2520 };
+/** The output tokens Google states one image of Gemini Nano Banana 3 consumes, by our resolution (same page). */
+const NANO_BANANA_3_TOKENS: Readonly<Record<string, number>> = { "1k": 1120, "2k": 1680, "4k": 3780, "8k": 11340 };
 /** The tokens Google states for Gemini 3 Pro Image: a 4K output image, and each input image (same page). */
 const PRO_IMAGE_TOKENS = { output4k: 2000, input: 560 };
 
@@ -60,6 +64,19 @@ const line = (billable: string, variant?: string) => (fact: PriceFact): number =
  * @returns Its price.
  */
 const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_skus![sku]);
+
+/**
+ * HappyWan runs with Prime off and on (inner#2350), each held to the skus of the model it is sent to: the seconds it
+ * makes and, with reference clips, the seconds of those clips.
+ * @param clips - Whether the runs carry a reference clip.
+ * @returns The cases.
+ */
+const happyWan = (clips: boolean): PriceCase[] => (["480p", "720p", "1080p"] as const).flatMap((resolution) => [false, true].map((prime): PriceCase => ({
+  input: { resolution, duration: 5, prime, ...(clips ? { input_references: ["https://cdn.example/clip.mp4"] } : {}) },
+  ...(clips ? { durations: { input_references: [7] } } : {}),
+  ...(prime ? { fact: "alibaba/happywan-prime" } : {}),
+  usd: (f) => 5 * sku(`duration_seconds_${resolution}`)(f) + (clips ? 7 * sku(`input_video_seconds_${resolution}`)(f) : 0),
+})));
 
 /**
  * A GPT Image 2.6 run on OpenRouter: OpenAI's own price for the image (as WaveSpeed lists it before its discount, since
@@ -93,6 +110,7 @@ const FAST_SIZES = {
   "480p": { "16:9": [854, 480], "4:3": [640, 480], "1:1": [480, 480], "3:4": [480, 640], "9:16": [480, 854], "21:9": [1120, 480] },
   "720p": { "16:9": [1280, 720], "4:3": [960, 720], "1:1": [720, 720], "3:4": [720, 960], "9:16": [720, 1280], "21:9": [1680, 720] },
 } as const;
+const nanoBanana3: readonly PriceCase[] = Object.entries(NANO_BANANA_3_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
 const seedream = (images: number): readonly PriceCase[] => [
   { input: { resolution: "1k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
   { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
@@ -114,6 +132,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "nano-banana-2": nanoBanana2,
   "nano-banana-2-relight": nanoBanana2,
   "nano-banana-2-quick-edit": nanoBanana2,
+  "nano-banana-3-text-to-image": nanoBanana3,
+  "nano-banana-3-edit": nanoBanana3,
   "riverflow-2.0-pro-text-to-image": [
     { input: { resolution: "1k" }, usd: line("output_image") },
     { input: { resolution: "2k" }, usd: line("output_image", "2k") },
@@ -145,7 +165,9 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   // Seed Audio 1.5 is priced per second of output audio (its endpoint's completion price), estimated on the length
   // chosen, or on the sources' seconds where there is none; Seed TTS 3.0 per input character (its prompt price).
   "seed-audio-1.5": [{ input: { duration: 30 }, usd: (f) => 30 * Number((f.pricing as Record<string, string>).completion) }],
-  "seed-audio-1.5-video-to-audio": [{ input: { input_references: ["v", "a"] }, durations: { input_references: [10, 5] }, usd: (f) => 15 * Number((f.pricing as Record<string, string>).completion) }],
+  // The listed `completion` excludes video: a request with a video reference is billed at the endpoint's video rate, which
+  // only the TTS guide states (https://openrouter.ai/docs/guides/overview/multimodal/tts).
+  "seed-audio-1.5-video-to-audio": [{ input: { input_references: ["v", "a"] }, durations: { input_references: [10, 5] }, usd: () => 15 * 0.015 }],
   "seed-audio-1.5-stem-separation": [{ input: { input_references: ["a"] }, durations: { input_references: [60] }, usd: (f) => 60 * Number((f.pricing as Record<string, string>).completion) }],
   "seed-tts-3.0": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
   "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
@@ -210,11 +232,14 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     // ...and every other script read as Latin text is: 126 Cyrillic characters as 10 seconds, each an input token.
     { input: { input: "ж".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 126 * Number((f.pricing as Record<string, string>).prompt) },
   ],
+  "happywan-text-to-video": happyWan(false),
+  "happywan-image-to-video": happyWan(false),
+  "happywan-reference-to-video": happyWan(true),
   "lyria-3-pro-music": [{ input: {}, usd: (f) => Number(/\$(\d+(?:\.\d+)?) per song/.exec(f.price_text ?? "")?.[1]) }],
 };
 
 const config = shipped();
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 const bindings = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream === "openrouter").map((binding) => ({ model, binding })));
 
 /**
@@ -222,7 +247,7 @@ const bindings = Object.entries(config.media.models).flatMap(([model, { upstream
  * @param binding - Its binding.
  * @returns The fact.
  */
-function factOf(binding: MediaBinding): PriceFact {
+function factOf(binding: Pick<MediaBinding, "model_id">): PriceFact {
   const path = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices/openrouter", `${binding.model_id}.json`);
   return (JSON.parse(readFileSync(path, "utf8")) as { price: PriceFact }).price;
 }
@@ -238,7 +263,7 @@ describe("OpenRouter's prices in the shipped configuration", () => {
       const { base_price, formula, discount_rate } = binding.pricing as { base_price: number; formula: string; discount_rate: number };
       for (const c of CASES[model] ?? []) {
         const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
-        expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(fact), 9);
+        expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(c.fact === undefined ? fact : factOf({ model_id: c.fact })), 9);
       }
     });
 

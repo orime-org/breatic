@@ -60,10 +60,10 @@ export function miniToolById(id: string): MiniToolSpec | undefined {
 /**
  * The tools a node of this type offers, in submenu order.
  * @param type - The node's type.
- * @returns The tools whose source is that type; empty for every other kind.
+ * @returns The tools whose source is that type and that are not retired; empty for every other kind.
  */
 export function miniToolsFor(type: string): readonly MiniToolSpec[] {
-  return MINI_TOOLS.filter((tool) => tool.source === type);
+  return MINI_TOOLS.filter((tool) => tool.source === type && tool.retired !== true);
 }
 
 /**

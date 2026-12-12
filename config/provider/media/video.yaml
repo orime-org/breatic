@@ -23,7 +23,11 @@
 # where a WaveSpeed result of objects puts its files, `api` is which of OpenRouter's
 # generation APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
-# upstream enforces beyond the vendor. `mentions` is
+# upstream enforces beyond the vendor. A model whose switch runs another model
+# (HappyWan's Prime) names it in `model_by`: the switch param and, for each value
+# that changes the model, the gateway's model id; each binding's `model_id_by`
+# names its upstream's model for exactly those values, in place of `model_id`.
+# The switch param itself is sent to no upstream. `mentions` is
 # how the prompt names a param's sources there ({n} counts from 1, {i} from 0).
 # `pricing` is the upstream's contract: base_price in millionths of a USD, a
 # JSONata formula (empty means base_price per call), discount_rate the percentage
@@ -212,6 +216,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 500000
@@ -259,6 +265,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -303,6 +311,8 @@ models:
           videos: []
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -360,6 +370,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -406,6 +418,8 @@ models:
           videos: []
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -456,6 +470,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -499,6 +515,8 @@ models:
           videos: []
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -533,6 +551,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 700000
@@ -562,6 +582,8 @@ models:
             field: dynamic_range
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 157000
@@ -584,6 +606,8 @@ models:
             field: duration
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 94000
@@ -706,6 +730,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 700000
@@ -741,6 +767,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 500000
@@ -769,6 +797,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 900000
@@ -808,6 +838,8 @@ models:
               - 1080p
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - seed
@@ -844,6 +876,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         # WaveSpeed's page: $0.12 a second at 480p ($0.60 per 5 s), 720p, 1080p and 4k at 2, 5 and 10 times.
         pricing:
           kind: formula
@@ -883,6 +917,8 @@ models:
               - 720p
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - seed
@@ -922,6 +958,8 @@ models:
             field: resolution
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 200000
@@ -963,6 +1001,8 @@ models:
               - 720p
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         fixed:
           provider.only:
             - seed
@@ -1005,6 +1045,8 @@ models:
             field: last_image
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 157000
@@ -1030,6 +1072,8 @@ models:
             field: image
         drops:
           shots: "*"
+          relaxed_moderation:
+            - false
         pricing:
           kind: formula
           base_price: 94000
@@ -1113,6 +1157,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: "@Audio{n}"
           images: "@Image{n}"
@@ -1149,6 +1195,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           images: "@Image{n}"
           videos: "@Video{n}"
@@ -1291,6 +1339,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: <Audio {n}>
           images: <Picture {n}>
@@ -1332,8 +1382,8 @@ models:
           style_images: "*"
           shots: "*"
         mentions:
-          images: <IMAGE_REF_{i}>
-          videos: <VIDEO_REF_{i}>
+          images: "the reference image {n}"
+          videos: "the reference video {n}"
         pricing:
           kind: formula
           base_price: 100000
@@ -1366,7 +1416,7 @@ models:
           provider.only:
             - google-ai-studio
         mentions:
-          images: <IMAGE_REF_{i}>
+          images: "the reference image {n}"
         # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
         # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
         # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
@@ -1424,6 +1474,8 @@ models:
         drops:
           style_images: "*"
           shots: "*"
+          relaxed_moderation:
+            - false
         mentions:
           audios: Audio {n}
           images: Image {n}
@@ -1889,4 +1941,298 @@ models:
           kind: formula
           base_price: 24000
           formula: '{"total_price": base_price * $min([$ceil(get_duration(video)), 360])}'
+          discount_rate: 100
+  happywan-text-to-video:
+    model_by:
+      param: prime
+      values:
+        "true": happywan-prime-text-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: alibaba/happywan/text-to-video
+        model_id_by:
+          "true": alibaba/happywan-prime/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        drops:
+          relaxed_moderation:
+            - false
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          discount_rate: 95
+      - upstream: openrouter
+        weight: 2
+        model_id: alibaba/happywan
+        model_id_by:
+          "true": alibaba/happywan-prime
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        drops:
+          relaxed_moderation:
+            - false
+        fixed:
+          provider.only:
+            - alibaba
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          discount_rate: 100
+  happywan-image-to-video:
+    model_by:
+      param: prime
+      values:
+        "true": happywan-prime-image-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: alibaba/happywan/image-to-video
+        model_id_by:
+          "true": alibaba/happywan-prime/image-to-video
+        prompt_field: prompt
+        params:
+          image:
+            field: image
+          end_image:
+            field: last_image
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        drops:
+          relaxed_moderation:
+            - false
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          discount_rate: 95
+      - upstream: openrouter
+        weight: 2
+        model_id: alibaba/happywan
+        model_id_by:
+          "true": alibaba/happywan-prime
+        api: video
+        prompt_field: prompt
+        params:
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        drops:
+          relaxed_moderation:
+            - false
+        fixed:
+          provider.only:
+            - alibaba
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * duration}'
+          discount_rate: 100
+  happywan-reference-to-video:
+    rejects:
+      - when: get_duration(videos) > 45
+        limit: { field: videos, measure: seconds, max: 45 }
+        reason: "HappyWan videos: the total input video duration must not exceed 45 seconds"
+        source: https://wavespeed.ai/models/alibaba/happywan/reference-to-video
+      - when: get_duration(audios) > 45
+        limit: { field: audios, measure: seconds, max: 45 }
+        reason: "HappyWan audios: 45 seconds in total"
+        source: https://wavespeed.ai/models/alibaba/happywan/reference-to-video
+    model_by:
+      param: prime
+      values:
+        "true": happywan-prime-reference-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: alibaba/happywan/reference-to-video
+        model_id_by:
+          "true": alibaba/happywan-prime/reference-to-video
+        prompt_field: prompt
+        params:
+          images:
+            field: reference_images
+          videos:
+            field: reference_videos
+          audios:
+            field: reference_audios
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        drops:
+          relaxed_moderation:
+            - false
+        mentions:
+          images: <Image {n}>
+          videos: <Video {n}>
+          audios: <Audio {n}>
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? 150000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + 0.6 * $ceil(get_duration(reference_videos, min=2, max=45, total=45))) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + $ceil(get_duration(reference_videos, min=2, max=45, total=45)))}'
+          discount_rate: 95
+      - upstream: openrouter
+        weight: 2
+        model_id: alibaba/happywan
+        model_id_by:
+          "true": alibaba/happywan-prime
+        api: video
+        prompt_field: prompt
+        params:
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          videos:
+            field: input_references
+            item_key: video_url.url
+            item_fixed:
+              type: video_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        drops:
+          relaxed_moderation:
+            - false
+        fixed:
+          task: generate
+          provider.only:
+            - alibaba
+        mentions:
+          images: <Image {n}>
+          videos: <Video {n}>
+          audios: <Audio {n}>
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(input_references) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(input_references))}'
+          discount_rate: 100
+  happywan-motion-control:
+    rejects:
+      - when: $length(prompt) > 5000
+        limit: { field: prompt, measure: characters, max: 5000 }
+        reason: "HappyWan prompt: maximum 5,000 characters"
+        source: https://wavespeed.ai/models/alibaba/happywan/motion-control
+    model_by:
+      param: prime
+      values:
+        "true": happywan-prime-motion-control
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: alibaba/happywan/motion-control
+        model_id_by:
+          "true": alibaba/happywan-prime/motion-control
+        prompt_field: prompt
+        params:
+          video:
+            field: video
+          images:
+            field: reference_images
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        mentions:
+          images: <Image {n}>
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? 140000 * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 1.6 * $max([2, $min([$ceil(get_duration(video)), 45])]) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * 2 * $max([2, $min([$ceil(get_duration(video)), 45])])}'
+          discount_rate: 100
+  happywan-talking-avatar:
+    rejects:
+      - when: $length(prompt) > 5000
+        limit: { field: prompt, measure: characters, max: 5000 }
+        reason: "HappyWan prompt: maximum 5,000 characters"
+        source: https://wavespeed.ai/models/alibaba/happywan/talking-avatar
+    model_by:
+      param: prime
+      values:
+        "true": happywan-prime-talking-avatar
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: alibaba/happywan/talking-avatar
+        model_id_by:
+          "true": alibaba/happywan-prime/talking-avatar
+        prompt_field: prompt
+        params:
+          image:
+            field: image
+          audio:
+            field: audio
+          resolution:
+            field: resolution
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": prime = true ? 140000 * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])]) : base_price * (resolution = "480p" ? 0.5 : 1) * $max([2, $min([$ceil(get_duration(audio)), 45])])}'
           discount_rate: 100

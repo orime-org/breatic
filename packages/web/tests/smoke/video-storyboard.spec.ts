@@ -20,6 +20,7 @@ import { test } from '../helpers/slot';
 import { openSmokeProject } from '../helpers/project';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace, VISIBLE_SPACE } from '../helpers/space';
+import { pickVideoDuration } from '../helpers/video-params';
 
 // The panel hangs below its node and grows with every shot; at 720 the last
 // shot's box falls past the window bottom.
@@ -237,7 +238,7 @@ test('puts add-shot in the middle under the shots, and the reason there in its p
 
   // Three seconds for three shots: no second left to give a fourth.
   await page.getByTestId('generate-video-params-trigger').click();
-  await page.getByTestId('generate-video-duration-option-3').click();
+  await pickVideoDuration(page, 3);
   await page.keyboard.press('Escape');
   await add.click();
   await expect(add).toHaveCount(0);
@@ -328,7 +329,25 @@ const RUNS = [
   ['Seedance 2.0 Fast', 'seedance-2.0-fast-text-to-video', 4, '480p'],
   // Seedance 2.5 Flash at 4 s, its shortest, and 480p, its lowest.
   ['Seedance 2.5 Flash', 'seedance-2.5-flash-text-to-video', 4, '480p'],
+  // MiniMax H3 at 4 s, its shortest, and 768p, its lowest.
+  ['MiniMax H3', 'minimax-h3-text-to-video', 4, '768p'],
 ] as const;
+
+/**
+ * The prompt a model's two shots go out as: MiniMax's guide writes the first
+ * shot bare and the second at its cut time, Seedance 2.0 reads shot numbers
+ * only (inner#2040), the others give each shot its running seconds.
+ * @param model - The model.
+ * @param seconds - The run's total seconds.
+ * @returns What the sent prompt has to match.
+ */
+function twoShotPrompt(model: string, seconds: number): RegExp {
+  if (model.startsWith('minimax-h3-')) {
+    return /^\[Shot 1\] a red paper boat[^\n]*\n\[Shot 2\] At 00:01\.000, the camera pulls back/;
+  }
+  if (model.startsWith('seedance-2.0-')) return /^Shot 1: a red paper boat[^\n]*\nShot 2: the camera pulls back/;
+  return new RegExp(`^Shot 1 \\[0-1s\\]: a red paper boat[^\\n]*\\nShot 2 \\[1-${seconds}s\\]: the camera pulls back`);
+}
 
 for (const [label, model, seconds, resolution] of RUNS) {
   test(`${label} makes a video from the shots @needs-model`, async () => {
@@ -337,7 +356,7 @@ for (const [label, model, seconds, resolution] of RUNS) {
     await openGenerate(page, nodeId);
     await writeTwoShots(page, model);
     await page.getByTestId('generate-video-params-trigger').click();
-    await page.getByTestId(`generate-video-duration-option-${seconds}`).click();
+    await pickVideoDuration(page, seconds);
     if (resolution) await page.getByTestId(`generate-video-resolution-option-${resolution}`).click();
     const audio = page.getByTestId('generate-video-audio-toggle');
     if ((await audio.count()) > 0) {
@@ -354,7 +373,7 @@ for (const [label, model, seconds, resolution] of RUNS) {
     expect(response.ok()).toBe(true);
     // The shots go out written into the prompt, splitting the total.
     const sent = (response.request().postDataJSON() as { params: Record<string, unknown> }).params;
-    expect(sent.prompt).toMatch(new RegExp(`^Shot 1 \\[0-1s\\]: a red paper boat[^\\n]*\\nShot 2 \\[1-${seconds}s\\]: the camera pulls back`));
+    expect(sent.prompt).toMatch(twoShotPrompt(model, seconds));
 
     // The node holds a video once the run lands.
     const node = visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`);

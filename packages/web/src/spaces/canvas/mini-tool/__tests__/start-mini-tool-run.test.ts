@@ -615,8 +615,8 @@ describe('startMiniToolRun', () => {
 
   it('hands a browser tool its capture from the press to export from', async () => {
     const file = new File(['x'], 'a.png', { type: 'image/png' });
-    const capture = { kind: 'mark' as const, objects: [] };
-    const run = press({ spec: tool('image.mark'), capture, exportFile: vi.fn(() => Promise.resolve([{ file }])) });
+    const capture = { kind: 'strokes' as const, ops: [] };
+    const run = press({ spec: tool('image.crop'), capture, exportFile: vi.fn(() => Promise.resolve([{ file }])) });
     await startMiniToolRun(run);
     expect(run.exportFile).toHaveBeenCalledWith(run.spec, run.snapshot, capture);
   });

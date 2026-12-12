@@ -101,6 +101,7 @@ function buildVm(input: {
     ...input,
     edges: input.edges ?? NO_EDGES,
     textById: input.textById ?? NO_TEXT,
+    keyPlan: undefined,
   });
 }
 

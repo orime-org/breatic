@@ -11,7 +11,6 @@
 import type { HistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
 import type { CanvasSessionState } from '@web/stores/canvas-session';
 import type { DrawingDraft } from '@web/stores/drawing-draft';
-import { markCanRedo, markCanUndo, type MarkDraft } from '@web/stores/mark-draft';
 
 /**
  * Act on an undo or redo: on the drawing while a drawing tool is open, where
@@ -23,14 +22,6 @@ import { markCanRedo, markCanUndo, type MarkDraft } from '@web/stores/mark-draft
  */
 export function routeHistoryCommand(session: CanvasSessionState, action: HistoryShortcut): 'drawing' | 'canvas' {
   const draft = session.miniTool;
-  if (draft?.mark != null) {
-    if (draft.exporting) return 'drawing';
-    // A text being edited is left first, by the usual write-back rules.
-    if (draft.mark.editingText !== null) session.markChannel?.exitEditing();
-    if (action === 'undo') session.undoMark();
-    else session.redoMark();
-    return 'drawing';
-  }
   if (draft?.drawing == null) return 'canvas';
   if (draft.exporting) return 'drawing';
   if (action === 'undo') session.undoDrawing();
@@ -39,49 +30,23 @@ export function routeHistoryCommand(session: CanvasSessionState, action: History
 }
 
 /**
- * Whether the view bar's undo and redo can act: on the drawing or the markup
- * while one of those tools is open, on the canvas otherwise.
- * @param drawing - The open tool's drawing or markup, or null without one.
+ * Whether the view bar's undo and redo can act: on the drawing while a
+ * drawing tool is open, on the canvas otherwise.
+ * @param drawing - The open tool's drawing, or null without one.
  * @param exporting - Whether the run is exporting.
  * @param canvasUndo - Whether the canvas has something to undo.
  * @param canvasRedo - Whether the canvas has something to redo.
  * @returns The two availabilities.
  */
 export function historyAvailability(
-  drawing: DrawingDraft | MarkDraft | null,
+  drawing: DrawingDraft | null,
   exporting: boolean,
   canvasUndo: boolean,
   canvasRedo: boolean,
 ): { canUndo: boolean; canRedo: boolean } {
   if (drawing === null) return { canUndo: canvasUndo, canRedo: canvasRedo };
   if (exporting) return { canUndo: false, canRedo: false };
-  if ('steps' in drawing) return { canUndo: drawing.steps.length > 0, canRedo: drawing.undone.length > 0 };
-  // The markup is read as leaving a text edit would leave it, as its panel reads it.
-  return { canUndo: markCanUndo(drawing), canRedo: markCanRedo(drawing) };
-}
-
-/**
- * Route the delete key while markup is open (inner#1303 §6.2): a text being
- * edited is left (the key goes no further), a selected object is deleted
- * rather than the node; anything else, and anything while the run exports,
- * is the canvas's. Called only when the caret is not in a text field, which
- * the canvas's handler checks first.
- * @param session - The canvas session.
- * @returns Who took the key.
- */
-export function routeDeleteCommand(session: CanvasSessionState): 'mark' | 'canvas' {
-  const draft = session.miniTool;
-  const mark = draft?.mark;
-  if (mark == null || draft?.exporting) return 'canvas';
-  if (mark.editingText !== null) {
-    session.markChannel?.exitEditing();
-    return 'mark';
-  }
-  if (mark.selectedId === null) return 'canvas';
-  const gone = mark.selectedId;
-  session.selectMark(null);
-  session.commitMark(mark.objects.filter((object) => object.id !== gone));
-  return 'mark';
+  return { canUndo: drawing.steps.length > 0, canRedo: drawing.undone.length > 0 };
 }
 
 /**

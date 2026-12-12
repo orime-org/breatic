@@ -24,7 +24,7 @@ import {
 import { answerFor } from "@domain/agent/tools/propose-canvas-action.js";
 import { inputSchema as proposalInputSchema } from "@domain/agent/tools/proposal-input.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
 } from "@domain/model-catalog/__tests__/catalog-env.js";
@@ -32,7 +32,7 @@ import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
 
 beforeEach(() => {
   restoreProcessEnv();
-  useEnvWithKeys(allProviderKeyNames());
+  useEnvWithKeys(directProviderKeyNames());
 });
 
 afterAll(() => {
@@ -443,11 +443,12 @@ describe("list_generation_models says which settings set the price (breatic#1361
     expect(head).not.toContain("not priced");
   });
 
-  it("says in its description that a model is good only at what its line names", () => {
+  it("says in its description that a line only tells models apart, and the usage notes say what one does (inner#2040)", () => {
     const description: unknown = generationModels.description;
     expect(typeof description === "string" ? description : "").toContain(
-      "What a model is good at is what its line here says; a strength its line does not name, such as lettering, is not one of its strengths.",
+      "Each line tells the models apart in a sentence; get_model_usage has each model's fuller usage notes.",
     );
+    expect(description).not.toContain("a strength its line does not name");
   });
 });
 

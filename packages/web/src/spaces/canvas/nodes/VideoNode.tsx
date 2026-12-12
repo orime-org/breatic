@@ -21,11 +21,13 @@ import { NodeMediaInset } from '@web/spaces/canvas/nodes/_shared/NodeMediaInset'
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { useMediaFullscreen } from '@web/spaces/canvas/nodes/_shared/use-media-fullscreen';
+import { usePauseWhenAnnotated } from '@web/spaces/canvas/nodes/_shared/use-pause-when-annotated';
 import { useZoomedPastPreview } from '@web/spaces/canvas/nodes/_shared/preview-zoom';
 import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-resolution';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { miniToolOpenOn, type CanvasSessionState } from '@web/stores/canvas-session';
 import { hidesVideoControls } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
+import { MediaAnnotationBadge } from '@web/spaces/canvas/media-annotation/MediaAnnotationBadge';
 
 /**
  * Whether a canvas surface uses a video node's live frames: a tool panel open on it.
@@ -154,6 +156,7 @@ export const VideoNode = React.memo(function VideoNode({
   const demanded = useCanvasSession((s) => videoSurfaceDemanded(s, nodeId ?? ''));
   const player = React.useRef<MediaPlayerHandle>(null);
   const fullscreen = useMediaFullscreen({ name: data.name ?? '', currentSrc: data.content, player });
+  usePauseWhenAnnotated(player);
   const size =
     typeof data.width === 'number' && typeof data.height === 'number'
       ? { width: data.width, height: data.height }
@@ -178,6 +181,7 @@ export const VideoNode = React.memo(function VideoNode({
             onFullscreen={() =>
               fullscreen.open({ kind: 'video', src: data.content ?? '', poster: data.coverUrl, size, projectId })
             }
+            badge={<MediaAnnotationBadge kind='video' content={data.content} />}
           >
             <Player
               ref={player}

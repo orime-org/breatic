@@ -7,9 +7,9 @@
  */
 
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { Point, util } from 'fabric';
+import { controlsUtils, Point, util } from 'fabric';
 
-import { fromFabric, loadMarkFonts, markBackground, markStrokePx, toFabric } from '@web/spaces/canvas/mini-tool/mark-fabric';
+import { fromFabric, loadMarkFonts, markStrokePx, toFabric } from '@web/spaces/canvas/mini-tool/mark-fabric';
 import type { MarkObject } from '@web/stores/mark-draft';
 
 const BOX = { width: 400, height: 300 };
@@ -95,16 +95,8 @@ describe('toFabric and fromFabric', () => {
   });
 });
 
-describe('markBackground', () => {
-  it('lays the picture from the top-left corner, where the objects are measured from', () => {
-    const el = document.createElement('img');
-    const picture = markBackground(el);
-    expect([picture.left, picture.top, picture.originX, picture.originY]).toEqual([0, 0, 'left', 'top']);
-  });
-});
-
 describe('markStrokePx', () => {
-  it('draws a size as a share of the shorter side, so preview and export match', () => {
+  it('draws a size as a share of the shorter side, so a drawing keeps its look at any shown size', () => {
     expect(markStrokePx(8, { width: 400, height: 300 }) * (3000 / 300)).toBeCloseTo(markStrokePx(8, { width: 4000, height: 3000 }), 6);
   });
 });
@@ -126,8 +118,8 @@ describe('the markup’s look on the page', () => {
   });
 
   // The crop and expand frames draw an 8px dot filled with the background and
-  // ringed with the foreground; a markup object resizes freely, so its
-  // handles are round as theirs are at a free ratio.
+  // ringed with the foreground; a markup object's side handles resize freely,
+  // so they are round as the frames' are at a free ratio.
   it.each(OBJECTS.map((object) => [object.kind, object] as const))('gives a %s the product’s handles', (_kind, object) => {
     const shape = toFabric(object, BOX);
     expect(shape).toMatchObject({
@@ -138,6 +130,14 @@ describe('the markup’s look on the page', () => {
       cornerStrokeColor: TOKENS['--color-foreground'],
       borderColor: TOKENS['--color-active-border'],
     });
+  });
+
+  // A corner drag keeps the ratio (Fabric's uniformScaling) and a side drag changes one direction, so a corner handle
+  // is square and a side handle round, as the crop frame's handles are at a held and a free ratio.
+  it.each(OBJECTS.map((object) => [object.kind, object] as const))('draws a %s’s corner handles square and its side handles round', (_kind, object) => {
+    const shape = toFabric(object, BOX);
+    for (const corner of ['tl', 'tr', 'bl', 'br']) expect(shape.controls[corner]!.render).toBe(controlsUtils.renderSquareControl);
+    for (const side of ['ml', 'mr', 'mt', 'mb']) expect(shape.controls[side]!.render).not.toBe(controlsUtils.renderSquareControl);
   });
 
   it('writes a text in the product’s sans', () => {

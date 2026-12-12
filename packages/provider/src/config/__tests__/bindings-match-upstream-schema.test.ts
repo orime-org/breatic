@@ -11,7 +11,8 @@ import { buildBody } from "@provider/media/body.js";
 import type { StepContext } from "@provider/media/adapter.js";
 import { rejectedInput, type EstimateInput } from "@provider/pricing/estimate.js";
 import { createProvider } from "@provider/provider.js";
-import { ROOT, catalog, disjuncts, rangeEnds, resolvedParams, shipped, type CatalogBound } from "./shipped.js";
+import { eachModelOf } from "./each-model.js";
+import { ROOT, catalog, disjuncts, rangeEnds, resolvedParams, shipped, type CatalogBound, directKeys } from "./shipped.js";
 import { RESELLER_LACKS, WAVESPEED_LACKS } from "./wavespeed-lacks.js";
 
 /**
@@ -271,8 +272,8 @@ const SAME_EFFECT: Readonly<Record<string, string>> = {
 const config = shipped();
 const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
 const models = new Map([...catalogModels].map(([name, m]) => [name, m.params as Record<string, CatalogParam>]));
-const cases = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.map((binding) => ({ model, binding })));
-const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const cases = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.flatMap(eachModelOf).map((binding) => ({ model, binding })));
+const provider = createProvider({ config, keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 /**
  * The longest text the model's vendor takes in one of our params (`prompt` for the prompt), from its limits.
  * @param model - Our model.

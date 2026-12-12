@@ -442,6 +442,9 @@ html[data-theme='light'] {
      thin for the highlight's pale fill to show on the page, so it takes the
      dark theme's deeper hue in both themes. */
   --color-comment-outline: #a08f0e;
+  /* The number on a media annotation pin, whose fill is the outline above in
+     both themes: one dark ink that reads on it over any picture (5.1:1). */
+  --color-comment-pin-foreground: #1e1e1e;
   --color-note-foreground: var(--neutral-900);
   /* Recessive text ON the note: the time, the "edited" mark, the drop notice,
      every box's placeholder. `--color-muted-foreground` is tuned against

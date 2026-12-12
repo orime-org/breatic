@@ -16,7 +16,10 @@ export async function resizeDocumentColumn(page: Page, cell: Locator, width: num
   const box = await cell.boundingBox();
   if (box === null) throw new Error('The document cell has no rendered box');
   const edge = box.x + box.width - 1;
-  const y = box.y + box.height - 4;
+  // Low on the border, as a user reaches for it; beside the media when the cell holds a media block, whose toolbar
+  // comes up below the media, over the low part of the border, whenever the pointer is on the block.
+  const media = await cell.locator('[data-media-box]').first().boundingBox();
+  const y = media === null ? box.y + box.height - 4 : media.y + media.height / 2;
   await page.mouse.move(edge - 15, y);
   await page.mouse.move(edge, y, { steps: 3 });
   await expect(page.locator(`${DOCUMENT_EDITOR} .column-resize-handle`)).not.toHaveCount(0);

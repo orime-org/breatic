@@ -15,6 +15,11 @@
  * other users — safer than server-side parsing.
  */
 
+import { getLocale } from '@breatic/shared';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+
+import { decodeText, fallbackEncodingFor } from '@web/lib/text-decode';
+
 /** Which extractor a file's MIME type routes to (or none). */
 export type ExtractorKind = 'text' | 'pdf' | 'docx' | 'xlsx';
 
@@ -80,28 +85,47 @@ export interface ExtractDeps {
 }
 
 /**
- * Extract a PDF's text with pdf.js, concatenating every page. The worker is
- * pointed at the installed `pdfjs-dist` build via a Vite-bundled URL so its
- * version always matches the API.
+ * Open a PDF with pdf.js, read it, and release it. The worker is pointed at
+ * the installed `pdfjs-dist` build via a Vite-bundled URL so its version
+ * always matches the API. Each document starts a worker thread of its own
+ * that holds the parsed file until its loading task is destroyed, so the
+ * task is destroyed once the read ends, however it ends.
  * @param buffer - The PDF file bytes.
- * @returns The document's text, pages joined by blank lines.
+ * @param read - What to read from the opened document.
+ * @returns What was read.
+ * @throws {Error} When pdf.js cannot open it (damaged, or protected by a password), or the read fails.
  */
-async function extractPdf(buffer: ArrayBuffer): Promise<string> {
+export async function withPdf<T>(buffer: ArrayBuffer, read: (doc: PDFDocumentProxy) => Promise<T>): Promise<T> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     'pdfjs-dist/build/pdf.worker.min.mjs',
     import.meta.url,
   ).toString();
-  const doc = await pdfjs.getDocument({ data: buffer }).promise;
-  const pages: string[] = [];
-  for (let i = 1; i <= doc.numPages; i += 1) {
-    const page = await doc.getPage(i);
-    const content = await page.getTextContent();
-    pages.push(
-      content.items.map((item) => ('str' in item ? item.str : '')).join(' '),
-    );
+  const task = pdfjs.getDocument({ data: buffer });
+  try {
+    return await read(await task.promise);
+  } finally {
+    await task.destroy();
   }
-  return pages.join('\n\n');
+}
+
+/**
+ * Extract a PDF's text with pdf.js, concatenating every page.
+ * @param buffer - The PDF file bytes.
+ * @returns The document's text, pages joined by blank lines.
+ */
+async function extractPdf(buffer: ArrayBuffer): Promise<string> {
+  return withPdf(buffer, async (doc) => {
+    const pages: string[] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(
+        content.items.map((item) => ('str' in item ? item.str : '')).join(' '),
+      );
+    }
+    return pages.join('\n\n');
+  });
 }
 
 /**
@@ -149,7 +173,10 @@ export async function extractText(
   deps: ExtractDeps = defaultExtractDeps,
 ): Promise<string> {
   const kind = pickExtractor(file.type);
-  if (kind === 'text') return file.text();
+  if (kind === 'text') {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return decodeText(bytes, { fallback: fallbackEncodingFor(getLocale()), html: file.type === 'text/html' });
+  }
   if (kind === 'pdf') return deps.pdf(await file.arrayBuffer());
   if (kind === 'docx') return deps.docx(await file.arrayBuffer());
   if (kind === 'xlsx') return deps.xlsx(await file.arrayBuffer());

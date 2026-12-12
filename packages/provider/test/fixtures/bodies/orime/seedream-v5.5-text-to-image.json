@@ -1,0 +1,27 @@
+{
+  "model": "seedream-v5.5-text-to-image",
+  "upstream": "orime",
+  "model_id": "seedream-v5.5-text-to-image",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "resolution": "1k",
+        "transparency": false,
+        "relaxed_moderation": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "seedream-v5.5-text-to-image",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "1:1",
+          "resolution": "1k",
+          "transparency": false,
+          "relaxed_moderation": false
+        }
+      }
+    }
+  ],
+  "steps": []
+}

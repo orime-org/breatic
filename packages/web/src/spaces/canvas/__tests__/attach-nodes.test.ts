@@ -479,3 +479,9 @@ describe('the read record a canvas attachment carries (inner#2039 design 5.1)', 
     expect(itemForPick(GRAPH, ['t1'], readers)?.chip?.data_snapshot).not.toHaveProperty('read');
   });
 });
+
+describe('the name of a sticky with a mention (inner#2342)', () => {
+  it('reads the mention as @name', () => {
+    expect(nodeNameOf('annotation', { content: 'ask [@Ann](mention:11111111-1111-4111-8111-111111111111) now' })).toBe('ask @Ann now');
+  });
+});

@@ -468,7 +468,9 @@
       "savingImage": "Saving the picture",
       "checkingModels": "Looking up the models",
       "readingGuide": "Reading how the product works",
+      "readingModelUsage": "Reading how the models work",
       "readingTemplate": "Reading the template",
+      "readingSkill": "Reading how to make it",
       "understanding": "Looking at the media",
       "judging": "Weighing it up",
       "searchingConversations": "Searching your conversations",
@@ -491,6 +493,7 @@
         "listModels": "Checking available models",
         "canvasCapabilities": "Checking what the Canvas can do",
         "productGuide": "Checking how the product works",
+        "modelUsage": "Checking how the models work",
         "searchConversations": "Searching your conversations",
         "readConversation": "Reading the conversation",
         "readNodeHistory": "Checking the node's history",
@@ -500,6 +503,7 @@
         "readMemory": "Reading memory",
         "other": "Calling {tool}",
         "readTemplate": "Reading the template",
+        "readSkill": "Reading how to make it",
         "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },
@@ -809,16 +813,23 @@
     "nodeMenu": {
       "generate": "Generate",
       "upload": "Upload",
+      "replace": "Replace",
       "tools": "Tools",
       "lock": "Lock node",
       "unlock": "Unlock node",
       "resetEmpty": "Reset to empty image",
       "history": "History",
+      "annotate": "Annotations",
       "snapshot": "Save snapshot",
       "download": "Download",
       "understand": "Understand",
       "transcribe": "Transcribe",
       "openSourceAnimation": "Open source animation"
+    },
+    "replaceContent": {
+      "pickBanner": "Click a node of the same kind to use its content",
+      "failed": "Couldn't replace the content. Try again.",
+      "pending": "Replacing…"
     },
     "understand": {
       "couldNotStart": "Could not start. Try again.",
@@ -833,6 +844,20 @@
       "sourceGone": "The node being transcribed is gone. This transcription has no wire to it."
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "Apply for Relaxed Moderation",
+        "hint": "Loosens the model's content moderation; for enterprise accounts",
+        "bodySelf": "Turning it on loosens the model's content moderation. It is only for enterprise accounts with a signed agreement. Send us the email below, and you can turn it on once the agreement is signed.",
+        "bodyAdmin": "Turning it on loosens the model's content moderation. It is only for enterprise accounts with a signed agreement. The Studio Admin pays for this Project, so the Studio Admin's account needs the enterprise plan.",
+        "to": "To",
+        "subject": "Subject",
+        "copy": "Copy email",
+        "write": "Write email",
+        "copied": "Email copied",
+        "mailSubject": "Applying for Breatic Enterprise (Relaxed Moderation)",
+        "mailBody": "Hello,\n\nI would like the Breatic enterprise plan, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nBreatic account: {email}\nStudio: {studio}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund.",
+        "mailBodyAdmin": "Hello,\n\nI would like the Breatic enterprise plan for the Admin account of Studio {studio}, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nStudio: {studio}\nRequested by: {email}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund."
+      },
       "reference": "Reference",
       "referenceTip": "Pick images from the canvas as references",
       "referenceTipAudio": "Pick text from the canvas as reference",
@@ -1030,6 +1055,8 @@
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
         "keep_original_sound": "Keep original sound",
+        "relaxed_moderation": "Relaxed Moderation",
+        "prime": "Prime",
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
@@ -1259,6 +1286,7 @@
         "cancelled": "Cancelled.",
         "input_refused": "{model} can’t take this run as set up. Change the settings or pick another model.",
         "model_not_configured": "{model} is not set up on this deployment: it needs {envVars}.",
+        "relaxed_moderation_not_allowed": "Relaxed Moderation is only for enterprise accounts with a signed agreement, so this did not run.",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
@@ -1904,29 +1932,25 @@
       "short-drama-episode": {
         "name": "Short drama episode",
         "description": "Three scenes from one script, joined",
-        "prompt": "(💡 Generate Cast sheet first)Scene 1 of 3 of the short drama written in [📎 Script]: play only scene 1 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. The main character is the person on [📎 Cast sheet]: take from it only that person's face, hair, build and clothes, never the white background or the layout. The characters, the place and the light are the ones the script gives. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 1 are spoken, each once, as the script writes them and in its language; no line of scene 2 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen.",
+        "prompt": "Scene 1 of 3 of the short drama written in [📎 Script]: play only scene 1 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. The main character is the person in [📎 Main character]: take from the picture only that person's face, hair, build and clothes. The characters, the place and the light are the ones the script gives. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 1 are spoken, each once, as the script writes them and in its language; no line of scene 2 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen.",
         "node": {
           "script": {
             "name": "Script",
             "text": "Title: {✏️ the title, e.g. The Letter}\nCharacters: {✏️ who is in it, e.g. Mia, a tired night nurse; Lena, her younger sister}\nPlace and light: {✏️ where and when, e.g. a small hospital break room at night, lit by one flickering fluorescent tube}\n\nScene 1: {✏️ what happens first, with the lines, e.g. Lena bursts in holding a hospital letter. Lena: \"What is this?\"}\n\nScene 2: {✏️ what happens next, with the lines, e.g. Mia admits she has known for months. Mia: \"I wanted to protect you.\"}\n\nScene 3: {✏️ how it ends, with the lines, e.g. Lena tears the letter up, then sits down beside her sister. Lena: \"We tell her together.\"}"
           },
-          "cast": {
-            "name": "Cast sheet",
-            "prompt": "A 16:9 landscape cast sheet of [📎 Main character] only, on a plain white background: on the left, the same person full body from the front, from the side and from the back in one row, standing straight, all at the same scale; on the right, a head-and-shoulders close-up of the face from the front. Face, hair, skin, build and every piece of clothing, shoes and accessories exactly as in the picture; nothing added, no second person, nothing of the picture's background. Even soft light. No text, no labels."
-          },
           "scene-2": {
             "name": "Scene 2",
-            "prompt": "(💡 Generate Cast sheet first)(💡 Generate the first scene first)Scene 2 of 3 of the short drama written in [📎 Script]: play only scene 2 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Short drama episode], which is scene 1: the same people, clothes, place, light and camera position. The main character is the person on [📎 Cast sheet]: take from it only that person's face, hair, build and clothes, never the white background or the layout. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 2 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen."
+            "prompt": "(💡 Generate the first scene first)Scene 2 of 3 of the short drama written in [📎 Script]: play only scene 2 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Short drama episode], which is scene 1: the same people, clothes, place, light and camera position. The main character is the person in [📎 Main character]: take from the picture only that person's face, hair, build and clothes. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 2 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen."
           },
           "scene-3": {
             "name": "Scene 3",
-            "prompt": "(💡 Generate Cast sheet first)(💡 Generate Scene 2 first)Scene 3 of 3 of the short drama written in [📎 Script]: play only scene 3 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Scene 2]: the same people, clothes, place, light and camera position. The main character is the person on [📎 Cast sheet]: take from it only that person's face, hair, build and clothes, never the white background or the layout. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 3 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 2 is said. It ends the episode: the camera holds on a face for a beat after the last line. No music, no text on screen."
+            "prompt": "(💡 Generate Scene 2 first)Scene 3 of 3 of the short drama written in [📎 Script]: play only scene 3 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Scene 2]: the same people, clothes, place, light and camera position. The main character is the person in [📎 Main character]: take from the picture only that person's face, hair, build and clothes. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 3 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 2 is said. It ends the episode: the camera holds on a face for a beat after the last line. No music, no text on screen."
           }
         },
         "input": {
           "character": {
             "name": "Main character",
-            "note": "Add a picture of the main character first, then generate Cast sheet."
+            "note": "Add a picture of the main character first."
           }
         },
         "step": {
@@ -3543,8 +3567,7 @@
         "nudgeFar": "Nudge further",
         "pan": "Pan",
         "zoom": "Zoom",
-        "brushSize": "Brush or mark size",
-        "deleteMark": "Delete selected mark",
+        "brushSize": "Brush size",
         "closePanel": "Close panel",
         "exitPick": "Stop picking",
         "cancelNote": "Cancel placing a note"
@@ -3575,6 +3598,26 @@
     },
     "toolsBar": {
       "more": "More"
+    },
+    "mediaAnnotation": {
+      "title": "Annotations · {name}",
+      "failed": "The annotation could not be saved.",
+      "placeholder": "What should change here",
+      "filterAll": "All",
+      "filterOpen": "Open",
+      "discardTitle": "Discard this annotation?",
+      "discard": "Discard",
+      "keepWriting": "Keep writing",
+      "none": "No annotations yet",
+      "noneOpen": "No open annotations",
+      "replies": "{count, plural, one {# reply} other {# replies}}",
+      "whole": "Whole",
+      "pin": "Pin",
+      "hasPin": "Pinned",
+      "hasDrawing": "Drawn on picture",
+      "draw": "Draw",
+      "audioHint": "Click the strip to jump, drag along it to mark a range",
+      "openCount": "{count, plural, one {# open annotation} other {# open annotations}}"
     }
   },
   "auth": {
@@ -4024,7 +4067,8 @@
         "resolve": "Resolve",
         "reopen": "Reopen",
         "deleteThread": "Delete",
-        "deleteReply": "Delete this reply"
+        "deleteReply": "Delete this reply",
+        "edit": "Edit this comment"
       },
       "schemaOutdated": {
         "headline": "Document editor updated",
@@ -4240,7 +4284,17 @@
         "placeholder": "[{field} to fill]",
         "separator": ", "
       },
+      "open": {
+        "chooseTitle": "Open “{file}”",
+        "replace": "Replace current content",
+        "insert": "Insert at end",
+        "replaced": "Replaced with “{file}”. Press Cmd/Ctrl+Z to undo.",
+        "unsupported": "This kind of file can’t be opened. You can open PDF, Word (.docx), Markdown, TXT and HTML.",
+        "empty": "No text was found in “{file}”.",
+        "unreadable": "“{file}” can’t be opened. It may be damaged or protected by a password."
+      },
       "rail": {
+        "open": "Open file",
         "comments": "Comments",
         "snapshots": "Snapshots",
         "extract": {
@@ -4798,7 +4852,10 @@
       "storageQuotaExceeded": "Your storage is full",
       "creditRefundCompleted": "Your refund for {credits} credits is complete",
       "creditRefundRejected": "Your refund request for {credits} credits was not approved",
-      "creditRefundRestored": "{credits} credits have been restored to your account"
+      "creditRefundRestored": "{credits} credits have been restored to your account",
+      "annotationMention": "{actor} mentioned you in “{space}”",
+      "commentReply": "{actor} replied to a comment in “{space}”",
+      "annotationReply": "{actor} replied to an annotation in “{space}”"
     },
     "actorFallback": "Someone",
     "subtitle": {
@@ -4815,7 +4872,8 @@
       "hours": "expires in {count}h",
       "days": "expires in {count}d"
     },
-    "openDecision": "Answer"
+    "openDecision": "Answer",
+    "openAnnotation": "Open"
   },
   "connection": {
     "banner": {
@@ -6000,5 +6058,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "{received} downloaded",
     "close": "Close"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "The content this comment was on was deleted",
+      "earlierMedia": "This annotation is on an earlier version. Restore it from History to see it",
+      "earlierMediaReadOnly": "This annotation is on an earlier version",
+      "empty": "No members",
+      "noticeFailed": "Notice not sent",
+      "spaceGone": "This Space was deleted",
+      "commentGone": "This comment was deleted",
+      "threadGone": "This annotation was deleted"
+    }
   }
 }

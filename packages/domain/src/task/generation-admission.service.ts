@@ -5,7 +5,7 @@
  * The one admission of a canvas generation (inner#2193 design 4.5.1): `POST /canvas/tasks` admits a request through
  * {@link admitGenerationRequest}, and a proposal card's run step whose rows already exist is admitted through
  * {@link admitGenerationRun}, by the route that ran the card or by the worker that released the step. Both pass the
- * same gates in the same order ({@link judge}): editor access, the model's source, prompt and reference-count gates,
+ * same gates in the same order ({@link judge}): editor access, relaxed moderation, the model's source, prompt and reference-count gates,
  * servability, the text-length gate, the input gate, the estimate; then the credit hold, then the storage gate, then
  * the job is queued.
  *
@@ -25,14 +25,17 @@ import {
   currentConsent,
   db,
   defaultJobOpts,
+  hasActiveAgreement,
   lockActorAccess,
   projectAuthService,
+  projectsRepo,
   readAccountAccess,
   withActorAdmission,
 } from "@breatic/core";
 import type { Route } from "@breatic/provider";
 import {
   ConsentSnapshotSchema,
+  RELAXED_MODERATION,
   ROLE_RANK,
   encodeTaskFailure,
   extractPromptText,
@@ -125,6 +128,14 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   const role = await projectAuthService.loadProjectRole(userId, projectId);
   if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
   if (ROLE_RANK[role] < ROLE_RANK.editor) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
+  // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation.
+  if (params[RELAXED_MODERATION] === true) {
+    const studioId = await projectsRepo.findOwnerStudioId(projectId);
+    if (studioId === undefined || !(await hasActiveAgreement(studioId))) {
+      const reason = "relaxed_moderation_not_allowed";
+      return { reason, error: new ForbiddenError(t(`canvas.task.failure.${reason}`)), log: { reason } };
+    }
+  }
   // #1675: a model whose modes all need a source input, submitted without one, would only fail at the vendor.
   if (violatesSourceRequirementForModel(model, params)) {
     return { reason: "missing_source", error: new ValidationError(t("server.canvas.model_requires_source")), log: { reason: "missing_source" } };

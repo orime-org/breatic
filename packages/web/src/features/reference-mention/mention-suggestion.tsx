@@ -11,7 +11,7 @@
  */
 
 import type { Editor } from '@tiptap/core';
-import { autoUpdate, computePosition, offset, type Placement } from '@floating-ui/dom';
+import { autoUpdate, computePosition, offset, shift, type Placement } from '@floating-ui/dom';
 import type { Transaction } from '@tiptap/pm/state';
 import { ReactRenderer } from '@tiptap/react';
 import {
@@ -73,6 +73,11 @@ export interface MentionSuggestionInput<T> {
   /** Where the popup sits against the caret. */
   placement: Placement;
   /**
+   * Slide the popup sideways only as far as keeps it in the window. A box fixed by the window edge (an annotation
+   * panel) takes this; a box on the canvas leaves it off and its list stays on the `@`.
+   */
+  keepOnScreen?: boolean;
+  /**
    * Ref the open popup writes a `refresh()` into. The caller runs it when what
    * `resolveList` reads changes without an edit in this editor, which the
    * plugin would otherwise never see.
@@ -80,6 +85,20 @@ export interface MentionSuggestionInput<T> {
   refreshRef?: RefreshHandleRef;
   /** Whether the last transaction was a local keystroke; injectable for tests. */
   isLocalUserInput?: (editor: Editor) => boolean;
+}
+
+/**
+ * What the `@` list measures its gap from (inner#2342): an `@` on the box's first line has the box's own border and
+ * padding above it, so the gap is taken from the box's visible top edge; further down the box, from the `@` line, so
+ * the list stays next to its `@`. Across, it is always the `@`.
+ * @param caret - Where the `@` is.
+ * @param box - The editor's own box, border included.
+ * @returns The rect the list is placed against.
+ * @throws {never} Never.
+ */
+export function listAnchor(caret: DOMRect, box: DOMRect): DOMRect {
+  if (caret.top < box.top || caret.top - box.top >= caret.height) return caret;
+  return new DOMRect(caret.left, box.top, caret.width, caret.bottom - box.top);
 }
 
 /** The `@` list open on each editor: whether it is on screen, and how to close it. */
@@ -255,13 +274,18 @@ export function makeMentionSuggestion<T>(
        * reference returns the LIVE caret rect each call, polled every
        * animation frame.
        * @param clientRect - The suggestion's live caret rect getter.
+       * @param box - The editor's own box, which an `@` on its first line measures its gap from.
        */
       const place = (
         clientRect: SuggestionProps<T>['clientRect'],
+        box: Element,
       ): void => {
         if (!el || !clientRect) return;
         const reference = {
-          getBoundingClientRect: () => clientRect() ?? new DOMRect(),
+          getBoundingClientRect: (): DOMRect => {
+            const caret = clientRect();
+            return caret ? listAnchor(caret, box.getBoundingClientRect()) : new DOMRect();
+          },
         };
         stopAutoUpdate?.();
         stopAutoUpdate = autoUpdate(
@@ -274,11 +298,10 @@ export function makeMentionSuggestion<T>(
             // viewport corner). Restores the pre-autoUpdate `if (!rect) return`.
             if (!el || !clientRect()) return;
             void computePosition(reference, el, {
-              // No flip / shift (user 2026-07-20): the list stays on its `@` and
-              // clips at the viewport edge. Collision middleware would keep it
-              // on screen after the caret moved off, away from the `@`.
+              // No flip (user 2026-07-20): the list stays on its `@` and clips at
+              // the viewport edge; only a box that asks slides it back sideways.
               placement: input.placement,
-              middleware: [offset(6)],
+              middleware: input.keepOnScreen ? [offset(6), shift({ padding: 8 })] : [offset(6)],
             }).then(({ x, y }) => {
               if (!el) return;
               el.style.left = `${x}px`;
@@ -420,7 +443,7 @@ export function makeMentionSuggestion<T>(
           // space) is terminal, with no START behind it.
           wanted = isLocalUserInput(props.editor);
           applyVisibility();
-          place(props.clientRect);
+          place(props.clientRect, props.editor.view.dom);
         },
         onUpdate: (props: SuggestionProps<T>): void => {
           latestProps = props;
@@ -437,7 +460,7 @@ export function makeMentionSuggestion<T>(
           // popup follows whether the query still matches.
           if (isLocalUserInput(props.editor)) wanted = true;
           applyVisibility();
-          place(props.clientRect);
+          place(props.clientRect, props.editor.view.dom);
         },
         onKeyDown: (props: SuggestionKeyDownProps): boolean => {
           // A list the user closed (or never saw) takes no keys: Enter is

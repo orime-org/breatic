@@ -29,6 +29,7 @@ import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import { useBlockSelectAll } from '@web/lib/use-block-select-all';
 import { useTrackActiveRegion } from '@web/features/active-region/use-track-active-region';
 import { KeyFailureWordsProvider } from '@web/features/byok/key-failure-words';
+import { RelaxedModerationDialog } from '@web/features/membership/RelaxedModerationDialog';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { ProjectRpcProvider } from '@web/data/yjs/project-rpc-context';
 import { spaceRpcFailureNotice } from '@web/pages/project/space-rpc-failure';
@@ -68,6 +69,7 @@ import { TopBar, toCreditsReadout } from '@web/pages/project/chrome/top-bar/TopB
 import { useDocumentProposalRouting, useDocumentRouting, type RoutingEnd } from '@web/pages/project/use-document-proposal-routing';
 import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
 import { useCanvasRevealRouting } from '@web/pages/project/use-canvas-reveal-routing';
+import { useAnnotationOpenRouting } from '@web/pages/project/use-annotation-open-routing';
 import { useSpaceOpenRequestRouting } from '@web/pages/project/use-space-open-request-routing';
 import { useFollowRouting } from '@web/pages/project/use-follow-routing';
 import { usePublishView } from '@web/pages/project/use-publish-view';
@@ -231,6 +233,7 @@ export default function ProjectPage(): React.JSX.Element {
       <KeyFailureWordsProvider projectId={projectId}>
         <ProjectWorkspace key={projectId} projectId={projectId} project={projectQuery.data} onAuthenticated={recheckVisit} />
       </KeyFailureWordsProvider>
+      <RelaxedModerationDialog projectId={projectId} studio={projectQuery.data.studioSlug} />
     </CollabSocketProvider>
   );
 }
@@ -420,6 +423,7 @@ function ProjectWorkspace({
   useDocumentRouting(waitingLandings, reportLanding, spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
   // A 3D capture's "View" press opens its canvas here, where the strip is held (#1411).
   useCanvasRevealRouting(spaces, tabs.activeId, openSpace, metaSynced);
+  useAnnotationOpenRouting(spaces, openSpace, metaSynced);
   // "Make in Motion", "Open in Motion" and a canvas video's "Open source animation" open or make a Motion Space
   // here (#1490 design §8.5); a Space this page makes is reported to the request when its token comes back.
   const createSpaceRef = React.useRef<(type: SpaceType, name: string) => Promise<void>>(() => Promise.resolve());

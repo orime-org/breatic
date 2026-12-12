@@ -36,12 +36,15 @@ import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
 import { toast } from '@web/lib/toast';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
+import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { claimRegion } from '@web/features/active-region/use-track-active-region';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
   canGenerate,
   getLocale,
+  isMediaAnnotationNodeType,
   newId,
   type CanvasProposal,
   type ModelCatalog,
@@ -148,11 +151,9 @@ import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut
 import {
   brushSizeStep,
   historyAvailability,
-  routeDeleteCommand,
   routeHistoryCommand,
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
-import { steppedMarkSize } from '@web/stores/mark-draft';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
@@ -226,6 +227,8 @@ import {
   NODE_GATE_TOAST_KEY,
 } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
+import { replaceCandidate } from '@web/spaces/canvas/replace-content/replace-candidate';
+import { replaceNodeContent } from '@web/spaces/canvas/replace-content/replace-node-content';
 import { sourceAnimationOf } from '@web/spaces/canvas/source-animation';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
@@ -241,6 +244,7 @@ import {
 import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
+import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
@@ -712,6 +716,14 @@ function CanvasSpaceInner({
   // candidate-dimming / banner text branch on it (#1664).
   const pickForNodeId = pickSession?.nodeId ?? null;
   const endPick = useCanvasSession((s) => s.endPick);
+  const startReplaceContentPick = useCanvasSession((s) => s.startReplaceContentPick);
+  const queryClient = useQueryClient();
+  // A replacement settles after its request (inner#2329 design 7.2) and must
+  // see the user's rights as they are then, not as they were at the click.
+  const readOnlyRef = React.useRef(readOnly);
+  React.useEffect(() => {
+    readOnlyRef.current = readOnly;
+  }, [readOnly]);
   // Banner Exit (a11y, adversarial round-1): the Exit button unmounts with
   // the banner, dropping keyboard focus to <body>. Hand focus to the panel's
   // pick trigger — still mounted, because the pick keeps the panel open. The
@@ -970,6 +982,17 @@ function CanvasSpaceInner({
     if (document.activeElement === document.body) containerRef.current?.focus();
   }, [panelHostGone, panelHostId, deletedByPeer, closeActivePanel, t]);
 
+  // A pick stands only on a node that is there, for a user who can still edit
+  // (inner#2329 design 7.3). A panel's pick ends with its panel when the host
+  // goes (above); a Replace pick has no panel, so this ends every kind of pick
+  // the same way, telling a collaborator's delete as the panel does.
+  const pickTargetGone = pickForNodeId !== null && !nodes.some((n) => n.id === pickForNodeId);
+  React.useEffect(() => {
+    if (pickForNodeId === null || (!pickTargetGone && !readOnly)) return;
+    if (pickTargetGone && deletedByPeer(pickForNodeId)) toast.warning(t('canvas.panel.hostDeletedByPeer'));
+    endPick();
+  }, [pickForNodeId, pickTargetGone, readOnly, deletedByPeer, endPick, t]);
+
   const pendingViewportCommand = useCanvasStore(
     (s) => s.pendingViewportCommand,
   );
@@ -1004,7 +1027,7 @@ function CanvasSpaceInner({
   // While a drawing tool is open the buttons act on the drawing (inner#1302 §6.3).
   React.useEffect(() => {
     const shown = historyAvailability(
-      miniToolDraft?.drawing ?? miniToolDraft?.mark ?? null,
+      miniToolDraft?.drawing ?? null,
       miniToolDraft?.exporting ?? false,
       canUndo,
       canRedo,
@@ -1049,18 +1072,10 @@ function CanvasSpaceInner({
       const session = sessionStore.getState();
       const step = brushSizeStep(event);
       const drawing = session.miniTool?.drawing;
-      const mark = session.miniTool?.mark;
-      if (step !== null && (drawing != null || mark != null)) {
+      if (step !== null && drawing != null) {
         event.preventDefault();
         if (session.miniTool?.exporting) return;
-        if (drawing != null) {
-          session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
-          return;
-        }
-        // Markup shares the brush's size keys (inner#1303 §6.2), stepping a
-        // selected object from its own size.
-        const size = steppedMarkSize(mark!, step);
-        if (size !== null) session.setMarkSize(size);
+        session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
         return;
       }
       const action = matchHistoryShortcut(event);
@@ -1110,7 +1125,6 @@ function CanvasSpaceInner({
   );
 
   const modelCatalog = useQuery(modelCatalogQuery()).data;
-  const queryClient = useQueryClient();
   const {
     createNodeAt,
     createUploadNodeAt,
@@ -1704,6 +1718,35 @@ function CanvasSpaceInner({
       // Clicking the target itself is always a no-op (dimmed for both purposes).
       if (node.id === target) return;
 
+      if (session.purpose === 'replaceContent') {
+        // Judged by the same rule the dimming uses (inner#2329 design 7.1); the
+        // lock is read fresh, as Upload reads it, since a collaborator may have
+        // locked the node since the pick began.
+        const targetNode = graphStore.getState().flowNodes.find((n) => n.id === target);
+        if (targetNode === undefined) return;
+        const words = readTextBodies(projectId, spaceId, [target, node.id]);
+        if (!replaceCandidate(node, targetNode, words)) return;
+        endPick();
+        const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, target) });
+        if (gateBlock) {
+          warnNodeGate(t(gateBlock.toastKey));
+          return;
+        }
+        const { startReplacing, endReplacing } = sessionStore.getState();
+        startReplacing(target);
+        void replaceNodeContent({
+          projectId,
+          spaceId,
+          targetId: target,
+          sourceId: node.id,
+          readOnly: () => readOnlyRef.current,
+          // A history panel open on the node lists rows from before; a
+          // replacement is not a run, so it is told here, as a snapshot is.
+          onRecorded: () => void queryClient.invalidateQueries({ queryKey: historyKey(projectId, target) }),
+        }).finally(() => endReplacing(target));
+        return;
+      }
+
       if (session.purpose === 'miniToolSlot') {
         // A mini-tool slot (inner#888 §7.3): the pick writes into the panel's
         // draft, never into a node. A list slot takes one per click until it
@@ -1814,7 +1857,7 @@ function CanvasSpaceInner({
       // Exit is the only way out (item 7).
       if (written.ok && !added) toast.error(t('canvas.generatePanel.referenceAddFailed'));
     },
-    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick],
+    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick, queryClient],
   );
 
   // Where the new note goes, in canvas coordinates, while its box is open.
@@ -1827,14 +1870,16 @@ function CanvasSpaceInner({
 
   // Enter on the new-note box: this is the moment the node exists. Everything
   // before it lived in one browser.
+  const notifyAnnotation = useAnnotationNotices();
   const createAnnotationAt = React.useCallback(
-    (at: { x: number; y: number }, content: string): boolean =>
-      addNode(
-        projectId,
-        spaceId,
-        createAnnotationNode(at, viewerId ?? '', content),
-      ).ok,
-    [projectId, spaceId, viewerId],
+    (at: { x: number; y: number }, content: string): boolean => {
+      const node = createAnnotationNode(at, viewerId ?? '', content);
+      const ok = addNode(projectId, spaceId, node).ok;
+      // The people it mentions hear of it (inner#2342).
+      if (ok) notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId: node.id }, content);
+      return ok;
+    },
+    [projectId, spaceId, viewerId, notifyAnnotation],
   );
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
@@ -2215,6 +2260,17 @@ function CanvasSpaceInner({
     // Which mini-tools the Tools submenu lists (inner#888 §7.1).
     type: '',
   });
+  // The media node whose annotations are open (inner#2222); the dialog goes
+  // away with the node.
+  const annotatingId = useCanvasSession((s) => s.mediaAnnotationNodeId);
+  const annotatingThreadId = useCanvasSession((s) => s.mediaAnnotationThreadId);
+  const setAnnotatingId = useCanvasSession((s) => s.setMediaAnnotationNode);
+  const annotatingNode = annotatingId === null ? undefined : nodes.find((n) => n.id === annotatingId && isMediaAnnotationNodeType(n.type));
+  const closeAnnotations = React.useCallback((): void => setAnnotatingId(null), [setAnnotatingId]);
+  // A node deleted while its annotations are open closes them for good: an undo that brings it back does not reopen them.
+  React.useEffect(() => {
+    if (annotatingId !== null && annotatingNode === undefined) setAnnotatingId(null);
+  }, [annotatingId, annotatingNode, setAnnotatingId]);
   const [selectionMenu, setSelectionMenu] = React.useState({
     open: false,
     x: 0,
@@ -2794,7 +2850,9 @@ function CanvasSpaceInner({
       // hijack it. Every other canvas surface suppresses it (R1).
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
-      if (readOnly) return;
+      // Someone who may only read gets a menu on a media node, holding its
+      // annotations (inner#2222), and none on any other.
+      if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;
       // Pick session gate (adversarial round-1): the node menu's Upload
       // silently no-ops behind the item-12 gate and its Delete would mutate
       // the pick surface — the pick owns node interactions until Exit.
@@ -2899,6 +2957,20 @@ function CanvasSpaceInner({
     setSelectAfterCreate([id]);
   }, [getInternalNode, nodes, setCenter, rfStoreApi, clearOpeningFit]);
   useCanvasRevealReceiver(spaceId, synced, hasNode, revealNode);
+
+  // A bell notice asked for an annotation on this board (inner#2342): centre on its note and open it.
+  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
+  const setMediaAnnotationNode = useCanvasSession((s) => s.setMediaAnnotationNode);
+  useTakeAnnotationOpen(synced ? spaceId : null, (target) => {
+    if (target.surface === 'document') return;
+    if (!hasNode(target.nodeId)) {
+      toast.warning(t('annotation.mention.threadGone'));
+      return;
+    }
+    revealNode(target.nodeId);
+    if (target.surface === 'canvas-sticky') openAnnotationPanel(target.nodeId);
+    else setMediaAnnotationNode(target.nodeId, target.threadId);
+  });
 
   // One dispatch for Cmd+V and the menu's Paste (design 5.9): our nodes paste
   // as nodes, media copied in the document body as media nodes (inner#1537),
@@ -3754,8 +3826,6 @@ function CanvasSpaceInner({
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
       if (event.repeat) return;
-      // Open markup takes the key for its own selected object or text first.
-      if (routeDeleteCommand(sessionStore.getState()) === 'mark') return;
       const { nodes, edges } = rfStoreApi.getState();
       void deleteElements({
         nodes: nodes.filter((node) => node.selected),
@@ -4017,11 +4087,29 @@ function CanvasSpaceInner({
   // Node menu "history": open the browse panel. Unlike reset, browsing is a
   // read — it opens even on a locked / handling node; only the restore ACTION
   // is gated (in restoreNodeContent), so there is no gate here.
+  // History opens the browse + restore panel for editable content nodes
+  // (#1619); groups / read-only get no item. Which types have a history is
+  // `HISTORY_MODALITIES` — the same set the panel and the task list's Replace
+  // read, so a modality cannot be offered a panel one of them refuses to act
+  // on. Browsing itself is gate-free (only restore is gated).
+  const menuHasHistory =
+    !nodeMenu.isGroup && !readOnly && HISTORY_MODALITIES.has(nodes.find((n) => n.id === nodeMenu.nodeId)?.type ?? '');
   const openHistoryFromMenu = React.useCallback((): void => {
     const nodeId = nodeMenu.nodeId;
     openHistoryPanel(nodeId);
     selectOnlyNode(nodeId);
   }, [nodeMenu.nodeId, openHistoryPanel, selectOnlyNode]);
+  // Replace (inner#2329): pick on the canvas the node whose content this one
+  // takes. Refused on a locked node as Upload is, on a fresh read of the lock.
+  const replaceFromMenu = React.useCallback((): void => {
+    const nodeId = nodeMenu.nodeId;
+    const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
+    if (gateBlock) {
+      warnNodeGate(t(gateBlock.toastKey));
+      return;
+    }
+    startReplaceContentPick(nodeId);
+  }, [nodeMenu.nodeId, projectId, spaceId, t, startReplaceContentPick]);
   // A video still showing what a Motion Space exported opens that result (#1490 design §9.3).
   const menuSourceAnimation = React.useMemo(() => {
     const node = nodes.find((n) => n.id === nodeMenu.nodeId);
@@ -4045,11 +4133,10 @@ function CanvasSpaceInner({
     [readOnly, nodes, nodeMenu.nodeId],
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
-  // The role term above is what its three neighbours state, and what keeps it
-  // out of the set that reaches a viewer the moment #1958 lifts the early
-  // return in `onNodeContextMenu` — today that return is what keeps this menu
-  // shut for them. The browser makes the request itself so the file lands in
-  // its download list; nothing here learns how it went.
+  // The role term above is what its three neighbours state; a viewer's node
+  // menu is its read-only form, which holds Annotations alone (inner#2222).
+  // The browser makes the request itself so the file lands in its download
+  // list; nothing here learns how it went.
   const downloadFromMenu = React.useCallback((): void => {
     if (menuDownloadUrl !== null) downloadAsset(menuDownloadUrl);
   }, [menuDownloadUrl]);
@@ -4407,6 +4494,7 @@ function CanvasSpaceInner({
     response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
   }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+  const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
@@ -4748,6 +4836,15 @@ function CanvasSpaceInner({
         };
       });
 
+    if (pickSession.purpose === 'replaceContent') {
+      // Judged by the same rule the click uses (inner#2329 design 7.1).
+      const targetNode = renderNodes.find((n) => n.id === target);
+      if (targetNode === undefined) return paint(() => true);
+      const texts = targetNode.type === 'text' ? renderNodes.filter((n) => n.type === 'text').map((n) => n.id) : [];
+      const words = readTextBodies(projectId, spaceId, texts);
+      return paint((node) => !replaceCandidate(node, targetNode, words));
+    }
+
     if (pickSession.purpose === 'miniToolSlot') {
       // Judged by the same predicate the click uses (inner#888 §7.3).
       const slot = activeMiniToolSlot(pickSession, miniToolDraft);
@@ -4797,7 +4894,7 @@ function CanvasSpaceInner({
         alreadyReferenced.has(node.id) ||
         !canConnect(node.type ?? '', targetKind),
     );
-  }, [renderNodes, pickSession, flowEdges, miniToolDraft]);
+  }, [renderNodes, pickSession, flowEdges, miniToolDraft, projectId, spaceId]);
 
   // Arrow keys move the selected nodes through xyflow; this writes each
   // nudge the way a drag release would.
@@ -5334,10 +5431,12 @@ function CanvasSpaceInner({
             onToggleLock={onToggleNodeLock}
             onAddToAgent={addNodeToAgent}
             addToAgentDisabled={chatNavigating}
+            readOnly={readOnly}
+            onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
             // Upload fills / replaces the node's content (node-only; its presence
-            // also gates the Generate / Upload / Tools block). The menu only opens
-            // for editors (onNodeContextMenu returns early when read-only), and
-            // activateNodeUpload no-ops for read-only / pickerless modalities.
+            // also gates the Generate / Upload / Tools block). A viewer's menu
+            // holds Annotations alone (`readOnly`), and activateNodeUpload
+            // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from
             // `UPLOAD_ACCEPT`, so the picker never opens and the press answers
             // with nothing at all.
@@ -5386,20 +5485,10 @@ function CanvasSpaceInner({
                 ? resetImageFromMenu
                 : undefined;
             })()}
-            // History opens the browse + restore panel for editable content
-            // nodes (#1619); groups / read-only get no item. Which types have a
-            // history is `HISTORY_MODALITIES` — the same set the panel and the
-            // task list's Replace read, so a modality cannot be offered a panel
-            // one of them refuses to act on. Browsing itself is gate-free (only
-            // restore is gated).
-            onOpenHistory={(() => {
-              const contentNode = nodes.find((n) => n.id === nodeMenu.nodeId);
-              return !nodeMenu.isGroup &&
-              !readOnly &&
-              HISTORY_MODALITIES.has(contentNode?.type ?? '')
-                ? openHistoryFromMenu
-                : undefined;
-            })()}
+            onOpenHistory={menuHasHistory ? openHistoryFromMenu : undefined}
+            // Replace takes its old content back from the history, so it is
+            // offered on exactly the nodes History is (inner#2329 design 7.4).
+            onReplace={menuHasHistory ? replaceFromMenu : undefined}
             // Snapshot is on a text node's menu and nowhere else: every other
             // modality's content is an asset that already has a row of its own.
             // It is there even with nothing to keep, disabled — a user looking
@@ -5469,6 +5558,18 @@ function CanvasSpaceInner({
             onOpenChange={onEdgeMenuOpenChange}
             onDelete={deleteEdgeFromMenu}
           />
+          {annotatingNode !== undefined ? (
+            <MediaAnnotationDialog
+              projectId={projectId}
+              spaceId={spaceId}
+              node={annotatingNode}
+              myRole={myRole}
+              viewerId={viewerId}
+              readOnly={readOnly}
+              initialThreadId={annotatingThreadId}
+              onClose={closeAnnotations}
+            />
+          ) : null}
         </div>
       </PeerActivityContext.Provider>
     </CanvasActionsContext.Provider>

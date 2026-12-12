@@ -1,0 +1,37 @@
+{
+  "model": "mureka-v9.5-generate-song",
+  "upstream": "orime",
+  "model_id": "mureka-v9.5-generate-song",
+  "runs": [
+    {
+      "params": {
+        "compose_from": "references",
+        "lyrics": "sample text",
+        "song": "https://example.com/song.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "mureka-v9.5-generate-song",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "compose_from": "references",
+          "lyrics": "sample text",
+          "song": "orf_00000000000000000000000000000001"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "upload_reference",
+      "endpoint": "mureka-upload-reference",
+      "body": {
+        "model": "mureka-upload-reference",
+        "input": {
+          "audio": "https://example.com/song.mp3"
+        }
+      },
+      "run": 0
+    }
+  ]
+}

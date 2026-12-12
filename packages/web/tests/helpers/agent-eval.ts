@@ -145,8 +145,8 @@ const PROPOSAL_TOOLS = new Set(['propose_canvas_action', 'propose_document_edit'
  * model's name, what it is good at, its speed, its price with the settings it
  * is at, its cheapest settings and the values each setting takes; for
  * `get_generation_template`, each generate node's mode, model and params and
- * the template's cost and take; for a proposal, whether it was placed and,
- * when refused, why.
+ * the template's cost and take; for `get_model_usage` and `get_skill`, the
+ * whole text; for a proposal, whether it was placed and, when refused, why.
  * @param tool - The tool called.
  * @param input - What the call sent.
  * @param output - What the tool returned.
@@ -154,11 +154,23 @@ const PROPOSAL_TOOLS = new Set(['propose_canvas_action', 'propose_document_edit'
  */
 export function forJudge(tool: string, input: unknown, output: unknown): unknown {
   if (PROPOSAL_TOOLS.has(tool)) {
-    const answer = output as { placed?: unknown; reason?: unknown } | null;
+    const answer = output as { placed?: unknown; reason?: unknown; nodes?: unknown; prices?: unknown } | null;
     if (typeof answer !== 'object' || answer === null || typeof answer.placed !== 'boolean') return undefined;
-    return answer.placed ? { placed: true } : { placed: false, reason: answer.reason };
+    if (!answer.placed) return { placed: false, reason: answer.reason };
+    // The card's own estimates, priced with the material wired in: the reply quotes these, not the list's floor.
+    if (!Array.isArray(answer.prices) || answer.prices.length === 0) return { placed: true };
+    const nodes = Array.isArray(answer.nodes) ? (answer.nodes as { name?: unknown }[]) : [];
+    const prices = (answer.prices as { index: number; estimate?: { credits?: unknown; bound?: unknown } }[]).map((price) => ({
+      node: nodes[price.index]?.name,
+      credits: price.estimate?.credits,
+      bound: price.estimate?.bound,
+    }));
+    return { placed: true, prices };
   }
   if (tool === 'get_generation_template') return templateForJudge(input, output);
+  // The notes the agent read, so the judge can tell what it may claim of a model (inner#2040),
+  // and the skill it read, so the judge can tell which of its templates fits a part (inner#2139).
+  if (tool === 'get_model_usage' || tool === 'get_skill') return output;
   return tool === 'list_generation_models' ? modelListForJudge(input, output) : undefined;
 }
 

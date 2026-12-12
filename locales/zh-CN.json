@@ -468,7 +468,9 @@
       "savingImage": "正在保存图片",
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查产品怎么用",
+      "readingModelUsage": "正在查模型的用法",
       "readingTemplate": "正在读模板",
+      "readingSkill": "正在读做法",
       "understanding": "正在查看媒体",
       "judging": "正在权衡",
       "searchingConversations": "正在查找你的对话",
@@ -491,6 +493,7 @@
         "listModels": "查可用的模型",
         "canvasCapabilities": "查 Canvas 能做什么",
         "productGuide": "查产品怎么用",
+        "modelUsage": "查模型的用法",
         "searchConversations": "查找你的对话",
         "readConversation": "读对话记录",
         "readNodeHistory": "查节点的历史",
@@ -500,6 +503,7 @@
         "readMemory": "查记忆",
         "other": "调用 {tool}",
         "readTemplate": "读模板",
+        "readSkill": "读做法",
         "requestSpace": "读取 Space",
         "proposeScene": "拟 3D 生成建议"
       },
@@ -819,6 +823,20 @@
       "sourceGone": "被转写的节点已不存在。这次转写没有连线。"
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "申请宽松审核",
+        "hint": "放宽模型的内容审核，仅限企业版",
+        "bodySelf": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用，把下面这封邮件发给我们，签约后就能打开。",
+        "bodyAdmin": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用。这个 Project 由 Studio Admin 付费，需要 Studio Admin 的账号开通企业版。",
+        "to": "收件人",
+        "subject": "主题",
+        "copy": "复制邮件",
+        "write": "写邮件",
+        "copied": "邮件已复制",
+        "mailSubject": "申请开通 Breatic 企业版（宽松审核）",
+        "mailBody": "你好，\n\n我想开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nBreatic 账号：{email}\nStudio：{studio}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。",
+        "mailBodyAdmin": "你好，\n\n我想为 Studio {studio} 的 Admin 账号开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nStudio：{studio}\n申请人：{email}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。"
+      },
       "reference": "参考",
       "referenceTip": "从 Canvas 选图作为参考",
       "referenceTipAudio": "从 Canvas 选文字作为参考",
@@ -1016,6 +1034,8 @@
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
         "keep_original_sound": "保留原声",
+        "relaxed_moderation": "宽松审核",
+        "prime": "Prime",
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
         "ambience": "环境音",
@@ -1107,16 +1127,23 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "上传",
+      "replace": "替换",
       "tools": "工具",
       "lock": "锁定节点",
       "unlock": "解锁节点",
       "resetEmpty": "重置为空图片",
       "history": "历史记录",
+      "annotate": "批注",
       "snapshot": "保存快照",
       "download": "下载",
       "understand": "理解",
       "transcribe": "转写",
       "openSourceAnimation": "打开源动画"
+    },
+    "replaceContent": {
+      "pickBanner": "点选一个同类节点，用它的内容替换",
+      "failed": "替换没有完成，请重试",
+      "pending": "替换中…"
     },
     "edge": {
       "delete": "删除连线"
@@ -1259,6 +1286,7 @@
         "cancelled": "已取消。",
         "input_refused": "{model} 接不了现在的设置，请改设置或换个模型。",
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
+        "relaxed_moderation_not_allowed": "宽松审核只给签约的企业版使用，没有运行。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
@@ -1904,29 +1932,25 @@
       "short-drama-episode": {
         "name": "短剧一集",
         "description": "一份剧本拍三场，再拼起来",
-        "prompt": "(💡 先生成角色设定)[📎 剧本] 里这部短剧三场中的第 1 场：只演剧本里写的第 1 场，15 秒，竖屏，有声音，一镜到底。主角是 [📎 角色设定] 上的人：只取这个人的脸、发型、体型和衣服，不取白底和排版。人物、地点和光都按剧本写的来。中景，脸在画面里占得大，谁说话镜头就缓缓推向谁。只说剧本「第 1 场」下面写的台词，每句只说一次，照剧本写的说，用剧本的语言；第 2、3 场的台词一句都不说。结尾停在一个眼神上，引出下一场。没有音乐，画面里不出现文字。",
+        "prompt": "[📎 剧本] 里这部短剧三场中的第 1 场：只演剧本里写的第 1 场，15 秒，竖屏，有声音，一镜到底。主角是 [📎 主角] 里的人：只取这个人的脸、发型、体型和衣服。人物、地点和光都按剧本写的来。中景，脸在画面里占得大，谁说话镜头就缓缓推向谁。只说剧本「第 1 场」下面写的台词，每句只说一次，照剧本写的说，用剧本的语言；第 2、3 场的台词一句都不说。结尾停在一个眼神上，引出下一场。没有音乐，画面里不出现文字。",
         "node": {
           "script": {
             "name": "剧本",
             "text": "片名：{✏️ 片名，例如那封信}\n人物：{✏️ 有谁，例如阿晴，疲惫的夜班护士；阿雨，她的妹妹}\n地点和光：{✏️ 在哪、什么时候，例如夜里医院狭小的休息室，一根闪烁的日光灯管}\n\n第 1 场：{✏️ 先发生什么，连同台词，例如阿雨拿着一封医院的信冲进来。阿雨：“这是什么？”}\n\n第 2 场：{✏️ 接着发生什么，连同台词，例如阿晴承认她已经知道好几个月了。阿晴：“我想保护你。”}\n\n第 3 场：{✏️ 怎么收尾，连同台词，例如阿雨把信撕了，在姐姐身边坐下。阿雨：“我们一起告诉妈。”}"
           },
-          "cast": {
-            "name": "角色设定",
-            "prompt": "一张 16:9 横版角色设定图，只画 [📎 主角] 一个人，纯白背景：左边一排是这个人的全身正面、侧面和背面，站直，三个大小一致；右边是正面的头肩特写。脸、发型、肤色、体型和每一件衣服、鞋、饰品都和图里完全一样；不添东西，不出现第二个人，不带图里的背景。均匀柔和的光。没有文字，没有标注。"
-          },
           "scene-2": {
             "name": "第 2 场",
-            "prompt": "(💡 先生成角色设定)(💡 先生成第一场)[📎 剧本] 里这部短剧三场中的第 2 场：只演剧本里写的第 2 场，15 秒，竖屏，有声音，一镜到底。紧接着 [📎 短剧一集] 也就是第 1 场的最后一帧往下演：同样的人、衣服、地点、光线和机位。主角是 [📎 角色设定] 上的人：只取这个人的脸、发型、体型和衣服，不取白底和排版。中景，脸在画面里占得大，谁说话镜头就缓缓推向谁。只说剧本「第 2 场」下面写的台词，每句只说一次，照剧本写的说，用剧本的语言；第 1、3 场的台词一句都不说。结尾停在一个眼神上，引出下一场。没有音乐，画面里不出现文字。"
+            "prompt": "(💡 先生成第一场)[📎 剧本] 里这部短剧三场中的第 2 场：只演剧本里写的第 2 场，15 秒，竖屏，有声音，一镜到底。紧接着 [📎 短剧一集] 也就是第 1 场的最后一帧往下演：同样的人、衣服、地点、光线和机位。主角是 [📎 主角] 里的人：只取这个人的脸、发型、体型和衣服。中景，脸在画面里占得大，谁说话镜头就缓缓推向谁。只说剧本「第 2 场」下面写的台词，每句只说一次，照剧本写的说，用剧本的语言；第 1、3 场的台词一句都不说。结尾停在一个眼神上，引出下一场。没有音乐，画面里不出现文字。"
           },
           "scene-3": {
             "name": "第 3 场",
-            "prompt": "(💡 先生成角色设定)(💡 先生成第 2 场)[📎 剧本] 里这部短剧三场中的第 3 场：只演剧本里写的第 3 场，15 秒，竖屏，有声音，一镜到底。紧接着 [📎 第 2 场] 的最后一帧往下演：同样的人、衣服、地点、光线和机位。主角是 [📎 角色设定] 上的人：只取这个人的脸、发型、体型和衣服，不取白底和排版。中景，脸在画面里占得大，谁说话镜头就缓缓推向谁。只说剧本「第 3 场」下面写的台词，每句只说一次，照剧本写的说，用剧本的语言；第 1、2 场的台词一句都不说。这一场收住整集：最后一句台词之后，镜头在一张脸上停一拍。没有音乐，画面里不出现文字。"
+            "prompt": "(💡 先生成第 2 场)[📎 剧本] 里这部短剧三场中的第 3 场：只演剧本里写的第 3 场，15 秒，竖屏，有声音，一镜到底。紧接着 [📎 第 2 场] 的最后一帧往下演：同样的人、衣服、地点、光线和机位。主角是 [📎 主角] 里的人：只取这个人的脸、发型、体型和衣服。中景，脸在画面里占得大，谁说话镜头就缓缓推向谁。只说剧本「第 3 场」下面写的台词，每句只说一次，照剧本写的说，用剧本的语言；第 1、2 场的台词一句都不说。这一场收住整集：最后一句台词之后，镜头在一张脸上停一拍。没有音乐，画面里不出现文字。"
           }
         },
         "input": {
           "character": {
             "name": "主角",
-            "note": "先放入主角的图，再生成角色设定"
+            "note": "先放入主角的图"
           }
         },
         "step": {
@@ -3543,8 +3567,7 @@
         "nudgeFar": "移得更远",
         "pan": "平移",
         "zoom": "缩放",
-        "brushSize": "画笔或备注大小",
-        "deleteMark": "删除选中的备注",
+        "brushSize": "画笔大小",
         "closePanel": "关闭面板",
         "exitPick": "退出选取",
         "cancelNote": "取消放批注"
@@ -3575,6 +3598,26 @@
     },
     "toolsBar": {
       "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "批注 · {name}",
+      "failed": "批注没有保存成功。",
+      "placeholder": "写下要改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解决",
+      "discardTitle": "放弃这条批注？",
+      "discard": "放弃",
+      "keepWriting": "继续写",
+      "none": "还没有批注",
+      "noneOpen": "没有未解决的批注",
+      "replies": "{count} 条回复",
+      "whole": "整体",
+      "pin": "钉",
+      "hasPin": "有位置",
+      "hasDrawing": "有图形",
+      "draw": "画图",
+      "audioHint": "点时间条跳转，在上面拖动标出时间段",
+      "openCount": "{count} 条未解决的批注"
     }
   },
   "auth": {
@@ -4024,7 +4067,8 @@
         "resolve": "解决",
         "reopen": "重新打开",
         "deleteThread": "删除",
-        "deleteReply": "删除这条回复"
+        "deleteReply": "删除这条回复",
+        "edit": "编辑这条评论"
       },
       "schemaOutdated": {
         "headline": "Document 编辑器已更新",
@@ -4240,7 +4284,17 @@
         "placeholder": "[{field}待补]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "打开「{file}」",
+        "replace": "覆盖当前内容",
+        "insert": "插入到末尾",
+        "replaced": "已用「{file}」覆盖。按 Cmd/Ctrl+Z 可以撤销。",
+        "unsupported": "不支持这种文件，可以打开 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」里没有读到文字。",
+        "unreadable": "「{file}」打不开，可能已损坏或设了密码。"
+      },
       "rail": {
+        "open": "打开文件",
         "comments": "批注",
         "snapshots": "快照",
         "extract": {
@@ -4798,7 +4852,10 @@
       "storageQuotaExceeded": "存储已满",
       "creditRefundCompleted": "{credits} 积分的退款已完成",
       "creditRefundRejected": "{credits} 积分的退款申请未通过",
-      "creditRefundRestored": "{credits} 积分已恢复到你的账号"
+      "creditRefundRestored": "{credits} 积分已恢复到你的账号",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回复了「{space}」里的批注",
+      "annotationReply": "{actor} 回复了「{space}」里的批注"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4815,7 +4872,8 @@
       "hours": "{count} 小时后过期",
       "days": "{count} 天后过期"
     },
-    "openDecision": "去答复"
+    "openDecision": "去答复",
+    "openAnnotation": "打开"
   },
   "connection": {
     "banner": {
@@ -6000,5 +6058,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下载 {received}",
     "close": "关闭"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "这条批注所在的内容已被删除",
+      "earlierMedia": "这条批注在早先的版本上，从历史记录恢复后可以看到",
+      "earlierMediaReadOnly": "这条批注在早先的版本上",
+      "empty": "没有成员",
+      "noticeFailed": "通知没有发出去",
+      "spaceGone": "这个 Space 已删除",
+      "commentGone": "这条批注已删除",
+      "threadGone": "这条批注已删除"
+    }
   }
 }

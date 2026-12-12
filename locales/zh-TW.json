@@ -468,7 +468,9 @@
       "savingImage": "正在儲存圖片",
       "checkingModels": "正在查可用的模型",
       "readingGuide": "正在查產品怎麼用",
+      "readingModelUsage": "正在查模型的用法",
       "readingTemplate": "正在讀範本",
+      "readingSkill": "正在讀做法",
       "understanding": "正在檢視媒體",
       "judging": "正在權衡",
       "searchingConversations": "正在查找你的對話",
@@ -491,6 +493,7 @@
         "listModels": "查可用的模型",
         "canvasCapabilities": "查 Canvas 能做什麼",
         "productGuide": "查產品怎麼用",
+        "modelUsage": "查模型的用法",
         "searchConversations": "查找你的對話",
         "readConversation": "讀對話紀錄",
         "readNodeHistory": "查節點的歷史",
@@ -500,6 +503,7 @@
         "readMemory": "查記憶",
         "other": "呼叫 {tool}",
         "readTemplate": "讀範本",
+        "readSkill": "讀做法",
         "requestSpace": "讀取 Space",
         "proposeScene": "擬 3D 生成建議"
       },
@@ -819,6 +823,20 @@
       "sourceGone": "被轉寫的節點已不存在。這次轉寫沒有連線。"
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "申請寬鬆審核",
+        "hint": "放寬模型的內容審核，僅限企業版",
+        "bodySelf": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用，把下面這封郵件寄給我們，簽約後就能開啟。",
+        "bodyAdmin": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用。這個 Project 由 Studio Admin 付費，需要 Studio Admin 的帳號開通企業版。",
+        "to": "收件人",
+        "subject": "主旨",
+        "copy": "複製郵件",
+        "write": "寫郵件",
+        "copied": "郵件已複製",
+        "mailSubject": "申請開通 Breatic 企業版（寬鬆審核）",
+        "mailBody": "您好，\n\n我想開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nBreatic 帳號：{email}\nStudio：{studio}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。",
+        "mailBodyAdmin": "您好，\n\n我想為 Studio {studio} 的 Admin 帳號開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nStudio：{studio}\n申請人：{email}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。"
+      },
       "reference": "參考",
       "referenceTip": "從 Canvas 選圖作為參考",
       "referenceTipAudio": "從 Canvas 選文字作為參考",
@@ -1016,6 +1034,8 @@
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
         "keep_original_sound": "保留原聲",
+        "relaxed_moderation": "寬鬆審核",
+        "prime": "Prime",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
@@ -1107,16 +1127,23 @@
     "nodeMenu": {
       "generate": "生成",
       "upload": "上傳",
+      "replace": "替換",
       "tools": "工具",
       "lock": "鎖定節點",
       "unlock": "解鎖節點",
       "resetEmpty": "重設為空白圖片",
       "history": "歷史記錄",
+      "annotate": "註解",
       "snapshot": "儲存快照",
       "download": "下載",
       "understand": "理解",
       "transcribe": "轉寫",
       "openSourceAnimation": "開啟來源動畫"
+    },
+    "replaceContent": {
+      "pickBanner": "點選一個同類節點，用它的內容替換",
+      "failed": "替換沒有完成，請重試",
+      "pending": "替換中…"
     },
     "edge": {
       "delete": "刪除連線"
@@ -1259,6 +1286,7 @@
         "cancelled": "已取消。",
         "input_refused": "{model} 無法使用目前的設定，請修改設定或換個模型。",
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
+        "relaxed_moderation_not_allowed": "寬鬆審核只提供給簽約的企業版，沒有執行。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的 key：key 無效。到 BYOK 設定換 key。} no_balance {你的 {upstream} key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用你的 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制你這把 key 的請求，稍後再試。} other {你的 {upstream} key 出錯了。到 BYOK 設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了 Studio Admin 的 key：key 無效。請 Studio Admin 換 key。} no_balance {Studio Admin 的 {upstream} key 餘額不足。請 Studio Admin 去 {upstream} 儲值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了這個模型。請 Studio Admin 換一家上游。} rate_limited {{upstream} 在限制 Studio Admin 這把 key 的請求，稍後再試。} other {Studio Admin 的 {upstream} key 出錯了。請 Studio Admin 檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把 key：key 無效。到 BYOK 設定換 key。} no_balance {{upstream} 的 key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用這把 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制這把 key 的請求，稍後再試。} other {{upstream} 的 key 出錯了。到 BYOK 設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的 key 已被替換或刪除，請重新執行。} other {你這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的 Studio Admin 的 key 已被替換或刪除，請重新執行。} other {這次執行用的 Studio Admin 的 {upstream} key 已被替換或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的 key 已被替換或刪除，請重新執行。} other {這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
@@ -1904,29 +1932,25 @@
       "short-drama-episode": {
         "name": "短劇一集",
         "description": "一份劇本拍三場，再拼起來",
-        "prompt": "(💡 先生成角色設定)[📎 劇本] 裡這部短劇三場中的第 1 場：只演劇本裡寫的第 1 場，15 秒，直式，有聲音，一鏡到底。主角是 [📎 角色設定] 上的人：只取這個人的臉、髮型、體型和衣服，不取白底和排版。人物、地點和光都照劇本寫的來。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 1 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 2、3 場的台詞一句都不說。結尾停在一個眼神上，引出下一場。沒有音樂，畫面裡不出現文字。",
+        "prompt": "[📎 劇本] 裡這部短劇三場中的第 1 場：只演劇本裡寫的第 1 場，15 秒，直式，有聲音，一鏡到底。主角是 [📎 主角] 裡的人：只取這個人的臉、髮型、體型和衣服。人物、地點和光都照劇本寫的來。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 1 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 2、3 場的台詞一句都不說。結尾停在一個眼神上，引出下一場。沒有音樂，畫面裡不出現文字。",
         "node": {
           "script": {
             "name": "劇本",
             "text": "片名：{✏️ 片名，例如那封信}\n人物：{✏️ 有誰，例如阿晴，疲憊的大夜班護理師；阿雨，她的妹妹}\n地點和光：{✏️ 在哪、什麼時候，例如夜裡醫院狹小的休息室，一根閃爍的日光燈管}\n\n第 1 場：{✏️ 先發生什麼，連同台詞，例如阿雨拿著一封醫院的信衝進來。阿雨：「這是什麼？」}\n\n第 2 場：{✏️ 接著發生什麼，連同台詞，例如阿晴承認她已經知道好幾個月了。阿晴：「我想保護妳。」}\n\n第 3 場：{✏️ 怎麼收尾，連同台詞，例如阿雨把信撕了，在姊姊身邊坐下。阿雨：「我們一起告訴媽。」}"
           },
-          "cast": {
-            "name": "角色設定",
-            "prompt": "一張 16:9 橫式角色設定圖，只畫 [📎 主角] 一個人，純白背景：左邊一排是這個人的全身正面、側面和背面，站直，三個大小一致；右邊是正面的頭肩特寫。臉、髮型、膚色、體型和每一件衣服、鞋、飾品都和圖裡完全一樣；不添東西，不出現第二個人，不帶圖裡的背景。均勻柔和的光。沒有文字，沒有標註。"
-          },
           "scene-2": {
             "name": "第 2 場",
-            "prompt": "(💡 先生成角色設定)(💡 先生成第一場)[📎 劇本] 裡這部短劇三場中的第 2 場：只演劇本裡寫的第 2 場，15 秒，直式，有聲音，一鏡到底。緊接著 [📎 短劇一集] 也就是第 1 場的最後一格畫面往下演：同樣的人、衣服、地點、光線和機位。主角是 [📎 角色設定] 上的人：只取這個人的臉、髮型、體型和衣服，不取白底和排版。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 2 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 1、3 場的台詞一句都不說。結尾停在一個眼神上，引出下一場。沒有音樂，畫面裡不出現文字。"
+            "prompt": "(💡 先生成第一場)[📎 劇本] 裡這部短劇三場中的第 2 場：只演劇本裡寫的第 2 場，15 秒，直式，有聲音，一鏡到底。緊接著 [📎 短劇一集] 也就是第 1 場的最後一格畫面往下演：同樣的人、衣服、地點、光線和機位。主角是 [📎 主角] 裡的人：只取這個人的臉、髮型、體型和衣服。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 2 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 1、3 場的台詞一句都不說。結尾停在一個眼神上，引出下一場。沒有音樂，畫面裡不出現文字。"
           },
           "scene-3": {
             "name": "第 3 場",
-            "prompt": "(💡 先生成角色設定)(💡 先生成第 2 場)[📎 劇本] 裡這部短劇三場中的第 3 場：只演劇本裡寫的第 3 場，15 秒，直式，有聲音，一鏡到底。緊接著 [📎 第 2 場] 的最後一格畫面往下演：同樣的人、衣服、地點、光線和機位。主角是 [📎 角色設定] 上的人：只取這個人的臉、髮型、體型和衣服，不取白底和排版。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 3 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 1、2 場的台詞一句都不說。這一場收住整集：最後一句台詞之後，鏡頭在一張臉上停一拍。沒有音樂，畫面裡不出現文字。"
+            "prompt": "(💡 先生成第 2 場)[📎 劇本] 裡這部短劇三場中的第 3 場：只演劇本裡寫的第 3 場，15 秒，直式，有聲音，一鏡到底。緊接著 [📎 第 2 場] 的最後一格畫面往下演：同樣的人、衣服、地點、光線和機位。主角是 [📎 主角] 裡的人：只取這個人的臉、髮型、體型和衣服。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 3 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 1、2 場的台詞一句都不說。這一場收住整集：最後一句台詞之後，鏡頭在一張臉上停一拍。沒有音樂，畫面裡不出現文字。"
           }
         },
         "input": {
           "character": {
             "name": "主角",
-            "note": "先放入主角的圖，再生成角色設定"
+            "note": "先放入主角的圖"
           }
         },
         "step": {
@@ -3543,8 +3567,7 @@
         "nudgeFar": "移得更遠",
         "pan": "平移",
         "zoom": "縮放",
-        "brushSize": "畫筆或備註大小",
-        "deleteMark": "刪除選取的備註",
+        "brushSize": "畫筆大小",
         "closePanel": "關閉面板",
         "exitPick": "退出選取",
         "cancelNote": "取消放置註解"
@@ -3575,6 +3598,26 @@
     },
     "toolsBar": {
       "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "註解 · {name}",
+      "failed": "註解未能儲存。",
+      "placeholder": "寫下要修改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解決",
+      "discardTitle": "捨棄這則註解？",
+      "discard": "捨棄",
+      "keepWriting": "繼續寫",
+      "none": "還沒有註解",
+      "noneOpen": "沒有未解決的註解",
+      "replies": "{count} 則回覆",
+      "whole": "整體",
+      "pin": "釘",
+      "hasPin": "有位置",
+      "hasDrawing": "有圖形",
+      "draw": "畫圖",
+      "audioHint": "點時間條跳轉，在上面拖動標出時間段",
+      "openCount": "{count} 則未解決的註解"
     }
   },
   "auth": {
@@ -4024,7 +4067,8 @@
         "resolve": "解決",
         "reopen": "重新開啟",
         "deleteThread": "刪除",
-        "deleteReply": "刪除這條回覆"
+        "deleteReply": "刪除這條回覆",
+        "edit": "編輯這條評論"
       },
       "schemaOutdated": {
         "headline": "Document 編輯器已更新",
@@ -4240,7 +4284,17 @@
         "placeholder": "[{field}待補]",
         "separator": "，"
       },
+      "open": {
+        "chooseTitle": "開啟「{file}」",
+        "replace": "覆蓋目前內容",
+        "insert": "插入到結尾",
+        "replaced": "已用「{file}」覆蓋。按 Cmd/Ctrl+Z 可以復原。",
+        "unsupported": "不支援這種檔案，可以開啟 PDF、Word（.docx）、Markdown、TXT、HTML。",
+        "empty": "「{file}」裡沒有讀到文字。",
+        "unreadable": "「{file}」打不開，可能已損壞或設了密碼。"
+      },
       "rail": {
+        "open": "開啟檔案",
         "comments": "批註",
         "snapshots": "快照",
         "extract": {
@@ -4798,7 +4852,10 @@
       "storageQuotaExceeded": "儲存空間已滿",
       "creditRefundCompleted": "{credits} 點的退款已完成",
       "creditRefundRejected": "{credits} 點的退款申請未通過",
-      "creditRefundRestored": "{credits} 點已恢復到你的帳號"
+      "creditRefundRestored": "{credits} 點已恢復到你的帳號",
+      "annotationMention": "{actor} 在「{space}」提到了你",
+      "commentReply": "{actor} 回覆了「{space}」裡的註解",
+      "annotationReply": "{actor} 回覆了「{space}」裡的註解"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -4815,7 +4872,8 @@
       "hours": "{count} 小時後過期",
       "days": "{count} 天後過期"
     },
-    "openDecision": "去答覆"
+    "openDecision": "去答覆",
+    "openAnnotation": "開啟"
   },
   "connection": {
     "banner": {
@@ -6000,5 +6058,17 @@
     "progress": "{received} / {total}",
     "receivedOnly": "已下載 {received}",
     "close": "關閉"
+  },
+  "annotation": {
+    "mention": {
+      "contentGone": "這則註解所在的內容已被刪除",
+      "earlierMedia": "這則註解在先前的版本上，從歷史記錄恢復後即可看到",
+      "earlierMediaReadOnly": "這則註解在先前的版本上",
+      "empty": "沒有成員",
+      "noticeFailed": "通知沒有送出",
+      "spaceGone": "這個 Space 已刪除",
+      "commentGone": "這則註解已刪除",
+      "threadGone": "這則註解已刪除"
+    }
   }
 }

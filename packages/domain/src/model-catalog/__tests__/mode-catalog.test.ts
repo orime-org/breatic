@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { GENERATION_NODE_MODES } from "@breatic/shared";
+import { GENERATION_NODE_MODES, RELAXED_MODERATION } from "@breatic/shared";
 import type { GenerationNodeType, ModelEntry } from "@breatic/shared";
 
 import { getModelCatalog } from "../model-catalog.js";
@@ -25,7 +25,7 @@ import {
   type CanvasCapabilities,
 } from "../mode-catalog.js";
 import {
-  allProviderKeyNames,
+  directProviderKeyNames,
   restoreProcessEnv,
   useEnvWithKeys,
   useFullCatalog,
@@ -109,14 +109,14 @@ describe("getCanvasCapabilities", () => {
   it("names the keys a model lacks once its only upstream's key is gone, and none while it is set", () => {
     // A subset assertion against the full answer holds even for code that
     // ignores keys entirely, so this subtracts the key and names what changes.
-    useEnvWithKeys(allProviderKeyNames().filter((name) => name !== "WAVESPEED_API_KEY"));
+    useEnvWithKeys(directProviderKeyNames().filter((name) => name !== "WAVESPEED_API_KEY"));
     const without = modelsForMode("audio", "tts");
     if (!without.available) throw new Error("tts is offered without its key");
     expect(without.models.find((model) => model.name === "realtime-tts-2")?.missingKeys, "tts runs on WaveSpeed alone").toEqual([
       "WAVESPEED_API_KEY",
     ]);
 
-    useEnvWithKeys(allProviderKeyNames());
+    useEnvWithKeys(directProviderKeyNames());
     const withKey = modelsForMode("audio", "tts");
     if (!withKey.available) throw new Error("tts is offered with its key");
     expect(withKey.models.find((model) => model.name === "realtime-tts-2")?.missingKeys).toBeUndefined();
@@ -142,6 +142,20 @@ describe("what the answer is built out of", () => {
       const source = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
       for (const name of named) {
         expect(source, `${file} names ${name}`).not.toContain(name);
+      }
+    }
+  });
+});
+
+describe("relaxed moderation (inner#2376)", () => {
+  it("is left out of what the Agent is told a model takes, and so of what it may propose", () => {
+    useFullCatalog();
+    const having = [...getModelCatalog().image, ...getModelCatalog().video].filter((m) => m.params[RELAXED_MODERATION] !== undefined);
+    expect(having.length).toBeGreaterThan(0);
+    for (const nodeType of ["image", "video"] as const) {
+      for (const mode of GENERATION_NODE_MODES[nodeType]) {
+        const answer = modelsForMode(nodeType, mode);
+        for (const model of answer.available ? answer.models : []) expect(Object.keys(model.params), model.name).not.toContain(RELAXED_MODERATION);
       }
     }
   });

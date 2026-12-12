@@ -4,7 +4,9 @@
 /**
  * Resolve the ids inside a page of notifications to current display identities.
  *
- * Notifications store ids, never names. A name is a snapshot of something that
+ * Notifications store ids for the people, studios and projects they name, never
+ * their names (an annotation notice also keeps the name its Space had when it
+ * was written, and shows that). A name is a snapshot of something that
  * changes: renaming a studio releases its old slug immediately, and for a
  * personal studio the slug IS the user's `@handle` — so a stored copy can end up
  * naming whoever claimed the handle next, with nothing about the stored string

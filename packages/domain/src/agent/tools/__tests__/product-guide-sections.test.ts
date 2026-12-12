@@ -16,7 +16,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Core from "@breatic/core";
-import { SpaceTypeSchema } from "@breatic/shared";
+import { SpaceTypeSchema, t } from "@breatic/shared";
 import { initGuideProvider } from "./guide-provider.js";
 
 /** The per-call cap the current test runs under; undefined runs under the deployment's own. */
@@ -76,6 +76,7 @@ const SPACE_SECTIONS: Record<string, readonly string[]> = {
     "Document columns",
     "Document proposal cards",
     "Document snapshots",
+    "Document opening files",
   ],
   timeline: ["Timeline spaces"],
   web_animation: ["Motion spaces"],
@@ -230,6 +231,42 @@ describe("every section stands alone", () => {
   });
 });
 
+describe("a section that works inside a panel says how that panel opens (inner#2317)", () => {
+  it.each(["Generating", "Inside the generation panel", "Source slots", "Connections", "Mentions", "Proposal cards"])(
+    "%s says how the generation panel opens",
+    (name) => {
+      for (const locale of LOCALES) {
+        const [text, generate] = runWithLocale(locale, () => [body(name), t("canvas.nodeMenu.generate")] as const);
+        expect(text, locale).toMatch(new RegExp(`right-click[^.]*"${generate}"`, "i"));
+      }
+    },
+  );
+
+  it("Proposal cards says it where it has the user open a node's panel", () => {
+    expect(body("Proposal cards")).toContain(`opens the panel of the node it feeds (right-click it and choose "${t("canvas.nodeMenu.generate")}")`);
+  });
+
+  it("3D appearance says how the properties panel opens", () => {
+    expect(body("3D appearance")).toMatch(/^Selecting an object opens the properties panel/);
+  });
+
+  it("Document comments says how the comments panel opens without writing one", () => {
+    expect(body("Document comments")).toMatch(
+      new RegExp(`speech bubble in the column at the body's top right, "${t("spaces.document.rail.comments")}" on hover, opens the panel`),
+    );
+  });
+});
+
+describe("the camera-angle sphere is a mini-tool's (inner#2381)", () => {
+  it("is described in Mini-tools, and the generation panel offers no model with it", () => {
+    const sphere = `"${t("canvas.generatePanel.cameraAngle.title")}"`;
+    expect(body("Inside the generation panel")).not.toContain("Multiple Angles");
+    expect(body("Inside the generation panel")).not.toContain(sphere);
+    expect(body("Mini-tools")).toContain(`"${t("canvas.miniTool.image.angle.label")}" opens the ${sphere} control`);
+    expect(body("Mini-tools")).toContain("the wheel moves it nearer or further");
+  });
+});
+
 describe("the index in the tool's description", () => {
   it("opens with who the agent is talking to", () => {
     expect(described()).toContain(PREAMBLE);
@@ -293,5 +330,49 @@ describe("pointers between sections", () => {
   it("names the Document spaces section where the handle's menu is", () => {
     expect(renderProductGuide()).not.toContain("(see the document section)");
     expect(renderProductGuide()).toContain("see the Document spaces section");
+  });
+});
+
+describe("who an annotation's replies reach (inner#2342)", () => {
+  it("names each kind of annotation by its own word", () => {
+    expect(body("Document comments")).toContain("Whoever wrote the comment, replied to it");
+    expect(body("Document comments")).not.toContain("Whoever wrote the note");
+  });
+
+  it("names every box that offers @", () => {
+    expect(body("Notes")).toContain("Typing @ in the box that writes a note, a reply or a rewrite lists");
+    expect(body("Document comments")).toContain("Typing @ in the box that writes a comment or a reply lists");
+    expect(body("Node menus")).toContain("Typing @ in a box there lists");
+  });
+
+  it("says the bell's Mark all read clears annotation notices and Open takes one off the list", () => {
+    expect(body("The top bar")).toContain("opening one also takes it off the list");
+    expect(body("The top bar")).toContain("annotation notices included");
+    // A note on media its node no longer shows is not called deleted.
+    expect(body("The top bar")).toContain("when the note is on a picture, video or sound its node no longer shows");
+    // A viewer has no History to restore from; a comment whose words or media block were deleted is kept (A13).
+    expect(body("The top bar")).toContain("someone who can only view is told");
+    expect(body("The top bar")).toContain("when the words or media block a document comment was on were deleted");
+  });
+
+  it("leads a question about mentioning someone to every section that holds it", () => {
+    expect(described()).toContain('"Notes" (sticky notes on the canvas, and mentioning members in them)');
+    expect(described()).toContain("annotating a picture, video or sound and mentioning members there)");
+    expect(described()).toContain("deleting comments in a document, and mentioning members in them)");
+    expect(described()).toContain("the bell");
+    expect(body("Mentions")).toContain("see the Notes section, the Node menus section and the Document comments section");
+  });
+
+  it("tells who is notified and when as the notice rules do", () => {
+    for (const name of ["Notes", "Node menus", "Document comments"]) {
+      // Notices go out once the write lands, to members only, never to the writer.
+      expect(body(name), name).toContain("is posted, each Project member it mentions gets a notice in their bell, the writer excepted");
+      // A reply tells the thread's people except its writer, once each.
+      expect(body(name), name).toContain("is told in their bell of every reply someone else posts later, once each");
+    }
+    // Only boxes that rewrite say what a rewrite tells; Document comments have no rewrite.
+    expect(body("Notes")).toContain("rewriting it tells only those newly mentioned");
+    expect(body("Node menus")).toContain("rewriting it tells only those newly mentioned");
+    expect(body("Document comments")).not.toContain("rewriting it tells");
   });
 });

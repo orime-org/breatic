@@ -86,6 +86,8 @@ import {
   useGenerating,
 } from '@web/spaces/canvas/generate/submit-generation';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
+import { useKeyPlan } from '@web/features/byok/byok-query';
+import { panelModels } from '@web/spaces/canvas/generate/relaxed-moderation';
 import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
 import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 
@@ -186,6 +188,7 @@ function GeneratePanelBody({
   // sanitizeModelCatalog, so catalog.image is a guaranteed ModelEntry[] — no
   // per-field guarding needed here.
   const models = React.useMemo(() => modelsForModality(catalog, 'image'), [catalog]);
+  const { data: keyPlan } = useKeyPlan(projectId);
 
   const {
     promptText,
@@ -200,9 +203,9 @@ function GeneratePanelBody({
   // The `@`-picked source ids, mirrored to a ref for the same reason as the
   // prompt text: onExecute reads them SYNCHRONOUSLY so the i2i source subset is
   // the prompt's state at click time (state would lag a frame). The state copy
-  // is for the render tree: the camera-angle sphere puts the first picked image
-  // on its card (inner#830). It changes only when the picks do, so typing
-  // elsewhere in the prompt does not redraw the panel.
+  // is for the render tree: the estimate prices the picked images. It changes
+  // only when the picks do, so typing elsewhere in the prompt does not redraw
+  // the panel.
   const atMentionedRef = React.useRef<string[]>([]);
   const [atMentioned, setAtMentioned] = React.useState<readonly string[]>([]);
   const handleAtMentionsChange = React.useCallback((sourceIds: string[]) => {
@@ -252,8 +255,8 @@ function GeneratePanelBody({
   const textById = useTextBodies(projectId, spaceId, textNodeIds);
   const vm: GeneratePanelViewModel = React.useMemo(
     () =>
-      buildGeneratePanelViewModel({ nodeId, nodes, edges, models, textById }),
-    [nodeId, nodes, edges, models, textById],
+      buildGeneratePanelViewModel({ nodeId, nodes, edges, models, textById, keyPlan }),
+    [nodeId, nodes, edges, models, textById, keyPlan],
   );
   // Read during render: `getPromptFragment` is a synchronous document read with
   // no side effect. Each mode keeps its own prompt (#2218), so a mode switch
@@ -266,8 +269,7 @@ function GeneratePanelBody({
   );
   // The run as the click sends it: a model taking no prompt sends none, whatever the box last held. Priced, and
   // asked why no upstream here takes it (#1521), for the button and the click.
-  // The images the prompt `@`-mentions, as the submit sends them: the estimate prices them, and the camera-angle sphere
-  // puts the first on its card.
+  // The images the prompt `@`-mentions, as the submit sends them: the estimate prices them.
   const mentionedUrls = React.useMemo(
     () => mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(atMentioned), nodes }),
     [vm.references, atMentioned, nodes],
@@ -278,10 +280,10 @@ function GeneratePanelBody({
   // EVERY canvas graph mutation (nodes/edges deps), and its freshly-filtered
   // models array would defeat ModelPicker's React.memo each frame of any node
   // drag (memo discipline: a memo'd component's props must all be stable).
-  // Same selection as vm.models, memoized on [models, mode] alone.
+  // Same selection as vm.models, with the switches this Project's runs can have.
   const stableModels = React.useMemo(
-    () => selectModeModels(models, vm.mode),
-    [models, vm.mode],
+    () => panelModels(selectModeModels(models, vm.mode), keyPlan),
+    [models, vm.mode, keyPlan],
   );
   // The modes this deployment can serve (#1951). Memoized on [models] alone
   // for the same reason as the line above: it flows down three React.memo
@@ -343,9 +345,10 @@ function GeneratePanelBody({
         // downstream looks at. Stated rather than omitted — the parameter is
         // required so that leaving it out can never be an oversight.
         textById: EMPTY_TEXT,
+        keyPlan,
       });
     },
-    [projectId, spaceId, nodeId, models],
+    [projectId, spaceId, nodeId, models, keyPlan],
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
@@ -690,9 +693,6 @@ function GeneratePanelBody({
     ],
   );
 
-  // The first image the model is sent: the first `@`-mentioned picture, in rail order.
-  const subjectImageUrl = mentionedUrls.image[0];
-
   return (
     <GeneratePanel
       models={stableModels}
@@ -704,7 +704,6 @@ function GeneratePanelBody({
       promptRequired={vm.promptRequired}
       params={stableParams}
       references={stableReferences}
-      subjectImageUrl={subjectImageUrl}
       referenceKinds={referenceKinds}
       creditText={creditText}
       creditDetail={creditDetail}

@@ -24,6 +24,7 @@ import {
   templateSkeleton,
   templateStyleWords,
   templateStylesOf,
+  nodeMediaOf,
 } from '@breatic/shared';
 
 import { getPromptFragments, isNodeLocked, readCanvasGraph, runCanvasUndoBatch, type CanvasNodeView } from '@web/data/yjs/canvas-space';
@@ -330,26 +331,11 @@ function templateTagOf(view: CanvasNodeView | undefined): NonNullable<CanvasNode
  * @returns Its address and media numbers, or nothing when it holds none.
  */
 function materialOf(view: CanvasNodeView): Pick<ProposalNode, 'material' | 'materialMedia'> {
-  const data = view.data as {
-    content?: unknown;
-    coverUrl?: string;
-    mediaWidth?: number;
-    mediaHeight?: number;
-    duration?: number;
-    mimeType?: string;
-    size?: number;
-  };
+  const data = view.data as Readonly<Record<string, unknown>>;
   if (typeof data.content !== 'string' || data.content.length === 0) return {};
   return {
     material: data.content,
-    materialMedia: {
-      coverUrl: data.coverUrl ?? null,
-      width: data.mediaWidth ?? null,
-      height: data.mediaHeight ?? null,
-      duration: data.duration ?? null,
-      mimeType: data.mimeType ?? null,
-      size: data.size ?? null,
-    },
+    materialMedia: nodeMediaOf(data),
   };
 }
 

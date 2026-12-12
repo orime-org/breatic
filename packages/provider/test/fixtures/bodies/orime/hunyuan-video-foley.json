@@ -1,0 +1,21 @@
+{
+  "model": "hunyuan-video-foley",
+  "upstream": "orime",
+  "model_id": "hunyuan-video-foley",
+  "runs": [
+    {
+      "params": {
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "hunyuan-video-foley",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

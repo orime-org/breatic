@@ -107,6 +107,7 @@ import { hashFile } from '@web/data/upload/hash';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { waitForUploadEnding, type UploadEnding } from '@web/data/upload/upload-status';
 import { hasRetryFile, resetRetryFilesForTests } from '@web/spaces/canvas/upload-retry-files';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 
@@ -3303,6 +3304,13 @@ describe('CanvasSpace (ReactFlow mount)', () => {
             position: { x: 0, y: 0 },
             data: { handling: false },
           },
+          // The node the pick runs for: a pick ends once its node is gone.
+          {
+            id: 'other',
+            type: 'image',
+            position: { x: 400, y: 0 },
+            data: { content: 'other.png', handling: false },
+          },
         ],
       }),
     );
@@ -3898,7 +3906,10 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       });
 
       it('escape does not end a pick session', () => {
-        mockUseCanvasSpace.mockReturnValue(mockSpace());
+        // The node the pick runs for is on the board: a pick ends once its node is gone.
+        mockUseCanvasSpace.mockReturnValue(
+          mockSpace({ nodes: [{ id: 'n1', type: 'image', position: { x: 0, y: 0 }, data: { handling: false } }] }),
+        );
         renderSpace();
         act(() => {
           canvasSessions.of('s').getState().startReferencePick('n1');
@@ -4063,18 +4074,18 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       // by the physical key, so this holds on every keyboard layout.
       describe('a tool layer open on a node', () => {
         /**
-         * Mount a selected node and open the markup tool on it.
+         * Mount a selected node and open the sketch tool, which draws on a layer over it.
          */
-        const mountWithMarkup = (): void => {
+        const mountWithToolLayer = (): void => {
           mountWithSelection();
           act(() => {
             canvasSessions.of('s').getState()
-              .openMiniTool('n1', 'image.mark', { sourceContent: 'https://cdn/a.png', params: {} });
+              .openMiniTool('n1', 'image.sketch', { sourceContent: 'https://cdn/a.png', params: {} });
           });
         };
 
         it('copy leaves the clipboard alone', () => {
-          mountWithMarkup();
+          mountWithToolLayer();
           expect(copyAndRead()).toBe('');
         });
 
@@ -4082,7 +4093,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
           ['the space', 'space'],
           ['the agent panel', 'agent'],
         ] as const)('paste with %s active creates no node and keeps the tool open', (_name, region) => {
-          mountWithMarkup();
+          mountWithToolLayer();
           useUIStore.setState({ activeRegion: region });
           const { addNode } = spyWrites();
           dispatchPaste('hello');
@@ -4100,7 +4111,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
             position: { x: 0, y: 0 },
             data: { name: 'N', createdAt: 1, createdBy: 'u', locked: false, attachments: [] },
           });
-          mountWithMarkup();
+          mountWithToolLayer();
           const event = new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true, cancelable: true });
           act(() => {
             keyTarget().dispatchEvent(event);
@@ -5080,7 +5091,7 @@ describe('placing a note (#1881)', () => {
       .mockImplementation(() => ({ ok: true }));
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
     const node = written.mock.calls[0][2] as unknown as {
@@ -5106,10 +5117,10 @@ describe('placing a note (#1881)', () => {
       .mockImplementation(() => ({ ok: false, reason: 'full' }));
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
-    fireEvent.change(box, { target: { value: 'a cooler shot here' } });
+    fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('annotation-composer-input')).toHaveValue('a cooler shot here');
+    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
     written.mockRestore();
   });
 
