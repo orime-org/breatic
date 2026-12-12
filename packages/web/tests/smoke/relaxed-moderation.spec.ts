@@ -20,6 +20,7 @@ import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 test.use({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
 
 const MODEL = 'seedream-v5.5-text-to-image';
+const VIDEO_MODEL = 'wan-3.0-text-to-video';
 
 let made: { page: Page; spaceId: string } | null = null;
 
@@ -29,18 +30,26 @@ test.afterEach(async () => {
 });
 
 /**
+ * Answer the catalog as a deployment whose models run on our gateway, where the switch shows.
+ * @param page - The page.
+ */
+async function onOurGateway(page: Page): Promise<void> {
+  await page.route('**/api/v1/models', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<'image' | 'video', { availability: Record<string, unknown> }[]> };
+    for (const model of [...body.data.image, ...body.data.video]) model.availability.exclusive = 'orime';
+    await route.fulfill({ response, json: body });
+  });
+}
+
+/**
  * Open an image node's settings on a model with the switch.
  * @param page - The signed-in page.
  * @param allowed - Answer the key plan as of an account with an agreement; as the server answers it when absent.
  * @returns The switch.
  */
 async function openSettings(page: Page, allowed?: true): Promise<Locator> {
-  await page.route('**/api/v1/models', async (route) => {
-    const response = await route.fetch();
-    const body = (await response.json()) as { data: { image: { availability: Record<string, unknown> }[] } };
-    for (const model of body.data.image) model.availability.exclusive = 'orime';
-    await route.fulfill({ response, json: body });
-  });
+  await onOurGateway(page);
   if (allowed) {
     await page.route('**/api/v1/projects/*/key-plan', async (route) => {
       const response = await route.fetch();
@@ -115,4 +124,42 @@ test('with an enterprise agreement, the switch turns on, shows in the summary an
   await visibleSpace(page).getByTestId('generate-execute').click();
   await expect.poll(() => sent.length).toBeGreaterThan(0);
   expect(sent[0]?.relaxed_moderation).toBe(true);
+});
+
+test('without an enterprise agreement, a video node that still holds the switch on runs with it off, as it shows', async ({ page }) => {
+  const sent: Record<string, unknown>[] = [];
+  await page.route('**/api/v1/canvas/tasks', async (route) => {
+    sent.push((route.request().postDataJSON() as { params: Record<string, unknown> }).params);
+    await route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'stopped by the test' } } });
+  });
+  await onOurGateway(page);
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'canvas', `relaxed-video-${Date.now()}`);
+  made = { page, spaceId };
+  await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId: smokeProjectId(), spaceId }, nodeId, 'video', 0, {
+    mode: 't2v', model: VIDEO_MODEL, modelByMode: { t2v: VIDEO_MODEL }, paramsByModel: { [VIDEO_MODEL]: { relaxed_moderation: true } },
+  });
+  await visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`).click({ button: 'right', position: { x: 4, y: 4 } });
+  await page.getByTestId('node-menu-generate').click();
+  const editor = visibleSpace(page).getByTestId('generate-prompt-editor');
+  await expect(editor).toBeVisible({ timeout: 15_000 });
+  await editor.locator('.ProseMirror').click();
+  await page.keyboard.type('a lighthouse at dusk');
+  await expect(visibleSpace(page).getByTestId('generate-video-params-trigger')).not.toContainText('Relaxed Moderation');
+  const execute = page.getByTestId('generate-video-execute');
+  await expect(execute).toBeEnabled({ timeout: 20_000 });
+  await execute.click();
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
+  expect(sent[0]?.relaxed_moderation).toBe(false);
+});
+
+test('when the server refuses the switch the page let on, the user reads why', async ({ page }) => {
+  const toggle = await openSettings(page, true);
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.keyboard.press('Escape');
+  await visibleSpace(page).getByTestId('generate-execute').click();
+  await expect(page.getByText('Relaxed Moderation is only for enterprise accounts', { exact: false })).toBeVisible({ timeout: 15_000 });
 });
