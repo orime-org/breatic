@@ -389,7 +389,8 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
                 readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
               {showGhost && preview !== null && <>
                 <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
-                {readout('-top-5')}
+                {/* Trim-only tracks have no new-track row above the first lane, so a readout above it would fall under the sticky ruler. */}
+                {readout(fixed ? 'inset-y-1 items-center' : '-top-5')}
               </>}
               {showGhost && isMain && placement.magnet && gesture?.mode === 'move' && <div data-testid='timeline-insert-marker' className='pointer-events-none absolute -inset-y-1 w-px bg-active-border' style={{ left: timelineInsertMarkerFrame(document, gesture.clipId, preview?.startFrame ?? 0) * pixelsPerFrame }} />}
               {showGhost && preview?.snapFrame !== null && preview !== null && <div className='pointer-events-none absolute -inset-y-1 w-px bg-status-selected' style={{ left: (preview.snapFrame ?? 0) * pixelsPerFrame }} />}
