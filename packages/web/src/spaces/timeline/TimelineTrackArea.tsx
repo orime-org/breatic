@@ -26,6 +26,9 @@ import { timelineUploadText, type TimelineUploadView } from '@web/spaces/timelin
 const DRAG_ACTIVATION_PX = 3;
 // The room a ruler label takes; tracks that never scroll sideways leave out a label cut by the lane's end.
 const RULER_LABEL_PX = 24;
+// The narrowest clip whose name still reads as a cut-short word: its borders and px-2 (18px), the 16px kind icon, the gap-2
+// after it (8px) and an ellipsis at text-xs (about 12px). A narrower clip shows its icon alone rather than a sliver of a letter.
+const CLIP_NAME_MIN_PX = 56;
 const HEADER_STYLE = { width: TIMELINE_TRACK_HEADER_PX };
 // Text that stays beside the sticky track headers while the lanes scroll: the zone hint, clip text, drop readouts.
 const BESIDE_HEADERS = { left: TIMELINE_TRACK_HEADER_PX };
@@ -175,6 +178,8 @@ const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webVie
   const { listeners, setNodeRef } = useDraggable({ id: `move:${clip.id}`, data: { mode: 'move', clipId: clip.id }, disabled: readOnly || fixed });
   const select = React.useCallback((): void => onSelect(clip.id), [onSelect, clip.id]);
   const style = React.useMemo(() => ({ left: clip.startFrame * pixelsPerFrame, width: Math.max(2, clip.durationFrames * pixelsPerFrame) }), [clip.startFrame, clip.durationFrames, pixelsPerFrame]);
+  // ponytail: trim-only tracks only; the Timeline Space still shows a narrow clip's name and length (its V19 test pins them on 2 px clips).
+  const narrow = fixed && clip.durationFrames * pixelsPerFrame < CLIP_NAME_MIN_PX;
   return <div className={cn('absolute inset-y-1', dragging && 'opacity-40')} style={style}>
     <Button ref={setNodeRef} {...(readOnly || fixed ? {} : listeners)} data-testid={`timeline-clip-${clip.id}`} data-clip-id={clip.id} data-track-id={clip.trackId} type='button' variant={null} size={null}
       data-kind={clip.kind} data-state={isWeb ? webView?.state ?? 'unresolved' : upload?.state} aria-pressed={selected} onClick={select} onFocus={select}
@@ -186,9 +191,9 @@ const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webVie
       <span className='sticky flex min-w-0 max-w-full flex-col gap-0.5' style={BESIDE_HEADERS}>
         <span className='flex min-w-0 items-center gap-2'>
           {TIMELINE_KIND_ICON[kind]}
-          <span className='min-w-0 truncate leading-normal'>{name}</span>
+          {!narrow && <span className='min-w-0 truncate leading-normal'>{name}</span>}
         </span>
-        <span className={cn('truncate text-2xs tabular-nums', failedCopy || problem !== null ? 'text-status-error-foreground' : 'text-foreground-secondary')}>{detail}</span>
+        {!narrow && <span className={cn('truncate text-2xs tabular-nums', failedCopy || problem !== null ? 'text-status-error-foreground' : 'text-foreground-secondary')}>{detail}</span>}
       </span>
     </Button>
     {selected && !readOnly && <><TrimHandle clipId={clip.id} mode='trim-start' /><TrimHandle clipId={clip.id} mode='trim-end' /></>}
