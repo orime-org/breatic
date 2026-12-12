@@ -13,6 +13,8 @@ import { t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { applySceneCommand, readSceneDocument } from '@web/data/yjs/scene-document';
 import { SceneSession } from '@web/data/yjs/scene-session';
+import { docName } from '@web/data/yjs/manager';
+import { evictModelImportController, getModelImportController, type ModelImportController, type ModelImportInputs, type PreparedModel } from '@web/spaces/three-d/model-import-controller';
 import SceneEditor from '@web/spaces/three-d/SceneEditor';
 import { EditRightProvider } from '@web/lib/edit-right';
 import { sceneViewfinderSafeArea } from '@web/spaces/three-d/SceneViewfinder';
@@ -307,6 +309,27 @@ describe('approved scene layout (inner#1724)', () => {
     expect(readSceneDocument(doc).objects[0]?.name).toBe('Figure');
     expect(session.history.undoStack).toHaveLength(0);
   });
+  // inner#2291 design 7.2: the loss is an event; a hidden Space answers it on showing even if the right came back.
+  it('drops an unfinished name kept behind a hidden Space when the right goes and comes back while hidden (inner#2291)', async () => {
+    const { session, doc, page, client } = setup(); await screen.findByTestId('scene-native-boundary');
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+    act(() => session.select(ID, false));
+    const input = await screen.findByLabelText(t('spaces.threeD.name'));
+    act(() => input.focus()); fireEvent.change(input, { target: { value: 'Typed before the loss' } });
+    await act(async () => page.rerender(tree(session, client, 'hidden', true)));
+    act(() => setReadOnly(session, true));
+    await act(async () => page.rerender(tree(session, client, 'hidden', false)));
+    act(() => setReadOnly(session, false));
+    await act(async () => page.rerender(tree(session, client, 'hidden', true)));
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+    // Whether the panel is put away with the loss is not what this pins; the name it shows is.
+    if (screen.queryByLabelText(t('spaces.threeD.name')) === null) fireEvent.click(screen.getByTestId('scene-properties-trigger'));
+    const back = await screen.findByLabelText(t('spaces.threeD.name'));
+    expect(back).toHaveValue('Figure');
+    act(() => back.focus()); fireEvent.keyDown(back, { key: 'Enter' });
+    expect(readSceneDocument(doc).objects[0]?.name).toBe('Figure');
+    expect(session.history.undoStack).toHaveLength(0);
+  });
   it('drops an unfinished name in an open panel once the right to edit goes (inner#2291)', async () => {
     const { session, doc, page, client } = setup(); await screen.findByTestId('scene-native-boundary');
     await act(async () => page.rerender(tree(session, client, 'visible', true)));
@@ -460,4 +483,76 @@ describe('approved scene layout (inner#1724)', () => {
     expect(screen.getByTestId('model-import-dialog')).toBeVisible();
   });
 
+});
+
+// inner#2291 design 7.2: an import the user prepared but did not confirm is a draft, and goes with the right to edit;
+// one already starting is the user's confirmed action and is left to finish.
+describe('the model import once the right to edit goes (inner#2291)', () => {
+  const IMPORT_NAME = docName.threeDSpace('project', 'scene');
+  afterEach(() => { evictModelImportController(IMPORT_NAME); });
+
+  /**
+   * Mount the editor over an import the test holds, with a model checked and named in it.
+   * @param start - The upload start the import hands the checked model to.
+   * @returns The editor's parts, the import and its checked model.
+   */
+  async function prepared(start: ModelImportInputs['start'] = vi.fn()): Promise<ReturnType<typeof setup> & { controller: ModelImportController; model: PreparedModel }> {
+    const parts = setup();
+    const model: PreparedModel = { file: new File(['model'], 'model.glb'), entry: 'model.glb', entries: ['model.glb'],
+      paths: ['model.glb'], bounds: { center: [0, 0, 0], min: [0, 0, 0] }, dispose: vi.fn() };
+    // Built before the editor asks for the document's import, so the editor takes this one.
+    const controller = getModelImportController(parts.session.doc, IMPORT_NAME, { prepare: async () => model, start });
+    await screen.findByTestId('scene-native-boundary');
+    await act(async () => parts.page.rerender(tree(parts.session, parts.client, 'visible', true)));
+    await act(async () => { await controller.select([{ path: model.file.name, file: model.file }]); });
+    act(() => controller.setName('Hero'));
+    await waitFor(() => expect(screen.getByTestId('scene-import-button')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('scene-import-button'));
+    expect(within(await screen.findByTestId('model-import-dialog')).getByRole('textbox')).toHaveValue('Hero');
+    return { ...parts, controller, model };
+  }
+
+  /**
+   * Take the right to edit away and give it back, as a role change and its reversal do.
+   * @param parts - The mounted editor.
+   */
+  async function loseAndRegain({ session, page, client }: ReturnType<typeof setup>): Promise<void> {
+    act(() => setReadOnly(session, true));
+    await act(async () => page.rerender(tree(session, client, 'visible', false)));
+    await waitFor(() => expect(screen.queryByTestId('model-import-dialog')).toBeNull());
+    act(() => setReadOnly(session, false));
+    await act(async () => page.rerender(tree(session, client, 'visible', true)));
+  }
+
+  it('opens empty again after the right to edit went and came back', async () => {
+    const parts = await prepared();
+    await loseAndRegain(parts);
+    await waitFor(() => expect(screen.getByTestId('scene-import-button')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('scene-import-button'));
+    expect(within(await screen.findByTestId('model-import-dialog')).getByTestId('model-import-dropzone')).toBeInTheDocument();
+    expect(parts.controller.getSnapshot()).toMatchObject({ phase: 'idle', name: '', prepared: null, files: [] });
+    expect(parts.model.dispose).toHaveBeenCalled();
+  });
+
+  it('control: keeps the prepared import when the user closes the dialog and opens it again', async () => {
+    const parts = await prepared();
+    fireEvent.click(within(screen.getByTestId('model-import-dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('model-import-dialog')).toBeNull());
+    fireEvent.click(screen.getByTestId('scene-import-button'));
+    expect(within(await screen.findByTestId('model-import-dialog')).getByRole('textbox')).toHaveValue('Hero');
+    expect(parts.controller.getSnapshot()).toMatchObject({ phase: 'ready', name: 'Hero', prepared: parts.model });
+    expect(parts.model.dispose).not.toHaveBeenCalled();
+  });
+
+  it('control: leaves an import already starting to finish', async () => {
+    const parts = await prepared(vi.fn(() => new Promise<never>(() => undefined)));
+    act(() => { void parts.controller.confirm(); });
+    expect(parts.controller.getSnapshot().phase).toBe('starting');
+    act(() => setReadOnly(parts.session, true));
+    await act(async () => parts.page.rerender(tree(parts.session, parts.client, 'visible', false)));
+    act(() => setReadOnly(parts.session, false));
+    await act(async () => parts.page.rerender(tree(parts.session, parts.client, 'visible', true)));
+    expect(parts.controller.getSnapshot()).toMatchObject({ phase: 'starting', name: 'Hero', prepared: parts.model });
+    expect(parts.model.dispose).not.toHaveBeenCalled();
+  });
 });

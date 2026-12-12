@@ -4,13 +4,14 @@
 /**
  * inner#2291 design 7.2, the canvas: a create menu open when the right to edit is lost is put away before a type is
  * picked from it, and no node is written; a connection still held when the right is lost writes no edge; a Group
- * resize released after the right is lost writes no new frame.
+ * resize released after the right is lost writes no new frame; an edit panel open when the right is lost is closed,
+ * also when its Space was hidden and the right came back before it showed again.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type * as React from 'react';
+import * as React from 'react';
 import type * as Y from 'yjs';
 
 // The real ReactFlow, with the props the canvas hands it kept so a test can end a connection drag the way xyflow
@@ -73,6 +74,7 @@ import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { EditRightProvider } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
+import { canvasSessions } from '@web/stores/canvas-session';
 import { useUIStore } from '@web/stores';
 
 const PID = 'p';
@@ -142,6 +144,7 @@ afterEach(() => {
   _resetCollabSocketForTests();
   _resetForTests();
   _resetCanvasUndoCacheForTests();
+  canvasSessions.of(SID).setState({ panelHostId: null, panelKind: null, pickSession: null });
   vi.restoreAllMocks();
 });
 
@@ -251,5 +254,63 @@ describe('a Group resize released after the right to edit is lost (inner#2291)',
       atPress.commitGroupResize('g1', grown);
     });
     expect(widthOf(doc)).toBe(400);
+  });
+});
+
+// inner#2291 design 7.2: a loss of the right to edit is an event. A Space hidden at the time runs no effects, so it
+// answers the loss once it shows again, even if the right has come back meanwhile.
+describe('an edit panel open when the right to edit is lost while the canvas is hidden (inner#2291)', () => {
+  /**
+   * Mount the real canvas on image node i1 inside an Activity, with the generation panel open on i1.
+   * @returns A setter for whether the user may edit and whether the canvas shows.
+   */
+  function mountHidden(): (mayEdit: boolean, mode: 'visible' | 'hidden') => void {
+    addNode(PID, SID, {
+      id: 'i1',
+      type: 'image',
+      position: { x: 0, y: 0 },
+      data: { name: 'i1', createdAt: 1, createdBy: 'u1', locked: false, attachments: [], content: 'https://cdn.example.test/i1.png' },
+    } as CanvasNodeFields);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (mayEdit: boolean, mode: 'visible' | 'hidden'): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <EditRightProvider value={mayEdit}>
+          <React.Activity mode={mode}>
+            <CanvasSpace projectId={PID} spaceId={SID} readOnly={!mayEdit} myRole={mayEdit ? 'editor' : 'commenter'} />
+          </React.Activity>
+        </EditRightProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree(true, 'visible'));
+    act(() => {
+      canvasSessions.of(SID).setState({ panelHostId: 'i1', panelKind: 'generate' });
+    });
+    return (mayEdit, mode) => rerender(tree(mayEdit, mode));
+  }
+
+  it('is closed on showing again when the right came back while hidden', () => {
+    vi.spyOn(toast, 'warning').mockReturnValue('t');
+    const show = mountHidden();
+    show(true, 'hidden');
+    show(false, 'hidden');
+    show(true, 'hidden');
+    show(true, 'visible');
+    expect(canvasSessions.of(SID).getState().panelKind).toBeNull();
+  });
+
+  it('control: is closed on showing again while the loss is still in force', () => {
+    vi.spyOn(toast, 'warning').mockReturnValue('t');
+    const show = mountHidden();
+    show(true, 'hidden');
+    show(false, 'hidden');
+    show(false, 'visible');
+    expect(canvasSessions.of(SID).getState().panelKind).toBeNull();
+  });
+
+  it('control: stays open on showing again with no loss', () => {
+    const show = mountHidden();
+    show(true, 'hidden');
+    show(true, 'visible');
+    expect(canvasSessions.of(SID).getState().panelKind).toBe('generate');
   });
 });

@@ -33,6 +33,7 @@ import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import type { KeyFailureWords } from '@web/features/byok/key-failure-words';
 import { downloadAsset } from '@web/lib/download';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { placeVideoOnCanvas } from '@web/spaces/canvas/place-video-on-canvas';
@@ -1756,6 +1757,75 @@ describe('creating a web animation', () => {
     setMode('visible');
     expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
     expect(screen.getByTestId('web-animation-prompt')).toHaveValue('A dot');
+  });
+
+  // inner#2291 design 7.2: a loss of the right to edit is an event. A Space hidden at the time runs no effects, so it
+  // drops the draft once it shows again, even if the right came back meanwhile; a late refusal then brings nothing back.
+  describe('a submission put away while the right to edit is lost behind a hidden Space', () => {
+    /**
+     * Render the Motion Space for an Editor inside a React Activity, in a region whose right to edit can change.
+     * @returns Sets whether the user may edit and whether the Space shows.
+     */
+    function showWithRight(): (mayEdit: boolean, mode: 'visible' | 'hidden') => void {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+      clients.push(client);
+      const tree = (mayEdit: boolean, mode: 'visible' | 'hidden'): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={CONNECTED}>
+        <EditRightProvider value={mayEdit}>
+          <React.Activity mode={mode}>
+            <WebAnimationSpace projectId={PROJECT} spaceId={SPACE} readOnly={!mayEdit} myRole={mayEdit ? 'editor' : 'commenter'} />
+          </React.Activity>
+        </EditRightProvider>
+      </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
+      const { rerender } = render(tree(true, 'visible'));
+      return (mayEdit, mode) => rerender(tree(mayEdit, mode));
+    }
+
+    /**
+     * Execute a new animation whose accept is held, and put its dialog away.
+     * @returns Refuses the held accept.
+     */
+    async function holdSubmission(): Promise<(err: Error) => void> {
+      let refuse: (err: Error) => void = () => undefined;
+      vi.mocked(timelineApi.acceptExecution).mockReset().mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }) as never);
+      const user = userEvent.setup();
+      await executeNew(user, 'A dot');
+      await waitFor(() => expect(timelineApi.acceptExecution).toHaveBeenCalledOnce());
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByTestId('web-animation-prompt')).toBeNull());
+      return (err) => refuse(err);
+    }
+
+    it('is dropped on showing again when the right came back while hidden', async () => {
+      const set = showWithRight();
+      const refuse = await holdSubmission();
+      set(true, 'hidden');
+      set(false, 'hidden');
+      set(true, 'hidden');
+      set(true, 'visible');
+      await act(async () => { refuse(new ApiException({ status: 422, message: 'Too long', fromServer: true })); });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+    });
+
+    it('control: is dropped on showing again while the loss is still in force', async () => {
+      const set = showWithRight();
+      const refuse = await holdSubmission();
+      set(true, 'hidden');
+      set(false, 'hidden');
+      set(false, 'visible');
+      await act(async () => { refuse(new ApiException({ status: 422, message: 'Too long', fromServer: true })); });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+    });
+
+    it('control: comes back with its refusal on showing again with no loss', async () => {
+      const set = showWithRight();
+      const refuse = await holdSubmission();
+      set(true, 'hidden');
+      set(true, 'visible');
+      await act(async () => { refuse(new ApiException({ status: 422, message: 'Too long', fromServer: true })); });
+      expect(await screen.findByTestId('web-animation-prompt')).toHaveValue('A dot');
+    });
   });
 });
 

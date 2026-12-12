@@ -21,7 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popo
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@web/components/ui/sheet';
 import { Toaster } from '@web/components/ui/sonner';
-import { EditRightProvider, useEditRight } from '@web/lib/edit-right';
+import { EditRightProvider, useEditRight, useEditRightLost } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 
 /** What the primitive's root takes: nothing when it keeps its own open state. */
@@ -190,6 +190,23 @@ describe.each(SURFACES)('%s in a region whose right to edit is lost', (_, Surfac
     rerender(tree(false, 'hidden'));
     rerender(tree(false, 'visible'));
     await waitFor(() => expect(surface()).toBeNull());
+  });
+
+  it('closes when the right went and came back while its Space was hidden', async () => {
+    const held: Held = { told: [], close: () => undefined };
+    const tree = (mayEdit: boolean, mode: 'visible' | 'hidden'): React.JSX.Element => (
+      <EditRightProvider value={mayEdit}><React.Activity mode={mode}><Owner surface={SurfaceOf} held={held} /></React.Activity></EditRightProvider>
+    );
+    const { rerender } = render(tree(true, 'visible'));
+    await openByHand();
+    held.told.length = 0;
+    rerender(tree(true, 'hidden'));
+    rerender(tree(false, 'hidden'));
+    rerender(tree(true, 'hidden'));
+    rerender(tree(true, 'visible'));
+    await waitFor(() => expect(surface()).toBeNull());
+    expect(held.told.at(-1)).toBe(false);
+    expect(notices()).toEqual([t('project.editRightLost')]);
   });
 
   // Controls: they pass without the behaviour, and keep it from reaching further.
@@ -382,5 +399,52 @@ describe('the owner of an overlay when the right to edit is lost while writes fo
     rerender(<Region mayEdit={false}><SurfaceOf onOpenChange={listen} /></Region>);
     await waitFor(() => expect(told).toEqual([{ open: false, refused: true }]));
     expect(surface()).toBeNull();
+  });
+});
+
+// inner#2291 design 7.2: a loss of the right to edit is an event. A Space hidden at the time hears of it when it shows
+// again, even if the right has come back meanwhile; a hidden Space runs no effects, so it cannot notice on its own.
+describe('a loss of the right to edit while the Space is hidden', () => {
+  /**
+   * Answers the loss of the right to edit.
+   * @param props - The consumer.
+   * @param props.onLost - What it does on a loss.
+   * @returns Nothing.
+   */
+  function Consumer({ onLost }: { onLost: () => boolean }): null {
+    useEditRightLost(onLost);
+    return null;
+  }
+
+  /**
+   * Walk the region through each step in turn.
+   * @param steps - Whether the user may edit and whether the Space shows, step by step; the first renders it.
+   * @returns What the consumer was asked to answer.
+   */
+  function walk(steps: ReadonlyArray<[boolean, 'visible' | 'hidden']>): MockInstance<() => boolean> {
+    const onLost = vi.fn(() => false);
+    const tree = ([mayEdit, mode]: [boolean, 'visible' | 'hidden']): React.JSX.Element => (
+      <EditRightProvider value={mayEdit}><React.Activity mode={mode}><Consumer onLost={onLost} /></React.Activity></EditRightProvider>
+    );
+    const [first, ...rest] = steps;
+    if (first === undefined) throw new Error('no steps');
+    const { rerender } = render(tree(first));
+    for (const step of rest) rerender(tree(step));
+    return onLost;
+  }
+
+  it('answers a loss once on showing again when the right came back while hidden', () => {
+    const onLost = walk([[true, 'visible'], [true, 'hidden'], [false, 'hidden'], [true, 'hidden'], [true, 'visible']]);
+    expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: answers a loss still in force on showing again once', () => {
+    const onLost = walk([[true, 'visible'], [true, 'hidden'], [false, 'hidden'], [false, 'visible']]);
+    expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('control: answers nothing on showing again with no loss', () => {
+    const onLost = walk([[true, 'visible'], [true, 'hidden'], [true, 'visible']]);
+    expect(onLost).not.toHaveBeenCalled();
   });
 });
