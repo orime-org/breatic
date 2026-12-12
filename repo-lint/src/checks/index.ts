@@ -27,7 +27,7 @@ import { noticeCoversDependencies } from "#repo-lint/checks/notice-covers-depend
 import { noticeTravelsWithTheBundle } from "#repo-lint/checks/notice-travels-with-the-bundle";
 import { noSilentSkip } from "#repo-lint/checks/no-silent-skip";
 import { noSubagentResidue } from "#repo-lint/checks/no-subagent-residue";
-import { noTranslatedProductNoun } from "#repo-lint/checks/no-translated-product-noun";
+import { translatedCatalogReadsInItsLanguage } from "#repo-lint/checks/translated-catalog-reads-in-its-language";
 import { noPreviousLicenceHeader } from "#repo-lint/checks/no-previous-licence-header";
 import { noTrojanSource } from "#repo-lint/checks/no-trojan-source";
 import { noUpstreamFieldInCatalog } from "#repo-lint/checks/no-upstream-field-in-catalog";
@@ -71,7 +71,7 @@ export const CHECKS: readonly Check[] = [
   noticeTravelsWithTheBundle,
   noSilentSkip,
   noSubagentResidue,
-  noTranslatedProductNoun,
+  translatedCatalogReadsInItsLanguage,
   noPreviousLicenceHeader,
   noTrojanSource,
   noUpstreamFieldInCatalog,
