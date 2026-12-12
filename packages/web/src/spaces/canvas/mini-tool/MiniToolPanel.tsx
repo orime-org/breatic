@@ -149,7 +149,6 @@ const ExpandRatioGroup = React.memo(function ExpandRatioGroup({
       <div className='grid grid-cols-4 gap-1.5'>
         {EXPAND_RATIOS.map((ratio) => {
           const fits = expand.fits(ratio);
-          // Value names stay English in every language, as the crop's do.
           const button = (
             <Button
               key={ratio}
@@ -931,8 +930,8 @@ function LocalParamControl({ param, spec, params, onParams, source, slots }: Loc
     }
     case 'orient': {
       const held = (params[param.key] as typeof UPRIGHT | undefined) ?? UPRIGHT;
-      // Each button is one value the orientation can take, and value names are
-      // English in every language; the control's own name is the localized one.
+      // Each button is one value the orientation can take, named by its angle;
+      // the control's own name is the localized one.
       const buttons = [
         { id: 'left', Icon: RotateCcw, label: '−90°', next: { ...held, turns: (held.turns + 3) % 4 } },
         { id: 'right', Icon: RotateCw, label: '90°', next: { ...held, turns: (held.turns + 1) % 4 } },

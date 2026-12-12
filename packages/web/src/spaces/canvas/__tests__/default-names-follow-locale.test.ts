@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLocale, setLocaleMessages, t } from '@breatic/shared';
 
+import { batchGroupName } from '@web/spaces/canvas/drop-layout';
 import { createAnnotationNode, createEmptyNode, createGroupNode } from '@web/spaces/canvas/node-factory';
 
 /** A new thing is named in its creator's interface language (inner#2384). */
@@ -20,6 +21,11 @@ describe('default names in the creator\'s language', () => {
     const name = createEmptyNode(type, { x: 0, y: 0 }, 'u').data.name;
     expect(name).toBe(t(`canvas.handle.node${type.charAt(0).toUpperCase()}${type.slice(1)}`));
     expect(name).not.toMatch(/[A-Za-z]/);
+  });
+
+  it('names the group a batch of files arrives in, in the interface language', () => {
+    expect(batchGroupName(3)).toContain('3');
+    expect(batchGroupName(3)).not.toMatch(/[A-Za-z]/);
   });
 
   it('names a new note and a new group in the interface language', () => {
