@@ -42,6 +42,12 @@ function draw(relaxedModeration: boolean, model: ModelEntry = MODEL): ReturnType
 beforeEach(() => useRelaxedModerationDialog.setState({ open: false }));
 
 describe('the relaxed moderation switch', () => {
+  it('says what it does in the panel\'s own words, whatever the model\'s description', () => {
+    draw(true);
+    expect(screen.getByText('Loosens the model\'s content moderation; for enterprise accounts')).toBeInTheDocument();
+    expect(screen.queryByText('Loosens it')).toBeNull();
+  });
+
   it('switches for a payer who may turn it on', () => {
     const onChange = draw(true);
     const toggle = screen.getByTestId('generate-param-relaxed_moderation-toggle');

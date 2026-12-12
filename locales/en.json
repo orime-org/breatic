@@ -816,6 +816,7 @@
     "generatePanel": {
       "relaxedModeration": {
         "title": "Apply for Relaxed Moderation",
+        "hint": "Loosens the model's content moderation; for enterprise accounts",
         "bodySelf": "Turning it on loosens the model's content moderation. It is only for enterprise accounts with a signed agreement. Send us the email below, and you can turn it on once the agreement is signed.",
         "bodyAdmin": "Turning it on loosens the model's content moderation. It is only for enterprise accounts with a signed agreement. The Studio Admin pays for this Project, so the Studio Admin's account needs the enterprise plan.",
         "to": "To",

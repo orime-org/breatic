@@ -239,12 +239,12 @@ function ModelControlRow({ control, label, shown, customShown, onChange, autoNot
  * The relaxed moderation switch (inner#2376): for a Project whose payer may not turn it on, a press says how to apply.
  * @param root0 - Props.
  * @param root0.label - Its name on screen.
- * @param root0.hint - What turning it on does.
  * @param root0.shown - What it is set to.
  * @param root0.onChange - Called with the changed param.
  * @returns The switch row.
  */
-function RelaxedModerationRow({ label, hint, shown, onChange }: Pick<ModelControlRowProps, 'label' | 'shown' | 'onChange'> & { hint: string | undefined }): React.JSX.Element {
+function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowProps, 'label' | 'shown' | 'onChange'>): React.JSX.Element {
+  const t = useTranslation();
   const { projectId } = useCanvasContext();
   const allowed = useKeyPlan(projectId).data?.relaxedModeration === true;
   return (
@@ -254,7 +254,8 @@ function RelaxedModerationRow({ label, hint, shown, onChange }: Pick<ModelContro
       checked={shown === true}
       onCheckedChange={(next) => onChange({ [RELAXED_MODERATION]: next })}
       onLocked={allowed ? undefined : () => useRelaxedModerationDialog.setState({ open: true })}
-      hint={hint}
+      // The same for every model, so the panel says it in the user's language; the model's English description is for the catalog.
+      hint={t('canvas.generatePanel.relaxedModeration.hint')}
     />
   );
 }
@@ -279,7 +280,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
   const prefix = `generate-param-${control.name}`;
   switch (control.kind) {
     case 'toggle':
-      if (control.name === RELAXED_MODERATION) return <RelaxedModerationRow label={label} hint={control.hint} shown={shown} onChange={onChange} />;
+      if (control.name === RELAXED_MODERATION) return <RelaxedModerationRow label={label} shown={shown} onChange={onChange} />;
       return (
         <ParamToggleRow
           id={`${prefix}-toggle`}

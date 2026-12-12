@@ -795,6 +795,7 @@
     "generatePanel": {
       "relaxedModeration": {
         "title": "申請寬鬆審核",
+        "hint": "放寬模型的內容審核，僅限企業版",
         "bodySelf": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用，把下面這封郵件寄給我們，簽約後就能開啟。",
         "bodyAdmin": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用。這個 Project 由 Studio Admin 付費，需要 Studio Admin 的帳號開通企業版。",
         "to": "收件人",

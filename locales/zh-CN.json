@@ -795,6 +795,7 @@
     "generatePanel": {
       "relaxedModeration": {
         "title": "申请宽松审核",
+        "hint": "放宽模型的内容审核，仅限企业版",
         "bodySelf": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用，把下面这封邮件发给我们，签约后就能打开。",
         "bodyAdmin": "打开后，模型对内容的审核会放宽。只有跟我们签约的企业版能用。这个 Project 由 Studio Admin 付费，需要 Studio Admin 的账号开通企业版。",
         "to": "收件人",
