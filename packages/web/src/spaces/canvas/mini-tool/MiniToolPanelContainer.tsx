@@ -330,6 +330,7 @@ function OpenMiniToolPanel({
     return variant === undefined
       ? controls
       : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option, index) => ({ value: option.value, label: t(miniToolVariantKey(spec.id, index)) })) }, ...controls];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
   }, [entry, spec, locale, t]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
