@@ -1708,7 +1708,7 @@
         "dialogueAudio": "对白音频",
         "dialogueStartTime": "开始时间",
         "dialogueStartInvalid": "请输入大于或等于 0 秒的时间。",
-        "dialogueStartPastEnd": "请输入小于 {end} 秒的时间，视频到 {end} 秒结束。",
+        "dialogueStartPastEnd": "请输入 {last} 秒或更早的时间，不能晚于视频结尾。",
         "dialogueTimingHint": "时间以视频起点为准，保留每段音频内部的静音。",
         "identifyingPeople": "正在识别人物…",
         "peopleEmpty": "未找到合适人物，可重新识别或更换源视频。",

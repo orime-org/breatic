@@ -8,7 +8,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
 import { newId, type ModelEntry } from '@breatic/shared';
 import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
-import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds, hundredths } from '@web/spaces/canvas/video-presentation/frame-grid-time';
+import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
@@ -177,6 +177,8 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
   }
   // Cut off drops what lies past the video's end, so a dialogue starting there would never be heard.
   const startEnd = draft.params.syncMode === 'cut_off' ? props.videoEnd : undefined;
+  // The field ends before the video does and takes whole hundredths, so the last start it takes is the hundredth below the end.
+  const lastStart = startEnd === undefined ? undefined : ((Math.ceil(startEnd * 100 - 1e-9) - 1) / 100).toFixed(2);
   // The start fields whose text is no time a dialogue can start at, each said under its own row (demo DialogueStartTime), by
   // whether it lies past the video's end.
   const [invalidStarts, setInvalidStarts] = React.useState<ReadonlyMap<string, boolean>>(new Map());
@@ -233,7 +235,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
           </div>
           <div className='flex min-w-0 items-center gap-1'><VideoNumericInput value={row.startTime} label={`${t('canvas.miniTool.videoUI.dialogueStartTime')} ${index + 1}`} testId={startKey} min={0} max={startEnd} exclusiveMax disabled={props.disabled} onInvalidChange={startInvalidChange} onChange={(startTime) => changeRows(editDialogue(rows, row.dialogueId, { startTime }))} /><span className='text-xs text-muted-foreground'>s</span></div>
           <Button variant='ghost' size='compact' className='size-6 px-0' disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeDialogue')} onClick={() => { if (props.pickingSlot === slotKey) props.onEndPick?.(); changeRows(rows.length > 1 ? rows.filter((item) => item.dialogueId !== row.dialogueId) : [{ dialogueId: newId(), personId: null, analysisRunId: null, audioInputId: null, startTime: 0 }]); }}><Trash2 className='size-3.5' /></Button>
-          {invalidStarts.has(startKey) ? <p className='col-span-4 text-right text-xs text-status-error-foreground'>{invalidStarts.get(startKey) === true && startEnd !== undefined ? t('canvas.miniTool.videoUI.dialogueStartPastEnd', { end: hundredths(startEnd, Math.floor) }) : t('canvas.miniTool.videoUI.dialogueStartInvalid')}</p> : null}
+          {invalidStarts.has(startKey) ? <p className='col-span-4 text-right text-xs text-status-error-foreground'>{invalidStarts.get(startKey) === true && lastStart !== undefined ? t('canvas.miniTool.videoUI.dialogueStartPastEnd', { last: lastStart }) : t('canvas.miniTool.videoUI.dialogueStartInvalid')}</p> : null}
         </div>;
       })}
     </div>
