@@ -326,6 +326,14 @@ function ProjectWorkspace({
   // Commenter reads like a viewer and keeps the comment tool (inner#2291);
   // each Space's annotation entries read the role itself.
   const contentReadOnly = !canEditContent(role);
+  // The Space region takes a new role one render after its overlays hear of the right it brings (inner#2291 design
+  // 7.2): an overlay whose entry goes with the right is still mounted when it is told, and both renders are done
+  // before the frame is painted.
+  const [space, setSpace] = React.useState({ role, archived });
+  React.useLayoutEffect(() => {
+    setSpace((shown) => (shown.role === role && shown.archived === archived ? shown : { role, archived }));
+  }, [role, archived]);
+  const spaceReadOnly = !canEditContent(space.role);
   // Its own query, so a generation can refresh what the pool has left without
   // refetching the project's name and role, which do not change with it.
   const creditsQuery = useQuery({
@@ -1122,12 +1130,12 @@ function ProjectWorkspace({
                       onActivate={onActivate}
                       onCreate={onCreateSpace}
                       onClose={onCloseTab}
-                      onDeleteSpace={contentReadOnly ? undefined : onDeleteSpace}
-                      onSetSpaceLocked={contentReadOnly ? undefined : onSetSpaceLocked}
-                      onRenameSpace={contentReadOnly ? undefined : onRenameSpace}
+                      onDeleteSpace={spaceReadOnly ? undefined : onDeleteSpace}
+                      onSetSpaceLocked={spaceReadOnly ? undefined : onSetSpaceLocked}
+                      onRenameSpace={spaceReadOnly ? undefined : onRenameSpace}
                       onReorder={onReorderTab}
                       metaProvider={provider}
-                      currentUserRole={role}
+                      currentUserRole={space.role}
                       onRestoreSpace={onRestoreSpace}
                     />
                     {/* overflow-hidden: the pick-mode chrome slide-out (batch-2 item
@@ -1153,9 +1161,9 @@ function ProjectWorkspace({
                               type={tab.type}
                               active={tab.id === activeSpace?.id}
                               visited={visited.has(tab.id)}
-                              readOnly={contentReadOnly}
-                              myRole={role}
-                              archived={archived}
+                              readOnly={spaceReadOnly}
+                              myRole={space.role}
+                              archived={space.archived}
                             />
                           ))}
                         </ProjectRpcProvider>
@@ -1186,9 +1194,9 @@ function ProjectWorkspace({
                               }}
                             />
                             <LeftFloatingMenu
-                              disabled={contentReadOnly}
-                              commentEnabled={canComment(role)}
-                              archived={archived}
+                              disabled={spaceReadOnly}
+                              commentEnabled={canComment(space.role)}
+                              archived={space.archived}
                               concealed={picking}
                               armedTool={placingAnnotation ? 'comment' : undefined}
                               onCreateNode={requestNodeCreate}
