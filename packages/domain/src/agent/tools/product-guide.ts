@@ -141,6 +141,18 @@ function quoted(message: string): string {
 }
 
 /**
+ * How the generation panel opens, for each section that works inside it: sections are read alone, and a reply built
+ * on one that leaves this out starts inside a panel the user has not opened (inner#2317).
+ * @returns The sentence.
+ * @throws {never} Never.
+ */
+function opensGenerationPanel(): string {
+  return `The generation panel opens just below a picture, video or sound node: right-click the node and choose ` +
+    `${quoted(t("canvas.nodeMenu.generate"))}, or click it so that it is the only node selected, unless ` +
+    `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the canvas's shortcuts list. `;
+}
+
+/**
  * How many segments one split run makes in this deployment.
  * @returns The clause with its leading separator, empty where the deployment offers no split.
  * @throws {Error} When `config/mini-tools.yaml` cannot be read.
@@ -1233,7 +1245,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.task.alreadyStarted"))} A node with a waiting task cannot be deleted, as with a running one.`,
     "",
     "## Inside the generation panel",
-    "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
+    opensGenerationPanel() +
+      "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
       "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
       "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
       "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
@@ -1432,7 +1445,8 @@ export function renderProductGuide(): string {
       "prompt box; make a new node instead.",
     "",
     "## Source slots",
-    "Some modes and models take a particular source in a place of its own and show a button for each, after the " +
+    opensGenerationPanel() +
+      "Some modes and models take a particular source in a place of its own and show a button for each, after the " +
       "divider, an icon over its name, which says on hover what to pick. On the video panel: " +
       `${quoted(t("canvas.generatePanel.firstFrame"))}, ${quoted(t("canvas.generatePanel.endFrame"))}, ` +
       `${quoted(t("canvas.generatePanel.characterImage"))}, ${quoted(t("canvas.generatePanel.drivingVideo"))}, ` +
@@ -1482,7 +1496,8 @@ export function renderProductGuide(): string {
       "else connected into a sound node shows faded in the strip above the prompt; a model that reads one takes it " +
       "in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
-    `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
+    opensGenerationPanel() +
+      `In it, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
       `${quoted(t("canvas.generatePanel.reference"))} again stops. To remove a connection, select it and press the ` +
       `scissors at its middle, right-click it and choose ${quoted(t("canvas.edge.delete"))}, or press the X on ` +
@@ -1686,6 +1701,8 @@ export function renderProductGuide(): string {
     "",
     "## Mentions",
     "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
+      "Mentioning a node is done in a generation panel's prompt. " +
+      opensGenerationPanel() +
       "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
@@ -1840,7 +1857,8 @@ export function renderProductGuide(): string {
     "- Into one of the mode's source slots: it is not @'d. A slot a proposal filled from a node holding material " +
       "arrives holding it. For an empty node an orange note says which slot to pick it into, and a required slot " +
       "left empty stops the run. Once that node holds its file or its generated result, the user opens the panel " +
-      "of the node it feeds, presses that slot's button and clicks the node.",
+      `of the node it feeds (right-click it and choose ${quoted(t("canvas.nodeMenu.generate"))}), presses that slot's ` +
+      "button and clicks the node.",
     "- Into a song model's lyrics box: a text node @'d in the lyrics box, where a proposal arrives with it " +
       "already @'d; it is not @'d in the style prompt above it.",
     "",
@@ -2277,7 +2295,8 @@ export function renderProductGuide(): string {
       `with no reload button, and says ${quoted(t("spaces.threeD.unsupportedOld"))}`,
     "",
     "## 3D appearance",
-    `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, the properties panel has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
+    `Selecting an object opens the properties panel on the right, unless the viewfinder or the director console is open; ${quoted(t("spaces.threeD.properties"))} in the bar at the bottom right opens it too. ` +
+      `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, it has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
       `Its title row has ${quoted(t("spaces.threeD.look.resetAll"))} at the right, greyed while the object has no changes. Below it is one row per part of the model: a small swatch of the part's colour, or of its image, ` +
       `the part's name from the model (a part without a name, or with the name of an earlier part, is called Part followed by its place in the list), and a dot on parts that were changed. ` +
       `Parts are listed in the model's order; ${quoted(t("spaces.threeD.look.defaultPart"))} holds whatever has no material of its own and comes last. Built-in models name every part by number. ` +
@@ -2652,7 +2671,9 @@ export function renderProductGuide(): string {
       "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user can no longer edit, it turns into ` +
-      `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
+      `${quoted(t("spaces.document.comment.cannotWrite"))} ` +
+      `The speech bubble in the column at the body's top right, ${quoted(t("spaces.document.rail.comments"))} on hover, opens the panel ` +
+      "without writing a comment. The panel's header has " +
       `${quoted(t("spaces.document.comment.filterOpen"))} (chosen when opening from the document menu), ` +
       `${quoted(t("spaces.document.comment.filterAll"))}, each followed by a small grey count of the cards ` +
       "it holds when it holds any, and an X that closes it; closing it drops anything not " +

@@ -16,7 +16,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Core from "@breatic/core";
-import { SpaceTypeSchema } from "@breatic/shared";
+import { SpaceTypeSchema, t } from "@breatic/shared";
 import { initGuideProvider } from "./guide-provider.js";
 
 /** The per-call cap the current test runs under; undefined runs under the deployment's own. */
@@ -228,6 +228,32 @@ describe("every section stands alone", () => {
     );
     const found = [...renderProductGuide().matchAll(POINTER)].map((m) => m[0]);
     expect(found).toEqual([]);
+  });
+});
+
+describe("a section that works inside a panel says how that panel opens (inner#2317)", () => {
+  it.each(["Generating", "Inside the generation panel", "Source slots", "Connections", "Mentions", "Proposal cards"])(
+    "%s says how the generation panel opens",
+    (name) => {
+      for (const locale of LOCALES) {
+        const [text, generate] = runWithLocale(locale, () => [body(name), t("canvas.nodeMenu.generate")] as const);
+        expect(text, locale).toMatch(new RegExp(`right-click[^.]*"${generate}"`, "i"));
+      }
+    },
+  );
+
+  it("Proposal cards says it where it has the user open a node's panel", () => {
+    expect(body("Proposal cards")).toContain(`opens the panel of the node it feeds (right-click it and choose "${t("canvas.nodeMenu.generate")}")`);
+  });
+
+  it("3D appearance says how the properties panel opens", () => {
+    expect(body("3D appearance")).toMatch(/^Selecting an object opens the properties panel/);
+  });
+
+  it("Document comments says how the comments panel opens without writing one", () => {
+    expect(body("Document comments")).toMatch(
+      new RegExp(`speech bubble in the column at the body's top right, "${t("spaces.document.rail.comments")}" on hover, opens the panel`),
+    );
   });
 });
 
