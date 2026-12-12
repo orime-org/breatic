@@ -1517,6 +1517,7 @@ export function renderProductGuide(): string {
       `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
       `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
       "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      "So do lip sync, when the frame people were identified on lies past the updated end, and transitions, when a clip's out point does. " +
       "Move or remove the cut, or change the range, then press it again.",
     `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
       "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
@@ -1590,26 +1591,29 @@ export function renderProductGuide(): string {
       "and a person over the limit is dimmed there too. " +
       "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
       "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
-      "A filled slot shows the audio node's name; hover it to listen in the preview. " +
+      "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      "inside each audio. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
+      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
       "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
-      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) when one person's " +
-      `face or audio was the cause, and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows and run the tool again from its panel.`,
+      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) and quoting any reason the model gave, " +
+      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
     `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
       "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
-      `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; drag either end of a clip on its track to set its in and out points, and ` +
+      `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; ` +
+      "drag either end of a clip on its track to set its in and out points, or into the hatched trimmed footage to bring frames back. " +
       `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
-      "and the round arrow before it goes back to the start. " +
+      "and the round arrow before it goes back to the start; it matches the export. Undo and redo work in the dialog. " +
       `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
-      "its length in seconds; any type but Cut lasts at most half the shorter clip, and clips too short for one leave only Cut. " +
-      "Trimming a clip or picking a shorter video turns the transition into Cut when it no longer fits. " +
-      `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos. ` +
+      "its length in seconds, to the hundredth; any type but Cut lasts at most half the shorter clip and at least one frame, " +
+      "and clips too short for one leave only Cut. " +
+      "Trimming pulls the length into that range, making it Cut only when none fits; picking a shorter video turns the transition into Cut " +
+      `when its length no longer fits, as does ${quoted(t("canvas.miniTool.videoUI.applyToVideo"))} after an update. ` +
+      `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos; it keeps any transparency. ` +
       "A failed transition says why in one sentence on its output node's task row, which offers only " +
       `${quoted(t("canvas.task.action.clear"))}; run the tool again from its panel.`,
     "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
