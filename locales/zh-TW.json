@@ -803,7 +803,8 @@
         "write": "寫郵件",
         "copied": "郵件已複製",
         "mailSubject": "申請開通 Breatic 企業版（寬鬆審核）",
-        "mailBody": "您好，\n\n我想開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nBreatic 帳號：{email}\nStudio：{studio}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。"
+        "mailBody": "您好，\n\n我想開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nBreatic 帳號：{email}\nStudio：{studio}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。",
+        "mailBodyAdmin": "您好，\n\n我想為 Studio {studio} 的 Admin 帳號開通 Breatic 企業版，用來開啟「寬鬆審核」。\n\n公司名稱：\n所在國家或地區：\n用途：\n聯絡人與電話：\n\nStudio：{studio}\n申請人：{email}\n\n我確認：生成的內容會取得所有必要的許可，不涉及未成年人，也不涉及未經同意的真實人物。若違反，Breatic 可永久停用帳號，且不退款。"
       },
       "reference": "參考",
       "referenceTip": "從 Canvas 選圖作為參考",

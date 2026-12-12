@@ -46,9 +46,15 @@ describe('the relaxed moderation application', () => {
     expect(dialog).not.toHaveTextContent('Studio Admin');
   });
 
-  it('says the Studio Admin\'s account needs the plan when theirs pays', () => {
+  it('says the Studio Admin\'s account needs the plan when theirs pays, and the email asks for it, from the user', () => {
     draw('admin');
-    expect(screen.getByRole('dialog')).toHaveTextContent('The Studio Admin pays for this Project');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('The Studio Admin pays for this Project');
+    expect(dialog).toHaveTextContent('for the Admin account of Studio lin-studio');
+    expect(dialog).toHaveTextContent('Requested by: lin@example.com');
+    expect(dialog).not.toHaveTextContent('Breatic account: lin@example.com');
+    const body = new URL(screen.getByRole('link', { name: 'Write email' }).getAttribute('href') ?? '').searchParams.get('body');
+    expect(body).toContain('Requested by: lin@example.com');
   });
 
   it('copies the whole email and says so', async () => {

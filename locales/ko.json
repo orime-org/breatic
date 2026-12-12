@@ -803,7 +803,8 @@
         "write": "이메일 쓰기",
         "copied": "이메일을 복사했습니다",
         "mailSubject": "Breatic 엔터프라이즈 신청 (완화된 심사)",
-        "mailBody": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\nBreatic 계정: {email}\nStudio: {studio}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다."
+        "mailBody": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\nBreatic 계정: {email}\nStudio: {studio}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다.",
+        "mailBodyAdmin": "안녕하세요.\n\n「완화된 심사」를 켜기 위해 Studio {studio}의 Admin 계정으로 Breatic 엔터프라이즈를 신청합니다.\n\n회사명:\n국가 또는 지역:\n용도:\n담당자 이름과 전화번호:\n\nStudio: {studio}\n신청자: {email}\n\n생성하는 콘텐츠에 필요한 모든 허가를 받고, 미성년자와 동의하지 않은 실존 인물을 다루지 않을 것을 확인합니다. 위반 시 Breatic은 환불 없이 계정을 영구 정지할 수 있습니다."
       },
       "reference": "참조",
       "referenceTip": "Canvas에서 이미지를 참조로 선택",

@@ -824,7 +824,8 @@
         "write": "Write email",
         "copied": "Email copied",
         "mailSubject": "Applying for Breatic Enterprise (Relaxed Moderation)",
-        "mailBody": "Hello,\n\nI would like the Breatic enterprise plan, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nBreatic account: {email}\nStudio: {studio}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund."
+        "mailBody": "Hello,\n\nI would like the Breatic enterprise plan, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nBreatic account: {email}\nStudio: {studio}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund.",
+        "mailBodyAdmin": "Hello,\n\nI would like the Breatic enterprise plan for the Admin account of Studio {studio}, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nStudio: {studio}\nRequested by: {email}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund."
       },
       "reference": "Reference",
       "referenceTip": "Pick images from the canvas as references",

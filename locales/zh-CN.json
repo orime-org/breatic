@@ -803,7 +803,8 @@
         "write": "写邮件",
         "copied": "邮件已复制",
         "mailSubject": "申请开通 Breatic 企业版（宽松审核）",
-        "mailBody": "你好，\n\n我想开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nBreatic 账号：{email}\nStudio：{studio}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。"
+        "mailBody": "你好，\n\n我想开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nBreatic 账号：{email}\nStudio：{studio}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。",
+        "mailBodyAdmin": "你好，\n\n我想为 Studio {studio} 的 Admin 账号开通 Breatic 企业版，用于打开「宽松审核」。\n\n公司名称：\n所在国家或地区：\n用途：\n联系人和电话：\n\nStudio：{studio}\n申请人：{email}\n\n我确认：生成的内容会取得全部需要的许可，不涉及未成年人，不涉及未经同意的真实人物。违反的，Breatic 可以永久封禁账号，不退款。"
       },
       "reference": "参考",
       "referenceTip": "从 Canvas 选图作为参考",

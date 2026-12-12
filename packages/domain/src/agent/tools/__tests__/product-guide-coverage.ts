@@ -416,6 +416,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.relaxedModeration.subject": { described: /the email applying for one already written/ },
   "canvas.generatePanel.relaxedModeration.mailSubject": { described: /the email applying for one already written/ },
   "canvas.generatePanel.relaxedModeration.mailBody": { described: /the email applying for one already written/ },
+  "canvas.generatePanel.relaxedModeration.mailBodyAdmin": { described: /the email applying for one already written/ },
   "canvas.generatePanel.relaxedModeration.copied": { excluded: REASONS.ECHO },
   "promoter.copyFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.generatePanel.param.distance": { excluded: REASONS.MODEL_SETTING_NAME },

@@ -29,7 +29,8 @@ export function RelaxedModerationDialog({ projectId, studio }: { projectId: stri
   const payer = useKeyPlan(projectId).data?.payer;
   const setOpen = React.useCallback((next: boolean): void => useRelaxedModerationDialog.setState({ open: next }), []);
   const subject = t('canvas.generatePanel.relaxedModeration.mailSubject');
-  const body = t('canvas.generatePanel.relaxedModeration.mailBody', { email, studio });
+  // The account that pays is the one that needs the plan; a member writing for the Studio Admin's asks as its contact.
+  const body = t(`canvas.generatePanel.relaxedModeration.${payer === 'admin' ? 'mailBodyAdmin' : 'mailBody'}`, { email, studio });
   const rows = [
     [t('canvas.generatePanel.relaxedModeration.to'), SALES_EMAIL],
     [t('canvas.generatePanel.relaxedModeration.subject'), subject],
