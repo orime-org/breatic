@@ -568,7 +568,7 @@
         "type": "“{name}” is now a different kind of node",
         "locked": "“{name}” is locked",
         "running": "“{name}” is generating and cannot be deleted",
-        "model": "“{name}” moved to another model after the proposal",
+        "model": "“{name}” moved to another mode or model after the proposal",
         "changed": "“{name}” was edited after the proposal"
       },
       "field": {

@@ -18,7 +18,7 @@ import { nodeFieldsOf, type NodeFields } from '@web/spaces/canvas/canvas-node-fi
 import { handlingNodeIds, lockedNodeIds } from '@web/spaces/canvas/group-membership';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 
-/** Why a node stops the press: gone, another type, locked, deleting a running node, on another model, or changed since it was read. */
+/** Why a node stops the press: gone, another type, locked, deleting a running node, on another mode or model, or changed since it was read. */
 export type EditConflictReason = 'gone' | 'type' | 'locked' | 'running' | 'model' | 'changed';
 
 /** A node that stops the press, and why. */

@@ -568,7 +568,7 @@
         "type": "「{name}」已變成另一種節點",
         "locked": "「{name}」已鎖定",
         "running": "「{name}」正在生成，不能刪除",
-        "model": "「{name}」在提議之後換了模型",
+        "model": "「{name}」在提議之後換了模式或模型",
         "changed": "「{name}」在提議之後被改過"
       },
       "field": {

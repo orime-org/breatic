@@ -1751,8 +1751,8 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.proposal.field.outputCount"))}, or a setting under the name its generation panel gives it), and rewritten ` +
       "words show word by word, the removed words struck through on red and the new ones on green, under " +
       `${quoted(t("chat.proposal.field.prompt"))}, ${quoted(t("chat.proposal.field.text"))} or ${quoted(t("chat.proposal.field.shot", { n: 1 }))} ` +
-      "when a node has more than one. A dialogue's lines show as its whole script against the script they replace, notes " +
-      `included, under ${quoted(t("chat.proposal.field.prompt"))}; a shot whose seconds change is labelled like ` +
+      "when a node has more than one. A dialogue's lines show the same way, as its whole script against the script they replace, " +
+      `notes included, under ${quoted(t("chat.proposal.field.prompt"))} when the node has more than one; a shot whose seconds change is labelled like ` +
       `${quoted(t("chat.proposal.field.shotSeconds", { n: 2, before: 5, after: 10 }))}, and a shot the proposal drops shows its words ` +
       `struck through. A clip moved between ${quoted(t("canvas.generatePanel.storyboard.single"))} and ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} shows a ${quoted(t("chat.proposal.field.multiShot"))} row from one to the other. ` +
@@ -1771,14 +1771,15 @@ export function renderProductGuide(): string {
       "the nodes whose generation settings change and the nodes listed to generate again, each in place: the new " +
       "result is added to the node's results, and the earlier ones stay to switch back to. A node only renamed, or only " +
       "used by the new nodes, is not generated. When a node it changes was deleted, locked, edited or moved to another " +
-      "model since the Agent read it, or a node it deletes is generating, nothing is written and a short message such as " +
+      "mode or model since the Agent read it, or a node it deletes is generating, nothing is written and a short message such as " +
       `${quoted(t("chat.proposal.conflicted", { list: sampleConflict }))} says which; the other ` +
       `reasons read ${quoted(t("chat.proposal.conflict.gone", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.type", { name: sampleNode }))}, ` +
       `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))} and ` +
       `${quoted(t("chat.proposal.conflict.model", { name: sampleNode }))}. A node the proposal only uses is not held up by its lock. A card ` +
       "already applied can be pressed again: nothing is written a second time, and " +
       `${quoted(t("chat.proposal.applyAndRun"))} generates the same nodes as they now stand, the user's own edits since included; it ` +
-      "stops with that message when another card has changed one of the nodes it changes, or a new node it would generate was deleted.",
+      "stops with that message when a node it changes has since been deleted or locked, another card has changed one of the nodes it " +
+      "changes, or a new node it would generate was deleted.",
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
