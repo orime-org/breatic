@@ -1,0 +1,97 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { describe, expect, it } from "vitest";
+import { translatedCatalogReadsInItsLanguage } from "#repo-lint/checks/translated-catalog-reads-in-its-language";
+import { fakeContext } from "#repo-lint/__tests__/fake-context";
+
+/**
+ * Runs the check over one Simplified Chinese catalog.
+ * @param body The catalog object.
+ * @returns The keys it reports, each with the word it found.
+ */
+function reported(body: Record<string, unknown>): string[] {
+  const context = fakeContext({ "locales/zh-CN.json": JSON.stringify(body) });
+  return translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(":")[0] ?? "");
+}
+
+describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
+  it("reports an English product noun inside a translated sentence", () => {
+    expect(reported({ project: { new: "新建 Project" } })).toEqual(['project.new reads "Project"']);
+  });
+
+  it("passes the sentence once the noun reads in the catalog's language", () => {
+    expect(reported({ project: { new: "新建项目" } })).toEqual([]);
+  });
+
+  it("reports any English word, not only the product nouns", () => {
+    expect(reported({ membership: { tier: { team: "Team" } } })).toEqual(['membership.tier.team reads "Team"']);
+  });
+
+  it("reads the text of select branches and leaves the argument name and the case names alone", () => {
+    expect(reported({ invite: { lead: "以 {role, select, editor {Editor} viewer {查看者} other {成员}} 身份加入" } })).toEqual([
+      'invite.lead reads "Editor"',
+    ]);
+  });
+
+  it("leaves rich-text tag names and plural keywords alone", () => {
+    expect(reported({ mail: { help: "请看<manual>使用手册</manual>，共 {n, plural, one {# 个} other {# 个}}" } })).toEqual([]);
+  });
+
+  it("reads a message that is not valid ICU as plain text", () => {
+    expect(reported({ canvas: { template: { a: { prompt: "画布上 {✏️ 写一个名字}，放在 Canvas 中间" } } } })).toEqual([
+      'canvas.template.a.prompt reads "Canvas"',
+    ]);
+  });
+
+  it("leaves the model-facing English in a template prompt: bracketed tags and upper-case labels the picture draws", () => {
+    expect(
+      reported({
+        canvas: { template: { b: { prompt: "镜头 [Push in] 推进，[Verse] 第一段；左上角写英文标签 NAME、FRONT" } } },
+      }),
+    ).toEqual([]);
+  });
+
+  it("reads bracketed and upper-case English outside a template prompt", () => {
+    expect(reported({ chat: { hint: "点 [Send] 或 SEND" } })).toEqual(['chat.hint reads "Send"', 'chat.hint reads "SEND"']);
+  });
+
+  it("allows breatic, model names and the shared tokens: file formats, keys, units, 4K and HDR", () => {
+    expect(
+      reported({
+        a: "上传 PNG、JPEG 或 MP4，最大 20 MiB",
+        b: "按 Ctrl+Z 撤销，Cmd+Shift+Z 重做",
+        c: "breatic 用 Nano Banana Pro 生成 4K HDR 画面",
+        d: "{size}px 宽",
+      }),
+    ).toEqual([]);
+  });
+
+  it("reports a second name for a term the glossary names once", () => {
+    expect(reported({ members: { owner: "拥有者" } })).toEqual(['members.owner reads "拥有者" where the glossary says "所有者"']);
+  });
+
+  it("scans every non-English catalog family and leaves English alone", () => {
+    const context = fakeContext({
+      "locales/en.json": JSON.stringify({ a: "New Project" }),
+      "locales/ja.json": JSON.stringify({ a: "新しい Project" }),
+      "locales/agent-roles/ko.json": JSON.stringify({ a: "Canvas 정리" }),
+      "locales/model-catalog/zh-TW.json": JSON.stringify({ values: { High: "High" } }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => [one.file, one.message.split(":")[0]])).toEqual([
+      ["locales/ja.json", 'a reads "Project"'],
+      ["locales/agent-roles/ko.json", 'a reads "Canvas"'],
+      ["locales/model-catalog/zh-TW.json", 'values.High reads "High"'],
+    ]);
+  });
+
+  it("reads only the names the template style catalogs show", () => {
+    const context = fakeContext({
+      "locales/template-styles/zh-CN.json": JSON.stringify({
+        canvas: { template: { styleSet: { s: { category: { a: "Ink" }, style: { b: { name: "厚涂", still: "Impasto oil" } } } } } },
+      }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(":")[0])).toEqual([
+      'canvas.template.styleSet.s.category.a reads "Ink"',
+    ]);
+  });
+});
