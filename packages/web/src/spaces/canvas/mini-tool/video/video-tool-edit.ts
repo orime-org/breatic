@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { newId } from '@breatic/shared';
-import type { MiniToolAnalysisRecord, MiniToolAnalysisResult, MiniToolPresentationRef, VideoToolDialogueRow, VideoToolDraftById, VideoToolId, VideoToolSourceRef } from '@breatic/shared/mini-tools';
+import { fitTransitions, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolPresentationRef, type VideoClipRates, type VideoPlanGrid, type VideoToolDialogueRow, type VideoToolDraftById, type VideoToolId, type VideoToolSourceRef, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
 import { latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import type { MiniToolDraft } from '@web/stores/canvas-session';
 import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
@@ -77,6 +77,34 @@ export function hidesVideoControls(draft: MiniToolDraft | null): boolean {
  */
 export function transitionHostInputId(draft: VideoToolDraftById['video.transitions']): string | undefined {
   return draft.inputs.find((input) => input.url === draft.source.canonicalURL && input.sourceNodeId === draft.source.nodeId)?.inputId;
+}
+
+/**
+ * Each clip input's grid rate, while every clip's grid is known.
+ * @param clips - The clips.
+ * @param grids - The grids by input id.
+ * @returns The rates, or null.
+ * @throws {never} Never.
+ */
+export function ratesOf(clips: readonly VideoToolTimelineClip[], grids: ReadonlyMap<string, VideoPlanGrid>): VideoClipRates | null {
+  return clips.every((clip) => grids.has(clip.inputId)) ? Object.fromEntries(clips.map((clip) => [clip.inputId, grids.get(clip.inputId)!.fps])) : null;
+}
+
+/**
+ * The clips with every transition that no longer fits their grids made a Cut, through the shared `fitTransitions` that the
+ * pick path, Apply to updated video and admission all use (frames-split §5.4, one check for the panel and admission); when a
+ * clip's grid is unknown or the clips cannot be measured, no junction can be judged, so every clip becomes a Cut.
+ * @param clips - The ordered clips.
+ * @param grids - Each input's grid by input id.
+ * @returns The fitted clips.
+ * @throws {never} Never: an unmeasurable sequence becomes all Cuts.
+ */
+export function fitToGrids(clips: readonly VideoToolTimelineClip[], grids: ReadonlyMap<string, VideoPlanGrid>): VideoToolTimelineClip[] {
+  const rates = ratesOf(clips, grids);
+  if (rates !== null) {
+    try { return fitTransitions(clips, rates); } catch { /* An unmeasurable sequence falls through to all Cuts. */ }
+  }
+  return clips.map((clip) => ({ ...clip, transition: { kind: 'cut' as const, duration: 0 } }));
 }
 
 /**

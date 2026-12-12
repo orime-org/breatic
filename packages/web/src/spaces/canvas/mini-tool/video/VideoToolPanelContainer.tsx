@@ -13,7 +13,7 @@ import { VideoTimelineDialog } from '@web/spaces/canvas/mini-tool/video/VideoTim
 import type { VideoTimelineFormat } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { CANVAS_NODES_KEY, newId, type VideoPresentationSourceBinding } from '@breatic/shared';
-import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, fitTransitions, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -28,7 +28,7 @@ import { MiniToolPanel } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
-import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, overPeopleLimit, resetDialoguePeople, transitionHostInputId } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
+import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
 import type { CanvasEraseLimits, CanvasExpandLimits } from '@web/data/api/canvas';
@@ -681,9 +681,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     });
     if (!placed) clips.push({ clipId: newId(), ...reset, transition: { kind: 'cut', duration: 0 } });
     // A shorter input can leave the transition longer than the clips allow: it becomes a Cut (frames-split §5.4, §7.17).
-    const rates = Object.fromEntries(clips.flatMap((clip) => { const fps = clip.inputId === inputId ? heldGrid.fps : inputGrids.get(clip.inputId)?.fps; return fps === undefined ? [] : [[clip.inputId, fps] as const]; }));
-    let fitted = clips;
-    try { fitted = fitTransitions(clips, rates); } catch { fitted = clips.map((clip) => ({ ...clip, transition: { kind: 'cut' as const, duration: 0 } })); }
+    const fitted = fitToGrids(clips, new Map(inputGrids).set(inputId, heldGrid));
     const hostRef = hostInputId === undefined ? undefined : transitionDraft.presentationRef?.[hostInputId];
     const presentationRef: InputPresentationRef = { ...(hostInputId === undefined || hostRef === undefined ? {} : { [hostInputId]: hostRef }), [inputId]: heldRef };
     if (!change({ ...transitionDraft, inputs: [...transitionDraft.inputs.filter((input) => input.inputId === hostInputId), copied], presentationRef, params: { clips: fitted } })) return;
@@ -842,12 +840,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     }
     if (outsideCuts.length > 0 || eraseDraft !== null && grid !== null && eraseOutsideGrid(eraseDraft, grid.frameCount)
       || lipSyncDraft !== null && grid !== null && lipSyncDraft.params.anchor.frameIndex >= grid.frameCount) { setOutsideFound(current.revision); toast.warning(t('canvas.miniTool.videoUI.settingsOutOfRange')); return; }
-    let fitted: VideoToolDraftById['video.transitions']['params'] | undefined;
-    if (transitionDraft !== null) {
-      const { clips } = transitionDraft.params;
-      const rates = Object.fromEntries(clips.flatMap((clip) => { const fps = inputGrids.get(clip.inputId)?.fps; return fps === undefined ? [] : [[clip.inputId, fps] as const]; }));
-      try { fitted = { clips: fitTransitions(clips, rates) }; } catch { fitted = { clips: clips.map((clip) => ({ ...clip, transition: { kind: 'cut' as const, duration: 0 } })) }; }
-    }
+    const fitted = transitionDraft === null ? undefined : { clips: fitToGrids(transitionDraft.params.clips, inputGrids) };
     rebindVideoToolDraft(doc, nodeId, toolId, boundRefs, current.revision, fitted);
   }
   /**

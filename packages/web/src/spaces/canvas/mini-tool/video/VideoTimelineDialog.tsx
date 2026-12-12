@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { ArrowLeftRight, Film } from 'lucide-react';
 import type { FrameRate } from '@breatic/shared';
-import { clampTransitions, clipFrameOnOutput, planVideoTimeline, transitionDurationBounds, transitionOutputSize, type VideoClipRates, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { clampTransitions, clipFrameOnOutput, planVideoTimeline, transitionDurationBounds, transitionOutputSize, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -18,6 +18,7 @@ import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
 import { plannedRunRefusalText } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
+import { ratesOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import {
   TRANSITION_TRACK_IDS, transitionTimelineDocument, VideoTimelinePreview, type VideoTimelineFormat,
 } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
@@ -73,17 +74,6 @@ const PLACEMENT = { magnet: false, linkage: false };
  */
 function fpsText(fps: FrameRate): string {
   return String(Number((fps.numerator / fps.denominator).toFixed(2)));
-}
-
-/**
- * Each clip input's grid rate, while every clip's grid is known.
- * @param clips - The clips.
- * @param grids - The grids by input id.
- * @returns The rates, or null.
- * @throws {never} Never.
- */
-function ratesOf(clips: readonly VideoToolTimelineClip[], grids: ReadonlyMap<string, VideoPlanGrid>): VideoClipRates | null {
-  return clips.every((clip) => grids.has(clip.inputId)) ? Object.fromEntries(clips.map((clip) => [clip.inputId, grids.get(clip.inputId)!.fps])) : null;
 }
 
 /**
