@@ -18,7 +18,7 @@
 
 import * as React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { stubPrototype } from '@web/test-utils/stub-prototype';
 import * as Y from 'yjs';
@@ -28,6 +28,7 @@ import { Awareness } from 'y-protocols/awareness';
 
 import { deriveId, documentBodyFragment, type DocumentProposal } from '@breatic/shared';
 
+import { EditRightProvider } from '@web/lib/edit-right';
 import { useFollowStore } from '@web/stores/follow';
 import { BODY_SCROLLER_CLASS } from '@web/spaces/document/document-body-scroller';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
@@ -280,6 +281,45 @@ describe('DocumentEditor', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('doc-link-toolbar')).not.toBeInTheDocument(),
     );
+  });
+
+  // inner#2291 design 7.2: a Space hidden while the right goes and comes back may never render the read-only value
+  // (React renders a hidden subtree at its own pace), so the readOnly prop alone cannot drop the address being typed;
+  // the loss counted where the right is given does. Modelled directly: the prop stays false while the region's right
+  // goes true, false, true.
+  describe('an address typed in the link toolbar when the right goes and comes back unrendered', () => {
+    const DRAFT = 'https://draft.example/unsent';
+
+    /**
+     * Raise the toolbar over a link in a region whose right is given, open its field and type an address.
+     * @returns A setter for the region's right.
+     */
+    const typeAnAddress = async (): Promise<(right: boolean) => void> => {
+      const tree = (right: boolean): React.JSX.Element => (
+        <EditRightProvider value={right}><DocumentEditor handle={handle} /></EditRightProvider>
+      );
+      const { rerender } = render(tree(true));
+      await caretInsideALink();
+      fireEvent.click(await screen.findByTestId('doc-link-edit'));
+      fireEvent.change(screen.getByTestId('doc-link-input'), { target: { value: DRAFT } });
+      expect(screen.getByTestId('doc-link-input')).toHaveValue(DRAFT);
+      return (right) => rerender(tree(right));
+    };
+
+    it('is dropped: the toolbar holds the stored address again', async () => {
+      const setRight = await typeAnAddress();
+      setRight(false);
+      setRight(true);
+      expect(screen.queryByDisplayValue(DRAFT)).toBeNull();
+      const field = screen.queryByTestId('doc-link-input');
+      if (field !== null) expect(field).toHaveValue('https://a.example/docs');
+    });
+
+    it('control: is kept when the right never went', async () => {
+      const setRight = await typeAnAddress();
+      setRight(true);
+      expect(screen.getByTestId('doc-link-input')).toHaveValue(DRAFT);
+    });
   });
 
   it('brings a landed block into view once, not again each time its Space is shown (inner#1509)', async () => {

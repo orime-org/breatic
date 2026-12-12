@@ -28,6 +28,7 @@ import * as Y from 'yjs';
 import { documentBodyFragment, encodeInitialSpaceContent, type ProjectRole } from '@breatic/shared';
 import type { DocumentCommentAuthInput } from '@web/spaces/document/document-comment-auth';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { DocumentProjectProvider } from '@web/spaces/document/document-project-context';
@@ -163,6 +164,25 @@ export function mountDocumentEditor(
   return (hidden) => {
     if (asSpaceTab) rerender(tree(hidden));
   };
+}
+
+/**
+ * Mounts an editor opened with {@link openSharedBody} for an Editor, in a region whose right to edit can be taken and
+ * given back while the editor's own `readOnly` stays false: a Space tab hidden while that happens may never render
+ * the read-only value (inner#2291 design 7.2).
+ * @param editor - The editor, opened with `openSharedBody`.
+ * @returns Sets the region's right to edit.
+ * @throws {Error} When the editor was not opened with `openSharedBody`.
+ */
+export function mountDocumentEditorWithRight(editor: HarnessEditor): (right: boolean) => void {
+  const surface = surfaces.get(editor);
+  if (!surface) throw new Error('open the editor with openSharedBody first');
+  const body = <DocumentEditor handle={{ editor, surface, onEvict: () => () => undefined }} myRole='editor' />;
+  const tree = (right: boolean): React.JSX.Element => (
+    <TooltipProvider><EditRightProvider value={right}>{body}</EditRightProvider></TooltipProvider>
+  );
+  const { rerender } = render(tree(true));
+  return (right) => rerender(tree(right));
 }
 
 /**

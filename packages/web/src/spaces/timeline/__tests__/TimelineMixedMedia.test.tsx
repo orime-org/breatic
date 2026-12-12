@@ -31,6 +31,7 @@ import type * as MediaUploadModule from '@web/data/upload/media-upload';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { writeUserPreference } from '@web/lib/user-preferences-storage';
 import { formatShortcut } from '@web/spaces/canvas/format-shortcut';
@@ -1179,5 +1180,40 @@ describe('text and position drafts when the right to edit is lost (inner#2291 de
     fireEvent.blur(screen.getByTestId('timeline-clip-x'));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
     expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+  });
+
+  // A Space hidden while the right goes and comes back may never render the read-only value (React renders a hidden
+  // subtree at its own pace), so the readOnly prop alone cannot drop the draft; the loss counted where the right is
+  // given does. Modelled directly: the prop stays false while the region's right goes true, false, true.
+  describe('when the right of the region goes and comes back without the Space rendering read-only', () => {
+    /**
+     * Select the text clip and type into its body without leaving it, in a region whose right is given.
+     * @returns The view, its cache and the document.
+     */
+    async function typeInRegion(): Promise<{ view: RenderResult; client: QueryClient; doc: Y.Doc }> {
+      const doc = seed([TEXT]);
+      const client = newClient();
+      const view = render(<EditRightProvider value>{body(client)}</EditRightProvider>);
+      fireEvent.click(await screen.findByTestId('timeline-clip-' + TEXT.id));
+      fireEvent.change(screen.getByTestId('timeline-clip-text-body'), { target: { value: 'Unsent words' } });
+      return { view, client, doc };
+    }
+
+    it('shows the stored text and commits nothing on leaving the body', async () => {
+      const { view, client, doc } = await typeInRegion();
+      const before = Y.encodeStateAsUpdate(doc);
+      view.rerender(<EditRightProvider value={false}>{body(client)}</EditRightProvider>);
+      view.rerender(<EditRightProvider value>{body(client)}</EditRightProvider>);
+      expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue(TEXT.text.body);
+      fireEvent.blur(screen.getByTestId('timeline-clip-text-body'));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+      expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+    });
+
+    it('control: keeps the draft when the right never went', async () => {
+      const { view, client } = await typeInRegion();
+      view.rerender(<EditRightProvider value>{body(client)}</EditRightProvider>);
+      expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue('Unsent words');
+    });
   });
 });

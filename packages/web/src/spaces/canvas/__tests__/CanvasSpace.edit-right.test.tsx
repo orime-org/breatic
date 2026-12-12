@@ -5,7 +5,7 @@
  * inner#2291 design 7.2, the canvas: a create menu open when the right to edit is lost is put away before a type is
  * picked from it, and no node is written; a connection still held when the right is lost writes no edge; a Group
  * resize released after the right is lost writes no new frame; an edit panel open when the right is lost is closed,
- * also when its Space was hidden and the right came back before it showed again.
+ * also when its Space was hidden and the right came back before it showed again; so is a Replace-content pick.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -312,5 +312,65 @@ describe('an edit panel open when the right to edit is lost while the canvas is 
     show(true, 'hidden');
     show(true, 'visible');
     expect(canvasSessions.of(SID).getState().panelKind).toBe('generate');
+  });
+});
+
+// inner#2291 design 7.2: a Replace pick has no panel; the loss of the right to edit ends it even when the canvas was
+// hidden at the time and the right came back before it showed again, so the next node click replaces nothing.
+describe('a Replace-content pick armed when the right to edit is lost while the canvas is hidden (inner#2291)', () => {
+  /**
+   * Mount the real canvas on image nodes i1 and i2 inside an Activity, with a Replace pick armed on i1.
+   * @returns A setter for whether the user may edit and whether the canvas shows.
+   */
+  function mountPicking(): (mayEdit: boolean, mode: 'visible' | 'hidden') => void {
+    ['i1', 'i2'].forEach((id, i) => {
+      addNode(PID, SID, {
+        id,
+        type: 'image',
+        position: { x: i * 400, y: 0 },
+        data: { name: id, createdAt: 1, createdBy: 'u1', locked: false, attachments: [], content: `https://cdn.example.test/${id}.png` },
+      } as CanvasNodeFields);
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (mayEdit: boolean, mode: 'visible' | 'hidden'): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <EditRightProvider value={mayEdit}>
+          <React.Activity mode={mode}>
+            <CanvasSpace projectId={PID} spaceId={SID} readOnly={!mayEdit} myRole={mayEdit ? 'editor' : 'commenter'} />
+          </React.Activity>
+        </EditRightProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree(true, 'visible'));
+    act(() => {
+      canvasSessions.of(SID).getState().startReplaceContentPick('i1');
+    });
+    return (mayEdit, mode) => rerender(tree(mayEdit, mode));
+  }
+
+  it('is ended on showing again when the right came back while hidden', () => {
+    vi.spyOn(toast, 'warning').mockReturnValue('t');
+    const show = mountPicking();
+    show(true, 'hidden');
+    show(false, 'hidden');
+    show(true, 'hidden');
+    show(true, 'visible');
+    expect(canvasSessions.of(SID).getState().pickSession).toBeNull();
+  });
+
+  it('control: is ended on showing again while the loss is still in force', () => {
+    vi.spyOn(toast, 'warning').mockReturnValue('t');
+    const show = mountPicking();
+    show(true, 'hidden');
+    show(false, 'hidden');
+    show(false, 'visible');
+    expect(canvasSessions.of(SID).getState().pickSession).toBeNull();
+  });
+
+  it('control: stays armed on showing again with no loss', () => {
+    const show = mountPicking();
+    show(true, 'hidden');
+    show(true, 'visible');
+    expect(canvasSessions.of(SID).getState().pickSession).toMatchObject({ nodeId: 'i1', purpose: 'replaceContent' });
   });
 });
