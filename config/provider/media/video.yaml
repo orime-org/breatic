@@ -1963,9 +1963,6 @@ models:
             field: generate_audio
           resolution:
             field: resolution
-        drops:
-          relaxed_moderation:
-            - false
         pricing:
           kind: formula
           base_price: 100000
@@ -1987,9 +1984,6 @@ models:
             field: generate_audio
           resolution:
             field: resolution
-        drops:
-          relaxed_moderation:
-            - false
         fixed:
           provider.only:
             - alibaba
@@ -2024,9 +2018,6 @@ models:
             field: generate_audio
           resolution:
             field: resolution
-        drops:
-          relaxed_moderation:
-            - false
         pricing:
           kind: formula
           base_price: 100000
@@ -2065,9 +2056,6 @@ models:
             field: generate_audio
           resolution:
             field: resolution
-        drops:
-          relaxed_moderation:
-            - false
         fixed:
           provider.only:
             - alibaba
@@ -2112,9 +2100,6 @@ models:
             field: generate_audio
           resolution:
             field: resolution
-        drops:
-          relaxed_moderation:
-            - false
         mentions:
           images: <Image {n}>
           videos: <Video {n}>
@@ -2158,9 +2143,6 @@ models:
             field: generate_audio
           resolution:
             field: resolution
-        drops:
-          relaxed_moderation:
-            - false
         fixed:
           task: generate
           provider.only:
