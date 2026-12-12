@@ -145,7 +145,7 @@ describe("1968 tier limits at the gates", () => {
     await expect(refused).rejects.toMatchObject({
       statusCode: 409,
       name: "ConflictError",
-      message: "这个 Studio 的会员等级最多可有 50 位成员，升级可添加更多。",
+      message: "这个工作室的会员等级最多可有 50 位成员，升级可添加更多。",
     });
     expect(await invitations(s.id)).toBe(before);
   });
