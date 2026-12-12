@@ -13,6 +13,7 @@ import { isOlderSceneFormat, isSceneSizeRefusal, type SceneEnvironmentValues } f
 import type { ScenePeer, SceneSession, SceneSessionSnapshot } from '@web/data/yjs/scene-session';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useEditRightLost } from '@web/lib/edit-right';
 import { readSceneView, writeSceneView } from '@web/lib/scene-view-storage';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
@@ -333,6 +334,13 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     dispatchViewfinder({ type: 'cameraDeleted', id: lookSourceId });
     toast.info(t('spaces.threeD.director.cameraDeleted'));
   }, [lookSourceId, lookCamera, snapshot.status, t]);
+
+  // Drafts kept for a hidden Space go with the right to edit (inner#2291 design 7.2), and say whether any were held.
+  useEditRightLost(() => {
+    const held = fieldDrafts.size > 0;
+    if (held) setFieldDrafts(new Map());
+    return held;
+  });
 
   const couldEdit = React.useRef(snapshot.canEdit);
   React.useEffect(() => {
