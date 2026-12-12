@@ -30,6 +30,8 @@ const RULER_LABEL_PX = 24;
 // after it (8px) and an ellipsis at text-xs (about 12px). A narrower clip shows its icon alone rather than a sliver of a letter.
 const CLIP_NAME_MIN_PX = 56;
 const HEADER_STYLE = { width: TIMELINE_TRACK_HEADER_PX };
+// Trimmed footage the lanes leave room for: a faint diagonal hatch in the recess fill.
+const ROOM_BAND = 'pointer-events-none absolute inset-y-0 bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_4px,transparent_4px_8px)]';
 // Text that stays beside the sticky track headers while the lanes scroll: the zone hint, clip text, drop readouts.
 const BESIDE_HEADERS = { left: TIMELINE_TRACK_HEADER_PX };
 // The palette sits outside @theme, so its colours are written as arbitrary values; the `color:` hint tells Tailwind a var() is a colour.
@@ -99,6 +101,12 @@ interface TimelineTrackAreaProps {
   onTrim?: (clipId: string, mode: 'trim-start' | 'trim-end', deltaFrames: number) => void;
   /** Empty frames the lanes keep before frame 0, beside the extent (the transitions Dialog). */
   lead?: number;
+  /**
+   * The kept timeline's length in frames (the transitions Dialog): the lead before frame 0 and the frames past this, short of
+   * the extent's last frame, which only gives the playhead and the end handle room, are trimmed footage that can be dragged back,
+   * drawn hatched; ruler seconds past it read dimmed. The Timeline Space passes none.
+   */
+  kept?: number;
 }
 
 /** The active pointer gesture and its latest preview. */
@@ -263,7 +271,7 @@ function previewOf(view: DragView, data: { mode: TimelineGestureMode; clipId: st
  * @throws {never} Never.
  */
 export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Element {
-  const { document, labels, failedIds, selectedId, frame, extent, pixelsPerFrame, readOnly, snap, placement, web, webClips, uploads, onSelect, onSeek, onCommit, onVanished, onDraggingChange, viewportRef, onTrim, lead = 0 } = props;
+  const { document, labels, failedIds, selectedId, frame, extent, pixelsPerFrame, readOnly, snap, placement, web, webClips, uploads, onSelect, onSeek, onCommit, onVanished, onDraggingChange, viewportRef, onTrim, lead = 0, kept } = props;
   const fixed = onTrim !== undefined;
   const t = useTranslation();
   const [gesture, setGesture] = React.useState<Gesture | null>(null);
@@ -338,6 +346,8 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
   const ghostSpacer = React.useMemo(() => ({ marginLeft: (preview?.startFrame ?? 0) * pixelsPerFrame }), [preview, pixelsPerFrame]);
   // A lane begins at frame 0, after the lead; the ruler spans the lead too, so a press there goes to frame 0.
   const laneStyle = React.useMemo(() => ({ marginLeft: leadPx }), [leadPx]);
+  const roomBeforeStyle = React.useMemo(() => kept === undefined || lead <= 0 ? null : { left: 0, width: leadPx }, [kept, lead, leadPx]);
+  const roomAfterStyle = React.useMemo(() => kept === undefined || extent - 1 <= kept ? null : { left: (lead + kept) * pixelsPerFrame, right: 0 }, [kept, extent, lead, pixelsPerFrame]);
   const playheadStyle = React.useMemo(() => ({ left: frame * pixelsPerFrame }), [frame, pixelsPerFrame]);
   const playheadHeadStyle = React.useMemo(() => ({ left: leadPx + frame * pixelsPerFrame }), [leadPx, frame, pixelsPerFrame]);
   /**
@@ -362,7 +372,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
         <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
           <div className={header} style={HEADER_STYLE} />
           <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
+            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
             <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
           </div>
         </div>
@@ -388,18 +398,23 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
               </span>
               {!isMain && !readOnly && !fixed && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}
             </div>
-            <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' style={laneStyle} onPointerDown={clearOnBlank}>
-              {clips.map((clip) => <TimelineClip key={clip.id} clip={clip} sourceName={timelineClipSource(document.sources, clip)?.name ?? null}
-                webView={webClips.get(clip.id)} uploadView={uploads.get(clip.id)} selected={selectedId === clip.id} elementFailed={failedIds.has(clip.id)} dragging={gesture?.clipId === clip.id && preview !== null}
-                readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
-              {showGhost && preview !== null && <>
-                <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
-                {/* Trim-only tracks have no new-track row above the first lane, so a readout above it would fall under the sticky ruler. */}
-                {readout(fixed ? 'inset-y-1 items-center' : '-top-5')}
-              </>}
-              {showGhost && isMain && placement.magnet && gesture?.mode === 'move' && <div data-testid='timeline-insert-marker' className='pointer-events-none absolute -inset-y-1 w-px bg-active-border' style={{ left: timelineInsertMarkerFrame(document, gesture.clipId, preview?.startFrame ?? 0) * pixelsPerFrame }} />}
-              {showGhost && preview?.snapFrame !== null && preview !== null && <div className='pointer-events-none absolute -inset-y-1 w-px bg-status-selected' style={{ left: (preview.snapFrame ?? 0) * pixelsPerFrame }} />}
-              <div className='pointer-events-none absolute inset-y-0 w-px bg-foreground' style={playheadStyle} />
+            {/* The lane's frame: the lead and the extent, with the trimmed room on either side of the kept timeline hatched. */}
+            <div className='relative flex flex-1'>
+              {roomBeforeStyle !== null && <div data-testid='timeline-room-before' className={ROOM_BAND} style={roomBeforeStyle} />}
+              {roomAfterStyle !== null && <div data-testid='timeline-room-after' className={ROOM_BAND} style={roomAfterStyle} />}
+              <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' style={laneStyle} onPointerDown={clearOnBlank}>
+                {clips.map((clip) => <TimelineClip key={clip.id} clip={clip} sourceName={timelineClipSource(document.sources, clip)?.name ?? null}
+                  webView={webClips.get(clip.id)} uploadView={uploads.get(clip.id)} selected={selectedId === clip.id} elementFailed={failedIds.has(clip.id)} dragging={gesture?.clipId === clip.id && preview !== null}
+                  readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
+                {showGhost && preview !== null && <>
+                  <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
+                  {/* Trim-only tracks have no new-track row above the first lane, so a readout above it would fall under the sticky ruler. */}
+                  {readout(fixed ? 'inset-y-1 items-center' : '-top-5')}
+                </>}
+                {showGhost && isMain && placement.magnet && gesture?.mode === 'move' && <div data-testid='timeline-insert-marker' className='pointer-events-none absolute -inset-y-1 w-px bg-active-border' style={{ left: timelineInsertMarkerFrame(document, gesture.clipId, preview?.startFrame ?? 0) * pixelsPerFrame }} />}
+                {showGhost && preview?.snapFrame !== null && preview !== null && <div className='pointer-events-none absolute -inset-y-1 w-px bg-status-selected' style={{ left: (preview.snapFrame ?? 0) * pixelsPerFrame }} />}
+                <div className='pointer-events-none absolute inset-y-0 w-px bg-foreground' style={playheadStyle} />
+              </div>
             </div>
           </DropRow>;
         })}
