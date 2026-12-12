@@ -16,6 +16,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 const { refusalAsked } = vi.hoisted(() => ({ refusalAsked: [] as { model: string; params: Readonly<Record<string, unknown>> }[] }));
 // Models a case says this deployment has no price for; every other model is priced as it is.
 const { unpriced } = vi.hoisted(() => ({ unpriced: new Set<string>() }));
+// A param value a case says every upstream refuses on one model; every other run is judged as it is.
+const { refusedValue } = vi.hoisted(() => ({ refusedValue: { current: undefined as { model: string; param: string; value: unknown } | undefined } }));
 vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => {
   const original = await importOriginal<typeof Catalog>();
   return {
@@ -23,13 +25,17 @@ vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => {
     estimateModelCredits: async (...args: Parameters<typeof original.estimateModelCredits>) => (unpriced.has(args[0]) ? undefined : original.estimateModelCredits(...args)),
     inputRefusalsFor: async (...args: Parameters<typeof original.inputRefusalsFor>) => {
       refusalAsked.push({ model: args[0], params: args[1].params });
+      const refused = refusedValue.current;
+      if (refused !== undefined && refused.model === args[0] && args[1].params[refused.param] === refused.value) {
+        return [{ upstream: "wavespeed", refusals: [{ param: refused.param, value: refused.value }] }];
+      }
       return original.inputRefusalsFor(...args);
     },
   };
 });
 
 import { loadLocales } from "@breatic/core";
-import { formatCredits, setLocale, type ProposalAnswer, type ProposalNode } from "@breatic/shared";
+import { formatCredits, setLocale, type ProposalAnswer, type ProposalNode, type ReadCanvas } from "@breatic/shared";
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
@@ -444,6 +450,43 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
 
 // inner#2193: the card shows the total next to Run, so the answer carries each generation's estimate and the model's
 // line is read from those same estimates.
+describe("a value an upstream refuses that a node on the canvas already holds (inner#2039)", () => {
+  const CANVAS: ReadCanvas = {
+    spaceId: "c1",
+    spaceName: "Cast",
+    nodes: [{
+      id: "n-pic", type: "image", name: "Pic", locked: false, content: "https://resource.example/image/1.png", partial: false, cut: [],
+      generation: { mode: "t2i", model: "nano-banana-2", params: { resolution: "1k" }, prompt: "A cat.", promptsByMode: { t2i: "A cat." } },
+    }],
+    edges: [],
+  };
+
+  /**
+   * The tool's answer to a proposal on the canvas, with every upstream refusing resolution 1k on the node's model.
+   * @param node - What the proposal sends on the node.
+   * @returns The answer.
+   */
+  async function propose(node: Record<string, unknown>): Promise<ProposalAnswer> {
+    refusedValue.current = { model: "nano-banana-2", param: "resolution", value: "1k" };
+    const execute = makeProposeCanvasAction().execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+    const sent = inputSchema.parse({ space_id: "c1", nodes: [{ role: "generate", type: "image", existing: "n-pic", ...node }], edges: [], rationale: "r", groupName: "g" });
+    try {
+      return await execute(sent, { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases: [CANVAS] } });
+    } finally {
+      refusedValue.current = undefined;
+    }
+  }
+
+  it("refuses the value when the proposal sends it, though the node holds it already", async () => {
+    expect(await propose({ params: { resolution: "1k" } })).toMatchObject({ placed: false, reason: expect.stringContaining("resolution") });
+  });
+
+  it("leaves the value it holds to the run when the proposal does not send it", async () => {
+    expect(await propose({ rerun: true })).toMatchObject({ placed: true });
+    expect(await propose({ prompt: [{ text: "A dog." }] })).toMatchObject({ placed: true });
+  });
+});
+
 describe("the estimates a placed answer carries for the card", () => {
   it("carries each priced generate node's estimate by its index, at the params it was sent with", async () => {
     const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
