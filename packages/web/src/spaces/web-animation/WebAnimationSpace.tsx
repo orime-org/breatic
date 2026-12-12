@@ -60,7 +60,7 @@ import { useMotionLists } from '@web/spaces/web-animation/use-motion-lists';
 import { WebAnimationDialog } from '@web/spaces/web-animation/WebAnimationDialog';
 import { SELECTION_NONE, shown, transitionWebAnimationSelection, type SelectionEvent, type SelectionState } from '@web/spaces/web-animation/web-animation-selection';
 import { useCurrentUserStore } from '@web/stores';
-import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
+import { useAnnotationLanded, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { getRunning, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
@@ -411,7 +411,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   // words closes; one with words asks, and the switch waits for the user to agree to discard it.
   // The card of an annotation the user just sent opens, and gives its place to the written one's; set once the
   // annotations below exist.
-  const sentCards = React.useRef<Pick<MotionAnnotations, 'showSent' | 'showWritten'>>({ showSent: () => undefined, showWritten: () => undefined });
+  const sentCards = React.useRef<Pick<MotionAnnotations, 'showSent'>>({ showSent: () => undefined });
   const [annotation, setAnnotation] = React.useState(ANNOTATION_DRAFT_IDLE);
   // Which close of a draft with words the user is asked to confirm.
   const [discardAsked, setDiscardAsked] = React.useState<'cancel' | 'switch_result' | null>(null);
@@ -431,7 +431,6 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
           request: (at) => at.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { webAnimationAnchor: effect.anchor } }),
           text,
           failedMessage: t('spaces.webAnimation.annotationFailed'),
-          onLanded: (result) => { if (id !== null) sentCards.current.showWritten(id, (result as { threadId: string }).threadId); },
         });
         if (id !== null) sentCards.current.showSent(id);
       }
@@ -604,6 +603,9 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
   });
   const { resultThreads, resultSending, activeThread, activeSending, openThread, closeThread } = annotations;
   sentCards.current = annotations;
+  // The open card of a sent annotation, written: the same card shows the thread (design 7.1), whichever mount sent it.
+  const { showWritten } = annotations;
+  useAnnotationLanded(threadSendGroup(store, NEW_THREADS), (id, result) => showWritten(id, (result as { threadId: string }).threadId));
   // Sent and then written, an annotation keeps the one card, and the focus stays where the user has it.
   const activeCard = activeThread ?? activeSending;
   const addAnnotation = React.useCallback((): void => {

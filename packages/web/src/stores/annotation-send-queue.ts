@@ -11,6 +11,7 @@
  * runs it once (design 4.7); after a refusal, or once collab would have forgotten the id, a retry is a new request.
  */
 
+import * as React from 'react';
 import { create } from 'zustand';
 import { idempotencyRetryDeadline, newId } from '@breatic/shared';
 import {
@@ -54,6 +55,90 @@ interface QueueState {
 const useQueue = create<QueueState>(() => ({ held: [] }));
 
 /**
+ * What the screen is given of a held note.
+ * @param note - The note.
+ * @returns It, without how it is sent.
+ * @throws {never} Never.
+ */
+function shownOf(note: Held): QueuedAnnotation {
+  const { id, group, text, label, status, write } = note;
+  return { id, group, text, ...(label === undefined ? {} : { label }), status, write };
+}
+
+/** Hears that a note was written, while it is still held: the note, and collab's answer. */
+export type AnnotationLandedListener = (note: QueuedAnnotation, result: AnnotationWriteResult) => void;
+
+const landedListeners = new Set<AnnotationLandedListener>();
+
+/** One landing, numbered, for a component whose effects rested (a hidden Space) to hear once it shows again. */
+interface Landing {
+  seq: number;
+  note: QueuedAnnotation;
+  result: AnnotationWriteResult;
+}
+
+// ponytail: the last 200 landings only; a Space hidden while more land than that misses the oldest.
+const LANDINGS_KEPT = 200;
+const landings: Landing[] = [];
+let landingSeq = 0;
+
+/**
+ * Hear of every note that is written, before it leaves the queue.
+ * @param listener - Called for each.
+ * @returns Stops hearing.
+ * @throws {never} Never.
+ */
+export function onAnnotationLanded(listener: AnnotationLandedListener): () => void {
+  landedListeners.add(listener);
+  return () => {
+    landedListeners.delete(listener);
+  };
+}
+
+/**
+ * Tell everyone listening that a note was written.
+ * @param note - The note, still held.
+ * @param result - Collab's answer.
+ * @throws {never} Never.
+ */
+function announceLanding(note: Held, result: AnnotationWriteResult): void {
+  const shown = shownOf(note);
+  landingSeq += 1;
+  landings.push({ seq: landingSeq, note: shown, result });
+  if (landings.length > LANDINGS_KEPT) landings.shift();
+  for (const listener of [...landedListeners]) listener(shown, result);
+}
+
+/**
+ * Hear of every note of a group that is written, in the component on screen: what that Space shows takes the written
+ * note's place (design 7.1). A landing while the component's effects rest (its Space tab hidden) is heard once they run
+ * again.
+ * @param group - The group, or null for none.
+ * @param listener - Called for each of its notes.
+ * @throws {never} Never.
+ */
+export function useAnnotationLanded(group: string | null, listener: (id: string, result: AnnotationWriteResult) => void): void {
+  const latest = React.useRef(listener);
+  const heardUpTo = React.useRef(landingSeq);
+  React.useLayoutEffect(() => {
+    latest.current = listener;
+  });
+  React.useLayoutEffect(() => {
+    if (group === null) return undefined;
+    for (const { seq, note, result } of landings) {
+      if (seq > heardUpTo.current && note.group === group) latest.current(note.id, result);
+    }
+    const stop = onAnnotationLanded((note, result) => {
+      if (note.group === group) latest.current(note.id, result);
+    });
+    return () => {
+      stop();
+      heardUpTo.current = landingSeq;
+    };
+  }, [group]);
+}
+
+/**
  * Change one held note.
  * @param id - The note.
  * @param change - What changes.
@@ -72,6 +157,9 @@ function send(note: Held): void {
   sendAnnotationWrite(note.docName, note.write, note.requestId).then(
     (result) => {
       if (!useQueue.getState().held.some((held) => held.id === note.id)) return;
+      // Whatever shows the group now takes the note's place before the note leaves, so the written one is on screen
+      // in the same frame (design 7.1).
+      announceLanding(note, result);
       useQueue.setState((state) => ({ held: state.held.filter((held) => held.id !== note.id) }));
       note.onLanded?.(result);
     },
@@ -178,7 +266,7 @@ export function discardAnnotation(id: string): void {
  * @throws {never} Never.
  */
 function inGroup(group: string, held: readonly Held[]): QueuedAnnotation[] {
-  return held.filter((note) => note.group === group).map(({ id, text, label, status, write }) => ({ id, group, text, ...(label === undefined ? {} : { label }), status, write }));
+  return held.filter((note) => note.group === group).map(shownOf);
 }
 
 /**
@@ -224,4 +312,5 @@ function groupOf(group: string, held: readonly Held[]): readonly QueuedAnnotatio
  */
 export function resetAnnotationSendQueueForTests(): void {
   useQueue.setState({ held: [] });
+  landings.length = 0;
 }

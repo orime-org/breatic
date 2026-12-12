@@ -322,7 +322,7 @@ import { AudioGeneratePanelContainer } from '@web/spaces/canvas/generate/AudioGe
 import { VideoGeneratePanelContainer } from '@web/spaces/canvas/generate/VideoGeneratePanelContainer';
 import { AnnotationPanelContainer } from '@web/spaces/canvas/annotation/AnnotationPanelContainer';
 import { PendingStickies } from '@web/spaces/canvas/annotation/PendingStickies';
-import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { annotationSendGroup, postAnnotation, useAnnotationLanded } from '@web/stores/annotation-send-queue';
 import { TextNodeFullscreen } from '@web/spaces/canvas/nodes/TextNodeFullscreen';
 import { PIN_ORIGIN } from '@web/spaces/canvas/annotation/pin-geometry';
 import { EmptyImagePanelContainer } from '@web/spaces/canvas/empty-image/EmptyImagePanelContainer';
@@ -1878,17 +1878,21 @@ function CanvasSpaceInner({
   const notifyAnnotation = useAnnotationNotices();
   // The note sent and not yet written whose sticky is open.
   const [pendingSticky, setPendingSticky] = React.useState<string | null>(null);
-  const pendingStickyRef = React.useRef(pendingSticky);
-  pendingStickyRef.current = pendingSticky;
   const newStickies = annotationSendGroup(docName.canvasSpace(projectId, spaceId), 'new-stickies');
   const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
+  // The pin whose sticky is open, written: the written sticky opens in its place (design 7.1), whichever mount sent it.
+  useAnnotationLanded(newStickies, (id, result) => {
+    if (id !== pendingSticky) return;
+    setPendingSticky(null);
+    openAnnotationPanel((result as { nodeId: string }).nodeId);
+  });
   const createAnnotationAt = React.useCallback(
     (at: { x: number; y: number }, content: string): boolean => {
       // Collab writes the note, its id and its author (inner#2291); the page gives where and what, and the note waits in
       // the send queue meanwhile (design 7.1).
       const name = docName.canvasSpace(projectId, spaceId);
       if (!checkAdd(name).ok) return false;
-      const id = postAnnotation({
+      postAnnotation({
         docName: name,
         group: newStickies,
         write: { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } },
@@ -1898,14 +1902,11 @@ function CanvasSpaceInner({
           const { nodeId } = result as { nodeId: string };
           // The people it mentions hear of it (inner#2342).
           notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId }, content);
-          if (pendingStickyRef.current !== id) return;
-          setPendingSticky(null);
-          openAnnotationPanel(nodeId);
         },
       });
       return true;
     },
-    [projectId, spaceId, newStickies, notifyAnnotation, openAnnotationPanel, t],
+    [projectId, spaceId, newStickies, notifyAnnotation, t],
   );
 
   // One sticky or node panel is open at a time, a sticky on its way included (inner#2291 design 7.1).

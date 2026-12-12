@@ -63,7 +63,7 @@ import { gridDuration, type BrowserFrameGrid } from '@web/spaces/canvas/video-pr
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { postThreadWrite } from '@web/spaces/document/document-comment-thread-store';
-import { annotationSendGroup, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
+import { annotationSendGroup, useAnnotationLanded, useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { useThreads } from '@web/spaces/document/use-threads';
 import { createMarkStore, deleteMarkSelection, escapeMark, stepMarkHistory } from '@web/stores/mark-draft';
 
@@ -192,8 +192,6 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const shown = React.useMemo(() => (hideResolved ? openOnly(listed) : listed), [hideResolved, listed]);
   const [pickedId, setPickedId] = React.useState<string | null>(initialThreadId);
   const selectedId = shownSelection(shown, pickedId);
-  const pickedIdRef = React.useRef(pickedId);
-  pickedIdRef.current = pickedId;
   const [tool, setTool] = React.useState<PictureTool>(null);
   const drawing = React.useMemo(() => createMarkStore(), []);
 
@@ -272,6 +270,18 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   React.useEffect(() => {
     moved.current += 1;
   }, [pickedId, transport.playhead]);
+  // Where the count stood when each note was sent from this dialog; a note sent before it opened counts from its opening.
+  const sentAt = React.useRef(new Map<string, number>());
+  const opened = React.useRef(0);
+  React.useEffect(() => {
+    opened.current = moved.current;
+  }, []);
+  useAnnotationLanded(sendGroup, (id, result) => {
+    const threadId = (result as { threadId: string }).threadId;
+    const at = sentAt.current.get(id) ?? opened.current;
+    sentAt.current.delete(id);
+    if (moved.current === at && pickedId === null) setPickedId(threadId);
+  });
   /**
    * Hand a sent note to the send queue (inner#2291 design 7.1). Once written, it is selected only if nothing moved
    * since it was sent: no selection, the playhead where it was, no new note begun (inner#2222 DD §7.2).
@@ -282,8 +292,8 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const post = React.useCallback((anchor: MediaAnnotationAnchor, words: string): boolean => {
     if (store === null) return false;
     const text = words.trim();
-    const sentAt = moved.current;
-    return postThreadWrite(store, {
+    const at = moved.current;
+    const id = postThreadWrite(store, {
       target: sendTarget,
       request: (at) => at.threadRequest({ initialComment: { body: asCommentBody(text) as CommentBody }, metadata: { mediaAnchor: anchor } }),
       text,
@@ -297,9 +307,10 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
       onLanded: (result) => {
         const threadId = (result as { threadId: string }).threadId;
         notify({ action: 'post', body: text }, noticeTargetRef.current(threadId), words);
-        if (moved.current === sentAt && pickedIdRef.current === null) setPickedId(threadId);
       },
-    }) !== null;
+    });
+    if (id !== null) sentAt.current.set(id, at);
+    return id !== null;
   }, [store, sendTarget, timed, t, notify]);
   const write = React.useCallback((event: MediaAnnotationDraftEvent): void => {
     const { state, effects } = transitionMediaAnnotationDraft(draftRef.current, event);
