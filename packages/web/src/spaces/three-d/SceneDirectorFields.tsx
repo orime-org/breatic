@@ -18,6 +18,7 @@ import type { ScenePatch } from '@web/data/yjs/scene-document';
 import type { SceneSession } from '@web/data/yjs/scene-session';
 import { useTranslation } from '@web/i18n/use-translation';
 import { whenBlurLeaves } from '@web/lib/blur-left';
+import { useEditRightLost } from '@web/lib/edit-right';
 import type { SceneField, SceneFieldDraftOwner } from '@web/spaces/three-d/SceneField';
 import { keepOnSpaceTab } from '@web/spaces/three-d/SceneRightPanel';
 import { takeStepKey } from '@web/spaces/three-d/slider-step-key';
@@ -105,6 +106,15 @@ export const SceneColorField = React.memo(function SceneColorField({ value, disa
   const picker = React.useRef<HTMLDivElement>(null);
   // What the box shows while the user is typing; null shows the current colour.
   const [typed, setTyped] = React.useState<string | null>(null);
+  // A hex typed and not confirmed is dropped once the right to edit is lost, as a rename box's words are; the picker's
+  // close, told after it, then has nothing to write (inner#2291 design 7.2).
+  const dropped = React.useRef(false);
+  useEditRightLost(() => {
+    if (typed === null) return false;
+    dropped.current = true;
+    setTyped(null);
+    return false;
+  });
   const [container, setContainer] = React.useState<HTMLElement | null>(null);
   const swatch = React.useRef<HTMLButtonElement>(null);
   const [sideOffset, setSideOffset] = React.useState(PICKER_GAP);
@@ -165,6 +175,10 @@ export const SceneColorField = React.memo(function SceneColorField({ value, disa
   }, [dropArrows]);
   const settle = React.useCallback((): void => {
     setTyped(null);
+    if (dropped.current) {
+      dropped.current = false;
+      return;
+    }
     const digits = typed === null ? undefined : HEX_TEXT.exec(typed)?.[1]?.toLowerCase();
     if (!digits) return;
     const hex = `#${digits.length === 3 ? [...digits].map((digit) => digit + digit).join('') : digits}`;
@@ -191,6 +205,7 @@ export const SceneColorField = React.memo(function SceneColorField({ value, disa
   }, [spaceId, settle, dropArrows]);
   const onEscapeKeyDown = React.useCallback((): void => { setTyped(null); onCancel(); }, [onCancel]);
   const onType = React.useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
+    dropped.current = false;
     setTyped(`#${event.currentTarget.value.replace(/[^0-9a-f]/gi, '').slice(0, 6)}`);
   }, []);
   const onBlur = React.useCallback((event: React.FocusEvent<HTMLInputElement>): void => {

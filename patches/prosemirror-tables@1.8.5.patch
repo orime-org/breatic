@@ -1,5 +1,5 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..8a6f66f0ffec81cf26935d57b1f2ec347119337b 100644
+index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..a5ef84ef19350970f3b8a04b5a28d5edc34688a5 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
 @@ -67,12 +67,15 @@ var TableMap = class {
@@ -209,7 +209,17 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..8a6f66f0ffec81cf26935d57b1f2ec34
  			const hasWidth = overrideCol == col ? overrideValue : colwidth && colwidth[j];
  			const cssWidth = hasWidth ? hasWidth + "px" : "";
  			totalWidth += hasWidth || defaultCellMinWidth;
-@@ -2561,7 +2601,8 @@ function handleDecorations(state, cell) {
+@@ -2460,7 +2500,8 @@ function handleMouseDown(view, event, cellMinWidth, defaultCellMinWidth) {
+ 		win.removeEventListener("mousemove", move);
+ 		const pluginState$1 = columnResizingPluginKey.getState(view.state);
+ 		if (pluginState$1 === null || pluginState$1 === void 0 ? void 0 : pluginState$1.dragging) {
+-			updateColumnWidth(view, pluginState$1.activeHandle, draggedWidth(pluginState$1.dragging, event$1, cellMinWidth));
++			// breatic (inner#2291): a drag released once the view is no longer editable writes nothing.
++			if (view.editable) updateColumnWidth(view, pluginState$1.activeHandle, draggedWidth(pluginState$1.dragging, event$1, cellMinWidth));
+ 			view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: null }));
+ 		}
+ 	}
+@@ -2561,7 +2602,8 @@ function handleDecorations(state, cell) {
  	const col = map.colCount($cell.pos - start) + $cell.nodeAfter.attrs.colspan - 1;
  	for (let row = 0; row < map.height; row++) {
  		const index = col + row * map.width;
@@ -220,7 +230,7 @@ index 6c65eb7d57e207a8cd1f2a2ae3bb99507c405cef..8a6f66f0ffec81cf26935d57b1f2ec34
  			const cellPos = map.map[index];
  			const pos = start + cellPos + table.nodeAt(cellPos).nodeSize - 1;
 diff --git a/dist/index.js b/dist/index.js
-index 5b4ac25594ba5722409332b1e5c812f108c9bf11..54536a9a8b0155da822013adf891d0d01d1e94de 100644
+index 5b4ac25594ba5722409332b1e5c812f108c9bf11..08b9b7b40ae8377442d55e72ef9ab4c170a9eb24 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -67,12 +67,15 @@ var TableMap = class {
@@ -430,7 +440,17 @@ index 5b4ac25594ba5722409332b1e5c812f108c9bf11..54536a9a8b0155da822013adf891d0d0
  			const hasWidth = overrideCol == col ? overrideValue : colwidth && colwidth[j];
  			const cssWidth = hasWidth ? hasWidth + "px" : "";
  			totalWidth += hasWidth || defaultCellMinWidth;
-@@ -2561,7 +2601,8 @@ function handleDecorations(state, cell) {
+@@ -2460,7 +2500,8 @@ function handleMouseDown(view, event, cellMinWidth, defaultCellMinWidth) {
+ 		win.removeEventListener("mousemove", move);
+ 		const pluginState$1 = columnResizingPluginKey.getState(view.state);
+ 		if (pluginState$1 === null || pluginState$1 === void 0 ? void 0 : pluginState$1.dragging) {
+-			updateColumnWidth(view, pluginState$1.activeHandle, draggedWidth(pluginState$1.dragging, event$1, cellMinWidth));
++			// breatic (inner#2291): a drag released once the view is no longer editable writes nothing.
++			if (view.editable) updateColumnWidth(view, pluginState$1.activeHandle, draggedWidth(pluginState$1.dragging, event$1, cellMinWidth));
+ 			view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: null }));
+ 		}
+ 	}
+@@ -2561,7 +2602,8 @@ function handleDecorations(state, cell) {
  	const col = map.colCount($cell.pos - start) + $cell.nodeAfter.attrs.colspan - 1;
  	for (let row = 0; row < map.height; row++) {
  		const index = col + row * map.width;

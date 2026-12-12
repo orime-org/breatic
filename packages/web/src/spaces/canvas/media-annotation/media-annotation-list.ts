@@ -175,7 +175,8 @@ export function selectionSeek(anchor: MediaAnnotationAnchor, grid: BrowserFrameG
 export function standsAt(anchor: MediaAnnotationAnchor, playhead: number, grid: BrowserFrameGrid | null): boolean {
   const at = selectionSeek(anchor, grid);
   if (at === undefined) return true;
-  if (anchor.frame !== null && grid !== null) return frameIndexOfMediaTime(playhead, grid) === frameIndexOfMediaTime(at, grid);
+  // The stored frame is its start; the seek target is its middle, which rounds to the next frame.
+  if (anchor.frame !== null && grid !== null) return frameIndexOfMediaTime(playhead, grid) === frameIndexOfMediaTime(anchor.frame, grid);
   return playhead === at;
 }
 
