@@ -55,11 +55,11 @@ export interface ExistingView {
   /** Existing nodes whose words are the ones read, not the agent's. */
   wordsRead: ReadonlySet<number>;
   /**
-   * An existing node as the answer carries it, from the node as resolved and the
-   * answer's routed edges: its changes, the node as read (`before`) and what it
-   * stands for; undefined for a new node.
+   * An existing node as the answer carries it, from the node as resolved: its
+   * changes, the node as read (`before`) and what it stands for; undefined for a
+   * new node.
    */
-  answerNode: (index: number, resolved: ProposalNode, edges: CanvasProposal["edges"]) => ProposalNode | undefined;
+  answerNode: (index: number, resolved: ProposalNode) => ProposalNode | undefined;
   /**
    * A generation on the canvas the proposal runs, as it stands with none of the proposal's changes: the node and what
    * it holds; undefined for any other node. A limit the node breaks as it stands is the run's to report (inner#2039).
@@ -290,16 +290,14 @@ function heldSources(sent: Sent, index: number, read: ReadCanvasNode, mentioned:
  * What an existing node the proposal changes, runs again or removes was when
  * read: the whole node, which the press finds unchanged or stops at, as a
  * write conditional on a resource's version is refused when it changed
- * (inner#2039). An edge into its lyrics box or a slot changes it too; a node
- * only referenced records nothing.
+ * (inner#2039); a node only referenced records nothing.
  * @param node - The node as sent.
  * @param read - The node as read.
- * @param writtenInto - Whether an edge of the proposal goes into its lyrics box or a slot.
  * @returns The node as read, or undefined for a node only referenced.
  * @throws {never} Never.
  */
-function beforeOf(node: SentNode, read: ReadCanvasNode, writtenInto: boolean): ReadRecord | undefined {
-  if (!changesAnything(node) && node.rerun !== true && node.remove !== true && !writtenInto) return undefined;
+function beforeOf(node: SentNode, read: ReadCanvasNode): ReadRecord | undefined {
+  if (!changesAnything(node) && node.rerun !== true && node.remove !== true) return undefined;
   return readRecordOf(read);
 }
 
@@ -335,11 +333,10 @@ function namedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): Proposal
  * @param read - The node as read.
  * @param resolved - The node as resolved and judged.
  * @param fed - Whether the proposal wires an edge into it.
- * @param writtenInto - Whether an edge of the proposal goes into its lyrics box or a slot.
  * @returns The node.
  * @throws {never} Never.
  */
-function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode, fed: boolean, writtenInto: boolean): ProposalNode {
+function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode, fed: boolean): ProposalNode {
   const named = namedNode(node, read, fed);
   const runs = runsOnRun(named);
   const words = {
@@ -347,7 +344,7 @@ function answerNode(node: SentNode, read: ReadCanvasNode, resolved: ProposalNode
     ...(node.shots === undefined ? {} : { shots: resolved.shots }),
     ...(node.lines === undefined ? {} : { lines: resolved.lines }),
   };
-  const before = beforeOf(node, read, writtenInto);
+  const before = beforeOf(node, read);
   return {
     ...named,
     ...words,
@@ -598,11 +595,10 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
       })),
       removed,
       wordsRead,
-      answerNode: (index, resolved, edges) => {
+      answerNode: (index, resolved) => {
         const read = readAt.get(index);
         const node = sent.nodes[index];
-        const writtenInto = edges.some((edge) => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool");
-        return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, fed.has(index), writtenInto);
+        return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, fed.has(index));
       },
       standing: (index) => {
         const read = readAt.get(index);

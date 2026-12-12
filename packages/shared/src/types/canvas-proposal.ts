@@ -548,8 +548,8 @@ export function feedsOf(proposal: CanvasProposal): Array<{ fromIndex: number; to
 
 /**
  * The edges of a proposal into one node that go into a slot: not its
- * reference pool, not its lyrics box. Recording, the card and landing read
- * the same edges, routed, so they agree on which slots a proposal replaces.
+ * reference pool, not its lyrics box. The card and landing read the same
+ * edges, routed, so they agree on which slots a proposal replaces.
  * @param edges - The proposal's edges.
  * @param index - The node.
  * @returns Those edges, in order.

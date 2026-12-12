@@ -734,9 +734,7 @@ export function useNodeCreation(
               // A template landing on a node keeps what the user picked into its slots.
               const into = named.has(i) ? slotEdgesInto(proposal.edges, i).map((edge) => edge.into) : [];
               writeProposalSlots(projectId, spaceId, id, node, sources, into);
-              // A node already there that runs nothing keeps its mode; lyrics wired into it go into that mode's box.
-              const liveMode = (live.nodes.find((one) => one.id === id)?.data as ContentNodeView | undefined)?.mode;
-              const mode = node.mode ?? (fresh[i] ? undefined : liveMode);
+              const mode = node.mode;
               if (!mode) return;
               // Words sent into a song model's lyrics box are @'d there, the way
               // the user would @ them, and nowhere else.

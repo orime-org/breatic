@@ -17,7 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import * as Y from 'yjs';
-import { PANEL_EDITOR_PARAM, STAND_IN_ON, type CanvasProposal, type ModelCatalog } from '@breatic/shared';
+import { STAND_IN_ON, type CanvasProposal, type ModelCatalog } from '@breatic/shared';
 import { bodyToPlainText } from '@breatic/shared/canvas/text-body';
 
 import * as canvasSpace from '@web/data/yjs/canvas-space';
@@ -287,21 +287,6 @@ describe('changing a node already on the canvas (acceptance 1)', () => {
     } as Node]));
 
     expect((viewOf(clip) as { multiShot?: boolean }).multiShot).toBe(false);
-  });
-
-  it('writes lyrics wired into a song node that runs nothing into the mode it is on', () => {
-    const song = seed('audio', { name: 'Song' });
-    canvasSpace.setNodeMode(PID, SID, song, 'tts', 'paint', { paint: {} });
-    const { result } = renderHook(() => useNodeCreation(PID, SID));
-
-    const { nodeIds } = land(result.current, proposalOf([
-      { existing: song, role: 'generate', type: 'audio', name: 'Song', before: { name: 'Song', generation: { mode: 'tts', model: 'paint', params: {}, lyricsByMode: { tts: '' } } } } as Node,
-      { role: 'written', type: 'text', name: 'Verse', prompt: [{ text: 'la la la' }] },
-    ], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] }));
-
-    const written = canvasSpace.getLyricsFragment(PID, SID, song, 'tts')!.toJSON();
-    expect(written).toContain(`sourceNodeId="${nodeIds[1] ?? ''}"`);
-    expect(written).toContain('label="Verse"');
   });
 
   it('replaces the pictures an existing node\'s style slot holds with the ones the proposal fills it with', () => {
