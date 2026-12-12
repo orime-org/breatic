@@ -1139,3 +1139,45 @@ describe('upload placeholders (design §4.5, §7.1-§7.3)', () => {
     await waitFor(() => expect(invalidate.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(timelineMediaQueryKey(PROJECT, 'audio')))).toBe(true));
   });
 });
+
+describe('text and position drafts when the right to edit is lost (inner#2291 design 7.2)', () => {
+  /**
+   * Select the text clip and type into its body, size and X without leaving the fields.
+   * @returns The view, its cache, the document and the stored X shown before typing.
+   */
+  async function typeUnsent(): Promise<{ view: RenderResult; client: QueryClient; doc: Y.Doc; storedX: string }> {
+    const doc = seed([TEXT]);
+    const { view, client } = show();
+    fireEvent.click(await screen.findByTestId('timeline-clip-' + TEXT.id));
+    const storedX = (screen.getByTestId('timeline-clip-x') as HTMLInputElement).value;
+    fireEvent.change(screen.getByTestId('timeline-clip-text-body'), { target: { value: 'Unsent words' } });
+    fireEvent.change(screen.getByTestId('timeline-clip-text-size'), { target: { value: '99' } });
+    fireEvent.change(screen.getByTestId('timeline-clip-x'), { target: { value: '500' } });
+    return { view, client, doc, storedX };
+  }
+
+  it('commits the typed body and X on leaving them while the user may still edit', async () => {
+    await typeUnsent();
+    fireEvent.blur(screen.getByTestId('timeline-clip-text-body'));
+    fireEvent.blur(screen.getByTestId('timeline-clip-x'));
+    await waitFor(() => expect(storedClips()[TEXT.id]).toMatchObject({ text: { body: 'Unsent words', size: 0.06 } }));
+    expect((storedClips()[TEXT.id]?.transform as { frameX: number }).frameX).not.toBe(0);
+  });
+
+  it('shows the stored text while read-only, and after the right returns shows stored values and commits nothing', async () => {
+    const { view, client, doc, storedX } = await typeUnsent();
+    const before = Y.encodeStateAsUpdate(doc);
+    view.rerender(body(client, SPACE, true));
+    expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue(TEXT.text.body);
+    expect(screen.getByTestId('timeline-clip-text-size')).toHaveValue('65');
+    view.rerender(body(client));
+    expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue(TEXT.text.body);
+    expect(screen.getByTestId('timeline-clip-text-size')).toHaveValue('65');
+    expect(screen.getByTestId('timeline-clip-x')).toHaveValue(storedX);
+    fireEvent.blur(screen.getByTestId('timeline-clip-text-body'));
+    fireEvent.blur(screen.getByTestId('timeline-clip-text-size'));
+    fireEvent.blur(screen.getByTestId('timeline-clip-x'));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+  });
+});

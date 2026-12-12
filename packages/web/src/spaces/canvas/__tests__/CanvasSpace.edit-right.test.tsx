@@ -3,7 +3,8 @@
 
 /**
  * inner#2291 design 7.2, the canvas: a create menu open when the right to edit is lost is put away before a type is
- * picked from it, and no node is written; a connection still held when the right is lost writes no edge.
+ * picked from it, and no node is written; a connection still held when the right is lost writes no edge; a Group
+ * resize released after the right is lost writes no new frame.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +50,20 @@ vi.mock('@web/components/ui/tooltip', () => ({
   TooltipContent: () => null,
   TooltipProvider: ({ children }: { children?: React.ReactNode }) => children,
 }));
+
+// The actions the canvas provides its nodes, kept per render: xyflow's resizer calls the `onResizeEnd` it was handed
+// on the press, so a release after a re-render reaches the actions of the render the press happened in.
+const provided = vi.hoisted(() => ({ actions: null as null | import('@web/spaces/canvas/canvas-actions').CanvasActions }));
+vi.mock('@web/spaces/canvas/canvas-actions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/spaces/canvas/canvas-actions')>();
+  const { createElement } = await import('react');
+  const Real = actual.CanvasActionsContext;
+  const Provider = (props: React.ComponentProps<typeof Real.Provider>): React.ReactElement => {
+    provided.actions = props.value;
+    return createElement(Real.Provider, props);
+  };
+  return { ...actual, CanvasActionsContext: { ...Real, Provider } };
+});
 
 import { t, type CanvasNodeFields } from '@breatic/shared';
 import type { Connection, OnConnect, OnConnectEnd } from '@xyflow/react';
@@ -174,5 +189,67 @@ describe('a connection held on a valid target when the right to edit is lost (in
     setMayEdit(false);
     release();
     expect(readEdges(doc)).toHaveLength(0);
+  });
+});
+
+describe('a Group resize released after the right to edit is lost (inner#2291)', () => {
+  /**
+   * Mount the canvas on one Group, 400 by 300 at the origin.
+   * @returns The canvas document and a setter for whether the user may edit.
+   */
+  function mountGroup(): { doc: Y.Doc; setMayEdit: (mayEdit: boolean) => void } {
+    addNode(PID, SID, {
+      id: 'g1',
+      type: 'group',
+      position: { x: 0, y: 0 },
+      data: { name: 'g1', createdAt: 1, createdBy: 'u1', locked: false, width: 400, height: 300 },
+    } as unknown as CanvasNodeFields);
+    return mount([]);
+  }
+
+  /**
+   * The Group's stored width.
+   * @param doc - The canvas document.
+   * @returns The width written on g1.
+   */
+  function widthOf(doc: Y.Doc): number | undefined {
+    return (readNodes(doc).find((node) => node.id === 'g1')?.data as { width?: number } | undefined)?.width;
+  }
+
+  /**
+   * Press on g1's resizer the way xyflow does, keeping the actions of that render.
+   * @returns The actions the resizer holds for the rest of the gesture.
+   * @throws {Error} When the canvas has provided no actions.
+   */
+  function press(): import('@web/spaces/canvas/canvas-actions').CanvasActions {
+    const atPress = provided.actions;
+    if (!atPress) throw new Error('the canvas has provided no actions');
+    act(() => {
+      atPress.beginGroupResize('g1');
+    });
+    return atPress;
+  }
+
+  const grown = { x: 0, y: 0, width: 600, height: 500 };
+
+  it('writes the new frame while the user may still edit', () => {
+    const { doc } = mountGroup();
+    const atPress = press();
+    act(() => {
+      atPress.commitGroupResize('g1', grown);
+    });
+    expect(widthOf(doc)).toBe(600);
+  });
+
+  it('writes nothing when the release reaches the actions held since the press', () => {
+    vi.spyOn(toast, 'warning').mockReturnValue('t');
+    const { doc, setMayEdit } = mountGroup();
+    const atPress = press();
+    setMayEdit(false);
+    act(() => {
+      atPress.reportGroupResize();
+      atPress.commitGroupResize('g1', grown);
+    });
+    expect(widthOf(doc)).toBe(400);
   });
 });
