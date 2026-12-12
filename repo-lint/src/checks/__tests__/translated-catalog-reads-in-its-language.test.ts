@@ -66,6 +66,16 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ).toEqual([]);
   });
 
+  it("keeps addresses, e-mail examples and multi-word brand names, and still reads a membership tier", () => {
+    expect(
+      reported({
+        a: "例如 name@example.com 或 breatic.ai/studio/your-slug",
+        b: "浏览器发送了 Global Privacy Control",
+        c: "升级到 Pro",
+      }),
+    ).toEqual(['c reads "Pro"']);
+  });
+
   it("reports a second name for a term the glossary names once", () => {
     expect(reported({ members: { owner: "拥有者" } })).toEqual(['members.owner reads "拥有者" where the glossary says "所有者"']);
   });

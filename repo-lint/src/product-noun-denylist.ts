@@ -15,15 +15,24 @@ export const GLOSSARY_SYNONYMS: ReadonlyMap<string, ReadonlyMap<string, string>>
 ]);
 
 /**
+ * Multi-word names a translated catalog keeps whole: a model or a standard is
+ * named the same in every language. Their words are not kept on their own
+ * (Pro is also a membership tier, which is translated).
+ */
+export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "Global Privacy Control", "E = mc^2"];
+
+/**
  * English words a translated catalog may keep, compared case-sensitively:
- * the brand, model and vendor names, file formats, keys and units. A word
- * with a digit in it (4K, MP4, v3.0) is always kept, and so is a single letter.
+ * brand and software names, abbreviations a CJK screen writes in Latin
+ * letters, file formats, keys, units and loanwords those screens use as is.
+ * A word with a digit in it (4K, MP4, v3.0) is always kept, and so is a
+ * single letter.
  */
 export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
-  "breatic", "Breatic",
-  "HDR", "SDR",
-  "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "OBJ", "ZIP", "PDF", "CSV", "JSON", "HTML", "URL",
-  "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps",
+  "breatic", "Breatic", "Google", "OpenRouter", "Finder", "Word", "Markdown", "LaTeX",
+  "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
+  "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
+  "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",
   "Ctrl", "Cmd", "Shift", "Alt", "Option", "Enter", "Esc", "Tab", "Delete", "Backspace",
-  "Nano", "Banana", "Pro",
+  "logo", "Logo", "vlog", "App", "Web", "Cookie", "cookie", "Podcast", "um",
 ]);

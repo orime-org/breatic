@@ -4,7 +4,7 @@ import { parse, TYPE } from "@formatjs/icu-messageformat-parser";
 import type { MessageFormatElement } from "@formatjs/icu-messageformat-parser";
 
 import type { Check, CheckContext, Finding } from "#repo-lint/check";
-import { GLOSSARY_SYNONYMS, KEPT_ENGLISH_WORDS } from "#repo-lint/product-noun-denylist";
+import { GLOSSARY_SYNONYMS, KEPT_ENGLISH_PHRASES, KEPT_ENGLISH_WORDS } from "#repo-lint/product-noun-denylist";
 
 /** A non-English catalog of any family; the capture is its language. */
 const TRANSLATED_CATALOG = /^locales\/(?:(?:agent-roles|model-catalog|template-styles)\/)?(zh-CN|zh-TW|ja|ko)\.json$/;
@@ -19,6 +19,9 @@ const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
  * are written for the model, so they stay English.
  */
 const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
+
+/** An e-mail address or a web address, written as an example (name@example.com, breatic.ai/studio/your-slug). */
+const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
 /** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
 const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;
@@ -95,7 +98,8 @@ export const translatedCatalogReadsInItsLanguage = {
       const synonyms = GLOSSARY_SYNONYMS.get(language) ?? new Map<string, string>();
       for (const [key, value] of Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown))) {
         if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
-        let text = readable(value);
+        let text = readable(value).replace(ADDRESS, " ");
+        for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
         if (MODEL_READ_KEY.test(key)) text = text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ");
         for (const word of text.match(WORD) ?? []) {
           if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
