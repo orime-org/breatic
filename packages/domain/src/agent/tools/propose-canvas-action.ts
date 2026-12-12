@@ -44,6 +44,7 @@ import {
   keyStanding,
   formatCredits,
   GENERATION_TEMPLATES,
+  PANEL_EDITOR_PARAM,
   t,
   templateAnchor,
   templateStylesOf,
@@ -60,10 +61,10 @@ import {
 } from "@breatic/shared";
 
 import { PAYER_KEY_WORDS, renderPrice, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
-import { planExisting, type ExistingView } from "@domain/agent/tools/proposal-existing.js";
+import { planExisting, type ExistingView, type StandingNode } from "@domain/agent/tools/proposal-existing.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
-import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere, type HeldSource } from "@domain/agent/tools/proposal-generate-check.js";
+import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere, type HeldSource, type KeptNode } from "@domain/agent/tools/proposal-generate-check.js";
 import { checkSourceNodesFit, checkUnsentNotes, hasRing } from "@domain/agent/tools/proposal-group-checks.js";
 import { inputSchema, type ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { checkMaterial, checkNodeRole, markTypedAsWords } from "@domain/agent/tools/proposal-node-checks.js";
@@ -83,7 +84,7 @@ import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.
 import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
 import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
-import type { KeySet } from "@breatic/provider";
+import type { KeySet, RejectedInput } from "@breatic/provider";
 import { sumEstimates, type CreditEstimate } from "@breatic/shared/pricing";
 
 export type { MaterialFacts, MaterialTable } from "@domain/asset/material-facts.js";
@@ -97,6 +98,7 @@ const NO_EXISTING: ExistingView = {
   removed: new Set(),
   wordsRead: new Set(),
   answerNode: () => undefined,
+  standing: () => undefined,
   canvas: { spaceId: "", spaceName: "" },
 };
 
@@ -411,15 +413,71 @@ export async function checkedAnswerFor(
     if (run === undefined) continue;
     const resolved = await keysFor({ kind: "media", model: run.model });
     if (resolved.keyId !== null) onPayerKey.add(run.model);
-    // The words the node itself holds are the run's to judge, when it starts.
-    if (kept?.mentioned !== undefined || (kept?.lyrics ?? "") !== "") continue;
     // What reaches the pool through an edge is sent as a param too, so both checks read it.
     const params = sentParams(proposal, node, index, run.params, kept?.sources);
     const refusal = await inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
-    if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
+    if (refusal === null) continue;
+    // A limit a node on the canvas already breaks as it stands, on a field the proposal does not send, is the run's
+    // to report, as a validation ratchet lets an object keep an error the update does not touch.
+    if (kept !== undefined && !sentInto(refusal, kept, !existing.wordsRead.has(index))) {
+      if (sameRefusal(refusal, await standingRefusal(proposal, index, existing.standing(index), keysFor))) continue;
+    }
+    return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
   }
   const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey] };
   return { ...keyed, prices: await pricesOf(keyed, proposal, existing) };
+}
+
+/**
+ * Why no upstream takes a generation on the canvas run as it stands, with none of the proposal's changes (inner#2039).
+ * @param proposal - The proposal as judged.
+ * @param index - Where the node sits.
+ * @param standing - The node as it stands.
+ * @param keysFor - The keys and route the Studio's payer runs a model on.
+ * @returns The refusal; null when an upstream takes it, undefined when it makes no run as it stands.
+ * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
+ */
+async function standingRefusal(
+  proposal: CanvasProposal,
+  index: number,
+  standing: StandingNode | undefined,
+  keysFor: (purpose: KeyPurpose) => Promise<ProposalKeys>,
+): Promise<RejectedInput | null | undefined> {
+  if (standing === undefined) return undefined;
+  const alone = { ...proposal, nodes: proposal.nodes.map((node, at) => (at === index ? standing.node : node)), edges: proposal.edges.filter((edge) => edge.toIndex !== index) };
+  const run = generateRunOf(alone, standing.node, index, standing.kept);
+  if (run === undefined) return undefined;
+  const resolved = await keysFor({ kind: "media", model: run.model });
+  const params = sentParams(alone, standing.node, index, run.params, standing.kept.sources);
+  return inputRefusalFor(run.model, { params, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
+}
+
+/**
+ * Whether two refusals name the same limit.
+ * @param refusal - One refusal.
+ * @param other - The other; none when absent.
+ * @returns True when both name the same value refused or the same reason.
+ */
+function sameRefusal(refusal: RejectedInput, other: RejectedInput | null | undefined): boolean {
+  if (other === null || other === undefined) return false;
+  if ("param" in refusal) return "param" in other && other.param === refusal.param && JSON.stringify(other.value) === JSON.stringify(refusal.value);
+  return "reason" in other && other.reason === refusal.reason;
+}
+
+/**
+ * Whether a refusal names a field the proposal sends a node on the canvas: its words, a param, or the lyrics an edge
+ * writes. A limit over several params names none.
+ * @param refusal - The refusal.
+ * @param kept - What the proposal does with the node.
+ * @param sendsWords - Whether the proposal sends the node words.
+ * @returns True when it does.
+ */
+function sentInto(refusal: RejectedInput, kept: KeptNode, sendsWords: boolean): boolean {
+  const field = "param" in refusal ? refusal.param : refusal.limit?.field;
+  if (field === undefined) return false;
+  if (field === "prompt") return sendsWords;
+  if (field === PANEL_EDITOR_PARAM) return kept.lyrics === undefined;
+  return kept.sentParams.has(field);
 }
 
 /**

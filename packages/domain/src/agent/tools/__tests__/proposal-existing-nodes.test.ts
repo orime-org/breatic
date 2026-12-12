@@ -863,19 +863,18 @@ describe("space_id and existing nodes go together (design 5.2)", () => {
   });
 });
 
+/**
+ * The canvas with more nodes on it.
+ * @param nodes - The nodes.
+ * @returns The canvas.
+ */
+function withNode(...nodes: Array<Partial<ReadCanvas["nodes"][number]> & { id: string; type: string; name: string }>): ReadCanvas {
+  return { ...CANVAS, nodes: [...CANVAS.nodes, ...nodes.map((node) => ({ locked: false, partial: false, cut: [], ...node }))] };
+}
+
 describe("an existing node judged by what it ends with (implementation adversary round 8)", () => {
   const CLIP_MODEL = "gemini-omni-1.1-flash-text-to-video";
   const SONG_MODEL = "mureka-v9.5-generate-song";
-
-  /**
-   * The canvas with one more node on it.
-   * @param nodes - The nodes.
-   * @returns The canvas.
-   */
-  const withNode = (...nodes: Array<Partial<ReadCanvas["nodes"][number]> & { id: string; type: string; name: string }>): ReadCanvas => ({
-    ...CANVAS,
-    nodes: [...CANVAS.nodes, ...nodes.map((node) => ({ locked: false, partial: false, cut: [], ...node }))],
-  });
 
   /**
    * A clip on Multi-shot holding two shots of 2 and 3 seconds.
@@ -1058,7 +1057,7 @@ describe("an existing node judged by what it ends with (implementation adversary
     }, take);
     const onRef = (fields: Record<string, unknown>): Record<string, unknown> => ({ role: "generate", type: "video", existing: "n-ref", ...fields });
     await placed(propose(onCanvas([onRef({ rerun: true })]), [ref]));
-    expect(await refusal(propose(onCanvas([onRef({ prompt: [{ text: "A dog." }] })]), [ref]))).toContain("keep_original_sound");
+    await placed(propose(onCanvas([onRef({ prompt: [{ text: "A dog." }] })]), [ref]));
     await placed(propose(onCanvas([{ role: "source", type: "video", existing: "n-take" }, onRef({ prompt: [{ text: "Like " }, { ref: 0 }] })], { edges: [{ fromIndex: 0, toIndex: 1 }] }), [ref]));
 
     const speech = withNode({
@@ -1113,5 +1112,52 @@ describe("an existing node judged by what it ends with (implementation adversary
     const sing = onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }, { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "New words." }] }], { edges: [{ fromIndex: 1, toIndex: 0, into: PANEL_EDITOR_PARAM }] });
     expect(await refusal(propose(sing, [song({ locked: true })]))).toContain("is locked");
     expect(await failureOf(propose(sing, [song({ partial: true })]))).toMatchObject({ kind: "turned_away" });
+  });
+});
+
+describe("the upstream's limits on a node on the canvas the proposal runs (implementation adversary round 12)", () => {
+  /**
+   * A canvas holding a Kling text-to-video node at 720p with its own words.
+   * @param params - Params it holds beside those.
+   * @returns The canvas.
+   */
+  const kling = (params: Record<string, unknown>): ReadCanvas => withNode({
+    id: "n-k", type: "video", name: "Kling", content: "https://resource.example/video/7.mp4",
+    generation: { mode: "t2v", model: "kling-v4.0-text-to-video", params: { resolution: "720p", duration: 5, ...params }, prompt: "A cat runs.", promptsByMode: { t2v: "A cat runs." } },
+  });
+  const onKling = (fields: Record<string, unknown>): Record<string, unknown> => ({ role: "generate", type: "video", existing: "n-k", ...fields });
+
+  it("refuses a param the proposal sends that the upstream refuses beside what the node holds", async () => {
+    expect(await refusal(propose(onCanvas([onKling({ params: { dynamic_range: "hdr" } })]), [kling({})]))).toContain("needs resolution 1080p or 4k");
+  });
+
+  it("leaves to the run a limit the node breaks as it stands, whatever else the proposal changes", async () => {
+    await placed(propose(onCanvas([onKling({ params: { duration: 10 } })]), [kling({ dynamic_range: "hdr" })]));
+    await placed(propose(onCanvas([onKling({ prompt: [{ text: "A dog runs." }] })]), [kling({ dynamic_range: "hdr" })]));
+  });
+
+  it("refuses a switch the proposal turns on that the material the node holds cannot serve", async () => {
+    const ref = withNode({
+      id: "n-ref", type: "video", name: "Ref", content: "https://resource.example/video/3.mp4",
+      generation: { mode: "ref", model: "kling-v4.0-reference-to-video", params: {}, prompt: "A cat.", promptsByMode: { ref: "A cat." } },
+    });
+    const reason = await refusal(propose(onCanvas([{ role: "generate", type: "video", existing: "n-ref", params: { keep_original_sound: true } }]), [ref]));
+    expect(reason).toContain("keep_original_sound");
+  });
+
+  it("refuses a prompt the proposal sends past the limit the lyrics the song holds set, even where the held prompt breaks it too", async () => {
+    /**
+     * A canvas holding a song with lyrics and a prompt.
+     * @param prompt - The prompt it holds.
+     * @returns The canvas.
+     */
+    const song = (prompt: string): ReadCanvas => withNode({
+      id: "n-song", type: "audio", name: "Song", content: "https://resource.example/audio/2.mp3",
+      generation: { mode: "t2m", model: "mureka-v9.5-generate-song", params: {}, prompt, promptsByMode: { t2m: prompt }, lyricsByMode: { t2m: "Old words." } },
+    });
+    const longer = onCanvas([{ role: "generate", type: "audio", existing: "n-song", prompt: [{ text: "a".repeat(1500) }] }]);
+    expect(await refusal(propose(longer, [song("A pop song.")]))).toContain("1024");
+    expect(await refusal(propose(longer, [song("b".repeat(1500))]))).toContain("1024");
+    await placed(propose(onCanvas([{ role: "generate", type: "audio", existing: "n-song", rerun: true }]), [song("b".repeat(1500))]));
   });
 });

@@ -573,7 +573,8 @@ export interface KeptNode {
   lyrics?: string;
   /**
    * The proposal's nodes its own words still @; absent when the proposal sends it words. What its own words and the
-   * material they @ come to is worked out where it runs, so their limits are the run's to judge (inner#2039).
+   * material they @ come to is worked out where it runs, so a limit they break as they stand is the run's to report
+   * (inner#2039).
    */
   mentioned?: ReadonlySet<number>;
   /** The material it holds beside what the proposal brings it. */

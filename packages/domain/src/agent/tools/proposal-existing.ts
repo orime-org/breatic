@@ -60,8 +60,19 @@ export interface ExistingView {
    * stands for; undefined for a new node.
    */
   answerNode: (index: number, resolved: ProposalNode, edges: CanvasProposal["edges"]) => ProposalNode | undefined;
+  /**
+   * A generation on the canvas the proposal runs, as it stands with none of the proposal's changes: the node and what
+   * it holds; undefined for any other node. A limit the node breaks as it stands is the run's to report (inner#2039).
+   */
+  standing: (index: number) => StandingNode | undefined;
   /** The canvas the proposal goes to. */
   canvas: { spaceId: string; spaceName: string };
+}
+
+/** A generation on the canvas as it stands: the node as it would run, and what it holds. */
+export interface StandingNode {
+  node: ProposalNode;
+  kept: KeptNode;
 }
 
 /** A proposal with existing nodes, laid out for the checks. */
@@ -592,6 +603,25 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
         const node = sent.nodes[index];
         const writtenInto = edges.some((edge) => edge.toIndex === index && edge.into !== undefined && edge.into !== "pool");
         return read === undefined || node === undefined ? undefined : answerNode(node, read, resolved, fed.has(index), writtenInto);
+      },
+      standing: (index) => {
+        const read = readAt.get(index);
+        const generation = read?.generation;
+        if (read === undefined || generation === undefined || !runs.has(index) || removed.has(index)) return undefined;
+        // Run again as it is: nothing sent on it and no edge of the proposal into it.
+        const bare = { role: "generate", type: read.type, existing: read.id, rerun: true } as SentNode;
+        const alone = { ...sent, nodes: sent.nodes.map((node, at) => (at === index ? bare : node)), edges: sent.edges.filter((edge) => edge.toIndex !== index) };
+        const lyrics = generation.lyricsByMode?.[generation.mode];
+        return {
+          node: judgedNode(bare, read, false) as ProposalNode,
+          kept: {
+            runs: true,
+            sentParams: new Set(),
+            ...(lyrics === undefined ? {} : { lyrics }),
+            mentioned: new Set(),
+            sources: heldSources(alone, index, read, Object.keys(read.mentions ?? {}), reads),
+          },
+        };
       },
       canvas: { spaceId: canvas.spaceId, spaceName: canvas.spaceName },
     },
