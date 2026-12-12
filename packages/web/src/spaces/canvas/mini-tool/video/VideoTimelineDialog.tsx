@@ -158,7 +158,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
   } }), [clips, inputNames]);
   // A trimmed outer end has room to be dragged back into: before the first clip as much of its trimmed head, after the
   // second as much of its untrimmed remainder, each at most the kept timeline's length so that a short piece of a long
-  // video keeps at least a third of the lane. One drag takes back at most that room; the next has the room counted again.
+  // video keeps at least a third of the lane. One drag of a start takes back at most the lead; the next has the room counted again.
   const kept = value === null ? 1 : value.timeline.frameCount;
   const extent = React.useMemo((): number => {
     if (value === null || rates === null) return 2;
