@@ -307,7 +307,7 @@ export function buildVideoPanelViewModel(input: {
   edges: ReadonlyArray<CanvasEdge>;
   textById: ReadonlyMap<string, string>;
   atMentionedSourceIds?: ReadonlySet<string>;
-  keyPlan?: KeyPlan;
+  keyPlan: KeyPlan | undefined;
 }): VideoPanelViewModel {
   const { nodeId, nodes, mode } = input;
   const content = asContentView(nodes.find((n) => n.id === nodeId)?.data);

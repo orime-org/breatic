@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import type { ModelCatalog, ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { RELAXED_MODERATION, type ModelCatalog, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 
@@ -176,5 +176,17 @@ describe('what a node would run right now', () => {
 
   it('is null without a catalog', () => {
     expect(currentGeneration('video', { handling: false }, undefined, noVoice)).toBeNull();
+  });
+
+  it('leaves relaxed moderation out, as the Agent is never offered it, though the node keeps it', () => {
+    const switched = video('switched', ['t2v'], { [RELAXED_MODERATION]: { description: '', default: false, values: [true, false], fill: 'panel' } });
+    const now = currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'switched', paramsByModel: { switched: { [RELAXED_MODERATION]: true } } },
+      { ...catalog, video: [switched] },
+      noVoice,
+    );
+    expect(now?.params.duration).toBe(5);
+    expect(Object.hasOwn(now?.params ?? {}, RELAXED_MODERATION)).toBe(false);
   });
 });

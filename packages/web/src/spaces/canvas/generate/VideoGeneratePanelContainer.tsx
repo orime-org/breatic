@@ -366,9 +366,10 @@ function VideoGeneratePanelBody({
         // Stated rather than omitted — the parameter is required so that
         // leaving it out cannot be an oversight.
         textById: EMPTY_TEXT,
+        keyPlan,
       });
     },
-    [projectId, spaceId, nodeId, models, availableModes],
+    [projectId, spaceId, nodeId, models, availableModes, keyPlan],
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);

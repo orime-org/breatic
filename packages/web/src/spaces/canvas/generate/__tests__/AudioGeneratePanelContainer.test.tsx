@@ -1625,6 +1625,7 @@ describe('AudioGeneratePanelContainer — the request a Run builds for the node'
       nodeId: 'target',
       catalog: models,
       firstVoiceOf: (model) => client.getQueryData(firstVoiceKey(model)),
+      keyPlan: undefined,
     });
     expect(built.params.prompt).toContain('Good evening, everyone.');
     expect(built.params.voice_id).toBe('Alice');
@@ -1648,7 +1649,7 @@ describe('AudioGeneratePanelContainer — the request a Run builds for the node'
         return paragraph;
       }),
     );
-    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models, keyPlan: undefined });
     expect(built.params.prompt).toBe('Ava: Hi.\nLeo: Hello.');
     expect(built).toEqual(await panelSends(data, new QueryClient()));
   });
@@ -1660,7 +1661,7 @@ describe('AudioGeneratePanelContainer — the request a Run builds for the node'
     seedAudioNode(data);
     typePrompt('warm indie folk, 90 BPM');
     typeLyrics('[Verse]', 'morning light');
-    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models, keyPlan: undefined });
     expect(built.params.lyrics).toBe('[Verse]\nmorning light');
     expect(built).toEqual(await panelSends(data, new QueryClient()));
   });

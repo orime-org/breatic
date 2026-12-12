@@ -171,7 +171,7 @@ export function buildGeneratePanelViewModel(input: {
   textById: ReadonlyMap<string, string>;
   models: ModelEntry[];
   atMentionedSourceIds?: ReadonlySet<string>;
-  keyPlan?: KeyPlan;
+  keyPlan: KeyPlan | undefined;
 }): GeneratePanelViewModel {
   const { nodeId, nodes, edges } = input;
   const content = asContentView(nodes.find((n) => n.id === nodeId)?.data);

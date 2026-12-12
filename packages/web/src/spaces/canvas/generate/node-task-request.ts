@@ -89,7 +89,7 @@ export interface NodeTaskRequestInput extends NodeTarget {
    */
   firstVoiceOf?: FirstVoiceOf;
   /** The Project's key plan, once read: whether its runs may have relaxed moderation. */
-  keyPlan?: KeyPlan;
+  keyPlan: KeyPlan | undefined;
 }
 
 /** One step of a proposal card's run, as `POST /canvas/runs` takes it. */
@@ -450,7 +450,7 @@ export function runStepsFor(input: {
   nodeIds: readonly string[];
   catalog: ModelCatalog;
   firstVoiceOf?: FirstVoiceOf;
-  keyPlan?: KeyPlan;
+  keyPlan: KeyPlan | undefined;
 }): RunStep[] {
   const { projectId, spaceId, proposal, nodeIds, catalog, firstVoiceOf, keyPlan } = input;
   const { graph, markers } = withMarkers(readCanvasGraph(projectId, spaceId), proposal, nodeIds);
