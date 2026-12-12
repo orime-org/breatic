@@ -297,6 +297,17 @@ export async function getLimitsForStudio(
 }
 
 /**
+ * Whether a studio's current admin, who pays for its runs, has an enterprise
+ * agreement in force; a legacy enterprise account without one has none.
+ * @param studioId - The studio.
+ * @returns Whether it does.
+ * @throws {Error} if the studio has no live admin, or its data is invalid
+ */
+export async function hasActiveAgreement(studioId: string): Promise<boolean> {
+  return (await getMembershipReadingForStudio(studioId)).enterpriseState === "active";
+}
+
+/**
  * How many tasks one person may have running at once in a studio: its
  * current admin's agreement or tier (inner#1968). An enterprise account
  * without an agreement gets 10 rather than the limits lookup's error.

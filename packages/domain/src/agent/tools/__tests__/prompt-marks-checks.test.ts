@@ -489,15 +489,15 @@ describe("what the note and the capabilities say", () => {
 
 describe("a way over its room (table C)", () => {
   it("states the room and the one way the kind has, when the kind has one way", () => {
-    const pictures = Array.from({ length: 4 }, (_, i): ProposalNode => ({ role: "source", type: "image", name: `P${String(i + 1)}` }));
+    const pictures = Array.from({ length: 2 }, (_, i): ProposalNode => ({ role: "source", type: "image", name: `P${String(i + 1)}` }));
     const proposal: CanvasProposal = {
-      nodes: [...pictures, { role: "generate", type: "image", name: "Edit", mode: "i2i", model: "qwen-image-edit-multiple-angles", prompt: [{ text: "edit " }, ...pictures.map((_, i) => ({ ref: i }))] }],
-      edges: pictures.map((_, i) => ({ fromIndex: i, toIndex: 4, into: "pool" })),
+      nodes: [...pictures, { role: "generate", type: "audio", name: "Voice", mode: "tts", model: "seed-audio-1.5", prompt: [{ text: "Say hello as " }, ...pictures.map((_, i) => ({ ref: i }))] }],
+      edges: pictures.map((_, i) => ({ fromIndex: i, toIndex: 2, into: "pool" })),
       rationale: "",
       groupName: "g",
     };
     const answer = checkProposal(proposal);
-    expect(answer).toMatchObject({ ok: false, refusal: "way-over-room", reason: expect.stringContaining('takes 3 image node(s) by "pool", and 4 are going that way') });
+    expect(answer).toMatchObject({ ok: false, refusal: "way-over-room", reason: expect.stringContaining('takes 1 image node(s) by "pool", and 2 are going that way') });
     expect(answer).not.toMatchObject({ reason: expect.stringContaining("style_images") });
   });
 });
@@ -658,8 +658,8 @@ describe("a note for every node going into a slot (design 5.7, user 2026-10-08)"
   it("asks no note for an unwired empty node no slot in the group takes", () => {
     const picture: ProposalNode = { role: "source", type: "image", name: "Photo" };
     const proposal = unwired(picture, {
-      role: "generate", type: "image", name: "Edit", mode: "i2i", model: "qwen-image-edit-multiple-angles",
-      prompt: [{ text: "turn the photo" }],
+      role: "generate", type: "audio", name: "Voice", mode: "tts", model: "seed-audio-1.5",
+      prompt: [{ text: "Say hello." }],
     });
     expect(checkProposal(proposal)).toEqual({ ok: true });
   });

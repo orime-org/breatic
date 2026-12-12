@@ -49,12 +49,12 @@ describe("takes_prompt is declared by every model (#1966)", () => {
     expect(missing).toEqual([]);
   });
 
-  it("covers all 103 catalogued models across the five modalities", () => {
+  it("covers all 105 catalogued models across the five modalities", () => {
     const total = MODALITIES.reduce(
       (sum, m) => sum + getFullModelConfig(m).models.length,
       0,
     );
-    expect(total).toBe(103);
+    expect(total).toBe(105);
   });
 });
 
@@ -99,6 +99,7 @@ describe("the values the panels will read (#1966)", () => {
   // Text-to-image models take a prompt without declaring a prompt param.
   it.each([
     "nano-banana-2",
+    "nano-banana-3-text-to-image",
     "gpt-image-2.6-sunburst-text-to-image",
     "grok-imagine-image-v2.0-text-to-image",
   ])("%s takes one even though it never declared a prompt param", (name) => {

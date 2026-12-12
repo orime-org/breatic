@@ -9,6 +9,7 @@ import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 import { useDocumentProposals } from '@web/stores/document-proposals';
 import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
 import { useFollowStore } from '@web/stores/follow';
+import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
 import { useSceneProposals } from '@web/stores/scene-proposals';
 import { useUIStore } from '@web/stores/ui';
 
@@ -53,4 +54,5 @@ export function resetProjectUiStores(projectId: string): void {
   // Following a member of this project means nothing in the next one, and
   // leaving is not a stop the user needs telling about (#920).
   useFollowStore.getState().reset();
+  useRelaxedModerationDialog.setState({ open: false });
 }

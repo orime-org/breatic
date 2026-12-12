@@ -86,6 +86,9 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution"],
   "happywan-motion-control": ["video", "images", "generate_audio", "resolution"],
   "happywan-talking-avatar": ["image", "audio", "resolution"],
+  // Nano Banana 3, added after the freeze (inner#2352); its bodies are checked in `config/__tests__/nano-banana-3.test.ts`.
+  "nano-banana-3-text-to-image": ["aspect_ratio", "resolution", "transparency", "enable_web_search", "enable_image_search"],
+  "nano-banana-3-edit": ["aspect_ratio", "images", "resolution", "transparency", "enable_web_search", "enable_image_search"],
   // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
   "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],

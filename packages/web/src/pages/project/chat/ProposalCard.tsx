@@ -33,6 +33,8 @@ import {
   todosOf,
   writtenOf,
 } from '@web/pages/project/chat/proposal-card';
+import type { KeyPlan } from '@web/data/api/byok';
+import { keyPlanKey } from '@web/features/byok/byok-query';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useCanvasStore, type ProposalOutcome, type ProposalPlacement } from '@web/stores';
 
@@ -213,7 +215,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
         // No panel opens on Run to read a model's voices, so they are read here.
         const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
-          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf }));
+          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)) }));
         return { project_id: projectId, space_id: placed.spaceId, steps };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),

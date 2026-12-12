@@ -116,6 +116,8 @@ export const TASK_FAILURE_REASONS = [
   "input_refused",
   /** No upstream of the model has its key on this deployment; the sentence names the variables. */
   "model_not_configured",
+  /** Relaxed moderation was on for a Studio whose payer has no enterprise agreement in force (inner#2376). */
+  "relaxed_moderation_not_allowed",
   /**
    * The account's own key for an upstream failed there (inner#1953): turned down, out of balance, without the model
    * or rate limited. The sentence names the upstream and why, so the user knows which key to top up or change.

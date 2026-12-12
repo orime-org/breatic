@@ -28,6 +28,7 @@ import { judgeLikelihood } from "../judge-likelihood.js";
 import { productGuide, renderProductGuide } from "../product-guide.js";
 import { makeProposeCanvasAction } from "../propose-canvas-action.js";
 import { TEMPLATE_CRAFT } from "../template-craft.js";
+import { loadSkills } from "@domain/agent/skills/skill-loader.js";
 
 beforeEach(() => {
   loadLocales();
@@ -153,5 +154,38 @@ describe("propose_canvas_action leaves asking about material to the working rule
 
   it("says takes go out at the lowest value of every setting that sets the price", () => {
     expect(proposeSaid()).toMatch(/takes go out at the lowest value of every setting that sets the price/i);
+  });
+});
+
+describe("the skills say their own way of working, not the co-creation rules' judgements (inner#2139)", () => {
+  const skills = loadSkills();
+  const bodies = skills.map((skill) => ({ where: skill.name, text: flat(skill.body) }));
+  const headers = skills.map((skill) => ({ where: `${skill.name} header`, text: flat([skill.description, ...skill.asks, ...skill.offerWhen].join(" ")) }));
+  const references = skills.flatMap((skill) => [...skill.references].map(([file, text]) => ({ where: `${skill.name}/${file}`, text: flat(text) })));
+  const texts = [...bodies, ...headers, ...references];
+
+  it("never hands the creative work to the user", () => {
+    const handing = texts.flatMap(({ where, text }) =>
+      ["the user writes", "the user lists", "the user only writes"].filter((handed) => text.includes(handed)).map((handed) => `${where}: "${handed}"`),
+    );
+    expect(handing).toEqual([]);
+  });
+
+  it("leaves what to ask, how many takes and when to offer to the working rules", () => {
+    const judging = texts.flatMap(({ where, text }) =>
+      [/\bunasked\b/i, /\bask (?:the user|them)\b/i, /\b(?:two|three|several|a few|\d)(?:[- ]?(?:or|to)[- ]?(?:three|four|\d))? takes\b/i, /\boffer (?:it|this|the flow)\b/i]
+        .filter((rule) => rule.test(text))
+        .map((rule) => `${where}: ${String(rule)}`),
+    );
+    expect(judging).toEqual([]);
+  });
+
+  it("never speaks of asking, offering, takes, versions or options in a skill's own text", () => {
+    // The user's own words (asks) are theirs to phrase; the template craft references are word for word, fingerprinted in skill-loader.test.ts.
+    const described = skills.map((skill) => ({ where: `${skill.name} header`, text: flat([skill.description, ...skill.offerWhen].join(" ")) }));
+    const crafted = new Set(Object.keys(TEMPLATE_CRAFT).map((part) => `writing-prompts/${part}.md`));
+    const own = [...bodies, ...described, ...references.filter(({ where }) => !crafted.has(where))];
+    const judging = own.flatMap(({ where, text }) => [...text.matchAll(/\b(?:ask\w*|takes|offer\w*|versions?|options?)\b/gi)].map((found) => `${where}: "${found[0]}"`));
+    expect(judging).toEqual([]);
   });
 });

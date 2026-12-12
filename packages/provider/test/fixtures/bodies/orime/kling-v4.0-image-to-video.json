@@ -10,7 +10,8 @@
         "resolution": "720p",
         "dynamic_range": "sdr",
         "image": "https://example.com/image.png",
-        "end_image": "https://example.com/end_image.png"
+        "end_image": "https://example.com/end_image.png",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -22,7 +23,8 @@
           "resolution": "720p",
           "dynamic_range": "sdr",
           "image": "https://example.com/image.png",
-          "end_image": "https://example.com/end_image.png"
+          "end_image": "https://example.com/end_image.png",
+          "relaxed_moderation": false
         }
       }
     }

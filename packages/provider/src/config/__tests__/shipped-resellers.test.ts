@@ -30,6 +30,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "gpt-image-2.6-flare-text-to-image": { openrouter: "openai/gpt-image-2.6-flare" },
   "grok-imagine-image-v2.0-text-to-image": { openrouter: "x-ai/grok-imagine-image-2.0" },
   "nano-banana-2": { openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-3-text-to-image": { openrouter: "google/gemini-nano-banana-3" },
+  "nano-banana-3-edit": { openrouter: "google/gemini-nano-banana-3" },
   "nano-banana-2-relight": { openrouter: "google/gemini-3.1-flash-image" },
   "nano-banana-2-quick-edit": { openrouter: "google/gemini-3.1-flash-image" },
   "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },

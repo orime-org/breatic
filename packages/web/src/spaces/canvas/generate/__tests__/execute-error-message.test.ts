@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { ApiException } from '@web/data/api/types';
-import { executeErrorMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { executeErrorMessage, executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
 
 /** 把键原样返回，断言的就是「挑中了哪个键」。 */
 const echo = (key: string): string => key;
@@ -31,6 +31,15 @@ describe('executeErrorMessage', () => {
       'canvas.generatePanel.errorFailed',
     );
     expect(await executeErrorMessage(undefined, echo)).toBe(
+      'canvas.generatePanel.errorFailed',
+    );
+  });
+
+  it('says what our server refused a run with, a forbidden one included', async () => {
+    for (const status of [403, 422]) {
+      expect(await executeFailureMessage(new ApiException({ status, message: 'Only enterprise.', fromServer: true }), echo)).toBe('Only enterprise.');
+    }
+    expect(await executeFailureMessage(new ApiException({ status: 403, message: 'Request failed with status code 403' }), echo)).toBe(
       'canvas.generatePanel.errorFailed',
     );
   });

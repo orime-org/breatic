@@ -64,13 +64,22 @@ export function ownKeyCredit(payer: KeyPlan['payer'], t: ReturnType<typeof useTr
 }
 
 /**
+ * The cache key of a project's key plan.
+ * @param projectId - The project.
+ * @returns The key.
+ */
+export function keyPlanKey(projectId: string | undefined): readonly unknown[] {
+  return [...KEY_PLAN_ROOT, projectId];
+}
+
+/**
  * Whose key a project's runs use (inner#1953).
  * @param projectId - The project the panel is in; undefined reads nothing.
  * @returns The query.
  */
 export function useKeyPlan(projectId: string | undefined): UseQueryResult<KeyPlan> {
   return useQuery({
-    queryKey: [...KEY_PLAN_ROOT, projectId],
+    queryKey: keyPlanKey(projectId),
     queryFn: () => byokApi.keyPlan(projectId as string),
     enabled: projectId !== undefined,
   });

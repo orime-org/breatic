@@ -68,6 +68,12 @@ image:
         Change the light on an image, from set directions, colours and
         strengths or from the light in a reference image, leaving its
         subject, background and composition unchanged.
+    angle:
+      label: Camera Angle
+      description: >
+        Show the subject of an image from another camera position: a turn
+        around it, a tilt and a distance, keeping the subject itself, and
+        putting the result in a new node.
     quick_edit:
       label: Quick Edit
       description: >

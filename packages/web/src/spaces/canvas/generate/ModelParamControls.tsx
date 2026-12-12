@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, type ModelEntry } from '@breatic/shared';
+import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 import { ChevronDown, Plus } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
@@ -11,6 +11,9 @@ import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Textarea } from '@web/components/ui/textarea';
+import { useKeyPlan } from '@web/features/byok/byok-query';
+import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
+import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
 import { LIGHT_SPHERE } from '@web/spaces/canvas/generate/angle-spheres';
 import { CameraAngleControl } from '@web/spaces/canvas/generate/CameraAngleControl';
 import { SWATCH, SWATCH_DOT, Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
@@ -116,10 +119,11 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   inline = false,
 }: ModelParamControlsProps): React.JSX.Element | null {
   const t = useTranslation();
-  const controls = React.useMemo(
-    () => (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true),
-    [given, model, mode, include],
-  );
+  const controls = React.useMemo(() => {
+    const shown = (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true);
+    // Whether relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
+    return [...shown.filter((control) => control.name !== RELAXED_MODERATION), ...shown.filter((control) => control.name === RELAXED_MODERATION)];
+  }, [given, model, mode, include]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;
   const tint = React.useMemo(
     () => lightTintOf({ light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity }),
@@ -128,7 +132,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   if (controls.length === 0) return null;
   return (
     <div className={cn('flex flex-col gap-3', className)}>
-      {controls.map((control) =>
+      {controls.map((control, index) =>
         control.kind === 'cameraAngle' || control.kind === 'lightAngle' ? (
           <CameraAngleControl
             key={control.name}
@@ -139,6 +143,22 @@ export const ModelParamControls = React.memo(function ModelParamControls({
             onChange={onChange}
             subjectUrl={subjectUrl}
           />
+        ) : control.name === RELAXED_MODERATION ? (
+          // Its line comes from the popover's own section break when nothing of the model's sits above it.
+          <div key={control.name} data-testid='generate-relaxed-moderation-section' className={index > 0 ? 'border-t border-border pt-3' : undefined}>
+            <ModelControlRow
+              control={control}
+              label={t(`canvas.generatePanel.param.${control.name}`)}
+              shown={value[control.name]}
+              customShown={undefined}
+              onChange={onChange}
+              autoNote={autoNote}
+              even={evenOptions}
+              lockedReason={locked?.[control.name]}
+              error={errors?.[control.name]}
+              inline={inline}
+            />
+          </div>
         ) : (
           <ModelControlRow
             key={control.name}
@@ -216,6 +236,31 @@ function ModelControlRow({ control, label, shown, customShown, onChange, autoNot
 }
 
 /**
+ * The relaxed moderation switch (inner#2376): for a Project whose payer may not turn it on, a press says how to apply.
+ * @param root0 - Props.
+ * @param root0.label - Its name on screen.
+ * @param root0.shown - What it is set to.
+ * @param root0.onChange - Called with the changed param.
+ * @returns The switch row.
+ */
+function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowProps, 'label' | 'shown' | 'onChange'>): React.JSX.Element {
+  const t = useTranslation();
+  const { projectId } = useCanvasContext();
+  const allowed = useKeyPlan(projectId).data?.relaxedModeration === true;
+  return (
+    <ParamToggleRow
+      id={`generate-param-${RELAXED_MODERATION}-toggle`}
+      label={label}
+      checked={shown === true}
+      onCheckedChange={(next) => onChange({ [RELAXED_MODERATION]: next })}
+      onLocked={allowed ? undefined : () => useRelaxedModerationDialog.setState({ open: true })}
+      // The same for every model, so the panel says it in the user's language; the model's English description is for the catalog.
+      hint={t('canvas.generatePanel.relaxedModeration.hint')}
+    />
+  );
+}
+
+/**
  * The control itself, in the shape its declaration calls for.
  * @param root0 - Props, as {@link ModelControlRow} takes them.
  * @param root0.control - The control this param calls for.
@@ -235,6 +280,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
   const prefix = `generate-param-${control.name}`;
   switch (control.kind) {
     case 'toggle':
+      if (control.name === RELAXED_MODERATION) return <RelaxedModerationRow label={label} shown={shown} onChange={onChange} />;
       return (
         <ParamToggleRow
           id={`${prefix}-toggle`}
