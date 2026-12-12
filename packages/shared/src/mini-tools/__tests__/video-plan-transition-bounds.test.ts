@@ -7,7 +7,7 @@
  *
  * - A non-Cut transition lasts from one output frame to half the shorter trimmed clip counted on the output grid (the
  *   first clip's grid); `transitionDurationBounds(clips, rates)` answers that range in seconds, the unit the draft stores
- *   the length in, or null when half the shorter clip is under one output frame.
+ *   the length in, or null when no whole hundredth of a second lies within that range.
  * - `fitTransitions` keeps a junction's type and stored seconds while it lies in the bounds, otherwise makes it a Cut (the
  *   panel and admission share it); `clampTransitions` holds a Dialog edit inside the bounds and keeps its type, a junction
  *   no transition fits becoming a Cut; the last clip carries no transition.

@@ -215,10 +215,11 @@ export function planVideoTimeline(clips: readonly VideoToolTimelineClip[], rates
 
 /**
  * The length range of a non-Cut transition (canvas design §4 transitions row; frames-split §7.17), in seconds, the unit the
- * draft stores: from one output frame to half the shorter trimmed clip counted on the output grid (the first clip's).
+ * draft stores: from one output frame to half the shorter trimmed clip counted on the output grid (the first clip's). The
+ * length field takes whole hundredths of a second, so a range that holds none takes no transition.
  * @param clips - The two ordered clips.
  * @param rates - Each input's grid rate.
- * @returns The smallest and largest length, or null when half the shorter clip is under one output frame.
+ * @returns The smallest and largest length, or null when no whole hundredth of a second lies within them.
  * @throws {z.ZodError} When clip data is invalid.
  * @throws {RangeError} When there are not two clips, a clip's input has no rate or a clip covers output frames beyond safe integers.
  */
@@ -228,7 +229,8 @@ export function transitionDurationBounds(clips: readonly VideoToolTimelineClip[]
   const { fps, frames } = pairOutputFrames(sequence as [VideoToolTimelineClip, VideoToolTimelineClip], rates);
   const min = fps.denominator / fps.numerator;
   const max = ((Math.min(...frames) / 2) * fps.denominator) / fps.numerator;
-  return max < min ? null : { min, max };
+  // The tolerance keeps a bound on an exact hundredth from moving to the next one.
+  return Math.ceil(min * 100 - 1e-9) > Math.floor(max * 100 + 1e-9) ? null : { min, max };
 }
 
 const CUT: VideoToolTimelineClip["transition"] = { kind: "cut", duration: 0 };
@@ -269,8 +271,7 @@ export function fitTransitions(clips: readonly VideoToolTimelineClip[], rates: V
 /**
  * The clips after an edit inside the timeline Dialog (canvas design §4 transitions row): each junction keeps its type with
  * its seconds held within {@link transitionDurationBounds} of the two clips it joins, at the nearest whole hundredth inside
- * them or at the bound itself when they hold none; a junction no transition fits becomes a Cut, and the last clip carries
- * no transition.
+ * them; a junction no transition fits becomes a Cut, and the last clip carries no transition.
  * @param clips - The ordered clips.
  * @param rates - Each input's grid rate.
  * @returns The clips, each junction held or made a Cut.
@@ -283,9 +284,7 @@ export function clampTransitions(clips: readonly VideoToolTimelineClip[], rates:
     const { min, max } = bounds;
     const { kind, duration } = clip.transition;
     if (duration >= min && duration <= max) return clip.transition;
-    const over = duration > max;
-    // The tolerance keeps a bound on an exact hundredth from moving to the next one.
-    const held = (over ? Math.floor(max * 100 + 1e-9) : Math.ceil(min * 100 - 1e-9)) / 100;
-    return { kind, duration: held >= min && held <= max ? held : over ? max : min };
+    // Non-null bounds hold a whole hundredth; the tolerance keeps a bound on an exact hundredth from moving to the next one.
+    return { kind, duration: (duration > max ? Math.floor(max * 100 + 1e-9) : Math.ceil(min * 100 - 1e-9)) / 100 };
   });
 }
