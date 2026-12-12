@@ -156,15 +156,18 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     const item = at < 0 ? undefined : clips[at];
     return item === undefined ? null : `${at + 1}. ${inputNames.get(item.inputId) ?? ''}`;
   } }), [clips, inputNames]);
-  // The tracks reach the second clip's source end, and begin at the first clip's source start, so a trimmed outer end has the
-  // room to be dragged back into.
+  // A trimmed outer end has room to be dragged back into: before the first clip as much of its trimmed head, after the
+  // second as much of its untrimmed remainder, each at most the kept timeline's length so that a short piece of a long
+  // video keeps at least a third of the lane. One drag takes back at most that room; the next has the room counted again.
+  const kept = value === null ? 1 : value.timeline.frameCount;
   const extent = React.useMemo((): number => {
     if (value === null || rates === null) return 2;
-    return planVideoTimeline(clips.map((item, at) => at === 1 ? { ...item, out: Math.max(item.out, grids.get(item.inputId)!.frameCount) } : item), rates).frameCount + 1;
-  }, [value, rates, clips, grids]);
-  const lead = first?.in ?? 0;
+    const whole = planVideoTimeline(clips.map((item, at) => at === 1 ? { ...item, out: Math.max(item.out, grids.get(item.inputId)!.frameCount) } : item), rates).frameCount;
+    return kept + Math.min(whole - kept, kept) + 1;
+  }, [value, rates, clips, grids, kept]);
+  const lead = Math.min(first?.in ?? 0, kept);
   const lastFrame = value === null ? Infinity : value.timeline.frameCount - 1;
-  // The lead and the whole extent fill the lane; four pixels a frame until the lane is laid out.
+  // The lead and the extent fill the lane; four pixels a frame until the lane is laid out.
   // ponytail: fit-to-width only, a zoom control when long clips need finer trims.
   const [tracks, setTracks] = React.useState<HTMLDivElement | null>(null);
   const tracksBox = useBoxSize(tracks);
@@ -182,17 +185,20 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     onChange({ ...draft, params: { clips: normalize(next, grids) } });
   }, [disabled, onChange, draft, grids]);
   // A trim's travel in output frames becomes frames of the clip's own grid by the shared mapping the export uses (frames-split
-  // §7.16), so a clip on another rate moves by single frames of its own grid.
+  // §7.16), so a clip on another rate moves by single frames of its own grid. A start goes back no further than the lead
+  // before frame 0, as the drag's preview shows.
   const trim = React.useCallback((clipId: string, mode: 'trim-start' | 'trim-end', deltaFrames: number): void => {
-    const item = clips.find((candidate) => candidate.clipId === clipId);
+    const at = clips.findIndex((candidate) => candidate.clipId === clipId);
+    const item = clips[at];
     const grid = item === undefined ? undefined : grids.get(item.inputId);
     const output = first === undefined ? undefined : grids.get(first.inputId);
     if (item === undefined || grid === undefined || output === undefined) return;
-    const shift = clipFrameOnOutput({ startFrame: 0, inFrame: 0, fps: grid.fps }, deltaFrames, output.fps);
+    const travel = mode === 'trim-start' ? Math.max(deltaFrames, -((value?.timeline.clips[at]?.startFrame ?? 0) + lead)) : deltaFrames;
+    const shift = clipFrameOnOutput({ startFrame: 0, inFrame: 0, fps: grid.fps }, travel, output.fps);
     const edge = mode === 'trim-start' ? { in: Math.min(item.out - 1, Math.max(0, item.in + shift)) } : { out: Math.max(item.in + 1, Math.min(grid.frameCount, item.out + shift)) };
     if ((edge.in ?? item.in) === item.in && (edge.out ?? item.out) === item.out) return;
     commit(clips.map((candidate) => candidate.clipId === clipId ? { ...candidate, ...edge } : candidate), clipId);
-  }, [clips, grids, first, commit]);
+  }, [clips, grids, first, commit, value, lead]);
   const select = React.useCallback((clipId: string | null): void => { if (clipId !== null) setSelected(clipId); }, []);
   const seek = React.useCallback((target: number): void => { const to = Math.min(target, lastFrame); setFrame(to); seekRef.current?.(to); }, [lastFrame]);
   // An edit that ends the timeline before the playhead brings it to the new last frame; playback itself never passes that frame.
