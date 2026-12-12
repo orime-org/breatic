@@ -3,7 +3,7 @@
 
 /**
  * inner#2291 design 7.2, the canvas: a create menu open when the right to edit is lost is put away before a type is
- * picked from it, and no node is written.
+ * picked from it, and no node is written; a connection still held when the right is lost writes no edge.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,7 @@ vi.mock('@web/components/ui/tooltip', () => ({
 }));
 
 import { t, type CanvasNodeFields } from '@breatic/shared';
-import type { OnConnectEnd } from '@xyflow/react';
+import type { Connection, OnConnect, OnConnectEnd } from '@xyflow/react';
 import { _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
 import { addNode, readEdges, readNodes, _resetCanvasUndoCacheForTests } from '@web/data/yjs/canvas-space';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -64,17 +64,20 @@ const PID = 'p';
 const SID = 's';
 
 /**
- * Mount the real canvas on one image node, in a region whose content the user may edit.
+ * Mount the real canvas on image nodes, in a region whose content the user may edit.
+ * @param ids - The image nodes, i1 alone unless given.
  * @returns The canvas document and a setter for whether the user may edit.
  */
-function mount(): { doc: Y.Doc; setMayEdit: (mayEdit: boolean) => void } {
+function mount(ids: readonly string[] = ['i1']): { doc: Y.Doc; setMayEdit: (mayEdit: boolean) => void } {
   const doc = getDoc(docName.canvasSpace(PID, SID));
-  addNode(PID, SID, {
-    id: 'i1',
-    type: 'image',
-    position: { x: 0, y: 0 },
-    data: { name: 'i1', createdAt: 1, createdBy: 'u1', locked: false, attachments: [], content: 'https://cdn.example.test/i1.png' },
-  } as CanvasNodeFields);
+  ids.forEach((id, i) => {
+    addNode(PID, SID, {
+      id,
+      type: 'image',
+      position: { x: i * 400, y: 0 },
+      data: { name: id, createdAt: 1, createdBy: 'u1', locked: false, attachments: [], content: `https://cdn.example.test/${id}.png` },
+    } as CanvasNodeFields);
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (mayEdit: boolean): React.JSX.Element => (
     <QueryClientProvider client={client}>
@@ -142,5 +145,34 @@ describe.each([
     expect(readNodes(doc).map((node) => node.id)).toEqual(['i1']);
     expect(readEdges(doc)).toHaveLength(0);
     expect([...new Set(warning.mock.calls.map(([message]) => message))]).toEqual([t('project.editRightLost')]);
+  });
+});
+
+describe('a connection held on a valid target when the right to edit is lost (inner#2291)', () => {
+  // xyflow's pointer-up calls the canvas's current onConnect with the validity of the last pointer move, so a
+  // connection held still over i2 while the right goes is released straight into onConnect.
+  const connection: Connection = { source: 'i1', sourceHandle: null, target: 'i2', targetHandle: null };
+
+  /**
+   * Release the connection from i1 to i2 the way xyflow does.
+   */
+  function release(): void {
+    act(() => {
+      (flow.props?.onConnect as OnConnect)(connection);
+    });
+  }
+
+  it('writes the edge while the user may still edit', () => {
+    const { doc } = mount(['i1', 'i2']);
+    release();
+    expect(readEdges(doc).map((edge) => edge.id)).toEqual(['i1->i2']);
+  });
+
+  it('writes no edge once the user may no longer edit', () => {
+    vi.spyOn(toast, 'warning').mockReturnValue('t');
+    const { doc, setMayEdit } = mount(['i1', 'i2']);
+    setMayEdit(false);
+    release();
+    expect(readEdges(doc)).toHaveLength(0);
   });
 });

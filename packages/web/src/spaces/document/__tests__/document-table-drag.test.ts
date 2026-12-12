@@ -287,6 +287,46 @@ describe('the drop of a dragged row (inner#1350 round 2)', () => {
   });
 });
 
+describe('a row drag when the right to edit goes before the drop (inner#2291)', () => {
+  /**
+   * Starts a drag of the first row and moves it over the lower half of the
+   * third row, then drops it there, with the editor editable or not by then.
+   * @param editable - Whether the editor is still editable at the drop.
+   * @returns The editor.
+   */
+  function dragFirstRowDown(editable: boolean): Editor {
+    const editor = open();
+    const view = editor.prosemirrorView!;
+    vi.spyOn(HTMLTableRowElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLTableRowElement) {
+      const i = [...this.parentElement!.children].indexOf(this);
+      return { top: i * 30, bottom: (i + 1) * 30, left: 0, right: 300 } as DOMRect;
+    });
+    const page = (): DOMRect => ({ top: -200, bottom: 600, left: 0, right: 600, x: 0, y: -200, width: 600, height: 800 }) as DOMRect;
+    view.dom.getBoundingClientRect = page;
+    (view.dom.firstChild as HTMLElement).getBoundingClientRect = page;
+    startTableDrag(view, 'row', cellOf(editor, 'a1'));
+    const at = (type: string): void => {
+      view.dom.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 50, clientY: 80 }));
+    };
+    at('dragover');
+    if (!editable) editor.isEditable = false;
+    at('drop');
+    vi.restoreAllMocks();
+    return editor;
+  }
+
+  it('moves the row while the editor is still editable', () => {
+    const editor = dragFirstRowDown(true);
+    expect(grid(editor).map((row) => row[0])).toEqual(['a2', 'a3', 'a1']);
+  });
+
+  it('moves nothing and ends the drag once the editor is no longer editable', () => {
+    const editor = dragFirstRowDown(false);
+    expect(grid(editor).map((row) => row[0])).toEqual(['a1', 'a2', 'a3']);
+    expect(dragSourceOf(editor.prosemirrorView!.state)).toBeNull();
+  });
+});
+
 describe('a dragged line over the gutter beside the body (inner#1350 round 3)', () => {
   /**
    * Puts the editor in a body scroller with a gutter beside the text column,
@@ -461,6 +501,19 @@ describe('a dragged line over the gutter beside the body (inner#1350 round 3)', 
     fire(gutter, 'drop', 900, 500);
     vi.restoreAllMocks();
     expect(grid(editor).map((row) => row[0])).toEqual(['a1', 'a2', 'a3']);
+  });
+
+  it('drops nothing when the right to edit goes before the column is released (inner#2291)', () => {
+    const editor = open();
+    const gutter = inScroller(editor);
+    const view = editor.prosemirrorView!;
+    startTableDrag(view, 'column', cellOf(editor, 'a1'));
+    fire(gutter, 'dragover', 900);
+    editor.isEditable = false;
+    fire(gutter, 'drop', 900);
+    vi.restoreAllMocks();
+    expect(grid(editor)[0]).toEqual(['a1', 'b1', 'c1']);
+    expect(dragSourceOf(view.state)).toBeNull();
   });
 
   it('leaves a drop outside the body scroller to the browser', () => {
