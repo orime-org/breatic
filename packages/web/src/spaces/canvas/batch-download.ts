@@ -119,7 +119,7 @@ export function uniqueName(taken: Set<string>, base: string, extension: string):
  * @returns The file name.
  */
 export function zipName(name: string, spaceName: string): string {
-  return `${safeFileName(name, safeFileName(spaceName, 'Canvas'))}.zip`;
+  return `${safeFileName(name, safeFileName(spaceName, t('spaces.kind.canvas')))}.zip`;
 }
 
 /**

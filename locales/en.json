@@ -3924,7 +3924,8 @@
       "fullscreen": "View full screen",
       "close": "Close",
       "loadFailed": "Can't load this file"
-    }
+    },
+    "freeRatio": "Free"
   },
   "members": {
     "popover": {

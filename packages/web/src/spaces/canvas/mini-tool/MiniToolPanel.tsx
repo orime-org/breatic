@@ -164,7 +164,7 @@ const ExpandRatioGroup = React.memo(function ExpandRatioGroup({
               }}
               className={`${PARAM_OPTION_CLASS} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
             >
-              {ratio === 'free' ? 'Free' : ratio}
+              {ratio === 'free' ? t('common.freeRatio') : ratio}
             </Button>
           );
           return fits ? (

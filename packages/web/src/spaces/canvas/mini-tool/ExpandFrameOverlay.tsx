@@ -26,6 +26,7 @@ import {
   type ExpandRatio,
 } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { formatResolution } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
+import { useTranslation } from '@web/i18n/use-translation';
 
 /**
  * An in-progress drag, with the frame and ratio as they stood when it began
@@ -86,6 +87,7 @@ export interface ExpandFrameOverlayProps {
  * @returns The frame, or null when no expand tool is open.
  */
 export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCanonicalURL, videoSourceEpoch, videoSeekEpoch, videoRevision, videoDisabled, onVideoFrameCommit }: ExpandFrameOverlayProps): React.JSX.Element | null {
+  const t = useTranslation();
   const store = useCanvasSessionStore();
   const hostId = useCanvasSession((s) => s.panelHostId);
   const draft = useCanvasSession(miniToolOpenOn(hostId));
@@ -296,7 +298,7 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
           }}
         />
       )}
-      {target !== null ? <span data-testid='mini-tool-expand-size' className='pointer-events-none absolute left-1 top-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'top left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? 'Free' : ratio} · ${formatResolution(target.width, target.height)}`}</span> : null}
+      {target !== null ? <span data-testid='mini-tool-expand-size' className='pointer-events-none absolute left-1 top-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'top left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? t('common.freeRatio') : ratio} · ${formatResolution(target.width, target.height)}`}</span> : null}
       {CROP_HANDLES.map(({ id, className }) => (
         <div
           key={id}

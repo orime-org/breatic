@@ -33,6 +33,7 @@ import {
   VIDEO_GENERATION_MODES,
   canConnect,
   canGenerate,
+  modelValueName,
   t,
   templateGoalsFor,
   type GenerationNodeType,
@@ -1385,7 +1386,7 @@ export function renderProductGuide(): string {
       "there for a model that runs on the payer's own key, and only the user can turn it on.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
-      "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +
+      `axis (for example ${["Truck left", "Pan right", "Push in", "Static shot"].map(modelValueName).join(", ")}); ` +
       `a pane at the top reads ${quoted(t("canvas.generatePanel.cameraCommandsPreviewHint"))} until a command is ` +
       "hovered or reached with Tab, then plays that command's clip and keeps the last one. Clicking a command picks it and shows its pick order after its " +
       "name, clicking it again drops it. Picking the other direction of the same row replaces the one picked, and " +
@@ -1450,7 +1451,7 @@ export function renderProductGuide(): string {
       `sliders such as ${quoted(t("canvas.generatePanel.voiceSpeed"))}, ` +
       `${quoted(t("canvas.generatePanel.voiceVolume"))}, ${quoted(t("canvas.generatePanel.voiceSimilarity"))} ` +
       `and ${quoted(t("canvas.generatePanel.voiceStability"))} (marked ` +
-      "Creative, Natural and Robust along it, in English in every interface language) when the model has " +
+      `${["Creative", "Natural", "Robust"].map(modelValueName).join(", ")} along it) when the model has ` +
       "them; a sound " +
       `effect's ${quoted(t("canvas.generatePanel.sfxDuration"))}; and any settings of the model's own, where a ` +
       `setting that is a list opens beside it with ${quoted(t("canvas.generatePanel.itemsAdd"))} for another ` +
@@ -1657,9 +1658,9 @@ export function renderProductGuide(): string {
       "the drawing, and the arrow stays greyed out until something is drawn. " +
       `${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
       "picture: drag them out past its edges, and once the frame is larger the picture can be dragged inside it. " +
-      `The panel's ${quoted(t("canvas.miniTool.param.aspect.label"))} offers Free, 1:1, 2:3, 3:2, 3:4, 4:3, ` +
+      `The panel's ${quoted(t("canvas.miniTool.param.aspect.label"))} offers ${quoted(t("common.freeRatio"))}, 1:1, 2:3, 3:2, 3:4, 4:3, ` +
       "9:16 and 16:9; picking a ratio reshapes the frame around the picture and puts the picture back where it " +
-      "sits on the node, while Free only unlocks the ratio and leaves the frame and the picture where they are; a " +
+      `sits on the node, while ${quoted(t("common.freeRatio"))} only unlocks the ratio and leaves the frame and the picture where they are; a ` +
       `ratio the model cannot make that large is greyed out and says ${quoted(t("canvas.miniTool.panel.ratioTooLarge"))} ` +
       "on hover. Below is a box for what to fill in, which can be left empty. The arrow stays greyed out until " +
       "the frame reaches past the picture, and the node's task icons are hidden while the frame shows. " +
@@ -1683,8 +1684,8 @@ export function renderProductGuide(): string {
       "view focused, the arrow keys step it round and up or down, and + and - step it nearer and further. On release " +
       "it settles on the nearest of the poses the model makes: eight sides (front, the subject's own right, back, the " +
       "subject's own left and the four between) at four heights from a low angle to a high angle, and three distances " +
-      "from a close-up to a wide shot. The pose's name (in English in every interface language: Front, Eye level, " +
-      "Medium shot and so on) shows above the view, three sliders beside the view follow it, and " +
+      `from a close-up to a wide shot. The pose's name (${["Front", "Eye level", "Medium shot"].map(modelValueName).join(", ")} and so on) ` +
+      "shows above the view, three sliders beside the view follow it, and " +
       `${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a medium ` +
       "shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
       `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))} ` +
@@ -2199,9 +2200,9 @@ export function renderProductGuide(): string {
     `The frame button in that bar, ${quoted(t("spaces.threeD.viewfinder.open"))}, takes a still of the scene to use for picture and video generation; it is unavailable to a Viewer. ` +
       "Clicking it shows a frame over the view with everything outside it dimmed; an open right panel closes and is not reopened when the viewfinder closes (its own buttons still open it meanwhile), the minimap and the left rail are put away until it closes, and selecting an object no longer opens its panel by itself. " +
       "The frame starts as the largest one of the chosen aspect ratio that fits, and moves back into place when the window, the chat column or the right panel changes the view's size. " +
-      "Dragging any of its four corners resizes it with the opposite corner fixed: square corners keep the ratio, round corners (under Free) change width and height separately. " +
+      `Dragging any of its four corners resizes it with the opposite corner fixed: square corners keep the ratio, round corners (under ${quoted(t("common.freeRatio"))}) change width and height separately. ` +
       "The view still turns and zooms, and objects can still be selected and moved. " +
-      `Under the frame, a menu offers the aspect ratio (Free, 16:9, 9:16, 1:1, 4:3, 3:4, 3:2 and 2:3, starting at 16:9), the still's size in pixels (its long edge is ${String(getSceneConfig().capture.long_edge_px)}), ` +
+      `Under the frame, a menu offers the aspect ratio (${quoted(t("common.freeRatio"))}, 16:9, 9:16, 1:1, 4:3, 3:4, 3:2 and 2:3, starting at 16:9), the still's size in pixels (its long edge is ${String(getSceneConfig().capture.long_edge_px)}), ` +
       `${quoted(t("spaces.threeD.viewfinder.cancel"))} and ${quoted(t("spaces.threeD.viewfinder.confirm"))}. ` +
       `${quoted(t("spaces.threeD.viewfinder.confirm"))} takes the still without the grid, handles, selection outlines, joint dots or a selected part's tint; while a model is loading it says ${quoted(t("spaces.threeD.viewfinder.modelsLoading"))}. ` +
       `Then the menu shows ${quoted(t("spaces.threeD.viewfinder.toAgent"))}, ${quoted(t("spaces.threeD.viewfinder.toCanvas"))}, ${quoted(t("spaces.threeD.viewfinder.copy"))} and ` +
@@ -2218,7 +2219,7 @@ export function renderProductGuide(): string {
       "Switching to another Space tab and back keeps the viewfinder as it was. " +
       "Looking through a camera from the director console uses the same frame and menu with these differences: the frame has the camera's own aspect ratio, the view shows exactly what the camera sees, " +
       `and ${quoted(t("spaces.threeD.director.exitCamera"))} replaces ${quoted(t("spaces.threeD.viewfinder.cancel"))} and goes back to the view you had before. ` +
-      "The aspect ratio in the menu is the camera's own and changing it changes the camera for everyone; under Free, dragging a corner changes the camera's free ratio. " +
+      `The aspect ratio in the menu is the camera's own and changing it changes the camera for everyone; under ${quoted(t("common.freeRatio"))}, dragging a corner changes the camera's free ratio. ` +
       "Dragging anywhere except on a transform handle or a joint dot moves the camera itself: a left drag turns it around a point ahead of it without rolling it, a right drag or Shift with a left drag slides it, and the wheel moves it forward or back. " +
       "A click still selects. The move is written when you let go, or shortly after the wheel stops. " +
       `A locked camera does not move, and a drag on it says ${quoted(t("spaces.threeD.director.cameraLocked"))} ` +
