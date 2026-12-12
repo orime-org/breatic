@@ -970,8 +970,10 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
       <ScrollArea className='min-h-0 flex-1' viewportClassName='p-3'>
         <div className='flex flex-col gap-3'>
           <section className={PANEL}>
+            {/* A change of the right to edit restarts the fields as a change of clip does, so a draft typed before the
+                right went is dropped (inner#2291 design 7.2). */}
             {selected === undefined ? <p className='text-muted-foreground'>{t('timeline.selectClip')}</p>
-              : <TimelineSelectedProperties key={selected.id} spaceId={spaceId} document={document} web={web} clip={selected} atFrame={selectedAtFrame}
+              : <TimelineSelectedProperties key={`${selected.id}:${readOnly}`} spaceId={spaceId} document={document} web={web} clip={selected} atFrame={selectedAtFrame}
                 labels={labels} readOnly={readOnly} placement={placement} onCommit={commitCommand} focusBody={focusTextId === selected.id}
                 elementFailed={failedIds.has(selected.id)} onRetry={retryLayer} webCopy={selectedWebCopy} upload={selectedUpload} />}
           </section>

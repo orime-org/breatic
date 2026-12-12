@@ -4580,7 +4580,8 @@ function CanvasSpaceInner({
         gesture.begin([groupId], groupId);
       },
       reportGroupResize: (): void => {
-        if (readOnly) return;
+        // The live right: xyflow keeps the callbacks of the render the press began in.
+        if (readOnlyRef.current) return;
         gesture.update();
       },
       commitGroupResize: (groupId, rect): void => {
@@ -4589,8 +4590,9 @@ function CanvasSpaceInner({
         const start = resizeStartRef.current;
         resizeStartRef.current = null;
         // Same as the drag stop: read-only can arrive mid-gesture, and the
-        // field comes down without a final value.
-        if (readOnly) {
+        // field comes down without a final value. Read live: xyflow ends the
+        // resize with the callbacks of the render the press began in.
+        if (readOnlyRef.current) {
           gesture.abandon();
           return;
         }
