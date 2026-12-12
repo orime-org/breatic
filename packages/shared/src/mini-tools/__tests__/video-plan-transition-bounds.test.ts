@@ -97,7 +97,7 @@ describe("transition duration bounds (§13.5; canvas design §4, frames-split §
   });
 
   // The field takes whole hundredths: a junction whose bounds hold none takes no transition (round 7 finding 4).
-  it.each([[30, 2], [30, 3], [24, 2], [24, 3]])("is null when no whole hundredth lies within the bounds: %d fps, a %d-frame shorter clip", (rate, frames) => {
+  it.each([[30, 2], [24, 2], [60, 2]])("is null when no whole hundredth lies within the bounds: %d fps, a %d-frame shorter clip", (rate, frames) => {
     expect(api.transitionDurationBounds(clips(100, frames), rates(fps(rate)))).toBeNull();
     const [first, second] = clips(100, frames);
     expect(api.fitTransitions([{ ...first!, transition: { kind: "fade", duration: 1 / rate } }, second!], rates(fps(rate)))[0]!.transition).toEqual(CUT);
