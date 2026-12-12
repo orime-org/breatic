@@ -559,6 +559,8 @@
       "existing": "On canvas",
       "rerun": "Generate again",
       "delete": "Delete",
+      "deleteNode": "Node: {name}",
+      "deleteEdge": "Edge: {from} → {to}",
       "locate": "Locate",
       "conflicted": "Not applied: {list}. Ask the Agent to read the Canvas again.",
       "conflict": {

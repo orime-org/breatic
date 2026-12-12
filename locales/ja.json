@@ -559,6 +559,8 @@
       "existing": "既存",
       "rerun": "再生成",
       "delete": "削除",
+      "deleteNode": "ノード：{name}",
+      "deleteEdge": "接続：{from} → {to}",
       "locate": "位置を表示",
       "conflicted": "適用されませんでした：{list}。Agent に Canvas を読み直させてください。",
       "conflict": {

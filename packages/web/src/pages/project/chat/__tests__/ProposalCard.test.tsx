@@ -1339,8 +1339,8 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     renderCard(PRUNE);
 
     const deleted = screen.getByTestId('proposal-delete');
-    expect(textsIn(deleted, 'proposal-delete-node')).toEqual(['Alt layout', 'Alt colour']);
-    expect(textsIn(deleted, 'proposal-delete-edge')).toEqual(['Sketch → Alt layout']);
+    expect(textsIn(deleted, 'proposal-delete-node')).toEqual(['Node: Alt layout', 'Node: Alt colour']);
+    expect(textsIn(deleted, 'proposal-delete-edge')).toEqual(['Edge: Sketch → Alt layout']);
     expect(screen.queryByTestId('proposal-change')).toBeNull();
     const chips = screen.getAllByTestId('proposal-chip');
     const removed = chips.filter((chip) => chip.getAttribute('data-removed') === 'true').map((chip) => chip.textContent);

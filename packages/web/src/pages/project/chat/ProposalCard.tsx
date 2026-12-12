@@ -304,7 +304,7 @@ export const ProposalCard = React.memo(function ProposalCard({
   return (
     <div
       data-testid='proposal-card'
-      className='mt-2 flex flex-col gap-2 rounded-overlay border border-border bg-popover px-3 py-2.5'
+      className='mt-2 flex flex-col gap-3 rounded-overlay border border-border bg-popover px-3 py-2.5'
     >
       {proposal.rationale ? (
         <div className='text-sm font-semibold text-foreground'>{proposal.rationale}</div>
@@ -317,21 +317,22 @@ export const ProposalCard = React.memo(function ProposalCard({
       <div className='flex flex-wrap items-center gap-1.5 text-xs'>
         {shape.map((group, g) => (
           <React.Fragment key={`run-${String(g)}`}>
-            {g > 0 ? (
-              // Two runs side by side with nothing between them read as one.
-              // A divider rather than an arrow: an arrow would say the run on
-              // its left feeds the one on its right, which is what these two
-              // deliberately do not do.
-              <span
-                data-testid='proposal-divider'
-                aria-hidden='true'
-                className='text-border'
-              >
-                |
-              </span>
-            ) : null}
             {group.map((layer, l) => (
-              <React.Fragment key={`layer-${String(l)}`}>
+              // A divider or an arrow wraps with the layer after it, so a line never ends on one.
+              <span key={`layer-${String(l)}`} className='flex items-center gap-1.5'>
+                {g > 0 && l === 0 ? (
+                  // Two runs side by side with nothing between them read as one.
+                  // A divider rather than an arrow: an arrow would say the run on
+                  // its left feeds the one on its right, which is what these two
+                  // deliberately do not do.
+                  <span
+                    data-testid='proposal-divider'
+                    aria-hidden='true'
+                    className='text-muted-foreground'
+                  >
+                    |
+                  </span>
+                ) : null}
                 {l > 0 ? (
                   <ArrowRight
                     data-testid='proposal-arrow'
@@ -359,12 +360,12 @@ export const ProposalCard = React.memo(function ProposalCard({
                     >
                       {chip.label}
                       {chip.existing && !chip.removed ? (
-                        <span className='ml-1 rounded-chrome-sm bg-muted px-1 text-muted-foreground'>{t('chat.proposal.existing')}</span>
+                        <span className='ml-1 rounded-chrome-sm bg-muted px-1.5 text-muted-foreground'>{t('chat.proposal.existing')}</span>
                       ) : null}
                     </span>
                   ))}
                 </span>
-              </React.Fragment>
+              </span>
             ))}
           </React.Fragment>
         ))}
@@ -388,10 +389,10 @@ export const ProposalCard = React.memo(function ProposalCard({
           <div className='font-medium text-foreground'>{t('chat.proposal.delete')}</div>
           <ul className='list-disc pl-4 text-muted-foreground'>
             {edits.removedNodes.map((name, i) => (
-              <li key={`node-${String(i)}`} data-testid='proposal-delete-node'>{name}</li>
+              <li key={`node-${String(i)}`} data-testid='proposal-delete-node'>{t('chat.proposal.deleteNode', { name })}</li>
             ))}
             {edits.removedEdges.map((edge, i) => (
-              <li key={`edge-${String(i)}`} data-testid='proposal-delete-edge'>{`${edge.from} → ${edge.to}`}</li>
+              <li key={`edge-${String(i)}`} data-testid='proposal-delete-edge'>{t('chat.proposal.deleteEdge', { from: edge.from, to: edge.to })}</li>
             ))}
           </ul>
         </div>
@@ -496,8 +497,7 @@ const WrittenWords = React.memo(function WrittenWords({ node }: { node: Proposal
 const LocateButton = React.memo(function LocateButton({ nodeId, onLocate }: { nodeId: string; onLocate: (nodeId: string) => void }): React.JSX.Element {
   const t = useTranslation();
   return (
-    <Button data-testid='proposal-locate' variant='ghost' size='sm' className='h-6 shrink-0 px-1.5 text-xs' onClick={() => onLocate(nodeId)}>
-      <LocateFixed className='size-3.5' aria-hidden='true' />
+    <Button data-testid='proposal-locate' variant='outline' size='compact' className='shrink-0 text-xs' icon={<LocateFixed className='size-3.5' aria-hidden='true' />} onClick={() => onLocate(nodeId)}>
       {t('chat.proposal.locate')}
     </Button>
   );

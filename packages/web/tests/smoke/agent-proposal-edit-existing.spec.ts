@@ -175,7 +175,7 @@ test('Apply deletes the node it lists under Delete', async () => {
   await addNode('text', 'n-drop', 'Old draft', 400);
   const card = await cardFor([{ existing: 'n-drop', role: 'written', type: 'text', name: 'Old draft', remove: true, before: { name: 'Old draft', text: 'Notes for the shoot' } }]);
 
-  await expect(card.getByTestId('proposal-delete-node')).toHaveText('Old draft');
+  await expect(card.getByTestId('proposal-delete-node')).toHaveText('Node: Old draft');
   await card.getByTestId('proposal-apply').click();
 
   await expect.poll(nodesNow, { timeout: 10_000 }).toEqual([{ id: 'n-keep', name: 'Keep' }]);

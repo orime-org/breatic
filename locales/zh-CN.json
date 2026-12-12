@@ -559,6 +559,8 @@
       "existing": "已有",
       "rerun": "重新生成",
       "delete": "删除",
+      "deleteNode": "节点：{name}",
+      "deleteEdge": "连线：{from} → {to}",
       "locate": "定位",
       "conflicted": "没有应用：{list}。请让 Agent 重新读取这个 Canvas。",
       "conflict": {

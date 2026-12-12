@@ -102,6 +102,7 @@ function messageCalls(): MessageCall[] {
     joinCap: getMiniToolsConfig().join_max_clips,
     sampleCanvas: "Board",
     sampleNode: "Hero",
+    sampleSource: "Sketch",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
   };
   return [...source.matchAll(/\bt\("([\w.-]+)"(?:, (\{[^}]*\}))?\)/g)].map((m) => [

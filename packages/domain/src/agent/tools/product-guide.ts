@@ -320,6 +320,7 @@ export function renderProductGuide(): string {
   // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
   const sampleCanvas = "Board";
   const sampleNode = "Hero";
+  const sampleSource = "Sketch";
   const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
   return [
     "## The top bar",
@@ -1759,7 +1760,8 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.proposal.field.lyrics"))}, and a slot the proposal fills from another node, or a new step's result goes into, ` +
       "shows what it held, an arrow and what goes in (a step after an @), which replaces what it held. Nodes generated again with nothing " +
       `changed are listed under ${quoted(t("chat.proposal.rerun"))}, each with its own ${quoted(t("chat.proposal.locate"))} button, and ` +
-      `the nodes and lines it deletes under ${quoted(t("chat.proposal.delete"))}, a line written as the two names with an arrow.`,
+      `the nodes and lines it deletes under ${quoted(t("chat.proposal.delete"))}, each saying which it is, such as ` +
+      `${quoted(t("chat.proposal.deleteNode", { name: sampleNode }))} or ${quoted(t("chat.proposal.deleteEdge", { from: sampleSource, to: sampleNode }))}.`,
     `Its buttons are ${quoted(t("chat.proposal.applyAndRun"))} then ${quoted(t("chat.proposal.apply"))}, the first only when the card ` +
       "has something to generate, and neither asks which " +
       "canvas: pressing one opens that canvas and, when every node the proposal changes is still as it was when the " +

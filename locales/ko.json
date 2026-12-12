@@ -559,6 +559,8 @@
       "existing": "기존",
       "rerun": "다시 생성",
       "delete": "삭제",
+      "deleteNode": "노드: {name}",
+      "deleteEdge": "연결: {from} → {to}",
       "locate": "위치 보기",
       "conflicted": "적용하지 않았습니다: {list}. Agent에게 Canvas를 다시 읽게 해 주세요.",
       "conflict": {
