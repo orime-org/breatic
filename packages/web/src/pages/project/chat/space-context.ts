@@ -14,19 +14,17 @@
  * document to its start, a canvas by level of detail.
  */
 
-import type { QueryClient } from '@tanstack/react-query';
 import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
 import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
 
-import { readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
+import { nodeDataMap, readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
-import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 import type { FitInput } from '@web/pages/project/chat/canvas-fit';
@@ -101,7 +99,6 @@ export interface CanvasRead extends FitInput {
  * read of Spaces the Agent asked for gives it.
  * @param doc - The canvas document, synced.
  * @param spaceId - The canvas, whose render buffer says what is selected.
- * @param queryClient - Holds each model's first voice.
  * @param catalog - The model catalog.
  * @param firstVoiceOf - Reads each model's first voice.
  * @param picked - Only these nodes, and a group's members with it; every node when absent.
@@ -110,7 +107,6 @@ export interface CanvasRead extends FitInput {
 export function readCanvas(
   doc: Y.Doc,
   spaceId: string,
-  queryClient: QueryClient,
   catalog: ModelCatalog,
   firstVoiceOf: FirstVoiceOf,
   picked?: readonly string[],
@@ -120,7 +116,7 @@ export function readCanvas(
   const snapshot = snapshotOfPick(
     { nodes, edges: links },
     picked ?? nodes.map((n) => n.id),
-    { ...pickReaders(queryClient, catalog, doc), firstVoiceOf },
+    { dataOf: (id) => nodeDataMap(doc, id), catalog, firstVoiceOf },
   );
   if (snapshot === null) return { nodes: [], edges: [], links: [] };
   const selected = selectedOn(spaceId, nodes);

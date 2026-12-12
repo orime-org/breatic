@@ -804,8 +804,7 @@ describe('the read record a read canvas carries (inner#2039 design 5.1)', () => 
     // The length at which the earlier node goes by name only and the later one
     // keeps a cut text, found with the packing the read itself uses.
     const { readCanvas, fitCanvasContent } = await import('@web/pages/project/chat/space-context');
-    const client = warmClient();
-    const fitted = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, client, CATALOG, () => null);
+    const fitted = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, CATALOG, () => null);
     let max = 0;
     for (let at = 1_500; at > 40; at -= 1) {
       const { detail } = fitCanvasContent(fitted, at, { id: canvas.id, name: canvas.name });
@@ -816,7 +815,7 @@ describe('the read record a read canvas carries (inner#2039 design 5.1)', () => 
     }
     expect(max).toBeGreaterThan(0);
 
-    const got = await read([{ id: 'c1' }], { queryClient: client, limits: { spaceReadMaxChars: max, spaceReadTimeoutMs: 5_000 } });
+    const got = await read([{ id: 'c1' }], { queryClient: warmClient(), limits: { spaceReadMaxChars: max, spaceReadTimeoutMs: 5_000 } });
 
     const sent = JSON.parse((got[0] as { content: string }).content) as { nodes: Array<Record<string, unknown>> };
     expect(Object.keys(sent.nodes.find((n) => n.id === 'a') ?? {}).sort()).toEqual(['id', 'name', 'type']);
