@@ -42,7 +42,7 @@ import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolPanelContainer, type VideoToolPresentation } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
 import { CanvasContext } from '../../canvas-context';
-import { addNode, type CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { addNode, getCanvasUndoManager, nodeDataMap, type CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { commitVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
 import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
 import { miniToolsApi } from '@web/data/api/mini-tools';
@@ -149,5 +149,58 @@ describe('what the panel reads for its rows and the Dialog', () => {
     await waitFor(() => expect(screen.getByTestId('mini-tool-credit')).toHaveTextContent('7'), { timeout: 4000 });
     act(() => screen.getByRole('button', { name: t('canvas.miniTool.videoUI.editTimeline') }).click());
     expect(await screen.findByTestId('video-timeline-credit')).toHaveTextContent('7');
+  });
+});
+
+// Round 8 finding 1 (frames-split §5.4; pick path in VideoToolPanelContainer): a draft applied to new versions keeps a
+// junction only while it fits the new grids, the way a pick does, so the draft shown is the one admission takes.
+describe('applying a transitions draft to updated videos', () => {
+  const old = { toolInputId: '0'.repeat(64), planSha256: '1'.repeat(64) };
+  const SECOND = '60000000-0000-4000-8000-000000000002';
+
+  /**
+   * Mounts the panel over a draft set on earlier versions of both videos, with a 0.5 s fade before a 10-frame second clip.
+   */
+  function mountStale(): void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    seedUsablePresentation(client, projectId, inputURL);
+    const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+    addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
+    const initial = createVideoToolDraft('video.transitions', { nodeId, canonicalURL: sourceURL, mediaInfo }, presentationRef, grid.frameCount);
+    const host = initial.inputs[0]!.inputId;
+    const second = { inputId: SECOND, url: inputURL, mediaInfo: { ...mediaInfo, duration: 3 } };
+    // Half of ten frames at 25 fps is 0.2 s, so a 0.5 s fade does not fit the selected grids.
+    const draft: VideoToolDraftById['video.transitions'] = { ...initial, inputs: [...initial.inputs, second], presentationRef: { [host]: old, [SECOND]: old },
+      params: { clips: [{ ...initial.params.clips[0]!, transition: { kind: 'fade', duration: 0.5 } }, { clipId: '50000000-0000-4000-8000-000000000002', inputId: SECOND, in: 0, out: 10, transition: { kind: 'cut', duration: 0 } }] } };
+    commitVideoToolDraft(doc, nodeId, 'video.transitions', draft);
+    canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.transitions', { sourceContent: sourceURL, params: {} });
+    const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, coverUrl: COVER, ...mediaInfo } };
+    const proposed: object = { nodes: [node] };
+    render(<QueryClientProvider client={client}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.transitions' node={node} presentation={ready} onRunVideo={vi.fn().mockResolvedValue({ kind: 'done', result: {} })} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+  }
+
+  /**
+   * The transitions draft stored on the node.
+   * @returns The draft.
+   */
+  function storedDraft(): VideoToolDraftById['video.transitions'] {
+    return nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId)!.get('miniToolDraft:video.transitions') as VideoToolDraftById['video.transitions'];
+  }
+
+  it('makes a fade that no longer fits a Cut, in the same write that binds the new versions, undone in one step', async () => {
+    mountStale();
+    const name = docName.canvasSpace(projectId, spaceId);
+    const undo = getCanvasUndoManager(getDoc(name), name);
+    undo.stopCapturing();
+    expect(screen.getByTestId('video-tool-stale')).toBeInTheDocument();
+    act(() => screen.getByRole('button', { name: t('canvas.miniTool.videoUI.applyToVideo') }).click());
+    await waitFor(() => expect(screen.queryByTestId('video-tool-stale')).toBeNull());
+    const applied = storedDraft();
+    expect(applied.params.clips[0]!.transition).toEqual({ kind: 'cut', duration: 0 });
+    expect(applied.presentationRef?.[SECOND]).toEqual({ toolInputId: 'd'.repeat(64), planSha256: 'f'.repeat(64) });
+    act(() => { undo.undo(); });
+    const undone = storedDraft();
+    expect(undone.params.clips[0]!.transition).toEqual({ kind: 'fade', duration: 0.5 });
+    expect(undone.presentationRef?.[SECOND]).toEqual(old);
   });
 });
