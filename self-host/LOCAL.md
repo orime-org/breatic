@@ -198,6 +198,22 @@ type = "durable-object"
 storage = "sqlite"
 
 [[env.production.containers]]
+class_name = "MiniToolContainerGl"
+image = "./Dockerfile"
+image_build_context = "../.."
+instance_type = "standard-4"
+max_instances = 1
+image_vars = { VARIANT = "gl" }
+
+[[env.production.durable_objects.bindings]]
+name = "MINI_TOOL_GL"
+class_name = "MiniToolContainerGl"
+
+[env.production.exports.MiniToolContainerGl]
+type = "durable-object"
+storage = "sqlite"
+
+[[env.production.containers]]
 class_name = "LongMediaContainer"
 image = "./Dockerfile"
 image_build_context = "../.."
@@ -257,7 +273,7 @@ default_retention = { success_retention = "1 day", error_retention = "1 day" }
 directory = "./assets"
 ```
 
-`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets a web-animation model call stop when its container drops the request. Every container class, the completion outbox and the three Workflows above are required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA`, `WEB_READER`, `COMPLETIONS`, `UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW` or `PEAKS_WORKFLOW`, or the secret `INGEST_SHARED_SECRET`, answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy: when upgrading, copy the `COMPLETIONS` binding, the `[env.production.exports.CompletionOutbox]` entry and the three `[[env.production.workflows]]` blocks into your existing `wrangler.toml`. The Workflows keep finished instances for one day; leave `default_retention` as it is. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. `[env.production.assets]` is required too: it serves the font set that every Timeline preview with text reads, under `/web-animation/fonts/`, whether or not web animation is enabled, and `deploy:worker` lays the font set out into `assets/` before it deploys. A configuration created before this block was added needs it before the next deploy, and the ingest Worker is deployed with it before web. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
+`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets a web-animation model call stop when its container drops the request. Every container class, the completion outbox and the three Workflows above are required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA`, `WEB_READER`, `COMPLETIONS`, `UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW` or `PEAKS_WORKFLOW`, or the secret `INGEST_SHARED_SECRET`, answers every request with 500 naming it. `MINI_TOOL_GL` is the one optional container binding: its class `MiniToolContainerGl` builds the `gl` variant of the same Dockerfile (`image_vars = { VARIANT = "gl" }`, without which the block builds the standard image) and renders the overlap of a Transitions export; a Worker without it answers those jobs 503 naming the binding, so every Crossfade or Wipe export fails while Cut still works. A configuration created before these lines were added needs them before the next deploy: when upgrading, copy the `COMPLETIONS` binding, the `[env.production.exports.CompletionOutbox]` entry and the three `[[env.production.workflows]]` blocks into your existing `wrangler.toml`. The Workflows keep finished instances for one day; leave `default_retention` as it is. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. `[env.production.assets]` is required too: it serves the font set that every Timeline preview with text reads, under `/web-animation/fonts/`, whether or not web animation is enabled, and `deploy:worker` lays the font set out into `assets/` before it deploys. A configuration created before this block was added needs it before the next deploy, and the ingest Worker is deployed with it before web. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
 
 Each application stack needs its own Worker: every stack's `worker` service pulls the Worker's one shared completion outbox, so two stacks on one Worker take each other's upload and generation results. For multiple instances in one Cloudflare account, give each a distinct production `name`, Workflow `name`s, bucket and shared secret. Do not overwrite an existing Worker. This deployment configuration has no `[dev].port`, `remote=true` or `.dev.vars`.
 
