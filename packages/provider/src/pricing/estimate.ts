@@ -705,7 +705,7 @@ export async function estimateCost(rules: PricingRules, availability: Availabili
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured, and the exclusive one when there is one.
  * @param input - The prepared run.
- * @param given - The caller's mode.
+ * @param route - The caller's mode.
  * @returns The refusal, or null when one of them takes the run, none is configured (which servability answers), or
  *   none of the configured ones has pricing for the model.
  */
