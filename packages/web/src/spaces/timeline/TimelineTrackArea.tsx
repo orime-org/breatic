@@ -130,9 +130,9 @@ interface ClipProps {
  */
 function TrimHandle({ clipId, mode }: { clipId: string; mode: 'trim-start' | 'trim-end' }): React.JSX.Element {
   const { attributes, listeners, setNodeRef } = useDraggable({ id: `${mode}:${clipId}`, data: { mode, clipId } });
-  // The transparent band either side widens what the pointer can catch; the visible bar stays 6px.
+  // The transparent band of 9px either side makes what the pointer can catch 24px wide (WCAG 2.5.8); the visible bar stays 6px.
   return <div ref={setNodeRef} {...listeners} {...attributes} tabIndex={-1} role='presentation' data-testid={`timeline-${mode}-${clipId}`}
-    className={cn('absolute inset-y-0 z-10 w-1.5 cursor-ew-resize bg-active-border before:absolute before:inset-y-0 before:-inset-x-2 before:content-[""]', mode === 'trim-start' ? 'left-0 rounded-l-chrome' : 'right-0 rounded-r-chrome')} />;
+    className={cn('absolute inset-y-0 z-10 w-1.5 cursor-ew-resize bg-active-border before:absolute before:inset-y-0 before:-inset-x-[9px] before:content-[""]', mode === 'trim-start' ? 'left-0 rounded-l-chrome' : 'right-0 rounded-r-chrome')} />;
 }
 
 /**
