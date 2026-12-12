@@ -758,7 +758,7 @@ test('transitions: the preview plays two videos of different sizes, before and a
     await dialog.getByRole('button', { name: 'Swap order' }).click();
     await expect(dialog.getByText('Preview unavailable. Try again.')).toHaveCount(0);
     // A crossfade length typed key by key keeps every key.
-    const type = dialog.getByRole('combobox').filter({ hasNotText: /^\d+\./ });
+    const type = dialog.getByRole('combobox').filter({ hasNotText: /^\d+ · / });
     await type.click();
     await c.page.getByRole('option', { name: 'Crossfade' }).click();
     const overlap = dialog.getByTestId('video-clip-overlap');
