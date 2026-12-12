@@ -824,8 +824,10 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
           // More planned outputs than one run creates are refused here, before any node is made (frames-split §10.7).
           : splitOverCap ? t('canvas.miniTool.videoUI.tooManyOutputs', { max: maxOutputs }) : undefined;
   /**
-   * Binds the stale draft, values unchanged, to the selected version (frames-split §7.13 Rebind); a cut, an erase range
-   * end or anchor, or a lip-sync anchor outside its grid keeps the draft stale and says to adjust it first (demo decision D9).
+   * Binds the stale draft to the selected version (frames-split §7.13 Rebind); a cut, an erase range end or anchor, a
+   * lip-sync anchor or a transitions clip outside its grid keeps the draft stale and says to adjust it first (demo decision
+   * D9). A transition that no longer fits the new grids becomes a Cut, as a pick makes it (frames-split §5.4), in the same
+   * write as the new refs, so the draft shown is the one admission takes and one undo restores both.
    * @throws {never} Never.
    */
   function rebind(): void {
@@ -840,7 +842,13 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     }
     if (outsideCuts.length > 0 || eraseDraft !== null && grid !== null && eraseOutsideGrid(eraseDraft, grid.frameCount)
       || lipSyncDraft !== null && grid !== null && lipSyncDraft.params.anchor.frameIndex >= grid.frameCount) { setOutsideFound(current.revision); toast.warning(t('canvas.miniTool.videoUI.settingsOutOfRange')); return; }
-    rebindVideoToolDraft(doc, nodeId, toolId, boundRefs, current.revision);
+    let fitted: VideoToolDraftById['video.transitions']['params'] | undefined;
+    if (transitionDraft !== null) {
+      const { clips } = transitionDraft.params;
+      const rates = Object.fromEntries(clips.flatMap((clip) => { const fps = inputGrids.get(clip.inputId)?.fps; return fps === undefined ? [] : [[clip.inputId, fps] as const]; }));
+      try { fitted = { clips: fitTransitions(clips, rates) }; } catch { fitted = { clips: clips.map((clip) => ({ ...clip, transition: { kind: 'cut' as const, duration: 0 } })) }; }
+    }
+    rebindVideoToolDraft(doc, nodeId, toolId, boundRefs, current.revision, fitted);
   }
   /**
    * Freezes exactly the visible source frame at the press before execution.

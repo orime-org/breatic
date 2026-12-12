@@ -12,6 +12,7 @@ import {
   type InputPresentationRef,
   type MiniToolPresentationRef,
   type VideoToolAnalysisRef,
+  type VideoToolDraft,
   type VideoToolDraftById,
   type VideoToolDraftReading,
   type VideoToolId,
@@ -82,22 +83,24 @@ export function readVideoToolDraft<K extends VideoToolId>(
 }
 
 /**
- * Binds the stored draft, values unchanged, to the selected version as a new draft (frames-split §7.13 Rebind): a new
- * draftId and revision under the selected presentationRef, and the analysis references of the old draft dropped, as one
- * undo step. The caller has checked the values against the selected grid.
+ * Binds the stored draft to the selected version as a new draft (frames-split §7.13 Rebind): a new draftId and revision
+ * under the selected presentationRef, and the analysis references of the old draft dropped, as one undo step. The caller
+ * has checked the values against the selected grid; values the selected grids change (a transition that no longer fits
+ * becomes a Cut) come in `params` and are written in the same step, so one undo restores both.
  * @param doc - The live canvas document.
  * @param nodeId - The host node.
  * @param toolId - The tool being rebound.
  * @param presentationRef - The selected version's ref, or each clip input's for transitions.
  * @param revision - The revision the user saw; a draft changed since is not rebound.
+ * @param params - The draft's values fitted to the selected grids; omitted, they stay as stored.
  * @returns Whether the draft was rebound.
  * @throws {never} A missing, malformed or changed draft is left unchanged.
  */
-export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoToolId, presentationRef: MiniToolPresentationRef | InputPresentationRef, revision: string): boolean {
+export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoToolId, presentationRef: MiniToolPresentationRef | InputPresentationRef, revision: string, params?: VideoToolDraft['params']): boolean {
   const data = nodeDataMap(doc, nodeId);
   const reading = readVideoToolDraft(doc, nodeId, toolId);
   if (data === null || reading.state !== 'supported' || reading.draft.revision !== revision) return false;
-  const next = videoToolDraftSchema(toolId).parse({ ...reading.draft, draftId: newId(), revision: newId(), presentationRef: structuredClone(presentationRef) });
+  const next = videoToolDraftSchema(toolId).parse({ ...reading.draft, draftId: newId(), revision: newId(), presentationRef: structuredClone(presentationRef), ...(params === undefined ? {} : { params }) });
   const references = videoToolAnalysisRefs(Object.fromEntries(data.entries()))
     .filter((reference) => reference.draftId === reading.draft.draftId && reference.toolId === toolId);
   const name = docNameOf(doc);
