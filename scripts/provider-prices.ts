@@ -233,7 +233,7 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
     const prompt = binding.prompt_field === undefined ? "" : SAMPLE_PROMPT;
     const inputs = buildBody(binding, { params, prompt });
     const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: {}, placeholders: [], durationsMissing: [] });
-    const local = read === undefined ? "no rule" : "rejected" in read ? `refused (${JSON.stringify(read.rejected)})` : read.estimate.usd;
+    const local = read === undefined ? "no rule" : "refusals" in read ? `refused (${JSON.stringify(read.refusals[0])})` : read.estimate.usd;
     let live: number | string;
     try {
       const answer = await json(`${WAVESPEED}/model/price`, { method: "POST", headers, body: JSON.stringify({ model_id: binding.model_id, inputs }) });

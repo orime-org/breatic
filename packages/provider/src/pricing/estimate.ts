@@ -534,20 +534,18 @@ async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: rea
   const turns = rule.dialogue === undefined ? undefined : dialogueTurns(rule.dialogue, input.params, written);
   if (rule.dialogue !== undefined && turns !== undefined) run.fields[rule.dialogue.field] = turns;
   const held = [...(await allHeld(vendor, ours)), ...(await allHeld(rule.rejects ?? [], run))].map((hit) => sized(hit, written));
-  const [rejected, ...more] = [...outside, ...held];
-  if (rejected !== undefined) return { rejected, refusals: [rejected, ...more] };
+  const [first, ...more] = [...outside, ...held];
+  if (first !== undefined) return { refusals: [first, ...more] };
   try {
     return { estimate: await estimateOn(rule, input, run) };
   } catch (error) {
     const priceless = { reason: `${rule.upstream}'s price for this run could not be computed`, evaluationError: evaluationMessage(error) };
-    return { rejected: priceless, refusals: [priceless] };
+    return { refusals: [priceless] };
   }
 }
 
-/**
- * One upstream's answer on a run: the first reason it cannot take it, with every reason, or what it would charge.
- */
-export type Assessment = { rejected: RejectedInput; refusals: readonly RejectedInput[] } | { estimate: Estimate };
+/** One upstream's answer on a run: every reason it cannot take it, the first one first, or what it would charge. */
+type Assessment = { refusals: readonly [RejectedInput, ...RejectedInput[]] } | { estimate: Estimate };
 
 /**
  * The rejection half of `assess`, for tests and the body script.
@@ -558,7 +556,7 @@ export type Assessment = { rejected: RejectedInput; refusals: readonly RejectedI
  */
 export async function rejectedInput(rules: PricingRules, upstream: string, input: EstimateInput): Promise<RejectedInput | undefined> {
   const read = await assess(rules, upstream, input);
-  return read !== undefined && "rejected" in read ? read.rejected : undefined;
+  return read !== undefined && "refusals" in read ? read.refusals[0] : undefined;
 }
 
 /**
@@ -571,9 +569,8 @@ export async function rejectedInput(rules: PricingRules, upstream: string, input
  * @param rules - The model's pricing rules, whose entries carry each upstream's input limits.
  * @param upstream - The upstream.
  * @param input - The prepared run, with the caller's live clones when it knows them.
- * @returns The first reason it cannot take the run (a param and value, the reason of a condition, or the reason and
- *   the evaluation error) with every such reason in that order; or the estimate; undefined when the rules list no such
- *   upstream.
+ * @returns Every reason it cannot take the run (a param and value, the reason of a condition, or the reason and the
+ *   evaluation error), the first one first; or the estimate; undefined when the rules list no such upstream.
  */
 export async function assess(rules: PricingRules, upstream: string, input: EstimateInput): Promise<Assessment | undefined> {
   const rule = ruleOf(rules, upstream);
