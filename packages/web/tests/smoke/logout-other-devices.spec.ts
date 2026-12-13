@@ -70,7 +70,8 @@ test.describe('sign out of other devices', () => {
     await expect(page.getByTestId('project-page')).toBeVisible({ timeout: 30_000 });
 
     // Device two: its own sign-in, so its own session.
-    const other = await browser.newContext();
+    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
+    const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const otherPage = await other.newPage();
     await signIn(otherPage, made.email, made.password);
     await otherPage.goto(`/project/${projectId}`);

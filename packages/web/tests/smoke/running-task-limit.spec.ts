@@ -87,7 +87,8 @@ test('generations past the running-task limit queue, start in turn and cancel wh
   let projectId: string | undefined;
   try {
     runScript('set-smoke-tier.ts', { userId, tier: 'base' });
-    context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
+    context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, storageState: { cookies: [], origins: [] } });
     const api = context.request;
     await dataOf(await api.post('/api/v1/auth/login', { data: admin }), 'sign the admin in');
     await dataOf(

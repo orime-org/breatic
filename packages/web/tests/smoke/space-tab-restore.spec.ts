@@ -303,7 +303,8 @@ test('keeps one account’s strip out of the next account’s hands', async ({ b
   // names (`POST /auth/logout` invalidates the current one), and the stored
   // cookie names the one every other case opens with — measured: the two
   // cases after this one then found a project page with no canvas on it.
-  const context = await browser.newContext({ viewport: VIEWPORT });
+  // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
+  const context = await browser.newContext({ viewport: VIEWPORT, storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   const first = credentialsFor('A');
   await signIn(page, first.email, first.password);

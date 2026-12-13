@@ -52,7 +52,8 @@ test('three connections to a Space capped at two leave exactly one read-only', a
   let joinedUserId: string | undefined;
   try {
     runScript('set-smoke-tier.ts', { userId, tier: 'base' });
-    adminContext = await browser.newContext();
+    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
+    adminContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const api = adminContext.request;
     await dataOf(await api.post('/api/v1/auth/login', { data: admin }), 'sign the admin in');
     await dataOf(
