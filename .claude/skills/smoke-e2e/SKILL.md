@@ -17,6 +17,7 @@ Driving the canvas, timing assertions and measuring geometry have their own trap
 |---|---|
 | The listener is yours | `lsof -nP -iTCP:<port> -sTCP:LISTEN -t`, then `ps -o pid,etime,command -p <pid>`: the command line must hold your worktree's path; for starting and reusing the stack, invoke `/dev-processes` ([SKILL.md](../dev-processes/SKILL.md#starting-the-stack)) |
 | A library change is built | After editing `shared`, `core` or `domain` without root `pnpm dev` running, `pnpm build --filter=@breatic/<pkg>...`; then the listener's start time must be later than the build. An empty PID means it is restarting: wait for the new one |
+| Uploads can finish | `scripts/dev.mjs` refuses to start the local ingest Worker when `wrangler.toml` lacks a binding `wrangler.toml.template` declares (it prints `is not starting` in the `pnpm dev` output), and every spec that uploads then times out on its pending upload; after merging `main`, look for that line and copy any new blocks from the template |
 | The browser loaded new code | A long-running dev server can serve `504 (Outdated Optimize Dep)` for modules after a merge, or render perfectly from code built before your change; restart `pnpm dev` before judging red or green |
 
 Never probe a port with `/dev/tcp`: it is a bash pseudo-device, so under zsh the probe always fails and every port reads as free.
