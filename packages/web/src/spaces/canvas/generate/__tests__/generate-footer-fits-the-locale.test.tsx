@@ -16,15 +16,17 @@ import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
  * name its list shows, gives way first.
  */
 describe('the generate footer in a long locale', () => {
-  it('keeps the settings and camera pills at their own width', () => {
-    expect(PARAMS_PILL_CLASS.split(' ')).toContain('shrink-0');
+  it('lets the settings and camera pills give way only once the mode pill has, so the run button stays in the panel', () => {
+    const classes = PARAMS_PILL_CLASS.split(' ');
+    expect(classes).toContain('min-w-0');
+    expect(classes).not.toContain('shrink-0');
   });
 
-  it('lets the mode pill shrink and cut its name', () => {
+  it('lets the mode pill give way first, cutting its name', () => {
     render(<ModePill value='t2v' options={[{ value: 't2v', testId: 'mode-t2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
     const classes = screen.getByTestId('mode').className.split(' ');
     expect(classes).toContain('min-w-0');
-    expect(classes).not.toContain('shrink-0');
+    expect(classes).toContain('shrink-[999]');
   });
 
   it('lets the model pill grow to show a variant name and keeps it at that width (inner#2192)', () => {

@@ -392,10 +392,11 @@ describe('VideoParamsPicker shots section (inner#2037)', () => {
     expect(screen.getByTestId('generate-video-params-trigger').textContent).toBe(label);
   });
 
-  it('keeps its width when the row is full, as the mode pill gives way (inner#2384), and truncates a summary past its cap', () => {
+  it('gives way once the mode pill has, truncating its text, as the model pill keeps its width (inner#2192, inner#2384)', () => {
     render(<VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}} />);
     const pill = screen.getByTestId('generate-video-params-trigger');
-    expect(pill).toHaveClass('shrink-0');
+    expect(pill.className).not.toContain('shrink-0');
+    expect(pill).toHaveClass('min-w-0');
     expect(pill.querySelector('span')?.className).toContain('truncate');
   });
 });

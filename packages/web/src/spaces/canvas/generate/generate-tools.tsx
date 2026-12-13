@@ -33,11 +33,12 @@ import { PreviewImg } from '@web/components/PreviewImg';
 /**
  * The params pill every Generate panel draws in its footer (image, video,
  * audio): one look and one width cap, so the three read as the same control.
- * It keeps its width in a full footer: the settings it summarises (duration,
- * resolution) show nowhere else, while the mode and model pills give way.
+ * In a full footer it gives way only once the mode pill has: the settings it
+ * summarises (duration, resolution) show nowhere else, and the run button
+ * still has to stay inside a narrow panel.
  */
 export const PARAMS_PILL_CLASS =
-  'flex h-8 shrink-0 max-w-[150px] items-center gap-1 rounded-full border border-border bg-background ' +
+  'flex h-8 min-w-0 max-w-[150px] items-center gap-1 rounded-full border border-border bg-background ' +
   'px-2.5 text-xs text-foreground transition-colors hover:bg-accent ' +
   'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
