@@ -21,9 +21,8 @@ import { useTranslation } from '@web/i18n/use-translation';
 import type { ProjectRole } from '@breatic/shared';
 
 /**
- * Role → i18n key. Roles are frozen product vocabulary (#1336): the key
- * resolves to the same Title-Case English label ('Owner' / 'Editor' /
- * 'Viewer') in every locale, so the chip never localizes the role name.
+ * Role → i18n key: the chip names the role in the interface language, as the
+ * member list does (inner#2384).
  */
 const ROLE_KEY: Record<ProjectRole, string> = {
   owner: 'role.owner',

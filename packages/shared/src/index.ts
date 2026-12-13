@@ -1175,6 +1175,7 @@ export {
   templateGuideNode,
   templateMarkTargets,
   templateNodeDefaults,
+  templateNodeParams,
   templateSkeleton,
   type TemplateExpansionInput,
   type TemplateExpansionResult,

@@ -2871,6 +2871,10 @@
           "1": "{✏️ Ava's first line}",
           "2": "{✏️ Leo's answer}",
           "3": "{✏️ Ava's next line}"
+        },
+        "speaker": {
+          "1": "Ava",
+          "2": "Leo"
         }
       },
       "underscore-bgm": {

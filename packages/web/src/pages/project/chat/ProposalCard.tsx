@@ -119,10 +119,12 @@ export const ProposalCard = React.memo(function ProposalCard({
   // runs on one. Three angles on three models leave it saying nothing anyone
   // can place.
   const model = React.useMemo(() => modelOf(proposal), [proposal]);
-  // Named as the picker of the mode it runs in names it.
+  // Named as the picker of the mode it runs in names it; its variant reads the active locale.
+  const locale = getLocale();
   const modelName = React.useMemo(
     () => nameOf(catalog, model, proposal.nodes.find((n) => n.role === 'generate' && n.model === model)?.mode),
-    [catalog, model, proposal],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the variant name reads the active locale
+    [catalog, model, proposal, locale],
   );
 
   const rows = React.useMemo(() => canvasMenuRows(spaces, activeSpaceId), [spaces, activeSpaceId]);

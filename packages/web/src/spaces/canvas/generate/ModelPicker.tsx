@@ -6,6 +6,8 @@ import * as React from 'react';
 
 import { modelDescriptionText, modelLabel, type ModelEntry } from '@breatic/shared';
 
+import { useTranslation } from '@web/i18n/use-translation';
+
 import { Button } from '@web/components/ui/button';
 import {
   Popover,
@@ -46,6 +48,8 @@ export const ModelPicker = React.memo(function ModelPicker({
   value,
   onChange,
 }: ModelPickerProps): React.JSX.Element {
+  // A variant is named in the interface language, so the picker re-renders when it changes (inner#2384).
+  useTranslation();
   const [open, setOpen] = React.useState(false);
   // Follow the ReactFlow viewport while open (#1796): Radix's Floating-UI
   // auto-update reacts to scroll / resize but not to the canvas's CSS-transform

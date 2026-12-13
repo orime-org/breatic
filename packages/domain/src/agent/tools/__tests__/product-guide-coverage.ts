@@ -120,6 +120,8 @@ const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntri
 const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
   ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => [eqPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
   ...[...Object.keys(DYNAMICS_PRESETS), "custom"].map((preset) => [dynamicsPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
+  // A template's speakers are default names on its node, filled in when it is applied (inner#2384).
+  ...["canvas.template.two-voice-dialogue.speaker.1", "canvas.template.two-voice-dialogue.speaker.2"].map((key) => [key, { excluded: REASONS.FILLS_A_VALUE }]),
   // The flip buttons and the pan slider's reading name the value picked (inner#2384).
   ...["canvas.miniTool.image.rotate.flipX", "canvas.miniTool.image.rotate.flipY", "canvas.miniTool.audio.pan.center", "canvas.miniTool.audio.pan.left", "canvas.miniTool.audio.pan.right"]
     .map((key) => [key, { excluded: REASONS.FILLS_A_VALUE }]),

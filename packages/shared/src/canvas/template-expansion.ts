@@ -8,7 +8,7 @@
  * the panel's own expansion.
  */
 
-import { templateAnchor, templateNodeWords, type GenerationTemplate, type TemplateNodeKey } from "@shared/canvas/generation-templates.js";
+import { templateAnchor, templateNodeWords, type GenerationTemplate, type TemplateGenerateNode, type TemplateNodeKey } from "@shared/canvas/generation-templates.js";
 import { templateStyleWords } from "@shared/canvas/template-styles.js";
 import { t } from "@shared/i18n/index.js";
 import {
@@ -139,6 +139,25 @@ export function templateSkeleton(template: GenerationTemplate): TemplateSkeleton
 }
 
 /**
+ * A generate node's params as the template sets them, its speakers named in
+ * the creator's interface language from `canvas.template.<id>.speaker.<n>`:
+ * a speaker's name is a default name, written in the language of whoever
+ * applies the template (inner#2384).
+ * @param template - The template.
+ * @param node - One of its generate nodes.
+ * @returns The params.
+ */
+export function templateNodeParams(template: GenerationTemplate, node: TemplateGenerateNode): Record<string, unknown> {
+  const params = node.params ?? {};
+  const speakers = params["speakers"];
+  if (!Array.isArray(speakers)) return params;
+  return {
+    ...params,
+    speakers: speakers.map((speaker: Record<string, unknown>, i) => ({ ...speaker, speaker: t(`canvas.template.${template.id}.speaker.${String(i + 1)}`) })),
+  };
+}
+
+/**
  * One node with the template's defaults filled in. The template is a start,
  * not a lock: what was sent stays, and the template's params come along only
  * while the node keeps both the template's mode and model, the two they
@@ -158,7 +177,7 @@ export function templateNodeDefaults(template: GenerationTemplate, key: Template
   const mode = sent.mode ?? node.mode;
   const model = sent.model ?? node.model;
   const keeps = mode === node.mode && model === node.model;
-  const params = keeps ? { ...node.params, ...sent.params } : sent.params;
+  const params = keeps ? { ...templateNodeParams(template, node), ...sent.params } : sent.params;
   return { ...sent, mode, model, ...(params === undefined ? {} : { params }) };
 }
 

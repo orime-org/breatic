@@ -1137,7 +1137,7 @@ export function renderProductGuide(): string {
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
     "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
-      "1, 2 and 4, how many results the run makes as one task; speech and voice cloning make one result each run, with " +
+      `1, 2 and 4, how many results the run makes as one task; ${modeName("tts")} and ${modeName("voice_clone")} make one result each run, with ` +
       "no such pill. The price is " +
       "that many times one result's; a failed result is not charged. After a run of more than one, the node shows the " +
       "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
@@ -1158,7 +1158,7 @@ export function renderProductGuide(): string {
       "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
       "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
       `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} Film styles are text to image only: picking one sets the node to ` +
+      `${templateMenuLine("audio", "A sound node")} Film styles are ${modeName("t2i")} only: picking one sets the node to ` +
       `${modeName("t2i")} and draws from the prompt's words alone, with no picture of the user's. A template whose model this ` +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
       "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
@@ -1400,9 +1400,9 @@ export function renderProductGuide(): string {
       "they appear in the prompt.",
     `- Shots, the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
       `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
-      "text to video, image to video and reference to video on the models that take shots, never in first-last frame, " +
-      `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
-      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with Multi-shot's description under the row while it is picked; the settings ` +
+      `${["t2v", "i2v", "ref"].map(modeName).join(", ")} on the models that take shots, never in ` +
+      `${["first_last", "animate", "talking_head"].map(modeName).join(", ")}. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
+      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with the description of ${quoted(t("canvas.generatePanel.storyboard.multi"))} under the row while it is picked; the settings ` +
       `pill adds the picked one's name (16:9 · 720p · 8s · ${t("canvas.generatePanel.storyboard.multi")}) while it is not ` +
       `${quoted(t("canvas.generatePanel.storyboard.single"))}, which sends the prompt box as one shot. ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} (${t("canvas.generatePanel.storyboard.multiHint")}): ` +

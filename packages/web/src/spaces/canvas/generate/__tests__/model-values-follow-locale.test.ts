@@ -91,7 +91,7 @@ describe('model value names and descriptions in every interface language (inner#
     const all = models();
     const expected = {
       descriptions: all.filter((m) => m.description).map((m) => m.name),
-      switchHints: all.flatMap((m) => Object.entries(m.params ?? {}).filter(([, spec]) => spec.switches_model === true && spec.description && param !== 'relaxed_moderation').map(([param]) => `${m.name}.${param}`)),
+      switchHints: all.flatMap((m) => Object.entries(m.params ?? {}).filter(([param, spec]) => spec.switches_model === true && spec.description && param !== 'relaxed_moderation').map(([param]) => `${m.name}.${param}`)),
       voices: all.flatMap((m) => (m.voices ?? []).filter((v) => v.description).map((v) => v.id)),
     };
     for (const table of ['descriptions', 'switchHints', 'voices'] as const) {

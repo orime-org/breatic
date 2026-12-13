@@ -383,10 +383,10 @@ describe("what the guide says", () => {
     expect(panel).toMatch(/- Shots, the "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
     expect(panel).toMatch(/the settings pill adds the picked one's name \(16:9 · 720p · 8s · Multi-shot\)/);
     expect(panel).not.toMatch(/Shots pill/);
-    expect(panel).toMatch(/never in first-last frame, image animation or talking head/);
+    expect(panel).toMatch(/"Text to Video", "Image to Video", "Reference to Video" on the models that take shots, never in "First-Last Frame", "Image Animation", "Talking Head"/);
     expect(panel).toMatch(/"Multi-shot" \(Write each shot yourself\): the prompt box gives way to one card per shot/);
     expect(panel).toMatch(/picking it with no shots lays out two/);
-    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with Multi-shot's description under the row while it is picked/);
+    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with the description of "Multi-shot" under the row while it is picked/);
     expect(panel).not.toMatch(/Auto multi-shot/);
     expect(renderProductGuide()).not.toMatch(/Multi-Shot/);
     expect(panel).toMatch(/Under the cards, in the middle, is "Add shot"/);
@@ -709,7 +709,7 @@ describe("what the guide says", () => {
 
   it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
     const generating = section("Generating");
-    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to "Text to Image" and draws from the prompt's words alone, with no picture of the user's/i);
+    expect(generating).toMatch(/film styles are "Text to Image" only: picking one sets the node to "Text to Image" and draws from the prompt's words alone, with no picture of the user's/i);
   });
 
   it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {

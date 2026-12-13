@@ -10,7 +10,7 @@
  */
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { canvasProposalSchema, type CanvasProposal, type ProposalNode } from "@breatic/shared";
+import { canvasProposalSchema, t, type CanvasProposal, type ProposalNode } from "@breatic/shared";
 import type * as Shared from "@breatic/shared";
 
 import { checkProposal } from "@domain/agent/tools/propose-canvas-action.js";
@@ -112,7 +112,8 @@ describe("the product guide on the count", () => {
   it("says the sound panel offers the count on music and sound effects, and not on speech", () => {
     const guide = renderProductGuide();
     expect(guide).toMatch(/In a picture, video, music or sound-effect panel's bottom row/);
-    expect(guide).toMatch(/speech and voice cloning make one result each run/);
+    // Modes are named as the panel names them (inner#2384).
+    expect(guide).toContain(`"${t("canvas.generatePanel.mode.tts")}" and "${t("canvas.generatePanel.mode.voice_clone")}" make one result each run`);
   });
 
 
