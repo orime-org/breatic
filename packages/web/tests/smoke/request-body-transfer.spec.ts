@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Bodies over the request limit travel as transfers (inner#1006 SM1–SM3).
+ * Bodies over the request limit travel as transfers (inner#1006 SM1–SM2).
  *
- * The API reads at most 1 MiB of any request. Pasting a node, keeping a
- * snapshot and sending a chat message can carry more, so the page uploads
+ * The API reads at most 1 MiB of any request. Pasting a node and keeping a
+ * snapshot can carry more, so the page uploads
  * such a body to storage first and sends `{"transfer":"<key>"}` in its place;
  * the server reads it back and the route runs on the original. What only a
  * real app shows is that the result is the same as for a small body: the
- * pasted node holds the same words, the snapshot lands in history, the chat
- * reply comes back. The words open with `<svg` because the ingest Worker
+ * pasted node holds the same words and the snapshot lands in history. A chat
+ * message stays under the limit (attachments, the typed words and a read of a
+ * Space are each capped well below it), so the chat route's transfer is held
+ * by the unit tests of `data/upload/transfer-body.ts` alone (inner#2396). The words open with `<svg` because the ingest Worker
  * judges stored bytes by their content, and a transfer must not be taken for
  * a picture.
  *
  * Needs a running dev stack with the ingest Worker that knows the transfer
- * format, storage, and (SM3) a model provider:
+ * format, and storage:
  *
  *   pnpm --filter @breatic/web test:smoke:all
  */
@@ -27,7 +29,6 @@ import { expectOnlyPartsTo, expectOpenedUpload, recordRequests } from '../helper
 
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import {
-  CHAT_MESSAGE,
   PASTE,
   SNAPSHOT,
   TRANSFER_REFERENCE,
@@ -43,8 +44,7 @@ import {
   sentTo,
   textOf,
 } from '../helpers/request-bodies';
-import { DOCUMENT_EDITOR, createSpace, deleteSpace, visibleSpace } from '../helpers/space';
-import { startNewConversation } from '../helpers/conversation';
+import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 
 test.use({ viewport: { width: 1500, height: 900 } });
 
@@ -147,78 +147,6 @@ test('SM2 keeping a 1.2 MB snapshot sends a transfer and adds the words to histo
   await expect(page.getByTestId('node-history-row')).toHaveCount(1, { timeout: 20_000 });
 
   await expect(page.locator(ERROR_TOAST)).toHaveCount(0);
-  expect(record.consoleErrors).toEqual([]);
-  expect(record.pageErrors).toEqual([]);
-  await test.info().attach('requests.json', {
-    body: Buffer.from(JSON.stringify(record.requests, null, 2)),
-    contentType: 'application/json',
-  });
-});
-
-test('SM3 a chat message with a large attachment and a large open document goes as a transfer and is answered @needs-ingest @needs-storage @needs-model', async ({ page }) => {
-  test.setTimeout(300_000); // A transfer upload and a real model reply in one case.
-  const record = recordPage(page);
-  await openSmokeProject(page);
-  const spaceId = await createSpace(page, 'document', `transfer-chat-${Date.now()}`);
-  madeSpaces.push(spaceId);
-  // An open document Space of 90 000 characters, pasted into its body the
-  // way a user pastes a long text.
-  const documentWords = '中'.repeat(90_000);
-  const editor = page.locator(DOCUMENT_EDITOR);
-  await expect(editor).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('new-space-button')).toBeFocused();
-  await editor.click();
-  await expect(editor).toBeFocused();
-  await page.evaluate(([selector, text]) => {
-    const box = document.querySelector(selector);
-    if (box === null) throw new Error('no document body');
-    const data = new DataTransfer();
-    data.setData('text/plain', text);
-    box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  }, [DOCUMENT_EDITOR, documentWords] as const);
-  await expect.poll(async () => (await editor.innerText()).replace(/\s/g, '').length, { timeout: 30_000 }).toBe(90_000);
-
-  // A text attachment of 190 000 characters; one alone stays within the
-  // attachment cap, the two together pass 1 MiB.
-  await startNewConversation(page);
-  await page.getByTestId('chat-composer-file-input').setInputFiles({
-    name: 'notes.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from('中'.repeat(190_000), 'utf-8'),
-  });
-  await expect(page.getByTestId('chat-composer-chips').locator('[data-status]')).toHaveAttribute('data-status', 'ready', {
-    timeout: 20_000,
-  });
-
-  // Hold the ticket until the composer has been seen waiting, then let it
-  // through to the real server.
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(`**${TRANSFER_TICKET}`, async (route) => {
-    await held;
-    await route.continue();
-  });
-  const sent = page.waitForResponse((r) => new URL(r.url()).pathname === CHAT_MESSAGE && r.request().method() === 'POST', {
-    timeout: 120_000,
-  });
-  await page.getByTestId('chat-composer-box').fill('Reply with exactly the word OK.');
-  await page.getByTestId('chat-composer-box').press('Enter');
-  await expect(page.getByTestId('chat-composer-sending')).toBeVisible({ timeout: 20_000 });
-  release();
-  const answer = await sent;
-
-  expect(answer.status()).toBe(200);
-  expect(answer.request().postData()).toMatch(TRANSFER_REFERENCE);
-  expect(sentTo(record, TRANSFER_TICKET).map((r) => [r.method, r.status])).toEqual([['POST', 201]]);
-  const abort = page.getByTestId('chat-composer-abort');
-  await expect(abort).toHaveCount(0, { timeout: 180_000 });
-  await expect(page.locator('[data-testid="markdown-body"]').last()).toHaveText(/^OK[.!]?$/i, { timeout: 20_000 });
-  await expect(page.getByTestId('message-bubble-error')).toHaveCount(0);
-
-  await expect(page.locator(ERROR_TOAST)).toHaveCount(0);
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Network error' })).toHaveCount(0);
   expect(record.consoleErrors).toEqual([]);
   expect(record.pageErrors).toEqual([]);
   await test.info().attach('requests.json', {
