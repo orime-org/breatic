@@ -48,7 +48,7 @@ export function RecentCard({ item }: RecentCardProps): React.JSX.Element {
         role={t(ROLE_KEY[item.myRole])}
         subtitle={item.studioName}
         meta={
-          <span className='shrink-0'>
+          <span className='truncate'>
             {t('studio.recent.openedAt', {
               time: formatRelativeTime(item.lastOpenedAt, t),
             })}

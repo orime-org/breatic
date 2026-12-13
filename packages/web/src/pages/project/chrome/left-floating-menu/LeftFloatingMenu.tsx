@@ -113,7 +113,8 @@ interface LeftFloatingMenuProps {
 /**
  * Shared hit-area styling for every floating-menu tool button.
  * @param solid - Whether the button wears the solid fill: the featured node
- *   library, or a tool that is currently armed.
+ *   library, or a tool that is currently armed. A disabled tool never wears it, so
+ *   for a Commenter the one tool that works stands out (inner#2291).
  * @returns The merged className string for the tool button.
  */
 function toolButtonClassName(solid: boolean): string {
@@ -274,7 +275,7 @@ function MenuButton({
           disabled={disabled}
           aria-pressed={item.arms === undefined ? undefined : armed}
           data-testid={`tool-${item.id}`}
-          className={toolButtonClassName(item.featured === true || armed)}
+          className={toolButtonClassName((item.featured === true || armed) && !disabled)}
         >
           <Icon className='h-5 w-5' />
         </Button>
@@ -319,7 +320,7 @@ function NodesMenuButton({
       aria-label={label}
       disabled={disabled}
       data-testid={`tool-${item.id}`}
-      className={toolButtonClassName(item.featured === true)}
+      className={toolButtonClassName(item.featured === true && !disabled)}
       onFocusCapture={suppressTooltipFocusOpen}
     >
       <Icon className='h-5 w-5' />

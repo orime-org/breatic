@@ -27,6 +27,7 @@ import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
 import { textBoxAt } from '@web/lib/is-editable-target';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { useCurrentUserStore } from '@web/stores/current-user';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -143,6 +144,8 @@ interface MediaAnnotationListProps {
  * @returns The side.
  */
 export const MediaAnnotationList = React.memo(function MediaAnnotationList(props: MediaAnnotationListProps): React.JSX.Element {
+  // A sent note reads like the written row it becomes: its author on the line under the words (demo 2026-12-10).
+  const myName = useCurrentUserStore((s) => s.user?.name);
   const { listed, shown, labels, hideResolved, onHideResolved, selectedId, onSelect, store, myRole, viewerId, canWrite, timed, draft } = props;
   const t = useTranslation();
   const openCount = React.useMemo(() => openOnly(listed).length, [listed]);
@@ -211,7 +214,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
           ))
         )}
         {/* Sent and not yet written: after the written ones, unnumbered (inner#2291 design 7.1). */}
-        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} className='px-3 py-2 pl-9' textClassName='line-clamp-2 text-xs' />
+        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} byline={myName} className='px-3 py-2 pl-9' textClassName='line-clamp-2 text-xs' />
       </ScrollArea>
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).

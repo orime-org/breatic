@@ -177,6 +177,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
         entry={rewrite}
         lead={lead}
         statusAtEnd
+        statusClassName='text-note-foreground-muted'
         textClassName='text-xs'
         scroller={scrolled}
       />

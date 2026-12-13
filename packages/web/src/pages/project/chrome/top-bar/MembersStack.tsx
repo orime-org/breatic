@@ -192,7 +192,7 @@ export const MembersStack = React.forwardRef<
       </PopoverTrigger>
       <PopoverContent
         align='end'
-        className='w-72 p-1'
+        className='w-80 p-1'
         data-testid='members-popover'
         aria-labelledby={titleId}
       >

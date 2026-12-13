@@ -32,6 +32,13 @@ interface SentLook {
   textClassName?: string;
   /** Whether the status stands at the row's far edge, where a sticky shows its time. */
   statusAtEnd?: boolean;
+  /** The sending status's colour, where the surface has its own recessive text (a sticky note). */
+  statusClassName?: string;
+  /**
+   * Who sent it, for a surface whose written rows put the author on a line under the words: the status then joins
+   * that line, so the words stay where the written row will show them.
+   */
+  byline?: React.ReactNode;
   /** What the words scroll in, the status and the buttons staying in sight. */
   scroller?: (words: React.ReactNode) => React.ReactNode;
   /** Readies the entry's request to be sent again. */
@@ -48,10 +55,16 @@ interface AnnotationSendEntryProps extends SentLook {
  * @returns The entry.
  */
 export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.Element {
-  const { entry, lead, aside, className, textClassName, statusAtEnd = false, scroller, beforeRetry } = props;
+  const { entry, lead, aside, className, textClassName, statusAtEnd = false, statusClassName, byline, scroller, beforeRetry } = props;
   const t = useTranslation();
+  const status = (
+    <span className={cn(entry.status === 'failed' ? 'text-status-error-foreground' : (statusClassName ?? 'text-muted-foreground'), statusAtEnd && 'ml-auto shrink-0')}>
+      {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
+    </span>
+  );
+  const head = lead?.(entry);
   const words = (
-    <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-60', textClassName)}>
+    <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-70', textClassName)}>
       <MentionText text={entry.text} />
     </div>
   );
@@ -59,13 +72,20 @@ export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.
     <div data-testid='annotation-send-entry' data-status={entry.status} className={cn(aside !== undefined && 'flex gap-2', className)}>
       {aside}
       <div className='min-w-0 flex-1'>
-        <div className={cn('flex items-center gap-1.5 text-2xs', statusAtEnd && 'min-h-6')}>
-          {lead?.(entry)}
-          <span className={cn(entry.status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground', statusAtEnd && 'ml-auto shrink-0')}>
-            {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
-          </span>
-        </div>
+        {byline === undefined || (head !== null && head !== undefined) ? (
+          <div className={cn('flex items-center gap-1.5 text-2xs', statusAtEnd && 'min-h-6')}>
+            {head}
+            {byline === undefined ? status : null}
+          </div>
+        ) : null}
         {scroller === undefined ? words : scroller(words)}
+        {byline === undefined ? null : (
+          <div className='mt-0.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground'>
+            <span className='min-w-0 truncate'>{byline}</span>
+            <span aria-hidden>·</span>
+            {status}
+          </div>
+        )}
         {entry.status === 'failed' ? (
           <div className='mt-1 flex gap-1'>
             <Button variant='outline' size='compact' className='text-2xs' data-testid='annotation-send-retry' onClick={() => { beforeRetry?.(); retryAnnotation(entry.id); }}>

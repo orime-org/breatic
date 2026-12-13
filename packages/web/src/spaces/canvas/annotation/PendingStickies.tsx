@@ -78,7 +78,7 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
                   className={cn('absolute w-[200px] rounded-chrome border border-note-border bg-note px-2 py-1.5 text-note-foreground shadow-md', NOTE_MENTION_CLASS)}
                   style={STICKY_STYLE}
                 >
-                  <AnnotationSendEntry entry={entry} lead={lead} statusAtEnd textClassName='text-xs' />
+                  <AnnotationSendEntry entry={entry} lead={lead} statusAtEnd statusClassName='text-note-foreground-muted' textClassName='text-xs' />
                 </div>
               ) : null}
             </div>
