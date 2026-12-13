@@ -5883,7 +5883,7 @@
     "accountSwitch": {
       "switched": {
         "title": "다른 계정으로 전환되었습니다",
-        "description": "다른 창에서 {email}(으)로 로그인했습니다. 새로고침하면 이 계정으로 계속합니다.",
+        "description": "다른 창에서 {email} 계정으로 로그인했습니다. 새로고침하면 이 계정으로 계속합니다.",
         "action": "새로고침"
       },
       "reSignedIn": {

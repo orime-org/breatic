@@ -52,8 +52,10 @@ export function AccountSwitchDialog(): React.JSX.Element | null {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t(`${key}.title`)}</AlertDialogTitle>
-          {/* Balanced so the closing instruction is not left as one word on a line. */}
-          <AlertDialogDescription className='text-balance'>
+          {/* Balanced so the closing instruction is not left as one word on a line;
+              an address of any length breaks inside the dialog, and Japanese and
+              Korean break between phrases. */}
+          <AlertDialogDescription className='text-balance wrap-anywhere [word-break:auto-phrase] [&:lang(ko)]:break-keep'>
             {state.kind === 'switched' ? t(`${key}.description`, { email: state.email }) : t(`${key}.description`)}
           </AlertDialogDescription>
         </AlertDialogHeader>
