@@ -183,7 +183,7 @@
       },
       "membership_ended": {
         "subject": "你的{tier}會員已結束",
-        "lead": "你的 <b>{tier}</b> 會員已結束，帳號已回到免費方案。",
+        "lead": "你的<b>{tier}</b>會員已結束，帳號已回到免費方案。",
         "footer": "隨時可以在會員面板重新訂閱。"
       },
       "storage_full": {
@@ -262,7 +262,7 @@
       "invalid_code": "推廣碼無效。"
     },
     "three_d": {
-      "model_not_offered": "{model} 不是用於 {mode} 的 3D 模型。",
+      "model_not_offered": "{model} 不是用於{mode}的 3D 模型。",
       "prompt_required": "文字轉 3D 需要填寫提示詞。",
       "prompt_not_taken": "{model} 根據圖片生成，不接受提示詞。",
       "image_count": "{model} 需要{max, plural, =0 {不帶圖片} =1 {一張圖片} other {{min} 到 {max} 張圖片}}，這次請求給了 {actual} 張。",
@@ -1100,7 +1100,7 @@
         "i2i": "圖片轉圖片",
         "t2v": "文字轉影片",
         "i2v": "圖片轉影片",
-        "first_last": "首尾影格",
+        "first_last": "首尾幀",
         "animate": "動作模仿",
         "ref": "參考轉影片",
         "talking_head": "數位人口播",
@@ -5413,7 +5413,7 @@
       "memberJoined": "{actor} 加入了專案",
       "memberRemoved": "{actor} 移除了一名成員",
       "memberLeft": "{actor} 退出了專案",
-      "memberRoleChanged": "{actor} 將一名成員的角色改為 {role}",
+      "memberRoleChanged": "{actor} 將一名成員的角色改為{role}",
       "ownershipTransferred": "{actor} 轉移了專案擁有權",
       "spaceCreated": "{actor} 建立了空間 {spaceName}",
       "spaceDeleted": "{actor} 刪除了空間 {spaceName}",

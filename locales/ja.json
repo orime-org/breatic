@@ -183,7 +183,7 @@
       },
       "membership_ended": {
         "subject": "{tier}メンバーシップが終了しました",
-        "lead": "<b>{tier}</b> メンバーシップが終了しました。アカウントは無料プランになっています。",
+        "lead": "<b>{tier}</b>メンバーシップが終了しました。アカウントは無料プランになっています。",
         "footer": "メンバーシップパネルからいつでも再登録できます。"
       },
       "storage_full": {
@@ -262,7 +262,7 @@
       "invalid_code": "この紹介コードは無効です。"
     },
     "three_d": {
-      "model_not_offered": "{model} は {mode} 用の 3D モデルではありません。",
+      "model_not_offered": "{model} は{mode}用の 3D モデルではありません。",
       "prompt_required": "テキストから3Dにはプロンプトが必要です。",
       "prompt_not_taken": "{model} は画像から生成するため、プロンプトを受け付けません。",
       "image_count": "{model} には{max, plural, =0 {画像は不要です} =1 {画像が 1 枚必要です} other {画像が {min}～{max} 枚必要です}}が、このリクエストには {actual} 枚あります。",
@@ -1100,7 +1100,7 @@
         "i2i": "画像から画像",
         "t2v": "テキストから動画",
         "i2v": "画像から動画",
-        "first_last": "開始・終了フレーム",
+        "first_last": "最初・最後のフレーム",
         "animate": "モーション模倣",
         "ref": "参照から動画",
         "talking_head": "AIアバター",
@@ -5413,7 +5413,7 @@
       "memberJoined": "{actor} がプロジェクトに参加しました",
       "memberRemoved": "{actor} がメンバーを削除しました",
       "memberLeft": "{actor} がプロジェクトから退出しました",
-      "memberRoleChanged": "{actor} がメンバーのロールを {role} に変更しました",
+      "memberRoleChanged": "{actor} がメンバーのロールを{role}に変更しました",
       "ownershipTransferred": "{actor} がプロジェクトの所有権を移譲しました",
       "spaceCreated": "{actor} がスペース {spaceName} を作成しました",
       "spaceDeleted": "{actor} がスペース {spaceName} を削除しました",

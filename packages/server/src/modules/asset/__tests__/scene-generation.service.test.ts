@@ -104,7 +104,7 @@ describe("checkSubmission", () => {
 describe("a model that does not serve the mode (inner#2384)", () => {
   it("names the mode the way the dialog shows it", async () => {
     const zh = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../../locales/zh-CN.json"), "utf8")) as { canvas: { generatePanel: { mode: Record<string, string> } } };
-    setLocaleMessages("zh-CN", zh as unknown as Record<string, unknown>);
+    setLocaleMessages("zh-CN", zh);
     setLocale("zh-CN");
     planSceneGeneration.mockReturnValue({ ok: false, problem: { kind: "model", model: "m", mode: "t23d" } });
 

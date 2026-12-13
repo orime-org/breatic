@@ -183,7 +183,7 @@
       },
       "membership_ended": {
         "subject": "你的{tier}会员已结束",
-        "lead": "你的 <b>{tier}</b> 会员已结束，账号已回到免费方案。",
+        "lead": "你的<b>{tier}</b>会员已结束，账号已回到免费方案。",
         "footer": "随时可以在会员面板重新订阅。"
       },
       "storage_full": {
@@ -262,7 +262,7 @@
       "invalid_code": "推广码无效。"
     },
     "three_d": {
-      "model_not_offered": "{model} 不是用于 {mode} 的 3D 模型。",
+      "model_not_offered": "{model} 不是用于{mode}的 3D 模型。",
       "prompt_required": "文生 3D 需要填写提示词。",
       "prompt_not_taken": "{model} 根据图片生成，不接受提示词。",
       "image_count": "{model} 需要{max, plural, =0 {不带图片} =1 {一张图片} other {{min} 到 {max} 张图片}}，这次请求给了 {actual} 张。",
@@ -5413,7 +5413,7 @@
       "memberJoined": "{actor} 加入了项目",
       "memberRemoved": "{actor} 移除了一名成员",
       "memberLeft": "{actor} 退出了项目",
-      "memberRoleChanged": "{actor} 将一名成员的角色改为 {role}",
+      "memberRoleChanged": "{actor} 将一名成员的角色改为{role}",
       "ownershipTransferred": "{actor} 转移了项目所有权",
       "spaceCreated": "{actor} 创建了空间 {spaceName}",
       "spaceDeleted": "{actor} 删除了空间 {spaceName}",

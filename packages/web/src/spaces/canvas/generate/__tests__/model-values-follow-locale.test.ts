@@ -57,9 +57,11 @@ function shownValueNames(): [string, string][] {
         .map((label): [string, string] => [param, label]);
     }),
     ...(model.camera_commands ?? []).map((command): [string, string] => ['camera_commands', command.name]),
-    // A variant says what the model does (Image-to-Video, Reference), so it reads as a value name (inner#2384).
-    ...(model.variant === undefined ? [] : [['variant', model.variant] as [string, string]]),
-  ]).filter(([param, label]) => /[A-Za-z]/.test(label) && !valueKeepsItsName(param, label));
+  ]).filter(([param, label]) => /[A-Za-z]/.test(label) && !valueKeepsItsName(param, label)).concat(
+    // A variant says what the model does (Image-to-Video, Text-to-3D), so it always reads in the
+    // interface language, digits or not (inner#2384).
+    models().flatMap((model): [string, string][] => (model.variant === undefined ? [] : [['variant', model.variant]])),
+  );
 }
 
 /**

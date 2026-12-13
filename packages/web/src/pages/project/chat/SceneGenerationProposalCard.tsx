@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Box } from 'lucide-react';
-import { generationModeKey } from '@breatic/shared';
+import { generationModeKey, modelValueName } from '@breatic/shared';
 import type { SceneGenerationProposal } from '@breatic/shared';
 
 import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
@@ -92,7 +92,7 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
         <span className='font-medium text-foreground'>{t(generationModeKey(proposal.mode))}</span>
         <span className='text-muted-foreground'>·</span>
         <span className='text-muted-foreground'>{entry?.display_name ?? proposal.model}</span>
-        {entry?.variant ? <span className='text-muted-foreground'>{`· ${entry.variant}`}</span> : null}
+        {entry?.variant ? <span className='text-muted-foreground'>{`· ${modelValueName(entry.variant)}`}</span> : null}
         {costDetail !== undefined && costText !== undefined
           ? <CreditLine text={costText} detail={costDetail} testId='scene-proposal-cost' className='ml-auto' />
           : <span className='ml-auto tabular-nums text-muted-foreground'>{costText}</span>}
