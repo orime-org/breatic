@@ -34,8 +34,11 @@ export interface ContainerVideoAdmission {
   containerClass: string;
   /** The estimated seconds of the job; zero when it is held to its precheck alone. */
   plannedSeconds: number;
-  /** A transparent join's frozen written rate cap: the container writes at its first clip's probed rate up to this. */
-  joinFps?: number;
+  /**
+   * The rate a transparent join or speed-up writes at most, frozen into the run: a join writes at its first clip's probed
+   * rate up to it, a speed-up at it.
+   */
+  outputFps?: number;
 }
 
 /** What the estimate reads of one input. */
@@ -97,15 +100,26 @@ function pictureSeconds(fact: InputFacts, window?: { start: number; end: number 
 }
 
 /**
- * The rate a transparent join writes every clip at, at most (`op-args.ts` `joinVideoSteps`): the first clip's grid rate or
- * its own, whichever is higher, so a probed rate the clip does not have (a variable-rate or millisecond-stamped WebM)
- * never sets it; the presentation's frame rate cap for a first clip with no version.
- * @param first - The first clip.
+ * The rate a transparent run that drops or adds frames writes at, at most (`op-args.ts`: a join's every clip, a speed-up's
+ * output): its first input's grid rate or its own, whichever is higher, so a probed rate the input does not have (a
+ * variable-rate or millisecond-stamped WebM) never sets it; the presentation's frame rate cap for an input with no version.
+ * @param first - The source, a join's first clip.
  * @returns The frames a second.
  * @throws {never} Never.
  */
-function joinFps(first: InputFacts): number {
+function outputFps(first: InputFacts): number {
   return Math.max(first.gridFps, first.fps);
+}
+
+/**
+ * Whether a run's output rate is frozen: a join, and a speed-up, whose written frames follow a rate.
+ * @param op - The operation.
+ * @param params - Its validated params.
+ * @returns True when it is.
+ * @throws {never} Never.
+ */
+function writesAtRate(op: ContainerOp, params: Record<string, unknown>): boolean {
+  return op === "join" || (op === "speed" && (params.rate as number) > 1);
 }
 
 /**
@@ -144,14 +158,14 @@ function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: 
    */
   const decode = (fact: InputFacts, seconds: number): number => Math.ceil(seconds * fact.fps) * (fact.width * fact.height) / fact.decodeRate;
   if (op === "join") {
-    const fps = joinFps(source);
+    const fps = outputFps(source);
     return facts.reduce((total, fact) => total + decode(fact, pictureSeconds(fact)) + Math.ceil(fact.seconds * fps) * output / encodeRate, startSeconds);
   }
   const range = op === "cut" ? params.range as { start: number; end: number } : undefined;
   const read = pictureSeconds(source, range);
   const decoded = Math.ceil(read * source.fps);
-  // Slowing down retimes the frames it reads and adds none; speeding up drops some.
-  const written = op === "speed" ? Math.min(decoded, Math.ceil(read / (params.rate as number) * source.fps)) : decoded;
+  // Slowing down retimes the frames it reads and adds none; a speed-up is written at the frozen rate.
+  const written = writesAtRate(op, params) ? Math.ceil(read / (params.rate as number) * outputFps(source)) : decoded;
   // Stabilize reads its source twice: the motion analysis, then the transform it encodes.
   return startSeconds + decode(source, read) * (op === "stabilize" ? 2 : 1) + written * output / encodeRate;
 }
@@ -184,5 +198,5 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
   const encodeRate = format === "mov" ? encoder.prores_4444_encode_pixels_per_second : encoder.vp9_alpha_encode_pixels_per_second;
   const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder.start_seconds);
   if (plannedSeconds > shareSeconds(config)) throw new AppError(400, t("server.mini_tool.alphaRunTooLong"));
-  return { format, containerClass: encoder.container_class, plannedSeconds, ...(op === "join" && { joinFps: joinFps(source) }) };
+  return { format, containerClass: encoder.container_class, plannedSeconds, ...(writesAtRate(op, params) && { outputFps: outputFps(source) }) };
 }

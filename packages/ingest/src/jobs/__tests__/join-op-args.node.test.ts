@@ -154,7 +154,7 @@ describe("join", () => {
   });
 
   it("writes a transparent join at the first clip's probed rate, held to the rate admission froze", () => {
-    const transparent = { output_format: "webm", output_crf: 18, join_fps: 30 };
+    const transparent = { output_format: "webm", output_crf: 18, output_fps: 30 };
     // A millisecond-stamped WebM can probe at 1000 fps; the join writes at the frozen 30.
     const capped = graphOf(finalRun(joinSteps("join", 0, video(1280, 720, 1000, 5), [video(640, 480, 30, 4)], transparent), OUT_VIDEO));
     expect(capped).toMatch(/fps=(fps=)?30(?![\d.])/);

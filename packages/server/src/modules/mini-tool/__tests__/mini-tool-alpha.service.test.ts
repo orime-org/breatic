@@ -331,20 +331,36 @@ describe("prepareRun — the estimate counts the original's own frames", () => {
     expect(err.message).toBe(t("server.mini_tool.alphaRunTooLong"));
   });
 
-  it("freezes a transparent join's written rate as the higher of the first clip's grid rate and its own", async () => {
+  it("freezes a transparent join's output rate as the higher of the first clip's grid rate and its own", async () => {
     // A first clip of 80 frames over 4 s on a 30 fps grid, 20 fps on average: the container writes it at 30.
     const vfr = { ...version(true, 4), toolSource: { sourceDecodeKey: "sdr_8bit", videoFrames: 80 } };
     const src = stored("v/a.webm", { seconds: 4, presented: vfr });
     const clip = stored("v/b.webm", { presented: version(true, 10) });
     const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }]));
-    expect(run.params).toMatchObject({ output_format: "webm", join_fps: 30 });
+    expect(run.params).toMatchObject({ output_format: "webm", output_fps: 30 });
   });
 
   it("freezes the presentation's rate cap for a transparent join led by a clip with no version", async () => {
     const src = stored("v/a.mp4", { mimeType: "video/mp4", seconds: 4, failure: "too_long" });
     const clip = stored("v/b.webm", { presented: version(true, 10) });
     const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, false, [{ url: clip, ref: true }]));
-    expect(run.params).toMatchObject({ output_format: "webm", join_fps: 120 });
+    expect(run.params).toMatchObject({ output_format: "webm", output_fps: 120 });
+  });
+
+  it("freezes a transparent speed-up's output rate and counts its written frames at it", async () => {
+    // 12,000 frames over 600 s on a 30 fps grid, 20 fps on average: sped up 4x, its 150 s are written at 30, 4500 frames.
+    const vfr = { ...version(true, 600), toolSource: { sourceDecodeKey: "sdr_8bit", videoFrames: 12_000 } };
+    const src = stored("v/a.webm", { seconds: 600, presented: vfr });
+    const run = await prepareRun(tool("video.speed"), request("video.speed", src, { rate: 4 }));
+    expect(run.params).toMatchObject({ output_format: "webm", output_fps: 30 });
+    const seconds = 3 + 12_000 * 2_073_600 / 910_000_000 + 4500 * 2_073_600 / 9_000_000;
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
+  });
+
+  it("leaves a transparent slow-down to write the frames it reads", async () => {
+    const src = stored("v/a.webm", { seconds: 10, presented: version(true, 10) });
+    const run = await prepareRun(tool("video.speed"), request("video.speed", src, { rate: 0.5 }));
+    expect(run.params).not.toHaveProperty("output_fps");
   });
 
   it("counts stabilize's two reads of its source", async () => {

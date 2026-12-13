@@ -398,7 +398,9 @@ export function opRuns(
         [
           ...head,
           "-filter:v",
-          shown(source, `${EVEN},setpts=PTS/${rate.toFixed(6)}`),
+          // A transparent speed-up is written at the rate admission estimated it at (inner#2261); left to the encoder's time
+          // base, a variable-rate source keeps every frame its probed rate can tell apart.
+          shown(source, `${EVEN},setpts=PTS/${rate.toFixed(6)}${rate > 1 && typeof params.output_fps === "number" ? `,fps=${params.output_fps}` : ""}`),
           "-filter:a",
           atempoChain(rate),
           ...videoEncode(out),
@@ -825,7 +827,7 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
   const probed = realVideoStream(clips[0]!.probe)?.frameRate ?? 30;
   // A transparent join is held to the rate admission estimated it at (inner#2261), which a probed rate the clip does not
   // have (a variable-rate or millisecond-stamped WebM) would pass.
-  const cap = typeof params.join_fps === "number" ? params.join_fps : Infinity;
+  const cap = typeof params.output_fps === "number" ? params.output_fps : Infinity;
   const fps = Math.round(Math.min(probed, cap) * 1_000_000) / 1_000_000;
   const crossfade = numberOf(params, "crossfade");
   const out = transparentOf(params);
