@@ -21,8 +21,8 @@
  * Every message is a code `readTaskFailure` reads back, so the web's `failureSentence` has a sentence for it.
  */
 import { describe, expect, it } from "vitest";
-import { AccountKeyFailure, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
-import { DeadlinePassed, readTaskFailure, TASK_FAILURE_REASONS } from "@breatic/shared";
+import { AccountKeyFailure, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
+import { clearRegisteredSecrets, DeadlinePassed, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
 import { CONTAINER_FAILURES } from "@breatic/shared/mini-tools";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { videoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
@@ -161,13 +161,14 @@ describe("row 9: any other model step category is tool_failed (execution design 
 });
 
 describe("every restored container reason lands on a row (execution design §12.3 row 8 list)", () => {
-  // The restored CONTAINER_FAILURES and where an erase composite answering each lands.
+  // The restored CONTAINER_FAILURES and where an erase composite answering each lands. inner#2047 §13.4 adds `no_face`, the
+  // lip-sync faces job's answer; an erase never meets it, and any container reason not stored as itself is tool_failed.
   const LANDS: Record<string, string> = {
     tool_failed: "tool_failed", no_audio_track: "no_audio_track", internal: "internal", empty_foreground: "internal",
-    tracking_output_mismatch: "internal", model_output_mismatch: "erase_mismatch", expired: "expired",
+    tracking_output_mismatch: "internal", model_output_mismatch: "erase_mismatch", expired: "expired", no_face: "tool_failed",
   };
 
-  it("RF16 the restored CONTAINER_FAILURES are exactly the seven §12.3 names", () => {
+  it("RF16 the restored CONTAINER_FAILURES are exactly the seven §12.3 names and §13.4's no_face", () => {
     expect([...CONTAINER_FAILURES].sort()).toEqual(Object.keys(LANDS).sort());
   });
 
@@ -196,3 +197,106 @@ describe("what the worker writes reads back as a task row sentence (execution de
     expect(readTaskFailure(message).reason).toBe(message);
   });
 });
+
+// inner#2047 execution design §13.6 (and the restore DD's lip-sync failure mapping rows): a lip-sync run fails as one whole with
+// one task row code. A person found with no face in the range it is used over (`lipsync_faces` answering `no_face`, or the
+// person's track join or faces job answering `empty_foreground`) is `lipsync_no_face`; the lip-sync model refusing a person's
+// input is `lipsync_rejected`; the tracker refusing is not the person's refusal and, like `tracking_output_mismatch` and every
+// other container reason, is `tool_failed`. Which person it was travels in the message; the walk tests pin that part
+// (run-model-tools.lip-sync.test.ts), since §13.6 leaves the argument that carries it to the implementation.
+describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => {
+  it.each([
+    ["faces", "no_face"], ["faces", "empty_foreground"], ["join", "empty_foreground"],
+  ] as const)("RF20 a %s job answering %s stores lipsync_no_face", (step, reason) => {
+    const stored = videoToolFailure("video.lip-sync", step, { reason });
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step });
+    expect(readTaskFailure(stored.message).reason).toBe("lipsync_no_face");
+  });
+
+  it.each([
+    ["join", "tracking_output_mismatch"], ["faces", "tracking_output_mismatch"], ["faces", "tool_failed"], ["clip", "tool_failed"],
+    ["stem", "tool_failed"], ["composite", "tool_failed"], ["stitch", "tool_failed"], ["prepare", "tool_failed"],
+  ] as const)("RF21 a %s job answering %s stores tool_failed", (step, reason) => {
+    expect(videoToolFailure("video.lip-sync", step, { reason })).toEqual({ code: "mini_tool_failed", message: "tool_failed", step });
+  });
+
+  it("RF22 the lip-sync model refusing a person's input stores lipsync_rejected", () => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: refused(422) });
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message).reason).toBe("lipsync_rejected");
+  });
+
+  it("RF23 the tracker refusing a person's clip is no lip-sync refusal: tool_failed", () => {
+    expect(videoToolFailure("video.lip-sync", "track", { thrown: refused(400), category: "model_rejected" }))
+      .toEqual({ code: "mini_tool_failed", message: "tool_failed", step: "track" });
+  });
+
+  it("RF24 a lip-sync run that ran out of time is expired", () => {
+    expect(videoToolFailure("video.lip-sync", "composite", { reason: "expired" })).toEqual({ code: "expired", message: "expired", step: "expired" });
+  });
+
+  // Review round 2: the vendor's own failure reaches the user with the person and the vendor's words (user decision: a
+  // limit the vendor states nowhere is not ours to enforce, and the vendor's error goes back to the user).
+  it("RF26 the lip-sync model failing a person's task after accepting it stores lipsync_model_failed with its words", () => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", "The job failed unexpectedly.")) }, undefined, 2);
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 2, said: "The job failed unexpectedly." });
+  });
+
+  it("RF27 the lip-sync model refusing a person's input stores lipsync_rejected with the upstream's own words, never our request's", () => {
+    const refusal = new UpstreamRequestRejected("m", "wavespeed", 'Request to https://api.example/v3/lipsync answered 400: {"code":400,"message":"audio too long"}', [], { status: 400, upstreamError: "audio too long" });
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(refusal) }, undefined, 1);
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_rejected", person: 1, said: "audio too long" });
+  });
+
+  it("RF29 a refusal or a failed task that came with no words names the person and stores none", () => {
+    const refusal = new UpstreamRequestRejected("m", "wavespeed", "Request to https://api.example/v3/lipsync answered 400: ", [], { status: 400 });
+    expect(readTaskFailure(videoToolFailure("video.lip-sync", "generate", { thrown: failed(refusal) }, undefined, 1).message)).toEqual({ reason: "lipsync_rejected", person: 1 });
+    expect(readTaskFailure(videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", undefined)) }, undefined, 1).message))
+      .toEqual({ reason: "lipsync_model_failed", person: 1 });
+  });
+
+  it("RF30 a secret in the upstream's words is stored redacted", () => {
+    const secret = "lip-sync-secret-value-for-redaction";
+    registerSecret(secret);
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", `bad key ${secret}`)) }, undefined, 1);
+    clearRegisteredSecrets();
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 1, said: "bad key [Redacted]" });
+  });
+
+  it.each<[string, unknown, string | undefined]>([
+    ["a send the upstream never took", new SendNotAccepted("wavespeed", new Error("busy")), undefined],
+    ["every upstream answering 503", unavailable({ upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 }), undefined],
+    ["an upstream account out of balance", unavailable({ upstream: "wavespeed", kind: "failed", failure: "insufficient_balance" }), undefined],
+    ["a refusal that is neither 400 nor 422", failed(new UpstreamRequestRejected("m", "wavespeed", "Request to https://api.example answered 403: no", [], { status: 403, upstreamError: "moderation" })), "moderation"],
+    ["a run that produced no output", failed(new Error("The run produced no output")), undefined],
+  ])("RF31 the lip-sync model step ending with %s is lipsync_model_failed and names the person", (_name, thrown, said) => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown }, undefined, 2);
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "lipsync_model_failed", person: 2, ...(said === undefined ? {} : { said }) });
+  });
+
+  it("RF32 a lip-sync model step ending with an upstream failure about no known person says so without a number", () => {
+    expect(videoToolFailure("video.lip-sync", "generate", { thrown: new SendNotAccepted("wavespeed", new Error("busy")) }).message).toBe("lipsync_model_failed");
+  });
+
+  it("RF28 the tracker failing a person's clip after accepting it is still tool_failed", () => {
+    expect(videoToolFailure("video.lip-sync", "track", { thrown: asyncFailure({ code: 1 }) }, undefined, 1))
+      .toEqual({ code: "mini_tool_failed", message: "tool_failed", step: "track" });
+  });
+
+  it.each<[string, AccountKeyFailure, Record<string, unknown>]>([
+    ["turned down", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "invalid" }), { reason: "account_key_failed", keyReason: "invalid" }],
+    ["out of balance", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "no_balance" }), { reason: "account_key_failed", keyReason: "no_balance" }],
+    ["without the model", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "model_not_found" }), { reason: "account_key_failed", keyReason: "model_not_found" }],
+    ["rate limited", new AccountKeyFailure("m", "account_key_failed", { upstream: "wavespeed", reason: "rate_limited" }), { reason: "account_key_failed", keyReason: "rate_limited" }],
+    ["on an upstream that stays down", new AccountKeyFailure("m", "upstream_unavailable", { upstream: "wavespeed", lasting: false }), { reason: "upstream_unavailable" }],
+    ["deleted", new AccountKeyFailure("", "account_key_missing", { upstream: "wavespeed" }), { reason: "account_key_missing" }],
+  ])("RF33 a lip-sync model step on the payer's key, %s, tells the key's failure", (_name, thrown, told) => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: failed(thrown) }, OWNER, 2);
+    expect(readTaskFailure(stored.message)).toMatchObject({ ...told, upstream: "wavespeed", keyOwner: OWNER });
+  });
+});
+
+// inner#2047 execution design §13.6 转场 row: a transitions run fails as split and remove-background do, one sentence, no retry.
+// It has no model step, so its container reasons land on the frames runner's `failedResult` (run-transitions.test.ts).

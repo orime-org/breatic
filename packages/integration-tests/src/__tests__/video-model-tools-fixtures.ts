@@ -73,7 +73,7 @@ export interface Outside {
 /** One `/jobs` request as the worker submits it. */
 export interface IngestJob {
   jobId: string;
-  outputs: { outputIndex: number; storageKey: string; contentType: string; recipe?: { kind?: string } }[];
+  outputs: { outputIndex: number; storageKey: string; contentType: string; recipe?: { kind?: string; crop?: { rect: { width: number; height: number } } } }[];
   inputs?: { inputId: string; storageKey?: string; url?: string }[];
 }
 
@@ -279,12 +279,16 @@ function reportOf(job: IngestJob, answer: JobAnswer): Record<string, unknown> {
   if (answer !== "done") return { schemaVersion: 2, state: "failed", reason: answer.failed, outputs: [], usage };
   return {
     schemaVersion: 2, state: "done", usage,
-    outputs: job.outputs.map((output) => ({
-      outputIndex: output.outputIndex, storageKey: output.storageKey, sha256: randomBytes(32).toString("hex"), sizeBytes: 2048,
-      contentType: output.contentType, width: output.contentType.startsWith("video/") || output.contentType.startsWith("image/") ? SOURCE.width : null,
-      height: output.contentType.startsWith("video/") || output.contentType.startsWith("image/") ? SOURCE.height : null,
-      durationSeconds: output.contentType.startsWith("video/") ? 3 : null, cover: null, upright: null,
-    })),
+    outputs: job.outputs.map((output) => {
+      const visual = output.contentType.startsWith("video/") || output.contentType.startsWith("image/");
+      // A cropped frame is written at its crop rectangle's size, as the container writes it.
+      const size = output.recipe?.kind === "frame" && output.recipe.crop !== undefined ? output.recipe.crop.rect : SOURCE;
+      return {
+        outputIndex: output.outputIndex, storageKey: output.storageKey, sha256: randomBytes(32).toString("hex"), sizeBytes: 2048,
+        contentType: output.contentType, width: visual ? size.width : null, height: visual ? size.height : null,
+        durationSeconds: output.contentType.startsWith("video/") ? 3 : null, cover: null, upright: null,
+      };
+    }),
   };
 }
 

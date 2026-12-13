@@ -3,7 +3,7 @@
 
 /**
  * inner#1306 test plan §97 D26-1: a planned video tool's footer shows the server's quote, never a price the panel works out
- * itself. Mounted as `CanvasSpace` mounts it (`MiniToolPanelContainer`, no `videoCosts`), the panel posts the planned request
+ * itself. Mounted as `CanvasSpace` mounts it (`MiniToolPanelContainer`), the panel posts the planned request
  * the Run would send for the current draft to `POST /mini-tools/quote`, which answers `{ credits }`, and the footer shows
  * exactly `formatCreditAmount(credits)`.
  */

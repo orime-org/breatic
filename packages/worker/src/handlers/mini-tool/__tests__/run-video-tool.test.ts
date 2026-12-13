@@ -31,7 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { MiniToolExecutionCompletion, MiniToolExecutionJob, OpenMiniToolPlanJobInput } from "@breatic/domain";
-import { DeadlinePassed, videoPresentationWorkKeyFor, type MiniToolPlanJobRequest, type StudioAssetEntity } from "@breatic/shared";
+import { DeadlinePassed, miniToolPlanJobRequestSchema, videoPresentationWorkKeyFor, type MiniToolPlanJobRequest, type StudioAssetEntity } from "@breatic/shared";
 import { videoContainerJobId } from "@breatic/shared/mini-tools";
 import { AUDIO_INPUT_ID, chunkInputId, frameRecipeOf, segmentRecipesOf, SOURCE_INPUT_ID, toolInputOf } from "@worker/handlers/video-presentation-recipes.js";
 import { frozenVersion, type VersionFields } from "./frozen-presentation.js";
@@ -238,7 +238,7 @@ function allFailed(completion: MiniToolExecutionCompletion | null, error: Record
 async function openPlan(input: OpenMiniToolPlanJobInput): Promise<{ request: MiniToolPlanJobRequest; consumption: { identity: Record<string, unknown> } }> {
   const step = steps.find((item) => item.id === input.stepId);
   if (step === undefined) throw new Error("Fixture open lost its step");
-  if (step.output.miniToolPlanJob === undefined) step.output = { ...step.output, miniToolPlanJob: structuredClone(input.request) };
+  if (step.output.miniToolPlanJob === undefined) step.output = { ...step.output, miniToolPlanJob: miniToolPlanJobRequestSchema.parse(structuredClone(input.request)) };
   const request = step.output.miniToolPlanJob as MiniToolPlanJobRequest;
   return { request, consumption: { identity: { kind: "container", containerClass: request.containerClass, jobId: request.jobId, chunkIndex: input.chunkIndex } } };
 }

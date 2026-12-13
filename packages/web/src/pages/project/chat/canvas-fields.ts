@@ -94,9 +94,11 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   miniToolAssetUrls: 'reference',
   'miniToolDraft:video.expand': 'other',
   'miniToolDraft:video.erase': 'other',
+  'miniToolDraft:video.lip-sync': 'other',
   'miniToolDraft:video.remove-bg': 'other',
   'miniToolDraft:video.extract-frames': 'other',
   'miniToolDraft:video.split': 'other',
+  'miniToolDraft:video.transitions': 'other',
   replies: 'each',
   attachments: 'each',
   // A media node's threads as stored, handed over as `annotations` instead (inner#2222).

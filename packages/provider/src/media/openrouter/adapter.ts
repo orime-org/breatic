@@ -20,7 +20,7 @@ import { answerText, fetchJson, isSuccess, parsed, readBody, send } from "@provi
 import { costedOf } from "@provider/llm/understand/openrouter.js";
 import { messageOf } from "@provider/llm/upstreams/common.js";
 import { openRouterCosts } from "@provider/llm/upstreams/openrouter.js";
-import { openRouterRefusal } from "@provider/llm/upstreams/openrouter.messages.js";
+import { metadataOf, openRouterRefusal } from "@provider/llm/upstreams/openrouter.messages.js";
 import {
   bearerHeaders as headers,
   billingFailure,
@@ -316,6 +316,19 @@ function refusal(error: HttpStatus): Refusal {
   return error.status === 404 ? "model_not_found" : openRouterRefusal(error.status, parsed(error.body));
 }
 
+/**
+ * The words of a refused submit: the error of the provider behind OpenRouter, relayed in `error.metadata.raw`, or
+ * OpenRouter's own when it relays none.
+ * @param error - The refusal.
+ * @returns The words, undefined when the answer holds none.
+ */
+function refusalWords(error: HttpStatus): string | undefined {
+  const body = parsed(error.body);
+  const raw = metadataOf(body, "raw");
+  if (typeof raw === "string" && raw !== "") return messageOf(parsed(raw)) || raw;
+  return messageOf(body) || undefined;
+}
+
 /** OpenRouter's media APIs, as the runner and cost lookups reach them. */
 export const openRouterAdapter: MediaAdapter = {
   submit,
@@ -323,6 +336,7 @@ export const openRouterAdapter: MediaAdapter = {
   ask,
   billed,
   refusal,
+  refusalWords,
   gone: () => false,
   steps: {},
 };

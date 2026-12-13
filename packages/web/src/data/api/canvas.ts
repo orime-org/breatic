@@ -52,6 +52,8 @@ export interface CanvasLimits {
   erase?: CanvasEraseLimits | null;
   /** The expand source and target limits (config `executions.video.expand`), or null where none is offered. */
   expand?: CanvasExpandLimits | null;
+  /** The lip-sync models, tracking range and caps (config `executions.video.lip-sync`), or null where none is offered. */
+  lipSync?: CanvasLipSyncLimits | null;
   /** The most outputs one run creates, per configured planned tool (config `executions[tool].max_outputs`). */
   maxOutputs?: Partial<Record<string, number>>;
   /**
@@ -65,6 +67,18 @@ export interface CanvasLimits {
 export interface CanvasEraseLimits { minSeconds: number; maxSeconds: number; maxGridFps: number }
 /** The expand source and target limits (config `executions.video.expand`). */
 export interface CanvasExpandLimits { maxDurationSeconds: number; maxTargetSide: number }
+/**
+ * The seconds a model call takes, from its provider binding's rejects (inner#1306 execution design §11.5); `maxSeconds` is
+ * null where the binding has no maximum reject.
+ */
+export interface CanvasSecondsRange { minSeconds: number; maxSeconds: number | null }
+/** The lip-sync models with their result ranges, the tracking model's range and the run caps (inner#2047 §13.3, §13.4). */
+export interface CanvasLipSyncLimits {
+  models: (CanvasSecondsRange & { name: string })[];
+  tracking: CanvasSecondsRange;
+  maxPeople: number;
+  maxDialogues: number;
+}
 
 /**
  * Query options for the canvas limits, read once per page through the same cache as {@link canvasApi.fetchLimits}.

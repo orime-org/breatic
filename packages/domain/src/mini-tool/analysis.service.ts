@@ -29,7 +29,7 @@ export const miniToolFrozenAnalysisSchema = z.strictObject({
   schemaVersion: z.literal(1),
   analysisRunId: z.string().uuid(), projectId: z.string().uuid(), spaceId: z.string().uuid(),
   hostNodeId: z.string().uuid(), draftId: z.string().uuid(), revision: z.string().uuid(),
-  kind: z.enum(["scene_cuts", "tracked_mask"]), source: videoToolSourceRefSchema,
+  kind: z.enum(["people", "scene_cuts", "tracked_mask"]), source: videoToolSourceRefSchema,
   binding: miniToolSourceBindingSchema, analysisInput: miniToolAnalysisInputSchema,
   inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   // The selected tool input and its version (grid, tool source and source keyframe statistics), frozen as an execution
@@ -307,9 +307,13 @@ export async function get(id: string, userId: string): Promise<MiniToolAnalysisR
   if (!task?.projectId || task.taskType !== "mini_tool_analysis") throw new NotFoundError(t("server.error.not_found"));
   await assertAccess(task.projectId, userId, false);
   const record = recordFromTask(task);
-  const asset = await assetRepo.findById(record.binding.assetId);
-  const available = asset !== null && asset.deletedAt === null && asset.contentHash === record.binding.contentHash;
-  return { ...record, artifactUnavailable: record.artifactUnavailable || !available };
+  // The source and every person thumbnail must still be the registered bytes (execution design §13.4 people row).
+  const references = [record.binding, ...(record.result?.kind === "people" ? record.result.people.flatMap((person) => person.artifactRefs) : [])];
+  const available = await Promise.all(references.map(async (reference) => {
+    const asset = await assetRepo.findById(reference.assetId);
+    return asset !== null && asset.deletedAt === null && asset.contentHash === reference.contentHash;
+  }));
+  return { ...record, artifactUnavailable: record.artifactUnavailable || available.includes(false) };
 }
 
 /**
@@ -335,7 +339,7 @@ async function freeze(body: MiniToolAnalysisRequest): Promise<{
   const profile = getMiniToolsConfig().analyses[body.kind].profile;
   const analysisInput = projectMiniToolAnalysisInput({ kind: body.kind, source: { canonicalURL: binding.canonicalURL }, profile, params: body.params });
   // Ranges and anchors are grid frames of the selected version (frames-split §10.12 analysis-input.ts row).
-  if (analysisInput.range.end > display.frameCount
+  if (("range" in analysisInput && analysisInput.range.end > display.frameCount)
     || ("anchor" in analysisInput && analysisInput.anchor.frameIndex >= display.frameCount)) throw new ValidationError(t("server.mini_tool.foreignSource"));
   if (analysisInput.kind === "tracked_mask") {
     // Tracking serves an erase, so the selection is checked as the erase will be (execution design §10.2, §10.4).

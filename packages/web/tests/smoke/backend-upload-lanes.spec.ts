@@ -82,7 +82,8 @@ async function dropFile(
 /** Every image node's `src` currently on the canvas. */
 async function imageSources(target: Page): Promise<string[]> {
   return target.evaluate((space: string) =>
-    [...document.querySelectorAll(`${space} .react-flow__node img`)].map(
+    // The node's own picture: a zoomed node lays the original over its thumbnail, so every `img` counts both.
+    [...document.querySelectorAll(`${space} .react-flow__node img[data-testid="image-node-img"]`)].map(
       (img) => (img as HTMLImageElement).src,
     ), VISIBLE_SPACE);
 }

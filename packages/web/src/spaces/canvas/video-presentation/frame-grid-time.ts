@@ -62,6 +62,17 @@ export function gridSeconds(grid: Pick<BrowserFrameGrid, 'fps'>, index: number):
 }
 
 /**
+ * Seconds at two decimals, rounded the given way; the tolerance keeps an exact hundredth from moving to the next one.
+ * @param seconds - The seconds.
+ * @param round - `Math.ceil` or `Math.floor`.
+ * @returns The text.
+ * @throws {never} Never.
+ */
+export function hundredths(seconds: number, round: (value: number) => number): string {
+  return (round(seconds * 100 + (round === Math.ceil ? -1e-9 : 1e-9)) / 100).toFixed(2);
+}
+
+/**
  * The grid's length in seconds: frameCount / fps.
  * @param grid - The grid.
  * @returns Seconds.

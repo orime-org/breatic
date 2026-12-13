@@ -247,7 +247,16 @@
       "trackingStale": "追蹤結果與目前選取範圍不再一致。請重新追蹤選取範圍。",
       "transparentSource": "這個工具不支援含透明背景的影片。",
       "expandTooLong": "外擴支援最長 {max} 秒的影片。",
-      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴範圍。"
+      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴範圍。",
+      "lipSyncModelUnavailable": "這個對口型模型無法使用，請換一個模型。",
+      "lipSyncDurationOutOfRange": "{max, select, none {這個模型的結果時長需在 {min} 秒以上。} other {這個模型的結果時長需在 {min}–{max} 秒之間。}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {人物追蹤只能處理 {min} 秒以上的影片。} other {人物追蹤只能處理 {min}–{max} 秒的影片。}}",
+      "lipSyncTooManyPeople": "對口型一次最多支援 {max} 個人物。",
+      "lipSyncTooManyDialogues": "對口型最多支援 {max} 行對白。",
+      "lipSyncPeopleRunning": "人物辨識仍在進行，完成後再試。",
+      "lipSyncPeopleStale": "辨識出的人物已和這個影片對不上，請重新辨識人物。",
+      "lipSyncStepTooLong": "這次對口型太長，單一處理步驟無法完成。請縮短對白或影片。",
+      "lipSyncAnchorTooLate": "辨識人物的畫面離影片開頭太遠，一次追蹤不回去。請在更前面的畫面上辨識人物，或換一段更短、解析度更低的影片。"
     },
     "idempotency": {
       "missing": "頁面已更新，請重新整理後再試。",
@@ -1298,6 +1307,9 @@
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
         "tracking_empty": "影片裡沒有找到選區裡的物件。換選區或描述後再追蹤。",
+        "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一幀重新辨識後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一幀重新辨識後再執行。}}",
+        "lipsync_rejected": "{person, select, none {模型不接受某個人物的影片或對白音訊。{said, select, none {} other {模型的原話：「{said}」。}}換一段對白音訊、調整區間，或換一個模型，然後再執行。} other {模型不接受人物 {person} 的影片或對白音訊。{said, select, none {} other {模型的原話：「{said}」。}}換一段對白音訊、調整區間，或換一個模型，然後再執行。}}",
+        "lipsync_model_failed": "{person, select, none {模型沒能完成某個人物的對口型。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次，或換一個模型。} other {模型沒能完成人物 {person} 的對口型。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次，或換一個模型。}}",
         "tracking_rejected": "模型不接受這個選區。換選區或描述後再追蹤。"
       },
       "kind": {
@@ -1456,6 +1468,12 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "對口型"
+        },
+        "transitions": {
+          "label": "轉場"
         },
         "translate": {
           "label": "影片翻譯"
@@ -1732,7 +1750,58 @@
         "connectionUnavailable": "連線無法使用",
         "preparingVideo": "正在準備影片…",
         "preparationFailed": "影片準備失敗",
-        "tooLongToPrepare": "超出可準備時長"
+        "tooLongToPrepare": "超出可準備時長",
+        "dialoguePairs": "人物與對白",
+        "targetPerson": "目標人物",
+        "dialogueAudio": "對白音訊",
+        "dialogueStartTime": "開始時間",
+        "dialogueStartInvalid": "請輸入大於或等於 0 秒的時間。",
+        "dialogueStartPastEnd": "請輸入 {last} 秒或更早的時間，不能晚於影片結尾。",
+        "dialogueTimingHint": "時間以影片起點為準，保留每段音訊內部的靜音。",
+        "identifyingPeople": "正在辨識人物…",
+        "peopleEmpty": "找不到合適人物，可重新辨識或更換來源影片。",
+        "peopleIdle": "辨識人物後選擇目標。",
+        "personCapReached": "最多 {count} 個人物",
+        "personNumber": "人物 {number}",
+        "pickAudio": "在 Canvas 上選擇一個音訊節點。",
+        "removeDialogue": "移除對白",
+        "lipSyncDurationRange": "{max, select, none {這個模型支援 {min} 秒以上，目前結果為 {duration} 秒。} other {這個模型支援 {min}–{max} 秒，目前結果為 {duration} 秒。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物追蹤支援 {min} 秒以上的影片，這次用到 {length} 秒。} other {人物追蹤支援 {min}–{max} 秒的影片，這次用到 {length} 秒。}}",
+        "choosePerson": "選擇人物",
+        "chooseDialogueAudio": "選擇",
+        "redetectPeople": "重新辨識",
+        "addDialogue": "新增對白",
+        "swapClips": "交換順序",
+        "transition": "轉場類型",
+        "transitionCut": "直接切換",
+        "transitionFade": "交叉淡化",
+        "transitionWipeLeft": "向左擦除",
+        "transitionWipeRight": "向右擦除",
+        "transitionDuration": "轉場時長",
+        "export": "匯出",
+        "editTimeline": "編輯時間線",
+        "preview": "預覽",
+        "previewUnavailable": "預覽無法使用，請重試。",
+        "timelineComposition": "合成時間線",
+        "timelineEmpty": "時間線為空",
+        "timelineProperties": "片段設定",
+        "timelineExportHint": "依目前時間線匯出為一個新影片節點。",
+        "transitionTooShort": "片段太短，無法加入轉場",
+        "timelineSlotHint": "選擇一部影片，與目前影片組成轉場。",
+        "clipDuration": "片段時長",
+        "overlapLimit": "最長 {limit}，即較短片段時長的一半。",
+        "transitionDurationInvalid": "請輸入 {min} 到 {max} 秒。",
+        "selectedClip": "目前片段",
+        "selectedClipEmpty": "選擇片段以編輯設定。",
+        "transitionBetween": "中間轉場",
+        "timelineInstructions": "拖動片段兩端調整入出點，用「交換順序」調換兩段順序，設定兩段之間的轉場，播放預覽後匯出。",
+        "videoInputs": "影片輸入",
+        "addVideoSlot": "新增影片",
+        "pickVideo": "點擊一個影片節點填入槽位，按 Escape 結束選擇。",
+        "rewind": "回到開頭",
+        "pause": "暫停",
+        "sourceDuration": "原片時長",
+        "video": "影片"
       }
     },
     "template": {

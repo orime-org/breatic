@@ -141,6 +141,14 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   sync: (
     <><path d='M2.5 11.6c2.6-3.4 5.7-5.1 7.5-5.1 1 0 1.5.5 2 .5s1-.5 2-.5c1.8 0 4.9 1.7 7.5 5.1-2.4-.6-6.1-.7-9.5-.7s-7.1.1-9.5.7Z' /><path d='M2.5 12.6c2.4.5 6.1.8 9.5.8s7.1-.3 9.5-.8c-2.2 3.4-5.5 5.4-9.5 5.4s-7.3-2-9.5-5.4Z' /></>
   ),
+  // A bold V, for VEED.
+  veed: (
+    <><path d='M2.8 4h4.6L12 15.2 16.6 4h4.6l-7 16h-4.4Z' /></>
+  ),
+  // Four pixels, two of them faint, for PixVerse.
+  pixverse: (
+    <><rect x='3' y='3' width='8' height='8' rx='1.5' /><rect x='13' y='3' width='8' height='8' rx='1.5' opacity='.45' /><rect x='3' y='13' width='8' height='8' rx='1.5' opacity='.45' /><rect x='13' y='13' width='8' height='8' rx='1.5' /></>
+  ),
   // An aperture, for Lightricks LTX.
   ltx: (
     <><path fillRule='evenodd' d='M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19Zm0 1.9a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 0 0 0-15.2Z' /><path d='M12 5 16.2 9.5 14.6 15.4 9.4 15.4 7.8 9.5Z' /></>

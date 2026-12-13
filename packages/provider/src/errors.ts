@@ -63,6 +63,8 @@ export class UpstreamRequestRejected extends Error {
   readonly status?: number;
   /** What the refusal was about, in words that are the same for every upstream, when the upstream said. */
   readonly reason?: "content_blocked";
+  /** The start of the upstream's own words about the refusal, storable as text or jsonb (`snippetOf`), when it gave any. */
+  readonly upstreamError?: string;
 
   /**
    * Record what the error carries.
@@ -74,8 +76,9 @@ export class UpstreamRequestRejected extends Error {
    * @param refusal.status - The status.
    * @param refusal.cause - The upstream's error.
    * @param refusal.reason - What the refusal was about, when the upstream said.
+   * @param refusal.upstreamError - The upstream's own words.
    */
-  constructor(model: string, upstream: string, message: string, costs: Cost[] = [], refusal: { status?: number; cause?: unknown; reason?: "content_blocked" } = {}) {
+  constructor(model: string, upstream: string, message: string, costs: Cost[] = [], refusal: { status?: number; cause?: unknown; reason?: "content_blocked"; upstreamError?: string } = {}) {
     // The message often carries the upstream's own words, which the application stores as text.
     super(snippetOf(message), refusal.cause === undefined ? undefined : { cause: refusal.cause });
     this.name = "UpstreamRequestRejected";
@@ -84,6 +87,8 @@ export class UpstreamRequestRejected extends Error {
     this.costs = costs;
     if (refusal.status !== undefined) this.status = refusal.status;
     if (refusal.reason !== undefined) this.reason = refusal.reason;
+    const said = snippetOf(refusal.upstreamError ?? "");
+    if (said !== "") this.upstreamError = said;
   }
 }
 
@@ -192,8 +197,8 @@ export class SendNotAccepted extends Error {
 /** The upstream ran the work and said it failed. */
 export class UpstreamTaskFailed extends Error {
   readonly upstream: string;
-  /** The start of the upstream's own words, storable as text or jsonb (`snippetOf`). */
-  readonly upstreamError: string;
+  /** The start of the upstream's own words, storable as text or jsonb (`snippetOf`); undefined when it gave none. */
+  readonly upstreamError: string | undefined;
 
   /** The upstream's own error fields (such as its code and error), when it answered any; declared so an error without one has no such own property. */
   declare readonly detail?: unknown;
@@ -201,15 +206,15 @@ export class UpstreamTaskFailed extends Error {
   /**
    * Record what the error carries.
    * @param upstream - The upstream.
-   * @param upstreamError - What it said.
+   * @param upstreamError - What it said, when it said anything.
    * @param detail - Its own error fields, when it answered any.
    */
-  constructor(upstream: string, upstreamError: string, detail?: unknown) {
-    const said = snippetOf(upstreamError);
-    super(`${upstream} failed the task: ${said}`);
+  constructor(upstream: string, upstreamError: string | undefined, detail?: unknown) {
+    const said = snippetOf(upstreamError ?? "");
+    super(said === "" ? `${upstream} failed the task` : `${upstream} failed the task: ${said}`);
     this.name = "UpstreamTaskFailed";
     this.upstream = upstream;
-    this.upstreamError = said;
+    this.upstreamError = said === "" ? undefined : said;
     if (detail !== undefined) this.detail = detail;
   }
 }

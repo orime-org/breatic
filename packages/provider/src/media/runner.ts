@@ -987,7 +987,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         }
         if (decide(failure, "media_submit", 0, 0) === "stop") {
           // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
-          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error } : /* v8 ignore next -- @preserve */ { cause: error };
+          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet } : /* v8 ignore next -- @preserve */ { cause: error };
           const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
@@ -1065,10 +1065,14 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       if (asked.state === "running") return waiting(ticket);
       if (asked.state === "failed") {
-        // A task the upstream failed on the account's side is a failure of the account's key (inner#1953).
+        // A task the upstream failed on the account's side is a failure of the account's key (inner#1953), and on the
+        // deployment's keys one no upstream can serve, as a submit refused that way with none left to try is.
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;
         const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail);
-        const reason = turned === undefined ? failed : keyFailureOf(ticket.model, ticket.upstream, turned, failed);
+        if (turned !== undefined) return endStep(ticket, at.index, bounds, keyFailureOf(ticket.model, ticket.upstream, turned, failed));
+        const reason = asked.refusal === undefined
+          ? failed
+          : new NoUpstreamAvailable(ticket.model, [...(ticket.reasons ?? []), failedReason(ticket.upstream, { kind: asked.refusal }, failed)]);
         return endStep(ticket, at.index, bounds, reason);
       }
       let output: StepOutput;

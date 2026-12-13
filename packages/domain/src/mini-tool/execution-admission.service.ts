@@ -6,19 +6,26 @@ import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, withActorAdmission, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
   TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
-  type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
+  type MiniToolPlanDetectorProfile, type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
 } from "@breatic/shared";
 import {
-  batchVideoRunOutputs, canonicalMiniToolValue, estimateAudioEncodeSeconds, miniToolById, miniToolChargeTo, miniToolTaskType, miniToolPlannedRequestSchema, estimateVideoJobSeconds,
-  hashMiniToolValue, planModelWindows, planVideoEncodeChunks, plannedStageJobs, planVideoFrames, planVideoSplit, videoExpandLayout, type FrameWindow, type FramesExecutionLayout,
-  type ModelGrid, type ModelWindow, type MiniToolPlannedRequest, type MiniToolPresentationRef, type MiniToolSourceBinding,
-  type MiniToolStageJobs, type VideoDecodeKey, type VideoEncodeChunk, type VideoEncodeKey, type VideoEncoderRates, type VideoExpandLayout, type VideoJobWork,
+  batchVideoRunOutputs, canonicalMiniToolValue, clipJobWindows, estimateAudioEncodeSeconds, fitTransitions, lipsyncMonotonicSegments, lipsyncPictureBytes,
+  lipsyncResultSourceFrames, lipsyncSourceSpan, miniToolById, miniToolChargeTo, miniToolTaskType, miniToolPlannedRequestSchema, estimateVideoJobSeconds,
+  hashMiniToolValue, planModelWindows, planTransitionChunks, planVideoEncodeChunks, planVideoTimeline, plannedStageJobs, planVideoFrames, planVideoSplit,
+  trackingClips, transitionOutputProfile, videoCarrierGeometry, videoExpandLayout, type FrameWindow, type FramesExecutionLayout, type InputPresentationRef,
+  type LipsyncExecutionLayout, type LipsyncTimeline, type ModelGrid, type ModelWindow, type MiniToolPlannedRequest, type MiniToolPresentationRef, type MiniToolSourceBinding,
+  type MiniToolStageJobs, type TransitionExecutionLayout, type TransitionOutputProfile, type VideoDecodeKey, type VideoEncodeChunk, type VideoEncodeKey,
+  type VideoEncoderRates, type VideoExecutionDialogue, type VideoExpandLayout, type VideoFrameTimeline, type VideoJobWork,
 } from "@breatic/shared/mini-tools";
 import { resolveSource, toolSourceObjects } from "@domain/mini-tool/analysis.service.js";
-import { selectedToolInput } from "@domain/mini-tool/selected-tool-input.js";
+import { presentsTransparent, selectedToolInput } from "@domain/mini-tool/selected-tool-input.js";
 import { prepareVideoRemoveBackground, type PreparedVideoRemoveBackground } from "@domain/mini-tool/remove-background-preparation.service.js";
 import { eraseTracking, expandBox, type EraseTracking, type ExpandBox } from "@domain/mini-tool/erase-expand-admission.js";
-import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid } from "@domain/mini-tool/tracking-range.js";
+import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid, trackingClipSeconds } from "@domain/mini-tool/tracking-range.js";
+import {
+  lipsyncClipCropBytes, lipsyncCompositeChunks, lipSyncDialogues, lipSyncModel, lipSyncPeople, rawDiskBytes, lipSyncTimeline, type LipSyncPerson,
+} from "@domain/mini-tool/lipsync-admission.js";
+import { transitionSourceWindow } from "@domain/mini-tool/transition-source-window.js";
 import { admitModelCall, miniToolRunRoute, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
 import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import { videoEncoderRates } from "@domain/asset/video-encoder-rates.js";
@@ -53,12 +60,41 @@ type FrozenToolInput = {
   presentations: Record<"source", VideoPresentationVersion>;
   versionIds: Record<"source", string>;
 };
+/** The GL class a transition's overlap windows render on (execution design §13.5), frozen as a container policy. */
+export type MiniToolGlContainerPolicy = Omit<MiniToolContainerPolicy, "containerClass"> & { containerClass: "MiniToolContainerGl" };
+/** One model's frozen payer key row (null on our keys) and the route that key gives (inner#2047 execution design §13.4). */
+export interface MiniToolModelKeys { keyId: string | null; route: MiniToolModelRoute }
+/**
+ * A lip-sync run (execution design §9.2, §9.3, §13.4): the timeline and the used grid frames, the rows with their registered
+ * durations, the people they name, the tracker, the crop and feather, the face detector profile its faces jobs run, the
+ * container layout and its stage counts, the raw disk budget, and per model (the lip-sync model and the tracker) the key row and route its calls go out on.
+ */
+export type LipSyncExecution = {
+  tool: "video.lip-sync"; modelKeys: Record<string, MiniToolModelKeys>; timeline: LipsyncTimeline; usedRange: { start: 0; end: number };
+  dialogues: VideoExecutionDialogue[]; persons: LipSyncPerson[]; tracking: { model: string }; cropSize: number; faceFeather: number;
+  faceProfile: MiniToolPlanDetectorProfile; layout: LipsyncExecutionLayout; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer & { rawDiskBytes: number };
+};
+/**
+ * A transitions run (execution design §13.5; frames-split §5.4, §7.17): each clip input's ref, selected version, binding and
+ * key by its draft input id, the chunk layout on the output grid, the output profile, and the classes its encode and
+ * window jobs run on.
+ */
+export type TransitionsExecution = {
+  tool: "video.transitions";
+  presentationRef: InputPresentationRef;
+  presentations: Record<string, VideoPresentationVersion>;
+  versionIds: Record<string, string>;
+  bindings: Record<string, MiniToolSourceBinding>;
+  sourceKeys: Record<string, string>;
+  layout: TransitionExecutionLayout; stageJobs: MiniToolStageJobs[]; profile: TransitionOutputProfile;
+  container: MiniToolRunContainer; windowContainer: MiniToolGlContainerPolicy;
+};
 /**
  * The original server-owned execution stored under tasks.params.miniToolExecution. A model tool freezes the route its
  * model calls take (inner#2048 execution design §12.4): the payer's while the payer's key pays, the measured upstream
  * otherwise; its `credits` are only what we pay.
  */
-export type AcceptedMiniToolExecution = ExecutionPlan & FrozenToolInput & (
+export type AcceptedMiniToolExecution = ExecutionPlan & (TransitionsExecution | (FrozenToolInput & (
   | { tool: "video.extract-frames" | "video.split"; layout: FramesExecutionLayout;
     /** The container jobs each stage sends, counted from `layout` at admission (§97 D12-1); absent on plans admitted before. */
     stageJobs?: MiniToolStageJobs[];
@@ -83,7 +119,8 @@ export type AcceptedMiniToolExecution = ExecutionPlan & FrozenToolInput & (
     /** The even target layout (§10.5 geometry row), the resolved prompt, the frozen seed and the windows on the presentation. */
     layout: VideoExpandLayout; prompt: string; seed: number; windows: ModelWindow[]; modelFps: number;
     composite: FrameWindow[]; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer } & ExpandBox)
-);
+  | LipSyncExecution
+)));
 /** The plan facts every tool shares, before its tool-specific fields. */
 type ExecutionCommon = Omit<ExecutionPlan, "binding" | "sourceKey" | "model" | "credits" | "requestFingerprint" | "planFingerprint" | "chargeTo">;
 /** The complete executable projection hashed before its two identity fields are attached. */
@@ -95,7 +132,7 @@ export interface MiniToolExecutionAdmission { taskId: string; status: TaskStatus
 /** The immutable task namespace, separate from analysis and worker-only steps. */
 export interface MiniToolExecutionTaskParams extends Record<string, unknown> { miniToolExecution: AcceptedMiniToolExecution }
 const replayIdentitySchema = z.object({
-  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.erase", "video.expand"]),
+  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.erase", "video.expand", "video.lip-sync", "video.transitions"]),
   taskId: z.uuid(), projectId: z.uuid(), spaceId: z.uuid(), requestFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const statusSchema = z.enum(TaskStatus);
@@ -142,7 +179,7 @@ function containerPolicy(containerClass: string, precheckSeconds: number, config
  * @returns The credits.
  * @throws {Error} When pricing facts are invalid.
  */
-function containerCredits(policy: MiniToolContainerPolicy, plannedSeconds: number): number {
+function containerCredits(policy: Pick<MiniToolContainerPolicy, "precheckSeconds" | "size" | "prices">, plannedSeconds: number): number {
   const usd = containerCostUsd({ wallMs: Math.max(policy.precheckSeconds, plannedSeconds) * 1000, cpuUsec: null }, policy.size, policy.prices);
   return Math.max(ceilToCreditCent(creditsForUsd(usd, env.CREDIT_MULTIPLIER)), MIN_TASK_CREDIT_COST);
 }
@@ -528,6 +565,281 @@ async function prepareExpand(request: Extract<MiniToolPlannedRequest, { tool: "v
 }
 
 /**
+ * The lip-sync container layout (execution design §9.3, §10.2, §13.4; frames-split §5.4): the preparation of the used grid
+ * frames, the tracking clips' preparation jobs, the composite chunks within the chunk share and the raw disk budget, and
+ * the planned seconds of every container job (preparation, tracking preparation, each person's faces, clip and stem, the
+ * composite chunks and the stitch).
+ * @param version - The selected version.
+ * @param timing - The frozen timeline, the used grid frames and the referenced people's count, crop, class and anchor.
+ * @param timing.timeline - The timeline.
+ * @param timing.usedRange - The used grid frames [0, end).
+ * @param timing.usedRange.start - Its start, 0.
+ * @param timing.usedRange.end - Its end, a grid frame.
+ * @param timing.persons - The referenced people.
+ * @param timing.cropSize - The model's crop side.
+ * @param timing.containerClass - The lip-sync jobs' container class, whose disk bounds their raw frames.
+ * @param timing.anchor - The people analysis's anchor frame, from which the tracking clips are cut (§10.2).
+ * @param config - The acceptance snapshot.
+ * @returns The layout, its planned seconds and the frozen raw disk budget.
+ * @throws {AppError} When one job alone would exceed one chunk share, or a clip's crops its raw disk.
+ * @throws {RangeError} When the work or the configuration is out of range, or the anchor lies outside the used frames.
+ */
+export function lipSyncLayout(version: VideoPresentationVersion,
+  timing: { timeline: LipsyncTimeline; usedRange: { start: 0; end: number }; persons: number; cropSize: number; containerClass: string; anchor: number }, config: MiniToolsConfig):
+  { layout: LipsyncExecutionLayout; seconds: number; rawDiskBytes: number } {
+  const rates = videoEncoderRates(config);
+  const share = shareSeconds(config);
+  const used = timing.usedRange.end;
+  const preroll = prerollOf(version);
+  const grid = { fps: version.display.fps, frameCount: version.display.frameCount };
+  const prepareWork = estimateVideoJobSeconds(spanWork(version, used), rates) - rates.startSeconds;
+  const preparation = rates.startSeconds + prepareWork <= share ? [{ start: 0, end: used }]
+    : planVideoEncodeChunks({ frameCount: used, frameSeconds: frameWorkSeconds(version, rates), prerollFrames: preroll, targetSeconds: share - rates.startSeconds });
+  const { width, height } = version.display;
+  const picture = width * height;
+  /**
+   * Seconds to decode and convert this many tool-source pixels at its frozen decode key.
+   * @param pixels - The pixels.
+   * @returns The seconds.
+   * @throws {never} Never.
+   */
+  const decode = (pixels: number): number => pixels * decodePixelSeconds(version, rates);
+  const crop = timing.cropSize * timing.cropSize;
+  const sources = lipsyncResultSourceFrames(timing.timeline, grid);
+  const resultFrames = sources.length;
+  const highest = sources.reduce((top, frame) => Math.max(top, frame), 0);
+  // A stem and the stitch each encode one AAC track over the result; the stitch copies the composite chunks' packets.
+  const audio = estimateAudioEncodeSeconds(timing.timeline.duration, { startSeconds: rates.startSeconds, aacEncodeSecondsPerSecond: config.encoding.encoder.aac_encode_seconds_per_second });
+  const faces = rates.startSeconds + used * (decode(picture) + picture / config.encoding.encoder.face_detect_pixels_per_second);
+  const clip = rates.startSeconds + (highest + 1) * decode(picture) + resultFrames * (crop / rates.encodePixelsPerSecond);
+  const size = config.classes[timing.containerClass];
+  if (size === undefined) throw new Error(`Container class ${timing.containerClass} is not configured`);
+  const diskBytes = rawDiskBytes(size.disk_gb, config.encoding.raw_disk_share);
+  if (lipsyncClipCropBytes(sources, timing.cropSize) > diskBytes) throw new AppError(400, t("server.mini_tool.lipSyncStepTooLong"));
+  /**
+   * One composite chunk's job seconds: its source window decoded once from the keyframe before it, every person's result
+   * and the encode over its result frames.
+   * @param window - The chunk's result frames.
+   * @returns The seconds, its start included.
+   * @throws {RangeError} When the window is empty.
+   */
+  const chunkSeconds = (window: FrameWindow): number => {
+    const span = lipsyncSourceSpan(sources, window);
+    return rates.startSeconds + (span.end - span.start + Math.min(preroll, span.start)) * decode(picture)
+      + (window.end - window.start) * (decode(timing.persons * crop) + picture / rates.encodePixelsPerSecond);
+  };
+  const sourceBytes = lipsyncPictureBytes(width, height, presentsTransparent(version));
+  let composite: FrameWindow[];
+  try {
+    composite = lipsyncCompositeChunks({ sources, segments: lipsyncMonotonicSegments(timing.timeline, grid, preroll), seconds: chunkSeconds, shareSeconds: share,
+      rawBytes: (span) => (span.end - span.start) * sourceBytes, diskBytes });
+  } catch (error) {
+    if (error instanceof RangeError) throw new AppError(400, t("server.mini_tool.lipSyncStepTooLong"));
+    throw error;
+  }
+  const compositeSeconds = composite.map(chunkSeconds);
+  // §10.2: the anchor is tracked on [a, e) and, when a > 0, on [0, a] reversed; a forward clip other than the preparation
+  // itself is prepared in one job, a reversed one in the chunks the frozen reverse buffer holds, then stitched.
+  const clips = trackingClips({ start: 0, end: used }, timing.anchor);
+  const tracking = { forward: clips.forward === null || clips.forward.start === 0 ? [] : [clips.forward],
+    reverse: clips.reverse === null ? [] : clipJobWindows(clips.reverse, "reverse", videoCarrierGeometry(version.display, Number.MAX_SAFE_INTEGER), config.encoding.reverse_buffer_bytes) };
+  const trackingJobs = [...tracking.forward, ...tracking.reverse].map((window) => estimateVideoJobSeconds(spanWork(version, window.end - window.start), rates));
+  // Every single job fits one share, as every chunk of the preparation does (frames-split §5.4 dispatch row).
+  if (Math.max(faces, clip, audio, ...compositeSeconds, ...trackingJobs) > share) throw new AppError(400, t("server.mini_tool.lipSyncStepTooLong"));
+  const trackingWork = trackingJobs.reduce((total, seconds) => total + seconds, 0) + (tracking.reverse.length > 1 ? rates.startSeconds : 0);
+  const seconds = prepareWork + rates.startSeconds * (preparation.length + (preparation.length > 1 ? 1 : 0)) + trackingWork + timing.persons * (faces + clip + audio)
+    + compositeSeconds.reduce((total, chunk) => total + chunk, 0) + audio;
+  return { layout: { preparation, persons: timing.persons, composite, tracking }, seconds, rawDiskBytes: diskBytes };
+}
+
+/**
+ * Admit a lip-sync run (execution design §9.2, §9.3, §13.4): the selected model, the caps, the referenced people, the
+ * registered audio durations, the timeline and the used grid frames are checked and frozen. Each of the two models goes
+ * out on its own keys, resolved once here: the plan freezes per model the key row and the route those keys give, and the
+ * quote is each person's one lip-sync call and one SAM3 call per tracking clip, each only when our keys pay it, plus the
+ * standard-4 container work.
+ * @param request - The fresh lip-sync request.
+ * @param common - The plan facts every tool shares.
+ * @returns The plan projection and the key row shown on the task row: the lip-sync model's, else the tracker's.
+ * @throws {AppError} When a check refuses the run with its reason, or a model is unavailable on its keys.
+ * @throws {ValidationError} When the source, an audio or the tool input is not the registered, selected one.
+ * @throws {Error} When ingest, a read or pricing fails.
+ */
+async function prepareLipSync(request: Extract<MiniToolPlannedRequest, { tool: "video.lip-sync" }>, common: ExecutionCommon): Promise<PreparedExecution> {
+  const config = structuredClone(getMiniToolsConfig());
+  const { settings, model } = lipSyncModel(request, config.executions["video.lip-sync"]);
+  if (request.outputs.length > settings.max_outputs) throw new ValidationError(t("server.mini_tool.tooManyOutputs", { max: settings.max_outputs }));
+  const generatorKeys = await modelRunKeys(request.project_id, model.name);
+  const trackerKeys = await modelRunKeys(request.project_id, settings.tracking.model);
+  const { binding, sourceKey } = await resolveSource(request.draft.source);
+  const version = await selectedToolInput(request.presentation_ref.source, binding, sourceKey, config);
+  const persons = await lipSyncPeople(request, request.project_id);
+  const dialogues = await lipSyncDialogues(request);
+  const { timeline, usedRange } = lipSyncTimeline(request, version.display, dialogues, settings, model);
+  const generation = await admitModelCall(model.name, { params: {}, durations: { video: [timeline.duration], audio: [timeline.duration] }, sources: ["video", "audio"] }, generatorKeys);
+  const anchor = persons[0]!.anchor.frameIndex;
+  const { layout, seconds: layoutWork, rawDiskBytes: diskBytes } = lipSyncLayout(version,
+    { timeline, usedRange, persons: persons.length, cropSize: model.crop_size, containerClass: settings.container_class, anchor }, config);
+  // §10.2, §13.4: each person is tracked on the anchor's forward and reversed clips, one SAM3 call per clip, prompted with
+  // `person` from the anchor face box.
+  let tracking = 0;
+  for (const seconds of trackingClipSeconds(version.display, trackingClips({ start: 0, end: usedRange.end }, anchor))) {
+    tracking += await admitModelCall(settings.tracking.model, { params: { video: binding.canonicalURL, apply_mask: false }, prompt: "person",
+      durations: { video: [seconds] }, sources: ["video"] }, trackerKeys);
+  }
+  // The person jobs' starts beside the layout's own: each person's track join (§13.4 stage counts row).
+  const seconds = layoutWork + persons.length * config.encoding.encoder.start_seconds;
+  const stageJobs = plannedStageJobs(layout);
+  // The reversed tracking chunks cover [0, anchor] whatever the outputs are, so their refusal names the anchor (§10.2).
+  if (stageJobs.some((stage) => stage.stage === "track_prepare" && stage.jobs > config.encoding.max_parallel_chunks)) {
+    throw new AppError(400, t("server.mini_tool.lipSyncAnchorTooLate"));
+  }
+  assertWithinParallelCap(stageJobs, config);
+  const container = { ...runContainer(settings, config), rawDiskBytes: diskBytes };
+  const modelKeys: Record<string, MiniToolModelKeys> = {
+    [model.name]: { keyId: generatorKeys.media.keyId, route: miniToolRunRoute(generatorKeys) },
+    [settings.tracking.model]: { keyId: trackerKeys.media.keyId, route: miniToolRunRoute(trackerKeys) },
+  };
+  const plan: ExecutionProjection = { ...common, tool: request.tool, binding, sourceKey, presentationRef: request.presentation_ref, presentations: { source: version },
+    versionIds: { source: version.versionId }, chargeTo: miniToolChargeTo(request.tool), model: model.name, modelKeys, container, layout, stageJobs,
+    timeline, usedRange, dialogues, persons, cropSize: model.crop_size, faceFeather: settings.face_feather, tracking: { model: settings.tracking.model },
+    // The face detector profile is frozen here, so a configuration change after admission never changes this run.
+    faceProfile: config.analyses.people.profile,
+    credits: containerCredits(container, seconds) + persons.length * (oursOf(generation, generatorKeys) + oursOf(tracking, trackerKeys)) };
+  return { plan, keyId: generatorKeys.media.keyId ?? trackerKeys.media.keyId };
+}
+
+/**
+ * Admit a transitions run (execution design §13.5; frames-split §5.4, §7.17): each clip's registered input and selected
+ * tool input, the output profile of the two in timeline order, the timeline on the output grid with each clip's in and out
+ * on its own grid, the panel's own length bound, the chunks and their stage counts, and the encode and window classes. The
+ * quote is the encode work, priced on standard-4, and the overlap window's work with its GL render, priced on the GL class.
+ * @param request - The fresh request.
+ * @param common - The shared facts.
+ * @returns The projection; no model is called, so no key row.
+ * @throws {AppError} When the deployment offers no transitions, or a stage exceeds the parallel cap.
+ * @throws {ValidationError} When a clip's source, tool input or timing does not fit the request.
+ * @throws {Error} When a read fails or the GL class has no render rate.
+ */
+async function prepareTransitions(request: Extract<MiniToolPlannedRequest, { tool: "video.transitions" }>, common: ExecutionCommon): Promise<PreparedExecution> {
+  const config = structuredClone(getMiniToolsConfig());
+  const settings = config.executions["video.transitions"];
+  if (settings === undefined) throw new AppError(400, t("server.mini_tool.unavailable"));
+  if (request.outputs.length > settings.max_outputs) throw new ValidationError(t("server.mini_tool.tooManyOutputs", { max: settings.max_outputs }));
+  const foreign = new ValidationError(t("server.mini_tool.foreignSource"));
+  const { binding, sourceKey } = await resolveSource(request.draft.source);
+  const { clips } = request.draft.params;
+  const inputs = await Promise.all(clips.map(async (clip) => {
+    const input = request.draft.inputs.find((candidate) => candidate.inputId === clip.inputId);
+    const ref = request.presentation_ref[clip.inputId];
+    if (input === undefined || ref === undefined) throw foreign;
+    // Only the URL names the registered source; the rest of the draft source shape is the host's.
+    const resolved = await resolveSource({ ...request.draft.source, canonicalURL: input.url });
+    const version = await selectedToolInput(ref, resolved.binding, resolved.sourceKey, config);
+    if (clip.out > version.display.frameCount) throw foreign;
+    return { inputId: clip.inputId, ...resolved, version };
+  }));
+  const [first, second] = inputs as [typeof inputs[number], typeof inputs[number]];
+  const encode = { crf: config.presentation.crf, preset: config.presentation.preset };
+  /**
+   * What a clip's selected version gives the output profile: its display size and grid fps, and whether it is transparent.
+   * @param version - The clip's selected version.
+   * @returns The clip plan.
+   * @throws {never} Never.
+   */
+  const clipPlan = (version: VideoPresentationVersion): { display: { width: number; height: number; fps: VideoPresentationVersion["display"]["fps"] }; alpha: boolean } =>
+    ({ display: { width: version.display.width, height: version.display.height, fps: version.display.fps }, alpha: presentsTransparent(version) });
+  const profile = transitionOutputProfile(clipPlan(first.version), clipPlan(second.version), { encode });
+  const rates = Object.fromEntries(inputs.map((input) => [input.inputId, input.version.display.fps]));
+  let timeline: VideoFrameTimeline;
+  try {
+    timeline = planVideoTimeline(clips, rates);
+    // §13.5: the panel's own length bound, checked again with the same function; a junction it would make a Cut does not fit.
+    if (fitTransitions(clips, rates).slice(0, -1).some((clip, index) => clip.transition.kind !== clips[index]!.transition.kind)) {
+      throw new RangeError("A transition exceeds its duration bounds");
+    }
+  } catch (error) {
+    if (!(error instanceof RangeError || error instanceof z.ZodError)) throw error;
+    throw foreign;
+  }
+  const rateCard = videoEncoderRates(config);
+  const outputPixels = profile.width * profile.height;
+  const gl = config.classes[settings.window_container_class];
+  const renderRate = gl?.render_pixels_per_second;
+  if (gl === undefined || settings.window_container_class !== "MiniToolContainerGl" || renderRate === undefined) {
+    throw new Error(`Container class ${settings.window_container_class} is not the configured GL class with a render rate`);
+  }
+  /**
+   * Seconds to decode one grid frame of a clip at its display size and its tool source's decode key.
+   * @param version - The clip's selected version.
+   * @returns The seconds.
+   * @throws {never} Never.
+   */
+  const decodeFrame = (version: VideoPresentationVersion): number => version.display.width * version.display.height * decodePixelSeconds(version, rateCard);
+  /**
+   * One output frame's work, by the same per-clip cost the quote sums: each clip it shows decoded at that clip's own size
+   * and tier, its encode, and a window frame's render.
+   * @param frame - The output frame.
+   * @param window - Whether it lies in the overlap window.
+   * @returns The seconds.
+   * @throws {never} Never.
+   */
+  const frameSeconds = (frame: number, window: boolean): number => timeline.clips.reduce((total, clip, at) =>
+    frame >= clip.startFrame && frame < clip.startFrame + clip.frameCount ? total + decodeFrame(inputs[at]!.version) : total, 0)
+    + outputPixels / rateCard.encodePixelsPerSecond + (window ? outputPixels / renderRate : 0);
+  // §13.8: a window chunk writes both clips' and the rendered raw RGBA picture of each of its frames to the GL class's disk.
+  const maxWindowFrames = Math.floor(rawDiskBytes(gl.disk_gb, config.encoding.raw_disk_share) / (3 * outputPixels * 4));
+  if (timeline.window !== null && maxWindowFrames === 0) throw new AppError(400, t("server.mini_tool.clipsTooLarge"));
+  const layout = planTransitionChunks(timeline, { targetSeconds: shareSeconds(config) - rateCard.startSeconds, frameSeconds, ...(maxWindowFrames > 0 ? { maxWindowFrames } : {}) });
+  const stageJobs = plannedStageJobs(layout);
+  assertWithinParallelCap(stageJobs, config);
+  const container = runContainer(settings, config);
+  const windowContainer: MiniToolGlContainerPolicy = { containerClass: "MiniToolContainerGl", precheckSeconds: settings.precheck_seconds, size: gl, prices: config.prices, limits: config.plan_limits };
+  /**
+   * One chunk's job seconds: each clip's grid frames it shows decoded once, pre-roll included, at that clip's size and tier
+   * (the frames the container reads, §13.5), its output frames encoded and, in the window, rendered; its start included.
+   * @param chunk - The chunk's output frames.
+   * @param window - Whether it is a window chunk.
+   * @returns The seconds.
+   * @throws {RangeError} When a frame lies outside a clip's grid.
+   */
+  const chunkSeconds = (chunk: FrameWindow, window: boolean): number => rateCard.startSeconds
+    + (chunk.end - chunk.start) * (outputPixels / rateCard.encodePixelsPerSecond + (window ? outputPixels / renderRate : 0))
+    + timeline.clips.reduce((total, clip, at) => {
+      const low = Math.max(chunk.start, clip.startFrame);
+      const high = Math.min(chunk.end, clip.startFrame + clip.frameCount);
+      if (high <= low) return total;
+      const { version } = inputs[at]!;
+      const frames = transitionSourceWindow(version.display, clip, { start: low, end: high }, profile.fps);
+      return total + (frames.end - frames.start + Math.min(prerollOf(version), frames.start)) * decodeFrame(version);
+    }, 0);
+  let encodeSeconds: number;
+  let windowSeconds: number;
+  try {
+    encodeSeconds = layout.encode.reduce((total, chunk) => total + chunkSeconds(chunk, false), 0)
+      + estimateAudioEncodeSeconds((timeline.frameCount * profile.fps.denominator) / profile.fps.numerator,
+        { startSeconds: rateCard.startSeconds, aacEncodeSecondsPerSecond: config.encoding.encoder.aac_encode_seconds_per_second });
+    windowSeconds = layout.window.reduce((total, chunk) => total + chunkSeconds(chunk, true), 0);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw foreign;
+  }
+  /**
+   * One value per clip input, by input id.
+   * @param pick - The value of an input.
+   * @returns The record.
+   * @throws {never} Never.
+   */
+  const byInput = <T>(pick: (input: typeof first) => T): Record<string, T> => Object.fromEntries(inputs.map((input) => [input.inputId, pick(input)]));
+  const plan: ExecutionProjection = { ...common, tool: request.tool, binding, sourceKey, presentationRef: request.presentation_ref,
+    presentations: byInput((input) => input.version), versionIds: byInput((input) => input.version.versionId), bindings: byInput((input) => input.binding),
+    sourceKeys: byInput((input) => input.sourceKey), layout, stageJobs, profile, model: request.tool, container, windowContainer, chargeTo: miniToolChargeTo(request.tool),
+    // The window's jobs run on the GL class and are priced on it; a Cut has no window and runs on standard-4 alone.
+    credits: containerCredits(container, encodeSeconds) + (layout.window.length === 0 ? 0 : containerCredits(windowContainer, windowSeconds)) };
+  return { plan, keyId: null };
+}
+
+/**
  * Verify current registered bytes and receipt, then rederive every exact recipe using shared planners; a model tool
  * resolves its keys first (inner#2048 §12.4), so the quote and the admission freeze the same number.
  * @param request - A fresh complete press snapshot.
@@ -541,6 +853,8 @@ async function prepare(request: MiniToolPlannedRequest): Promise<PreparedExecuti
   if (request.tool === "video.remove-bg") return prepareRemoval(request, common);
   if (request.tool === "video.erase") return prepareErase(request, common);
   if (request.tool === "video.expand") return prepareExpand(request, common);
+  if (request.tool === "video.lip-sync") return prepareLipSync(request, common);
+  if (request.tool === "video.transitions") return prepareTransitions(request, common);
   const config = structuredClone(getMiniToolsConfig());
   const maxOutputs = config.executions[request.tool].max_outputs;
   if (request.outputs.length > maxOutputs) throw new ValidationError(t("server.mini_tool.tooManyOutputs", { max: maxOutputs }));
@@ -677,10 +991,14 @@ async function claimPrepared(prepared: PreparedExecution, request: MiniToolPlann
     result: { miniToolExecution: { schemaVersion: 1, runId: accepted.taskId, status: "pending", planFingerprint: accepted.planFingerprint,
       resultVersion: 0, sourceBindings: [accepted.binding], outputs: accepted.outputs.map((output) => ({ ...output, result: null })), usage: [], billingState: "idle", error: null } },
   }, tx);
-  // The run's input's edit file stays alive until the run ends (§7.15 execution row, §7.19).
+  // Every input's edit file stays alive until the run ends (§7.15 execution row, §7.19): a transition pins both clips.
   if (inserted) {
-    await presentationPinService.acquire({ holderKind: "execution", holderId: accepted.taskId, toolInputId: accepted.presentationRef.source.toolInputId,
-      objectKeys: toolSourceObjects(accepted.presentations.source) }, tx);
+    const inputs = accepted.tool === "video.transitions"
+      ? Object.entries(accepted.presentationRef).map(([inputId, ref]) => ({ toolInputId: ref.toolInputId, version: accepted.presentations[inputId]! }))
+      : [{ toolInputId: accepted.presentationRef.source.toolInputId, version: accepted.presentations.source }];
+    for (const { toolInputId, version } of inputs) {
+      await presentationPinService.acquire({ holderKind: "execution", holderId: accepted.taskId, toolInputId, objectKeys: toolSourceObjects(version) }, tx);
+    }
     if (accepted.credits !== 0) await hold(accepted.taskId, accepted.credits, tx);
   }
   return { accepted, inserted };
