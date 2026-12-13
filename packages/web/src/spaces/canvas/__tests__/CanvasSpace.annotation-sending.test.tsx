@@ -60,7 +60,7 @@ vi.mock('@web/features/annotation-mentions/use-annotation-notices', async (impor
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast, muteToasts: vi.fn(), _unmuteToastsForTests: vi.fn() }));
 
-import type { ModelCatalog } from '@breatic/shared';
+import { t, type ModelCatalog } from '@breatic/shared';
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { modelsApi } from '@web/data/api';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
@@ -258,7 +258,8 @@ describe('a new sticky while collab answers (A13)', () => {
     expect(screen.queryByTestId('annotation-composer')).toBeNull();
     const request = await provider.waitForOnlyRequest();
     expect(request.type).toBe('annotation:sticky:create');
-    expect(request.payload).toEqual({ spaceId: 's', position: HERE, body: 'a cooler shot here' });
+    // Named in the creator's interface language, as every other default name (inner#2384).
+    expect(request.payload).toEqual({ spaceId: 's', name: t('canvas.defaultName.note'), position: HERE, body: 'a cooler shot here' });
     expect(pins().map((pin) => pin.dataset.status)).toEqual(['sending']);
     expect(screen.queryByTestId('annotation-pending-pin-failed')).toBeNull();
     // Nothing opens by itself.

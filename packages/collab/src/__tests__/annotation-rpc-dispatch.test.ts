@@ -160,7 +160,7 @@ beforeEach(async () => {
 
 describe("onStateless — annotation requests", () => {
   it.each([
-    ["canvas", canvasSpaceDocName(PID, SID), request("annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" })],
+    ["canvas", canvasSpaceDocName(PID, SID), request("annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" })],
     ["document", documentSpaceDocName(PID, SID), request("annotation:thread:resolve", { target: { surface: "document" }, threadId: "t-1" })],
     ["Motion", webAnimationSpaceDocName(PID, SID), request("annotation:thread:resolve", { target: { surface: "motion" }, threadId: "t-1" })],
   ])("hands a %s document's request to handleAnnotationRpc as the connection's user, and answers on that connection", async (_kind, docName, message) => {
@@ -178,7 +178,7 @@ describe("onStateless — annotation requests", () => {
 
   // inner#2291 design 4.7: collab runs one caller's request id once, on core's run-once records.
   it("hands the handler run-once records to run each request id once", async () => {
-    await deliver(canvasSpaceDocName(PID, SID), connection(), request("annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }));
+    await deliver(canvasSpaceDocName(PID, SID), connection(), request("annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" }));
     const [ctx] = annotationRpc.mock.calls[0]!;
     const records = (ctx as { runRecords?: Record<string, unknown> }).runRecords;
     expect(typeof records?.claim).toBe("function");
@@ -188,7 +188,7 @@ describe("onStateless — annotation requests", () => {
 
   it("takes the caller from the connection even when the payload names someone else", async () => {
     const conn = connection();
-    await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note", userId: SOMEONE_ELSE, role: "owner" }));
+    await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note", userId: SOMEONE_ELSE, role: "owner" }));
     // Either the schema refuses the stray fields, or the handler runs as the connection's user; both answer.
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
     for (const [, caller] of annotationRpc.mock.calls) expect(caller).toEqual({ userId: COMMENTER, role: "commenter" });
@@ -196,7 +196,7 @@ describe("onStateless — annotation requests", () => {
 
   it("answers an anonymous connection FORBIDDEN without calling the handler", async () => {
     const conn = connection(null);
-    await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
+    await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" }));
     expect(annotationRpc).not.toHaveBeenCalled();
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
     expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false, error: { code: "FORBIDDEN" } });
@@ -204,14 +204,14 @@ describe("onStateless — annotation requests", () => {
 
   it("answers a request the schema refuses with a refusal on the same id, and does not call the handler", async () => {
     const conn = connection();
-    await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "x".repeat(301) }));
+    await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "x".repeat(301) }));
     expect(annotationRpc).not.toHaveBeenCalled();
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
     expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false });
   });
 
   it("does not route an annotation request that arrived on the meta document", async () => {
-    await deliver(projectMetaDocName(PID), connection(), request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
+    await deliver(projectMetaDocName(PID), connection(), request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" }));
     expect(annotationRpc).not.toHaveBeenCalled();
   });
 
@@ -219,7 +219,7 @@ describe("onStateless — annotation requests", () => {
   it("routes an annotation request that arrived on a 3D document, so it is answered", async () => {
     const conn = connection();
     const docName = threeDSpaceDocName(PID, SID);
-    await deliver(docName, conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }));
+    await deliver(docName, conn, request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" }));
     expect(annotationRpc).toHaveBeenCalledTimes(1);
     expect(annotationRpc.mock.calls[0]![2]).toBe(docName);
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
@@ -229,7 +229,7 @@ describe("onStateless — annotation requests", () => {
     annotationRpc.mockRejectedValueOnce(new Error("Connection is closed."));
     loggerError.mockClear();
     const conn = connection();
-    await expect(deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }))).resolves.toBeUndefined();
+    await expect(deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" }))).resolves.toBeUndefined();
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
     expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false, error: { code: "INTERNAL" } });
     expect(loggerError).toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe("onStateless — annotation requests", () => {
 
   // inner#2291: annotation requests are rate-limited per user, on core's sliding window, as every other rate limit is.
   it("hands the handler a per-user rate limit counted on checkRateLimit over a minute", async () => {
-    await deliver(canvasSpaceDocName(PID, SID), connection(), request("annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }));
+    await deliver(canvasSpaceDocName(PID, SID), connection(), request("annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" }));
     const [ctx] = annotationRpc.mock.calls[0]!;
     const limit = (ctx as { limit?: (userId: string) => Promise<boolean> }).limit;
     expect(typeof limit).toBe("function");

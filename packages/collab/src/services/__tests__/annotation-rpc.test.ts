@@ -435,7 +435,7 @@ function allMarks(): Array<{ insert: string; key: string; value: unknown }> {
 
 /** One valid request of each type against the seeded documents. */
 const EVERY_TYPE: ReadonlyArray<[string, string, Record<string, unknown>]> = [
-  [CANVAS, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }],
+  [CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" }],
   [CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "a reply" }],
   [CANVAS, "annotation:sticky:edit", { nodeId: NOTE, body: "rewritten" }],
   [CANVAS, "annotation:sticky:delete", { nodeId: NOTE, replyId: REPLY }],
@@ -458,23 +458,23 @@ describe("handleAnnotationRpc — caller role (design 4.3)", () => {
   });
 
   it.each(["commenter", "editor", "owner"] as const)("lets a %s write a sticky", async (role) => {
-    const answer = await call(role, AUTHOR, CANVAS, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" });
+    const answer = await call(role, AUTHOR, CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" });
     expect(answer.ok).toBe(true);
   });
 });
 
 describe("handleAnnotationRpc — the document the request arrived on", () => {
   it("refuses a request naming another Space than its document", async () => {
-    await refused("commenter", AUTHOR, CANVAS, "annotation:sticky:create", { spaceId: SID_DOC, position: { x: 0, y: 0 }, body: "a note" }, "FORBIDDEN");
+    await refused("commenter", AUTHOR, CANVAS, "annotation:sticky:create", { name: "Note", spaceId: SID_DOC, position: { x: 0, y: 0 }, body: "a note" }, "FORBIDDEN");
     await refused("commenter", AUTHOR, DOCUMENT, "annotation:thread:resolve", { spaceId: SID_CANVAS, target: { surface: "document" }, threadId: THREAD_DOC }, "FORBIDDEN");
   });
 
   it("refuses a request that arrived on the project's meta document", async () => {
-    await refused("owner", AUTHOR, projectMetaDocName(PID), "annotation:sticky:create", { spaceId: SID_CANVAS, position: { x: 0, y: 0 }, body: "a note" }, "FORBIDDEN");
+    await refused("owner", AUTHOR, projectMetaDocName(PID), "annotation:sticky:create", { name: "Note", spaceId: SID_CANVAS, position: { x: 0, y: 0 }, body: "a note" }, "FORBIDDEN");
   });
 
   it("refuses a request whose surface does not live in the document's Space type", async () => {
-    await refused("commenter", AUTHOR, DOCUMENT, "annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" });
+    await refused("commenter", AUTHOR, DOCUMENT, "annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" });
     await refused("commenter", AUTHOR, CANVAS, "annotation:thread:resolve", { target: { surface: "document" }, threadId: THREAD_DOC });
     await refused("commenter", AUTHOR, CANVAS, "annotation:comment:add", { target: { surface: "motion" }, threadId: THREAD_MOTION, body: BODY });
   });
@@ -598,7 +598,7 @@ describe("handleAnnotationRpc — targets", () => {
 describe("handleAnnotationRpc — the Space's size (document-size-gate.ts)", () => {
   it.each([
     [DOCUMENT, "annotation:thread:create", { target: { surface: "document" }, body: BODY, threadMetadata: { mediaBlockId: "m1" } }],
-    [CANVAS, "annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }],
+    [CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" }],
     [MOTION, "annotation:comment:add", { target: { surface: "motion" }, threadId: THREAD_MOTION, body: BODY }],
   ] as const)("refuses an add on a full %s with the size-limit reason", async (name, type, payload) => {
     openDocSizeRecord(world.server.documents.get(name) as Document);
@@ -613,8 +613,8 @@ describe("handleAnnotationRpc — the Space's size (document-size-gate.ts)", () 
 });
 
 describe("handleAnnotationRpc — canvas stickies", () => {
-  it("writes a sticky where the page asked, as the caller, and answers its id", async () => {
-    const answer = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { position: { x: 120.5, y: -40 }, body: "look here" });
+  it("writes a sticky where the page asked, as the caller, named as the page asked, and answers its id", async () => {
+    const answer = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { name: "批注", position: { x: 120.5, y: -40 }, body: "look here" });
     expect(answer.ok).toBe(true);
     const nodeId = answer.result?.nodeId;
     expect(typeof nodeId).toBe("string");
@@ -628,8 +628,9 @@ describe("handleAnnotationRpc — canvas stickies", () => {
     expect(data).toBeInstanceOf(Y.Map);
     const replies = (data as Y.Map<unknown>).get("replies");
     expect(replies).toBeInstanceOf(Y.Array);
+    // The creator's interface language names it, as every other default name (inner#2384).
     expect((data as Y.Map<unknown>).toJSON()).toEqual({
-      name: "Note",
+      name: "批注",
       createdAt: expect.any(Number),
       createdBy: OTHER,
       locked: false,
@@ -640,14 +641,15 @@ describe("handleAnnotationRpc — canvas stickies", () => {
   });
 
   it("mints a fresh id for every sticky", async () => {
-    const a = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { position: { x: 0, y: 0 }, body: "one" });
-    const b = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { position: { x: 0, y: 0 }, body: "two" });
+    const a = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "one" });
+    const b = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "two" });
     expect(a.result?.nodeId).not.toBe(b.result?.nodeId);
     expect([NOTE, NOTE_LOCKED, TEXT_NODE, IMAGE, IMAGE_LOCKED]).not.toContain(a.result?.nodeId);
   });
 
   it("never takes the author, a parent or an id from the page", async () => {
     const answer = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", {
+      name: "Note",
       position: { x: 0, y: 0 },
       body: "spoofed",
       createdBy: AUTHOR,
@@ -836,7 +838,7 @@ describe("handleAnnotationRpc — writes stay out of the browser's canvas undo (
     const undo = new Y.UndoManager([page.getMap(CANVAS_NODES_KEY), page.getMap("edgesMap")], { trackedOrigins: new Set([CANVAS_UNDO]), captureTimeout: 0 });
     const provider = { name: "provider" };
 
-    const answer = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" });
+    const answer = await call("commenter", OTHER, CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" });
     expect(answer.ok).toBe(true);
     expect(updates.length).toBeGreaterThan(0);
     for (const origin of origins) {
@@ -864,7 +866,7 @@ interface Op {
 }
 
 const OPS: readonly Op[] = [
-  { type: "annotation:sticky:create", kind: "add", needs: "none", payload: () => ({ position: { x: 3, y: 4 }, body: "p" }) },
+  { type: "annotation:sticky:create", kind: "add", needs: "none", payload: () => ({ name: "Note", position: { x: 3, y: 4 }, body: "p" }) },
   { type: "annotation:sticky:reply", kind: "add", needs: "annotation", payload: (nodeId) => ({ nodeId, body: "p" }) },
   { type: "annotation:sticky:edit", kind: "edit", needs: "annotation", payload: (nodeId) => ({ nodeId, body: "p" }) },
   { type: "annotation:sticky:edit", kind: "edit", needs: "annotation", payload: (nodeId) => ({ nodeId, replyId: REPLY, body: "p" }) },
@@ -982,8 +984,8 @@ describe("handleAnnotationRpc — one request id runs once (design 4.7)", () => 
 
   it("makes one sticky for a create sent twice, and hands the repeat the same node", async () => {
     const before = world.docs[CANVAS]!.getMap(CANVAS_NODES_KEY).size;
-    const first = await send("req-b", OTHER, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" });
-    const again = await send("req-b", OTHER, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" });
+    const first = await send("req-b", OTHER, "annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" });
+    const again = await send("req-b", OTHER, "annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" });
     expect(first.ok).toBe(true);
     expect(again).toEqual(first);
     expect(world.docs[CANVAS]!.getMap(CANVAS_NODES_KEY).size).toBe(before + 1);
@@ -1204,7 +1206,7 @@ describe("handleAnnotationRpc — a request that arrived on a 3D Space document"
       const before = Y.encodeStateAsUpdate(doc);
       const others = [CANVAS, DOCUMENT, MOTION].map((n) => state(n));
       for (const [type, payload] of [
-        ["annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note" }],
+        ["annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note" }],
         ["annotation:thread:create", { target: { surface: "motion" }, body: BODY, threadMetadata: { webAnimationAnchor: MOTION_ANCHOR } }],
         ["annotation:thread:resolve", { target: { surface: "document" }, threadId: THREAD_DOC }],
       ] as const) {
@@ -1287,7 +1289,7 @@ describe("handleAnnotationRpc — what is refused before the request id is claim
   it("answers a caller over the rate limit BUSY, claims nothing and writes nothing", async () => {
     const records = memoryRunRecords();
     const before = [CANVAS, DOCUMENT, MOTION].map((n) => state(n));
-    const answer = await sendWith(records, "commenter", CANVAS, "annotation:sticky:create", { position: { x: 1, y: 2 }, body: "a note" }, async () => false);
+    const answer = await sendWith(records, "commenter", CANVAS, "annotation:sticky:create", { name: "Note", position: { x: 1, y: 2 }, body: "a note" }, async () => false);
     expect(answer).toMatchObject({ id: "req-x", ok: false, error: { code: "BUSY" } });
     expect(records.claims).toEqual([]);
     expect([CANVAS, DOCUMENT, MOTION].map((n) => state(n))).toEqual(before);
@@ -1330,7 +1332,7 @@ describe("handleAnnotationRpc — auth failures and rate-limit hits are logged",
 
   it.each([
     ["a Viewer's request", "viewer", AUTHOR, CANVAS, "annotation:sticky:reply", { nodeId: NOTE, body: "hi" }],
-    ["a request naming another Space", "commenter", AUTHOR, CANVAS, "annotation:sticky:create", { spaceId: SID_DOC, position: { x: 0, y: 0 }, body: "a note" }],
+    ["a request naming another Space", "commenter", AUTHOR, CANVAS, "annotation:sticky:create", { name: "Note", spaceId: SID_DOC, position: { x: 0, y: 0 }, body: "a note" }],
     ["a rewrite by someone not its author", "commenter", OTHER, CANVAS, "annotation:sticky:edit", { nodeId: NOTE, body: "not mine" }],
     ["a delete by neither its author nor the Owner", "commenter", OTHER, CANVAS, "annotation:sticky:delete", { nodeId: NOTE }],
     ["a thread delete by neither its author nor the Owner", "editor", OTHER, DOCUMENT, "annotation:thread:delete", { target: { surface: "document" }, threadId: THREAD_DOC }],
@@ -1340,7 +1342,7 @@ describe("handleAnnotationRpc — auth failures and rate-limit hits are logged",
   });
 
   it("logs a caller over the rate limit once as BUSY", async () => {
-    const request = { id: "req-busy", type: "annotation:sticky:create", payload: { spaceId: SID_CANVAS, position: { x: 1, y: 2 }, body: "a note" } };
+    const request = { id: "req-busy", type: "annotation:sticky:create", payload: { spaceId: SID_CANVAS, name: "Note", position: { x: 1, y: 2 }, body: "a note" } };
     const answer = await handleAnnotationRpc({ hocuspocus: world.server, runRecords: memoryRunRecords(), limit: async () => false }, { userId: OTHER, role: "commenter" }, CANVAS, request as never);
     expect(answer).toMatchObject({ ok: false, error: { code: "BUSY" } });
     expectRefusalLogged(CANVAS, "annotation:sticky:create", OTHER, "BUSY");
