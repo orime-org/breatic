@@ -93,10 +93,10 @@ describe("getMiniToolsConfig", () => {
     expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });
 
-  it("keeps a lip-sync model's async rejection optional", () => {
+  it("refuses an async rejection on the lip-sync model, which no lip-sync step reads", () => {
     const config = structuredClone(getMiniToolsConfig()) as unknown as { executions: Record<string, Record<string, unknown>> };
     config.executions["video.lip-sync"]!["model"] = { name: "sync-lipsync-3", crop_size: 512, async_rejection: { path: "code", equals: 1 } };
-    expect(miniToolsConfigSchema.safeParse(config).success).toBe(true);
+    expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });
 
   it("loads every container operation from config/mini-tools.yaml", () => {

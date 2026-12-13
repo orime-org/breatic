@@ -63,7 +63,6 @@ const lipSyncSchema = containerExecutionSchema.extend({
     name: z.string().min(1),
     // The side of the square crop each person's video is cut to for the model (§9.3).
     crop_size: z.number().int().positive(),
-    async_rejection: z.strictObject({ path: z.string().min(1), equals: z.json() }).optional(),
   }),
   tracking: z.strictObject({ model: z.string().min(1) }),
   max_people: z.number().int().positive(),
