@@ -86,6 +86,10 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ).toEqual([]);
   });
 
+  it("reads a hyphenated English word that is not one of the slug examples", () => {
+    expect(reported({ a: "选择 text-to-image 继续" })).toEqual(['a reads "text-to-image"']);
+  });
+
   it("reports a second name for a term the glossary names once", () => {
     expect(reported({ members: { owner: "拥有者" } })).toEqual(['members.owner reads "拥有者" where the glossary says "所有者"']);
   });

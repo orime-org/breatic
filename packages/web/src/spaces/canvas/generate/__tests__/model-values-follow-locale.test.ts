@@ -14,7 +14,7 @@ const CONFIG = resolve(process.cwd(), '../../config/models');
 const LOCALES = resolve(process.cwd(), '../../locales');
 const TRANSLATED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
 
-interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[] }
+interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[]; voices?: { id: string; description?: string }[] }
 
 /**
  * Every model in the yaml, as written.
@@ -47,7 +47,7 @@ function shownValueNames(): [string, string][] {
  * @param lang - Its locale code.
  * @returns Its tables.
  */
-function catalog(lang: string): { values?: Record<string, string>; descriptions?: Record<string, string> } {
+function catalog(lang: string): { values?: Record<string, string>; descriptions?: Record<string, string>; switchHints?: Record<string, string>; voices?: Record<string, string> } {
   return JSON.parse(readFileSync(resolve(LOCALES, 'model-catalog', `${lang}.json`), 'utf8')) as never;
 }
 
@@ -62,6 +62,21 @@ describe('model value names and descriptions in every interface language (inner#
   it.each(TRANSLATED)('%s describes every model', (lang) => {
     const descriptions = catalog(lang).descriptions ?? {};
     expect(models().filter((m) => m.description && !(descriptions[m.name] ?? '').trim()).map((m) => m.name)).toEqual([]);
+  });
+
+  it.each(TRANSLATED)('%s has exactly one description per described model, switch hint and described voice', (lang) => {
+    const words = catalog(lang);
+    const all = models();
+    const expected = {
+      descriptions: all.filter((m) => m.description).map((m) => m.name),
+      switchHints: all.flatMap((m) => Object.entries(m.params ?? {}).filter(([, spec]) => spec.switches_model === true && spec.description).map(([param]) => `${m.name}.${param}`)),
+      voices: all.flatMap((m) => (m.voices ?? []).filter((v) => v.description).map((v) => v.id)),
+    };
+    for (const table of ['descriptions', 'switchHints', 'voices'] as const) {
+      const have = words[table] ?? {};
+      expect(Object.keys(have).sort(), table).toEqual([...new Set(expected[table])].sort());
+      expect(Object.values(have).filter((v) => !v.trim()), table).toEqual([]);
+    }
   });
 
   describe('as the screen shows them', () => {

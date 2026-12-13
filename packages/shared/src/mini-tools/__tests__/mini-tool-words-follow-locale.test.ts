@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { DYNAMICS_PRESETS, dynamicsPresetKey } from "@shared/audio-dynamics.js";
+import { EQ_PRESETS, eqPresetKey } from "@shared/audio-eq.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
 import { NODE_NAME_PREFIXES, miniToolOptionKey, miniToolVariantKey, nodeNamePrefixKey } from "@shared/mini-tools/words.js";
 
@@ -27,12 +29,21 @@ describe("mini-tool words in every interface language", () => {
   const optionKeys = MINI_TOOLS.flatMap((tool) => [
     ...tool.params.flatMap((param) =>
       "kind" in param && param.kind === "enum" ? param.options.filter((o) => o.label !== undefined).map((o) => miniToolOptionKey(tool.id, param.key, o.value)) : []),
-    ...("variant" in tool && tool.variant !== undefined ? tool.variant.options : []).map((_, i) => miniToolVariantKey(tool.id, i)),
+    ...("variant" in tool && tool.variant !== undefined ? tool.variant.options : []).map((o) => miniToolVariantKey(tool.id, o.value)),
   ]);
 
   it.each(LOCALES)("%s names every labelled option and variant", (lang) => {
     expect(optionKeys.length).toBeGreaterThan(0);
     expect(optionKeys.filter((key) => !(leaf(lang, key) ?? "").trim())).toEqual([]);
+  });
+
+  it.each(LOCALES)("%s names every equalizer and compressor preset", (lang) => {
+    const keys = [
+      ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => eqPresetKey(preset)),
+      ...[...Object.keys(DYNAMICS_PRESETS), "custom"].map((preset) => dynamicsPresetKey(preset)),
+    ];
+    expect(keys.filter((key) => !(leaf(lang, key) ?? "").trim())).toEqual([]);
+    if (lang !== "en") expect(keys.filter((key) => /[A-Za-z]/.test(leaf(lang, key) ?? ""))).toEqual([]);
   });
 
   it("names every prefix a tool, a copy or a reading gives a new node", () => {

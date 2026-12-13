@@ -29,4 +29,48 @@ describe('generation mode names in every interface language', () => {
     const modes = catalog(lang).canvas.generatePanel.mode ?? {};
     for (const [mode, name] of Object.entries(modes)) expect(name.replace(/3D|AI/g, ''), mode).not.toMatch(/[A-Za-z]/);
   });
+
+  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('%s quotes a mode by its panel name wherever English quotes it', (lang) => {
+    const en = catalog('en') as unknown as Record<string, unknown>;
+    const local = catalog(lang) as unknown as Record<string, unknown>;
+    const enModes = catalog('en').canvas.generatePanel.mode ?? {};
+    const localModes = catalog(lang).canvas.generatePanel.mode ?? {};
+    const off: string[] = [];
+    for (const [key, text] of leaves(en)) {
+      if (key.startsWith('canvas.generatePanel.mode.')) continue;
+      const theirs = leafAt(local, key);
+      if (theirs === undefined) continue;
+      for (const [mode, name] of Object.entries(enModes)) {
+        if (new RegExp(`\\b${name}\\b`).test(text) && !theirs.includes(localModes[mode] ?? '\u0000')) off.push(`${key} (${mode})`);
+      }
+    }
+    expect(off).toEqual([]);
+  });
 });
+
+/**
+ * Every leaf string of a catalog, by dotted key.
+ * @param tree - The catalog.
+ * @param prefix - The key so far.
+ * @returns Key and text pairs.
+ */
+function leaves(tree: Record<string, unknown>, prefix = ''): [string, string][] {
+  return Object.entries(tree).flatMap(([k, v]): [string, string][] => {
+    const key = prefix === '' ? k : `${prefix}.${k}`;
+    if (typeof v === 'string') return [[key, v]];
+    return v !== null && typeof v === 'object' ? leaves(v as Record<string, unknown>, key) : [];
+  });
+}
+
+/**
+ * One leaf of a catalog.
+ * @param tree - The catalog.
+ * @param key - The dotted key.
+ * @returns The text, or undefined.
+ */
+function leafAt(tree: Record<string, unknown>, key: string): string | undefined {
+  let at: unknown = tree;
+  for (const part of key.split('.')) at = at !== null && typeof at === 'object' ? (at as Record<string, unknown>)[part] : undefined;
+  return typeof at === 'string' ? at : undefined;
+}
+
