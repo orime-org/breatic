@@ -368,7 +368,7 @@ function OpenMiniToolPanel({
   const hostFormat = inputs.formats.get(sent.source.url);
   const hostTiming = inputs.timings.get(sent.source.url);
   const hdrMax = spec.run.kind === 'container' && spec.run.op === 'hdr' && hostFormat?.transparent === true && hostTiming !== undefined
-    ? hdrAlphaMaxSeconds({ width: hostFormat.width, height: hostFormat.height, fps: hostTiming.fps }, hostTiming.videoSeconds, getCachedProresAlphaLimits())
+    ? hdrAlphaMaxSeconds({ width: hostFormat.width, height: hostFormat.height, fps: hostTiming.fps }, hostTiming.pictureEnd - hostTiming.pictureStart, getCachedProresAlphaLimits())
     : null;
   const runBlockedReason = gate.kind === 'packed' ? t('canvas.miniTool.videoUI.ledgerUnsupported')
     : gate.kind === 'retryable' ? t('canvas.miniTool.videoUI.preparationFailed')

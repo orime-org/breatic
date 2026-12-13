@@ -29,7 +29,7 @@ vi.mock('@web/spaces/canvas/mini-tool/video/use-input-presentations', async () =
     refs: new Map(urls.map((url) => [url, { toolInputId: 'a'.repeat(64), planSha256: 'b'.repeat(64) }])),
     formats: new Map(urls.map((url) => [url, { width: 1920, height: 1080, transparent: h.read.transparent }])),
     grids: new Map(urls.map((url) => [url, { fps: { numerator: 30, denominator: 1 }, frameCount: h.read.frameCount }])),
-    timings: new Map(urls.map((url) => [url, originalVideoTiming({ fps: { numerator: 30, denominator: 1 }, frameCount: h.read.frameCount, realFrameCount: h.read.frameCount }, h.read.videoFrames)])),
+    timings: new Map(urls.map((url) => [url, originalVideoTiming({ fps: { numerator: 30, denominator: 1 }, frameCount: h.read.frameCount, realFrameCount: h.read.frameCount, leadFrames: 0 }, h.read.videoFrames)])),
   }) };
 });
 vi.mock('@web/spaces/canvas/video-presentation/video-presentation-recovery', () => ({

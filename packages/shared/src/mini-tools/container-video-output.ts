@@ -38,30 +38,6 @@ export function copiesTransparentVideo(op: ContainerOp, params: Record<string, u
 }
 
 /**
- * The seconds of picture a video operation writes, which its encode time follows.
- * @param op - The operation.
- * @param params - Its params.
- * @param sourceSeconds - The source's length.
- * @param clipSeconds - A join's further clips' lengths, in order.
- * @returns The output's seconds.
- * @throws {never} Never.
- */
-export function containerOutputSeconds(op: ContainerOp, params: Record<string, unknown>, sourceSeconds: number, clipSeconds: readonly number[]): number {
-  switch (op) {
-    case "cut": {
-      const range = params.range as { start: number; end: number };
-      return Math.max(0, Math.min(range.end, sourceSeconds) - range.start);
-    }
-    case "speed":
-      return sourceSeconds / (params.rate as number);
-    case "join":
-      return clipSeconds.reduce((total, seconds) => total + seconds, sourceSeconds);
-    default:
-      return sourceSeconds;
-  }
-}
-
-/**
  * The longest transparent HDR result that stays under the single-video cap: ProRes 4444's size follows its pixels.
  * @param picture - The output's size and frame rate.
  * @param picture.width - Its width.
@@ -76,31 +52,37 @@ export function proresAlphaMaxSeconds(picture: { width: number; height: number; 
   return (maxBytes * 8) / (picture.width * picture.height * picture.fps * bitsPerPixel);
 }
 
-/** How long a presented original plays and how fast its own frames come, as a tool reading the original meets them. */
+/** Where a presented original's picture lies on its grid and how fast its own frames come, as a tool reading the original meets them. */
 export interface OriginalVideoTiming {
-  /** The grid's length, the picture held to the sound's end. */
+  /** The grid's length: the picture, the sound that leads it and the frames held to the sound's end. */
   seconds: number;
-  /** The picture's own length: the grid's real frames. */
-  videoSeconds: number;
-  /** The original's frames a second: its counted frames over its picture's length, or the grid's rate without them. */
+  /** When the picture starts on the grid: after the sound that leads it. */
+  pictureStart: number;
+  /** When the picture ends on the grid: its last real frame. */
+  pictureEnd: number;
+  /** The original's frames a second: its counted frames over the picture's own length, or the grid's rate without them. */
   fps: number;
 }
 
 /**
  * A presented original's timing (inner#2261): container tools read the original at its own rate, which the grid replaces
  * with 30 when the original is faster than the presentation's frame rate cap, and write only its picture, which the grid
- * holds to the end of the sound.
+ * starts at the earlier of the sound and the picture (lead slots) and holds to the end of the sound (`planFrameGrid`).
  * @param display - The selected version's grid.
  * @param display.fps - The grid's rate.
+ * @param display.fps.numerator - Frames.
+ * @param display.fps.denominator - Per so many seconds.
  * @param display.frameCount - Its slots.
- * @param display.realFrameCount - Its real frames.
+ * @param display.realFrameCount - Its slots up to the last real frame, lead slots included.
+ * @param display.leadFrames - Its slots before the first real frame.
  * @param videoFrames - The original's counted frames, absent on versions prepared before they were kept.
  * @returns The timing.
  * @throws {never} Never.
  */
-export function originalVideoTiming(display: { fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number },
+export function originalVideoTiming(display: { fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number; leadFrames: number },
   videoFrames: number | undefined): OriginalVideoTiming {
   const gridFps = display.fps.numerator / display.fps.denominator;
-  const videoSeconds = display.realFrameCount / gridFps;
-  return { seconds: display.frameCount / gridFps, videoSeconds, fps: videoFrames === undefined ? gridFps : videoFrames / videoSeconds };
+  const pictureStart = display.leadFrames / gridFps;
+  const pictureEnd = display.realFrameCount / gridFps;
+  return { seconds: display.frameCount / gridFps, pictureStart, pictureEnd, fps: videoFrames === undefined ? gridFps : videoFrames / (pictureEnd - pictureStart) };
 }

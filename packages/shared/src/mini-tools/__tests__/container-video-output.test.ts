@@ -9,7 +9,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  containerOutputSeconds,
   containerVideoFormat,
   copiesTransparentVideo,
   miniToolRequestSchema,
@@ -54,40 +53,25 @@ describe("copiesTransparentVideo", () => {
   });
 });
 
-describe("containerOutputSeconds", () => {
-  it("counts a cut's range, held to the source", () => {
-    expect(containerOutputSeconds("cut", { range: { start: 2, end: 5 } }, 10, [])).toBe(3);
-    expect(containerOutputSeconds("cut", { range: { start: 8, end: 30 } }, 10, [])).toBe(2);
-  });
-
-  it("counts a speed change's played length", () => {
-    expect(containerOutputSeconds("speed", { rate: 2 }, 10, [])).toBe(5);
-    expect(containerOutputSeconds("speed", { rate: 0.5 }, 10, [])).toBe(20);
-  });
-
-  it("counts every clip of a join", () => {
-    expect(containerOutputSeconds("join", { crossfade: 0 }, 10, [4, 6])).toBe(20);
-  });
-
-  it("counts the whole source for the other operations", () => {
-    for (const op of ["crop", "adjust", "audio_denoise", "stabilize", "hdr"] as const) expect(containerOutputSeconds(op, {}, 10, [])).toBe(10);
-  });
-});
-
 describe("originalVideoTiming", () => {
-  const grid = (frameCount: number, realFrameCount: number) => ({ fps: { numerator: 30, denominator: 1 }, frameCount, realFrameCount });
+  const grid = (frameCount: number, realFrameCount: number, leadFrames = 0) => ({ fps: { numerator: 30, denominator: 1 }, frameCount, realFrameCount, leadFrames });
 
   it("reads the grid's rate and lengths when the version carries no frame count", () => {
-    expect(originalVideoTiming(grid(300, 300), undefined)).toEqual({ seconds: 10, videoSeconds: 10, fps: 30 });
+    expect(originalVideoTiming(grid(300, 300), undefined)).toEqual({ seconds: 10, pictureStart: 0, pictureEnd: 10, fps: 30 });
   });
 
   it("reads the original's rate from its frames over its picture's length", () => {
     // 10 s of a 240 fps original on the 30 fps grid it falls back to.
-    expect(originalVideoTiming(grid(300, 300), 2400)).toEqual({ seconds: 10, videoSeconds: 10, fps: 240 });
+    expect(originalVideoTiming(grid(300, 300), 2400)).toEqual({ seconds: 10, pictureStart: 0, pictureEnd: 10, fps: 240 });
   });
 
   it("keeps the picture's length apart from the sound that runs on past it", () => {
-    expect(originalVideoTiming(grid(27_000, 1800), 1800)).toEqual({ seconds: 900, videoSeconds: 60, fps: 30 });
+    expect(originalVideoTiming(grid(27_000, 1800), 1800)).toEqual({ seconds: 900, pictureStart: 0, pictureEnd: 60, fps: 30 });
+  });
+
+  it("starts the picture after the sound that leads it, and reads the rate over the picture alone", () => {
+    // Sound from 0 s, picture from 2 s for 1 s: the grid's 90 real slots include the 60 lead slots.
+    expect(originalVideoTiming(grid(90, 90, 60), 30)).toEqual({ seconds: 3, pictureStart: 2, pictureEnd: 3, fps: 30 });
   });
 });
 

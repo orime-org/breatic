@@ -14,7 +14,7 @@ import type * as coreModule from "@breatic/core";
 /** A presentation version as far as admission reads it. */
 interface FakeVersion {
   playback: { kind: "native" | "alpha-packed" };
-  display: { width: number; height: number; fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number };
+  display: { width: number; height: number; fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number; leadFrames: number };
   toolSource: { sourceDecodeKey: string; videoFrames?: number };
   color: { toneMap: "none" | "sdr-bt709" };
 }
@@ -114,7 +114,7 @@ const REF = { toolInputId: "a".repeat(64), planSha256: "b".repeat(64) };
 function version(transparent: boolean, seconds: number, hdr = false, frame = { width: 1920, height: 1080 }): FakeVersion {
   return {
     playback: { kind: transparent ? "alpha-packed" : "native" },
-    display: { ...frame, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30, realFrameCount: seconds * 30 },
+    display: { ...frame, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30, realFrameCount: seconds * 30, leadFrames: 0 },
     toolSource: { sourceDecodeKey: "sdr_8bit" },
     color: { toneMap: hdr ? "sdr-bt709" : "none" },
   };
@@ -318,6 +318,16 @@ describe("prepareRun — the estimate counts the original's own frames", () => {
     const run = await prepareRun(tool("video.crop"), request("video.crop", src, { rect: { x: 0, y: 0, w: 1920, h: 1080 } }));
     const seconds = 3 + 1800 * (2_073_600 / 910_000_000 + 2_073_600 / 9_000_000);
     expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
+  });
+
+  it("reads a first clip's own rate over its picture alone when its sound starts first", async () => {
+    // Clip 1: sound from 0 s, its 30 frames from 2 s to 3 s, so 30 fps; read over the lead it would be 10 fps. The join
+    // writes the 600 s clip 2 at 30 fps, 18,000 frames of 1080p, past one job's share.
+    const led = { ...version(true, 3), display: { ...version(true, 3).display, leadFrames: 60 }, toolSource: { sourceDecodeKey: "sdr_8bit", videoFrames: 30 } };
+    const src = stored("v/a.webm", { seconds: 3, presented: led });
+    const clip = stored("v/b.webm", { seconds: 600, presented: version(true, 600) });
+    const err = await refusal(prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }])));
+    expect(err.message).toBe(t("server.mini_tool.alphaRunTooLong"));
   });
 
   it("refuses a transparent join with a clip whose length was never measured", async () => {

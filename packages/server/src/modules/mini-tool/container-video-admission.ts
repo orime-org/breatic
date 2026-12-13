@@ -12,7 +12,6 @@ import { AppError, getStorageConfig, type MiniToolsConfig } from "@breatic/core"
 import { presentsTransparent, readPresentation, selectedToolInput, shareSeconds } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import {
-  containerOutputSeconds,
   containerVideoFormat,
   copiesTransparentVideo,
   originalVideoTiming,
@@ -42,8 +41,9 @@ interface InputFacts {
   transparent: boolean;
   /** Its length with the picture held to the sound's end, as a join writes it. */
   seconds: number;
-  /** Its picture's own length, as the other tools read and write it. */
-  videoSeconds: number;
+  /** When its picture starts and ends, which the other tools read and write. */
+  pictureStart: number;
+  pictureEnd: number;
   width: number;
   height: number;
   /** Its own frames a second. */
@@ -74,8 +74,21 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
     throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
   }
   const { durationSeconds, width, height } = input.asset;
-  return { transparent: false, seconds: durationSeconds ?? 0, videoSeconds: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
+  return { transparent: false, seconds: durationSeconds ?? 0, pictureStart: 0, pictureEnd: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
     fps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)), measured: durationSeconds !== null && width !== null && height !== null };
+}
+
+/**
+ * How long an input's picture lies inside a window of its grid: a cut's range, or all of it.
+ * @param fact - The input.
+ * @param window - The window, all of the input when absent.
+ * @param window.start - Its start.
+ * @param window.end - Its end.
+ * @returns The seconds.
+ * @throws {never} Never.
+ */
+function pictureSeconds(fact: InputFacts, window?: { start: number; end: number }): number {
+  return Math.max(0, Math.min(window?.end ?? fact.pictureEnd, fact.pictureEnd) - Math.max(window?.start ?? fact.pictureStart, fact.pictureStart));
 }
 
 /**
@@ -91,7 +104,8 @@ function even(side: number): number {
 /**
  * The seconds a transparent encode takes (design 4.4): its start, then for each input the frames it decodes at its own
  * pixels and decode rate, plus the frames written of it at the output's pixels and the encode rate. A join writes every clip
- * at the first clip's even frame and rate; a crop writes its rect; slowing down retimes the source's frames and adds none.
+ * at the first clip's even frame and own rate, its sound-led and held frames included; the other tools read and write only the
+ * picture, a cut only its range of it; a crop writes its rect.
  * @param op - The operation.
  * @param params - Its validated params.
  * @param facts - The source, then a join's clips.
@@ -113,12 +127,14 @@ function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: 
    */
   const decode = (fact: InputFacts, seconds: number): number => Math.ceil(seconds * fact.fps) * (fact.width * fact.height) / fact.decodeRate;
   if (op === "join") {
-    return facts.reduce((total, fact) => total + decode(fact, fact.videoSeconds) + Math.ceil(fact.seconds * source.fps) * output / encodeRate, startSeconds);
+    return facts.reduce((total, fact) => total + decode(fact, pictureSeconds(fact)) + Math.ceil(fact.seconds * source.fps) * output / encodeRate, startSeconds);
   }
-  const written = containerOutputSeconds(op, params, source.videoSeconds, []);
-  const read = op === "speed" ? source.videoSeconds : written;
-  const frames = Math.min(Math.ceil(read * source.fps), Math.ceil(written * source.fps));
-  return startSeconds + decode(source, read) + frames * output / encodeRate;
+  const range = op === "cut" ? params.range as { start: number; end: number } : undefined;
+  const read = pictureSeconds(source, range);
+  const decoded = Math.ceil(read * source.fps);
+  // Slowing down retimes the frames it reads and adds none; speeding up drops some.
+  const written = op === "speed" ? Math.min(decoded, Math.ceil(read / (params.rate as number) * source.fps)) : decoded;
+  return startSeconds + decode(source, read) + written * output / encodeRate;
 }
 
 /**
@@ -144,7 +160,7 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
   const [source] = facts as [InputFacts, ...InputFacts[]];
   if (format === "mov") {
     const max = proresAlphaMaxSeconds(source, encoder.prores_alpha_bits_per_pixel, getStorageConfig().upload.max_upload_bytes);
-    if (containerOutputSeconds(op, params, source.videoSeconds, []) > max) throw new AppError(400, t("server.mini_tool.hdrAlphaTooLong", { seconds: Math.floor(max) }));
+    if (pictureSeconds(source) > max) throw new AppError(400, t("server.mini_tool.hdrAlphaTooLong", { seconds: Math.floor(max) }));
   }
   const encodeRate = format === "mov" ? encoder.prores_4444_encode_pixels_per_second : encoder.vp9_alpha_encode_pixels_per_second;
   const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder.start_seconds);
