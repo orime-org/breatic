@@ -130,7 +130,7 @@ async function allMails(locale: string): Promise<Record<string, RenderedMail>> {
       message: NAME, decisionLink: LINK,
     }),
     membershipEnded: buildMembershipEndedMail({
-      locale, recipientEmail: "to@example.test", tierLabel: "PRO",
+      locale, recipientEmail: "to@example.test", tier: "pro",
     }),
     storageFull: buildStorageQuotaExceededMail({
       locale, recipientEmail: "to@example.test", studioName: NAME, enterprise: false,

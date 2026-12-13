@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
 
-import type { ProjectActivityEntry } from '@breatic/shared';
+import { setLocale, type ProjectActivityEntry } from '@breatic/shared';
 import {
   ProjectActivityButton,
   entryDotClass,
@@ -810,5 +810,16 @@ describe('activity feed row: the thumbnail shows the stored preview (inner#1320)
     await screen.findByTestId('project-activity-entry-g-1');
     const img = screen.getByTestId('project-activity-thumb-g-1').querySelector('img');
     expect(img?.getAttribute('src')).toBe(`${stored}.preview.webp`);
+  });
+});
+
+describe('a role change names the role the way the member list does (inner#2384)', () => {
+  it('reads the role code in the interface language', () => {
+    setLocale('zh-CN');
+    try {
+      expect(entryMessage(entry({ type: 'member:role-changed', payload: { role: 'editor' } })).params?.['role']).toBe('编辑者');
+    } finally {
+      setLocale('en');
+    }
   });
 });

@@ -107,14 +107,14 @@ describe('MiniToolPanel', () => {
     expect(props.onParams).toHaveBeenLastCalledWith({ orient: { turns: 0, flipX: true, flipY: false } });
   });
 
-  // Each orientation button names a value, and value names stay English.
-  it('names the orientation buttons in English whatever the language', () => {
+  // The flips are named in the interface language; the turns by their angle (inner#2384).
+  it('names the flip buttons in the interface language and the turns by their angle', () => {
     setLocale('zh-CN');
     try {
       mount();
       // The two flips name their axis, so the user tells them apart without the icon.
-      expect(screen.getByTestId('mini-tool-orient-flipX').textContent).toBe('Flip H');
-      expect(screen.getByTestId('mini-tool-orient-flipY').textContent).toBe('Flip V');
+      expect(screen.getByTestId('mini-tool-orient-flipX').textContent).toBe('水平翻转');
+      expect(screen.getByTestId('mini-tool-orient-flipY').textContent).toBe('垂直翻转');
       expect(screen.getByTestId('mini-tool-orient-left')).toHaveTextContent('−90°');
     } finally {
       setLocale('en');
@@ -699,6 +699,16 @@ describe('the batch-five panels', () => {
     });
   });
 
+  it('lists the new nodes a way to run makes the way the language lists things (inner#2384)', () => {
+    setLocale('zh-CN');
+    try {
+      mount({ spec: tool('audio.separate'), params: { split: 'vocals' }, source: AUDIO });
+      expect(screen.getByTestId('mini-tool-outputs-note')).toHaveTextContent('人声和伴奏');
+    } finally {
+      setLocale('en');
+    }
+  });
+
   it('reads pan as a balance and pitch as signed numbers', () => {
     mount({ spec: tool('audio.pan'), params: { pan: -30, width: 100 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('L 30');
@@ -710,6 +720,18 @@ describe('the batch-five panels', () => {
     mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('R 30');
     cleanupAll();
+    // The balance reads in the interface language (inner#2384).
+    setLocale('zh-CN');
+    try {
+      mount({ spec: tool('audio.pan'), params: { pan: 0, width: 100 }, source: AUDIO });
+      expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('居中');
+      cleanupAll();
+      mount({ spec: tool('audio.pan'), params: { pan: -30, width: 100 }, source: AUDIO });
+      expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('左 30');
+      cleanupAll();
+    } finally {
+      setLocale('en');
+    }
     mount({ spec: tool('audio.pitch'), params: { semitones: 3, cents: -20 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-semitones-value')).toHaveTextContent('+3');
     expect(screen.getByTestId('mini-tool-param-cents-value')).toHaveTextContent('\u221220');
