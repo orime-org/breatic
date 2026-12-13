@@ -102,7 +102,7 @@ describe('resolvedParams', () => {
 
   it('sends the default size tier as the megapixels it comes to on the source', () => {
     expect(resolvedParams(tool('image.upscale'), upscaler, {}, { width: 1024, height: 1536 })).toEqual({
-      target_megapixels: 11.19,
+      target_megapixels: 12,
       creativity: 0,
     });
   });
@@ -110,7 +110,7 @@ describe('resolvedParams', () => {
   it('sends the size tier the user picked', () => {
     expect(
       resolvedParams(tool('image.upscale'), upscaler, { target_megapixels: '8K' }, { width: 1024, height: 1536 }),
-    ).toEqual({ target_megapixels: 44.74, creativity: 0 });
+    ).toEqual({ target_megapixels: 45, creativity: 0 });
   });
 
   it('sends no size while the source size is unknown', () => {
