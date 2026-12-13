@@ -90,6 +90,10 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     expect(reported({ a: "选择 text-to-image 继续" })).toEqual(['a reads "text-to-image"']);
   });
 
+  it("reports a half-width comma between two Chinese characters and passes the full-width one", () => {
+    expect(reported({ hint: "拖入素材到画布,或新建节点", ok: "拖入素材到画布，或新建节点", icu: "{count, plural, other {# 个}}" })).toEqual(['hint reads "," between Chinese characters']);
+  });
+
   it("reports a second name for a term the glossary names once", () => {
     expect(reported({ members: { owner: "拥有者" } })).toEqual(['members.owner reads "拥有者" where the glossary says "所有者"']);
   });

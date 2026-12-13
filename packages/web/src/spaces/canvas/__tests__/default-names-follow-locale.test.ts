@@ -43,3 +43,12 @@ describe('default names match the kind names on screen', () => {
   });
 });
 
+/** An untitled Agent and an untitled picture say "untitled" the same way (inner#2384 visual review). */
+describe('one word for untitled', () => {
+  it.each([['ja', '無題の'], ['ko', '제목 없는']])('%s', (lang, word) => {
+    const catalog = JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), 'utf8')) as { chat: { agent: { untitled: string } }; spaces: { threeD: { picker: { unnamed: string } } } };
+    expect(catalog.spaces.threeD.picker.unnamed.startsWith(word)).toBe(true);
+    expect(catalog.chat.agent.untitled.startsWith(word)).toBe(true);
+  });
+});
+
