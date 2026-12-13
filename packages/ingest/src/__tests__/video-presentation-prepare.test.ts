@@ -507,7 +507,8 @@ describe('the count makes the grid exact (inner#1306 §4.1 frame count row, §5.
       expectTiles((after.work as Extract<Work, { kind: 'encode' }>).chunks, 72);
       await encodeAndOpenStitch(store, key, capability);
       await stitchAndPublish(store, key, capability);
-      expect((await store.read(key, H)).presentation).toMatchObject({ display: { ...DISPLAY, frameCount: 72, realFrameCount: 72 } });
+      // The tool source carries the original's frames as the count decoded them, which tools reading the original decode.
+      expect((await store.read(key, H)).presentation).toMatchObject({ display: { ...DISPLAY, frameCount: 72, realFrameCount: 72 }, toolSource: { videoFrames: 72 } });
     });
   });
 });
@@ -526,7 +527,7 @@ describe('publishing after the stitch (inner#1306 §5.1 step 4, §3.2 items 4 an
         // The carrier URL is the frozen public base joined to its storage key; the 95x63 picture is padded to even inside it (§4.3).
         playback: { kind: 'native', displayRect: { x: 0, y: 0, width: 95, height: 63 },
           carrier: { storageKey: carrier.receipt.storageKey, url: `${PUBLIC_BASE}/${carrier.receipt.storageKey}`, etag: carrier.etag, size: carrier.receipt.sizeBytes, sha256: carrier.receipt.sha256, contentType: 'video/mp4' } },
-        toolSource: { edit: null, keyframes: KEYFRAMES, sourceDecodeKey: 'sdr_8bit' },
+        toolSource: { edit: null, keyframes: KEYFRAMES, sourceDecodeKey: 'sdr_8bit', videoFrames: 60 },
       });
     });
   });
@@ -743,6 +744,8 @@ describe('the edit-file reuse route (inner#1306 §7.1 复用编辑用文件, §3
       expect(published.versionId).not.toBe(v.versionId);
       expect(published.toolInputId).toBe(v.toolInputId);
       expect(published.toolSource.edit).toEqual(v.toolSource.edit);
+      expect(v.toolSource.videoFrames).toBeGreaterThan(0);
+      expect(published.toolSource.videoFrames).toBe(v.toolSource.videoFrames);
     });
   });
 

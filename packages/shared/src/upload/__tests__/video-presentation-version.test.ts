@@ -219,6 +219,7 @@ describe('P §3.5 selected presentation version descriptor', () => {
     ['a stored duration', ['display', 'duration'], 2], ['an unknown decode key', ['toolSource', 'sourceDecodeKey'], 'hdr_10bit'],
     ['a negative keyframe interval', ['toolSource', 'keyframes', 'maxKeyframeInterval'], -1],
     ['an edit file without its tier', ['toolSource', 'edit'], { ...carrier('edit.mp4'), editProfileVersion: DIGEST }],
+    ['zero video frames', ['toolSource', 'videoFrames'], 0], ['fractional video frames', ['toolSource', 'videoFrames'], 1.5],
     ['an http carrier', ['playback', 'carrier', 'url'], 'http://assets.example.test/video/fixture/job-1.carrier.mp4'],
     ['a native manifest', ['playback', 'manifest'], carrier('x.alpha.json', 'application/json')], ['a playback clock', ['playbackClock'], { schemaVersion: 1, timescale: 30, runs: [] }],
     // §3.2 item 6: P carries the plan object itself, strict as the plan schema.
@@ -226,6 +227,12 @@ describe('P §3.5 selected presentation version descriptor', () => {
   ] as const)('P03 rejects %s', (_, path, value) => {
     expect(videoPresentationVersionSchema.safeParse(nativeVersion()).success).toBe(true);
     expect(videoPresentationVersionSchema.safeParse(patched(nativeVersion(), path, value)).success).toBe(false);
+  });
+
+  it('P06 a tool source carries the original\'s video frames, and a version from before them still parses', () => {
+    const counted = patched(nativeVersion(), ['toolSource', 'videoFrames'], 7200);
+    expect(videoPresentationVersionSchema.parse(counted).toolSource.videoFrames).toBe(7200);
+    expect(videoPresentationVersionSchema.parse(nativeVersion()).toolSource.videoFrames).toBeUndefined();
   });
 
   it('P05 a native carrier padded to even records the actual picture rectangle', () => {

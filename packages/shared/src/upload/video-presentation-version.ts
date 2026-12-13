@@ -50,10 +50,12 @@ export const sourceKeyframeStatsSchema = z.strictObject({
 });
 /**
  * The tool source of a version (§7.4): the edit file's receipt, or null when tools read the original; the source keyframe
- * statistics and the original's decode-rate key, frozen at the probe.
+ * statistics and the original's decode-rate key, frozen at the probe; and the original's presented video frames, which a
+ * tool reading the original decodes whatever the grid's rate (inner#2261), absent on versions prepared before it.
  */
 export const videoPresentationToolSourceSchema = z.strictObject({
   edit: videoPresentationEditReceiptSchema.nullable(), keyframes: sourceKeyframeStatsSchema, sourceDecodeKey: z.enum(SOURCE_DECODE_KEYS),
+  videoFrames: positiveCount.optional(),
 });
 /** A parsed tool source. */
 export type VideoPresentationToolSource = z.infer<typeof videoPresentationToolSourceSchema>;
