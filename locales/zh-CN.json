@@ -256,7 +256,7 @@
       "lipSyncPeopleRunning": "人物识别仍在进行，完成后再试。",
       "lipSyncPeopleStale": "识别出的人物已和这个视频对不上，请重新识别人物。",
       "lipSyncStepTooLong": "这次对口型太长，单个处理步骤无法完成。请缩短对白或视频。",
-      "lipSyncAnchorTooLate": "识别人物的画面离视频开头太远，一次跟踪不回去。请在更靠前的画面上识别人物，或换一段更短、分辨率更低的视频。"
+      "lipSyncAnchorTooLate": "识别人物所在的帧离视频开头太远，一次跟踪不回去。请在更靠前的帧上识别人物，或换一段更短、分辨率更低的视频。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -566,8 +566,8 @@
       "totalAtLeast": "执行至少 {credits} 积分",
       "totalAtMost": "执行最多 {credits} 积分",
       "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价",
-      "apply": "修改",
-      "applyAndRun": "修改并执行",
+      "apply": "应用",
+      "applyAndRun": "应用并执行",
       "where": "在 {name} 上",
       "existing": "已有",
       "rerun": "重新生成",
@@ -592,9 +592,9 @@
         "prompt": "提示词",
         "text": "文字",
         "lyrics": "歌词",
-        "shot": "分镜 {n}",
-        "multiShot": "分镜",
-        "shotSeconds": "分镜 {n} · {before} 秒 → {after} 秒"
+        "shot": "镜头 {n}",
+        "multiShot": "镜头",
+        "shotSeconds": "镜头 {n} · {before} 秒 → {after} 秒"
       }
     },
     "documentProposal": {
@@ -1177,7 +1177,7 @@
       "delete": "删除连线"
     },
     "close": {
-      "operationInProgress": "有操作正在进行 — 请先完成再关闭此空间。"
+      "operationInProgress": "有操作正在进行——请先完成再关闭此空间。"
     },
     "upload": {
       "typeMismatch": "文件类型与节点不符。",
@@ -1875,7 +1875,7 @@
         "selectedClip": "当前片段",
         "selectedClipEmpty": "选择片段以编辑参数。",
         "transitionBetween": "中间转场",
-        "timelineInstructions": "拖动片段两端调整入出点，用交换按钮调换两段顺序，设置两段之间的转场，播放预览后导出。",
+        "timelineInstructions": "拖动片段两端调整入出点，点「交换顺序」调换两段顺序，设置两段之间的转场，播放预览后导出。",
         "videoInputs": "视频输入",
         "addVideoSlot": "添加视频",
         "pickVideo": "点击一个视频节点填入槽位，按 Esc 结束选择。",
@@ -3887,7 +3887,7 @@
     },
     "recovery": {
       "title": "保存你的恢复码",
-      "subtitle": "如果你收不到邮件，这是唯一能重置密码的方式。请妥善保存 — 我们不会再次显示。",
+      "subtitle": "如果你收不到邮件，这是唯一能重置密码的方式。请妥善保存——我们不会再次显示。",
       "copy": "复制",
       "copied": "恢复码已复制到剪贴板。",
       "copyFailed": "复制到剪贴板失败。",
@@ -3911,7 +3911,7 @@
     },
     "reset": {
       "titleToken": "设置新密码",
-      "subtitleToken": "请使用一个强密码 — 至少 8 个字符。",
+      "subtitleToken": "请使用一个强密码——至少 8 个字符。",
       "titleRecovery": "用恢复码重置",
       "subtitleRecovery": "输入注册时保存的恢复码，然后设置新密码。",
       "recoveryCode": "恢复码",
@@ -3966,7 +3966,7 @@
       "submit": "发送申请",
       "sending": "发送中…",
       "toast": {
-        "sent": "申请已发送 — 项目所有者会在通知中看到。",
+        "sent": "申请已发送，项目所有者会在通知中看到。",
         "failed": "申请发送失败，请重试。",
         "withdrawn": "申请已撤回。",
         "withdrawFailed": "撤回失败，请重试。"
@@ -4011,7 +4011,7 @@
       "loading": {
         "create": "正在创建空间…"
       },
-      "noActive": "没有打开的空间 — 点抽屉里的空间打开，或点 + 新建。"
+      "noActive": "没有打开的空间——点抽屉里的空间打开，或点 + 新建。"
     },
     "update": {
       "available": "有新版本",
@@ -4173,7 +4173,7 @@
     },
     "rename": {
       "inputAriaLabel": "重命名空间",
-      "locked": "已锁定 — 解锁后才能修改名称。",
+      "locked": "已锁定——解锁后才能修改名称。",
       "error": {
         "failed": "重命名失败，请重试。"
       }
@@ -5046,7 +5046,7 @@
     },
     "headline": {
       "roleUpgradeRequest": "{actor} 申请 {project} 的编辑者权限",
-      "roleUpgradeApproved": "{actor} 通过了你在 {project} 的编辑者权限",
+      "roleUpgradeApproved": "{actor} 批准了你在 {project} 的编辑者权限申请",
       "roleUpgradeRejected": "{actor} 拒绝了你在 {project} 的编辑者权限申请",
       "studioTransferRequest": "{actor} 邀请你接管 {studio}",
       "studioTransferApproved": "{actor} 接受了你对 {studio} 的管理员转让",
@@ -5092,11 +5092,11 @@
   "connection": {
     "banner": {
       "authFailed": {
-        "text": "登录已失效 — 项目内容无法加载，请重新登录。",
+        "text": "登录已失效——项目内容无法加载，请重新登录。",
         "action": "重新登录"
       },
       "disconnected": {
-        "text": "跟服务器的连接断了 — 你看到的内容可能不是最新的。"
+        "text": "跟服务器的连接断了——你看到的内容可能不是最新的。"
       },
       "reload": "刷新"
     }
@@ -5353,7 +5353,7 @@
         "slugChangeBody": "地址会从 /studio/{oldSlug} 变成 /studio/{newSlug}。",
         "slugChangeLinks": "所有指向这个工作室的现有链接都会失效。",
         "slugChangeReleased": "旧的网址名会立刻释放，任何人都可以注册它。",
-        "slugChangeNoRedirect": "不会做跳转 — 旧地址会返回 404。",
+        "slugChangeNoRedirect": "不会做跳转——旧地址会返回 404。",
         "slugChangeMovesYou": "确认后会把你带到新地址。",
         "slugChangeHandle": "你的 @ 用户名会在所有出现的地方跟着变。",
         "slugChangeMembers": "收藏了旧地址的成员需要换成新地址。",
@@ -5421,7 +5421,7 @@
         "hash_unavailable": "无法校验此文件，请刷新页面后重试。",
         "rate_limited": "上传太频繁，请稍后重试。"
       },
-      "cropRegion": "裁剪区域 — 可用方向键移动",
+      "cropRegion": "裁剪区域——可用方向键移动",
       "cover": {
         "menuUpload": "上传封面",
         "cropTitle": "裁剪封面",
@@ -5498,7 +5498,7 @@
   },
   "projectJoin": {
     "title": "你还不是这个项目的成员",
-    "body": "「{project}」需要所有者同意后才能进入。",
+    "body": "「{project}」需要所有者通过后才能进入。",
     "messageLabel": "给所有者留言（可选）",
     "messagePlaceholder": "说说你为什么想加入",
     "cancel": "取消",

@@ -219,7 +219,7 @@ function splitLimit(): string {
 function eraseRange(): string {
   const erase = getMiniToolsConfig().executions["video.erase"];
   const limits = erase === undefined ? null : eraseModelLimits(erase.model);
-  return limits === null ? "The" : `Erase takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
+  return limits === null ? "The" : `${quoted(t("canvas.miniTool.video.erase.label"))} takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
 }
 
 /**
@@ -1060,7 +1060,7 @@ export function renderProductGuide(): string {
       "while drawing, Delete or Backspace deletes the selected shape and Cmd+Z or Ctrl+Z steps through the drawing. " +
       "On a video a pin and drawing belong to the frame on screen when the note is sent and show only on that frame or while " +
       "their note is selected. Notes belong to what the node shows: a node given a new picture, video or sound " +
-      "lists that one's notes, and the earlier ones come back when it is restored from History. Notes go with " +
+      `lists that one's notes, and the earlier ones come back when it is restored from ${quoted(t("canvas.nodeMenu.history"))}. Notes go with ` +
       "the node when it is deleted, come back when that is undone, and are not copied with it. A node with open notes on " +
       "what it shows carries a small speech-bubble mark with their count at its top right, above the full-screen button " +
       "on a picture or video; with none open the mark has no number and shows only while the pointer is on the node. " +
@@ -1201,7 +1201,7 @@ export function renderProductGuide(): string {
       "opens them, each a name with a line under it; a goal holding one is that template itself, its line under the " +
       "goal's name: clicking it applies the template, or, when the template has styles, pointing at it opens them. " +
       `${templateMenuLine("image", "A picture node")} ${templateMenuLine("video", "A video node")} ` +
-      `${templateMenuLine("audio", "A sound node")} Film styles are ${modeName("t2i")} only: picking one sets the node to ` +
+      `${templateMenuLine("audio", "A sound node")} ${quoted(t("canvas.template.goal.film-styles"))} are ${modeName("t2i")} only: picking one sets the node to ` +
       `${modeName("t2i")} and draws from the prompt's words alone, with no picture of the user's. A template whose model this ` +
       `deployment lacks reads ${quoted(t("canvas.template.unavailable"))}, cannot be picked and opens no list. Any other template with styles ` +
       "is not picked itself: pointing at it opens one more list, its styles; a set with categories has a row of category " +
@@ -1433,7 +1433,7 @@ export function renderProductGuide(): string {
       `a pane at the top reads ${quoted(t("canvas.generatePanel.cameraCommandsPreviewHint"))} until a command is ` +
       "hovered or reached with Tab, then plays that command's clip and keeps the last one. Clicking a command picks it and shows its pick order after its " +
       "name, clicking it again drops it. Picking the other direction of the same row replaces the one picked, and " +
-      "Static shot and any movement replace each other. Up to three can be picked; at three, the picked commands stay clickable to drop them, and every other " +
+      `${modelValueName("Static shot")} and any movement replace each other. Up to three can be picked; at three, the picked commands stay clickable to drop them, and every other ` +
       "command that would not replace a pick greys out. " +
       "The picks show as their bracket beside the count at the bottom. " +
       `${quoted(t("canvas.generatePanel.cameraCommandsInsert"))} writes the picks into the prompt as one bracket, ` +
@@ -1441,7 +1441,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} it goes into the open shot. The bracket is ordinary text ` +
       "that can be edited or deleted. Inserting again adds another bracket, and separate brackets run in the order " +
       "they appear in the prompt.",
-    `- Shots, the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
+    `- The ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
       `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
       `${["t2v", "i2v", "ref"].map(modeName).join(", ")} on the models that take shots, never in ` +
       `${["first_last", "animate", "talking_head"].map(modeName).join(", ")}. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
@@ -1476,7 +1476,7 @@ export function renderProductGuide(): string {
       "An image-to-video model also shows its first frame slot here, and a reference model takes the nodes the " +
       "shots mention. The run sends the shots and the nodes mentioned in them. Picking " +
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
-      "shots are kept for next time; a mode or model that takes no shots hides the Shots row and the shots, and one " +
+      `shots are kept for next time; a mode or model that takes no shots hides the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row and the shots, and one ` +
       "that takes them shows them again.",
     `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. In the prompt a ` +
       "connected text node can be mentioned, and on a model that takes reference pictures or sounds a connected one " +
@@ -1730,13 +1730,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
       `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
       `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
-      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      `updated video's end, or the frame the selection was marked on lies past it, shows the same and marks ${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))} red. ` +
       "So do lip sync, when the frame people were identified on lies past the updated end, and transitions, when a clip's out point does. " +
       "Move or remove the cut, or change the range, then press it again.",
     `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
       "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
       `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
-      "words and Retry as the panel, and a prepared video whose playback cannot load shows " +
+      `words and ${quoted(t("canvas.task.action.retry"))} as the panel, and a prepared video whose playback cannot load shows ` +
       `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
       `A tool panel's heading says how many outputs a run makes, such as ${quoted(t("canvas.miniTool.videoUI.outputCount", { count: 3 }))}; ` +
       `a time that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.invalidNumber"))} and the tool cannot run until it is fixed; ` +
@@ -1744,15 +1744,15 @@ export function renderProductGuide(): string {
       "If preparing fails for a reason " +
       `that may pass, the panel shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))}, or ` +
       `${quoted(t("canvas.miniTool.videoUI.mediaError"))} when the prepared video cannot be shown, with ` +
-      `${quoted(t("canvas.task.action.retry"))}; Retry stays busy until the video's facts have refreshed, and ` +
+      `${quoted(t("canvas.task.action.retry"))}; ${quoted(t("canvas.task.action.retry"))} stays busy until the video's facts have refreshed, and ` +
       "closing the panel does not cancel accepted work. A video longer than can be prepared shows " +
       `${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} and other unusable content shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without Retry.`,
+      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without ${quoted(t("canvas.task.action.retry"))}.`,
     `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
       "and, once the tool has settings for this video, stay choosable while it is being prepared; only Run waits for it. " +
-      `Current requires an actually displayed frame. Until one is available, ` +
-      `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why Current cannot run; ` +
+      `${quoted(t("canvas.miniTool.videoUI.current"))} requires an actually displayed frame. Until one is available, ` +
+      `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why ${quoted(t("canvas.miniTool.videoUI.current"))} cannot run; ` +
       `the other modes can still run. ` +
       "The current-frame mode uses the frame actually shown by the player. One preview of the selected frame fills " +
       "the row below the modes; click it to move the player there; if it cannot be read it shows " +
@@ -1786,7 +1786,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
       "says why on the video node's task row, and the same sentence under that row in the panel, with " +
       `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
-      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
+      `range; ${quoted(t("canvas.miniTool.videoUI.trackObject"))} and Run stay unavailable, with a toast saying why, until both hold. A failed erase or ` +
       `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
       "run the tool again from its panel. Video expansion uses the frame around the " +
       "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
@@ -1805,7 +1805,7 @@ export function renderProductGuide(): string {
       "and a person over the limit is dimmed there too. " +
       "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
       "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
-      "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
+      `A filled slot shows the audio node's name (${quoted(t("canvas.connection.kindAudio"))} once that node is deleted); hover it to listen in the preview. ` +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
       `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
@@ -1913,7 +1913,7 @@ export function renderProductGuide(): string {
       "that model's name and the note; the list of what is left for the user; a template's steps in full " +
       "under that text node's name; and a line such as " +
       `${quoted(t("chat.proposal.total", { credits: 42 }))}, marked with the credits star, followed by two buttons, ${quoted(t("chat.proposal.run"))} ` +
-      `then ${quoted(t("chat.proposal.place"))}. The line is what the generations Run starts cost together at the settings ` +
+      `then ${quoted(t("chat.proposal.place"))}. The line is what the generations ${quoted(t("chat.proposal.run"))} starts cost together at the settings ` +
       "the proposal chose: said as at least when it can only be more (some runs have no price, or a price is a " +
       "floor), up to when it can only be less, and, when it holds a run that may cost less as well as runs with no " +
       "price, as about the figure followed by how many runs have no price. The card shows no run time; each " +
@@ -1943,15 +1943,15 @@ export function renderProductGuide(): string {
     `${quoted(t("chat.proposal.run"))} then generates every generating node of the group it placed, on the server, ` +
       "in the order they feed each other: a node that takes another's result starts once that result is in, with " +
       "that result in the slot or reference list the proposal wired it into, nodes that need nothing from each " +
-      "other run at the same time, and it carries on when the user closes the page. After Run the user picks, " +
+      `other run at the same time, and it carries on when the user closes the page. After ${quoted(t("chat.proposal.run"))} the user picks, ` +
       "fills and presses nothing for those nodes. A node the proposal left empty for the user's own material " +
-      "is not filled by Run: a generation that cannot go without it ends saying it had no source, and one that " +
+      `is not filled by ${quoted(t("chat.proposal.run"))}: a generation that cannot go without it ends saying it had no source, and one that ` +
       "can goes ahead without it. " +
       "Each node shows its progress in its task count; a node waiting for the step before it is counted as waiting, " +
       `and its row in the task list reads ${quoted(t("canvas.task.waitUpstream"))} A step that fails, or that has no ` +
       "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
       `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
-      "not need the failed one carry on. Each press of Run charges for the generations it runs, so pressing it again " +
+      `not need the failed one carry on. Each press of ${quoted(t("chat.proposal.run"))} charges for the generations it runs, so pressing it again ` +
       "runs and charges the group again.",
     "A proposal that changes what is already on a canvas names that canvas under its summary, in a line such as " +
       `${quoted(t("chat.proposal.where", { name: sampleCanvas }))}; the chips of nodes already there carry ` +
@@ -2219,7 +2219,7 @@ export function renderProductGuide(): string {
       `${quoted(t("timeline.retry"))}. Commenters and Viewers see the copies and their panels, without ${quoted(t("timeline.webAnimation.add"))}.`,
     "## Motion spaces",
     `A Space of the ${quoted(t("spaces.kind.webAnimation"))} type makes web animations: animated web pages written by a model, played on a clock and exported as video. ` +
-      "A new one cannot be made on the web for now: New Space and New Project show no such card, and a Timeline offers no way to make one; " +
+      `A new one cannot be made on the web for now: ${quoted(t("spaces.create.title"))} and ${quoted(t("studio.container.projects.new"))} show no such card, and a Timeline offers no way to make one; ` +
       "a Motion Space a Project already has opens from its tab or the Space list and works the same way. " +
       "The selected web animation fills the Space. Every control is on one floating bar at the bottom, as icon buttons named on hover: play and the time first, then a " +
       "slider with a small mark for each annotation (hovering a mark shows what it says, pressing it opens it), then what the shown result offers, then a details button (three dots), and at the right end " +
@@ -2309,7 +2309,7 @@ export function renderProductGuide(): string {
       "followed by the model that runs, Tripo H3.1; at the right, a star with the credit " +
       "estimate and the round button with an upward arrow, which generates. That button is unavailable while a view is uploading, a setting is not accepted, " +
       `the prompt is empty (${modeName("t23d")}), no view is filled or a view's upload failed (${modeName("i23d")}). ` +
-      `On the answer it closes and the ${quoted(t("spaces.threeD.tasks"))} panel opens on the new row, clearing the panel's filters if they would hide it; a generation that could not start gets its row too, with the reason and Retry. ` +
+      `On the answer it closes and the ${quoted(t("spaces.threeD.tasks"))} panel opens on the new row, clearing the panel's filters if they would hide it; a generation that could not start gets its row too, with the reason and ${quoted(t("spaces.threeD.taskList.retry"))}. ` +
       "Closing the dialog while the generation is being submitted lets the submission carry on, and its answer still opens the panel on the new row. " +
       "A refusal, such as too few credits or a view that is not a picture of this Project, keeps the dialog open with everything in it and says why in a short message. " +
       `A generation waiting its turn, past the number of tasks one person runs at once, says ${quoted(t("canvas.task.status.waiting"))} on its row, counts no minutes, ` +
@@ -2395,7 +2395,7 @@ export function renderProductGuide(): string {
       `A generation row with a model has ${quoted(t("spaces.threeD.taskList.place"))} as well. ` +
       `A failed generation, and a timed-out one with no model, has ${quoted(t("spaces.threeD.taskList.remove"))} and, for the member who started it while they can edit, ` +
       `${quoted(t("spaces.threeD.taskList.retry"))}: it opens the generation dialog filled with that task's prompt or pictures and settings, saying ` +
-      `${quoted(t("spaces.threeD.generateDialog.descriptionRetry"))} On a timed-out row Retry first checks the task: if it is still running it says ` +
+      `${quoted(t("spaces.threeD.generateDialog.descriptionRetry"))} On a timed-out row ${quoted(t("spaces.threeD.taskList.retry"))} first checks the task: if it is still running it says ` +
       `${quoted(t("spaces.threeD.taskList.stillRunning"))} and if its model has arrived it says ${quoted(t("spaces.threeD.taskList.hasResult"))} ` +
       `Any row whose model is in the scene has ${quoted(t("spaces.threeD.taskList.locate"))}, which selects every object placed from it, turns the view so they are all in sight, and keeps the panel open. ` +
       `A row holding a model cannot be removed. A Commenter or Viewer sees the list with no button but ${quoted(t("spaces.threeD.taskList.locate"))}. ` +
@@ -2405,7 +2405,7 @@ export function renderProductGuide(): string {
       "The card belongs to no particular Space: pressing it opens the generation dialog in the middle of the screen of the 3D Space in front, filled with the proposal and saying " +
       `${quoted(t("spaces.threeD.generateDialog.descriptionAgent"))} The card itself generates nothing; the user checks the dialog and presses its round button. ` +
       `With no 3D Space in front it shows ${quoted(t("chat.sceneProposal.needScene"))} and opens nothing. ` +
-      `While that Space is already submitting a generation, the card, like a generation row's Retry, shows ${quoted(t("spaces.threeD.proposalBusy"))} and changes nothing. ` +
+      `While that Space is already submitting a generation, the card, like a generation row's ${quoted(t("spaces.threeD.taskList.retry"))}, shows ${quoted(t("spaces.threeD.proposalBusy"))} and changes nothing. ` +
       "The 3D Space only generates 3D models; images are generated on the Canvas. To start from a new picture, generate it on a Canvas first, " +
       `then choose it in an ${modeName("i23d")} view slot with ${quoted(t("spaces.threeD.generateDialog.pickProject"))}.`,
     `The ${quoted(t("spaces.threeD.objects"))} panel lists scene objects; when empty it says ${quoted(t("spaces.threeD.empty"))} ` +
@@ -2423,7 +2423,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.rotation"))} and ${quoted(t("spaces.threeD.scale"))}, with X, Y and Z boxes. ` +
       `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model it also has an ${quoted(t("spaces.threeD.look.title"))} section; the 3D appearance section of this guide covers it. ` +
       "Position is in metres, rotation in degrees, and scale values must be positive. Enter or leaving a box applies it; " +
-      "switching to another Space keeps unfinished input and validation errors. Return and reopen Properties to continue. " +
+      `switching to another Space keeps unfinished input and validation errors. Return and reopen ${quoted(t("spaces.threeD.properties"))} to continue. ` +
       "Closing the panel, opening another panel or overlay, or changing the selection ends that temporary input. " +
       "Names follow Canvas renaming: trim surrounding whitespace, leave the existing name for a blank draft, and keep composition-confirming or repeated keys in the input. " +
       `Escape cancels its draft. A rejected value stays in the box, which shows ${quoted(t("spaces.threeD.valueFailed"))} Correct it or cancel. ` +

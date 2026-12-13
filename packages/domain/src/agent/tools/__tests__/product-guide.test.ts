@@ -195,7 +195,7 @@ describe("what the guide says", () => {
     expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
     const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
     expect(item).toMatch(/Commenters and Viewers too \(theirs is the only item on their menu\)/);
-    expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
+    expect(item).toMatch(/Notes belong to what the node shows.*restored from "History"/s);
   });
 
   // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
@@ -421,7 +421,7 @@ describe("what the guide says", () => {
 
   it("walks through the Shots row in the settings pill, and says each mode keeps its own prompt (inner#2192, inner#2037)", () => {
     const panel = section("Inside the generation panel");
-    expect(panel).toMatch(/- Shots, the "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
+    expect(panel).toMatch(/- The "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
     expect(panel).toMatch(/the settings pill adds the picked one's name \(16:9 · 720p · 8s · Multi-shot\)/);
     expect(panel).not.toMatch(/Shots pill/);
     expect(panel).toMatch(/"Text to Video", "Image to Video", "Reference to Video" on the models that take shots, never in "First-Last Frame", "Image Animation", "Talking Head"/);
@@ -751,13 +751,13 @@ describe("what the guide says", () => {
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}" ("${t("canvas.template.film-style-still.description")}")`);
     expect(picture).not.toContain(`"${t("canvas.template.film-style-still.name")}"`);
-    const others = list.slice(list.indexOf("A video node"));
+    const others = list.slice(list.indexOf("A video node"), list.indexOf(`"${t("canvas.template.goal.film-styles")}" are`));
     expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
   });
 
   it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
     const generating = section("Generating");
-    expect(generating).toMatch(/film styles are "Text to Image" only: picking one sets the node to "Text to Image" and draws from the prompt's words alone, with no picture of the user's/i);
+    expect(generating).toContain(`"${t("canvas.template.goal.film-styles")}" are "Text to Image" only: picking one sets the node to "Text to Image" and draws from the prompt's words alone, with no picture of the user's`);
   });
 
   it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {

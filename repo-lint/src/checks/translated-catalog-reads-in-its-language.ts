@@ -33,6 +33,15 @@ const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\
  */
 const HALF_WIDTH_MARK_IN_CHINESE = /[\u4e00-\u9fff]([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/;
 
+/** A half-width parenthesis beside Japanese text; Japanese writes full-width parentheses. */
+const HALF_WIDTH_PAREN_IN_JAPANESE = /[\u3040-\u30ff\u4e00-\u9fff]([()])|([()])[\u3040-\u30ff\u4e00-\u9fff]/;
+
+/** A single em dash; Chinese and Japanese write the dash doubled (——). */
+const SINGLE_EM_DASH = /(?<!—)—(?!—)/;
+
+/** An en dash between two values; Japanese and Korean write a range with a wave dash. */
+const RANGE_EN_DASH = /\}\s*–\s*\{/;
+
 /**
  * The keys that name a glossary term: a synonym inside one of these names is
  * that name, not a second one. A Space type's description is a sentence and
@@ -73,6 +82,28 @@ function visibleText(elements: readonly MessageFormatElement[]): string[] {
     if (element.type === TYPE.tag) return visibleText(element.children);
     return [];
   });
+}
+
+/**
+ * The dash and parenthesis forms a CJK catalog writes its own way.
+ * @param file - The catalog.
+ * @param language - Its language.
+ * @param key - The message key.
+ * @param value - The message.
+ * @returns One finding per form written the English way.
+ */
+function punctuation(file: string, language: string, key: string, value: string): Finding[] {
+  const text = readable(value);
+  const found: Finding[] = [];
+  if ((language.startsWith("zh") || language === "ja") && SINGLE_EM_DASH.test(text)) {
+    found.push({ file, message: `${key} reads a single "—": write it doubled as "——". Found: ${value}` });
+  }
+  if ((language === "ja" || language === "ko") && RANGE_EN_DASH.test(value)) {
+    found.push({ file, message: `${key} reads "–" between two values: write "${language === "ja" ? "\uFF5E" : "~"}". Found: ${value}` });
+  }
+  const paren = language === "ja" ? HALF_WIDTH_PAREN_IN_JAPANESE.exec(text) : null;
+  if (paren !== null) found.push({ file, message: `${key} reads "${paren[1] ?? paren[2]}" beside Japanese text: write its full-width form. Found: ${value}` });
+  return found;
 }
 
 /**
@@ -127,6 +158,7 @@ export const translatedCatalogReadsInItsLanguage = {
         if (mark !== null) {
           findings.push({ file: catalog, message: `${key} reads "${mark[1] ?? mark[2]}" beside Chinese text: write its full-width form. Found: ${value}` });
         }
+        if (!MODEL_READ_KEY.test(key)) findings.push(...punctuation(catalog, language, key, value));
         const unnamed = glossaryNames.reduce((rest, name) => rest.split(name).join(" "), value);
         for (const [synonym, name] of synonyms) {
           if (unnamed.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });

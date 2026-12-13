@@ -143,17 +143,17 @@
     "mail": {
       "studio_invite": {
         "subject": "{inviter} 邀請你加入 {studio}",
-        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, maintainer {維護者} guest {訪客} other {成員}}</code> 身分加入工作室 <b>{studio}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, maintainer {維護者} guest {訪客} other {成員}}</code>身分加入工作室 <b>{studio}</b>。",
         "action": "開啟邀請"
       },
       "project_invite": {
         "subject": "{inviter} 邀請你參與 {project}",
-        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code> 身分參與專案 <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code>身分參與專案 <b>{project}</b>。",
         "action": "開啟邀請"
       },
       "studio_transfer": {
         "subject": "{initiator} 想把 {studio} 交給你",
-        "lead": "<b>{initiator}</b> 想讓你成為工作室 <b>{studio}</b> 的 <code>管理員</code>。",
+        "lead": "<b>{initiator}</b> 想讓你成為工作室 <b>{studio}</b> 的<code>管理員</code>。",
         "action": "查看這次轉讓"
       },
       "project_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} 申請在 {project} 中取得更高的角色",
-        "lead": "<b>{requester}</b> 申請在 <b>{project}</b> 中成為 <code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} owner {擁有者} other {{role}}}</code>。",
+        "lead": "<b>{requester}</b> 申請在 <b>{project}</b> 中成為<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} owner {擁有者} other {{role}}}</code>。",
         "action": "查看這則申請"
       },
       "project_join": {
@@ -222,12 +222,12 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀請你加入 {project}",
-        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code> 身分參與專案 <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code>身分參與專案 <b>{project}</b>。",
         "action": "註冊並加入"
       },
       "studio_signup_invite": {
         "subject": "{inviter} 邀請你加入 {studio}",
-        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, maintainer {維護者} guest {訪客} other {成員}}</code> 身分加入工作室 <b>{studio}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, maintainer {維護者} guest {訪客} other {成員}}</code>身分加入工作室 <b>{studio}</b>。",
         "action": "註冊並加入"
       }
     },
@@ -256,7 +256,7 @@
       "lipSyncPeopleRunning": "人物辨識仍在進行，完成後再試。",
       "lipSyncPeopleStale": "辨識出的人物已和這個影片對不上，請重新辨識人物。",
       "lipSyncStepTooLong": "這次對口型太長，單一處理步驟無法完成。請縮短對白或影片。",
-      "lipSyncAnchorTooLate": "辨識人物的畫面離影片開頭太遠，一次追蹤不回去。請在更前面的畫面上辨識人物，或換一段更短、解析度更低的影片。"
+      "lipSyncAnchorTooLate": "辨識人物的影格離影片開頭太遠，一次追蹤不回去。請在更前面的影格上辨識人物，或換一段更短、解析度更低的影片。"
     },
     "idempotency": {
       "missing": "頁面已更新，請重新整理後再試。",
@@ -566,8 +566,8 @@
       "totalAtLeast": "執行至少 {credits} 積分",
       "totalAtMost": "執行最多 {credits} 積分",
       "totalLeftOut": "執行約 {credits} 積分，另有 {count} 個未定價",
-      "apply": "修改",
-      "applyAndRun": "修改並執行",
+      "apply": "套用",
+      "applyAndRun": "套用並執行",
       "where": "在 {name} 上",
       "existing": "已有",
       "rerun": "重新生成",
@@ -592,9 +592,9 @@
         "prompt": "提示詞",
         "text": "文字",
         "lyrics": "歌詞",
-        "shot": "分鏡 {n}",
-        "multiShot": "分鏡",
-        "shotSeconds": "分鏡 {n} · {before} 秒 → {after} 秒"
+        "shot": "鏡頭 {n}",
+        "multiShot": "鏡頭",
+        "shotSeconds": "鏡頭 {n} · {before} 秒 → {after} 秒"
       }
     },
     "documentProposal": {
@@ -1177,7 +1177,7 @@
       "delete": "刪除連線"
     },
     "close": {
-      "operationInProgress": "有操作正在進行 — 請先完成再關閉此空間。"
+      "operationInProgress": "有操作正在進行——請先完成再關閉此空間。"
     },
     "upload": {
       "typeMismatch": "檔案類型與節點不符。",
@@ -1326,7 +1326,7 @@
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
         "tracking_empty": "影片裡沒有找到選區裡的物件。換選區或描述後再追蹤。",
-        "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一幀重新辨識後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一幀重新辨識後再執行。}}",
+        "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一個影格重新辨識後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一個影格重新辨識後再執行。}}",
         "lipsync_rejected": "{person, select, none {模型不接受某個人物的影片或對白音訊。{said, select, none {} other {模型的原話：「{said}」。}}換一段對白音訊、調整區間，或換一個模型，然後再執行。} other {模型不接受人物 {person} 的影片或對白音訊。{said, select, none {} other {模型的原話：「{said}」。}}換一段對白音訊、調整區間，或換一個模型，然後再執行。}}",
         "lipsync_model_failed": "{person, select, none {模型沒能完成某個人物的對口型。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次，或換一個模型。} other {模型沒能完成人物 {person} 的對口型。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次，或換一個模型。}}",
         "tracking_rejected": "模型不接受這個選區。換選區或描述後再追蹤。"
@@ -3887,7 +3887,7 @@
     },
     "recovery": {
       "title": "保存你的復原碼",
-      "subtitle": "若你無法收到電子郵件，這是唯一能重設密碼的方式。請妥善保存 — 我們不會再次顯示。",
+      "subtitle": "若你無法收到電子郵件，這是唯一能重設密碼的方式。請妥善保存——我們不會再次顯示。",
       "copy": "複製",
       "copied": "復原碼已複製到剪貼簿。",
       "copyFailed": "複製到剪貼簿失敗。",
@@ -3911,7 +3911,7 @@
     },
     "reset": {
       "titleToken": "設定新密碼",
-      "subtitleToken": "請使用一個強密碼 — 至少 8 個字元。",
+      "subtitleToken": "請使用一個強密碼——至少 8 個字元。",
       "titleRecovery": "使用復原碼重設",
       "subtitleRecovery": "輸入註冊時保存的復原碼，然後設定新密碼。",
       "recoveryCode": "復原碼",
@@ -3961,13 +3961,13 @@
     "upgradeRequest": {
       "ariaLabel": "申請編輯者權限",
       "title": "申請編輯者權限",
-      "description": "你目前是該專案的{role}。給專案擁有者發送訊息，申請編輯者權限。",
-      "placeholder": "給專案擁有者的留言（可選）…",
-      "submit": "發送申請",
-      "sending": "發送中…",
+      "description": "你目前是該專案的{role}。傳送訊息給專案擁有者，申請編輯者權限。",
+      "placeholder": "給專案擁有者的留言（選填）…",
+      "submit": "送出申請",
+      "sending": "送出中…",
       "toast": {
-        "sent": "申請已發送 — 專案擁有者會在通知中看到。",
-        "failed": "申請發送失敗，請重試。",
+        "sent": "申請已送出，專案擁有者會在通知中看到。",
+        "failed": "申請送出失敗，請重試。",
         "withdrawn": "申請已撤回。",
         "withdrawFailed": "撤回失敗，請重試。"
       },
@@ -4011,7 +4011,7 @@
       "loading": {
         "create": "正在建立空間…"
       },
-      "noActive": "沒有開啟的空間 — 點抽屜裡的空間開啟，或點 + 新增。"
+      "noActive": "沒有開啟的空間——點抽屜裡的空間開啟，或點 + 新增。"
     },
     "update": {
       "available": "有新版本",
@@ -4173,7 +4173,7 @@
     },
     "rename": {
       "inputAriaLabel": "重新命名空間",
-      "locked": "已鎖定 — 解鎖後才能修改名稱。",
+      "locked": "已鎖定——解鎖後才能修改名稱。",
       "error": {
         "failed": "重新命名失敗，請再試一次。"
       }
@@ -5046,7 +5046,7 @@
     },
     "headline": {
       "roleUpgradeRequest": "{actor} 申請 {project} 的編輯者權限",
-      "roleUpgradeApproved": "{actor} 通過了你在 {project} 的編輯者權限",
+      "roleUpgradeApproved": "{actor} 核准了你在 {project} 的編輯者權限申請",
       "roleUpgradeRejected": "{actor} 拒絕了你在 {project} 的編輯者權限申請",
       "studioTransferRequest": "{actor} 邀請你接管 {studio}",
       "studioTransferApproved": "{actor} 接受了你對 {studio} 的管理員轉讓",
@@ -5092,11 +5092,11 @@
   "connection": {
     "banner": {
       "authFailed": {
-        "text": "登入已失效 — 專案內容無法載入，請重新登入。",
+        "text": "登入已失效——專案內容無法載入，請重新登入。",
         "action": "重新登入"
       },
       "disconnected": {
-        "text": "跟伺服器的連線中斷 — 你看到的內容可能不是最新的。"
+        "text": "跟伺服器的連線中斷——你看到的內容可能不是最新的。"
       },
       "reload": "重新整理"
     }
@@ -5353,7 +5353,7 @@
         "slugChangeBody": "網址會從 /studio/{oldSlug} 變成 /studio/{newSlug}。",
         "slugChangeLinks": "所有指向這個工作室的現有連結都會失效。",
         "slugChangeReleased": "舊的網址名稱會立刻釋出，任何人都可以註冊它。",
-        "slugChangeNoRedirect": "不會做跳轉 — 舊網址會回傳 404。",
+        "slugChangeNoRedirect": "不會做跳轉——舊網址會回傳 404。",
         "slugChangeMovesYou": "確認後會把你帶到新網址。",
         "slugChangeHandle": "你的 @帳號會在所有出現的地方跟著變。",
         "slugChangeMembers": "收藏了舊網址的成員需要換成新網址。",
@@ -5421,7 +5421,7 @@
         "hash_unavailable": "無法驗證此檔案，請重新整理頁面後再試。",
         "rate_limited": "上傳太頻繁，請稍後再試。"
       },
-      "cropRegion": "裁切區域 — 可用方向鍵移動",
+      "cropRegion": "裁切區域——可用方向鍵移動",
       "cover": {
         "menuUpload": "上傳封面",
         "cropTitle": "裁切封面",
@@ -5498,8 +5498,8 @@
   },
   "projectJoin": {
     "title": "你還不是這個專案的成員",
-    "body": "「{project}」需要擁有者同意後才能進入。",
-    "messageLabel": "給擁有者留言（可選）",
+    "body": "「{project}」需要擁有者通過後才能進入。",
+    "messageLabel": "給擁有者留言（選填）",
     "messagePlaceholder": "說說你為什麼想加入",
     "cancel": "取消",
     "request": "申請加入",

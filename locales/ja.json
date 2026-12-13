@@ -85,12 +85,12 @@
       "restore_limit_reached": "{limit, plural, other {このスタジオのプランで持てるプロジェクトは最大 # 件です。ほかのプロジェクトをアーカイブするか、アップグレードすると復元できます。}}",
       "collaborator_limit_reached": "{limit, plural, =0 {このプロジェクトではコラボレーターを追加できません。アップグレードすると追加できます。} other {このプロジェクトのコラボレーターは最大 # 人です。アップグレードするとさらに追加できます。}}",
       "collaborator_limit_reached_for_invitee": "このプロジェクトのコラボレーター枠は満員です。オーナーに空きを作ってもらってください。",
-      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは閲覧者とコメント担当者だけです",
+      "only_viewer_can_request_upgrade": "ロールの昇格をリクエストできるのは閲覧者とコメント担当者だけです",
       "no_active_owner": "このプロジェクトには現任のオーナーがいません",
       "not_found": "プロジェクトが見つかりません",
       "archived": "このプロジェクトはアーカイブ済みのため閲覧のみです。",
       "copy_name": "コピー - {name}",
-      "leave_owner": "オーナーは所有権を譲渡してから退出してください。",
+      "leave_owner": "オーナーは所有権を委譲してから退出してください。",
       "email_not_registered_no_mail": "このメールアドレスは未登録です。この環境ではメールが無効のため、未登録のアドレスを招待できません。",
       "invite_mail_failed": "メールを送信できませんでした。もう一度お試しください。"
     },
@@ -162,14 +162,14 @@
         "action": "この引き継ぎを確認する"
       },
       "role_upgrade": {
-        "subject": "{requester} さんが {project} でより上位のロールを申請しています",
-        "lead": "<b>{requester}</b>さんが<b>{project}</b>で<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}</code>になることを申請しています。",
-        "action": "この申請を確認する"
+        "subject": "{requester} さんが {project} でより上位のロールをリクエストしています",
+        "lead": "<b>{requester}</b>さんが<b>{project}</b>で<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}</code>になることをリクエストしています。",
+        "action": "このリクエストを確認する"
       },
       "project_join": {
-        "subject": "{requester} さんが {project} への参加を申請しています",
-        "lead": "<b>{requester}</b> さんが <b>{project}</b> への参加を申請しています。",
-        "action": "この申請を確認する"
+        "subject": "{requester} さんが {project} への参加をリクエストしています",
+        "lead": "<b>{requester}</b> さんが <b>{project}</b> への参加をリクエストしています。",
+        "action": "このリクエストを確認する"
       },
       "reason": "メッセージ：<em>{message}</em>",
       "expiry": {
@@ -249,8 +249,8 @@
       "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
       "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。",
       "lipSyncModelUnavailable": "このリップシンクモデルは利用できません。別のモデルを選んでください。",
-      "lipSyncDurationOutOfRange": "{max, select, none {このモデルの結果は {min} 秒以上である必要があります。} other {このモデルの結果は {min}–{max} 秒である必要があります。}}",
-      "lipSyncTrackingOutOfRange": "{max, select, none {人物トラッキングで処理できる動画は {min} 秒以上です。} other {人物トラッキングで処理できる動画は {min}–{max} 秒です。}}",
+      "lipSyncDurationOutOfRange": "{max, select, none {このモデルの結果は {min} 秒以上である必要があります。} other {このモデルの結果は {min}～{max} 秒である必要があります。}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {人物トラッキングで処理できる動画は {min} 秒以上です。} other {人物トラッキングで処理できる動画は {min}～{max} 秒です。}}",
       "lipSyncTooManyPeople": "リップシンクは一度に最大 {max} 人まで対応します。",
       "lipSyncTooManyDialogues": "リップシンクのセリフは最大 {max} 行です。",
       "lipSyncPeopleRunning": "人物の検出がまだ実行中です。完了してからもう一度お試しください。",
@@ -907,7 +907,7 @@
       "errorNoSourceImage": "このモデルには元画像が必要です —— プロンプトで @ を入力して接続済みの画像を選んでください。",
       "errorTooManyReferences": "このモデルは参考{kind, select, video {動画を最大 {limit} 本} audio {音声を最大 {limit} 本} other {画像を最大 {limit} 枚}}まで受け付けます —— いくつか削除してから生成してください。",
       "referenceAddFailed": "参照を追加できませんでした——そのノードは存在しません。",
-      "referencePoolFull": "参照プールが上限({cap})に達しました——先に参照を削除してください。",
+      "referencePoolFull": "参照プールが上限（{cap}）に達しました——先に参照を削除してください。",
       "modelUnavailable": "そのモデルは利用できなくなりました——別のモデルを選んでください。",
       "voiceModelChanged": "モデルが変更されました。音声を選び直してください。",
       "catalogUnavailable": "モデル一覧を読み込めませんでした。後でもう一度お試しください",
@@ -1177,7 +1177,7 @@
       "delete": "接続を削除"
     },
     "close": {
-      "operationInProgress": "操作がまだ進行中です — このスペースを閉じる前に完了してください。"
+      "operationInProgress": "操作がまだ進行中です——このスペースを閉じる前に完了してください。"
     },
     "upload": {
       "typeMismatch": "ファイルの種類がノードと一致しません。",
@@ -1814,7 +1814,7 @@
         "preserveAudio": "音声を保持",
         "resultsReady": "結果の準備完了",
         "cutSummary": "{cuts} カット位置 · {segments} 区間",
-        "segmentPreview": "プレビュー · {start} – {end}",
+        "segmentPreview": "プレビュー · {start}～{end}",
         "stopPreview": "プレビューを停止",
         "detectionError": "シーン検出に失敗しました。再度検出してください。",
         "detectionSuperseded": "シーン検出は以前の編集に対して完了しました。使うには再検出してください。",
@@ -1846,8 +1846,8 @@
         "personNumber": "人物 {number}",
         "pickAudio": "キャンバス上の音声ノードを選択してください。",
         "removeDialogue": "セリフを削除",
-        "lipSyncDurationRange": "{max, select, none {このモデルは {min} 秒以上に対応しています。結果は {duration} 秒です。} other {このモデルは {min}–{max} 秒に対応しています。結果は {duration} 秒です。}}",
-        "lipSyncTrackingRange": "{max, select, none {人物トラッキングは {min} 秒以上の動画に対応しています。今回は {length} 秒を使います。} other {人物トラッキングは {min}–{max} 秒の動画に対応しています。今回は {length} 秒を使います。}}",
+        "lipSyncDurationRange": "{max, select, none {このモデルは {min} 秒以上に対応しています。結果は {duration} 秒です。} other {このモデルは {min}～{max} 秒に対応しています。結果は {duration} 秒です。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物トラッキングは {min} 秒以上の動画に対応しています。今回は {length} 秒を使います。} other {人物トラッキングは {min}～{max} 秒の動画に対応しています。今回は {length} 秒を使います。}}",
         "choosePerson": "人物を選択",
         "chooseDialogueAudio": "選択",
         "redetectPeople": "再検出",
@@ -1858,7 +1858,7 @@
         "transitionFade": "クロスフェード",
         "transitionWipeLeft": "左ワイプ",
         "transitionWipeRight": "右ワイプ",
-        "transitionDuration": "切替時間",
+        "transitionDuration": "トランジションの長さ",
         "export": "書き出し",
         "editTimeline": "タイムラインを編集",
         "preview": "プレビュー",
@@ -3887,7 +3887,7 @@
     },
     "recovery": {
       "title": "リカバリーコードを保存してください",
-      "subtitle": "メールを受け取れない場合、これがパスワードをリセットする唯一の方法です。安全な場所に保管してください — 二度と表示されません。",
+      "subtitle": "メールを受け取れない場合、これがパスワードをリセットする唯一の方法です。安全な場所に保管してください——二度と表示されません。",
       "copy": "コピー",
       "copied": "リカバリーコードをクリップボードにコピーしました。",
       "copyFailed": "クリップボードへのコピーに失敗しました。",
@@ -3911,7 +3911,7 @@
     },
     "reset": {
       "titleToken": "新しいパスワードを設定",
-      "subtitleToken": "強いパスワードをお選びください — 8 文字以上。",
+      "subtitleToken": "強いパスワードをお選びください——8 文字以上。",
       "titleRecovery": "リカバリーコードでリセット",
       "subtitleRecovery": "登録時に保存したリカバリーコードを入力し、新しいパスワードを設定してください。",
       "recoveryCode": "リカバリーコード",
@@ -3962,11 +3962,11 @@
       "ariaLabel": "編集者権限をリクエスト",
       "title": "編集者権限をリクエスト",
       "description": "現在このプロジェクトの{role}です。プロジェクトのオーナーにメッセージを送り、編集者権限をリクエストできます。",
-      "placeholder": "プロジェクトオーナーへのメッセージ(任意)…",
+      "placeholder": "オーナーへのメッセージ（任意）…",
       "submit": "リクエストを送信",
       "sending": "送信中…",
       "toast": {
-        "sent": "リクエストを送信しました — オーナーに通知が表示されます。",
+        "sent": "リクエストを送信しました——オーナーに通知が表示されます。",
         "failed": "リクエストの送信に失敗しました。再試行してください。",
         "withdrawn": "リクエストを取り消しました。",
         "withdrawFailed": "リクエストを取り消せませんでした。もう一度お試しください。"
@@ -4011,7 +4011,7 @@
       "loading": {
         "create": "スペースを作成中…"
       },
-      "noActive": "開いているスペースがありません — ドロワーから開くか、+ で新規作成してください。"
+      "noActive": "開いているスペースがありません——ドロワーから開くか、+ で新規作成してください。"
     },
     "update": {
       "available": "新しいバージョン",
@@ -4066,7 +4066,7 @@
     "popover": {
       "title": "プロジェクトメンバー",
       "manage": "コラボレーターを管理",
-      "isMe": "(自分)",
+      "isMe": "（自分）",
       "online": "オンライン",
       "offline": "オフライン",
       "follow": "表示",
@@ -4082,7 +4082,7 @@
       "roleChangeFailed": "ロールを更新できませんでした。再試行してください。",
       "removeSuccess": "メンバーを削除しました。",
       "removeFailed": "メンバーを削除できませんでした。再試行してください。",
-      "isMe": "(自分)",
+      "isMe": "（自分）",
       "remove": "削除",
       "removeConfirmTitle": "コラボレーターを削除しますか？",
       "removeConfirmBody": "{name} はこのプロジェクトへのアクセスを失います。この操作は元に戻せません。",
@@ -4101,7 +4101,7 @@
       "transferPendingUnnamed": "受け取る人の承諾を待っています。"
     },
     "stack": {
-      "triggerAria": "プロジェクトメンバー({count})"
+      "triggerAria": "プロジェクトメンバー（{count}）"
     },
     "follow": {
       "bar": "{name} をフォロー中",
@@ -4173,7 +4173,7 @@
     },
     "rename": {
       "inputAriaLabel": "スペースの名前を変更",
-      "locked": "ロック中 — 名前を変更するにはロックを解除してください。",
+      "locked": "ロック中——名前を変更するにはロックを解除してください。",
       "error": {
         "failed": "名前の変更に失敗しました。もう一度お試しください。"
       }
@@ -4954,7 +4954,7 @@
     "createAria": "作成メニュー",
     "item": {
       "nodes": "ノードライブラリ",
-      "upload": "素材をアップロード(混在ファイル可)",
+      "upload": "素材をアップロード（混在ファイル可）",
       "comment": "キャンバスに注釈を追加",
       "shortcuts": "キーボードショートカット"
     },
@@ -4981,7 +4981,7 @@
     },
     "undo": "元に戻す",
     "redo": "やり直し",
-    "zoomCustomAria": "カスタムズーム(%)"
+    "zoomCustomAria": "カスタムズーム（%）"
   },
   "role": {
     "owner": "オーナー",
@@ -5046,8 +5046,8 @@
     },
     "headline": {
       "roleUpgradeRequest": "{actor} さんが {project} の編集者権限をリクエストしました",
-      "roleUpgradeApproved": "{actor} さんが {project} の編集者権限を承認しました",
-      "roleUpgradeRejected": "{actor} さんが {project} の編集者権限を拒否しました",
+      "roleUpgradeApproved": "{actor} さんが {project} の編集者権限のリクエストを承認しました",
+      "roleUpgradeRejected": "{actor} さんが {project} の編集者権限のリクエストを却下しました",
       "studioTransferRequest": "{actor} さんが {studio} の引き継ぎを依頼しました",
       "studioTransferApproved": "{actor} さんが {studio} の管理者委譲を承認しました",
       "projectTransferRequest": "{actor} さんが {project} の引き継ぎを依頼しました",
@@ -5092,11 +5092,11 @@
   "connection": {
     "banner": {
       "authFailed": {
-        "text": "セッションが無効です — コンテンツを読み込めません。再度サインインしてください。",
+        "text": "セッションが無効です——コンテンツを読み込めません。再度サインインしてください。",
         "action": "再サインイン"
       },
       "disconnected": {
-        "text": "サーバーとの接続が切れました — 表示中の内容は最新ではない可能性があります。"
+        "text": "サーバーとの接続が切れました——表示中の内容は最新ではない可能性があります。"
       },
       "reload": "再読み込み"
     }
@@ -5157,7 +5157,7 @@
         "archived": "アーカイブ済み"
       },
       "works": {
-        "emptyHint": "作品はプロジェクトから公開する独立した成果物(完成した動画 / ミニゲームなど)で、スタジオの対外的な顔です。公開機能が実装されると、公開した作品がここに表示されます。",
+        "emptyHint": "作品はプロジェクトから公開する独立した成果物（完成した動画 / ミニゲームなど）で、スタジオの対外的な顔です。公開機能が実装されると、公開した作品がここに表示されます。",
         "emptyTitle": "作品がまだありません"
       },
       "nonMember": {
@@ -5382,7 +5382,7 @@
         "create": "作成",
         "cancel": "キャンセル",
         "slugFormat": "小文字で始め、小文字・数字・ハイフンのみ使えます。ハイフンは連続や末尾には使えません。",
-        "slugLength": "{min}–{max} 文字で入力してください。",
+        "slugLength": "{min}～{max} 文字で入力してください。",
         "slugTaken": "そのスラッグは既に使用されています。",
         "slugReserved": "そのスラッグは既に使用されています。",
         "slugChecking": "確認しています…",
@@ -5395,7 +5395,7 @@
         "slugRequired": "スラッグを入力してください。",
         "emailRequired": "メールアドレスを入力してください。",
         "slugUnverified": "今は確認できません。送信時にサーバーが判断します。",
-        "slugLabelOptional": "スラッグ(任意)"
+        "slugLabelOptional": "スラッグ（任意）"
       },
       "toolbar": {
         "sortLabel": "並び替え",
@@ -5421,7 +5421,7 @@
         "hash_unavailable": "このファイルを検証できませんでした。ページを再読み込みしてからもう一度お試しください。",
         "rate_limited": "アップロードの回数が多すぎます。しばらくしてからもう一度お試しください。"
       },
-      "cropRegion": "切り抜き範囲 — 矢印キーで移動できます",
+      "cropRegion": "切り抜き範囲——矢印キーで移動できます",
       "cover": {
         "menuUpload": "カバーをアップロード",
         "cropTitle": "カバーをトリミング",
@@ -5532,7 +5532,7 @@
       "memberJoined": "{actor} がプロジェクトに参加しました",
       "memberRemoved": "{actor} がメンバーを削除しました",
       "memberLeft": "{actor} がプロジェクトから退出しました",
-      "memberRoleChanged": "{actor}がメンバーのロールを{role, select, owner {オーナー} editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {{role}}}に変更しました",
+      "memberRoleChanged": "{actor} がメンバーのロールを{role, select, owner {オーナー} editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {{role}}}に変更しました",
       "ownershipTransferred": "{actor} がプロジェクトの所有権を移譲しました",
       "spaceCreated": "{actor} がスペース {spaceName} を作成しました",
       "spaceDeleted": "{actor} がスペース {spaceName} を削除しました",
@@ -5564,7 +5564,7 @@
     "loadingTitle": "リクエストを開いています…",
     "loadingBody": "少々お待ちください。",
     "title": "{kind, select, studio_invite {スタジオに招待されています} project_invite {プロジェクトに招待されています} role_upgrade {権限の変更を求められています} project_join {参加リクエスト} project_transfer {プロジェクトを引き継ぐよう求められています} studio_transfer {スタジオを引き継ぐよう求められています} other {回答が必要です}}",
-    "body": "{kind, select, studio_invite {{actor}さんが{entity}に{role, select, maintainer {メンテナー} guest {ゲスト} other {メンバー}}として招待しています。} project_invite {{actor}さんが{entity}に{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}として招待しています。} role_upgrade {{actor}さんが{entity}で{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}になることを申請しています。} project_join {{actor}さんが{entity}への参加をリクエストしています。} project_transfer {{actor}さんが{entity}のオーナーをあなたに引き継ごうとしています。} studio_transfer {{actor}さんが{entity}の管理者をあなたに引き継ごうとしています。} other {{actor}さんが{entity}についてあなたの回答を待っています。}}",
+    "body": "{kind, select, studio_invite {{actor}さんが{entity}に{role, select, maintainer {メンテナー} guest {ゲスト} other {メンバー}}として招待しています。} project_invite {{actor}さんが{entity}に{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}として招待しています。} role_upgrade {{actor}さんが{entity}で{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}になることをリクエストしています。} project_join {{actor}さんが{entity}への参加をリクエストしています。} project_transfer {{actor}さんが{entity}のオーナーをあなたに引き継ごうとしています。} studio_transfer {{actor}さんが{entity}の管理者をあなたに引き継ごうとしています。} other {{actor}さんが{entity}についてあなたの回答を待っています。}}",
     "reason": "コメント：{message}",
     "confirm": "{kind, select, role_upgrade {承認} project_join {承認} other {承諾する}}",
     "decline": "{kind, select, role_upgrade {却下} project_join {拒否} other {辞退する}}",
@@ -5862,7 +5862,7 @@
     },
     "total": "アカウント合計",
     "unassigned": "未割り当て",
-    "unassignedWithNextStep": "未割り当て — 左の「割り当て」で使うスタジオに渡してください",
+    "unassignedWithNextStep": "未割り当て——左の「割り当て」で使うスタジオに渡してください",
     "assigned": "割り当て済み",
     "pricingHint": "1 クレジット = 1 米セント、有効期限はありません。",
     "unassignedHint": "使うにはスタジオに割り当てる必要があります。",
