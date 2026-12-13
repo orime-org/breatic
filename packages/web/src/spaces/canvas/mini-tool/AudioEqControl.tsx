@@ -7,6 +7,7 @@ import {
   EQ_GAIN_RANGE,
   EQ_PRESETS,
   eqPresetKey,
+  getLocale,
   eqValueOfPreset,
   type EqPreset,
   type EqValue,
@@ -110,11 +111,16 @@ export const AudioEqControl = React.memo(function AudioEqControl({
 }: AudioEqControlProps): React.JSX.Element {
   const held = React.useMemo(() => value ?? eqValueOfPreset('flat'), [value]);
   const t = useTranslation();
-  // Named in the interface language, so rebuilt on each render (inner#2384).
-  const presets = [
-    ...(Object.keys(EQ_PRESETS) as EqPreset[]).map((preset) => ({ value: preset, label: t(eqPresetKey(preset)) })),
-    ...(held.preset === 'custom' ? [{ value: 'custom', label: t(eqPresetKey('custom')) }] : []),
-  ];
+  // The preset names read the active locale, so the list is rebuilt when it changes (inner#2384).
+  const locale = getLocale();
+  const presets = React.useMemo(
+    () => [
+      ...(Object.keys(EQ_PRESETS) as EqPreset[]).map((preset) => ({ value: preset, label: t(eqPresetKey(preset)) })),
+      ...(held.preset === 'custom' ? [{ value: 'custom', label: t(eqPresetKey('custom')) }] : []),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the preset names read the active locale
+    [held.preset, locale],
+  );
   const onBand = React.useCallback(
     (band: number, gain: number) => {
       const gains = [...held.gains];

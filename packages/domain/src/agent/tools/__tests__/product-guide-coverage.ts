@@ -136,6 +136,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "glossary.work": { excluded: REASONS.AGENT_TERMS },
   "glossary.agent": { excluded: REASONS.AGENT_TERMS },
   "glossary.slug": { excluded: REASONS.AGENT_TERMS },
+  "glossary.member": { excluded: REASONS.AGENT_TERMS },
+  "glossary.creator": { excluded: REASONS.AGENT_TERMS },
   "studio.container.members.roleAdmin": { excluded: REASONS.NOT_ON_THESE_SCREENS },
   "studio.container.members.roleMaintainer": { excluded: REASONS.NOT_ON_THESE_SCREENS },
   "studio.container.members.roleGuest": { excluded: REASONS.NOT_ON_THESE_SCREENS },

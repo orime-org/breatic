@@ -3668,8 +3668,8 @@
       "openCount": "{count} 条未解决的批注"
     },
     "defaultName": {
-      "note": "便签",
-      "group": "分组",
+      "note": "批注",
+      "group": "编组",
       "batch": "{count} 个文件"
     },
     "nodeNamePrefix": {
@@ -6178,6 +6178,8 @@
     "space": "空间",
     "work": "作品",
     "agent": "智能体",
-    "slug": "网址名"
+    "slug": "网址名",
+    "member": "成员",
+    "creator": "创建者"
   }
 }

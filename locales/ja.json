@@ -729,7 +729,7 @@
       "nodeVideo": "動画",
       "nodeAudio": "オーディオ",
       "node3d": "3D",
-      "nodeWeb": "Web"
+      "nodeWeb": "ウェブ"
     },
     "emptyState": {
       "title": "キャンバスは空です",
@@ -3668,7 +3668,7 @@
       "openCount": "未解決の注釈 {count} 件"
     },
     "defaultName": {
-      "note": "メモ",
+      "note": "注釈",
       "group": "グループ",
       "batch": "ファイル {count} 件"
     },
@@ -4799,14 +4799,14 @@
         "instructionPlaceholder": "例：タイトルをゆっくりにして、背景をもっと暗く",
         "modifyDescription": "「{base}」を修正します",
         "modifyKeepsOriginal": "元の結果はそのまま残ります。",
-        "modifyTitle": "Web アニメーションを修正",
+        "modifyTitle": "ウェブアニメーションを修正",
         "relayout": "新しいサイズに合わせて画面を組み直します。"
       },
       "discardAnnotation": "この注釈を破棄しますか？",
       "discard": "破棄",
       "keepWriting": "書き続ける",
       "download": "ダウンロード",
-      "empty": "Web アニメーションはまだありません",
+      "empty": "ウェブアニメーションはまだありません",
       "emptyInProgress": "進行中のものはありません",
       "emptyFailed": "失敗したものはありません",
       "executions": "実行一覧",
@@ -4823,7 +4823,7 @@
       "noAnnotations": "注釈はまだありません",
       "noCanvas": "このプロジェクトにはまだキャンバスがありません",
       "noOpenAnnotations": "未解決の注釈はありません",
-      "notFound": "この Web アニメーションが見つかりません。",
+      "notFound": "この ウェブアニメーションが見つかりません。",
       "pickPoint": "画面をクリックして位置を示すか、そのまま下に書く",
       "placeOnCanvas": "キャンバスに置く",
       "placed": "「{name}」に置きました",
@@ -6064,17 +6064,17 @@
         "unavailable": "{track}：ウェブアニメーションを利用できません",
         "loading": "{track}：ウェブアニメーションを読み込み中…"
       },
-      "add": "Web アニメーションを追加",
+      "add": "ウェブアニメーションを追加",
       "goMake": "アニメーションで作る",
       "openInMotion": "アニメーションで開く",
       "modifiedFrom": "修正元：{base}",
       "picker": {
-        "title": "Web アニメーションを追加",
+        "title": "ウェブアニメーションを追加",
         "description": "結果を選ぶと、再生ヘッドの位置にコピーを置きます。",
-        "empty": "このプロジェクトにはまだ Web アニメーションがありません",
+        "empty": "このプロジェクトにはまだ ウェブアニメーションがありません",
         "deletedSpace": "削除されたスペース",
         "loadMore": "さらに読み込む",
-        "error": "Web アニメーションを読み込めませんでした。"
+        "error": "ウェブアニメーションを読み込めませんでした。"
       }
     },
     "upload": {
@@ -6178,6 +6178,8 @@
     "space": "スペース",
     "work": "作品",
     "agent": "エージェント",
-    "slug": "スラッグ"
+    "slug": "スラッグ",
+    "member": "メンバー",
+    "creator": "作成者"
   }
 }

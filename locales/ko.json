@@ -3668,7 +3668,7 @@
       "openCount": "미해결 주석 {count}개"
     },
     "defaultName": {
-      "note": "메모",
+      "note": "주석",
       "group": "그룹",
       "batch": "파일 {count}개"
     },
@@ -6178,6 +6178,8 @@
     "space": "스페이스",
     "work": "작품",
     "agent": "에이전트",
-    "slug": "슬러그"
+    "slug": "슬러그",
+    "member": "멤버",
+    "creator": "생성자"
   }
 }

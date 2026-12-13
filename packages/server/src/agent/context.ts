@@ -284,6 +284,7 @@ export function buildSystemPrompt(): string {
 const ON_SCREEN_TERMS: readonly (readonly [string, string])[] = [
   ["Studio", "glossary.studio"], ["Project", "glossary.project"], ["Space", "glossary.space"],
   ["Work", "glossary.work"], ["Agent", "glossary.agent"], ["Slug", "glossary.slug"],
+  ["Member", "glossary.member"], ["Creator", "glossary.creator"],
   ["Canvas", "spaces.kind.canvas"], ["Document", "spaces.kind.document"], ["Timeline", "spaces.kind.timeline"],
   ["3D", "spaces.kind.threeD"], ["Motion", "spaces.kind.webAnimation"],
   ["Owner", "role.owner"], ["Editor", "role.editor"], ["Viewer", "role.viewer"],

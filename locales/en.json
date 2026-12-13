@@ -6178,6 +6178,8 @@
     "space": "Space",
     "work": "Work",
     "agent": "Agent",
-    "slug": "Slug"
+    "slug": "Slug",
+    "member": "Member",
+    "creator": "Creator"
   }
 }

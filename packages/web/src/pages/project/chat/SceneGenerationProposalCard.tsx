@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Box } from 'lucide-react';
-import { generationModeKey, modelValueName } from '@breatic/shared';
+import { generationModeKey, getLocale, modelValueName } from '@breatic/shared';
 import type { SceneGenerationProposal } from '@breatic/shared';
 
 import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
@@ -58,6 +58,8 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
   } else if (projectId === undefined || !plan.isPending) {
     costText = t('chat.sceneProposal.credits', { credits: formatCreditAmount(proposal.credits) });
   }
+  // Value names read the active locale, so the settings line is rebuilt when it changes (inner#2384).
+  const locale = getLocale();
   const settings = React.useMemo(() => {
     if (entry === undefined) return [];
     /**
@@ -75,7 +77,8 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
     const named = (name: string, value: string): string => t('chat.sceneProposal.setting', { name, value });
     // The tool resolved the params already.
     return ownControlSummary(entry, proposal.mode, proposal.params, nameOf, MAIN_SETTING, named, t('canvas.generatePanel.switchOff'));
-  }, [entry, proposal.mode, proposal.params, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  }, [entry, proposal.mode, proposal.params, locale]);
   const needScene = t('chat.sceneProposal.needScene');
   const open = React.useCallback((): void => {
     if (!listening) {

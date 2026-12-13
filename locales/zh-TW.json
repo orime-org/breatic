@@ -3668,7 +3668,7 @@
       "openCount": "{count} 則未解決的註解"
     },
     "defaultName": {
-      "note": "便利貼",
+      "note": "註解",
       "group": "群組",
       "batch": "{count} 個檔案"
     },
@@ -6178,6 +6178,8 @@
     "space": "空間",
     "work": "作品",
     "agent": "智能體",
-    "slug": "網址名稱"
+    "slug": "網址名稱",
+    "member": "成員",
+    "creator": "建立者"
   }
 }
