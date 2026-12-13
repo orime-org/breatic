@@ -1917,7 +1917,7 @@ function CanvasSpaceInner({
       postAnnotation({
         docName: name,
         group: newStickies,
-        write: { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } },
+        write: { type: 'annotation:sticky:create', payload: { name: t('canvas.defaultName.note'), position: { x: at.x, y: at.y }, body: content } },
         text: content,
         failedMessage: t('spaces.document.comment.writeFailed'),
         onLanded: (result) => {

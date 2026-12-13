@@ -709,8 +709,8 @@ describe('placing the next sticky while one is still out (A13)', () => {
     await waitFor(() => expect(provider.annotationRequests()).toHaveLength(2));
     const requests = provider.annotationRequests();
     expect(requests.map((request) => request.payload)).toEqual([
-      { spaceId: 's', position: HERE, body: 'one' },
-      { spaceId: 's', position: THERE, body: 'two' },
+      { spaceId: 's', name: t('canvas.defaultName.note'), position: HERE, body: 'one' },
+      { spaceId: 's', name: t('canvas.defaultName.note'), position: THERE, body: 'two' },
     ]);
     expect(requests[1]!.id).not.toBe(first.id);
     await answer(requests[1]!, { ok: true, result: { nodeId: 'n-two' } });

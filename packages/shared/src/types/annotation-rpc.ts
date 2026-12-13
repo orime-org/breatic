@@ -25,8 +25,6 @@ import { STUDIO_NAME_MAX_CHARS } from "@shared/schemas/api.js";
  */
 export const NOTE_MAX_CHARS = 300;
 
-/** Fixed-English default name for a new sticky — a data value, not a label. */
-export const ANNOTATION_DEFAULT_NAME = "Note";
 
 const IdSchema = z.string().min(1).max(200);
 const SpaceIdSchema = z.string().min(1).max(64);
@@ -140,6 +138,8 @@ export const AnnotationRpcRequestSchema = z.discriminatedUnion("type", [
     payload: z
       .object({
         spaceId: SpaceIdSchema,
+        // The page names it in its creator's interface language, as every default name (inner#2384).
+        name: z.string().trim().min(1).max(STUDIO_NAME_MAX_CHARS),
         position: z.object({ x: z.number().finite(), y: z.number().finite() }).strict(),
         body: StickyBodySchema,
       })
