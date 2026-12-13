@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { Attribution, MembershipTier, PersonalStudioRef, SignupInvitationPreview, SignupReferralSource } from '@breatic/shared';
+import type { AxiosRequestConfig } from 'axios';
 
 import { apiGet, apiPost } from '@web/data/api/request';
 
@@ -181,8 +182,8 @@ export const authApi = {
   desktopExchange(body: { code: string; verifier: string }) {
     return apiPost<LoginResponse>('/auth/desktop-exchange', body);
   },
-  me() {
-    return apiGet<AuthUser>('/auth/me');
+  me(config?: AxiosRequestConfig) {
+    return apiGet<AuthUser>('/auth/me', config);
   },
   logout() {
     return apiPost<void>('/auth/logout');

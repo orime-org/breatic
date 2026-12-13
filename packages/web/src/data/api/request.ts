@@ -11,6 +11,17 @@ import { getLocale } from '@breatic/shared';
 import { ApiException, type ApiEnvelope, type ApiError } from '@web/data/api/types';
 import { API_BASE_PATH } from '@web/data/api/base-path';
 import { checkStaleRelease } from '@web/data/deployment/stale-release';
+import { readAccountState, waitForAccountCheck } from '@web/data/session/account-switch';
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** This request is the recheck of the page's account, which the account gate lets through. */
+    accountCheck?: boolean;
+  }
+}
+
+/** The `reason` of a request refused here because the page no longer runs as its own account. */
+export const ACCOUNT_SWITCHED_REASON = 'account_switched';
 
 /**
  * Singleton axios instance configured for the breatic API.
@@ -59,9 +70,29 @@ function createClient(): AxiosInstance {
     return config;
   });
 
+  // The session cookie is shared by every page of the browser, so once another
+  // window signed in or out this page's requests would run as whoever the
+  // cookie names now (inner#2399). They wait for a recheck that is out, and
+  // once the page left its account none of them leaves the browser.
+  instance.interceptors.request.use(async (config) => {
+    if (config.accountCheck) return config;
+    await waitForAccountCheck();
+    if (readAccountState().kind !== 'matching') {
+      throw new ApiException({
+        status: 0,
+        message: 'This page no longer runs as its signed-in account',
+        fromServer: false,
+        reason: ACCOUNT_SWITCHED_REASON,
+      });
+    }
+    return config;
+  });
+
   instance.interceptors.response.use(
     (res) => res,
     async (err: unknown) => {
+      // Refused by the account gate above, before anything was sent.
+      if (err instanceof ApiException) throw err;
       const apiErr = normalizeError(err);
       // Decided before the caller sees the refusal: an out-of-date page has
       // silenced toasts by the time any catch would show this one.
@@ -135,6 +166,15 @@ function idempotencyStatusOf(err: AxiosError): 'done' | 'in_progress' | undefine
  */
 export function runOnceRequest(key: string): AxiosRequestConfig {
   return { headers: { 'Idempotency-Key': key }, timeout: 0 };
+}
+
+/**
+ * The request options of the page's account recheck, which the account gate
+ * neither holds nor refuses: it is what the gate is waiting for.
+ * @returns Axios options for the request.
+ */
+export function accountCheckRequest(): AxiosRequestConfig {
+  return { accountCheck: true };
 }
 
 export const request = createClient();

@@ -28,6 +28,7 @@ import { SSE_HEARTBEAT_MISSES_ALLOWED, getLocale } from '@breatic/shared';
 import type { AskUserResult } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import type { StoredUiMessage } from '@web/data/api/chat';
+import { readAccountState, subscribeAccountState, waitForAccountCheck } from '@web/data/session/account-switch';
 import { clearConsolidating, noteConsolidating } from '@web/stores/consolidating';
 import { chatWaiting } from '@web/stores/chat-waiting';
 import { clearRunningTurns, noteTurnSettled } from '@web/stores/running-turns';
@@ -151,6 +152,10 @@ function transportFor(conversationId: string): ChatTransport<StoredUiMessage> {
   return {
     sendMessages: () => Promise.reject(new Error('A message is sent by stores/chat-live, not through the transport.')),
     reconnectToStream: async (options) => {
+      // Read through the SDK's own fetch, outside the axios gate, so it keeps
+      // the same one (inner#2399): nothing attaches once the page left its account.
+      await waitForAccountCheck();
+      if (readAccountState().kind !== 'matching') return null;
       const stream = await wire.reconnectToStream(options);
       if (stream === null) return null;
       streamOpened.get(conversationId)?.();
@@ -367,6 +372,13 @@ export function letGoOfRun(conversationId: string): void {
   lettingGo.add(conversationId);
   void sessions.get(conversationId)?.stop();
 }
+
+// A page that left its account lets go of every run it reads (inner#2399);
+// the runs go on on the server for whoever reads them after a reload.
+subscribeAccountState(() => {
+  if (readAccountState().kind === 'matching') return;
+  for (const conversationId of [...reading]) letGoOfRun(conversationId);
+});
 
 /**
  * The state of one conversation, started if this is the first time it is asked

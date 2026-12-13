@@ -113,7 +113,7 @@ export function StudioAccountMenu(): React.JSX.Element {
   const t = useTranslation();
   const navigate = useNavigate();
   const user = useCurrentUserStore((s) => s.user);
-  const clear = useCurrentUserStore((s) => s.clear);
+  const signOut = useCurrentUserStore((s) => s.signOut);
   const personalStudio = user?.personalStudio ?? null;
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [membershipOpen, setMembershipOpen] = React.useState(false);
@@ -191,7 +191,7 @@ export function StudioAccountMenu(): React.JSX.Element {
       // Logout API failed; still clear the local session below (user intent =
       // leave). A stale server session, if any, is replaced on next login.
     } finally {
-      clear();
+      signOut();
     }
   };
 

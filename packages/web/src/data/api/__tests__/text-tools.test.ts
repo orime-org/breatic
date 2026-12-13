@@ -110,7 +110,10 @@ describe('the request', () => {
       { onEvent: () => undefined, signal: abort.signal },
     );
 
-    expect(lastOptions().signal).toBe(abort.signal);
+    const handed = lastOptions().signal;
+    expect(handed?.aborted).toBe(false);
+    abort.abort();
+    expect(handed?.aborted).toBe(true);
   });
 });
 

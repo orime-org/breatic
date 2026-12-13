@@ -20,6 +20,7 @@ import {
   clearAllDocSizes, clearDocSize, docSizeSynced, isSpaceContentDoc, readDocSize, receiveDocSizePayload, startDocResync,
 } from '@web/data/yjs/doc-size';
 import { toast } from '@web/lib/toast';
+import { readAccountState, subscribeAccountState } from '@web/data/session/account-switch';
 
 /**
  * Placeholder token the Hocuspocus client must send purely to trip the
@@ -194,6 +195,7 @@ const docEntries = new Map<string, DocEntry>();
 const providerObservers = new Map<string, Set<() => void>>();
 const projectSyncObservers = new Map<string, Set<() => void>>();
 let sessionEnded = false;
+const sessionEndedListeners = new Set<() => void>();
 /** A definite native refusal inherited by documents opened before the next accepted handshake. */
 let transportAuthFailure: string | null = null;
 let boundAccount: string | undefined;
@@ -336,6 +338,43 @@ function destroyDocEntry(name: string, entry: DocEntry): void {
   notifyDocProvider(name);
 }
 
+/** Collab ended this page's session: remember it and tell whoever listens. */
+function markSessionEnded(): void {
+  if (sessionEnded) return;
+  sessionEnded = true;
+  for (const listener of sessionEndedListeners) listener();
+}
+
+/**
+ * Whether collab said the session this page's connections opened with ended,
+ * since the last accepted handshake.
+ * @returns True once it did.
+ */
+export function readSessionEnded(): boolean {
+  return sessionEnded;
+}
+
+/**
+ * Be told when collab ends this page's session, which is how a page learns of
+ * a sign-in on another site sharing the cookie (inner#2399).
+ * @param listener - Called each time the session is found ended.
+ * @returns The unsubscribe function.
+ */
+export function onSessionEnded(listener: () => void): () => void {
+  sessionEndedListeners.add(listener);
+  return () => {
+    sessionEndedListeners.delete(listener);
+  };
+}
+
+// A page that left its account closes its connection for good, so nothing is
+// written or read under the account the cookie names now (inner#2399). The
+// documents stay, so the page keeps showing what it showed.
+subscribeAccountState(() => {
+  if (readAccountState().kind === 'matching') return;
+  sharedSocket?.disconnect();
+});
+
 /** Release the previous account's transports and their document-scoped state. */
 function destroyAccountTransport(): void {
   const entries = [...docEntries];
@@ -367,6 +406,8 @@ export function createCollabSocket(url: string): HocuspocusProviderWebsocket {
   return new HocuspocusProviderWebsocket({
     url: toAbsoluteWsUrl(url),
     WebSocketPolyfill: ChunkingWebSocket,
+    // Never dial under another account once the page left its own (inner#2399).
+    ...(readAccountState().kind === 'matching' ? {} : { autoConnect: false }),
   });
 }
 
@@ -395,7 +436,7 @@ function ensureSharedSocket(url: string): HocuspocusProviderWebsocket {
       const code = data?.event?.code;
       if (code === 4401 || code === 4403) {
         transportAuthFailure = data?.event?.reason || 'unknown';
-        if (code === 4401) sessionEnded = true;
+        if (code === 4401) markSessionEnded();
         for (const [name, entry] of docEntries) rememberNativeRefusal(name, entry, transportAuthFailure);
       }
       if (!opened) return;
@@ -610,7 +651,7 @@ export function acquireDocProvider(
       resetDocument(name);
       return;
     }
-    if (data?.event?.reason === COLLAB_REAUTH_REASONS.sessionEnded) sessionEnded = true;
+    if (data?.event?.reason === COLLAB_REAUTH_REASONS.sessionEnded) markSessionEnded();
     if (data?.event?.code === 4401 || data?.event?.code === 4403) rememberNativeRefusal(name, entry, data.event.reason || 'unknown');
     const opened = websocketProvider.receivedOnOpenPayload;
     if (!isReauthCloseReason(data?.event?.reason) || opened === undefined) return;

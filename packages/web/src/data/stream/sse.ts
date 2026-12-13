@@ -6,6 +6,7 @@ import { getLocale, t } from '@breatic/shared';
 
 import { API_BASE_PATH } from '@web/data/api/base-path';
 import { checkStaleRelease } from '@web/data/deployment/stale-release';
+import { readAccountState, subscribeAccountState, waitForAccountCheck } from '@web/data/session/account-switch';
 
 /** The content-type of a stream that opened. Anything else is an answer. */
 const EVENT_STREAM = 'text/event-stream';
@@ -205,6 +206,16 @@ export async function sseStream<TEvent>({
 }: SseOptions<TEvent>): Promise<void> {
   const fullUrl = url.startsWith('http') ? url : `${API_BASE_PATH}${url}`;
 
+  // The stream carries the session cookie outside the axios gate, so it keeps
+  // the same one (inner#2399): it opens only while the page runs as its own
+  // account, and ends quietly the moment the page leaves it.
+  await waitForAccountCheck();
+  if (readAccountState().kind !== 'matching') return;
+  const leaving = new AbortController();
+  const stopWatching = subscribeAccountState(() => {
+    if (readAccountState().kind !== 'matching') leaving.abort();
+  });
+
   // Set once the response turned out to be a stream, which is what separates
   // "never reached the server" from "died on the way".
   let opened = false;
@@ -221,7 +232,7 @@ export async function sseStream<TEvent>({
       },
       credentials: 'include',
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
+      signal: signal ? AbortSignal.any([signal, leaving.signal]) : leaving.signal,
       openWhenHidden: true,
       async onopen(response) {
         await readEnvelopeOrOpen(response);
@@ -246,7 +257,9 @@ export async function sseStream<TEvent>({
     });
   } catch (err) {
     // AbortError from caller is expected — swallow.
-    if (signal?.aborted) return;
+    if (signal?.aborted || leaving.signal.aborted) return;
     onError?.(classify(err, opened));
+  } finally {
+    stopWatching();
   }
 }

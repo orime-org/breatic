@@ -14,13 +14,13 @@ import { toCurrentUser, useCurrentUserStore } from '@web/stores/current-user';
  */
 export function useCompleteSignIn(): (user: AuthUser, next: string) => void {
   const navigate = useNavigate();
-  const setUser = useCurrentUserStore((s) => s.setUser);
+  const signIn = useCurrentUserStore((s) => s.signIn);
   return useCallback(
     (user: AuthUser, next: string): void => {
-      setUser(toCurrentUser(user));
+      signIn(toCurrentUser(user));
       void changeLocale(user.locale);
       navigate(next, { replace: true });
     },
-    [navigate, setUser],
+    [navigate, signIn],
   );
 }
