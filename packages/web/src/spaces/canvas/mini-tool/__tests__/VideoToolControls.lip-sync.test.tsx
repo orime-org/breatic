@@ -22,6 +22,7 @@ vi.mock('@web/spaces/canvas/mini-tool/FilmStrip', () => ({ FilmStrip: () => null
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { VideoToolControls } from '../video/VideoToolControls';
+import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
 
 const source = { nodeId: '10000000-0000-4000-8000-000000000001', canonicalURL: 'https://media.example.test/source.mp4', mediaInfo: { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' } };
 const draft: VideoToolDraftById['video.lip-sync'] = {
@@ -99,3 +100,24 @@ describe('lip-sync bottom row (restore DD web rows 12, 26, 27)', () => {
     expect(screen.getByTestId('video-sync-mode')).toBeDisabled();
   });
 });
+
+describe('the duration-mode menu on the canvas (inner#2384)', () => {
+  it('follows the canvas while it is open, as every canvas picker does', async () => {
+    const viewport = document.createElement('div');
+    viewport.className = 'react-flow__viewport';
+    viewport.style.transform = 'translate(0px, 0px) scale(1)';
+    document.body.appendChild(viewport);
+    const onResize = vi.fn();
+    window.addEventListener('resize', onResize);
+    try {
+      mount();
+      fireEvent.click(screen.getByTestId('video-sync-mode'));
+      await panCanvasViewport(viewport, 'translate(-40px, -20px) scale(1)');
+      expect(onResize).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('resize', onResize);
+      viewport.remove();
+    }
+  });
+});
+

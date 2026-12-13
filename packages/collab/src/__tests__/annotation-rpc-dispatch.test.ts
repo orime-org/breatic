@@ -207,7 +207,8 @@ describe("onStateless — annotation requests", () => {
     await deliver(canvasSpaceDocName(PID, SID), conn, request("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "x".repeat(301) }));
     expect(annotationRpc).not.toHaveBeenCalled();
     expect(conn.sendStateless).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false });
+    // A shape a page from an older release still sends is named as such, so that page offers the update (inner#2384).
+    expect(JSON.parse(conn.sendStateless.mock.calls[0]![0] as string)).toMatchObject({ id: "rpc-7", ok: false, error: { code: "INVALID_INPUT", reason: "request_shape" } });
   });
 
   it("does not route an annotation request that arrived on the meta document", async () => {

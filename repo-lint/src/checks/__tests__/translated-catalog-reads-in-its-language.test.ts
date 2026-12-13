@@ -106,6 +106,16 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ]);
   });
 
+  it("reads a Space type's description for second names, as it reads any sentence", () => {
+    const context = fakeContext({ "locales/zh-CN.json": JSON.stringify({ spaces: { kind: { canvas: "画布", canvasSub: "在工作面上创作" } } }) });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(":")[0])).toEqual(['spaces.kind.canvasSub reads "工作面" where the glossary says "空间"']);
+  });
+
+  it("reports a half-width ellipsis after Chinese text", () => {
+    const context = fakeContext({ "locales/zh-CN.json": JSON.stringify({ loading: "加载中...", ok: "加载中…" }) });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(" beside")[0])).toEqual(['loading reads "..."']);
+  });
+
   it("reports a second name for a term the glossary names once", () => {
     expect(reported({ members: { owner: "拥有者" } })).toEqual(['members.owner reads "拥有者" where the glossary says "所有者"']);
   });

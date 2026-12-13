@@ -1432,3 +1432,14 @@ describe("what the guide says about the Agent reading Spaces (inner#2258)", () =
     expect(guide).toMatch(/selected/i);
   });
 });
+
+describe("the lip-sync and transition tools in the guide (inner#2384)", () => {
+  it("names the duration modes and the cut transition as the screen does", () => {
+    const guide = runWithLocale("zh-CN", () => renderProductGuide());
+    for (const mode of ["cut_off", "silence", "loop", "bounce", "remap"]) {
+      expect(guide).toContain(runWithLocale("zh-CN", () => t(`canvas.miniTool.video.lip-sync.syncMode.${mode}`)));
+    }
+    expect(guide).not.toMatch(/Cut off|Silence, Loop|but Cut|only Cut|into Cut|Person N/);
+  });
+});
+

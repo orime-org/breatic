@@ -16,6 +16,8 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
 }));
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
+const stale = vi.hoisted(() => ({ checkStaleRelease: vi.fn(async (_reason: unknown) => false) }));
+vi.mock('@web/data/deployment/stale-release', () => stale);
 
 import { canvasSpaceDocName } from '@breatic/shared';
 import {
@@ -86,3 +88,17 @@ describe('sendAnnotationWrite: which answers are a refusal for good', () => {
     expect(toast.warning).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('sendAnnotationWrite: a request shape an older page still sends (inner#2384)', () => {
+  it('hands the refusal to the update check, and warns nothing when it offers the update', async () => {
+    stale.checkStaleRelease.mockResolvedValueOnce(true);
+    const sent = sendAnnotationWrite(DOC, REPLY, 'stale-shape');
+    const request = await provider.waitForOnlyRequest();
+    provider.answer(request, { ok: false, error: { code: 'INVALID_INPUT', message: 'Malformed annotation request', reason: 'request_shape' } });
+    const err: unknown = await sent.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AnnotationWriteRefused);
+    expect(stale.checkStaleRelease).toHaveBeenCalledWith('request_shape');
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+});
+

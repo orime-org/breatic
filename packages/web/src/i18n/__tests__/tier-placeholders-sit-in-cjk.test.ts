@@ -9,10 +9,10 @@ import { describe, expect, it } from 'vitest';
 import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 
 /** A tier or a period reads as a word of the sentence's own script (inner#2384). */
-const WORD_SLOTS = /\{(tier|period|role|mode)\}/;
+const WORD_SLOTS = /\{(tier|period|role|mode|plan|toolName)\}/;
 
 /** A space between a CJK character and a tier or period slot. */
-const SPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}] \{(tier|period|role|mode)\}|\{(tier|period|role|mode)\} [\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const SPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}] \{(tier|period|role|mode|plan|toolName)\}|\{(tier|period|role|mode|plan|toolName)\} [\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 /**
  * Every leaf string of a catalog, by dotted key.
