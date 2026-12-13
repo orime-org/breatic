@@ -267,7 +267,10 @@ test('cut: a cut of a transparent source keeps its transparency @needs-ingest @n
     keepsAlpha(part!.content);
     // The result is presented like any upload, after it is registered, and presents with its transparency.
     await playbackOf(page, c.projectId, part!.content);
-    expect((await presentationOf(page, c.projectId, part!.content)).presentation?.playback.kind).toBe('alpha-packed');
+    const presentation = (await presentationOf(page, c.projectId, part!.content)).presentation;
+    expect(presentation?.playback.kind).toBe('alpha-packed');
+    // The version keeps the original's counted frames, which the container tools' estimate reads.
+    expect(presentation?.toolSource.videoFrames).toBe(presentation?.display.realFrameCount);
   } finally {
     await deleteSpace(page, c.spaceId);
   }
