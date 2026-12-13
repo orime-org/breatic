@@ -159,8 +159,10 @@ describe('miniToolRefusal', () => {
     const up = { spec: tool('image.upscale'), entry: upscaler, prompt: '', slots: {}, sourceShown: true, exporting: false };
     expect(miniToolRefusal({ ...up, source: {} })).toBe('sourceMissing');
     expect(miniToolRefusal({ ...up, source: { width: 9000, height: 6000 } })).toBe('noUsableTier');
-    // A strip too thin for the model's floor at every size, not one too large.
-    expect(miniToolRefusal({ ...up, source: { width: 8000, height: 100 } })).toBe('noUsableTier');
+    // A strip too thin for the model's floor at every size, not one too large. Tiers ask for whole megapixels rounded
+    // up (inner#2397), so a floor of 1 is always met; a floor of 2 is not met by this strip's 8K tier (1 megapixel).
+    const floorTwo = entry({ target_megapixels: { description: '', default: 4, min: 2, max: 64, fill: 'tool' } });
+    expect(miniToolRefusal({ ...up, entry: floorTwo, source: { width: 8000, height: 100 } })).toBe('noUsableTier');
     expect(miniToolRefusal({ ...up, source: { width: 1024, height: 1536 } })).toBeNull();
   });
 
