@@ -1758,6 +1758,7 @@
         "dialogueStartInvalid": "請輸入大於或等於 0 秒的時間。",
         "dialogueStartPastEnd": "請輸入 {last} 秒或更早的時間，不能晚於影片結尾。",
         "dialogueTimingHint": "時間以影片起點為準，保留每段音訊內部的靜音。",
+        "syncModeLabel": "音訊和影片時長不一致時",
         "identifyingPeople": "正在辨識人物…",
         "peopleEmpty": "找不到合適人物，可重新辨識或更換來源影片。",
         "peopleIdle": "辨識人物後選擇目標。",

@@ -1758,6 +1758,7 @@
         "dialogueStartInvalid": "Enter a time of 0 seconds or later.",
         "dialogueStartPastEnd": "Enter a time of {last} s or earlier, before the video ends.",
         "dialogueTimingHint": "Times refer to the video. Silence within each audio is kept.",
+        "syncModeLabel": "When audio and video lengths differ",
         "identifyingPeople": "Detecting people…",
         "peopleEmpty": "No suitable person found. Re-detect or choose another source video.",
         "peopleIdle": "Detect people to select a target.",
