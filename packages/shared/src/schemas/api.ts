@@ -30,6 +30,7 @@ import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
 import { parseAttribution, type Attribution } from "@shared/analytics/attribution.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
+import { readCanvasSchema } from "@shared/types/read-canvas.js";
 import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
 import type { NodeMediaFields } from "@shared/canvas/node-media.js";
@@ -193,6 +194,9 @@ export const setupStudioSchema = z.object({
 });
 export type SetupStudioInput = z.infer<typeof setupStudioSchema>;
 
+/** A studio's name, which is also its members' display name (the `studios.name` column). */
+export const STUDIO_NAME_MAX_CHARS = 255;
+
 /**
  * `POST /api/v1/studios` body — create a team studio. The authenticated user
  * picks a display name + a globally-unique slug (handle); the server validates
@@ -200,7 +204,7 @@ export type SetupStudioInput = z.infer<typeof setupStudioSchema>;
  * Name and slug are independent (the user types both — option C).
  */
 export const createTeamStudioSchema = z.object({
-  name: z.string().trim().min(1).max(255),
+  name: z.string().trim().min(1).max(STUDIO_NAME_MAX_CHARS),
   slug: studioSlug,
 });
 export type CreateTeamStudioInput = z.infer<typeof createTeamStudioSchema>;
@@ -217,7 +221,7 @@ export type CreateTeamStudioInput = z.infer<typeof createTeamStudioSchema>;
  */
 export const updateStudioSchema = z
   .object({
-    name: z.string().trim().min(1).max(255).optional(),
+    name: z.string().trim().min(1).max(STUDIO_NAME_MAX_CHARS).optional(),
     slug: studioSlug.optional(),
     bio: z.string().max(500).optional(),
   })
@@ -416,6 +420,16 @@ const sharedReadSpaceSchema = chatSpaceSchema
      * model reads, so the read is not sent twice.
      */
     blocks: z.array(chatDocumentBlockSchema).optional(),
+    /**
+     * A read canvas's node fields (inner#2039): a canvas proposal on existing
+     * nodes is checked against them. Kept apart from what the model reads.
+     */
+    canvas: readCanvasSchema.optional(),
+  })
+  .refine((s) => s.canvas === undefined || s.kind === "canvas", {
+    message: "a canvas record comes with a canvas and nothing else",
+    path: ["canvas"],
+    params: REQUEST_SHAPE_PARAMS,
   })
   .refine((s) => (s.kind === "canvas") === (s.detail !== undefined), {
     message: "a read canvas carries detail and nothing else does",

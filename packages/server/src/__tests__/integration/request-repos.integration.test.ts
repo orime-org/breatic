@@ -179,7 +179,7 @@ async function decidedAtOf(table: string, id: string): Promise<Date | null> {
 describe("role-upgrade requests repo", () => {
   it("reaps a timed-out pending on the same key, then takes the slot", async () => {
     const { ownerId, projectId } = await seedScene();
-    const stale = (await roleUpgradeRequestsRepo.createPending({
+    const stale = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -188,7 +188,7 @@ describe("role-upgrade requests repo", () => {
 
     // Same (project, requester): the index would refuse this if the stale row
     // still occupied the slot, which is exactly the #1769 shape.
-    const fresh = (await roleUpgradeRequestsRepo.createPending({
+    const fresh = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -202,7 +202,7 @@ describe("role-upgrade requests repo", () => {
 
   it("still refuses a second LIVE pending from the same requester", async () => {
     const { ownerId, projectId } = await seedScene();
-    await roleUpgradeRequestsRepo.createPending({
+    await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -210,7 +210,7 @@ describe("role-upgrade requests repo", () => {
     });
 
     await expect(
-      roleUpgradeRequestsRepo.createPending({
+      roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
         projectId,
         requesterUserId: ownerId,
         requestedRole: "editor",
@@ -221,14 +221,14 @@ describe("role-upgrade requests repo", () => {
 
   it("lets a different requester ask for the same project", async () => {
     const { ownerId, otherId, projectId } = await seedScene();
-    await roleUpgradeRequestsRepo.createPending({
+    await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
       expiresAt: nextWeek(),
     });
 
-    const second = (await roleUpgradeRequestsRepo.createPending({
+    const second = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: otherId,
       requestedRole: "editor",
@@ -240,7 +240,7 @@ describe("role-upgrade requests repo", () => {
 
   it("frees the slot when the requester cancels", async () => {
     const { ownerId, projectId } = await seedScene();
-    const first = (await roleUpgradeRequestsRepo.createPending({
+    const first = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -255,7 +255,7 @@ describe("role-upgrade requests repo", () => {
     expect(await statusOf("role_upgrade_requests", first)).toBe("cancelled");
     // The escape hatch is only real if a fresh request can follow.
     await expect(
-      roleUpgradeRequestsRepo.createPending({
+      roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
         projectId,
         requesterUserId: ownerId,
         requestedRole: "editor",
@@ -266,7 +266,7 @@ describe("role-upgrade requests repo", () => {
 
   it("refuses to cancel someone else's request", async () => {
     const { ownerId, otherId, projectId } = await seedScene();
-    const id = (await roleUpgradeRequestsRepo.createPending({
+    const id = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -283,7 +283,7 @@ describe("role-upgrade requests repo", () => {
 
   it("locks a pending row and reports whether it has timed out", async () => {
     const { ownerId, projectId } = await seedScene();
-    const live = (await roleUpgradeRequestsRepo.createPending({
+    const live = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -306,7 +306,7 @@ describe("role-upgrade requests repo", () => {
     // refuse it and flip it — a filter that hides it would leave the row
     // pending forever.
     const { ownerId, projectId } = await seedScene();
-    const stale = (await roleUpgradeRequestsRepo.createPending({
+    const stale = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -328,7 +328,7 @@ describe("role-upgrade requests repo", () => {
     // would get an empty result here — the same answer as a bad id, at the one
     // moment where telling them apart decides what the user is told.
     const { ownerId, projectId } = await seedScene();
-    const id = (await roleUpgradeRequestsRepo.createPending({
+    const id = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -351,7 +351,7 @@ describe("role-upgrade requests repo", () => {
 
   it("settles exactly once, and the loser can tell", async () => {
     const { ownerId, projectId } = await seedScene();
-    const id = (await roleUpgradeRequestsRepo.createPending({
+    const id = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -375,13 +375,13 @@ describe("role-upgrade requests repo", () => {
     // (`decided_by_user_id`, null for a self-cancel) and WHETHER anyone acted
     // at all (`decided_at`, null only when the clock ended it).
     const { ownerId, otherId, projectId } = await seedScene();
-    const decided = (await roleUpgradeRequestsRepo.createPending({
+    const decided = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
       expiresAt: nextWeek(),
     })).id;
-    const cancelled = (await roleUpgradeRequestsRepo.createPending({
+    const cancelled = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: otherId,
       requestedRole: "editor",
@@ -405,13 +405,13 @@ describe("role-upgrade requests repo", () => {
     // Two different paths end a request without anyone acting, and both have
     // to leave the stamp alone. The reaper never writes the column at all; the
     // decision path DOES write it, and has to write null for this one status.
-    const reaped = (await roleUpgradeRequestsRepo.createPending({
+    const reaped = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
       expiresAt: yesterday(),
     })).id;
-    await roleUpgradeRequestsRepo.createPending({
+    await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -423,7 +423,7 @@ describe("role-upgrade requests repo", () => {
 
     // The decision path meeting a request whose deadline already passed: it
     // flips the row itself rather than leaving it pending forever.
-    const timedOut = (await roleUpgradeRequestsRepo.createPending({
+    const timedOut = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: otherId,
       requestedRole: "editor",
@@ -444,7 +444,7 @@ describe("role-upgrade requests repo", () => {
     // request fails on the spot, days before its deadline. The reason says
     // why it ended; the deadline stays the one the request was filed with.
     const { otherId, projectId } = await seedScene();
-    const premiseGone = (await roleUpgradeRequestsRepo.createPending({
+    const premiseGone = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: otherId,
       requestedRole: "editor",
@@ -476,7 +476,7 @@ describe("role-upgrade requests repo", () => {
     // The other arrival. Its deadline is the honest answer to "how long did I
     // have", so the reaper flipping the status must not rewrite it.
     const { ownerId, projectId } = await seedScene();
-    const timedOut = (await roleUpgradeRequestsRepo.createPending({
+    const timedOut = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
@@ -505,13 +505,13 @@ describe("role-upgrade requests repo", () => {
     // the index predicate (status only) would keep showing a request that died
     // on day 8, with a cancel button that does nothing.
     const { ownerId, otherId, projectId } = await seedScene();
-    const live = (await roleUpgradeRequestsRepo.createPending({
+    const live = (await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: ownerId,
       requestedRole: "editor",
       expiresAt: nextWeek(),
     })).id;
-    await roleUpgradeRequestsRepo.createPending({
+    await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId,
       requesterUserId: otherId,
       requestedRole: "editor",

@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { ThreadStore } from '@blocknote/core/comments';
 import type { ProjectRole } from '@breatic/shared';
 import { useTranslation } from '@web/i18n/use-translation';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
@@ -13,7 +13,7 @@ import { formatMotionTime } from '@web/spaces/web-animation/motion-parts';
 interface MotionThreadCardProps {
   thread: ThreadData;
   timeSeconds: number;
-  store: YjsThreadStore;
+  store: ThreadStore;
   myRole: ProjectRole;
   viewerId: string | undefined;
   /** Whether this connection may write annotations now. */

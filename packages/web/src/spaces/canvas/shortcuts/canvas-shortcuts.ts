@@ -43,6 +43,8 @@ export interface ShortcutRow {
   keys: ReadonlyArray<ShortcutSpec | ShortcutGesture>;
   /** Whether only a member who can edit the canvas gets anything from it. */
   requiresEdit: boolean;
+  /** Whether it needs the right to place notes, which a Commenter has on a canvas they cannot edit. */
+  requiresComment?: boolean;
 }
 
 /** One titled group of the shortcuts dialog. */
@@ -117,21 +119,33 @@ export const CANVAS_SHORTCUT_GROUPS: ReadonlyArray<ShortcutGroup> = [
     rows: [
       { id: 'closePanel', labelKey: 'canvas.shortcuts.row.closePanel', keys: [K.escape], requiresEdit: false },
       { id: 'exitPick', labelKey: 'canvas.shortcuts.row.exitPick', keys: [K.escape], requiresEdit: true },
-      { id: 'cancelNote', labelKey: 'canvas.shortcuts.row.cancelNote', keys: [K.escape], requiresEdit: true },
+      { id: 'cancelNote', labelKey: 'canvas.shortcuts.row.cancelNote', keys: [K.escape], requiresEdit: false, requiresComment: true },
     ],
   },
 ];
 
-const READ_ONLY_GROUPS: ReadonlyArray<ShortcutGroup> = CANVAS_SHORTCUT_GROUPS
-  .map((group) => ({ ...group, rows: group.rows.filter((row) => !row.requiresEdit) }))
-  .filter((group) => group.rows.length > 0);
+/**
+ * The groups holding only the rows a member who cannot edit the canvas gets something from.
+ * @param mayComment - Whether they can place notes.
+ * @returns The groups, an emptied group dropped.
+ */
+function readOnlyGroups(mayComment: boolean): ReadonlyArray<ShortcutGroup> {
+  return CANVAS_SHORTCUT_GROUPS
+    .map((group) => ({ ...group, rows: group.rows.filter((row) => !row.requiresEdit && (mayComment || !row.requiresComment)) }))
+    .filter((group) => group.rows.length > 0);
+}
+
+const READ_ONLY_GROUPS = readOnlyGroups(false);
+const COMMENT_ONLY_GROUPS = readOnlyGroups(true);
 
 /**
  * The groups a user should see: a read-only member only gets the rows that
  * do something for them, and a group left empty is dropped.
  * @param readOnly - Whether the user cannot edit the canvas.
+ * @param mayComment - Whether the user can place notes (a Commenter can on a canvas they cannot edit).
  * @returns The groups to show.
  */
-export function visibleShortcutGroups(readOnly: boolean): ReadonlyArray<ShortcutGroup> {
-  return readOnly ? READ_ONLY_GROUPS : CANVAS_SHORTCUT_GROUPS;
+export function visibleShortcutGroups(readOnly: boolean, mayComment: boolean): ReadonlyArray<ShortcutGroup> {
+  if (!readOnly) return CANVAS_SHORTCUT_GROUPS;
+  return mayComment ? COMMENT_ONLY_GROUPS : READ_ONLY_GROUPS;
 }

@@ -31,6 +31,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { useStore as useStoreOf } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { useEditRight, useEditRightLost } from '@web/lib/edit-right';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
 import { toast } from '@web/lib/toast';
@@ -42,7 +43,9 @@ import { claimRegion } from '@web/features/active-region/use-track-active-region
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
+  canComment,
   canGenerate,
+  getLocale,
   isMediaAnnotationNodeType,
   newId,
   type CanvasProposal,
@@ -66,6 +69,7 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { Button } from '@web/components/ui/button';
 import { assetsApi, canvasApi } from '@web/data/api';
 import {
+  canvasLimitsQuery,
   getCachedReferencePoolCap,
   type NodeHistoryEntry,
 } from '@web/data/api/canvas';
@@ -98,7 +102,6 @@ import { ANNOTATION_PIN_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-la
 import { exportExpand } from '@web/spaces/canvas/mini-tool/expand-export';
 import {
   addEdge,
-  addNode,
   appendNodeSlotItem,
   expandGroup,
   removeEdge,
@@ -122,11 +125,15 @@ import {
   readTextBodies,
   readEdges,
   readNodePlacements,
+  nodesLandedBy,
+  readCanvasGraph,
   nodeDataMap,
 } from '@web/data/yjs/canvas-space';
 import { frameProposal, occupiedRects } from '@web/spaces/canvas/lib/place-flow';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
-import { handToAgent } from '@web/spaces/canvas/pick-for-agent';
+import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
+import { conflictsPressedAgain, editConflicts } from '@web/spaces/canvas/edit-conflicts';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -163,7 +170,7 @@ import {
   type UploadNodeSpec,
   TEXT_REFUSAL_MARK,
 } from '@web/spaces/canvas/canvas-upload';
-import { checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
+import { checkAdd, checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
 import {
   runMediaUpload,
   type UploadFailure,
@@ -260,8 +267,9 @@ import {
   joinOfSelection,
   miniToolSlotCandidate,
   miniToolSlotValue,
+  slotCopy,
 } from '@web/spaces/canvas/mini-tool/mini-tool-slot-pick';
-import { isJoinSlot, isJoinTool, joinFirstClipOf } from '@web/spaces/canvas/mini-tool/join';
+import { isJoinTool, joinFirstClipOf } from '@web/spaces/canvas/mini-tool/join';
 import { pickedSlotUrl } from '@web/spaces/canvas/generate/slot-pick';
 import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/generate/slots';
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
@@ -321,6 +329,8 @@ import { GeneratePanelContainer } from '@web/spaces/canvas/generate/GeneratePane
 import { AudioGeneratePanelContainer } from '@web/spaces/canvas/generate/AudioGeneratePanelContainer';
 import { VideoGeneratePanelContainer } from '@web/spaces/canvas/generate/VideoGeneratePanelContainer';
 import { AnnotationPanelContainer } from '@web/spaces/canvas/annotation/AnnotationPanelContainer';
+import { PendingStickies } from '@web/spaces/canvas/annotation/PendingStickies';
+import { annotationSendGroup, postAnnotation, useAnnotationLanded } from '@web/stores/annotation-send-queue';
 import { TextNodeFullscreen } from '@web/spaces/canvas/nodes/TextNodeFullscreen';
 import { PIN_ORIGIN } from '@web/spaces/canvas/annotation/pin-geometry';
 import { EmptyImagePanelContainer } from '@web/spaces/canvas/empty-image/EmptyImagePanelContainer';
@@ -357,7 +367,6 @@ import {
 import { snapshotNodeData } from '@web/data/yjs/node-data-snapshot';
 import {
   centerToTopLeft,
-  createAnnotationNode,
   isCreatableNodeType,
   type CreatableNodeType,
 } from '@web/spaces/canvas/node-factory';
@@ -566,13 +575,15 @@ const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
 /**
  * The tools a node of this kind runs, as the right-click Tools submenu and the
  * tools bar list them: a model tool whose pinned model the catalog does not
- * serve is left off, as the generation panel leaves such models off its list.
+ * serve is left off, as the generation panel leaves such models off its list,
+ * and so is lip-sync on a deployment that offers no lip-sync model.
  * @param type - The node's kind.
  * @param catalog - The served model catalog, absent while it loads.
+ * @param offersLipSync - Whether the deployment offers a lip-sync model.
  * @returns The tools, in menu order.
  */
-function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined): NodeMenuTool[] {
-  return servedMiniToolsFor(type, catalog).map((tool) => ({
+function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined, offersLipSync: boolean): NodeMenuTool[] {
+  return servedMiniToolsFor(type, catalog).filter((tool) => tool.id !== 'video.lip-sync' || offersLipSync).map((tool) => ({
     id: tool.id,
     labelKey: tool.labelKey,
     icon: tool.icon,
@@ -592,7 +603,7 @@ function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined): Node
  * @param root0 - Space body props from the project space outlet.
  * @param root0.projectId - Owning project id.
  * @param root0.spaceId - Canvas space id.
- * @param root0.readOnly - Viewer read-only mode; blocks node creation.
+ * @param root0.readOnly - Viewer and commenter read-only mode; blocks node creation.
  * @param root0.myRole - The viewer's project role; decides whose annotations they may delete.
  * @param root0.synced - Whether the socket has finished syncing this document.
  * Closing the socket moves neither side's clock, so a re-send carrying the old
@@ -715,10 +726,16 @@ function CanvasSpaceInner({
   const queryClient = useQueryClient();
   // A replacement settles after its request (inner#2329 design 7.2) and must
   // see the user's rights as they are then, not as they were at the click.
+  // Annotations follow the right to comment, not the right to edit: a
+  // Commenter reads the canvas but writes notes (inner#2291).
+  const mayComment = !readOnly || canComment(myRole);
   const readOnlyRef = React.useRef(readOnly);
-  React.useEffect(() => {
-    readOnlyRef.current = readOnly;
-  }, [readOnly]);
+  // By the live right as well, before any passive effect: an overlay told of a lost right may commit on close
+  // (inner#2291 design 7.2).
+  const editRight = useEditRight();
+  React.useLayoutEffect(() => {
+    readOnlyRef.current = readOnly || editRight === false;
+  }, [readOnly, editRight]);
   // Banner Exit (a11y, adversarial round-1): the Exit button unmounts with
   // the banner, dropping keyboard focus to <body>. Hand focus to the panel's
   // pick trigger — still mounted, because the pick keeps the panel open. The
@@ -988,6 +1005,21 @@ function CanvasSpaceInner({
     endPick();
   }, [pickForNodeId, pickTargetGone, readOnly, deletedByPeer, endPick, t]);
 
+  // A panel edits its node, so it closes on a user who no longer may: an Editor made Commenter or Viewer, or the
+  // Project archived (inner#2291 A5). A note and the task list are there to read.
+  // The effect covers a Space opened read-only; the loss itself is answered even when the right came back while this
+  // Space was hidden (design 7.2).
+  const editsNode = panelKind !== null && panelKind !== 'annotation' && panelKind !== 'tasks';
+  React.useEffect(() => {
+    if (readOnly && editsNode) closeActivePanel();
+  }, [readOnly, editsNode, closeActivePanel]);
+  useEditRightLost(() => {
+    if (pickForNodeId !== null) endPick();
+    if (!editsNode) return pickForNodeId !== null;
+    closeActivePanel();
+    return true;
+  });
+
   const pendingViewportCommand = useCanvasStore(
     (s) => s.pendingViewportCommand,
   );
@@ -1051,7 +1083,7 @@ function CanvasSpaceInner({
   // matchHistoryShortcut) — and, while a drawing tool is open, [ and ] for the
   // brush size; undo / redo then act on the drawing (routeHistoryCommand).
   // Gated like the clipboard handlers: no-op while a field / node body is
-  // being edited (let the input's native undo win) or the viewer is read-only.
+  // being edited (let the input's native undo win) or the user is read-only (viewer, commenter).
   React.useEffect(() => {
     /**
      * Document keydown handler: [ and ] step the brush size while a drawing
@@ -1261,9 +1293,9 @@ function CanvasSpaceInner({
   // as nodes — a LOCAL edges array + onEdgesChange. Without a local buffer,
   // ReactFlow can't track per-user edge selection: the `selected` flag never
   // reaches the scissors edge (so no scissors appears) and the delete key has
-  // no selected edge to remove. Yjs stays the source of truth; the viewer
+  // no selected edge to remove. Yjs stays the source of truth; the
   // read-only flag rides on each edge's `data` so the scissors hides for
-  // viewers, and local `selected` is carried forward across Yjs re-mirrors.
+  // viewers and commenters, and local `selected` is carried forward across Yjs re-mirrors.
   React.useEffect(() => {
     setFlowEdges((prev) =>
       mergeMirroredEdgeSelection(
@@ -1301,7 +1333,7 @@ function CanvasSpaceInner({
   // edges out of it), so it never arms. The frozen set is read FRESH from the
   // graph store (not effect deps), so this wires once and never re-attaches as
   // nodes change; warnNodeGate de-dups by a stable id, so even a long drag
-  // surfaces a single toast. A viewer (readOnly) is exempt — nothing is
+  // surfaces a single toast. A viewer or commenter (readOnly) is exempt — nothing is
   // editable, so a lock warning would mislead.
   React.useEffect(() => {
     const container = containerRef.current;
@@ -1379,7 +1411,7 @@ function CanvasSpaceInner({
   // node AND both endpoints survive; an edge to a removed node still goes, and
   // an explicit edge delete is always allowed. onBeforeDelete is the only layer
   // that can stop removal at the source — onDelete fires AFTER ReactFlow has
-  // already dropped nodes/edges locally. Read-only viewers delete nothing.
+  // already dropped nodes/edges locally. Read-only viewers and commenters delete nothing.
   const onBeforeDelete = React.useCallback(
     async ({
       nodes: toDelete,
@@ -1638,6 +1670,9 @@ function CanvasSpaceInner({
 
   const onConnect = React.useCallback(
     (connection: Connection): void => {
+      // A connection held while the right to edit goes is released without a further move, which xyflow still hands
+      // over; it is dropped, as a node drag is (inner#2291 design 7.2).
+      if (readOnlyRef.current) return;
       if (!connection.source || !connection.target) return;
       // Connection-rules backstop (spec §9.1). isValidConnection already
       // blocks an invalid drop in the UI, so this only fires if ReactFlow
@@ -1753,10 +1788,7 @@ function CanvasSpaceInner({
         if (!miniToolSlotCandidate(node, target, slot, held)) return;
         const value = miniToolSlotValue(node);
         if (value === null) return;
-        // Only a join's list is ordered and wired by node (inner#1825 §6.5);
-        // any other slot keeps the copy it always held.
-        const { nodeId: _nodeId, name: _name, ...copy } = value;
-        fillMiniToolSlot(slot.key, isJoinSlot(slot) ? value : copy, slot.many);
+        fillMiniToolSlot(slot.key, slotCopy(slot, value), slot.many);
         if (!slot.many || (session.capacity !== undefined && held.size + 1 >= session.capacity)) endPick();
         return;
       }
@@ -1866,16 +1898,49 @@ function CanvasSpaceInner({
   // Enter on the new-note box: this is the moment the node exists. Everything
   // before it lived in one browser.
   const notifyAnnotation = useAnnotationNotices();
+  // The note sent and not yet written whose sticky is open.
+  const [pendingSticky, setPendingSticky] = React.useState<string | null>(null);
+  const newStickies = annotationSendGroup(docName.canvasSpace(projectId, spaceId), 'new-stickies');
+  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
+  // The pin whose sticky is open, written: the written sticky opens in its place (design 7.1), whichever mount sent it.
+  useAnnotationLanded(newStickies, ({ id }, result) => {
+    if (id !== pendingSticky) return;
+    setPendingSticky(null);
+    openAnnotationPanel((result as { nodeId: string }).nodeId);
+  });
   const createAnnotationAt = React.useCallback(
     (at: { x: number; y: number }, content: string): boolean => {
-      const node = createAnnotationNode(at, viewerId ?? '', content);
-      const ok = addNode(projectId, spaceId, node).ok;
-      // The people it mentions hear of it (inner#2342).
-      if (ok) notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId: node.id }, content);
-      return ok;
+      // Collab writes the note, its id and its author (inner#2291); the page gives where and what, and the note waits in
+      // the send queue meanwhile (design 7.1).
+      const name = docName.canvasSpace(projectId, spaceId);
+      if (!checkAdd(name).ok) return false;
+      postAnnotation({
+        docName: name,
+        group: newStickies,
+        write: { type: 'annotation:sticky:create', payload: { position: { x: at.x, y: at.y }, body: content } },
+        text: content,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        onLanded: (result) => {
+          const { nodeId } = result as { nodeId: string };
+          // The people it mentions hear of it (inner#2342).
+          notifyAnnotation({ action: 'post', body: content }, { surface: 'canvas-sticky', nodeId }, content);
+        },
+      });
+      return true;
     },
-    [projectId, spaceId, viewerId, notifyAnnotation],
+    [projectId, spaceId, newStickies, notifyAnnotation, t],
   );
+
+  // One sticky or node panel is open at a time, a sticky on its way included (inner#2291 design 7.1).
+  const openPendingSticky = React.useCallback((id: string | null): void => {
+    if (id !== null) closeActivePanel();
+    setPendingSticky(id);
+  }, [closeActivePanel]);
+  React.useEffect(() => {
+    if (panelHostId !== null) setPendingSticky(null);
+  }, [panelHostId]);
+
+  const closeComposer = React.useCallback((): void => setComposerAt(null), []);
 
   // `<ReactFlow>`'s own element, so the board can be found under it. Its
   // `children` render as siblings of `.react-flow__renderer` (:3736), which is
@@ -1946,13 +2011,14 @@ function CanvasSpaceInner({
             // walks past it with the flag still up. This is the write entry,
             // so the answer belongs here, the way every other one on this
             // canvas answers it.
-            if (readOnly) {
+            if (!mayComment) {
               endAnnotationPlacement();
               return;
             }
             setComposerAt(
               screenToFlowPosition({ x: event.clientX, y: event.clientY }),
             );
+            setPendingSticky(null);
             endAnnotationPlacement();
           }}
           // The sheet is a portal, so React dispatches its events along the
@@ -1979,10 +2045,10 @@ function CanvasSpaceInner({
   // note's three boxes (`note-box-keys.ts`) and owes what the sticky's two
   // owe — left standing, Enter in it wrote a whole new note into the document.
   React.useEffect(() => {
-    if (!readOnly) return;
+    if (mayComment) return;
     endAnnotationPlacement();
     setComposerAt(null);
-  }, [readOnly, endAnnotationPlacement]);
+  }, [mayComment, endAnnotationPlacement]);
 
   // Node click: in pick mode delegate to the pick handler. Off pick mode the
   // selection moves natively, and the selection-edge rule closes an open panel
@@ -2070,6 +2136,7 @@ function CanvasSpaceInner({
       setFlowNodes((current) => reconcileSelection(current, () => false));
       setFlowEdges((current) => reconcileSelection(current, () => false));
       rfStoreApi.setState({ nodesSelectionActive: false });
+      setPendingSticky(null);
     },
     [sessionStore, setFlowNodes, setFlowEdges, rfStoreApi],
   );
@@ -2166,10 +2233,10 @@ function CanvasSpaceInner({
   );
 
   // ---- Node creation (library mailbox + right-click) ----
-  // Viewers can't create. The chrome node-library button is already disabled,
+  // Viewers and commenters can't create. The chrome node-library button is already disabled,
   // but the canvas-internal right-click path has no chrome gate, so the canvas
   // gates on the `readOnly` prop (sourced from the project `myRole`). Broader
-  // viewer read-only for drag / delete / edit / rename is a separate,
+  // viewer and commenter read-only for drag / delete / edit / rename is a separate,
   // canvas-wide concern.
   const pendingNodeCreate = useCanvasStore((s) => s.pendingNodeCreate);
   const consumePendingNodeCreate = useCanvasStore(
@@ -2626,7 +2693,7 @@ function CanvasSpaceInner({
     if (!synced || pendingProposal?.spaceId !== spaceId) return;
     const placement = useCanvasStore.getState().takeProposalPlacement(spaceId);
     if (placement === null) return;
-    const { proposal: posted, kind, settle } = placement;
+    const { proposal: posted, card, kind, settle } = placement;
     const rect = containerRef.current?.getBoundingClientRect();
     if (readOnly || !rect) {
       // The card is waiting on an answer, and its button stays busy until one comes.
@@ -2635,17 +2702,35 @@ function CanvasSpaceInner({
     }
     const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     /**
-     * Place a proposal whose material already has this Project's addresses.
+     * Check and write a proposal whose material already has this Project's addresses, in one tick.
      * @param proposal - The proposal.
+     * @param models - The model catalog, which a proposal on nodes already here is checked with.
      */
-    const place = (proposal: CanvasProposal): void => {
+    const write = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
       const center = screenToFlowPosition(middle);
+      // Checked in the same tick as the write, so nothing changes between the two (inner#2039 design 5.5).
+      if (proposal.spaceId !== undefined && models !== undefined) {
+        const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+        const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, cachedFirstVoiceOf(queryClient)) });
+        const landed = nodesLandedBy(projectId, spaceId, card);
+        const stopped = landed.size === 0 ? conflicts : conflictsPressedAgain(proposal, conflicts, landed);
+        if (landed.size > 0 && stopped.length === 0) {
+          settle({ placed: proposal.nodes.map((node, at) => landed.get(at)?.nodeId ?? node.existing ?? '') });
+          return;
+        }
+        if (stopped.length > 0) {
+          const said = stopped.map((one) => t(`chat.proposal.conflict.${one.reason}`, { name: one.name }));
+          toast.warning(t('chat.proposal.conflicted', { list: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(said) }));
+          settle('conflict');
+          return;
+        }
+      }
       try {
         // Sized as `occupiedRects` describes, from the document and the
         // canvas's measurements together.
         const occupied = occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf);
         // The card reports a refusal by the size cap itself, so no toast here.
-        const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false);
+        const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false, card);
         if ('ok' in placed) {
           settle(placed);
           return;
@@ -2655,11 +2740,15 @@ function CanvasSpaceInner({
         // A Space opened empty and never framed still has its opening fit
         // queued for the first nodes to arrive; the framing below is that one.
         if (placed.bounds) clearOpeningFit();
+        // What the press leaves on the canvas, and the first node it put there.
+        const stays = proposal.nodes.flatMap((node, i) => (node.remove === true ? [] : [i]));
+        const left = { ...placed, nodeIds: stays.map((i) => placed.nodeIds[i] as string), rects: stays.map((i) => placed.rects[i] as Rect) };
+        const added = placed.nodeIds[proposal.nodes.findIndex((node) => node.existing === undefined)];
         if (focus.panel) {
           // The panel that opens under one of them is framed with them once
           // it has landed, in one move.
           openGeneratePanel(focus.panel.nodeId, focus.panel.type);
-          showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS);
+          showPlaced(left, focus.panel.nodeId, PROPOSAL_FRAME_MS);
         } else if (placed.bounds) {
           // The camera follows what landed: centred on it, zoomed out only as
           // far as it takes to show all of it (inner#1443 A4).
@@ -2670,6 +2759,8 @@ function CanvasSpaceInner({
             // out on the way and back in.
             interpolate: 'linear',
           });
+        } else if (added !== undefined) {
+          showPlaced(left, added, PROPOSAL_FRAME_MS);
         }
         if (focus.select.length > 0) setSelectAfterCreate(focus.select);
         settle({ placed: placed.nodeIds });
@@ -2683,19 +2774,60 @@ function CanvasSpaceInner({
     };
     // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
     // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
-    const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
-    if (materials.length === 0) place(posted);
-    else {
-      const name = docName.canvasSpace(projectId, spaceId);
+    const name = docName.canvasSpace(projectId, spaceId);
+    /**
+     * Place a proposal: one on nodes already here is checked against them with each audio node's first voice as the
+     * Agent read it (`withFirstVoices`), fetched first, so the check and the write that follows run in one tick on the
+     * voices now cached.
+     * @param proposal - The proposal.
+     * @param models - The model catalog.
+     */
+    const place = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
+      if (proposal.spaceId === undefined || models === undefined) {
+        write(proposal, models);
+        return;
+      }
+      const doc = getDoc(name);
+      void withFirstVoices(queryClient, (firstVoiceOf) =>
+        editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, firstVoiceOf) }),
+      ).then(() => {
+        // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
+        if (!hasDoc(name)) { settle('failed'); return; }
+        write(proposal, models);
+      }, () => {
+        settle('failed');
+      });
+    };
+    /**
+     * Bring the proposal's material into this Project, then place it.
+     * @param models - The model catalog, when there is one.
+     */
+    const land = (models: ModelCatalog | undefined): void => {
+      const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
+      if (materials.length === 0) {
+        place(posted, models);
+        return;
+      }
       void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
         // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
         if (!hasDoc(name)) { settle('failed'); return; }
         place({ ...posted, nodes: posted.nodes.map((node) => {
           const copy = node.material === undefined ? undefined : map[node.material];
           return typeof copy === 'string' ? { ...node, material: copy } : node;
-        }) });
+        }) }, models);
       }, () => {
         // The card says the proposal failed, once.
+        settle('failed');
+      });
+    };
+    // A proposal on nodes already here is checked with the catalog they were read with (inner#2039); taken off the
+    // mailbox first, so the wait for the catalog leaves nothing waiting there.
+    if (posted.spaceId === undefined || modelCatalog !== undefined) land(modelCatalog);
+    else {
+      void queryClient.ensureQueryData(modelCatalogQuery()).then((models) => {
+        if (!hasDoc(name)) { settle('failed'); return; }
+        land(models);
+      }, () => {
         settle('failed');
       });
     }
@@ -2713,6 +2845,9 @@ function CanvasSpaceInner({
     clearOpeningFit,
     setViewport,
     showPlaced,
+    modelCatalog,
+    queryClient,
+    t,
   ]);
 
   // A canvas that goes before it took the proposal waiting for it (closed, or switched away from before it synced)
@@ -2802,7 +2937,7 @@ function CanvasSpaceInner({
 
   // Selection / edge right-click: ReactFlow leaked the browser menu on these two
   // surfaces (the reported bug). Suppress it + open the matching custom menu at
-  // the cursor; viewers get neither (the readOnly gate — no mutating items).
+  // the cursor; viewers and commenters get neither (the readOnly gate — no mutating items).
   const onSelectionContextMenu = React.useCallback(
     (event: React.MouseEvent): void => {
       event.preventDefault();
@@ -2886,7 +3021,6 @@ function CanvasSpaceInner({
   useCanvasRevealReceiver(spaceId, synced, hasNode, revealNode);
 
   // A bell notice asked for an annotation on this board (inner#2342): centre on its note and open it.
-  const openAnnotationPanel = useCanvasSession((s) => s.openAnnotationPanel);
   const setMediaAnnotationNode = useCanvasSession((s) => s.setMediaAnnotationNode);
   useTakeAnnotationOpen(synced ? spaceId : null, (target) => {
     if (target.surface === 'document') return;
@@ -2956,8 +3090,8 @@ function CanvasSpaceInner({
   // The system clipboard is the single source of truth. Copy serializes the
   // selected nodes (marker-tagged JSON); paste branches on the marker —
   // cloning nodes or, for plain text, creating a text node. Both bail when a
-  // field / node body is being edited (browser default) or the viewer is
-  // read-only. The copy handler reads the latest selection through a ref so
+  // field / node body is being edited (browser default) or the user is
+  // read-only (viewer, commenter). The copy handler reads the latest selection through a ref so
   // the document listener needn't re-attach on every render.
   React.useEffect(() => {
     /**
@@ -3043,6 +3177,9 @@ function CanvasSpaceInner({
       [flowNodes],
     ),
   );
+  React.useEffect(() => {
+    if (selectedIds.length > 0) setPendingSticky(null);
+  }, [selectedIds]);
   const groupInfos = useStableList(
     React.useMemo<NodeGroupInfo[]>(
       () =>
@@ -3113,9 +3250,10 @@ function CanvasSpaceInner({
   );
   // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
   const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
+  const offersLipSync = useQuery(canvasLimitsQuery()).data?.lipSync !== null;
   const toolsBarTools = React.useMemo(
-    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog)),
-    [toolsBarType, modelCatalog],
+    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog, offersLipSync)),
+    [toolsBarType, modelCatalog, offersLipSync],
   );
   // A marquee that ends on one node leaves xyflow's NodesSelection active,
   // and its rect lies over the node and takes the presses meant for the
@@ -3126,7 +3264,7 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     if (loneSelectedId !== null && marqueeRectActive) rfStoreApi.setState({ nodesSelectionActive: false });
   }, [loneSelectedId, marqueeRectActive, rfStoreApi]);
-  // Same concealment as the group toolbar: viewers cannot create, floating
+  // Same concealment as the group toolbar: viewers and commenters cannot create, floating
   // chrome over a reference pick would swallow candidate clicks, and a
   // marquee still being dragged has not decided the selection yet.
   const selectionAddVisible =
@@ -3616,14 +3754,14 @@ function CanvasSpaceInner({
    */
   const addToAgent = React.useCallback(
     (ids: readonly string[]): void => {
-      void handToAgent(queryClient, projectId, getDoc(docName.canvasSpace(projectId, spaceId)), ids).then((read) => {
+      void handToAgent(queryClient, projectId, getDoc(docName.canvasSpace(projectId, spaceId)), ids, { id: spaceId, name: spaceName }).then((read) => {
         if (read) return;
         toast.error(t('canvas.generatePanel.catalogUnavailable'), {
           id: 'generate-catalog-unavailable',
         });
       });
     },
-    [projectId, spaceId, queryClient, t],
+    [projectId, spaceId, spaceName, queryClient, t],
   );
   const addNodeToAgent = React.useCallback(
     (): void => addToAgent([nodeMenu.nodeId]),
@@ -3881,7 +4019,7 @@ function CanvasSpaceInner({
   // (or replace) its content — the menu form of the empty-node double-click.
   // The node's ReactFlow `type` is its modality (text / image / video / audio /
   // ...); `activateNodeUpload` no-ops for modalities without a picker (3d / web)
-  // and for read-only viewers.
+  // and for read-only viewers and commenters.
   const uploadNodeFromMenu = React.useCallback((): void => {
     const node = buffer.settled().find(
       (item) => item.id === nodeMenu.nodeId,
@@ -4060,7 +4198,7 @@ function CanvasSpaceInner({
     [readOnly, nodes, nodeMenu.nodeId],
   );
   // A read, like history browsing: no node gate, a locked node downloads too.
-  // The role term above is what its three neighbours state; a viewer's node
+  // The role term above is what its three neighbours state; a viewer's or commenter's node
   // menu is its read-only form, which holds Annotations alone (inner#2222).
   // The browser makes the request itself so the file lands in its download
   // list; nothing here learns how it went.
@@ -4103,8 +4241,8 @@ function CanvasSpaceInner({
   // when Download is offered (inner#888 §7.1).
   const menuTools = React.useMemo(
     () =>
-      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog),
-    [menuDownloadUrl, nodeMenu.type, modelCatalog],
+      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog, offersLipSync),
+    [menuDownloadUrl, nodeMenu.type, modelCatalog, offersLipSync],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
   // The picture adjust is judged in fine detail (inner#1303 §6.1): on opening
@@ -4526,7 +4664,8 @@ function CanvasSpaceInner({
         gesture.begin([groupId], groupId);
       },
       reportGroupResize: (): void => {
-        if (readOnly) return;
+        // The live right: xyflow keeps the callbacks of the render the press began in.
+        if (readOnlyRef.current) return;
         gesture.update();
       },
       commitGroupResize: (groupId, rect): void => {
@@ -4535,8 +4674,9 @@ function CanvasSpaceInner({
         const start = resizeStartRef.current;
         resizeStartRef.current = null;
         // Same as the drag stop: read-only can arrive mid-gesture, and the
-        // field comes down without a final value.
-        if (readOnly) {
+        // field comes down without a final value. Read live: xyflow ends the
+        // resize with the callbacks of the render the press began in.
+        if (readOnlyRef.current) {
           gesture.abandon();
           return;
         }
@@ -4701,9 +4841,9 @@ function CanvasSpaceInner({
         ...node,
         data: {
           ...node.data,
-          // A read-only viewer gets NO resize bounds, so GroupResizer renders
+          // A read-only viewer or commenter gets NO resize bounds, so GroupResizer renders
           // no handles — ReactFlow's NodeResizeControl works independently of
-          // `nodesDraggable`, so without this a viewer could grab + drag-resize
+          // `nodesDraggable`, so without this a viewer or commenter could grab + drag-resize
           // a group locally (the write is blocked, but the affordance must not
           // show — same rule as nodesDraggable / nodesConnectable).
           groupResizeBounds: readOnly ? [] : bounds,
@@ -4962,12 +5102,12 @@ function CanvasSpaceInner({
             // never reached the canvas.
             snapToGrid={snapToGrid}
             snapGrid={SNAP_GRID}
-            // Viewer backstop (#1377): a read-only viewer must not move nodes or
+            // Viewer backstop (#1377): a read-only viewer or commenter must not move nodes or
             // draw edges. The real boundary is the collab server (a read-only
-            // connection rejects the viewer's Yjs sync-update), but gating these
+            // connection rejects their Yjs sync-update), but gating these
             // here prevents the UI from optimistically moving a node only to have
             // the server reject it and snap it back. elementsSelectable stays on
-            // so viewers can still click a node to inspect it.
+            // so viewers and commenters can still click a node to inspect it.
             nodesDraggable={!readOnly}
             // A reference pick owns ALL connect gestures (adversarial round-1
             // HIGH): live handles let two candidate hot-zone clicks arm xyflow
@@ -4981,7 +5121,7 @@ function CanvasSpaceInner({
             // (dimmed) node still turned its border the selected violet, reading as
             // if the incompatible pick had taken. onNodeClick still fires with
             // selection off, so the pick + rejection-toast paths are untouched.
-            // Off pick this stays the default (true) so viewers can click-inspect.
+            // Off pick this stays the default (true) so viewers and commenters can click-inspect.
             elementsSelectable={pickForNodeId == null}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -5070,6 +5210,7 @@ function CanvasSpaceInner({
                   : <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />}
               </div>
             </ViewportPortal>
+            <PendingStickies group={newStickies} zoom={rfZoom} openId={pendingSticky} onOpen={openPendingSticky} />
             {composerAt === null ? null : (
             // Portalled into the viewport, so the box stays over the spot that
             // was clicked through any pan or zoom. The node itself does not
@@ -5100,7 +5241,7 @@ function CanvasSpaceInner({
                 >
                   <AnnotationComposer
                     onCommit={(content) => createAnnotationAt(composerAt, content)}
-                    onClose={() => setComposerAt(null)}
+                    onClose={closeComposer}
                   />
                 </div>
               </ViewportPortal>
@@ -5361,7 +5502,7 @@ function CanvasSpaceInner({
             readOnly={readOnly}
             onAnnotate={!nodeMenu.isGroup && isMediaAnnotationNodeType(nodeMenu.type) ? openAnnotations : undefined}
             // Upload fills / replaces the node's content (node-only; its presence
-            // also gates the Generate / Upload / Tools block). A viewer's menu
+            // also gates the Generate / Upload / Tools block). A viewer's or commenter's menu
             // holds Annotations alone (`readOnly`), and activateNodeUpload
             // no-ops for read-only / pickerless modalities.
             // A sticky holds words, not a file: it is absent from

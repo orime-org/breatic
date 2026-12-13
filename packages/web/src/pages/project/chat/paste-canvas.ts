@@ -53,7 +53,9 @@ export function pastedCanvas(payload: ClipboardPayload, canvasDoc: Y.Doc | undef
  * A throwaway document holding the payload's nodes and edges. A member whose
  * group came along sits relative to it, as on the canvas; a member whose
  * group stayed behind keeps its canvas position, and its `parentId` names a
- * group the document does not have, which readers treat as top level.
+ * group the document does not have, which readers treat as top level. The
+ * source of an edge that stayed behind comes as an empty node: an edge needs
+ * both its ends, and a prompt's @ is read only with its edge.
  * @param payload - The parsed clipboard payload.
  * @returns The document.
  */
@@ -64,6 +66,9 @@ function docOf(payload: ClipboardPayload): Y.Doc {
     const position = group ? { x: n.position.x - group.position.x, y: n.position.y - group.position.y } : n.position;
     return { id: n.id, type: n.type, position, ...(n.parentId === undefined ? {} : { parentId: n.parentId }), data: n.data };
   });
+  for (const { source } of payload.edges) {
+    if (!byId.has(source)) nodes.push({ id: source, type: 'image', position: { x: 0, y: 0 }, data: {} });
+  }
   // Groups before their members, as `writeSnapshotNodes` expects.
   nodes.sort((a, b) => Number(a.type !== 'group') - Number(b.type !== 'group'));
   const doc = new Y.Doc();

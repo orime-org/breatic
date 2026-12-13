@@ -10,6 +10,7 @@ import type { ContainerFailure } from "@shared/mini-tools/types.js";
 import type { PlanContainerCount, PlanContainerOutput, MediaOfOutput } from "@ingest/jobs/container-report.js";
 import { countPresentationGrid, executePresentationRecipe, RecipeFailure, type PlanLimits } from "@ingest/container/presentation-recipes.js";
 import { executeModelRecipe, isModelRecipe } from "@ingest/container/model-recipes.js";
+import { executeLipsyncRecipe, isLipsyncRecipe } from "@ingest/container/lipsync-recipes.js";
 import { runPlanCommand } from "@ingest/container/plan-command.js";
 import { download, put, putStream } from "@ingest/container/mini-tool-run.js";
 import { readServedObject } from "@ingest/container/served-object-read.js";
@@ -177,7 +178,8 @@ export async function runPlanJob(job: PlanRunBody): Promise<void> {
       try {
         metadata = await withServedInputs(served.map((id) => ({ id, url: bindings.get(id)! })), signal, (opened) => {
           const request = { inputs: new Map([...chunks, ...opened]), output: file, directory: workDirectory, signal, limits: job.limits };
-          return isModelRecipe(recipe) ? executeModelRecipe({ ...request, recipe }) : executePresentationRecipe({ ...request, recipe, upload });
+          if (isModelRecipe(recipe)) return executeModelRecipe({ ...request, recipe });
+          return isLipsyncRecipe(recipe) ? executeLipsyncRecipe({ ...request, recipe }) : executePresentationRecipe({ ...request, recipe, upload });
         });
       } catch (error) {
         if (error === streamFailure || sourceReadFailed(error)) reason = "internal";

@@ -27,7 +27,7 @@ import { rateLimitFor } from "@server/middleware/rate-limit.js";
 /** Create-invite body — recipient mailbox and granted role (never owner). */
 const inviteCreateSchema = z.object({
   email: emailSchema,
-  role: z.enum(["editor", "viewer"]),
+  role: z.enum(["editor", "commenter", "viewer"]),
 });
 
 const projectInvites = new Hono<{ Variables: AuthRoleVariables }>();

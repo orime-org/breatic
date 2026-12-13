@@ -22,7 +22,7 @@ export interface InviteProjectMemberBody {
 
 export const projectInvitationsApi = {
   /**
-   * Invite an email address with an editor or viewer role. Registered accounts
+   * Invite an email address with an editor, commenter or viewer role. Registered accounts
    * receive an ordinary invitation; other recipients receive registration mail.
    * The recipient becomes a member after confirming their invitation.
    * @param projectId - The project to invite into.

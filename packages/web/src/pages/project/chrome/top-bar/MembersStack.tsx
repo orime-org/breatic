@@ -33,12 +33,12 @@ interface MembersStackProps {
   /**
    * Current user's role on the project. Drives the owner-only "Manage
    * collaborators" footer button (B model — hidden, not disabled, for
-   * editor / viewer). Backend `requireRole` is the real enforcement.
+   * editor / commenter / viewer). Backend `requireRole` is the real enforcement.
    */
   currentUserRole?: MemberRole;
   /**
    * Leave the project. Given only when the user may leave (a live
-   * project's editor or viewer); the list then ends with "Leave project"
+   * project's editor, commenter or viewer); the list then ends with "Leave project"
    * where the owner's ends with "Manage collaborators".
    */
   onLeave?: () => void;
@@ -58,12 +58,6 @@ interface MembersStackProps {
 
 const NOBODY_ONLINE: ReadonlySet<string> = new Set();
 const NOBODY_FOLLOWING: ReadonlyMap<string, FollowOther> = new Map();
-
-const ROLE_KEY: Record<MemberRole, 'role.owner' | 'role.editor' | 'role.viewer'> = {
-  owner: 'role.owner',
-  editor: 'role.editor',
-  viewer: 'role.viewer',
-};
 
 /**
  * Members trigger + popover · TopBar group A.
@@ -198,7 +192,7 @@ export const MembersStack = React.forwardRef<
       </PopoverTrigger>
       <PopoverContent
         align='end'
-        className='w-72 p-1'
+        className='w-80 p-1'
         data-testid='members-popover'
         aria-labelledby={titleId}
       >
@@ -339,7 +333,7 @@ function MemberRow({ member, isMe, online, followed, busyNotice, onFollowChanged
           member.role === 'owner' ? 'text-foreground font-medium' : 'text-muted-foreground',
         )}
       >
-        {t(ROLE_KEY[member.role])}
+        {t(`role.${member.role}`)}
       </span>
       {isMe || !online ? null : followed ? (
         <Button

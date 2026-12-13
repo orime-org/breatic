@@ -344,6 +344,46 @@ describe("send", () => {
     expect(failed.reason.cause).toBeDefined();
   });
 
+  it.each<[string, Record<string, unknown>, string | undefined]>([
+    ["the message of WaveSpeed's answer", { body: { code: 400, message: "audio duration must be at most 60 seconds", data: null } }, "audio duration must be at most 60 seconds"],
+    ["the answer as it stands when it holds no message", { raw: "upstream refused", contentType: "text/plain" }, "upstream refused"],
+    ["none for an empty answer", { raw: "", contentType: "text/plain" }, undefined],
+  ])("hands over the upstream's own words about a refused submit: %s", async (_name, reply, words) => {
+    a.answer(() => ({ status: 400, ...reply }));
+    const r = runner({ WS_A_KEY: "key-a" });
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    const reason = expectState(await r.send(stored(planned.ticket), live()), "failed").reason as UpstreamRequestRejected;
+    expect(reason).toBeInstanceOf(UpstreamRequestRejected);
+    expect(reason.upstreamError).toBe(words);
+    // The message still names the request, for the log.
+    expect(reason.message).toContain("answered 400");
+  });
+
+  // The answer WaveSpeed gives an account without credits, recorded from a real run (2026-11-14).
+  it("moves on when WaveSpeed says in words that the account is out of credits", async () => {
+    a.answer(() => ({ status: 400, body: { code: 400, message: "Insufficient credits. Please top up your account to continue (https://wavespeed.ai/top-up)." } }));
+    b.answer(() => accepted("p1"));
+    const r = runner();
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    const moved = expectState(await r.send(stored(planned.ticket), live()), "send");
+    expect(moved.warnings.map((w) => w.code)).toContain("upstream_switched");
+  });
+
+  it("fails a task the upstream ended for our account's balance as no upstream available, never as the model's failure", async () => {
+    a.answer(({ method, path }) => {
+      if (path === "/billings/search") return billing([]);
+      return method === "POST" ? accepted("p1") : { status: 200, body: { code: 200, data: { id: "p1", status: "failed", code: 1407, error: "insufficient credits" } } };
+    });
+    const r = runner();
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    const running = expectState(await r.send(stored(planned.ticket), live()), "running");
+    const failed = expectState(await r.poll(stored(running.ticket), live()), "failed");
+    expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([expect.objectContaining({ upstream: "ws_a", kind: "failed", failure: "insufficient_balance" })]);
+    expect(failed.costs).toHaveLength(1);
+    expect(submits(b.seen)).toHaveLength(0);
+  });
+
   it("keeps a parameter 400 as a refusal of the request, not a missing model", async () => {
     a.answer(() => ({ status: 400, body: { code: 400, message: 'Invalid request body: field "prompt" is required; please provide a value' } }));
     const r = runner();
@@ -609,7 +649,7 @@ describe("WaveSpeed answers at the edges of their shapes", () => {
     expectState(await r.poll(stored(running.ticket), live()), "running");
   });
 
-  it("fails a prediction answered failed without an error, in WaveSpeed's words for none", async () => {
+  it("fails a prediction answered failed without an error with no words of the upstream's", async () => {
     const r = runner();
     a.answer(({ method, path }) => {
       if (path === "/billings/search") return billing([]);
@@ -618,7 +658,9 @@ describe("WaveSpeed answers at the edges of their shapes", () => {
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
     const running = expectState(await r.send(stored(planned.ticket), live()), "running");
     const failed = expectState(await r.poll(stored(running.ticket), live()), "failed");
-    expect((failed.reason as UpstreamTaskFailed).upstreamError).toBe("unknown");
+    expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
+    expect((failed.reason as UpstreamTaskFailed).upstreamError).toBeUndefined();
+    expect(failed.reason.message).toBe("ws_a failed the task");
   });
 
   it("fails a prediction answered completed without outputs", async () => {
@@ -1547,6 +1589,16 @@ describe("a ticket stored before tickets carried the upstreams they left", () =>
       { upstream: "ws_a", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
       { upstream: "ws_b", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
     ]);
+  });
+
+  it("names only its own upstream when that one fails the task for our account's balance", async () => {
+    a.answer(({ method }) => (method === "POST" ? accepted("p1") : { status: 200, body: { code: 200, data: { id: "p1", status: "failed", code: 1407, error: "insufficient credits" } } }));
+    const r = runner();
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    const running = expectState(await r.send(stored(planned.ticket), live()), "running");
+    const { reasons: _none, ...older } = stored(running.ticket) as MediaTicket & { reasons?: unknown };
+    const failed = expectState(await r.poll(older, live()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([{ upstream: "ws_a", kind: "failed", failure: "insufficient_balance" }]);
   });
 });
 

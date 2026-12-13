@@ -34,6 +34,7 @@ import {
   type ReadPages,
   type SaveToStorage,
 } from "@breatic/domain";
+import type { ReadCanvas } from "@breatic/shared";
 
 type UsageRecorder = Parameters<typeof usageContextFor>[1];
 
@@ -48,6 +49,8 @@ type UsageRecorder = Parameters<typeof usageContextFor>[1];
  * @param turn.actorUserId - The user who owns the long-media operation, when supplied.
  * @param turn.readDocuments - Each document as the conversation last read
  *   it, which a document proposal goes to.
+ * @param turn.readCanvases - Each canvas as the conversation last read it,
+ *   which a canvas proposal on existing nodes goes to (inner#2039).
  * @param turn.records - The user's records this turn may read (inner#1469).
  * @param turn.memory - The user's memory this turn may write and read (#1363).
  * @param turn.readPages - How this turn's page reads are rate limited and sent (inner#1664).
@@ -64,6 +67,7 @@ export function turnToolsContext(
     projectId?: string;
     actorUserId?: string;
     readDocuments: readonly ReadDocument[];
+    readCanvases: readonly ReadCanvas[];
     records: ProjectRecords;
     memory: AgentMemory;
     readPages: ReadPages;
@@ -90,6 +94,9 @@ export function turnToolsContext(
   }
   if (context[PROPOSE_SCENE_GENERATION] && turn.projectId) {
     context[PROPOSE_SCENE_GENERATION] = { ...context[PROPOSE_SCENE_GENERATION], projectId: turn.projectId };
+  }
+  if (context[PROPOSE_CANVAS_ACTION]) {
+    context[PROPOSE_CANVAS_ACTION] = { ...context[PROPOSE_CANVAS_ACTION], readCanvases: turn.readCanvases };
   }
   if (context[PROPOSE_DOCUMENT_EDIT]) {
     context[PROPOSE_DOCUMENT_EDIT] = { ...context[PROPOSE_DOCUMENT_EDIT], readDocuments: turn.readDocuments };

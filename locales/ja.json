@@ -85,7 +85,7 @@
       "restore_limit_reached": "{limit, plural, other {このスタジオのプランで持てるプロジェクトは最大 # 件です。ほかのプロジェクトをアーカイブするか、アップグレードすると復元できます。}}",
       "collaborator_limit_reached": "{limit, plural, =0 {このプロジェクトではコラボレーターを追加できません。アップグレードすると追加できます。} other {このプロジェクトのコラボレーターは最大 # 人です。アップグレードするとさらに追加できます。}}",
       "collaborator_limit_reached_for_invitee": "このプロジェクトのコラボレーター枠は満員です。オーナーに空きを作ってもらってください。",
-      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは閲覧者だけです",
+      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは閲覧者とコメント担当者だけです",
       "no_active_owner": "このプロジェクトには現任のオーナーがいません",
       "not_found": "プロジェクトが見つかりません",
       "archived": "このプロジェクトはアーカイブ済みのため閲覧のみです。",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} さんから {project} への招待が届いています",
-        "lead": "<b>{inviter}</b> さんがプロジェクト <b>{project}</b> に <code>{role, select, editor {編集者} viewer {閲覧者} other {メンバー}}</code> として招待しています。",
+        "lead": "<b>{inviter}</b>さんがプロジェクト<b>{project}</b>に<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}</code>として招待しています。",
         "action": "招待を開く"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} さんが {project} でより上位のロールを申請しています",
-        "lead": "<b>{requester}</b> さんが <b>{project}</b> で <code>{role, select, editor {編集者} viewer {閲覧者} owner {オーナー} other {{role}}}</code> になることを申請しています。",
+        "lead": "<b>{requester}</b>さんが<b>{project}</b>で<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}</code>になることを申請しています。",
         "action": "この申請を確認する"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} さんが {project} に招待しています",
-        "lead": "<b>{inviter}</b> さんがプロジェクト <b>{project}</b> に <code>{role, select, editor {編集者} viewer {閲覧者} other {メンバー}}</code> として招待しています。",
+        "lead": "<b>{inviter}</b>さんがプロジェクト<b>{project}</b>に<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}</code>として招待しています。",
         "action": "登録して参加"
       },
       "studio_signup_invite": {
@@ -247,7 +247,16 @@
       "trackingStale": "トラッキング結果が現在の選択と一致しなくなりました。選択範囲をもう一度トラッキングしてください。",
       "transparentSource": "このツールは透明部分のある動画には使えません。",
       "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
-      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。"
+      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。",
+      "lipSyncModelUnavailable": "このリップシンクモデルは利用できません。別のモデルを選んでください。",
+      "lipSyncDurationOutOfRange": "{max, select, none {このモデルの結果は {min} 秒以上である必要があります。} other {このモデルの結果は {min}–{max} 秒である必要があります。}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {人物トラッキングで処理できる動画は {min} 秒以上です。} other {人物トラッキングで処理できる動画は {min}–{max} 秒です。}}",
+      "lipSyncTooManyPeople": "リップシンクは一度に最大 {max} 人まで対応します。",
+      "lipSyncTooManyDialogues": "リップシンクのセリフは最大 {max} 行です。",
+      "lipSyncPeopleRunning": "人物の検出がまだ実行中です。完了してからもう一度お試しください。",
+      "lipSyncPeopleStale": "検出した人物がこの動画と一致しなくなりました。人物をもう一度検出してください。",
+      "lipSyncStepTooLong": "このリップシンクは長すぎて、1 つの処理ステップで完了できません。セリフか動画を短くしてください。",
+      "lipSyncAnchorTooLate": "人物を検出したフレームが動画の先頭から離れすぎていて、1 回でさかのぼって追跡できません。もっと前のフレームで人物を検出するか、より短い動画か解像度の低い動画を使ってください。"
     },
     "idempotency": {
       "missing": "ページが更新されました。再読み込みしてからもう一度お試しください。",
@@ -556,7 +565,37 @@
       "total": "実行で約 {credits} クレジット",
       "totalAtLeast": "実行で {credits} クレジット以上",
       "totalAtMost": "実行で最大 {credits} クレジット",
-      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定",
+      "apply": "適用",
+      "applyAndRun": "適用して実行",
+      "where": "{name} 上",
+      "existing": "既存",
+      "rerun": "再生成",
+      "delete": "削除",
+      "deleteNode": "ノード：{name}",
+      "deleteEdge": "接続：{from} → {to}",
+      "locate": "位置を表示",
+      "conflicted": "適用されませんでした：{list}。エージェントにキャンバスを読み直させてください。",
+      "conflict": {
+        "gone": "「{name}」はもうキャンバスにありません",
+        "type": "「{name}」は別の種類のノードになっています",
+        "locked": "「{name}」はロックされています",
+        "running": "「{name}」は生成中のため削除できません",
+        "model": "「{name}」は提案のあとにモードかモデルが変わりました",
+        "changed": "「{name}」は提案のあとに編集されました"
+      },
+      "field": {
+        "name": "名前",
+        "mode": "モード",
+        "model": "モデル",
+        "outputCount": "数",
+        "prompt": "プロンプト",
+        "text": "テキスト",
+        "lyrics": "歌詞",
+        "shot": "ショット {n}",
+        "multiShot": "ショット",
+        "shotSeconds": "ショット {n} · {before}秒 → {after}秒"
+      }
     },
     "documentProposal": {
       "where": "ドキュメント「{name}」",
@@ -1287,6 +1326,9 @@
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
         "tracking_empty": "選択した対象が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
+        "lipsync_no_face": "{person, select, none {使用する範囲で顔が見つからない人物がいます。その人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。} other {使用する範囲で人物 {person} の顔が見つかりません。この人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。}}",
+        "lipsync_rejected": "{person, select, none {モデルがある人物の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。} other {モデルが人物 {person} の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。}}",
+        "lipsync_model_failed": "{person, select, none {モデルがある人物のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。} other {モデルが人物 {person} のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。}}",
         "tracking_rejected": "モデルがこの選択範囲を受け付けませんでした。選択範囲か説明を変えて、もう一度追跡してください。"
       },
       "kind": {
@@ -1459,6 +1501,19 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "リップシンク",
+          "syncMode": {
+            "cut_off": "カット",
+            "silence": "無音で補う",
+            "loop": "ループ",
+            "bounce": "往復",
+            "remap": "速度で合わせる"
+          }
+        },
+        "transitions": {
+          "label": "トランジション"
         },
         "translate": {
           "label": "動画を翻訳"
@@ -1776,7 +1831,58 @@
         "connectionUnavailable": "接続できません",
         "preparingVideo": "動画を準備中…",
         "preparationFailed": "動画を準備できませんでした",
-        "tooLongToPrepare": "準備できる長さを超えています"
+        "tooLongToPrepare": "準備できる長さを超えています",
+        "dialoguePairs": "人物とセリフ",
+        "targetPerson": "対象人物",
+        "dialogueAudio": "セリフ音声",
+        "dialogueStartTime": "開始時間",
+        "dialogueStartInvalid": "0 秒以上の時間を入力してください。",
+        "dialogueStartPastEnd": "{last} 秒以前の時間を入力してください。動画の終わりより後には設定できません。",
+        "dialogueTimingHint": "動画の先頭からの時間です。各音声内の無音は保持されます。",
+        "identifyingPeople": "人物を検出中…",
+        "peopleEmpty": "対象人物が見つかりません。再検出するか、別の動画を選択してください。",
+        "peopleIdle": "人物を検出して対象を選択します。",
+        "personCapReached": "人物は最大 {count} 人です",
+        "personNumber": "人物 {number}",
+        "pickAudio": "キャンバス上の音声ノードを選択してください。",
+        "removeDialogue": "セリフを削除",
+        "lipSyncDurationRange": "{max, select, none {このモデルは {min} 秒以上に対応しています。結果は {duration} 秒です。} other {このモデルは {min}–{max} 秒に対応しています。結果は {duration} 秒です。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物トラッキングは {min} 秒以上の動画に対応しています。今回は {length} 秒を使います。} other {人物トラッキングは {min}–{max} 秒の動画に対応しています。今回は {length} 秒を使います。}}",
+        "choosePerson": "人物を選択",
+        "chooseDialogueAudio": "選択",
+        "redetectPeople": "再検出",
+        "addDialogue": "セリフを追加",
+        "swapClips": "順序を入れ替え",
+        "transition": "種類",
+        "transitionCut": "カット",
+        "transitionFade": "クロスフェード",
+        "transitionWipeLeft": "左ワイプ",
+        "transitionWipeRight": "右ワイプ",
+        "transitionDuration": "切替時間",
+        "export": "書き出し",
+        "editTimeline": "タイムラインを編集",
+        "preview": "プレビュー",
+        "previewUnavailable": "プレビューを利用できません。再試行してください。",
+        "timelineComposition": "合成タイムライン",
+        "timelineEmpty": "タイムラインは空です",
+        "timelineProperties": "クリップ設定",
+        "timelineExportHint": "このタイムラインを新しい動画ノードに書き出します。",
+        "transitionTooShort": "クリップが短すぎてトランジションを追加できません",
+        "timelineSlotHint": "動画を1つ選ぶと、現在の動画とトランジションでつながります。",
+        "clipDuration": "クリップの長さ",
+        "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",
+        "transitionDurationInvalid": "{min}～{max} 秒の値を入力してください。",
+        "selectedClip": "選択中のクリップ",
+        "selectedClipEmpty": "クリップを選択して設定を編集します。",
+        "transitionBetween": "クリップ間のトランジション",
+        "timelineInstructions": "クリップの両端をドラッグしてイン点とアウト点を調整し、「順序を入れ替え」で2つのクリップの順序を入れ替え、その間のトランジションを設定します。再生して確認後、書き出します。",
+        "videoInputs": "動画入力",
+        "addVideoSlot": "動画を追加",
+        "pickVideo": "動画ノードを1つクリックしてスロットに入れます。Esc キーで終了します。",
+        "rewind": "先頭に戻る",
+        "pause": "一時停止",
+        "sourceDuration": "元の動画の長さ",
+        "video": "動画"
       }
     },
     "template": {
@@ -3677,6 +3783,7 @@
       "ANGLE": "アングル",
       "ANIMATE": "アニメート",
       "COMPRESS": "コンプレッサー",
+      "COPY": "コピー",
       "CROP": "トリミング",
       "CUT": "カット",
       "DENOISE": "ノイズ除去",
@@ -3692,6 +3799,9 @@
       "HDR": "HDR",
       "INPAINT": "部分修正",
       "INSTRUMENTAL": "伴奏",
+      "JOIN-AUDIO": "結合",
+      "JOIN-VIDEO": "結合",
+      "LIPSYNC": "リップシンク",
       "LOUDNESS": "ラウドネス",
       "MARK": "マークアップ",
       "MATTE": "背景削除",
@@ -3710,14 +3820,12 @@
       "SPEED": "速度",
       "SPLIT": "分割",
       "STABLE": "手ぶれ補正",
+      "TRANSCRIBE": "文字起こし",
+      "TRANSITION": "トランジション",
+      "UNDERSTAND": "読み取り",
       "UPSCALE": "アップスケール",
       "VOCALS": "ボーカル",
-      "VOICE": "声の強調",
-      "COPY": "コピー",
-      "UNDERSTAND": "読み取り",
-      "TRANSCRIBE": "文字起こし",
-      "JOIN-VIDEO": "結合",
-      "JOIN-AUDIO": "結合"
+      "VOICE": "声の強調"
     }
   },
   "auth": {
@@ -3853,7 +3961,7 @@
     "upgradeRequest": {
       "ariaLabel": "編集者権限をリクエスト",
       "title": "編集者権限をリクエスト",
-      "description": "現在このプロジェクトの閲覧者です。プロジェクトオーナーにメッセージを送り、編集者権限をリクエストできます。",
+      "description": "現在このプロジェクトの{role}です。プロジェクトのオーナーにメッセージを送り、編集者権限をリクエストできます。",
       "placeholder": "プロジェクトオーナーへのメッセージ(任意)…",
       "submit": "リクエストを送信",
       "sending": "送信中…",
@@ -3871,6 +3979,7 @@
     }
   },
   "project": {
+    "editRightLost": "このプロジェクトは編集できなくなりました。",
     "leaveGuard": {
       "title": "作業中ですが移動しますか?",
       "description": "アップロード、編集、または実行がまだ完了していません。今移動すると失われる可能性があります。",
@@ -3982,7 +4091,7 @@
       "transferButton": "所有権を委譲…",
       "transferSelectPlaceholder": "メンバーを選択",
       "transferSend": "リクエストを送信",
-      "transferNoCandidates": "対象のメンバーがいません。まず同じスタジオに属する編集者または閲覧者を追加してください。",
+      "transferNoCandidates": "対象のメンバーがいません。まず同じスタジオに属する編集者、コメント担当者、または閲覧者を追加してください。",
       "transferSuccess": "{name} に委譲リクエストを送信しました。",
       "transferFailed": "委譲リクエストを送信できませんでした。もう一度お試しください。",
       "transferPending": "{name} の承諾を待っています。",
@@ -4069,6 +4178,7 @@
         "failed": "名前の変更に失敗しました。もう一度お試しください。"
       }
     },
+    "annotatedReadOnlyNotice": "このスペースの変更は現在保存されません。書いた注釈とコメントは保存されます。",
     "readOnlyNotice": "このスペースは現在閲覧のみです —— 変更を加えても保存されません。",
     "lockedAria": "ロック中",
     "document": {
@@ -4665,7 +4775,7 @@
         "filterEmpty": "条件に合うタスクはありません。"
       },
       "proposalBusy": "別の生成を送信中です。",
-      "readOnlyCreate": "閲覧者はモデルを追加・インポート・生成できません。",
+      "readOnlyCreate": "閲覧者とコメント担当者はモデルを追加・インポート・生成できません。",
       "force": {
         "low_poly_skips_parts": "スマートローポリではパーツ分割できません。",
         "parts_geometry_only": "パーツ分割はジオメトリのみ生成します。",
@@ -4823,13 +4933,12 @@
       "noAnnotations": "注釈はまだありません",
       "noCanvas": "このプロジェクトにはまだキャンバスがありません",
       "noOpenAnnotations": "未解決の注釈はありません",
-      "notFound": "この ウェブアニメーションが見つかりません。",
+      "notFound": "このウェブアニメーションが見つかりません。",
       "pickPoint": "画面をクリックして位置を示すか、そのまま下に書く",
       "placeOnCanvas": "キャンバスに置く",
       "placed": "「{name}」に置きました",
       "viewPlaced": "表示",
       "placing": "動画をキャンバスに置いているところです。",
-      "readOnlyNotice": "共同作業の人数が上限に達したため、注釈は今は表示のみです。新規作成・修正・書き出しは引き続き使えます。",
       "reexport": "もう一度書き出す",
       "replies": "返信 {count} 件",
       "sourceLabel": "元のアニメーション",
@@ -4849,7 +4958,8 @@
       "comment": "キャンバスに注釈を追加",
       "shortcuts": "キーボードショートカット"
     },
-    "disabledTooltip": "編集者権限が必要です"
+    "disabledTooltip": "編集者権限が必要です",
+    "commentDisabledTooltip": "コメント担当者権限が必要です"
   },
   "viewportToolbar": {
     "aria": "ビューポートツール",
@@ -4876,6 +4986,7 @@
   "role": {
     "owner": "オーナー",
     "editor": "編集者",
+    "commenter": "コメント担当者",
     "viewer": "閲覧者"
   },
   "share": {
@@ -4888,7 +4999,8 @@
     "invalidEmail": "有効なメールアドレスを入力してください。",
     "role": {
       "view": "閲覧者",
-      "edit": "編集者"
+      "edit": "編集者",
+      "comment": "コメント担当者"
     },
     "inviteSentPendingSignup": "{email} は未登録です。登録を案内する招待メールを送信しました。",
     "awaitingSignup": "登録待ち",
@@ -4965,6 +5077,7 @@
       "studioTransferHint": "承認するとスタジオの管理者になります",
       "projectTransferHint": "承認するとプロジェクトのオーナーになります",
       "invitedAsEditor": "編集者として参加",
+      "invitedAsCommenter": "コメント担当者として参加",
       "invitedAsViewer": "閲覧者として参加"
     },
     "expiresLabel": {
@@ -5001,6 +5114,7 @@
       "role": {
         "owner": "オーナー",
         "editor": "編集者",
+        "commenter": "コメント担当者",
         "viewer": "閲覧者"
       },
       "title": "最近",
@@ -5058,6 +5172,7 @@
       "badge": {
         "roleOwner": "オーナー",
         "roleEditor": "編集者",
+        "roleCommenter": "コメント担当者",
         "roleViewer": "閲覧者",
         "typePersonal": "個人",
         "typeTeam": "チーム",
@@ -5417,7 +5532,7 @@
       "memberJoined": "{actor} がプロジェクトに参加しました",
       "memberRemoved": "{actor} がメンバーを削除しました",
       "memberLeft": "{actor} がプロジェクトから退出しました",
-      "memberRoleChanged": "{actor} がメンバーのロールを{role}に変更しました",
+      "memberRoleChanged": "{actor}がメンバーのロールを{role, select, owner {オーナー} editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {{role}}}に変更しました",
       "ownershipTransferred": "{actor} がプロジェクトの所有権を移譲しました",
       "spaceCreated": "{actor} がスペース {spaceName} を作成しました",
       "spaceDeleted": "{actor} がスペース {spaceName} を削除しました",
@@ -5449,7 +5564,7 @@
     "loadingTitle": "リクエストを開いています…",
     "loadingBody": "少々お待ちください。",
     "title": "{kind, select, studio_invite {スタジオに招待されています} project_invite {プロジェクトに招待されています} role_upgrade {権限の変更を求められています} project_join {参加リクエスト} project_transfer {プロジェクトを引き継ぐよう求められています} studio_transfer {スタジオを引き継ぐよう求められています} other {回答が必要です}}",
-    "body": "{kind, select, studio_invite {{actor} さんが {entity} に {role, select, maintainer {メンテナー} guest {ゲスト} other {メンバー}} として招待しています。} project_invite {{actor} さんが {entity} に {role, select, editor {編集者} viewer {閲覧者} other {メンバー}} として招待しています。} role_upgrade {{actor} さんが {entity} で {role, select, editor {編集者} viewer {閲覧者} owner {オーナー} other {{role}}} になることを申請しています。} project_join {{actor} さんが {entity} への参加をリクエストしています。} project_transfer {{actor} さんが {entity} のオーナーをあなたに引き継ごうとしています。} studio_transfer {{actor} さんが {entity} の管理者をあなたに引き継ごうとしています。} other {{actor} さんが {entity} についてあなたの回答を待っています。}}",
+    "body": "{kind, select, studio_invite {{actor}さんが{entity}に{role, select, maintainer {メンテナー} guest {ゲスト} other {メンバー}}として招待しています。} project_invite {{actor}さんが{entity}に{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}として招待しています。} role_upgrade {{actor}さんが{entity}で{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}になることを申請しています。} project_join {{actor}さんが{entity}への参加をリクエストしています。} project_transfer {{actor}さんが{entity}のオーナーをあなたに引き継ごうとしています。} studio_transfer {{actor}さんが{entity}の管理者をあなたに引き継ごうとしています。} other {{actor}さんが{entity}についてあなたの回答を待っています。}}",
     "reason": "コメント：{message}",
     "confirm": "{kind, select, role_upgrade {承認} project_join {承認} other {承諾する}}",
     "decline": "{kind, select, role_upgrade {却下} project_join {拒否} other {辞退する}}",
@@ -6071,7 +6186,7 @@
       "picker": {
         "title": "ウェブアニメーションを追加",
         "description": "結果を選ぶと、再生ヘッドの位置にコピーを置きます。",
-        "empty": "このプロジェクトにはまだ ウェブアニメーションがありません",
+        "empty": "このプロジェクトにはまだウェブアニメーションがありません",
         "deletedSpace": "削除されたスペース",
         "loadMore": "さらに読み込む",
         "error": "ウェブアニメーションを読み込めませんでした。"
@@ -6171,6 +6286,12 @@
       "commentGone": "このコメントは削除されました",
       "threadGone": "この注釈は削除されました"
     }
+  },
+  "annotationSend": {
+    "sending": "送信中",
+    "failed": "送信できませんでした",
+    "retry": "再試行",
+    "discard": "破棄"
   },
   "glossary": {
     "studio": "スタジオ",

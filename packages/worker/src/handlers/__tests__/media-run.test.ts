@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { DeadlinePassed, encodeTaskFailure, setLocale, setLocaleMessages } from "@breatic/shared";
-import { DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamTaskFailed, type Cost } from "@breatic/provider";
+import { DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
 
@@ -408,6 +408,17 @@ describe("how a run ends", () => {
     expect((failed as MediaRunFailed).message).toBe("reseller task failed: content flagged");
     expect((failed as MediaRunFailed).costs).toEqual([COST]);
     expect(store.sendingAt).toBeNull();
+  });
+
+  it("fails with the upstream's own words when it refused the run, and with none when it refused or failed the run without any", async () => {
+    const failedWith = async (reason: Error): Promise<unknown> => {
+      const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
+      return runMedia(run, deps).catch((e: unknown) => (e as MediaRunFailed).message);
+    };
+    const refused = new UpstreamRequestRejected("m", "reseller", 'Request to https://api.example/v3 answered 400: {"message":"duration must be 5 or 10"}', [], { status: 400, upstreamError: "duration must be 5 or 10" });
+    expect(await failedWith(refused)).toBe("reseller task failed: duration must be 5 or 10");
+    expect(await failedWith(new UpstreamTaskFailed("reseller", undefined))).toBe("reseller task failed");
+    expect(await failedWith(new UpstreamRequestRejected("m", "reseller", "Request to https://api.example/v3 answered 400: ", [], { status: 400 }))).toBe("reseller task failed");
   });
 
   it("fails with provider's own words for any other reason", async () => {

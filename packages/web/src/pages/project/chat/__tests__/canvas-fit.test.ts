@@ -297,6 +297,19 @@ describe('cutting texts', () => {
     expect(promptOf('b')).toMatch(/^a quiet street .*…\[\+\d+\]$/);
   });
 
+  it('names each field of a proposal whose words it cut: the prompt, the lyrics, a text param', () => {
+    const song = image('s', 1, 'p'.repeat(500), {
+      type: 'audio',
+      data: { name: 'Song', createdAt: 1, prompts: { t2m: 'p'.repeat(500) }, lyrics: { t2m: 'l'.repeat(500) } },
+      current: { mode: 't2m', model: 'song', params: { voice_description: 'v'.repeat(500), aspect: 'wide' } },
+    });
+    const input: FitInput = { nodes: [fitNodeOf(song, { voice_description: { type: 'text' } } as never, false)], edges: [] };
+
+    const cut = fitCanvas(input, 400).fits.get('s')?.cut ?? [];
+
+    expect([...cut].sort()).toEqual(['lines', 'lyrics', 'prompt', 'voice_description']);
+  });
+
   it('leaves a text whole when cutting it would not make it shorter', () => {
     const input = canvasOf([image('a', 1, 'abcdef'), image('b', 2, long)]);
     const max = lengthAt(input, () => 'slim') - long.length + 30;

@@ -18,7 +18,6 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as Y from 'yjs';
 
 import { documentBodyFragment } from '@breatic/shared';
 
@@ -29,6 +28,11 @@ import { useCommentAnchors } from '@web/spaces/document/use-comment-anchors';
 import { useCommentCards } from '@web/spaces/document/use-comment-cards';
 import { useCommentRail } from '@web/spaces/document/use-comment-rail';
 import { useMediaComments } from '@web/spaces/document/use-media-comments';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -48,7 +52,7 @@ afterEach(() => {
  * @returns The editor.
  */
 async function withCommentedPictures(pictures: number): Promise<Editor> {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     comments: { doc, readWho: () => ({ role: 'editor', viewerId: 'u1' }) },

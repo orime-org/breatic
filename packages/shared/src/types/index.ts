@@ -143,8 +143,11 @@ export type {
 } from "@shared/types/canvas-proposal.js";
 export {
   canvasProposalSchema,
+  runsOnRun,
+  GENERATION_SETTINGS,
   proposalPriceSchema,
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   TEMPLATE_GUIDE_KEY,
@@ -160,6 +163,9 @@ export {
   promptPlainText,
   promptTextOf,
 } from "@shared/types/canvas-proposal.js";
+
+export type { ReadCanvas, ReadCanvasNode, ReadGeneration, ReadRecord } from "@shared/types/read-canvas.js";
+export { readCanvasSchema, readRecordOf } from "@shared/types/read-canvas.js";
 
 export type { DocumentProposal, ProposedSettingCard } from "@shared/types/document-proposal.js";
 export { documentProposalSchema, hasWords, occurrences } from "@shared/types/document-proposal.js";
@@ -178,7 +184,7 @@ export {
 export type { Voice, VoicePage } from "@shared/types/voice.js";
 export { sanitizeVoicePage } from "@shared/types/voice.js";
 
-export { ROLE_RANK } from "@shared/types/role.js";
+export { ROLE_RANK, hasRoleAtLeast, canEditContent, canComment, isCollaboratorRole, canRequestEditorAccess } from "@shared/types/role.js";
 export type { ProjectRole, ProjectMember } from "@shared/types/role.js";
 
 export type {
@@ -307,6 +313,23 @@ export type {
   DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/space-rpc.js";
+export {
+  AnnotationRpcRequestSchema,
+  AnnotationRpcErrorCodeSchema,
+  AnnotationRpcResponseSchema,
+  AnnotationThreadTargetSchema,
+  AnnotationThreadCreatePayloadSchema,
+  ANNOTATION_RPC_PREFIX,
+  ANNOTATION_DEFAULT_NAME,
+  NOTE_MAX_CHARS,
+} from "@shared/types/annotation-rpc.js";
+export type {
+  AnnotationRpcRequest,
+  AnnotationRpcErrorCode,
+  AnnotationRpcResponse,
+  AnnotationThreadTarget,
+  AnnotationThreadCreatePayload,
+} from "@shared/types/annotation-rpc.js";
 
 export {
   activityNewChannel,

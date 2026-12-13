@@ -112,7 +112,7 @@ interface NodeContextMenuProps {
   /**
    * Open the file picker to fill / replace this node's content (node target
    * only). Its presence also gates the Generate / Upload / Tools block — a
-   * read-only viewer passes none, so the block hides.
+   * read-only viewer or commenter passes none, so the block hides.
    */
   onUpload?: () => void;
   /**
@@ -131,7 +131,7 @@ interface NodeContextMenuProps {
   onGenerate?: () => void;
   /**
    * Reset this image node to a fresh blank image (image nodes only, #1623).
-   * Passed only for `type === 'image'` non-viewer nodes; when absent the item
+   * Passed only for `type === 'image'` non-read-only nodes; when absent the item
    * does not render, so it never appears on text / audio / video nodes.
    */
   onResetImage?: () => void;

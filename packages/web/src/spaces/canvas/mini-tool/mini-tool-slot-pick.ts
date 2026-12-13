@@ -32,6 +32,10 @@ export function activeMiniToolSlot(
   draft: MiniToolDraft | null,
 ): MiniToolSlot | undefined {
   if (session.purpose !== 'miniToolSlot' || draft === null) return undefined;
+  // A lip-sync dialogue row's audio lives in the video draft, not in a registry slot (canvas design §28).
+  if (draft.toolId === 'video.lip-sync' && session.slotKey?.startsWith('dialogue:')) return { key: session.slotKey, param: 'audio', accepts: 'audio', many: false, bannerKey: 'canvas.miniTool.videoUI.pickAudio' };
+  // The transitions input video is held in the video draft too (canvas design §4 transitions row).
+  if (draft.toolId === 'video.transitions' && session.slotKey === 'timeline') return { key: 'timeline', param: 'video', accepts: 'video', many: false, bannerKey: 'canvas.miniTool.videoUI.pickVideo' };
   return miniToolById(draft.toolId)?.slots.find((slot) => slot.key === session.slotKey);
 }
 
@@ -94,6 +98,20 @@ export function miniToolSlotValue(node: ClickedNode & { id?: string; data?: { na
     ...(node.id !== undefined && { nodeId: node.id }),
     ...(typeof name === 'string' && { name }),
   };
+}
+
+/**
+ * What a slot holds of a picked value: a join's list, ordered and wired by node (inner#1825 §6.5), holds it whole; a
+ * video draft's slot keeps the node it came from, which names it on screen and links it to the result; any other slot
+ * holds the copy alone.
+ * @param slot - The slot.
+ * @param value - The picked value.
+ * @returns The value the slot holds.
+ */
+export function slotCopy(slot: MiniToolSlot, value: MiniToolSlotValue): MiniToolSlotValue {
+  if (isJoinSlot(slot)) return value;
+  const { nodeId, name: _name, ...copy } = value;
+  return nodeId !== undefined && (slot.key === 'timeline' || slot.key.startsWith('dialogue:')) ? { ...copy, nodeId } : copy;
 }
 
 /** A canvas node as the selection reads it. */

@@ -199,7 +199,7 @@ async function liveRequestId(
 describe("a timed-out request is written down by the decision that meets it", () => {
   it("role upgrade: the row fails as `expired` and the bell entry is retired", async () => {
     const { ownerId, memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -276,7 +276,7 @@ describe("a timed-out request is written down by the decision that meets it", ()
 describe("a request whose premise is gone is written down too", () => {
   it("role upgrade: approving someone who became an editor retires the request", async () => {
     const { ownerId, memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -306,7 +306,7 @@ describe("a request whose premise is gone is written down too", () => {
 
   it("role upgrade: rejecting someone who became an editor retires it as well", async () => {
     const { ownerId, memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -372,7 +372,7 @@ describe("a request cannot be filed onto an archived project", () => {
     await projectService.archive(projectId, ownerId);
 
     await expect(
-      roleUpgradeService.request({
+      roleUpgradeService.request({ fromRole: "viewer",
         requesterUserId: memberId,
         projectId,
         projectName: "Demo",
@@ -406,7 +406,7 @@ describe("a decision is credited only to someone who still holds the project", (
     // rather than in each caller, because a rule every caller has to remember
     // is one that reject forgot for a whole round.
     const { ownerId, memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -446,7 +446,7 @@ describe("reaping takes the bell entry down with the row", () => {
     // bell entry" rests on an unrelated filter in the unread query, and leaks
     // through every read that does not apply it.
     const { memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -459,7 +459,7 @@ describe("reaping takes the bell entry down with the row", () => {
     await ageOut("role_upgrade_requests", first);
 
     // Filing again is what reaps the old row.
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -524,7 +524,7 @@ describe("a request refused for lack of standing is left alone", () => {
     // Their lack of authority says nothing about the request, which the real
     // owner can still answer. Settling it here would let any stranger burn it.
     const { ownerId, memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -605,7 +605,7 @@ describe("a decider who loses the project mid-decision destroys nothing", () => 
     // means the request is over. Conflating them lets a caller who is no longer
     // entitled to decide write off a request the NEW owner never gets to see.
     const { ownerId, memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -726,7 +726,7 @@ describe("withdrawing frees the container's slot at once", () => {
 describe("one live request at a time, and a dead one never blocks", () => {
   it("role upgrade: a second live request is refused, a timed-out one is reaped", async () => {
     const { memberId, projectId } = await seedScene();
-    await roleUpgradeService.request({
+    await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: memberId,
       projectId,
       projectName: "Demo",
@@ -738,7 +738,7 @@ describe("one live request at a time, and a dead one never blocks", () => {
     );
 
     await expect(
-      roleUpgradeService.request({
+      roleUpgradeService.request({ fromRole: "viewer",
         requesterUserId: memberId,
         projectId,
         projectName: "Demo",
@@ -748,7 +748,7 @@ describe("one live request at a time, and a dead one never blocks", () => {
     // Once it times out the requester is not held hostage by their own silence.
     await ageOut("role_upgrade_requests", first);
     await expect(
-      roleUpgradeService.request({
+      roleUpgradeService.request({ fromRole: "viewer",
         requesterUserId: memberId,
         projectId,
         projectName: "Demo",

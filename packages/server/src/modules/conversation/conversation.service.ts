@@ -708,6 +708,7 @@ export async function answerSpaceRequest(
       output: cardOutputOf(result),
       forModel: askResultForModel(answer.toolCallId, { spaces: spacesForModel(answer.spaces) }, REQUEST_SPACE_CONTENT),
       readDocuments: readDocumentsInAnswer(answer.spaces, asked.data),
+      readCanvases: answer.spaces.flatMap((space) => (space.state === "read" && space.canvas !== undefined ? [space.canvas] : [])),
     };
   }, actor);
 }

@@ -314,13 +314,41 @@ describe('SpaceDrawer', () => {
   });
 
   it('offers no Rename when the drawer is given no rename handler', async () => {
-    // A viewer gets no handler, as on the tab strip.
     const user = userEvent.setup();
     setup({ onRenameSpace: undefined });
     await user.click(screen.getByTestId('space-drawer-trigger'));
     await openRowMenu(user, 'sp-1');
     const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
     expect(items).toEqual(['View', 'Lock', 'Delete']);
+  });
+
+  // inner#2291: Lock and Delete are offered the way Rename is, only with their handler; a Viewer or Commenter, who may
+  // not change Spaces, gets none of the three, as on the tab strip.
+  it('offers only View when the drawer is given no rename, lock or delete handler', async () => {
+    const user = userEvent.setup();
+    setup({ onRenameSpace: undefined, onSetSpaceLocked: undefined, onDeleteSpace: undefined });
+    await user.click(screen.getByTestId('space-drawer-trigger'));
+    await openRowMenu(user, 'sp-1');
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['View']);
+  });
+
+  it('offers no Lock without a lock handler', async () => {
+    const user = userEvent.setup();
+    setup({ onSetSpaceLocked: undefined });
+    await user.click(screen.getByTestId('space-drawer-trigger'));
+    await openRowMenu(user, 'sp-1');
+    expect(screen.queryByTestId('space-drawer-lock-sp-1')).toBeNull();
+    expect(screen.getByTestId('space-drawer-delete-sp-1')).toBeInTheDocument();
+  });
+
+  it('offers no Delete without a delete handler', async () => {
+    const user = userEvent.setup();
+    setup({ onDeleteSpace: undefined });
+    await user.click(screen.getByTestId('space-drawer-trigger'));
+    await openRowMenu(user, 'sp-1');
+    expect(screen.queryByTestId('space-drawer-delete-sp-1')).toBeNull();
+    expect(screen.getByTestId('space-drawer-lock-sp-1')).toBeInTheDocument();
   });
 
   it('leaves the failure notice of a lock toggle to the RPC layer', async () => {

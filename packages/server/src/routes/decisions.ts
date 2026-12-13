@@ -30,7 +30,7 @@ const respondSchema = z.object({
   token: z.string().min(1),
   action: z.enum(["confirm", "decline"]),
   /** The role a join request's confirmation grants; refused on any other answer. */
-  role: z.enum(["viewer", "editor"]).optional(),
+  role: z.enum(["viewer", "commenter", "editor"]).optional(),
 });
 
 const route = new Hono<{ Variables: AuthVariables }>();

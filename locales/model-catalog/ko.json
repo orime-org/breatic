@@ -204,7 +204,15 @@
     "ltx-2.3-lipsync": "1080p, 화자는 선택 사항",
     "seedvr2-video": "원본 프레임에 가장 가깝게 유지",
     "rife-interpolation": "끊기는 영상을 부드러운 슬로모션으로",
-    "seed-audio-1.5-video-dubbing": "음성을 30개 언어로 더빙"
+    "seed-audio-1.5-video-dubbing": "음성을 30개 언어로 더빙",
+    "sync-lipsync-2-pro": "치아와 수염까지 섬세하게, 오디오 최대 5분",
+    "sync-lipsync-2": "최대 2분 동영상을 빠르게 재더빙",
+    "bytedance-latentsync": "정면 얼굴 영상을 더빙",
+    "veed-lipsync": "말하는 영상을 간단히 재더빙",
+    "veed-lipsync-v2": "완성작 수준의 입 움직임",
+    "pixverse-lipsync": "동영상 아바타용",
+    "kling-lipsync": "말하기나 노래, 2~10초 클립",
+    "bytedance-lipsync": "실감 나는 말하는 동영상"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다",

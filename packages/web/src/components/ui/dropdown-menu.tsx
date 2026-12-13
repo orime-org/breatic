@@ -3,10 +3,11 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
 
 import { ScrollArea } from '@web/components/ui/scroll-area';
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
-export const DropdownMenu = DropdownMenuPrimitive.Root;
+export const DropdownMenu = closesWithEditRight(DropdownMenuPrimitive.Root);
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export const DropdownMenuPortal = DropdownMenuPrimitive.Portal;

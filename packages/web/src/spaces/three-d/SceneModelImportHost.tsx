@@ -10,6 +10,7 @@ interface SceneModelImportHostProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   canEdit: boolean;
+  archived?: boolean;
   maxInputBytes: number;
   onStarted: (taskId: string) => void;
 }
@@ -21,11 +22,12 @@ interface SceneModelImportHostProps {
  * @param props.open - Whether its dialog is visible.
  * @param props.onOpenChange - Opens or hides the dialog.
  * @param props.canEdit - Current scene write permission.
+ * @param props.archived - The Project is archived.
  * @param props.maxInputBytes - Configured input-byte budget.
  * @param props.onStarted - Told the new task row once the upload has one.
  * @returns The controlled dialog.
  * @throws {never} Import state carries operational failures.
  */
-export default function SceneModelImportHost({ controller, open, onOpenChange, canEdit, maxInputBytes, onStarted }: SceneModelImportHostProps): React.JSX.Element {
-  return <SceneModelImportDialog controller={controller} open={open} onOpenChange={onOpenChange} canEdit={canEdit} maxInputBytes={maxInputBytes} onStarted={onStarted} />;
+export default function SceneModelImportHost({ controller, open, onOpenChange, canEdit, archived, maxInputBytes, onStarted }: SceneModelImportHostProps): React.JSX.Element {
+  return <SceneModelImportDialog controller={controller} open={open} onOpenChange={onOpenChange} canEdit={canEdit} archived={archived} maxInputBytes={maxInputBytes} onStarted={onStarted} />;
 }

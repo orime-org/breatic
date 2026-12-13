@@ -90,6 +90,12 @@ interface LeftFloatingMenuProps {
    */
   disabled?: boolean;
   /**
+   * Whether the comment tool works. A Commenter cannot edit content but can
+   * comment (inner#2291), so their menu keeps only this tool enabled.
+   * Defaults to the opposite of `disabled`.
+   */
+  commentEnabled?: boolean;
+  /**
    * When `true` (a reference pick is running — batch-2 item 13), the menu
    * slides out through the LEFT edge but stays mounted (its dropdown state
    * survives) and goes `inert` (off-screen controls leave the tab order).
@@ -100,12 +106,15 @@ interface LeftFloatingMenuProps {
    * click to spend it. Only the comment button can be in this state today.
    */
   armedTool?: LeftMenuTool;
+  /** The project is archived: every tool is off for everyone, and the tooltips say so. */
+  archived?: boolean;
 }
 
 /**
  * Shared hit-area styling for every floating-menu tool button.
  * @param solid - Whether the button wears the solid fill: the featured node
- *   library, or a tool that is currently armed.
+ *   library, or a tool that is currently armed. A disabled tool never wears it, so
+ *   for a Commenter the one tool that works stands out (inner#2291).
  * @returns The merged className string for the tool button.
  */
 function toolButtonClassName(solid: boolean): string {
@@ -148,17 +157,21 @@ function toolButtonClassName(solid: boolean): string {
  * @param root0 - Component props.
  * @param root0.onPick - Fired once with the picked tool id when a menu button is clicked.
  * @param root0.onCreateNode - Fired with the picked node type from the node-library dropdown.
- * @param root0.disabled - When `true` (a viewer), every editing tool is disabled with an editor-permission-required tooltip; the shortcuts button stays usable.
+ * @param root0.disabled - When `true` (a viewer or commenter), every editing tool but the comment tool (see `commentEnabled`) is disabled, with the tooltip `disabledReason` picks; the shortcuts button stays usable.
+ * @param root0.commentEnabled - Whether the comment tool stays usable; defaults to the opposite of `disabled`.
  * @param root0.concealed - When `true` (reference pick running), the menu slides off through the left edge and goes inert.
  * @param root0.armedTool - The tool currently armed, whose button wears the pressed visual.
+ * @param root0.archived - Whether the project is archived, which the disabled tools' tooltips name.
  * @returns The floating left tool menu with upper action zone, divider, and the shortcuts button.
  */
 export function LeftFloatingMenu({
   onPick,
   onCreateNode,
   disabled = false,
+  commentEnabled = !disabled,
   concealed = false,
   armedTool,
+  archived = false,
 }: LeftFloatingMenuProps): React.JSX.Element {
   const t = useTranslation();
   return (
@@ -183,13 +196,15 @@ export function LeftFloatingMenu({
             item={it}
             onCreateNode={onCreateNode}
             disabled={disabled}
+            archived={archived}
           />
         ) : (
           <MenuButton
             key={it.id}
             item={it}
             onPick={onPick}
-            disabled={disabled}
+            disabled={it.id === 'comment' ? !commentEnabled : disabled}
+            archived={archived}
             armedTool={armedTool}
           />
         ),
@@ -199,9 +214,21 @@ export function LeftFloatingMenu({
         data-testid='left-menu-divider'
         className='my-1 h-px w-7 bg-border'
       />
-      <ShortcutsMenuButton readOnly={disabled} />
+      <ShortcutsMenuButton readOnly={disabled} mayComment={commentEnabled} />
     </nav>
   );
+}
+
+/**
+ * Why a tool is off, as its tooltip says it: an archived project is read-only for everyone; otherwise the
+ * comment tool needs the Commenter role and every other tool the Editor role.
+ * @param id - The tool.
+ * @param archived - Whether the project is archived.
+ * @returns The message key.
+ */
+function disabledReason(id: string, archived: boolean): 'project.archived.banner' | 'menu.commentDisabledTooltip' | 'menu.disabledTooltip' {
+  if (archived) return 'project.archived.banner';
+  return id === 'comment' ? 'menu.commentDisabledTooltip' : 'menu.disabledTooltip';
 }
 
 /**
@@ -212,6 +239,7 @@ export function LeftFloatingMenu({
  * @param root0.onPick - Fired with the item's tool id when the button is clicked.
  * @param root0.disabled - When `true`, the button is disabled and shows the permission-required tooltip.
  * @param root0.armedTool - The tool armed right now, against which this button decides whether it is pressed.
+ * @param root0.archived - Whether the project is archived.
  * @returns The tool button with its tooltip.
  */
 function MenuButton({
@@ -219,16 +247,18 @@ function MenuButton({
   onPick,
   disabled,
   armedTool,
+  archived,
 }: {
   item: MenuItem;
   onPick: (tool: LeftMenuTool) => void;
   disabled: boolean;
   armedTool?: LeftMenuTool;
+  archived: boolean;
 }): React.JSX.Element {
   const t = useTranslation();
   const Icon = item.icon;
   const label = t(item.labelKey);
-  const tooltipLabel = disabled ? t('menu.disabledTooltip') : label;
+  const tooltipLabel = disabled ? t(disabledReason(item.id, archived)) : label;
   // Only a button that arms something can be pressed, and only about the tool
   // it arms — an action button has nothing to be pressed about, so it carries
   // no `aria-pressed` at all rather than a permanent "false".
@@ -245,7 +275,7 @@ function MenuButton({
           disabled={disabled}
           aria-pressed={item.arms === undefined ? undefined : armed}
           data-testid={`tool-${item.id}`}
-          className={toolButtonClassName(item.featured === true || armed)}
+          className={toolButtonClassName((item.featured === true || armed) && !disabled)}
         >
           <Icon className='h-5 w-5' />
         </Button>
@@ -259,26 +289,29 @@ function MenuButton({
  * The node-library entry — a featured button that opens a dropdown of the 4
  * creatable node types instead of firing a fire-and-forget action. Picking a
  * type calls `onCreateNode`; the canvas (which owns the viewport) resolves
- * the drop point. Disabled for viewers (the trigger never opens).
+ * the drop point. Disabled for viewers and commenters (the trigger never opens).
  * @param root0 - Component props.
  * @param root0.item - The node-library menu item (icon, label, featured flag).
  * @param root0.onCreateNode - Called with the chosen creatable node type.
  * @param root0.disabled - When `true`, the trigger is disabled and never opens.
+ * @param root0.archived - Whether the project is archived.
  * @returns The node-library dropdown trigger with its tooltip.
  */
 function NodesMenuButton({
   item,
   onCreateNode,
   disabled,
+  archived,
 }: {
   item: MenuItem;
   onCreateNode: (type: CreatableNodeType) => void;
   disabled: boolean;
+  archived: boolean;
 }): React.JSX.Element {
   const t = useTranslation();
   const Icon = item.icon;
   const label = t(item.labelKey);
-  const tooltipLabel = disabled ? t('menu.disabledTooltip') : label;
+  const tooltipLabel = disabled ? t(disabledReason(item.id, archived)) : label;
   const button = (
     <Button
       variant={null}
@@ -287,14 +320,14 @@ function NodesMenuButton({
       aria-label={label}
       disabled={disabled}
       data-testid={`tool-${item.id}`}
-      className={toolButtonClassName(item.featured === true)}
+      className={toolButtonClassName(item.featured === true && !disabled)}
       onFocusCapture={suppressTooltipFocusOpen}
     >
       <Icon className='h-5 w-5' />
     </Button>
   );
 
-  // Viewers see the featured button but it never opens — render it without
+  // Viewers and commenters see the featured button but it never opens — render it without
   // the dropdown wrapper at all (Radix's trigger ignores the child button's
   // `disabled`, so gating has to be structural, not just the attribute).
   if (disabled) {
@@ -329,14 +362,15 @@ function NodesMenuButton({
 
 /**
  * The keyboard shortcuts entry below the divider. Reading the list edits
- * nothing, so it stays usable for viewers, who get the rows that work for
+ * nothing, so it stays usable for viewers and commenters, who get the rows that work for
  * them. The dialog opens from state, so focus is handed back to this button
  * by `useReturnFocus`, and the button's tooltip does not pop on that refocus.
  * @param root0 - Component props.
  * @param root0.readOnly - Whether the user cannot edit the canvas.
+ * @param root0.mayComment - Whether the user can place notes.
  * @returns The shortcuts button and its dialog.
  */
-function ShortcutsMenuButton({ readOnly }: { readOnly: boolean }): React.JSX.Element {
+function ShortcutsMenuButton({ readOnly, mayComment }: { readOnly: boolean; mayComment: boolean }): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = useExclusiveOverlay('canvas-shortcuts');
   const returnFocus = useReturnFocus(open);
@@ -367,6 +401,7 @@ function ShortcutsMenuButton({ readOnly }: { readOnly: boolean }): React.JSX.Ele
         open={open}
         onOpenChange={setOpen}
         readOnly={readOnly}
+        mayComment={mayComment}
         onCloseAutoFocus={returnFocus}
       />
     </>

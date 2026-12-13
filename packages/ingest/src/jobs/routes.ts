@@ -53,8 +53,21 @@ export const WEB_ANIMATION_CANCEL_PATH = new RegExp(`^/jobs/(${WEB_ANIMATION_CON
  */
 function namespaceOf(env: JobsEnv, containerClass: string): MiniToolEnv["MINI_TOOL_STD1"] | null {
   if (!Object.hasOwn(CLASS_BINDINGS, containerClass)) return null;
-  // Both classes share one shape; only their instance size differs.
-  return env[CLASS_BINDINGS[containerClass as MiniToolClass]];
+  // Every class shares one shape; only their instance size and image differ.
+  return env[CLASS_BINDINGS[containerClass as MiniToolClass]] ?? null;
+}
+
+/**
+ * The binding a known class is reached through when this deployment has not configured it (`MINI_TOOL_GL` is optional,
+ * so a deployment without the GL image answers its jobs with the binding's name rather than a crash).
+ * @param env - The bindings.
+ * @param containerClass - The class a job names.
+ * @returns The missing binding's name, or null.
+ */
+function missingBinding(env: JobsEnv, containerClass: string): string | null {
+  if (!Object.hasOwn(CLASS_BINDINGS, containerClass)) return null;
+  const binding = CLASS_BINDINGS[containerClass as MiniToolClass];
+  return env[binding] === undefined ? binding : null;
 }
 
 /** The binding each web-animation class runs under. */
@@ -192,8 +205,8 @@ async function submitRenderJob(body: unknown, env: JobsEnv): Promise<Response> {
  * @param request - The request.
  * @param env - The bindings.
  * @returns 200 with the job's report; 400 for a body that is not a job or a class this Worker does not bind; 401
- *   without the secret; 409 when a planned job's id is resubmitted with a different request; 503 when the container could
- *   not start; web-animation answers as above.
+ *   without the secret; 409 when a planned job's id is resubmitted with a different request; 503 naming the binding when
+ *   the class's binding is not configured, or when the container could not start; web-animation answers as above.
  * @throws {unknown} What a job object throws.
  */
 export async function submitJob(request: Request, env: JobsEnv): Promise<Response> {
@@ -202,6 +215,12 @@ export async function submitJob(request: Request, env: JobsEnv): Promise<Respons
   const containerClass = typeof body === "object" && body !== null ? (body as { containerClass?: unknown }).containerClass : undefined;
   if (containerClass === WEB_ANIMATION_CONTAINER_CLASS) return submitWebAnimationJob(body, env);
   if (containerClass === WEB_ANIMATION_RENDER_CONTAINER_CLASS) return submitRenderJob(body, env);
+  // As for web animation, a class this deployment leaves unbound is answered before the body is read as a job.
+  const missing = typeof containerClass === "string" ? missingBinding(env, containerClass) : null;
+  if (missing !== null) {
+    noteFailure("ingest_mini_tool_binding_missing", { containerClass, binding: missing });
+    return new Response(`The ${missing} binding is not configured`, { status: 503 });
+  }
   const version = typeof body === "object" && body !== null && "schemaVersion" in body ? body.schemaVersion : undefined;
   const parsed = version === 2 ? miniToolPlanJobRequestSchema.safeParse(body) : miniToolJobRequestSchema.safeParse(body);
   if (!parsed.success) return new Response("Not a job", { status: 400 });
@@ -223,8 +242,8 @@ export async function submitJob(request: Request, env: JobsEnv): Promise<Respons
  * @param env - The bindings.
  * @param containerClass - The class it was submitted to.
  * @param jobId - Its id.
- * @returns 200 with its report; 404 when that class holds no such job; 401 without the secret; 501 for a
- *   web-animation job while the feature is off.
+ * @returns 200 with its report; 404 when that class holds no such job; 401 without the secret; 503 naming the binding
+ *   when the class's binding is not configured; 501 for a web-animation job while the feature is off.
  */
 export async function readJob(request: Request, env: JobsEnv, containerClass: string, jobId: string): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
@@ -235,6 +254,8 @@ export async function readJob(request: Request, env: JobsEnv, containerClass: st
     const report = await stub.report();
     return report === null ? new Response("No such job", { status: 404 }) : Response.json(report);
   }
+  const missing = missingBinding(env, className);
+  if (missing !== null) return new Response(`The ${missing} binding is not configured`, { status: 503 });
   const namespace = namespaceOf(env, className);
   if (namespace === null) return new Response("No such job", { status: 404 });
   const report = await stubNamed(namespace, decodeURIComponent(jobId)).report();

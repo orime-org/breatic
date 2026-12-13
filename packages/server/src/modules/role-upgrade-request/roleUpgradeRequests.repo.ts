@@ -4,7 +4,7 @@
 /**
  * Role-upgrade requests repository — `role_upgrade_requests` table.
  *
- * A viewer asks for edit rights and the project's owner answers later. The
+ * A viewer or commenter asks for edit rights and the project's owner answers later. The
  * request used to live as a row in `notifications`, which has `read_at` and
  * nothing else: no status, no uniqueness, no expiry. It owns a table now, and
  * this module is the only place that table is touched.
@@ -49,6 +49,8 @@ export interface LockedRoleUpgradeRequest {
   projectId: string;
   requesterUserId: string;
   requestedRole: string;
+  /** The role the requester held when asking. */
+  fromRole: "viewer" | "commenter";
   status: RoleUpgradeStatus;
   /** The bell entry to mark read when this request leaves `pending`. */
   notificationId: string | null;
@@ -121,8 +123,9 @@ export interface CreatedRoleUpgradeRequest {
  * correct as one step.
  * @param input - The request to create.
  * @param input.projectId - Project the upgrade is asked for.
- * @param input.requesterUserId - The viewer asking.
+ * @param input.requesterUserId - The viewer or commenter asking.
  * @param input.requestedRole - Role being asked for.
+ * @param input.fromRole - The role the requester holds now.
  * @param input.message - Optional note for the decider.
  * @param input.expiresAt - When this request stops being answerable.
  * @param input.tx - Optional enclosing transaction.
@@ -135,6 +138,7 @@ export async function createPending(input: {
   projectId: string;
   requesterUserId: string;
   requestedRole: string;
+  fromRole: "viewer" | "commenter";
   message?: string;
   expiresAt: Date;
   tx?: DbTx;
@@ -153,6 +157,7 @@ export async function createPending(input: {
         projectId: input.projectId,
         requesterUserId: input.requesterUserId,
         requestedRole: input.requestedRole,
+        fromRole: input.fromRole,
         message: input.message ?? null,
         status: "pending",
         shareToken: mintShareToken(),
@@ -228,6 +233,7 @@ export async function lockRequest(
       projectId: roleUpgradeRequests.projectId,
       requesterUserId: roleUpgradeRequests.requesterUserId,
       requestedRole: roleUpgradeRequests.requestedRole,
+      fromRole: roleUpgradeRequests.fromRole,
       status: roleUpgradeRequests.status,
       notificationId: roleUpgradeRequests.notificationId,
       // `mapWith` only supplies the result type; comparison operators are
@@ -353,7 +359,7 @@ export async function cancelIfPending(
  * ignores the deadline, so copying its predicate would keep showing a request
  * that died on day eight, under a cancel button that does nothing.
  * @param projectId - Project the surface belongs to.
- * @param requesterUserId - The signed-in viewer.
+ * @param requesterUserId - The signed-in viewer or commenter.
  * @returns Their live request, or null when they have none.
  */
 export async function findLiveForRequester(

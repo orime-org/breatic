@@ -24,7 +24,7 @@ import { cn } from '@web/lib/utils';
 const KIND_ICONS: Readonly<Record<SettingKind, LucideIcon>> = { character: UserRound, scene: Clapperboard, prop: Package, shot: Film };
 
 interface DocumentRailProps {
-  /** Opens a file into the body, or null for a viewer. */
+  /** Opens a file into the body, or null for a viewer or commenter. */
   readonly onOpenDocument: (() => void) | null;
   /** Whether an opened file is being read. */
   readonly openingDocument: boolean;
@@ -36,7 +36,7 @@ interface DocumentRailProps {
   readonly unresolvedComments: number;
   /** Opens the snapshot panel, or null where the document has none. */
   readonly onOpenSnapshots: (() => void) | null;
-  /** Starts extracting a kind, or null for a viewer. */
+  /** Starts extracting a kind, or null for a viewer or commenter. */
   readonly onExtract: ((kind: SettingKind) => void) | null;
   /** The kind the extract panel shows, null when it is closed. */
   readonly extracting: SettingKind | null;

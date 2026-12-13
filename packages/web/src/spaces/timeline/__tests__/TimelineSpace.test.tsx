@@ -143,12 +143,13 @@ function seedContent(): Y.Doc {
  * @param client - This render's query cache.
  * @param connection - The open tab's connection facts.
  * @param readOnly - Whether the current Project role is Viewer.
+ * @param archived - Whether the Project is archived.
  * @returns The actual application component tree.
  * @throws {never} Never.
  */
-function surface(client: QueryClient, connection: SocketState = CONNECTED, readOnly = false): React.JSX.Element {
+function surface(client: QueryClient, connection: SocketState = CONNECTED, readOnly = false, archived = false): React.JSX.Element {
   return <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={connection}>
-    <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={readOnly} myRole={readOnly ? 'viewer' : 'editor'} /></div>
+    <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={readOnly} archived={archived} myRole={readOnly ? 'viewer' : 'editor'} /></div>
   </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
 }
 
@@ -390,6 +391,42 @@ describe('TimelineSpace content and permissions', () => {
     if (add !== null) fireEvent.click(add);
     expect(screen.queryByRole('dialog')).toBe(null);
     expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+  });
+  const LOST_WRITES: Array<[reason: string, archived: boolean, shown: string, absent: string]> = [
+    ['the archive once the Project is archived', true, 'project.archived.banner', 'timeline.errors.readonly'],
+    ['the role once the user is demoted', false, 'timeline.errors.readonly', 'project.archived.banner'],
+  ];
+  it.each(LOST_WRITES)('names in the open material form %s', async (_reason, archived, shown, absent) => {
+    seedContent();
+    const { view, client } = showTimeline();
+    const dialog = await openMaterial();
+    view.rerender(surface(client, CONNECTED, true, archived));
+    expect(within(dialog).getByTestId('timeline-confirm-material')).toBeDisabled();
+    expect.soft(dialog).toHaveTextContent(t(shown));
+    expect.soft(dialog).not.toHaveTextContent(t(absent));
+  });
+  it.each(LOST_WRITES)('names in the material form only %s when that happens during a confirm', async (_reason, archived, shown, absent) => {
+    const asset = { ...ASSET, durationSeconds: null };
+    vi.mocked(timelineApi.listVideos).mockResolvedValue({ items: [asset], nextCursor: null });
+    const videos = captureVideoElements();
+    seedContent();
+    const { view, client } = showTimeline();
+    const dialog = await openMaterial();
+    fireEvent.click(await within(dialog).findByTestId('timeline-project-video-' + asset.assetId));
+    fireEvent.click(within(dialog).getByTestId('timeline-confirm-material'));
+    // The confirm waits for the video's duration.
+    await waitFor(() => expect(videos.some((video) => video.preload === 'metadata')).toBe(true));
+    const decoder = videos.find((video) => video.preload === 'metadata')!;
+    expect(within(dialog).getByTestId('timeline-material-local')).toBeDisabled();
+
+    view.rerender(surface(client, CONNECTED, true, archived));
+    Object.defineProperty(decoder, 'duration', { configurable: true, value: 1.25 });
+    fireEvent(decoder, new Event('loadedmetadata'));
+    await waitFor(() => expect(within(dialog).getByTestId('timeline-material-local')).toBeEnabled());
+
+    expect.soft(within(dialog).queryByTestId('timeline-material-error')).toBe(null);
+    expect.soft(dialog).toHaveTextContent(t(shown));
+    expect.soft(dialog).not.toHaveTextContent(t(absent));
   });
   it('renders an addition received from another user through Yjs', async () => {
     const doc = seedContent();

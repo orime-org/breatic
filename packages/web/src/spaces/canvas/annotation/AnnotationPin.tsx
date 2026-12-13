@@ -45,8 +45,10 @@ export interface AnnotationPinProps {
   zoom: number;
   /** Whether this note is frozen (no Group can hold one, so only its own). */
   locked?: boolean;
-  /** Whether the node is selected, driving the selection ring. */
+  /** Whether the node is selected, or its sticky open, driving the selection ring. */
   selected?: boolean;
+  /** How a note sent and not yet written stands (inner#2291 design 7.1); absent for a written one. */
+  sending?: 'sending' | 'failed';
   /** Open this note's sticky, or close it when it is already open. */
   onToggle: () => void;
 }
@@ -57,7 +59,7 @@ export interface AnnotationPinProps {
  * @returns The pin element.
  */
 export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
-  const { authorName, avatarUrl, replyCount, zoom, locked, selected, onToggle } =
+  const { authorName, avatarUrl, replyCount, zoom, locked, selected, sending, onToggle } =
     props;
   const flowSize = pinFlowSize(zoom);
 
@@ -68,7 +70,8 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
       // Flow pixels: this element is the one xyflow measures.
       style={{ width: flowSize, height: flowSize }}
       className='group relative block bg-transparent p-0 focus-visible:ring-0'
-      data-testid='annotation-pin'
+      data-testid={sending === undefined ? 'annotation-pin' : 'annotation-pending-pin'}
+      data-status={sending}
       onClick={onToggle}
     >
       <span
@@ -88,6 +91,7 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
           'group-focus-visible:outline group-focus-visible:outline-1 group-focus-visible:outline-offset-1 group-focus-visible:outline-ring',
           selected === true &&
             'outline outline-1 outline-offset-1 outline-active-border',
+          sending === 'sending' && 'opacity-60',
         )}
         data-testid='annotation-pin-face'
       >
@@ -118,6 +122,15 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
             data-testid='annotation-pin-count'
           >
             {replyCount}
+          </span>
+        )}
+        {sending !== 'failed' ? null : (
+          <span
+            aria-hidden='true'
+            className='absolute -right-1.5 -top-1.5 min-w-[15px] rounded-full bg-status-error text-center text-2xs font-semibold leading-[15px] text-white'
+            data-testid='annotation-pending-pin-failed'
+          >
+            !
           </span>
         )}
         {locked !== true ? null : (

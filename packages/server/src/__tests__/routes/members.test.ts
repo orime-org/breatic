@@ -85,6 +85,18 @@ describe("PATCH /projects/:pid/members/:userId — change role", () => {
     expect(mocks.projectMembersService.changeRole).toHaveBeenCalledWith(PID, TARGET, "viewer", "user-1");
   });
 
+  it("owner can make a member a commenter; returns 200", async () => {
+    const app = createApp();
+    const res = await app.request(`/api/v1/projects/${PID}/members/${TARGET}`, {
+      method: "PATCH",
+      headers: AUTH,
+      body: JSON.stringify({ role: "commenter" }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(mocks.projectMembersService.changeRole).toHaveBeenCalledWith(PID, TARGET, "commenter", "user-1");
+  });
+
   it("rejects role='owner' in patch body with 422", async () => {
     const app = createApp();
     const res = await app.request(`/api/v1/projects/${PID}/members/${TARGET}`, {

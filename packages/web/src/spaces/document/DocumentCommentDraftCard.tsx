@@ -49,7 +49,7 @@ import {
   writeDraftWords,
 } from '@web/spaces/document/document-comment-unsent';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postDraft } from '@web/spaces/document/document-comment-post';
 import {
   CARD_READING_OUTLINE,
   CARD_SURFACE,
@@ -62,7 +62,6 @@ import {
   type MediaQuote,
 } from '@web/spaces/document/document-comment-media';
 import { useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
-import { useCommentWrite } from '@web/spaces/document/use-comment-write';
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
 
 interface DraftCardProps {
@@ -110,6 +109,45 @@ function readDraftQuote(editor: ToolEditor): string | null {
 }
 
 /**
+ * The card of a comment that can no longer be written, saying why (A21, A22).
+ * @param root0 - See the fields.
+ * @param root0.notice - Why.
+ * @param root0.reading - Whether this is the card being read.
+ * @param root0.onDismiss - Takes the notice away.
+ * @returns The card.
+ */
+export function DroppedCommentCard({ notice, reading = false, onDismiss }: {
+  notice: 'cannotWrite' | 'targetGone' | 'mediaGone';
+  reading?: boolean;
+  onDismiss: () => void;
+}): React.JSX.Element {
+  const t = useTranslation();
+  return (
+    <article
+      data-testid='doc-comment-draft-card'
+      data-selected={reading}
+      className={`${CARD_SURFACE} ${CARD_READING_OUTLINE} flex items-start gap-1`}
+    >
+      <p
+        data-testid='doc-comment-draft-dropped'
+        className='flex-1 px-1 py-0.5 text-xs text-muted-foreground'
+      >
+        {t(`spaces.document.comment.${notice}`)}
+      </p>
+      <Button
+        variant='chrome-ghost'
+        size='icon'
+        className='size-4.5 shrink-0'
+        data-testid='doc-comment-draft-dismiss'
+        onClick={onDismiss}
+      >
+        <X className='h-3 w-3' />
+      </Button>
+    </article>
+  );
+}
+
+/**
  * The card a new comment is written in.
  * @param root0 - The editor, the draft, the role, and whether it is read.
  * @param root0.editor - The editor the comment lands in.
@@ -126,7 +164,6 @@ export function DocumentCommentDraftCard({
 }: DraftCardProps): React.JSX.Element {
   const t = useTranslation();
   const mayWrite = canPostAnnotations(myRole);
-  const said = useCommentWrite();
   const { opening } = draft;
   const words = React.useSyncExternalStore(onUnsentChange, () =>
     draftWordsOf(opening),
@@ -198,52 +235,28 @@ export function DocumentCommentDraftCard({
   }, [empty, close]);
 
   const notify = useAnnotationNotices();
-  /** Posts what the user wrote, and closes the card once it has landed. */
+  /** Sends what the user wrote, and closes the card: the comment waits in the panel as sending (inner#2291 design 7.1). */
   const post = React.useCallback((): void => {
     // Words that are only spaces are not worth writing; the card stays open.
     if (words.trim().length === 0) return;
-    void said(postComment(editor, words)).then((thread) => {
-      // No thread means nothing was written, whichever way: `undefined` is a
-      // refusal `said` has already reported, `null` is `postComment` finding
-      // no range left to aim at — and the draft range plugin has already
-      // dropped the draft for that, so the notice A21 owes them is showing.
-      // Nothing else moves: the words are theirs until they send them or
-      // throw them away.
-      if (thread == null) return;
-      notify({ action: 'post', body: words }, { surface: 'document', threadId: thread.id }, words);
-      close();
+    const sent = postDraft(editor, words, {
+      failedMessage: t('spaces.document.comment.writeFailed'),
+      onLanded: (threadId) => notify({ action: 'post', body: words }, { surface: 'document', threadId }, words),
     });
-  }, [words, editor, close, said, notify]);
+    // Not sent: the Space is full, which said so, or nothing is left to aim
+    // at — and the draft range plugin has already dropped the draft for that,
+    // so the notice A21 owes them is showing. Nothing else moves: the words
+    // are theirs until they send them or throw them away.
+    if (sent) close();
+  }, [words, editor, close, notify, t]);
 
   if (draft.kind === 'dropped') {
     return (
-      <article
-        data-testid='doc-comment-draft-card'
-        data-selected={reading}
-        className={`${CARD_SURFACE} ${CARD_READING_OUTLINE} flex items-start gap-1`}
-      >
-        <p
-          data-testid='doc-comment-draft-dropped'
-          className='flex-1 px-1 py-0.5 text-xs text-muted-foreground'
-        >
-          {t(
-            draft.why === 'cannotWrite'
-              ? 'spaces.document.comment.cannotWrite'
-              : draft.media === undefined
-                ? 'spaces.document.comment.targetGone'
-                : 'spaces.document.comment.mediaGone',
-          )}
-        </p>
-        <Button
-          variant='chrome-ghost'
-          size='icon'
-          className='size-4.5 shrink-0'
-          data-testid='doc-comment-draft-dismiss'
-          onClick={close}
-        >
-          <X className='h-3 w-3' />
-        </Button>
-      </article>
+      <DroppedCommentCard
+        notice={draft.why === 'cannotWrite' ? 'cannotWrite' : draft.media === undefined ? 'targetGone' : 'mediaGone'}
+        reading={reading}
+        onDismiss={close}
+      />
     );
   }
 

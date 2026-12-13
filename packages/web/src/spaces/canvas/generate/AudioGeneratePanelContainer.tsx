@@ -75,6 +75,7 @@ import {
   checkParamCombination,
   evaluateExecute,
   extractPromptText,
+  getLocale,
   type ModelEntry,
 } from '@breatic/shared';
 import { wireParams } from '@web/spaces/canvas/generate/stand-in';
@@ -676,13 +677,16 @@ function AudioGeneratePanelBody({
     }),
     [promptFullscreen, nodeName, twoBoxes, promptLabel, closePromptFullscreen],
   );
+  // `t` stays the same function across a language switch; the lyrics title reads the active locale.
+  const locale = getLocale();
   const lyricsLayer = React.useMemo(
     () => ({
       open: promptFullscreen === 'lyrics',
       title: promptFullscreenTitle(nodeName, 'audio', t('canvas.generatePanel.musicLyricsLabel')),
       onClose: closePromptFullscreen,
     }),
-    [promptFullscreen, nodeName, t, closePromptFullscreen],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the title reads the active locale
+    [promptFullscreen, nodeName, t, locale, closePromptFullscreen],
   );
   const mentionEmptyLabel = t('canvas.generatePanel.mentionEmpty');
   // The model's pool says which `@` chips it uses (inner#2082); a model

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLocale, setLocaleMessages, t } from '@breatic/shared';
 
 import { batchGroupName } from '@web/spaces/canvas/drop-layout';
-import { createAnnotationNode, createEmptyNode, createGroupNode } from '@web/spaces/canvas/node-factory';
+import { createEmptyNode, createGroupNode } from '@web/spaces/canvas/node-factory';
 
 /** A new thing is named in its creator's interface language (inner#2384). */
 describe('default names in the creator\'s language', () => {
@@ -28,8 +28,7 @@ describe('default names in the creator\'s language', () => {
     expect(batchGroupName(3)).not.toMatch(/[A-Za-z]/);
   });
 
-  it('names a new note and a new group in the interface language', () => {
-    expect(createAnnotationNode({ x: 0, y: 0 }, 'u', '').data.name).not.toMatch(/[A-Za-z]/);
+  it('names a new group in the interface language', () => {
     expect(createGroupNode('g', { x: 0, y: 0 }, 10, 10, 'u').data.name).not.toMatch(/[A-Za-z]/);
   });
 });

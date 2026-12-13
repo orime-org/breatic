@@ -440,6 +440,7 @@ const STUDIO_ROLE_KEY: Record<string, string> = {
 /** Maps a project role payload value to its localized member-role label. */
 const PROJECT_ROLE_KEY: Record<string, string> = {
   editor: 'notifications.subtitle.invitedAsEditor',
+  commenter: 'notifications.subtitle.invitedAsCommenter',
   viewer: 'notifications.subtitle.invitedAsViewer',
 };
 

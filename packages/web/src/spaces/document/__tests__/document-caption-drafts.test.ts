@@ -97,7 +97,9 @@ describe('document caption drafts', () => {
     });
   });
 
-  it('preserves composition and local text while permission is revoked and restored', () => {
+  // inner#2291 design 7.2, the caption exception (user 2026-12-12): while read-only the draft stays on screen to copy;
+  // once the right to edit returns it is dropped for the stored caption and nothing is written.
+  it('preserves composition and local text while permission is revoked, and drops them when it is restored', () => {
     const drafts = createCaptionDrafts();
     drafts.event('video', { type: 'open', ...context });
     const session = drafts.get('video')!.session;
@@ -108,10 +110,12 @@ describe('document caption drafts', () => {
     drafts.event('video', { type: 'cancel', session, caption: 'Shared A' });
     expect(drafts.get('video')).toMatchObject({ phase: 'suspended', value: 'Pending', composing: true, session });
     drafts.event('video', { type: 'composition-end', session, value: 'Completed' });
+    expect(drafts.get('video')).toMatchObject({ phase: 'suspended', value: 'Completed', dirty: true });
     drafts.event('video', { type: 'sync', ...context });
+    expect(drafts.get('video')).toMatchObject({ base: 'Shared A', value: 'Shared A', composing: false, dirty: false });
     drafts.event('video', { type: 'commit', ...context, session, write });
-    expect(write).toHaveBeenCalledExactlyOnceWith('Completed');
-    expect(drafts.get('video')).toMatchObject({ phase: 'closed', base: 'Completed', value: 'Completed', composing: false, dirty: false });
+    drafts.event('video', { type: 'commit', ...context, session: drafts.get('video')!.session, write });
+    expect(write).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -257,14 +261,20 @@ describe('document caption drafts', () => {
     }), { seed: 1619, numRuns: 100 });
   });
 
-  it('preserves a local baseline through shared, role and target changes', () => {
+  it('preserves a local baseline through shared, role and target changes until the right to edit returns', () => {
     fc.assert(fc.property(fc.string(), fc.array(fc.tuple(fc.string(), fc.boolean(), fc.boolean()), { minLength: 1, maxLength: 12 }), (initial, updates) => {
       const drafts = createCaptionDrafts();
       drafts.event('video', { type: 'open', ...context, caption: initial });
       drafts.event('video', { type: 'input', session: drafts.get('video')!.session, value: `${initial} local` });
+      let lost = false;
+      let dropped = false;
       for (const [caption, readOnly, exists] of updates) {
         drafts.event('video', { type: 'sync', caption, readOnly, exists });
-        expect(drafts.get('video')).toMatchObject({ base: initial, value: `${initial} local`, shared: caption, dirty: true });
+        if (readOnly) lost = true;
+        else if (lost) dropped = true;
+        expect(drafts.get('video')).toMatchObject(dropped
+          ? { base: caption, value: caption, shared: caption, dirty: false }
+          : { base: initial, value: `${initial} local`, shared: caption, dirty: true });
       }
       drafts.dispose();
     }), { seed: 1620, numRuns: 100 });

@@ -100,7 +100,7 @@ describe('web i18n integration', () => {
       );
       setLocale('zh-CN');
       expect(t('chat.empty.greetingWithName', { name: '小明' })).toBe(
-        '嗨, 小明!',
+        '嗨，小明！',
       );
     });
   });

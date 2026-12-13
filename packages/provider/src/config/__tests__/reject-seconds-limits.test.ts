@@ -58,6 +58,27 @@ describe("seconds limits", () => {
     expect(limitsOf("wan-2.1-14b-vace")).toEqual([]);
   });
 
+  // inner#2047 design §13.3 "时长上下限": only what the vendor page states; a model whose page states none refuses nothing.
+  it("give the lip-sync models only the lengths their vendor pages state", () => {
+    const limitsOf = (model: string): unknown[] => modelRejects().filter((r) => r.model === model).map((r) => r.reject.limit);
+    const bound = new Set(Object.keys(shipped().media.models));
+    const models = ["sync-lipsync-2-pro", "sync-lipsync-2", "bytedance-latentsync", "veed-lipsync", "veed-lipsync-v2", "pixverse-lipsync", "kling-lipsync", "bytedance-lipsync"];
+    expect(models.filter((model) => !bound.has(model)), "lip-sync models with no provider entry").toEqual([]);
+    expect(limitsOf("sync-lipsync-3")).toEqual([{ field: "video", measure: "seconds", max: 300 }]);
+    expect(limitsOf("sync-lipsync-2-pro")).toEqual([{ field: "audio", measure: "seconds", max: 300 }]);
+    expect(limitsOf("sync-lipsync-2")).toEqual([{ field: "video", measure: "seconds", max: 120 }]);
+    const kling = limitsOf("kling-lipsync");
+    expect(kling).toHaveLength(3);
+    expect(kling).toEqual(expect.arrayContaining([
+      { field: "audio", measure: "seconds", min: 2 },
+      { field: "video", measure: "seconds", min: 2 },
+      { field: "video", measure: "seconds", max: 10 },
+    ]));
+    for (const model of ["bytedance-latentsync", "veed-lipsync", "veed-lipsync-v2", "pixverse-lipsync", "bytedance-lipsync"]) {
+      expect(limitsOf(model), model).toEqual([]);
+    }
+  });
+
   it("are handed to the application by inputLimits, in the model's order", () => {
     const provider = createProvider({ config: shipped(), keyOf: () => undefined, llmMaxRetries: 0, cleanText: (text) => text });
     expect(provider.inputLimits("bria-video-eraser-mask")).toEqual([

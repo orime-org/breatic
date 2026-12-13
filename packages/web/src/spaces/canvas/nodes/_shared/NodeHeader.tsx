@@ -19,7 +19,7 @@ interface NodeHeaderProps {
   name?: string;
   /** Selected — the name (and icon) deepen/brighten to mark the active node. */
   selected?: boolean;
-  /** Viewer mode — the name is read-only. */
+  /** Viewer or commenter mode — the name is read-only. */
   readOnly?: boolean;
   /** Locked — the node is locked, so the name is frozen (no inline edit). */
   locked?: boolean;
@@ -58,7 +58,7 @@ const NAME_WIDTH = {
  * @param root0.modality - The node modality (selects the icon).
  * @param root0.name - The current node name (blank → modality label).
  * @param root0.selected - Whether the node is selected; deepens/brightens the name + icon.
- * @param root0.readOnly - Viewer mode; disables editing.
+ * @param root0.readOnly - Viewer or commenter mode; disables editing.
  * @param root0.locked - Whether the node is locked; freezes the name (no inline edit).
  * @param root0.onRename - Called with the new name on commit.
  * @param root0.sharesLine - Whether the resolution badge shares this line.

@@ -1,0 +1,32 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "audio": [
+      {
+        "type": "string"
+      }
+    ],
+    "sync_mode": [
+      {
+        "type": "string",
+        "enum": [
+          "bounce",
+          "loop",
+          "cut_off",
+          "silence",
+          "remap"
+        ],
+        "default": "cut_off"
+      }
+    ],
+    "video": [
+      {
+        "type": "string"
+      }
+    ]
+  },
+  "required": [
+    "audio",
+    "video"
+  ]
+}

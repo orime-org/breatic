@@ -66,7 +66,7 @@ async function insertUser(): Promise<string> {
  * @param members - Its other members and their roles.
  * @returns The project's id.
  */
-async function insertProject(owner: string, members: Array<[string, "editor" | "viewer"]>): Promise<string> {
+async function insertProject(owner: string, members: Array<[string, "editor" | "commenter" | "viewer"]>): Promise<string> {
   const studio = await sql<{ id: string }[]>`SELECT id FROM studios WHERE created_by_user_id = ${owner} LIMIT 1`;
   const projectId = crypto.randomUUID();
   await sql`INSERT INTO projects (id, name, slug, studio_id, created_by_user_id) VALUES (${projectId}, 'Notices', ${`an-${projectId}`}, ${studio[0]!.id}, ${owner})`;
@@ -140,6 +140,13 @@ describe("POST /projects/:pid/annotation-notices", () => {
     const projectId = await insertProject(owner, []);
     expect((await ask(await loginCookie(owner), projectId, { mentions: [stranger] })).status).toBe(202);
     expect(await noticesOf(stranger, "annotation.mention")).toHaveLength(0);
+  });
+
+  it("tells the members a commenter names, since a commenter writes annotations", async () => {
+    const [owner, commenter] = [await insertUser(), await insertUser()];
+    const projectId = await insertProject(owner, [[commenter, "commenter"]]);
+    expect((await ask(await loginCookie(commenter), projectId, { mentions: [owner] })).status).toBe(202);
+    expect(await noticesOf(owner, "annotation.mention")).toHaveLength(1);
   });
 
   it("refuses a viewer, who cannot write annotations, and someone outside the project", async () => {

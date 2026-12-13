@@ -45,6 +45,9 @@ interface ParamOptionGroupProps {
   onLocked?: () => void;
 }
 
+/** Tailwind needs each grid class written out whole to generate it. */
+const GRID_COLUMNS = { 4: 'grid-cols-4' } as const;
+
 /**
  * How one option button looks, in every params popover and in the camera
  * command picker, so an option reads the same wherever it is offered.
@@ -52,9 +55,6 @@ interface ParamOptionGroupProps {
  * max-w + truncate: catalog values carry no length cap at the sanitize
  * boundary — a verbose value must clip inside the popover, not overflow it.
  */
-/** Tailwind needs each grid class written out whole to generate it. */
-const GRID_COLUMNS = { 3: 'grid-cols-3', 4: 'grid-cols-4' } as const;
-
 export const PARAM_OPTION_CLASS =
   // Each row takes as many options as fit at their own text width (never
   // under 3rem) and then stretches them to span the width, the last row

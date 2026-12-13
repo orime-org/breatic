@@ -28,6 +28,7 @@ import { documentBodyFragment } from '@breatic/shared';
 import {
   openSharedBody,
   mountDocumentEditor,
+  mountDocumentEditorWithRight,
   closeShared,
   focusBody,
   selectTextRange,
@@ -549,6 +550,43 @@ describe('putting the panel away', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('doc-link-popover')).not.toBeInTheDocument();
     });
+  });
+});
+
+// inner#2291 design 7.2: a Space hidden while the right goes and comes back may never render the read-only value
+// (React renders a hidden subtree at its own pace), so the readOnly prop alone cannot drop the address being typed;
+// the loss counted where the right is given does. Modelled directly: the prop stays false while the region's right
+// goes true, false, true.
+describe('an address typed in the panel when the right goes and comes back unrendered', () => {
+  const DRAFT = 'https://draft.example/unsent';
+
+  /**
+   * Open `ONE_LINK`'s link in the edit state, in a region whose right is given, and type an address.
+   * @returns Sets the region's right.
+   */
+  async function typeAnAddress(): Promise<(right: boolean) => void> {
+    const editor = openSharedBody(ONE_LINK);
+    const setRight = mountDocumentEditorWithRight(editor);
+    await openPopoverOver(editor, 3, 11);
+    fireEvent.click(screen.getByTestId('doc-link-edit'));
+    await waitFor(() => {
+      expect(screen.getByTestId('doc-link-input')).toHaveValue(HREF);
+    });
+    fireEvent.change(screen.getByTestId('doc-link-input'), { target: { value: DRAFT } });
+    return setRight;
+  }
+
+  it('is dropped', async () => {
+    const setRight = await typeAnAddress();
+    setRight(false);
+    setRight(true);
+    expect(screen.queryByDisplayValue(DRAFT)).toBeNull();
+  });
+
+  it('control: is kept when the right never went', async () => {
+    const setRight = await typeAnAddress();
+    setRight(true);
+    expect(screen.getByTestId('doc-link-input')).toHaveValue(DRAFT);
   });
 });
 

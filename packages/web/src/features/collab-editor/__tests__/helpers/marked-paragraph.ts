@@ -17,10 +17,12 @@ import type { EditorView } from '@tiptap/pm/view';
 import { expect, vi } from 'vitest';
 import * as Y from 'yjs';
 
-import { documentBodyFragment } from '@breatic/shared';
+import { DefaultThreadStoreAuth } from '@blocknote/core/comments';
+import { YjsThreadStore } from '@blocknote/core/yjs';
+import { documentBodyFragment, documentCommentThreads } from '@breatic/shared';
 import { planSpaceDelete } from '@web/features/collab-editor/space-delete-executor';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
-import { COMMENT_MARK, asCommentBody, commentsOn } from '@web/spaces/document/document-comment-extension';
+import { COMMENT_MARK, asCommentBody } from '@web/spaces/document/document-comment-extension';
 import {
   DOCUMENT_NAME,
   backspaceChar,
@@ -120,9 +122,8 @@ export async function openMarked(runs: readonly Run[]): Promise<MarkedBody> {
   const mounted = mountBody();
   let threadId: string | null = null;
   if (runs.some((run) => run.marks?.includes('comment') === true)) {
-    const store = commentsOn(mounted.editor)!.threadStore as unknown as {
-      createThread: (options: { initialComment: { body: never } }) => Promise<{ id: string }>;
-    };
+    // Seeded straight into the map with the library's own store: the page's store sends its writes to collab (inner#2291).
+    const store = new YjsThreadStore('u1', documentCommentThreads(mounted.doc) as never, new DefaultThreadStoreAuth('u1', 'editor'));
     threadId = (await store.createThread({ initialComment: { body: asCommentBody('t1') as never } })).id;
   }
   const source = new Y.Doc();

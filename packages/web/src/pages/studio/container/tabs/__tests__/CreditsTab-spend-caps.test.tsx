@@ -131,8 +131,8 @@ describe('H-34 the spend caps section', () => {
     renderTab(<CreditsTab slug='acme' />);
     const own = (await screen.findByText('186.50')).closest('tr')!;
     expect(screen.getByText('312.00')).toBeInTheDocument();
-    expect(own).toHaveTextContent('(你)');
-    expect(screen.getAllByText('(你)')).toHaveLength(1);
+    expect(own).toHaveTextContent('（你）');
+    expect(screen.getAllByText('（你）')).toHaveLength(1);
   });
 
   // inner#1968 visual round 2: one action per row keeps every row one line high in every language.

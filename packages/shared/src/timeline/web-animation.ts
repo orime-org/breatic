@@ -13,6 +13,7 @@ import { TimelineRateSchema, type TimelineRate } from "@shared/timeline/schema.j
 import { durationToFrames } from "@shared/timeline/time.js";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "@shared/upload/base64.js";
 import { WEB_ANIMATION_RUNTIME } from "@shared/timeline/web-animation-runtime.js";
+import { WebAnimationAnchorSchema, type WebAnimationAnchor } from "@shared/timeline/web-animation-anchor.js";
 
 export { WEB_ANIMATION_RUNTIME };
 
@@ -245,15 +246,7 @@ export interface WebAnimationListPage {
   totals: Record<WebAnimationListGroup, number> | null;
 }
 
-/** Where a Motion annotation points: a time in a result, and optionally a point on its frame as fractions. */
-export const WebAnimationAnchorSchema = z.object({
-  executionId: z.uuid(),
-  timeSeconds: z.number().finite().min(0),
-  point: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).strict().nullable(),
-}).strict();
-
-/** A Motion annotation's anchor. */
-export type WebAnimationAnchor = z.infer<typeof WebAnimationAnchorSchema>;
+export { WebAnimationAnchorSchema, type WebAnimationAnchor } from "@shared/timeline/web-animation-anchor.js";
 
 /**
  * Read the anchor out of a thread's metadata.

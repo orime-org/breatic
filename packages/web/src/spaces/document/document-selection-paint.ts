@@ -24,7 +24,7 @@
  * WHEN. Only while the user can see a selection at all. In an editable body
  * that is while it holds the focus. A read-only body never takes the focus —
  * it has no tabindex (`@tiptap/core` `extensions/tabindex.ts`) — yet the
- * browser still paints the words a viewer drags across, so there it is while
+ * browser still paints the words a viewer or commenter drags across, so there it is while
  * the browser's own selection sits inside the body. Either way
  * `ShowSelectionExtension` standing in for the selection while a panel holds
  * it (`DocumentLinkPopover.tsx:297-303`) counts too. Outside those the browser

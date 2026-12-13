@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useEditRightResets } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { cn } from '@web/lib/utils';
@@ -28,8 +29,11 @@ import {
   draftIn,
   onDraftChange,
 } from '@web/spaces/document/document-comment-draft-range';
+import { DOCUMENT_COMMENT_SENDING } from '@web/spaces/document/document-comment-sending-range';
+import { NEW_THREADS, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { clearReplies } from '@web/spaces/document/document-comment-unsent';
-import type { ProjectRole } from '@breatic/shared';
+import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
+import { canComment, type ProjectRole } from '@breatic/shared';
 
 import { DocumentCommentRail } from '@web/spaces/document/DocumentCommentRail';
 import {
@@ -75,7 +79,7 @@ const DocumentVersionArea = React.lazy(() =>
 interface DocumentEditorProps {
   /** The live editor and its surface, created and owned by the cache. */
   handle: ShowableEditor & Pick<DocumentEditorHandle, 'onEvict'> & Partial<Pick<DocumentEditorHandle, 'undoManager'>>;
-  /** True for a viewer. */
+  /** True for a role below Editor (Viewer, Commenter). */
   readOnly?: boolean;
   /**
    * The user's role on the project.
@@ -169,7 +173,7 @@ function cutTo(box: DOMRect, frame: DOMRect): DOMRect {
  * whole document, and the block handle's strip for the row under the pointer.
  * @param root0 - Editor chrome props.
  * @param root0.handle - The editor to render, with its surface.
- * @param root0.readOnly - True for a viewer.
+ * @param root0.readOnly - True for a role below Editor (Viewer, Commenter).
  * @param root0.myRole - The user's role on the project.
  * @param root0.files - What admits files into this body.
  * @param root0.pending - What the body's pending media blocks read.
@@ -193,6 +197,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   spaceId = null,
   writeAccess = 'unknown',
 }: DocumentEditorProps): React.JSX.Element {
+  // The link toolbar's key: each loss of the right remounts it, dropping a typed address (inner#2291 design 7.2).
+  const editRightResets = useEditRightResets();
   const body = React.useRef<HTMLDivElement>(null);
   // The same element as state, for the hooks that wait for it to exist.
   const [bodyRoot, setBodyRoot] = React.useState<HTMLDivElement | null>(null);
@@ -264,6 +270,15 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     clearReplies(handle.editor);
   }, [handle.editor]);
   const rail = useCommentRail(handle.editor);
+  // The comments sent and not yet written keep their place in the body whether or not the panel shows them
+  // (inner#2291 design 7.1). Before paint: their draft has just gone.
+  const commentStore = commentsOn(handle.editor)?.threadStore;
+  const sending = useQueuedAnnotations((commentStore === undefined ? null : threadSendGroup(commentStore, NEW_THREADS)) ?? '');
+  const placeSending = React.useCallback((): void => {
+    const view = viewOf(handle.editor);
+    view?.dispatch(view.state.tr.setMeta(DOCUMENT_COMMENT_SENDING, sending));
+  }, [handle.editor, sending]);
+  React.useLayoutEffect(placeSending, [placeSending]);
   // ScrollArea owns this viewport; pass it to document surfaces so a table's
   // nested horizontal viewport cannot become their vertical scroll boundary.
   const [viewport, setViewport] = React.useState<HTMLElement | null>(null);
@@ -316,6 +331,9 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     if (container === null) return;
     adoptDocumentEditor(handle, container);
   }, [handle]);
+
+  // Declared after the effect that mounts the editor: one built anew had no view for the effect above.
+  React.useEffect(placeSending, [placeSending]);
 
   // A bell notice asked for one of this document's threads (inner#2342): selecting it opens the panel and brings its
   // card into view, as a press on its highlight does. A thread settled since is opened all the same. Declared after the
@@ -622,16 +640,17 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           editor={handle.editor}
           viewport={viewport}
           readOnly={readOnly}
+          mayComment={canComment(myRole)}
         />
       )}
       {/* Every image, video and audio block, drawn into its node view's
           container from inside this tree (inner#1127). A viewer sees them
           too; editing controls follow permission while playback stays available. */}
       {pending === null ? (
-        <DocumentMediaViews editor={handle.editor} readOnly={readOnly} viewport={viewport} />
+        <DocumentMediaViews editor={handle.editor} readOnly={readOnly} mayComment={canComment(myRole)} viewport={viewport} />
       ) : (
         <PendingUploadsContext.Provider value={pending}>
-          <DocumentMediaViews editor={handle.editor} readOnly={readOnly} viewport={viewport} />
+          <DocumentMediaViews editor={handle.editor} readOnly={readOnly} mayComment={canComment(myRole)} viewport={viewport} />
         </PendingUploadsContext.Provider>
       )}
       {/* Each setting card's header, field marks, suggestions, style and
@@ -662,6 +681,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           editor is editable. */}
       {viewport !== null && !readOnly && (
         <DocumentLinkToolbar
+          key={editRightResets}
           editor={handle.editor}
           viewport={viewport}
           yielding={selectionHoldsText}
@@ -670,7 +690,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     </div>
   );
 
-  // A viewer gets no media entries (A11); the menus that offer them are not
+  // A viewer or commenter gets no media entries (A11); the menus that offer them are not
   // drawn for one either.
   return (
     <DocumentMediaPicker files={readOnly ? null : files}>

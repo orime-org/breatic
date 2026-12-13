@@ -10,7 +10,7 @@
  * `getNodeToolbarTransform` (`@xyflow/system@0.0.79:1492`) turns the node's
  * rect into screen coordinates and then only translates, never scales.
  *
- * Every write goes through `canvas-space`, and every draft through
+ * Every write goes to collab (inner#2291), and every draft through
  * `reduceDraft`. One box at a time across the whole sticky, and that is an
  * invariant the reducer is built on rather than a preference: §6.2's table
  * reads "an entry point does not render while a box is open", and the reducer
@@ -20,21 +20,18 @@
  * the note.
  */
 
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 import { X } from 'lucide-react';
 
-import { newId, type ProjectRole } from '@breatic/shared';
+import type { ProjectRole } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
-import {
-  addReply,
-  editAnnotationBody,
-  editReply,
-  removeReply,
-  runCanvasUndoBatch,
-} from '@web/data/yjs/canvas-space';
+import { trySendAnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
+import { docName } from '@web/data/yjs/manager';
+import { checkAdd } from '@web/data/yjs/space-write';
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -43,7 +40,6 @@ import { useAnnotationNames } from '@web/spaces/canvas/annotation/names';
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_EDITOR_CLASS,
-  NOTE_MAX_CHARS,
   NOTE_MENTION_CLASS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
@@ -62,13 +58,14 @@ import {
   canPostAnnotations,
   type AnnotationRights,
 } from '@web/spaces/canvas/annotation/rights';
-import { useCanvasActions } from '@web/spaces/canvas/canvas-actions';
 import {
   useCanvasContext,
   useCanvasSession,
   useCanvasSessionStore,
 } from '@web/spaces/canvas/canvas-context';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 
 /**
  * Whether an entry is the one the open box belongs to.
@@ -104,9 +101,9 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   locked,
 }: AnnotationStickyProps): React.JSX.Element {
   const t = useTranslation();
-  const { projectId, spaceId, readOnly, myRole } = useCanvasContext();
-  const { deleteNode } = useCanvasActions();
+  const { projectId, spaceId, myRole } = useCanvasContext();
   const viewerId = useCurrentUserStore((s) => s.user?.id);
+  const myName = useCurrentUserStore((s) => s.user?.name ?? '');
 
   // Names come from the board, which asks for everybody on it in one request
   // rather than one per sticky. Resolved from their accounts and not from the
@@ -141,12 +138,11 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     viewport.scrollTop = viewport.scrollHeight;
   }, [replyCount]);
 
-  // A locked node is frozen whole — content, name, existence (§8.4) — and a
-  // read-only viewer is a viewer whatever else the role says. Both mean "no
-  // writes here", which is what a viewer means, so they are one coercion
-  // rather than a branch each: these controls are the only way a sticky's body
-  // and its replies are ever written.
-  const role: ProjectRole = frozen || readOnly ? 'viewer' : myRole;
+  // A locked node is frozen whole — content, name, existence (§8.4) — which
+  // means "no writes here", what a viewer means. The canvas being read-only
+  // does not: a Commenter reads the canvas and still writes notes, which collab
+  // writes on their behalf (inner#2291), so the role decides.
+  const role: ProjectRole = frozen ? 'viewer' : myRole;
   const rightsFor = React.useCallback(
     (authorId: string): AnnotationRights =>
       annotationRights({ role, viewerId, authorId }),
@@ -160,46 +156,74 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     [profiles],
   );
 
-  // Judged here as one batch so a Space without room keeps the box and its
-  // words open (the size cap says why) rather than reading as a note gone.
-  // A reply and a rewrite are both words the user wrote: an add.
+  // Collab writes a note's words on the writer's behalf (inner#2291), and both
+  // a rewrite and a reply go through the send queue (design 7.1): a rewrite
+  // stands where the entry's words do, a reply at the end of the thread, until
+  // collab has written it, and then its notices go. A full Space says so before
+  // anything goes, and the box stays.
   const notify = useAnnotationNotices();
   const dataRef = React.useRef(data);
   dataRef.current = data;
-  const write = React.useCallback(
-    (at: DraftTarget, use: DraftState['use'], text: string): boolean | 'refused' => {
-      const now = Date.now();
+  const rewriteGroup = React.useCallback(
+    (replyId?: string): string => annotationSendGroup(docName.canvasSpace(projectId, spaceId), `rewrite:${nodeId}${replyId === undefined ? '' : `:${replyId}`}`),
+    [nodeId, projectId, spaceId],
+  );
+  const rewrite = React.useCallback(
+    (at: DraftTarget, text: string): boolean => {
+      const name = docName.canvasSpace(projectId, spaceId);
+      if (!checkAdd(name).ok) return false;
+      const replyId = at?.kind === 'reply' ? at.id : undefined;
       const note = dataRef.current;
-      let wrote = false;
-      const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
-        if (use === 'reply') {
-          wrote = addReply(projectId, spaceId, nodeId, {
-            id: newId(),
-            content: text,
-            createdBy: viewerId ?? '',
-            createdAt: now,
-          });
-        } else if (at?.kind === 'reply') {
-          wrote = editReply(projectId, spaceId, nodeId, at.id, text, now);
-        } else {
-          wrote = editAnnotationBody(projectId, spaceId, nodeId, text, now);
-        }
+      // Read now: by the time collab answers, the note says the new words.
+      const before = replyId === undefined ? note.content : note.replies.find((reply) => reply.id === replyId)?.content;
+      postAnnotation({
+        docName: name,
+        group: rewriteGroup(replyId),
+        write: { type: 'annotation:sticky:edit', payload: { nodeId, ...(replyId === undefined ? {} : { replyId }), body: text } },
+        text,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        // Its notices (inner#2342): a rewrite tells whoever it newly mentions.
+        onLanded: () => notify({ action: 'edit', before, body: text }, { surface: 'canvas-sticky', nodeId }, text),
       });
-      if (!written.ok) return 'refused';
-      // Its notices (inner#2342): a reply tells everyone in the thread, a rewrite whoever it newly mentions.
-      if (wrote) {
-        const target = { surface: 'canvas-sticky', nodeId } as const;
-        if (use === 'reply') {
-          const thread = [{ authorId: note.createdBy, body: note.content }, ...note.replies.map((reply) => ({ authorId: reply.createdBy, body: reply.content }))];
-          notify({ action: 'reply', body: text, thread }, target, text);
-        } else {
-          const before = at?.kind === 'reply' ? note.replies.find((reply) => reply.id === at.id)?.content : note.content;
-          notify({ action: 'edit', before, body: text }, target, text);
-        }
-      }
-      return wrote;
+      return true;
     },
-    [nodeId, projectId, spaceId, viewerId, notify],
+    [nodeId, projectId, spaceId, rewriteGroup, notify, t],
+  );
+
+  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `sticky:${nodeId}`);
+  const post = React.useCallback(
+    (text: string): boolean => {
+      const name = docName.canvasSpace(projectId, spaceId);
+      if (!checkAdd(name).ok) return false;
+      const note = dataRef.current;
+      const thread = [{ authorId: note.createdBy, body: note.content }, ...note.replies.map((reply) => ({ authorId: reply.createdBy, body: reply.content }))];
+      postAnnotation({
+        docName: name,
+        group: sendGroup,
+        write: { type: 'annotation:sticky:reply', payload: { nodeId, body: text } },
+        text,
+        failedMessage: t('spaces.document.comment.writeFailed'),
+        // Its notices (inner#2342): a reply tells everyone in the thread.
+        onLanded: () => notify({ action: 'reply', body: text, thread }, { surface: 'canvas-sticky', nodeId }, text),
+      });
+      return true;
+    },
+    [nodeId, projectId, spaceId, sendGroup, notify, t],
+  );
+  const leadAsMe = React.useCallback(() => <span className='font-medium'>{myName}</span>, [myName]);
+
+  /**
+   * Remove this note, or one of its replies, through collab.
+   * @param replyId - The reply; absent for the whole note.
+   */
+  const remove = React.useCallback(
+    (replyId?: string): void => {
+      void trySendAnnotationWrite(docName.canvasSpace(projectId, spaceId), {
+        type: 'annotation:sticky:delete',
+        payload: { nodeId, ...(replyId === undefined ? {} : { replyId }) },
+      });
+    },
+    [nodeId, projectId, spaceId],
   );
 
   /**
@@ -222,35 +246,27 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
       const held = readDraft();
       const next = reduceDraft(held.draft, action);
       if (next === held.draft) return;
-      // The write goes first, because whether it landed decides what the store
-      // is told. The entry can go between the last render and this keystroke,
-      // and by the time the effect below sees that the box is already closed —
-      // the writer's answer is the only account of where the words went.
-      const result =
-        next.commit !== undefined && write(held.target, next.use, next.commit);
-      // Refused by the size cap: the box stays as it was, words and all.
-      if (result === 'refused') return;
-      const wrote = result;
-      // A reply goes on the end of a thread that is capped at 180px, so past
-      // the fourth one the author posts into a part of the sticky they cannot
-      // see. Their own reply is the one thing they are certainly looking for.
-      if (wrote && next.use === 'reply') followTheThread.current = true;
-      const settled: DraftState =
-        next.commit === undefined || wrote
-          ? next
-          : { ...next, dropped: 'targetGone' };
-      // A closed draft is forgotten, except while it carries that notice.
-      setAnnotationDraft(
-        nodeId,
-        settled.mode === 'closed' && settled.dropped === undefined
-          ? null
-          : {
-            draft: settled,
-            target: settled.mode === 'closed' ? null : held.target,
-          },
-      );
+      /** Tell the store the next state. */
+      const settle = (): void => {
+        // A closed draft is forgotten.
+        setAnnotationDraft(
+          nodeId,
+          next.mode === 'closed' && next.dropped === undefined
+            ? null
+            : { draft: next, target: next.mode === 'closed' ? null : held.target },
+        );
+      };
+      if (next.commit === undefined) {
+        settle();
+        return;
+      }
+      if (next.use === 'reply') {
+        if (!post(next.commit)) return;
+        followTheThread.current = true;
+      } else if (!rewrite(held.target, next.commit)) return;
+      settle();
     },
-    [nodeId, readDraft, setAnnotationDraft, write],
+    [nodeId, readDraft, setAnnotationDraft, rewrite, post],
   );
 
   // §6.2's one criterion for the IME, asked by every way out of the reply box.
@@ -355,14 +371,13 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         authorName={nameOf(data.createdBy)}
         rights={offeredWhileBoxOpen(rightsFor(data.createdBy), { kind: 'body' })}
         editing={editingBody}
+        rewriteGroup={rewriteGroup()}
         ownScroller
         testId='annotation-sticky-body'
         onEdit={() => openDraft({ kind: 'body' }, 'edit', data.content)}
-        // Through the canvas, which owns the guard: a lock on the GROUP this
-        // sticky belongs to freezes its members, and a member is handed only
-        // its own `data.locked`. Writing straight to the document from here
-        // gave the note two controls with opposite answers.
-        onDelete={() => deleteNode(nodeId)}
+        // Through collab, which checks the author, the owner and the lock
+        // (inner#2291); a sticky joins no group, so its own lock is the one.
+        onDelete={() => remove()}
         onDraft={apply}
       />
 
@@ -396,6 +411,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
                   id: reply.id,
                 })}
                 editing={editing}
+                rewriteGroup={rewriteGroup(reply.id)}
                 testId={`annotation-sticky-reply-${reply.id}`}
                 onEdit={() =>
                   openDraft(
@@ -404,15 +420,22 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
                     reply.content,
                   )
                 }
-                onDelete={() =>
-                  removeReply(projectId, spaceId, nodeId, reply.id)
-                }
+                onDelete={() => remove(reply.id)}
                 onDraft={apply}
               />
             );
           })}
         </NoteScroller>
       )}
+
+      <AnnotationSendEntries
+        group={sendGroup}
+        lead={leadAsMe}
+        statusAtEnd
+        statusClassName='text-note-foreground-muted'
+        className='nodrag border-t border-note-border px-2 py-1.5'
+        textClassName='text-xs'
+      />
 
       {draft.dropped === undefined ? null : (
         // Where the words went, when it was not this person's doing. It needs

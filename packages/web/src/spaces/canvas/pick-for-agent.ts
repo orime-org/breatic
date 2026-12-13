@@ -14,38 +14,32 @@
  */
 
 import type { QueryClient } from '@tanstack/react-query';
-import type { ModelCatalog, Voice } from '@breatic/shared';
+import type { ModelCatalog } from '@breatic/shared';
 
 import type * as Y from 'yjs';
 
 import { nodeDataMap, readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { itemForPick } from '@web/spaces/canvas/attach-nodes';
 import type { NodeReaders } from '@web/spaces/canvas/attach-nodes';
-import { firstVoiceKey, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
+import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
+import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { attachToChat } from '@web/stores/attach-to-chat';
 
 /**
  * How a pick reads what the node views do not carry: each node's stored data,
- * what it would run from the catalog, and its model's first voice from the
- * cache, asking for nothing. Shared by "Add to agent" and the open Space sent
- * with a chat message (inner#1413), so the two read a node the same way.
- * @param queryClient - Holds each model's first voice.
+ * what it would run from the catalog, and its model's first voice. Shared by
+ * "Add to agent", the canvas read for the Agent (inner#1413) and the press of
+ * a card that changes nodes on the canvas (inner#2039), so all three read a
+ * node the same way.
  * @param catalog - The model catalog, for what each node would run.
  * @param doc - The canvas document holding the nodes.
+ * @param firstVoiceOf - Reads each model's first voice.
  * @returns The readers.
  * @throws {never} Never.
  */
-export function pickReaders(
-  queryClient: QueryClient,
-  catalog: ModelCatalog,
-  doc: Y.Doc,
-): NodeReaders {
-  return {
-    dataOf: (id) => nodeDataMap(doc, id),
-    catalog,
-    firstVoiceOf: (model) => queryClient.getQueryData<Voice | null>(firstVoiceKey(model)),
-  };
+export function pickReaders(catalog: ModelCatalog, doc: Y.Doc, firstVoiceOf: FirstVoiceOf): NodeReaders {
+  return { dataOf: (id) => nodeDataMap(doc, id), catalog, firstVoiceOf };
 }
 
 /**
@@ -54,6 +48,9 @@ export function pickReaders(
  * @param catalog - The model catalog, for what each node would run.
  * @param doc - The canvas document holding the picked nodes.
  * @param ids - The picked node ids; a group brings its members.
+ * @param space - The canvas the nodes are on, when they are on one.
+ * @param space.id - Its Space id.
+ * @param space.name - Its name.
  * @returns The item, or null for nothing to hand over.
  * @throws {never} Never; a first voice that cannot be read is left out.
  */
@@ -62,9 +59,10 @@ export async function pickForAgent(
   catalog: ModelCatalog,
   doc: Y.Doc,
   ids: readonly string[],
+  space?: { id: string; name: string },
 ): Promise<ReturnType<typeof itemForPick>> {
   return withFirstVoices(queryClient, (firstVoiceOf) =>
-    itemForPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ids, { ...pickReaders(queryClient, catalog, doc), firstVoiceOf }));
+    itemForPick({ nodes: readNodes(doc), edges: readEdges(doc) }, ids, pickReaders(catalog, doc, firstVoiceOf), space));
 }
 
 /**
@@ -75,6 +73,9 @@ export async function pickForAgent(
  * @param projectId - The project whose chat receives it.
  * @param doc - The canvas document holding the picked nodes.
  * @param ids - The picked node ids; a group brings its members.
+ * @param space - The canvas the nodes are on; a pasted clipboard is on none.
+ * @param space.id - Its Space id.
+ * @param space.name - Its name.
  * @returns Whether the catalog was read.
  * @throws {never} Never.
  */
@@ -83,6 +84,7 @@ export async function handToAgent(
   projectId: string,
   doc: Y.Doc,
   ids: readonly string[],
+  space?: { id: string; name: string },
 ): Promise<boolean> {
   let catalog: ModelCatalog;
   try {
@@ -90,7 +92,7 @@ export async function handToAgent(
   } catch {
     return false;
   }
-  const item = await pickForAgent(queryClient, catalog, doc, ids);
+  const item = await pickForAgent(queryClient, catalog, doc, ids, space);
   await attachToChat(projectId, item ? [item] : []);
   return true;
 }

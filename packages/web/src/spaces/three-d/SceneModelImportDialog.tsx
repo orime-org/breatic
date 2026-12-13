@@ -24,6 +24,8 @@ interface SceneModelImportDialogProps {
   onOpenChange: (open: boolean) => void;
   controller: ModelImportController;
   canEdit: boolean;
+  /** The Project is archived, which is then why nothing can be imported. */
+  archived?: boolean;
   maxInputBytes: number;
   /** Told the new task row once the upload has one. */
   onStarted?: (taskId: string) => void;
@@ -49,15 +51,17 @@ function allowDrop(event: React.DragEvent<HTMLDivElement>): void {
  * @param props.onOpenChange - Hides or reopens the view without cancelling work.
  * @param props.controller - Import owner retained while the Space is open.
  * @param props.canEdit - Current scene write permission.
+ * @param props.archived - The Project is archived.
  * @param props.maxInputBytes - Configured input-byte budget shown before selection.
  * @param props.onStarted - Told the new task row once the upload has one.
  * @returns The approved file, preview and model-information dialog.
  * @throws {never} Import failures remain visible in the controller snapshot.
  */
-export const SceneModelImportDialog = React.memo(function SceneModelImportDialog({ open, onOpenChange, controller, canEdit, maxInputBytes, onStarted }: SceneModelImportDialogProps): React.JSX.Element {
+export const SceneModelImportDialog = React.memo(function SceneModelImportDialog({ open, onOpenChange, controller, canEdit, archived = false, maxInputBytes, onStarted }: SceneModelImportDialogProps): React.JSX.Element {
   const snapshot = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const t = useTranslation();
   const id = React.useId();
+  const readOnlyHint = t(archived ? 'project.archived.banner' : 'spaces.threeD.importModel.readOnlyHint');
   const fileInput = React.useRef<HTMLInputElement>(null);
   const folderInput = React.useRef<HTMLInputElement>(null);
   const appendFiles = React.useRef(false);
@@ -234,7 +238,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
             <div className='space-y-3 text-center'>
               {canEdit ? <Upload className='mx-auto size-7 text-muted-foreground' /> : <Lock className='mx-auto size-6 text-muted-foreground' />}
               <p>{canEdit ? t('spaces.threeD.importModel.dropFiles') : t('spaces.threeD.importModel.readOnly')}</p>
-              <p className='max-w-[340px] text-sm text-muted-foreground'>{canEdit ? t('spaces.threeD.importModel.resourceHint') : t('spaces.threeD.importModel.readOnlyHint')}</p>
+              <p className='max-w-[340px] text-sm text-muted-foreground'>{canEdit ? t('spaces.threeD.importModel.resourceHint') : readOnlyHint}</p>
             </div>
           </div> : <div className='grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4'>
             <div className='h-[300px] min-w-0 overflow-hidden rounded-chrome border border-border bg-muted/30'>
@@ -254,7 +258,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
                 : error instanceof ModelImportError && error.code === 'entry' ? <p className='text-sm text-muted-foreground'>{errorText}</p>
                   : error ? <div className='space-y-2'><p className='flex items-start gap-2 text-sm text-status-error'><TriangleAlert className='mt-0.5 size-4 shrink-0' /><span>{errorText}</span></p>{error instanceof ModelImportError && error.budget && <p className='pl-6 text-xs text-muted-foreground'>{budgetText(t, error.budget, getLocale())}</p>}{error instanceof ModelImportError && error.detail && <p className='break-all pl-6 text-xs text-muted-foreground'>{error.detail}</p>}{snapshot.missing.length > 0 && <ScrollArea viewportClassName='max-h-24'><div className='space-y-1 pl-6 text-xs text-muted-foreground'>{snapshot.missing.map((path) => <p className='break-all' key={path}>{path}</p>)}</div></ScrollArea>}</div>
                     : <p className='flex items-center gap-2 text-sm'><Check className='size-4 shrink-0 text-status-success' />{t('spaces.threeD.importModel.ready')}</p>}
-              {!canEdit && <p className='text-sm text-muted-foreground'>{t('spaces.threeD.importModel.readOnlyHint')}</p>}
+              {!canEdit && <p className='text-sm text-muted-foreground'>{readOnlyHint}</p>}
               {(snapshot.missing.length > 0 || supplementing) && <Button ref={addResourcesButton} variant='outline' className='w-fit' loading={supplementing} onClick={supplement} disabled={busy || !canEdit}>{t('spaces.threeD.importModel.addResources')}</Button>}
               {prepared?.warnings?.length ? <div className='space-y-1 text-xs text-muted-foreground'><p>{t('spaces.threeD.importModel.optionalExtensions')}</p>{prepared.warnings.map((warning) => <p key={warning} className='break-all'>{warning}</p>)}</div> : null}
               {snapshot.paths.length > 0 && <Button variant='ghost' size='compact' className='w-fit text-xs text-muted-foreground' icon={detailsIcon} onClick={toggleDetails}>{details ? t('spaces.threeD.importModel.hideFiles') : t('spaces.threeD.importModel.showFiles')}</Button>}

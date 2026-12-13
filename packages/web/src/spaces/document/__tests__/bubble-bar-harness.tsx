@@ -25,8 +25,10 @@ import { DOMParser } from '@tiptap/pm/model';
 import { AllSelection, TextSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 
-import { documentBodyFragment, encodeInitialSpaceContent } from '@breatic/shared';
+import { documentBodyFragment, encodeInitialSpaceContent, type ProjectRole } from '@breatic/shared';
+import type { DocumentCommentAuthInput } from '@web/spaces/document/document-comment-auth';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { DocumentProjectProvider } from '@web/spaces/document/document-project-context';
@@ -52,15 +54,17 @@ let doc: Y.Doc | null = null;
  * body into an unmounted editor would reach a private document. The surface is
  * what {@link mountDocumentEditor} then moves into the page.
  * @param bodyHtml - The body's HTML, or an empty string for an empty document.
+ * @param readWho - Who is reading, for an editor with comments wired; left out, it has none.
  * @returns The editor, holding the body.
  */
-export function openSharedBody(bodyHtml: string): HarnessEditor {
+export function openSharedBody(bodyHtml: string, readWho?: () => DocumentCommentAuthInput): HarnessEditor {
   if (!doc) {
     doc = new Y.Doc();
     Y.applyUpdate(doc, encodeInitialSpaceContent('document'));
   }
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
+    ...(readWho === undefined ? {} : { comments: { doc, readWho } }),
   });
   live.push(editor);
   const surface = document.createElement('div');
@@ -129,6 +133,7 @@ export function closeShared(): void {
  *   hand its words to the Agent; left out, the editor is mounted outside one.
  * @param asSpaceTab - Mount it the way a Space tab does, inside
  *   `React.Activity`, so it can be hidden and shown again.
+ * @param myRole - The user's role; left out, a viewer when read-only and an editor otherwise.
  * @returns Hides or shows the tab; does nothing unless `asSpaceTab`.
  */
 export function mountDocumentEditor(
@@ -136,6 +141,7 @@ export function mountDocumentEditor(
   readOnly = false,
   projectId?: string,
   asSpaceTab = false,
+  myRole?: ProjectRole,
 ): (hidden: boolean) => void {
   const surface = surfaces.get(editor);
   if (!surface) throw new Error('open the editor with openSharedBody first');
@@ -143,7 +149,7 @@ export function mountDocumentEditor(
     <DocumentEditor
       handle={{ editor, surface, onEvict: () => () => undefined }}
       readOnly={readOnly}
-      myRole={readOnly ? 'viewer' : 'editor'}
+      myRole={myRole ?? (readOnly ? 'viewer' : 'editor')}
     />
   );
   const tree = (hidden: boolean): React.JSX.Element => {
@@ -158,6 +164,25 @@ export function mountDocumentEditor(
   return (hidden) => {
     if (asSpaceTab) rerender(tree(hidden));
   };
+}
+
+/**
+ * Mounts an editor opened with {@link openSharedBody} for an Editor, in a region whose right to edit can be taken and
+ * given back while the editor's own `readOnly` stays false: a Space tab hidden while that happens may never render
+ * the read-only value (inner#2291 design 7.2).
+ * @param editor - The editor, opened with `openSharedBody`.
+ * @returns Sets the region's right to edit.
+ * @throws {Error} When the editor was not opened with `openSharedBody`.
+ */
+export function mountDocumentEditorWithRight(editor: HarnessEditor): (right: boolean) => void {
+  const surface = surfaces.get(editor);
+  if (!surface) throw new Error('open the editor with openSharedBody first');
+  const body = <DocumentEditor handle={{ editor, surface, onEvict: () => () => undefined }} myRole='editor' />;
+  const tree = (right: boolean): React.JSX.Element => (
+    <TooltipProvider><EditRightProvider value={right}>{body}</EditRightProvider></TooltipProvider>
+  );
+  const { rerender } = render(tree(true));
+  return (right) => rerender(tree(right));
 }
 
 /**

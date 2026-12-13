@@ -8,6 +8,7 @@ import {
   OVERLAY_CLASS,
   OVERLAY_CONTENT_CLASS,
 } from '@web/components/ui/dialog';
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
@@ -23,7 +24,7 @@ import { cn } from '@web/lib/utils';
  * one. Action, Cancel and Escape close it, Escape also while the Action is
  * waiting for the server.
  */
-const AlertDialog = AlertDialogPrimitive.Root;
+const AlertDialog = closesWithEditRight(AlertDialogPrimitive.Root);
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 

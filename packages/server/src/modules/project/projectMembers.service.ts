@@ -33,7 +33,7 @@ export async function list(projectId: string): Promise<ProjectMember[]> {
 
 /**
  * List a project's eligible owner-transfer recipients — active project members
- * (`editor` / `viewer`) who are ALSO active non-guest members of the project's
+ * (`editor` / `commenter` / `viewer`) who are ALSO active non-guest members of the project's
  * studio (ADR D3, 2026-07-08). The transfer route gates the caller as the
  * `owner`; the frontend recipient picker renders exactly this set (merged with
  * display profiles). Keeping the two-layer eligibility here means the picker can
@@ -60,14 +60,14 @@ export async function getOwner(projectId: string): Promise<string | null> {
 }
 
 /**
- * Change a member's role (editor ↔ viewer; owner cannot be PATCH'd).
+ * Change a member's role (among editor, commenter and viewer; owner cannot be PATCH'd).
  *
  * The role check and the write share one transaction, and the check takes a
  * row lock — see {@link remove} for why an unlocked check here is not a check
  * at all.
  * @param projectId - Project UUID
  * @param targetUserId - Member whose role is changing
- * @param newRole - 'editor' or 'viewer'
+ * @param newRole - 'editor', 'commenter' or 'viewer'
  * @param actorUserId - Acting user (activity feed attribution); optional for legacy callers
  * @throws {NotFoundError} if no active member row matches
  * @throws {ConflictError} if the target is the owner (use transfer-owner)

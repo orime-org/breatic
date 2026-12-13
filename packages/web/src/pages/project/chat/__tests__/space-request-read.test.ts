@@ -719,3 +719,116 @@ describe('a read the Agent made on its own (inner#2258)', () => {
     expect(got[1]!.total_chars).toBeGreaterThan(0);
   });
 });
+
+const { addEdge } = await import('@web/data/yjs/canvas-space');
+
+describe('the read record a read canvas carries (inner#2039 design 5.1)', () => {
+  /** A node of the read record, as the answer carries it. */
+  type ReadNode = { id: string; partial?: boolean; cut?: string[]; text?: string } & Record<string, unknown>;
+
+  /**
+   * The state a canvas of text nodes with words, wired in order, encodes to.
+   * @param bodies - Each node's id and words, earliest made first.
+   * @returns The update.
+   */
+  function wordsUpdate(bodies: ReadonlyArray<readonly [string, string]>): Uint8Array {
+    const seed = `seed-${Math.random().toString(36).slice(2)}`;
+    bodies.forEach(([id, words], i) => {
+      addNode(seed, 'src', {
+        id,
+        type: 'text',
+        position: { x: 0, y: 0 },
+        data: { name: `Node ${id}`, content: words, createdAt: i + 1, createdBy: 'u1', locked: false, attachments: [] },
+      });
+    });
+    for (let i = 1; i < bodies.length; i += 1) {
+      const source = bodies[i - 1]![0];
+      const target = bodies[i]![0];
+      addEdge(seed, 'src', { id: `${source}->${target}`, source, target });
+    }
+    return Y.encodeStateAsUpdate(getDoc(docName.canvasSpace(seed, 'src')));
+  }
+
+  /**
+   * The read record of the one Space read, its nodes in id order.
+   * @param got - What was read.
+   * @returns The record.
+   */
+  function recordOf(got: Got): { spaceId: string; spaceName: string; nodes: ReadNode[]; edges: unknown[] } {
+    const record = (got[0] as { canvas?: { spaceId: string; spaceName: string; nodes: ReadNode[]; edges: unknown[] } }).canvas;
+    if (record === undefined) throw new Error('the read canvas carries no read record');
+    return { ...record, nodes: [...record.nodes].sort((x, y) => (x.id < y.id ? -1 : 1)) };
+  }
+
+  it('carries each node\'s fields and the links between them beside the content the model reads', async () => {
+    holdSynced(docName.canvasSpace(PID, canvas.id), wordsUpdate([['a', 'Alpha words'], ['b', 'Beta words']]));
+
+    const got = await read([{ id: 'c1' }]);
+
+    expect(recordOf(got)).toEqual({
+      spaceId: 'c1',
+      spaceName: 'Cast',
+      nodes: [
+        { id: 'a', type: 'text', name: 'Node a', locked: false, text: 'Alpha words', partial: false, cut: [] },
+        { id: 'b', type: 'text', name: 'Node b', locked: false, text: 'Beta words', partial: false, cut: [] },
+      ],
+      edges: [{ source: 'a', target: 'b' }],
+    });
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', spaces: got }).success).toBe(true);
+  });
+
+  it('carries only the nodes a part was read for, and no link to a node it did not read', async () => {
+    holdSynced(docName.canvasSpace(PID, canvas.id), wordsUpdate([['a', 'Alpha words'], ['b', 'Beta words']]));
+
+    const got = await read([{ id: 'c1', node_ids: ['a'] }]);
+
+    expect(recordOf(got).nodes.map((n) => n.id)).toEqual(['a']);
+    expect(recordOf(got).edges).toEqual([]);
+  });
+
+  it('carries no read record for a canvas it could not read', async () => {
+    const pending = read([{ id: 'c1' }], { limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 5_000 } });
+    const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
+    reader.emit('authenticationFailed', { reason: 'Forbidden' });
+
+    const got = await pending;
+
+    expect(got[0]).toMatchObject({ state: 'gone' });
+    expect(got[0]).not.toHaveProperty('canvas');
+  });
+
+  it('marks a node fitted to its name as partial and a node whose words were cut with the field cut, keeping both values whole', async () => {
+    const alpha = `Alpha ${'a'.repeat(400)}`;
+    const beta = `Beta ${'b'.repeat(400)}`;
+    holdSynced(docName.canvasSpace(PID, canvas.id), wordsUpdate([['a', alpha], ['b', beta]]));
+    // The length at which the earlier node goes by name only and the later one
+    // keeps a cut text, found with the packing the read itself uses.
+    const { readCanvas, fitCanvasContent } = await import('@web/pages/project/chat/space-context');
+    const fitted = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, CATALOG, () => null);
+    let max = 0;
+    for (let at = 1_500; at > 40; at -= 1) {
+      const { detail } = fitCanvasContent(fitted, at, { id: canvas.id, name: canvas.name });
+      if (detail.names_only === 1 && detail.texts_cut === 1) {
+        max = at;
+        break;
+      }
+    }
+    expect(max).toBeGreaterThan(0);
+
+    const got = await read([{ id: 'c1' }], { queryClient: warmClient(), limits: { spaceReadMaxChars: max, spaceReadTimeoutMs: 5_000 } });
+
+    const sent = JSON.parse((got[0] as { content: string }).content) as { nodes: Array<Record<string, unknown>> };
+    expect(Object.keys(sent.nodes.find((n) => n.id === 'a') ?? {}).sort()).toEqual(['id', 'name', 'type']);
+    const [a, b] = recordOf(got).nodes;
+    expect(a).toMatchObject({ id: 'a', partial: true, cut: [], text: alpha });
+    expect(b).toMatchObject({ id: 'b', partial: false, cut: ['text'], text: beta });
+  });
+
+  it('marks nothing when the whole canvas fits', async () => {
+    holdSynced(docName.canvasSpace(PID, canvas.id), wordsUpdate([['a', 'Alpha words'], ['b', 'Beta words']]));
+
+    const got = await read([{ id: 'c1' }]);
+
+    expect(recordOf(got).nodes.map((node) => [node.partial, node.cut])).toEqual([[false, []], [false, []]]);
+  });
+});

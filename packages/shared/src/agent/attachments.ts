@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { ChatAttachedChip } from "@shared/schemas/api.js";
+import type { ReadCanvas } from "@shared/types/read-canvas.js";
 
 /**
  * The name an attached item travels under on the chat wire.
@@ -166,6 +167,21 @@ export function referenceCount(chips: ReadonlyArray<{ readonly id: string }>, me
 }
 
 /**
+ * What a piece of the canvas shows the model: its snapshot and the canvas it
+ * is on. The read record (inner#2039) goes to the server's proposal check, not
+ * to the model, so the same nodes are not sent twice.
+ * @param chip - An attached item.
+ * @returns Its snapshot as the model reads it.
+ * @throws {never} Never.
+ */
+export function snapshotForModel(chip: ChatAttachedChip): Record<string, unknown> {
+  if (chip.type !== "canvas" || !("read" in chip.data_snapshot)) return chip.data_snapshot;
+  const { read, ...rest } = chip.data_snapshot;
+  const { spaceId: id, spaceName: name } = (read ?? {}) as Partial<ReadCanvas>;
+  return { space: { id, name }, ...rest };
+}
+
+/**
  * The attached items, laid out the way the model reads them.
  *
  * Shared because the browser and the server measure this same text against
@@ -179,7 +195,7 @@ export function attachmentSection(chips: readonly ChatAttachedChip[]): string {
   const items = chips
     .map(
       (c, i) =>
-        `### Attachment ${String(i + 1)}: ${attachmentTitle(c)} (type: ${c.type})\n${JSON.stringify(c.data_snapshot, null, 2)}`,
+        `### Attachment ${String(i + 1)}: ${attachmentTitle(c)} (type: ${c.type})\n${JSON.stringify(snapshotForModel(c), null, 2)}`,
     )
     .join("\n\n");
   return `## Attached content (a snapshot taken when it was attached)\n\n${items}`;

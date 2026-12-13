@@ -69,7 +69,7 @@ interface DocumentVersionAreaProps {
   scope: DocumentScope;
   /** The panel's switch. */
   versions: DocumentVersions;
-  /** True for a viewer: nothing that writes is drawn. */
+  /** True for a viewer or commenter: nothing that writes is drawn. */
   readOnly: boolean;
   /** The body's scroller, which also scrolls the preview. */
   viewport: HTMLElement | null;
@@ -127,7 +127,7 @@ function useControllerState(controller: VersioningController): VersioningControl
  * @param props.onEvict - Subscribes to the live body's editor being evicted.
  * @param props.scope - The document.
  * @param props.versions - The panel's switch.
- * @param props.readOnly - Whether the user is a viewer.
+ * @param props.readOnly - Whether the user is a viewer or commenter.
  * @param props.viewport - The body's scroller.
  * @param props.columnStyle - The text column's padding.
  * @returns The preview column and the panel.
@@ -621,7 +621,7 @@ interface SnapshotRowProps {
  * @param props.row - The snapshot.
  * @param props.active - Whether it is shown or compared.
  * @param props.shown - Whether the preview shows it.
- * @param props.readOnly - Whether the user is a viewer.
+ * @param props.readOnly - Whether the user is a viewer or commenter.
  * @param props.disabled - Whether pressing is off.
  * @param props.onShow - Shows a snapshot.
  * @param props.onCompare - Compares a snapshot with what is shown.

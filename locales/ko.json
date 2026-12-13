@@ -85,7 +85,7 @@
       "restore_limit_reached": "{limit, plural, other {이 스튜디오의 요금제에서는 프로젝트를 최대 #개까지 둘 수 있습니다. 다른 프로젝트를 보관하거나 업그레이드하면 복원할 수 있습니다.}}",
       "collaborator_limit_reached": "{limit, plural, =0 {이 프로젝트에는 협업자를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 프로젝트의 협업자는 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
       "collaborator_limit_reached_for_invitee": "이 프로젝트의 협업자 자리가 모두 찼습니다. 소유자에게 자리를 비워 달라고 요청하세요.",
-      "only_viewer_can_request_upgrade": "역할 승급은 열람자만 신청할 수 있습니다",
+      "only_viewer_can_request_upgrade": "역할 승급은 열람자와 댓글 작성자만 신청할 수 있습니다",
       "no_active_owner": "이 프로젝트에는 현재 소유자가 없습니다",
       "not_found": "프로젝트를 찾을 수 없습니다",
       "archived": "이 프로젝트는 보관되어 보기만 할 수 있습니다.",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} 님이 {project}에 초대했습니다",
-        "lead": "<b>{inviter}</b> 님이 프로젝트 <b>{project}</b>에 <code>{role, select, editor {편집자} viewer {열람자} other {멤버}}</code>(으)로 초대했습니다.",
+        "lead": "<b>{inviter}</b> 님이 프로젝트 <b>{project}</b>에 <code>{role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} other {멤버}}</code>(으)로 초대했습니다.",
         "action": "초대 열기"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} 님이 {project}에서 더 높은 역할을 요청했습니다",
-        "lead": "<b>{requester}</b> 님이 <b>{project}</b>에서 <code>{role, select, editor {편집자} viewer {열람자} owner {소유자} other {{role}}}</code>(이)가 되기를 요청했습니다.",
+        "lead": "<b>{requester}</b> 님이 <b>{project}</b>에서 <code>{role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} owner {소유자} other {{role}}}</code>(이)가 되기를 요청했습니다.",
         "action": "이 요청 보기"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 님이 {project}에 초대했습니다",
-        "lead": "<b>{inviter}</b> 님이 프로젝트 <b>{project}</b>에 <code>{role, select, editor {편집자} viewer {열람자} other {멤버}}</code>(으)로 초대했습니다.",
+        "lead": "<b>{inviter}</b> 님이 프로젝트 <b>{project}</b>에 <code>{role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} other {멤버}}</code>(으)로 초대했습니다.",
         "action": "가입하고 참여"
       },
       "studio_signup_invite": {
@@ -247,7 +247,16 @@
       "trackingStale": "추적 결과가 현재 선택과 더 이상 일치하지 않습니다. 선택 영역을 다시 추적하세요.",
       "transparentSource": "이 도구는 투명 영역이 있는 동영상을 지원하지 않습니다.",
       "expandTooLong": "확장은 최대 {max}초 길이의 동영상을 지원합니다.",
-      "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다. 확장 범위를 줄이세요."
+      "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다. 확장 범위를 줄이세요.",
+      "lipSyncModelUnavailable": "이 립싱크 모델은 사용할 수 없습니다. 다른 모델을 선택하세요.",
+      "lipSyncDurationOutOfRange": "{max, select, none {이 모델의 결과 길이는 {min}초 이상이어야 합니다.} other {이 모델의 결과 길이는 {min}–{max}초여야 합니다.}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {인물 추적은 {min}초 이상 분량의 동영상만 처리합니다.} other {인물 추적은 {min}–{max}초 분량의 동영상만 처리합니다.}}",
+      "lipSyncTooManyPeople": "립싱크는 한 번에 최대 {max}명까지 지원합니다.",
+      "lipSyncTooManyDialogues": "립싱크 대사는 최대 {max}줄입니다.",
+      "lipSyncPeopleRunning": "인물 감지가 아직 진행 중입니다. 완료되면 다시 시도하세요.",
+      "lipSyncPeopleStale": "감지된 인물이 더 이상 이 동영상과 맞지 않습니다. 인물을 다시 감지하세요.",
+      "lipSyncStepTooLong": "이 립싱크는 너무 길어 한 번의 처리 단계로 완료할 수 없습니다. 대사나 동영상을 줄이세요.",
+      "lipSyncAnchorTooLate": "인물을 감지한 프레임이 동영상 시작 지점에서 너무 멀어 한 번에 거슬러 올라가며 추적할 수 없습니다. 더 앞쪽 프레임에서 인물을 감지하거나, 더 짧거나 해상도가 낮은 동영상을 사용하세요."
     },
     "idempotency": {
       "missing": "페이지가 업데이트되었습니다. 새로고침한 후 다시 시도하세요.",
@@ -556,7 +565,37 @@
       "total": "실행 약 {credits} 크레딧",
       "totalAtLeast": "실행 최소 {credits} 크레딧",
       "totalAtMost": "실행 최대 {credits} 크레딧",
-      "totalLeftOut": "실행 약 {credits} 크레딧, 가격 미정 {count}건"
+      "totalLeftOut": "실행 약 {credits} 크레딧, 가격 미정 {count}건",
+      "apply": "적용",
+      "applyAndRun": "적용 후 실행",
+      "where": "{name}에서",
+      "existing": "기존",
+      "rerun": "다시 생성",
+      "delete": "삭제",
+      "deleteNode": "노드: {name}",
+      "deleteEdge": "연결: {from} → {to}",
+      "locate": "위치 보기",
+      "conflicted": "적용하지 않았습니다: {list}. 에이전트에게 캔버스를 다시 읽게 해 주세요.",
+      "conflict": {
+        "gone": "“{name}”이(가) 캔버스에 없습니다",
+        "type": "“{name}”이(가) 다른 종류의 노드가 되었습니다",
+        "locked": "“{name}”이(가) 잠겨 있습니다",
+        "running": "“{name}”을(를) 생성 중이라 삭제할 수 없습니다",
+        "model": "“{name}”의 모드나 모델이 제안 이후에 바뀌었습니다",
+        "changed": "“{name}”이(가) 제안 이후에 편집되었습니다"
+      },
+      "field": {
+        "name": "이름",
+        "mode": "모드",
+        "model": "모델",
+        "outputCount": "개수",
+        "prompt": "프롬프트",
+        "text": "텍스트",
+        "lyrics": "가사",
+        "shot": "샷 {n}",
+        "multiShot": "샷",
+        "shotSeconds": "샷 {n} · {before}초 → {after}초"
+      }
     },
     "documentProposal": {
       "where": "문서「{name}」",
@@ -781,27 +820,6 @@
       "noteGone": "이 노트는 삭제되었습니다.",
       "cannotWrite": "여기에는 더 이상 쓸 수 없습니다.",
       "unknownAuthor": "알 수 없음"
-    },
-    "nodeMenu": {
-      "generate": "생성",
-      "upload": "업로드",
-      "replace": "바꾸기",
-      "tools": "도구",
-      "lock": "노드 잠금",
-      "unlock": "노드 잠금 해제",
-      "resetEmpty": "빈 이미지로 초기화",
-      "history": "기록",
-      "annotate": "주석",
-      "snapshot": "스냅샷 저장",
-      "download": "다운로드",
-      "understand": "내용 읽기",
-      "transcribe": "받아쓰기",
-      "openSourceAnimation": "원본 애니메이션 열기"
-    },
-    "replaceContent": {
-      "pickBanner": "같은 종류의 노드를 선택해 그 내용으로 바꾸기",
-      "failed": "바꾸지 못했습니다. 다시 시도하세요.",
-      "pending": "바꾸는 중…"
     },
     "understand": {
       "couldNotStart": "시작하지 못했습니다. 다시 시도해 주세요.",
@@ -1134,6 +1152,27 @@
         "i23d": "이미지를 3D로"
       }
     },
+    "nodeMenu": {
+      "generate": "생성",
+      "upload": "업로드",
+      "replace": "바꾸기",
+      "tools": "도구",
+      "lock": "노드 잠금",
+      "unlock": "노드 잠금 해제",
+      "resetEmpty": "빈 이미지로 초기화",
+      "history": "기록",
+      "annotate": "주석",
+      "snapshot": "스냅샷 저장",
+      "download": "다운로드",
+      "understand": "내용 읽기",
+      "transcribe": "받아쓰기",
+      "openSourceAnimation": "원본 애니메이션 열기"
+    },
+    "replaceContent": {
+      "pickBanner": "같은 종류의 노드를 선택해 그 내용으로 바꾸기",
+      "failed": "바꾸지 못했습니다. 다시 시도하세요.",
+      "pending": "바꾸는 중…"
+    },
     "edge": {
       "delete": "연결 삭제"
     },
@@ -1287,6 +1326,9 @@
         "erase_mismatch": "모델이 돌려준 프레임 수가 구간과 맞지 않습니다. 다른 구간을 골라 다시 실행하세요.",
         "expand_rejected": "모델이 이 확장을 받지 않았습니다. 확장 영역이나 설명을 바꾼 뒤 다시 실행하세요.",
         "tracking_empty": "선택한 대상을 동영상에서 찾지 못했습니다. 선택 영역이나 설명을 바꾼 뒤 다시 추적하세요.",
+        "lipsync_no_face": "{person, select, none {사용하는 구간에서 얼굴이 보이지 않는 인물이 있습니다. 그 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.} other {사용하는 구간에서 인물 {person}의 얼굴이 보이지 않습니다. 이 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.}}",
+        "lipsync_rejected": "{person, select, none {모델이 한 인물의 동영상 또는 대사 오디오를 받지 않았습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 대사 오디오나 구간을 바꾸거나 다른 모델을 선택한 뒤 다시 실행하세요.} other {모델이 인물 {person}의 동영상 또는 대사 오디오를 받지 않았습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 대사 오디오나 구간을 바꾸거나 다른 모델을 선택한 뒤 다시 실행하세요.}}",
+        "lipsync_model_failed": "{person, select, none {모델이 한 인물의 립싱크를 끝내지 못했습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 다시 실행하거나 다른 모델을 선택하세요.} other {모델이 인물 {person}의 립싱크를 끝내지 못했습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 다시 실행하거나 다른 모델을 선택하세요.}}",
         "tracking_rejected": "모델이 이 선택 영역을 받지 않았습니다. 선택 영역이나 설명을 바꾼 뒤 다시 추적하세요."
       },
       "kind": {
@@ -1459,6 +1501,19 @@
         },
         "split": {
           "label": "분할"
+        },
+        "lip-sync": {
+          "label": "립싱크",
+          "syncMode": {
+            "cut_off": "잘라내기",
+            "silence": "무음으로 채우기",
+            "loop": "반복",
+            "bounce": "왕복",
+            "remap": "속도로 맞추기"
+          }
+        },
+        "transitions": {
+          "label": "전환"
         },
         "translate": {
           "label": "동영상 번역"
@@ -1776,7 +1831,58 @@
         "connectionUnavailable": "연결할 수 없음",
         "preparingVideo": "동영상 준비 중…",
         "preparationFailed": "동영상을 준비하지 못했습니다",
-        "tooLongToPrepare": "준비할 수 있는 길이를 초과했습니다"
+        "tooLongToPrepare": "준비할 수 있는 길이를 초과했습니다",
+        "dialoguePairs": "인물과 대사",
+        "targetPerson": "대상 인물",
+        "dialogueAudio": "대사 오디오",
+        "dialogueStartTime": "시작 시간",
+        "dialogueStartInvalid": "0초 이상의 시간을 입력하세요.",
+        "dialogueStartPastEnd": "{last}초 이전의 시간을 입력하세요. 동영상 끝보다 늦을 수 없습니다.",
+        "dialogueTimingHint": "동영상 시작을 기준으로 합니다. 각 오디오의 무음 구간은 유지됩니다.",
+        "identifyingPeople": "인물 감지 중…",
+        "peopleEmpty": "적합한 인물이 없습니다. 다시 감지하거나 다른 원본 동영상을 선택하세요.",
+        "peopleIdle": "인물을 감지한 후 대상을 선택하세요.",
+        "personCapReached": "인물은 최대 {count}명입니다",
+        "personNumber": "인물 {number}",
+        "pickAudio": "캔버스에서 오디오 노드를 선택하세요.",
+        "removeDialogue": "대사 제거",
+        "lipSyncDurationRange": "{max, select, none {이 모델은 {min}초 이상을 지원합니다. 결과는 {duration}초입니다.} other {이 모델은 {min}–{max}초를 지원합니다. 결과는 {duration}초입니다.}}",
+        "lipSyncTrackingRange": "{max, select, none {인물 추적은 {min}초 이상의 동영상을 지원합니다. 이번 실행은 {length}초를 사용합니다.} other {인물 추적은 {min}–{max}초 분량의 동영상을 지원합니다. 이번 실행은 {length}초를 사용합니다.}}",
+        "choosePerson": "인물 선택",
+        "chooseDialogueAudio": "선택",
+        "redetectPeople": "다시 감지",
+        "addDialogue": "대사 추가",
+        "swapClips": "순서 바꾸기",
+        "transition": "유형",
+        "transitionCut": "컷",
+        "transitionFade": "크로스페이드",
+        "transitionWipeLeft": "왼쪽 와이프",
+        "transitionWipeRight": "오른쪽 와이프",
+        "transitionDuration": "전환 길이",
+        "export": "내보내기",
+        "editTimeline": "타임라인 편집",
+        "preview": "미리 보기",
+        "previewUnavailable": "미리보기를 사용할 수 없습니다. 다시 시도하세요.",
+        "timelineComposition": "합성 타임라인",
+        "timelineEmpty": "타임라인이 비어 있습니다",
+        "timelineProperties": "클립 설정",
+        "timelineExportHint": "현재 타임라인을 새 비디오 노드 하나로 내보냅니다.",
+        "transitionTooShort": "클립이 너무 짧아 전환을 추가할 수 없음",
+        "timelineSlotHint": "동영상 하나를 선택하면 현재 동영상과 전환으로 이어집니다.",
+        "clipDuration": "클립 길이",
+        "overlapLimit": "최대 {limit}(짧은 클립 길이의 절반).",
+        "transitionDurationInvalid": "{min}~{max}초 사이의 값을 입력하세요.",
+        "selectedClip": "선택한 클립",
+        "selectedClipEmpty": "클립을 선택하여 설정을 편집하세요.",
+        "transitionBetween": "클립 사이 전환",
+        "timelineInstructions": "클립 양 끝을 드래그해 시작 지점과 끝 지점을 조정하고, 「순서 바꾸기」로 두 클립의 순서를 바꾼 뒤 두 클립 사이의 전환을 설정하세요. 미리보기를 재생한 후 내보내세요.",
+        "videoInputs": "동영상 입력",
+        "addVideoSlot": "동영상 추가",
+        "pickVideo": "동영상 노드 하나를 클릭해 슬롯에 넣으세요. Esc로 선택을 마칩니다.",
+        "rewind": "처음으로",
+        "pause": "일시 정지",
+        "sourceDuration": "원본 길이",
+        "video": "동영상"
       }
     },
     "template": {
@@ -3677,6 +3783,7 @@
       "ANGLE": "멀티앵글",
       "ANIMATE": "애니메이트",
       "COMPRESS": "컴프레서",
+      "COPY": "사본",
       "CROP": "자르기",
       "CUT": "컷",
       "DENOISE": "노이즈제거",
@@ -3692,6 +3799,9 @@
       "HDR": "HDR",
       "INPAINT": "부분수정",
       "INSTRUMENTAL": "반주",
+      "JOIN-AUDIO": "이어붙이기-오디오",
+      "JOIN-VIDEO": "이어붙이기-동영상",
+      "LIPSYNC": "립싱크",
       "LOUDNESS": "라우드니스",
       "MARK": "마크업",
       "MATTE": "배경제거",
@@ -3710,14 +3820,12 @@
       "SPEED": "속도",
       "SPLIT": "분할",
       "STABLE": "흔들림보정",
+      "TRANSCRIBE": "받아쓰기",
+      "TRANSITION": "전환",
+      "UNDERSTAND": "내용읽기",
       "UPSCALE": "업스케일",
       "VOCALS": "보컬",
-      "VOICE": "음성강화",
-      "COPY": "사본",
-      "UNDERSTAND": "내용읽기",
-      "TRANSCRIBE": "받아쓰기",
-      "JOIN-VIDEO": "이어붙이기-동영상",
-      "JOIN-AUDIO": "이어붙이기-오디오"
+      "VOICE": "음성강화"
     }
   },
   "auth": {
@@ -3853,7 +3961,7 @@
     "upgradeRequest": {
       "ariaLabel": "편집자 권한 요청",
       "title": "편집자 권한 요청",
-      "description": "현재 이 프로젝트의 열람자입니다. 소유자에게 메시지를 보내 편집자 권한을 요청하세요.",
+      "description": "현재 이 프로젝트의 {role}입니다. 소유자에게 메시지를 보내 편집자 권한을 요청하세요.",
       "placeholder": "소유자에게 보낼 메시지(선택)…",
       "submit": "요청 보내기",
       "sending": "보내는 중…",
@@ -3871,6 +3979,7 @@
     }
   },
   "project": {
+    "editRightLost": "이 프로젝트는 더 이상 편집할 수 없습니다.",
     "leaveGuard": {
       "title": "작업 중인데 나가시겠어요?",
       "description": "업로드, 편집 또는 실행이 아직 완료되지 않았습니다. 지금 나가면 손실될 수 있습니다.",
@@ -3982,7 +4091,7 @@
       "transferButton": "소유권 이전…",
       "transferSelectPlaceholder": "멤버 선택",
       "transferSend": "요청 보내기",
-      "transferNoCandidates": "대상 멤버가 없습니다. 먼저 같은 스튜디오에 속한 편집자 또는 열람자를 추가하세요.",
+      "transferNoCandidates": "대상 멤버가 없습니다. 먼저 같은 스튜디오에 속한 편집자, 댓글 작성자 또는 열람자를 추가하세요.",
       "transferSuccess": "{name}님에게 이전 요청을 보냈습니다.",
       "transferFailed": "이전 요청을 보내지 못했습니다. 다시 시도하세요.",
       "transferPending": "{name}의 수락을 기다리는 중입니다.",
@@ -4069,6 +4178,7 @@
         "failed": "스페이스 이름을 변경할 수 없습니다. 다시 시도해 주세요."
       }
     },
+    "annotatedReadOnlyNotice": "이 스페이스의 변경 내용은 지금 저장되지 않습니다. 작성한 주석과 댓글은 저장됩니다.",
     "readOnlyNotice": "이 스페이스는 지금 보기만 가능합니다 —— 변경한 내용은 저장되지 않습니다.",
     "lockedAria": "잠김",
     "document": {
@@ -4665,7 +4775,7 @@
         "filterEmpty": "필터에 맞는 작업이 없습니다."
       },
       "proposalBusy": "다른 생성을 제출하는 중입니다.",
-      "readOnlyCreate": "열람자는 모델을 추가, 가져오기, 생성할 수 없습니다.",
+      "readOnlyCreate": "열람자와 댓글 작성자는 모델을 추가, 가져오기, 생성할 수 없습니다.",
       "force": {
         "low_poly_skips_parts": "스마트 로우폴리에서는 파트를 분리하지 않습니다.",
         "parts_geometry_only": "파트 분리는 지오메트리만 생성합니다.",
@@ -4829,7 +4939,6 @@
       "placed": "{name}에 놓았습니다",
       "viewPlaced": "보기",
       "placing": "동영상을 캔버스에 놓는 중입니다.",
-      "readOnlyNotice": "공동 작업 인원이 가득 차 주석은 지금 보기만 가능합니다. 새로 만들기, 수정, 내보내기는 그대로 쓸 수 있습니다.",
       "reexport": "다시 내보내기",
       "replies": "답글 {count}개",
       "sourceLabel": "원본 애니메이션",
@@ -4849,7 +4958,8 @@
       "comment": "캔버스에 주석 달기",
       "shortcuts": "키보드 단축키"
     },
-    "disabledTooltip": "편집자 권한이 필요합니다"
+    "disabledTooltip": "편집자 권한이 필요합니다",
+    "commentDisabledTooltip": "댓글 작성자 권한이 필요합니다"
   },
   "viewportToolbar": {
     "aria": "뷰포트 도구",
@@ -4876,6 +4986,7 @@
   "role": {
     "owner": "소유자",
     "editor": "편집자",
+    "commenter": "댓글 작성자",
     "viewer": "열람자"
   },
   "share": {
@@ -4888,7 +4999,8 @@
     "invalidEmail": "유효한 이메일 주소를 입력해 주세요.",
     "role": {
       "view": "열람자",
-      "edit": "편집자"
+      "edit": "편집자",
+      "comment": "댓글 작성자"
     },
     "inviteSentPendingSignup": "{email}은 아직 등록되지 않았습니다. 가입을 안내하는 초대 이메일을 보냈습니다.",
     "awaitingSignup": "가입 대기 중",
@@ -4965,6 +5077,7 @@
       "studioTransferHint": "수락하면 스튜디오 관리자가 됩니다",
       "projectTransferHint": "수락하면 프로젝트 소유자가 됩니다",
       "invitedAsEditor": "편집자로 참여",
+      "invitedAsCommenter": "댓글 작성자로 참여",
       "invitedAsViewer": "열람자로 참여"
     },
     "expiresLabel": {
@@ -5001,6 +5114,7 @@
       "role": {
         "owner": "소유자",
         "editor": "편집자",
+        "commenter": "댓글 작성자",
         "viewer": "열람자"
       },
       "title": "최근",
@@ -5058,6 +5172,7 @@
       "badge": {
         "roleOwner": "소유자",
         "roleEditor": "편집자",
+        "roleCommenter": "댓글 작성자",
         "roleViewer": "열람자",
         "typePersonal": "개인",
         "typeTeam": "팀",
@@ -5417,7 +5532,7 @@
       "memberJoined": "{actor} 님이 프로젝트에 참여했습니다",
       "memberRemoved": "{actor} 님이 멤버를 제거했습니다",
       "memberLeft": "{actor} 님이 프로젝트에서 나갔습니다",
-      "memberRoleChanged": "{actor} 님이 멤버 역할을 {role}(으)로 변경했습니다",
+      "memberRoleChanged": "{actor} 님이 멤버 역할을 {role, select, owner {소유자} editor {편집자} commenter {댓글 작성자} viewer {열람자} other {{role}}}(으)로 변경했습니다",
       "ownershipTransferred": "{actor} 님이 프로젝트 소유권을 이전했습니다",
       "spaceCreated": "{actor}님이 스페이스 {spaceName}을(를) 만들었습니다",
       "spaceDeleted": "{actor}님이 스페이스 {spaceName}을(를) 삭제했습니다",
@@ -5449,7 +5564,7 @@
     "loadingTitle": "요청을 여는 중…",
     "loadingBody": "잠시만 기다려 주세요.",
     "title": "{kind, select, studio_invite {스튜디오 초대를 받았습니다} project_invite {프로젝트 초대를 받았습니다} role_upgrade {누군가 더 높은 역할을 요청했습니다} project_join {참여 요청} project_transfer {프로젝트를 넘겨받도록 요청받았습니다} studio_transfer {스튜디오를 넘겨받도록 요청받았습니다} other {답변이 필요한 일이 있습니다}}",
-    "body": "{kind, select, studio_invite {{actor} 님이 {entity}에 {role, select, maintainer {유지관리자} guest {게스트} other {멤버}}(으)로 초대했습니다.} project_invite {{actor} 님이 {entity}에 {role, select, editor {편집자} viewer {열람자} other {멤버}}(으)로 초대했습니다.} role_upgrade {{actor} 님이 {entity}에서 {role, select, editor {편집자} viewer {열람자} owner {소유자} other {{role}}}(이)가 되기를 요청했습니다.} project_join {{actor}님이 {entity} 참여를 요청했습니다.} project_transfer {{actor} 님이 {entity}의 소유자를 넘기려고 합니다.} studio_transfer {{actor} 님이 {entity}의 관리자를 맡기려고 합니다.} other {{actor} 님이 {entity}에 대한 답변을 기다리고 있습니다.}}",
+    "body": "{kind, select, studio_invite {{actor} 님이 {entity}에 {role, select, maintainer {유지관리자} guest {게스트} other {멤버}}(으)로 초대했습니다.} project_invite {{actor} 님이 {entity}에 {role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} other {멤버}}(으)로 초대했습니다.} role_upgrade {{actor} 님이 {entity}에서 {role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} owner {소유자} other {{role}}}(이)가 되기를 요청했습니다.} project_join {{actor}님이 {entity} 참여를 요청했습니다.} project_transfer {{actor} 님이 회원님을 {entity}의 소유자로 지정하려고 합니다.} studio_transfer {{actor} 님이 회원님을 {entity}의 관리자로 지정하려고 합니다.} other {{actor} 님이 {entity}에 대한 답변을 기다리고 있습니다.}}",
     "reason": "남긴 말: {message}",
     "confirm": "{kind, select, role_upgrade {승인} project_join {승인} other {수락}}",
     "decline": "{kind, select, role_upgrade {거절} project_join {거절} other {거절}}",
@@ -6171,6 +6286,12 @@
       "commentGone": "이 댓글은 삭제되었습니다",
       "threadGone": "이 주석은 삭제되었습니다"
     }
+  },
+  "annotationSend": {
+    "sending": "보내는 중",
+    "failed": "보내지 못함",
+    "retry": "다시 시도",
+    "discard": "버리기"
   },
   "glossary": {
     "studio": "스튜디오",

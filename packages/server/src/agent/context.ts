@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
-import { t } from "@breatic/shared";
+import { ROLE_RANK, t, type ProjectRole } from "@breatic/shared";
 
 /**
  * The base prompt: the persona, where the model sits in our product, what its
@@ -280,14 +280,18 @@ export function buildSystemPrompt(): string {
   return SYSTEM_PROMPT_TEMPLATE.replace("{{TERMS}}", onScreenTerms());
 }
 
-/** Breatic's things by their English name, each with the catalog key of its name on screen (inner#2384). */
+/**
+ * Breatic's things by their English name, each with the catalog key of its
+ * name on screen (inner#2384). The project roles come from `ROLE_RANK`, which
+ * the type system keeps complete, so a new role reaches the Agent's list.
+ */
 const ON_SCREEN_TERMS: readonly (readonly [string, string])[] = [
   ["Studio", "glossary.studio"], ["Project", "glossary.project"], ["Space", "glossary.space"],
   ["Work", "glossary.work"], ["Agent", "glossary.agent"], ["Slug", "glossary.slug"],
   ["Member", "glossary.member"], ["Creator", "glossary.creator"],
   ["Canvas", "spaces.kind.canvas"], ["Document", "spaces.kind.document"], ["Timeline", "spaces.kind.timeline"],
   ["3D", "spaces.kind.threeD"], ["Motion", "spaces.kind.webAnimation"],
-  ["Owner", "role.owner"], ["Editor", "role.editor"], ["Viewer", "role.viewer"],
+  ...(Object.keys(ROLE_RANK) as ProjectRole[]).map((role) => [role.charAt(0).toUpperCase() + role.slice(1), `role.${role}`] as const),
   ["Admin", "studio.container.members.roleAdmin"], ["Maintainer", "studio.container.members.roleMaintainer"],
   ["Guest", "studio.container.members.roleGuest"],
 ];

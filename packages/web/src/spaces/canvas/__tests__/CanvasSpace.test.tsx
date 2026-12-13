@@ -25,6 +25,11 @@ vi.mock('@web/data/yjs/canvas-space', async (importOriginal) => {
   return { ...actual, useCanvasSpace: vi.fn() };
 });
 
+// Real, so a case can spy on the request a new note is (inner#2291).
+vi.mock('@web/data/yjs/annotation-rpc-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/yjs/annotation-rpc-client')>()),
+}));
+
 // Pass through the tooltip primitives: the real Radix Tooltip throws without
 // the app-level TooltipProvider (App.tsx mounts it; these 38 bare renders
 // don't), and tooltip behavior is pinned precisely in GenerateToolbar.test —
@@ -83,6 +88,9 @@ vi.mock('@web/components/ui/tooltip', () => ({
 
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
+import * as annotationRpc from '@web/data/yjs/annotation-rpc-client';
+import { clearAllDocSizes } from '@web/data/yjs/doc-size';
+import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import * as blankPng from '@web/spaces/canvas/empty-image/generate-blank-png';
 import {
   CLIPBOARD_VERSION,
@@ -102,7 +110,7 @@ import { bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/
 import { addNode, getTextBody } from '@web/data/yjs/canvas-space';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
 import * as downloadLib from '@web/lib/download';
-import { canvasSessions } from '@web/stores/canvas-session';
+import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
 import { hashFile } from '@web/data/upload/hash';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { waitForUploadEnding, type UploadEnding } from '@web/data/upload/upload-status';
@@ -2479,7 +2487,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 's',
+      card: 'call-1', spaceId: 's',
       kind: 'place',
       settle,
       proposal: {
@@ -2513,7 +2521,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 's',
+      card: 'call-1', spaceId: 's',
       kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
@@ -2531,7 +2539,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 's',
+      card: 'call-1', spaceId: 's',
       kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
@@ -2554,7 +2562,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
     useCanvasStore.getState().requestProposalPlacement({
-      spaceId: 'another-canvas',
+      card: 'call-1', spaceId: 'another-canvas',
       kind: 'place',
       settle,
       proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
@@ -4580,7 +4588,12 @@ describe('how the camera follows a landed proposal', () => {
   // With a panel opening on it, the landing is framed once with the panel
   // (inner#1345); `viewportToShowPlaced` has its own tests.
   it('frames a landing whose panel opens together with that panel, in one move', () => {
-    expect(follow).toContain('showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS)');
+    expect(follow).toContain('showPlaced(left, focus.panel.nodeId, PROPOSAL_FRAME_MS)');
+  });
+
+  it('frames what a landing beside nodes already there adds, the nodes it deletes left out', () => {
+    expect(follow).toContain('showPlaced(left, added, PROPOSAL_FRAME_MS)');
+    expect(follow).toContain('node.remove === true ? [] : [i]');
   });
 });
 
@@ -5080,43 +5093,48 @@ describe('placing a note (#1881)', () => {
     // once Enter lands, so this join is the whole of A1 and it is made at
     // runtime. Without it the composer can stop creating anything and the
     // suite stays green — measured: emptying `createAnnotationAt` left all
-    // 137 cases passing.
+    // 137 cases passing. Collab writes the node and its author (inner#2291),
+    // so what the page creates is the request.
     const written = vi
-      .spyOn(canvasSpace, 'addNode')
-      .mockImplementation(() => ({ ok: true }));
+      .spyOn(annotationRpc, 'sendAnnotationWrite')
+      .mockResolvedValue({ nodeId: 'n-new' });
     armAndClickTheBoard({ x: 137, y: 241 });
     const box = screen.getByTestId('annotation-composer-input');
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    const node = written.mock.calls[0][2] as unknown as {
-      type: string;
-      position: { x: number; y: number };
-      data: { kind: string; content: string; createdBy: string };
-    };
-    expect(node.type).toBe('annotation');
-    expect(node.data.content).toBe('a cooler shot here');
-    expect(node.data.createdBy).toBe('u-1');
+    const [name, request] = written.mock.calls[0]!;
+    expect(name).toBe('project-p/canvas-s');
+    expect(request.type).toBe('annotation:sticky:create');
+    if (request.type !== 'annotation:sticky:create') return;
+    expect(request.payload.body).toBe('a cooler shot here');
     // Where it was dropped, which is half of "anywhere on the canvas" and was
     // the half nothing held: replacing the coordinate with a constant left all
     // 146 cases passing. jsdom reports a zero-sized container at the origin
     // and the viewport starts untransformed, so the flow point is the client
     // point.
-    expect(node.position).toEqual({ x: 137, y: 241 });
+    expect(request.payload.position).toEqual({ x: 137, y: 241 });
     written.mockRestore();
   });
 
   it('keeps the note box open with its words when the Space refuses the note', async () => {
-    const written = vi
-      .spyOn(canvasSpace, 'addNode')
-      .mockImplementation(() => ({ ok: false, reason: 'full' }));
-    armAndClickTheBoard({ x: 137, y: 241 });
-    const box = screen.getByTestId('annotation-composer-input');
-    fillMentionBox(box, 'a cooler shot here');
-    fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(written).toHaveBeenCalledTimes(1));
-    expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
-    written.mockRestore();
+    const written = vi.spyOn(annotationRpc, 'sendAnnotationWrite');
+    // A full Space refuses the note before anything is sent (inner#1790).
+    enterSize('project-p/canvas-s', 'F');
+    try {
+      armAndClickTheBoard({ x: 137, y: 241 });
+      const box = screen.getByTestId('annotation-composer-input');
+      fillMentionBox(box, 'a cooler shot here');
+      fireEvent.keyDown(box, { key: 'Enter' });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(written).not.toHaveBeenCalled();
+      expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
+    } finally {
+      clearAllDocSizes();
+      written.mockRestore();
+    }
   });
 
   it('asks for every name on the board at once, not once per sticky', async () => {
@@ -5397,5 +5415,85 @@ describe('the lone selected node the canvas names in the session (inner#2216)', 
     expect(lone()).toBe('a');
     unmount();
     expect(lone()).toBeNull();
+  });
+});
+
+describe('a node panel when the user loses the right to edit (inner#2291)', () => {
+  beforeEach(() => {
+    canvasSessions.clear();
+    mockUseCanvasSpace.mockReturnValue(
+      mockSpace({
+        nodes: [
+          { id: 'target', type: 'image', position: { x: 0, y: 0 }, data: { handling: false } },
+          { id: 'clip', type: 'video', position: { x: 400, y: 0 }, data: { handling: false } },
+          { id: 'sound', type: 'audio', position: { x: 800, y: 0 }, data: { handling: false } },
+          {
+            id: 'note',
+            type: 'annotation',
+            position: { x: 1200, y: 0 },
+            data: { content: 'a cooler shot here', createdBy: 'u-1', createdAt: 1, replies: [] },
+          },
+        ],
+      }),
+    );
+  });
+
+  /**
+   * Mount the Space for an Editor with a panel open on a node.
+   * @param kind - The panel.
+   * @param nodeId - The node it is open on.
+   * @returns Renders the Space again, for someone who may edit or only read.
+   */
+  function withPanel(
+    kind: NonNullable<CanvasSessionState['panelKind']>,
+    nodeId: string,
+  ): (readOnly: boolean) => void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (readOnly: boolean): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <div data-region='space'>
+          <CanvasSpace projectId='p' spaceId='s' readOnly={readOnly} />
+        </div>
+      </QueryClientProvider>
+    );
+    const view = render(tree(false));
+    act(() => {
+      canvasSessions.of('s').setState({ panelHostId: nodeId, panelKind: kind });
+    });
+    return (readOnly) => view.rerender(tree(readOnly));
+  }
+
+  /**
+   * The panel open now.
+   * @returns Its node and its kind.
+   */
+  function panel(): [string | null, CanvasSessionState['panelKind']] {
+    const { panelHostId, panelKind } = canvasSessions.of('s').getState();
+    return [panelHostId, panelKind];
+  }
+
+  it.each([
+    ['generate', 'target'],
+    ['generateVideo', 'clip'],
+    ['generateAudio', 'sound'],
+    ['resetEmpty', 'target'],
+    ['history', 'target'],
+    ['miniTool', 'target'],
+    ['transcribe', 'sound'],
+  ] as const)('closes the %s panel, and not before', (kind, nodeId) => {
+    const show = withPanel(kind, nodeId);
+    show(false);
+    expect(panel()).toEqual([nodeId, kind]);
+    show(true);
+    expect(panel()).toEqual([null, null]);
+  });
+
+  it.each([
+    ['annotation', 'note'],
+    ['tasks', 'target'],
+  ] as const)('keeps the %s panel, which reads without the right to edit', (kind, nodeId) => {
+    const show = withPanel(kind, nodeId);
+    show(true);
+    expect(panel()).toEqual([nodeId, kind]);
   });
 });

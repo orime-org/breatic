@@ -57,7 +57,7 @@ interface ContentNodeFrameProps {
  * A locked node's name is frozen: the name is on-canvas content (a header
  * label edited inline), so lock gates rename like every canvas/whiteboard tool
  * (tldraw / Miro / FigJam) — decision 2026-06-20, reversing the 2026-06-17
- * "name is metadata" carve-out. Canvas-wide viewer-role read-only is a
+ * "name is metadata" carve-out. Canvas-wide viewer/commenter read-only is a
  * separate, not-yet-plumbed concern (no role context in the canvas body).
  * @param root0 - Content node frame props.
  * @param root0.modality - Node modality, selecting the header icon + label.

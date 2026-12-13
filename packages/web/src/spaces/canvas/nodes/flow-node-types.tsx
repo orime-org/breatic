@@ -135,7 +135,7 @@ function makeFlowNode(
     // the GroupNode's own `size-full` resolves to the full rect. Content nodes
     // size to their body, so they keep the auto-height wrapper. A selected,
     // unlocked Group shows the GroupResizer handles when it has resize bounds
-    // (empty for a read-only viewer, so no handles show — see the gate below).
+    // (empty for a read-only viewer or commenter, so no handles show — see the gate below).
     const isGroup = type === 'group';
     // A Group is a container and a sticky is a remark about the board; neither
     // is an edge endpoint, so neither gets a handle. With no handle there is

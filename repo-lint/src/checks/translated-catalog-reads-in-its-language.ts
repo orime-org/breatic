@@ -27,10 +27,16 @@ const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
  */
 const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
-/** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
-/** A half-width comma between two Chinese characters; Chinese punctuation is full-width. */
-const HALF_WIDTH_COMMA_IN_CHINESE = /[\u4e00-\u9fff],[\u4e00-\u9fff]/;
+/**
+ * A half-width mark beside Chinese text; Chinese punctuation is full-width. A
+ * template prompt's half-width brackets are its markers and are not read.
+ */
+const HALF_WIDTH_MARK_IN_CHINESE = /[\u4e00-\u9fff]([,?!:;()])|([,?!:;()])\s*[\u4e00-\u9fff]/;
 
+/** The keys that name a glossary term: a synonym inside one of these names is that name, not a second one. */
+const GLOSSARY_KEY = /^(?:glossary|role|spaces\.kind)\./;
+
+/** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
 const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;
 
 /**
@@ -103,7 +109,9 @@ export const translatedCatalogReadsInItsLanguage = {
     for (const catalog of catalogs) {
       const language = TRANSLATED_CATALOG.exec(catalog)?.[1] ?? "";
       const synonyms = GLOSSARY_SYNONYMS.get(language) ?? new Map<string, string>();
-      for (const [key, value] of Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown))) {
+      const strings = Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown));
+      const glossaryNames = strings.filter(([key]) => GLOSSARY_KEY.test(key)).map(([, name]) => name);
+      for (const [key, value] of strings) {
         if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
         let text = readable(value).replace(ADDRESS, " ");
         for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
@@ -111,11 +119,13 @@ export const translatedCatalogReadsInItsLanguage = {
         for (const word of text.match(WORD) ?? []) {
           if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
         }
-        if (language.startsWith("zh") && HALF_WIDTH_COMMA_IN_CHINESE.test(value)) {
-          findings.push({ file: catalog, message: `${key} reads "," between Chinese characters: write the full-width comma (U+FF0C). Found: ${value}` });
+        const mark = language.startsWith("zh") && !MODEL_READ_KEY.test(key) ? HALF_WIDTH_MARK_IN_CHINESE.exec(readable(value)) : null;
+        if (mark !== null) {
+          findings.push({ file: catalog, message: `${key} reads "${mark[1] ?? mark[2]}" beside Chinese text: write its full-width form. Found: ${value}` });
         }
+        const unnamed = glossaryNames.reduce((rest, name) => rest.split(name).join(" "), value);
         for (const [synonym, name] of synonyms) {
-          if (value.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });
+          if (unnamed.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });
         }
       }
     }

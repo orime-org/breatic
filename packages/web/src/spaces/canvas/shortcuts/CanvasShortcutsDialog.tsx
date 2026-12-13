@@ -19,6 +19,8 @@ interface CanvasShortcutsDialogProps {
   onOpenChange: (open: boolean) => void;
   /** A read-only member sees only the rows that do something for them. */
   readOnly: boolean;
+  /** Whether the user can place notes; a Commenter can on a canvas they cannot edit. */
+  mayComment: boolean;
   /** Where focus goes when the dialog closes; the opener passes `useReturnFocus`. */
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -31,6 +33,7 @@ interface CanvasShortcutsDialogProps {
  * @param props.open - Whether the dialog shows.
  * @param props.onOpenChange - Called when the dialog asks to open or close.
  * @param props.readOnly - Whether the user cannot edit the canvas.
+ * @param props.mayComment - Whether the user can place notes.
  * @param props.onCloseAutoFocus - Focus handling on close.
  * @returns The dialog.
  */
@@ -38,6 +41,7 @@ export function CanvasShortcutsDialog({
   open,
   onOpenChange,
   readOnly,
+  mayComment,
   onCloseAutoFocus,
 }: CanvasShortcutsDialogProps): React.JSX.Element {
   const t = useTranslation();
@@ -58,7 +62,7 @@ export function CanvasShortcutsDialog({
             words in every language. When the window is narrower than that,
             the dialog stops at the window and the action names wrap. */}
         <DialogBody className='grid grid-cols-[repeat(4,auto)] items-center gap-x-6 gap-y-0 pb-4 pt-0'>
-          {visibleShortcutGroups(readOnly).map((group, groupIndex) => (
+          {visibleShortcutGroups(readOnly, mayComment).map((group, groupIndex) => (
             <React.Fragment key={group.id}>
               <h3
                 className={cn(

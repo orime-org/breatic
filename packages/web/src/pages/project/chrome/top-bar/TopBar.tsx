@@ -75,7 +75,7 @@ interface TopBarProps {
   archived: boolean;
   /** The user may rename the project: the studio's admin or its owner. */
   canRename: boolean;
-  /** The user may leave the project: a live project's editor or viewer. */
+  /** The user may leave the project: a live project's editor, commenter or viewer. */
   canLeave: boolean;
   credits: CreditsReadout;
   onRename: (next: string) => void;

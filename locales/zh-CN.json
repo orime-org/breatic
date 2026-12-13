@@ -90,7 +90,7 @@
       "restore_limit_reached": "{limit, plural, other {这个工作室的会员等级最多可有 # 个项目，归档其他项目或升级后才能恢复。}}",
       "collaborator_limit_reached": "{limit, plural, =0 {这个项目不支持添加协作者，升级后即可添加。} other {这个项目最多可有 # 位协作者，升级可添加更多。}}",
       "collaborator_limit_reached_for_invitee": "这个项目的协作者名额已满，请联系它的所有者腾出名额。",
-      "only_viewer_can_request_upgrade": "只有查看者可以申请角色升级",
+      "only_viewer_can_request_upgrade": "只有查看者或评论者可以申请角色升级",
       "no_active_owner": "这个项目没有在任的所有者",
       "not_found": "找不到这个项目",
       "archived": "这个项目已归档，只能查看。",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} 邀请你参与 {project}",
-        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, editor {编辑者} viewer {查看者} other {成员}}</code> 身份参与项目 <b>{project}</b>。",
+        "lead": "<b>{inviter}</b>邀请你以<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}</code>身份参与项目<b>{project}</b>。",
         "action": "打开邀请"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} 申请在 {project} 中获得更高的角色",
-        "lead": "<b>{requester}</b> 申请在 <b>{project}</b> 中成为 <code>{role, select, editor {编辑者} viewer {查看者} owner {所有者} other {{role}}}</code>。",
+        "lead": "<b>{requester}</b>申请在<b>{project}</b>中成为<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} owner {所有者} other {{role}}}</code>。",
         "action": "查看这条申请"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀请你加入 {project}",
-        "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, editor {编辑者} viewer {查看者} other {成员}}</code> 身份参与项目 <b>{project}</b>。",
+        "lead": "<b>{inviter}</b>邀请你以<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}</code>身份参与项目<b>{project}</b>。",
         "action": "注册并加入"
       },
       "studio_signup_invite": {
@@ -247,7 +247,16 @@
       "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
       "transparentSource": "这个工具不支持带透明背景的视频。",
       "expandTooLong": "外扩支持最长 {max} 秒的视频。",
-      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。"
+      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。",
+      "lipSyncModelUnavailable": "这个对口型模型不可用，请换一个模型。",
+      "lipSyncDurationOutOfRange": "{max, select, none {这个模型的结果时长需在 {min} 秒以上。} other {这个模型的结果时长需在 {min}–{max} 秒之间。}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {人物跟踪只能处理 {min} 秒以上的视频。} other {人物跟踪只能处理 {min}–{max} 秒的视频。}}",
+      "lipSyncTooManyPeople": "对口型一次最多支持 {max} 个人物。",
+      "lipSyncTooManyDialogues": "对口型最多支持 {max} 行对白。",
+      "lipSyncPeopleRunning": "人物识别仍在进行，完成后再试。",
+      "lipSyncPeopleStale": "识别出的人物已和这个视频对不上，请重新识别人物。",
+      "lipSyncStepTooLong": "这次对口型太长，单个处理步骤无法完成。请缩短对白或视频。",
+      "lipSyncAnchorTooLate": "识别人物的画面离视频开头太远，一次跟踪不回去。请在更靠前的画面上识别人物，或换一段更短、分辨率更低的视频。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -347,8 +356,8 @@
       "atEmpty": "没有可引用的附件"
     },
     "empty": {
-      "greetingWithName": "嗨, {name}!",
-      "greetingDefault": "嗨!",
+      "greetingWithName": "嗨，{name}！",
+      "greetingDefault": "嗨！",
       "capabilities": "我可以帮你找素材、写文章和剧本、在画布上搭生成流程、修改文档",
       "quick": {
         "findReference": "帮我找赛博朋克风格的参考图",
@@ -556,7 +565,37 @@
       "total": "执行约 {credits} 积分",
       "totalAtLeast": "执行至少 {credits} 积分",
       "totalAtMost": "执行最多 {credits} 积分",
-      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价"
+      "totalLeftOut": "执行约 {credits} 积分，另有 {count} 个未定价",
+      "apply": "修改",
+      "applyAndRun": "修改并执行",
+      "where": "在 {name} 上",
+      "existing": "已有",
+      "rerun": "重新生成",
+      "delete": "删除",
+      "deleteNode": "节点：{name}",
+      "deleteEdge": "连线：{from} → {to}",
+      "locate": "定位",
+      "conflicted": "没有应用：{list}。请让智能体重新读取这个画布。",
+      "conflict": {
+        "gone": "「{name}」已不在画布上",
+        "type": "「{name}」已变成另一种节点",
+        "locked": "「{name}」已锁定",
+        "running": "「{name}」正在生成，不能删除",
+        "model": "「{name}」在提议之后换了模式或模型",
+        "changed": "「{name}」在提议之后被改过"
+      },
+      "field": {
+        "name": "名字",
+        "mode": "模式",
+        "model": "模型",
+        "outputCount": "数量",
+        "prompt": "提示词",
+        "text": "文字",
+        "lyrics": "歌词",
+        "shot": "分镜 {n}",
+        "multiShot": "分镜",
+        "shotSeconds": "分镜 {n} · {before} 秒 → {after} 秒"
+      }
     },
     "documentProposal": {
       "where": "文档「{name}」",
@@ -868,14 +907,14 @@
       "errorNoSourceImage": "该模型需要源图 —— 在提示词里输入 @ 选择一张已连线的图。",
       "errorTooManyReferences": "该模型最多接受 {limit} {kind, select, video {段参考视频} audio {段参考音频} other {张参考图}} —— 移除一些再生成。",
       "referenceAddFailed": "无法添加参考——该节点已不存在。",
-      "referencePoolFull": "参考池已满(上限 {cap})——请先移除一些参考。",
+      "referencePoolFull": "参考池已满（上限{cap}）——请先移除一些参考。",
       "modelUnavailable": "该模型已不可用——请另选一个。",
       "voiceModelChanged": "模型已变更，请重新选择音色。",
       "catalogUnavailable": "模型列表加载失败，请稍后再试",
       "catalogOffline": "你现在离线，取不到模型列表。连上网络再试。",
       "catalogNoModels": "没有可用模型，请配置服务商的 API 密钥",
-      "insertReferenceNamed": "插入到提示词:{name}",
-      "removeReferenceNamed": "移除参考:{name}",
+      "insertReferenceNamed": "插入到提示词：{name}",
+      "removeReferenceNamed": "移除参考：{name}",
       "pickEnded": "已退出选择。",
       "pickEndedByPeer": "协作者结束了选择。",
       "duration": "生成时长",
@@ -1287,6 +1326,9 @@
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
+        "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
+        "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。}}",
+        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。}}",
         "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
@@ -1459,6 +1501,19 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "对口型",
+          "syncMode": {
+            "cut_off": "截断",
+            "silence": "静音补足",
+            "loop": "循环",
+            "bounce": "往返",
+            "remap": "变速对齐"
+          }
+        },
+        "transitions": {
+          "label": "转场"
         },
         "translate": {
           "label": "视频翻译"
@@ -1776,7 +1831,58 @@
         "connectionUnavailable": "连接不可用",
         "preparingVideo": "正在准备视频…",
         "preparationFailed": "视频准备失败",
-        "tooLongToPrepare": "超出可准备时长"
+        "tooLongToPrepare": "超出可准备时长",
+        "dialoguePairs": "人物与对白",
+        "targetPerson": "目标人物",
+        "dialogueAudio": "对白音频",
+        "dialogueStartTime": "开始时间",
+        "dialogueStartInvalid": "请输入大于或等于 0 秒的时间。",
+        "dialogueStartPastEnd": "请输入 {last} 秒或更早的时间，不能晚于视频结尾。",
+        "dialogueTimingHint": "时间以视频起点为准，保留每段音频内部的静音。",
+        "identifyingPeople": "正在识别人物…",
+        "peopleEmpty": "未找到合适人物，可重新识别或更换源视频。",
+        "peopleIdle": "识别人物后选择目标。",
+        "personCapReached": "最多 {count} 个人物",
+        "personNumber": "人物 {number}",
+        "pickAudio": "在画布上选择一个音频节点。",
+        "removeDialogue": "移除对白",
+        "lipSyncDurationRange": "{max, select, none {这个模型支持 {min} 秒以上，当前结果为 {duration} 秒。} other {这个模型支持 {min}–{max} 秒，当前结果为 {duration} 秒。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物跟踪支持 {min} 秒以上的视频，这次用到 {length} 秒。} other {人物跟踪支持 {min}–{max} 秒的视频，这次用到 {length} 秒。}}",
+        "choosePerson": "选择人物",
+        "chooseDialogueAudio": "选择",
+        "redetectPeople": "重新识别",
+        "addDialogue": "添加对白",
+        "swapClips": "交换顺序",
+        "transition": "转场类型",
+        "transitionCut": "直接切换",
+        "transitionFade": "交叉淡化",
+        "transitionWipeLeft": "向左擦除",
+        "transitionWipeRight": "向右擦除",
+        "transitionDuration": "转场时长",
+        "export": "导出",
+        "editTimeline": "编辑时间线",
+        "preview": "预览",
+        "previewUnavailable": "预览不可用，请重试。",
+        "timelineComposition": "合成时间线",
+        "timelineEmpty": "时间线为空",
+        "timelineProperties": "片段设置",
+        "timelineExportHint": "按当前时间线导出为一个新视频节点。",
+        "transitionTooShort": "片段太短，无法添加转场",
+        "timelineSlotHint": "选择一个视频，与当前视频组成转场。",
+        "clipDuration": "片段时长",
+        "overlapLimit": "最长 {limit}，即较短片段时长的一半。",
+        "transitionDurationInvalid": "请输入 {min} 到 {max} 秒。",
+        "selectedClip": "当前片段",
+        "selectedClipEmpty": "选择片段以编辑参数。",
+        "transitionBetween": "中间转场",
+        "timelineInstructions": "拖动片段两端调整入出点，用交换按钮调换两段顺序，设置两段之间的转场，播放预览后导出。",
+        "videoInputs": "视频输入",
+        "addVideoSlot": "添加视频",
+        "pickVideo": "点击一个视频节点填入槽位，按 Esc 结束选择。",
+        "rewind": "回到开头",
+        "pause": "暂停",
+        "sourceDuration": "原片时长",
+        "video": "视频"
       }
     },
     "template": {
@@ -3677,6 +3783,7 @@
       "ANGLE": "多角度",
       "ANIMATE": "动画化",
       "COMPRESS": "压缩",
+      "COPY": "副本",
       "CROP": "裁剪",
       "CUT": "剪切",
       "DENOISE": "降噪",
@@ -3692,6 +3799,9 @@
       "HDR": "HDR",
       "INPAINT": "局部修改",
       "INSTRUMENTAL": "伴奏",
+      "JOIN-AUDIO": "拼接音频",
+      "JOIN-VIDEO": "拼接视频",
+      "LIPSYNC": "对口型",
       "LOUDNESS": "响度",
       "MARK": "备注",
       "MATTE": "去背景",
@@ -3710,14 +3820,12 @@
       "SPEED": "变速",
       "SPLIT": "分割",
       "STABLE": "稳定",
+      "TRANSCRIBE": "转写",
+      "TRANSITION": "转场",
+      "UNDERSTAND": "理解",
       "UPSCALE": "放大",
       "VOCALS": "人声",
-      "VOICE": "人声增强",
-      "COPY": "副本",
-      "UNDERSTAND": "理解",
-      "TRANSCRIBE": "转写",
-      "JOIN-VIDEO": "拼接视频",
-      "JOIN-AUDIO": "拼接音频"
+      "VOICE": "人声增强"
     }
   },
   "auth": {
@@ -3741,8 +3849,8 @@
       "signIn": "登录",
       "signingIn": "登录中...",
       "signUp": "注册",
-      "noAccount": "还没有账号?",
-      "forgotPassword": "忘记密码?",
+      "noAccount": "还没有账号？",
+      "forgotPassword": "忘记密码？",
       "failed": "登录失败，请重试。"
     },
     "register": {
@@ -3750,7 +3858,7 @@
       "subtitle": "开始用 breatic 创作。",
       "create": "创建账号",
       "creating": "创建中...",
-      "haveAccount": "已有账号?",
+      "haveAccount": "已有账号？",
       "signIn": "登录",
       "passwordHint": "至少 8 个字符。",
       "failed": "注册失败，请重试。",
@@ -3788,7 +3896,7 @@
       "continue": "继续"
     },
     "forgot": {
-      "title": "忘记密码了?",
+      "title": "忘记密码了？",
       "sendResetLink": "给我发重置链接",
       "sending": "发送中...",
       "useRecoveryCode": "使用恢复码",
@@ -3853,8 +3961,8 @@
     "upgradeRequest": {
       "ariaLabel": "申请编辑者权限",
       "title": "申请编辑者权限",
-      "description": "你当前是该项目的查看者。给项目所有者发送一条消息，申请编辑者权限。",
-      "placeholder": "给项目所有者的留言(可选)…",
+      "description": "你当前是该项目的{role}。给项目所有者发送一条消息，申请编辑者权限。",
+      "placeholder": "给项目所有者的留言（可选）…",
       "submit": "发送申请",
       "sending": "发送中…",
       "toast": {
@@ -3871,8 +3979,9 @@
     }
   },
   "project": {
+    "editRightLost": "你已不能编辑这个项目。",
     "leaveGuard": {
-      "title": "有未完成的操作，确定离开?",
+      "title": "有未完成的操作，确定离开？",
       "description": "上传、编辑或运行还没完成，现在离开可能丢失。",
       "stay": "留下",
       "leave": "仍然离开",
@@ -3957,7 +4066,7 @@
     "popover": {
       "title": "项目成员",
       "manage": "管理协作者",
-      "isMe": "(你)",
+      "isMe": "（你）",
       "online": "在线",
       "offline": "离线",
       "follow": "查看",
@@ -3973,7 +4082,7 @@
       "roleChangeFailed": "角色更新失败，请重试。",
       "removeSuccess": "已移除成员。",
       "removeFailed": "成员移除失败，请重试。",
-      "isMe": "(你)",
+      "isMe": "（你）",
       "remove": "移除",
       "removeConfirmTitle": "移除协作者？",
       "removeConfirmBody": "{name} 将失去对这个项目的访问权限。此操作不可撤销。",
@@ -3982,7 +4091,7 @@
       "transferButton": "转让所有权…",
       "transferSelectPlaceholder": "选择一位成员",
       "transferSend": "发送请求",
-      "transferNoCandidates": "暂无合适的成员。请先添加一位同属本工作室的编辑者或查看者。",
+      "transferNoCandidates": "暂无合适的成员。请先添加一位同属本工作室的编辑者、评论者或查看者。",
       "transferSuccess": "已向 {name} 发送转让请求。",
       "transferFailed": "转让请求发送失败，请重试。",
       "transferPending": "等待 {name} 接受。",
@@ -4055,7 +4164,7 @@
       "typeLabel": "类型",
       "typeAria": "空间类型",
       "nameLabel": "名称",
-      "namePlaceholder": "例:赛博朋克概念",
+      "namePlaceholder": "例：赛博朋克概念",
       "nameRemaining": "{count, plural, other {还可输入 # 个字符}}",
       "cancel": "取消",
       "submit": "创建",
@@ -4069,6 +4178,7 @@
         "failed": "重命名失败，请重试。"
       }
     },
+    "annotatedReadOnlyNotice": "这个空间现在无法保存改动，你写的批注和评论照常保存。",
     "readOnlyNotice": "这个空间现在只能查看 —— 你做的改动不会被保存。",
     "lockedAria": "已锁定",
     "document": {
@@ -4665,7 +4775,7 @@
         "filterEmpty": "没有符合筛选的任务。"
       },
       "proposalBusy": "正在提交另一次生成。",
-      "readOnlyCreate": "查看者不能添加、导入或生成模型。",
+      "readOnlyCreate": "查看者和评论者不能添加、导入或生成模型。",
       "force": {
         "low_poly_skips_parts": "智能低面数不拆分部件。",
         "parts_geometry_only": "拆分部件只生成几何。",
@@ -4829,7 +4939,6 @@
       "placed": "已放到「{name}」",
       "viewPlaced": "查看",
       "placing": "视频还在放到画布上。",
-      "readOnlyNotice": "协作人数已满，批注暂时只能查看。新建、修改、导出照常可用。",
       "reexport": "重新导出",
       "replies": "{count} 条回复",
       "sourceLabel": "源动画",
@@ -4845,11 +4954,12 @@
     "createAria": "创建菜单",
     "item": {
       "nodes": "节点库",
-      "upload": "上传素材(多文件混合)",
+      "upload": "上传素材（多文件混合）",
       "comment": "在画布加批注",
       "shortcuts": "快捷键"
     },
-    "disabledTooltip": "需要编辑者权限"
+    "disabledTooltip": "需要编辑者权限",
+    "commentDisabledTooltip": "需要评论者权限"
   },
   "viewportToolbar": {
     "aria": "视口工具",
@@ -4871,11 +4981,12 @@
     },
     "undo": "撤销",
     "redo": "重做",
-    "zoomCustomAria": "自定义缩放(%)"
+    "zoomCustomAria": "自定义缩放（%）"
   },
   "role": {
     "owner": "所有者",
     "editor": "编辑者",
+    "commenter": "评论者",
     "viewer": "查看者"
   },
   "share": {
@@ -4888,7 +4999,8 @@
     "invalidEmail": "请输入有效的邮箱地址。",
     "role": {
       "view": "查看者",
-      "edit": "编辑者"
+      "edit": "编辑者",
+      "comment": "评论者"
     },
     "inviteSentPendingSignup": "{email} 还没注册，已发邮件邀请对方注册。",
     "awaitingSignup": "等待注册",
@@ -4965,6 +5077,7 @@
       "studioTransferHint": "接受后即成为该工作室的管理员",
       "projectTransferHint": "接受后即成为该项目的所有者",
       "invitedAsEditor": "以编辑者身份加入",
+      "invitedAsCommenter": "以评论者身份加入",
       "invitedAsViewer": "以查看者身份加入"
     },
     "expiresLabel": {
@@ -5001,6 +5114,7 @@
       "role": {
         "owner": "所有者",
         "editor": "编辑者",
+        "commenter": "评论者",
         "viewer": "查看者"
       },
       "title": "最近",
@@ -5043,7 +5157,7 @@
         "archived": "已归档"
       },
       "works": {
-        "emptyHint": "作品是从项目发布出来的独立成品(完整视频 / 小游戏…),是工作室对外的门面。功能上线后，已发布的成品会在这里展示。",
+        "emptyHint": "作品是从项目发布出来的独立成品（完整视频 / 小游戏…），是工作室对外的门面。发布功能上线后，你发布的作品会在这里展示。",
         "emptyTitle": "还没有作品"
       },
       "nonMember": {
@@ -5058,6 +5172,7 @@
       "badge": {
         "roleOwner": "所有者",
         "roleEditor": "编辑者",
+        "roleCommenter": "评论者",
         "roleViewer": "查看者",
         "typePersonal": "个人",
         "typeTeam": "团队",
@@ -5417,7 +5532,7 @@
       "memberJoined": "{actor} 加入了项目",
       "memberRemoved": "{actor} 移除了一名成员",
       "memberLeft": "{actor} 退出了项目",
-      "memberRoleChanged": "{actor} 将一名成员的角色改为{role}",
+      "memberRoleChanged": "{actor}将一名成员的角色改为{role, select, owner {所有者} editor {编辑者} commenter {评论者} viewer {查看者} other {{role}}}",
       "ownershipTransferred": "{actor} 转移了项目所有权",
       "spaceCreated": "{actor} 创建了空间 {spaceName}",
       "spaceDeleted": "{actor} 删除了空间 {spaceName}",
@@ -5449,7 +5564,7 @@
     "loadingTitle": "正在打开这个请求…",
     "loadingBody": "稍等，正在查找。",
     "title": "{kind, select, studio_invite {有人邀请你加入一个工作室} project_invite {有人邀请你加入一个项目} role_upgrade {有人申请更高的角色} project_join {加入申请} project_transfer {有人要把一个项目交给你} studio_transfer {有人要把一个工作室交给你} other {有件事等你答复}}",
-    "body": "{kind, select, studio_invite {{actor} 邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入 {entity}。} project_invite {{actor} 邀请你以{role, select, editor {编辑者} viewer {查看者} other {成员}}身份参与 {entity}。} role_upgrade {{actor} 申请在 {entity} 中成为 {role, select, editor {编辑者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor} 申请加入 {entity}。} project_transfer {{actor} 想把 {entity} 的所有权交给你。} studio_transfer {{actor} 想让你成为 {entity} 的管理员。} other {{actor} 在等你对 {entity} 的答复。}}",
+    "body": "{kind, select, studio_invite {{actor}邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入{entity}。} project_invite {{actor}邀请你以{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}身份参与{entity}。} role_upgrade {{actor}申请在{entity}中成为{role, select, editor {编辑者} commenter {评论者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor}申请加入{entity}。} project_transfer {{actor}想把{entity}的所有权交给你。} studio_transfer {{actor}想让你成为{entity}的管理员。} other {{actor}在等你对{entity}的答复。}}",
     "reason": "附言：{message}",
     "confirm": "{kind, select, role_upgrade {批准} project_join {通过} other {接受}}",
     "decline": "{kind, select, role_upgrade {拒绝} project_join {拒绝} other {拒绝}}",
@@ -6171,6 +6286,12 @@
       "commentGone": "这条批注已删除",
       "threadGone": "这条批注已删除"
     }
+  },
+  "annotationSend": {
+    "sending": "发送中",
+    "failed": "发送失败",
+    "retry": "重试",
+    "discard": "放弃"
   },
   "glossary": {
     "studio": "工作室",

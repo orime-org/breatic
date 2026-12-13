@@ -4,10 +4,7 @@
 import * as React from 'react';
 import { Lock } from 'lucide-react';
 
-import {
-  getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS,
-  SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio,
-} from '@breatic/shared';
+import { getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS, SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio, canEditContent } from '@breatic/shared';
 import { Button } from '@web/components/ui/button';
 import type { SpaceTask } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
@@ -16,6 +13,7 @@ import { isOlderSceneFormat, isSceneSizeRefusal, type SceneEnvironmentValues } f
 import type { ScenePeer, SceneSession, SceneSessionSnapshot } from '@web/data/yjs/scene-session';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useEditRightLost } from '@web/lib/edit-right';
 import { readSceneView, writeSceneView } from '@web/lib/scene-view-storage';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
@@ -87,6 +85,7 @@ export interface SceneEditorProps extends SpaceBodyProps {
  * @param root0.projectId - Project whose scene is being edited.
  * @param root0.spaceId - Space that owns the current scene.
  * @param root0.myRole - The member's project role, which gates the rail's create entries.
+ * @param root0.archived - Whether the project is archived, which the rail's read-only warning names.
  * @param root0.userId - Signed-in account owning this personal view.
  * @param root0.session - Document-scoped editing owner.
  * @param root0.snapshot - Current shared content and local selection projection.
@@ -97,7 +96,7 @@ export interface SceneEditorProps extends SpaceBodyProps {
  * @param root0.UnlockIcon - The host's existing unlocked-state icon.
  * @returns The object list, shared scene, inspector and error feedback.
  */
-const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole, userId, session, snapshot, connection,
+const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole, archived, userId, session, snapshot, connection,
   namedPeers, readObjects, ownsKeyboard, UnlockIcon }: SceneEditorProps): React.JSX.Element {
   const t = useTranslation();
   const figureName = t('spaces.threeD.figure');
@@ -473,6 +472,18 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
   const retryGeneration = React.useCallback((task: SpaceTask): void => useSceneProposals.getState().request(fillFromTask(task)), []);
   const [filterHost, setFilterHost] = React.useState<HTMLSpanElement | null>(null);
 
+  // Drafts kept for a hidden Space, and a model import not yet confirmed, go with the right to edit (inner#2291
+  // design 7.2); an import already starting is left to finish. Says whether anything was held.
+  useEditRightLost(() => {
+    const imported = importController?.getSnapshot();
+    const importing = imported !== undefined && imported.phase !== 'starting' && imported.phase !== 'disposed'
+      && (imported.phase !== 'idle' || imported.name !== '');
+    const held = fieldDrafts.size > 0 || importing;
+    if (fieldDrafts.size > 0) setFieldDrafts(new Map());
+    if (importing) importController?.reset();
+    return held;
+  });
+
   // A placement holds its model through the viewport's own cache until the
   // viewport holds the placed object too, so the model is loaded once.
   const acquireModel = React.useRef<SceneModelAcquire | null>(null);
@@ -833,7 +844,10 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
   }, [session, lookCamera]);
   const onPilotPreview = React.useCallback<NonNullable<SceneViewportProps['onPilotPreview']>>((id, position, rotation) => session.previewPilot(id, position, rotation), [session]);
   const onPilotEnd = React.useCallback((commit: boolean): void => session.endPilot(commit), [session]);
-  const onPilotLocked = React.useCallback((): void => { toast.warning(t('spaces.threeD.director.cameraLocked')); }, [t]);
+  // Unlocking would not let a read-only user move it, so the lock is not why.
+  const onPilotLocked = React.useCallback((): void => {
+    if (session.getSnapshot().canEdit) toast.warning(t('spaces.threeD.director.cameraLocked'));
+  }, [session, t]);
   const onPilotControl = React.useCallback((control: ScenePilotControl | null): void => { pilotControl.current = control; }, []);
   const unlockedIcon = React.useMemo(() => <UnlockIcon className='size-4' />, [UnlockIcon]);
   const panelActions = React.useMemo(() => panel === 'properties' && selected.length > 0
@@ -855,7 +869,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       environment={environment} onSaveView={onSaveView} onAddLight={onAddLight} onLook={onLook} onMonitor={onMonitor}
       onAmbientPreview={onAmbientPreview} onAmbientCommit={onAmbientCommit} onAmbientCancel={cancelAmbient} onAmbientPressStart={beginAmbient} onAmbientWrite={onAmbientWrite} viewFailed={viewFailed} />
       : panel === 'objects' ? <SceneObjectList session={session} snapshot={snapshot} modelStates={modelStates} onSelect={showSelectedProperties} />
-        : <SceneTaskList projectId={projectId} spaceId={spaceId} userId={userId} canEdit={snapshot.canEdit} canGenerate={myRole !== 'viewer'} uploads={uploads}
+        : <SceneTaskList projectId={projectId} spaceId={spaceId} userId={userId} canEdit={snapshot.canEdit} canGenerate={canEditContent(myRole)} uploads={uploads}
           remoteUploads={snapshot.remoteUploads} onPlace={placeTask} focusTaskId={focusTaskId} onFocused={taskFocused}
           onRetryGeneration={retryGeneration} placedModelUrls={placedModelUrls} onLocate={locateAsset} filterHost={filterHost} />,
   [panel, inspectorFallback, session, snapshot, readObjects, namedPeers, spaceId, fieldDrafts, onFieldDraftChange, skeletonStates, jointMode, changeJointMode, lookInputs, modelStates, showSelectedProperties,
@@ -899,10 +913,10 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
         {((failedModels && modelRetryable) || lookRetry) && <Button size='sm' variant='ghost' onClick={() => setModelRetryRevision((value) => value + 1)}>{t('spaces.threeD.retry')}</Button>}
       </div> : null}
     </div>
-    {framing ? null : <SceneCreationMenu projectId={projectId} spaceId={spaceId} myRole={myRole} canEdit={snapshot.canEdit && importController !== null} onAdd={addBuiltin} onImport={showImport}
+    {framing ? null : <SceneCreationMenu projectId={projectId} spaceId={spaceId} myRole={myRole} archived={archived} canEdit={snapshot.canEdit && importController !== null} onAdd={addBuiltin} onImport={showImport}
       onGenerated={importStarted} />}
     {importController && importLimits && <React.Suspense fallback={null}><SceneModelImportHost controller={importController}
-      open={importOpen} onOpenChange={setImportOpen} canEdit={snapshot.canEdit} maxInputBytes={importLimits.maxInputBytes} onStarted={importStarted} /></React.Suspense>}
+      open={importOpen} onOpenChange={setImportOpen} canEdit={snapshot.canEdit} archived={archived} maxInputBytes={importLimits.maxInputBytes} onStarted={importStarted} /></React.Suspense>}
     <SceneRightPanel top={chrome.noticeBottom > 0 ? chrome.noticeBottom + STACK_GAP : null} bottom={`calc(${MAP_BOTTOM + MAP_HEIGHT + chrome.lift}px + var(--space-5))`} open={rightOpen} onOpenChange={setRightOpen} automatic={automaticPanel} stage={stage} returnTarget={returnTarget} cancelGesture={cancelGesture} contentRef={rightPanel}
       title={panel === 'properties' ? t('spaces.threeD.properties') : panel === 'objects' ? t('spaces.threeD.objects') : panel === 'director' ? t('spaces.threeD.director.open') : t('spaces.threeD.tasks')}
       actions={panelActions}>
@@ -925,7 +939,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       </div>
     </div>
     <SceneViewfinder host={viewfinderHost} bottomLift={chrome.lift} state={viewfinder} dispatch={viewfinderAction} stage={stageSize} rightPanelOpen={rightOpen} capture={frameCapture}
-      modelsLoading={modelsLoading} disabled={myRole === 'viewer' || snapshot.status !== 'ready'} chatSwitching={chatSwitching} projectId={projectId} spaceId={spaceId}
+      modelsLoading={modelsLoading} disabled={!canEditContent(myRole) || snapshot.status !== 'ready'} chatSwitching={chatSwitching} projectId={projectId} spaceId={spaceId}
       spaceName={spaceName} userId={userId} config={controls.data?.capture} spaces={projectSpaces}
       camera={lookCamera} canEdit={snapshot.canEdit} onCameraFrame={onCameraFrame} />
   </div>;

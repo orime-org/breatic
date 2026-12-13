@@ -24,6 +24,7 @@ import * as React from 'react';
 import { readDocConnection, type WriteAccess } from '@web/data/yjs/collab-socket';
 import { peekDocumentEditor, type DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { requestCommentLocation } from '@web/spaces/document/document-comment-selection';
+import { alreadyAnnounced } from '@web/spaces/document/document-comment-thread-store';
 import {
   landedAt,
   landProposal,
@@ -187,7 +188,8 @@ export function useDocumentProposalPickup(
           const result = next.action === 'view'
             ? { outcome: landedAt(handle, next.proposal) === null ? 'gone' : 'applied' } as const
             : await landProposal(handle, next.proposal, next.action, readAdmission, cardStyleWritten).catch(
-              () => ({ outcome: 'failed' }) as const,
+              // A refusal the annotation write already put on screen ends the card without a second toast.
+              (err: unknown) => ({ outcome: alreadyAnnounced(err) ? 'refused' : 'failed', refusal: undefined }) as const,
             );
           if (!canComplete(next)) continue;
           let outcome = result.outcome;

@@ -24,7 +24,6 @@ const RELAXED = [
   "seedance-2.5-text-to-video", "seedance-2.5-image-to-video",
   "seedance-2.5-flash-text-to-video", "seedance-2.5-flash-image-to-video",
   "seedance-2.0-fast-text-to-video", "seedance-2.0-fast-image-to-video",
-  "happywan-text-to-video", "happywan-image-to-video", "happywan-reference-to-video",
 ];
 
 it("is a switch, off by default, on the models the gateway can run with looser moderation", () => {

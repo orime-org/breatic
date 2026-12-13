@@ -6,7 +6,8 @@ import { Loader2 } from 'lucide-react';
 
 import { useTranslation } from '@web/i18n/use-translation';
 import { hasCardMenu, ProjectCardMenu } from '@web/pages/studio/container/cards/ProjectCardMenu';
-import { ProjectOpenTarget, ROLE_KEY } from '@web/pages/studio/container/cards/ProjectOpenTarget';
+import { ProjectOpenTarget } from '@web/pages/studio/container/cards/ProjectOpenTarget';
+import { ROLE_KEY } from '@web/pages/studio/shared/badges';
 import type { ContainerProject, ProjectTimeKind } from '@web/pages/studio/container/container-types';
 import { projectTimeLine } from '@web/pages/studio/container/project-time';
 import { ItemCardBody } from '@web/pages/studio/shared/ItemCardBody';

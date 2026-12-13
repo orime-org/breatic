@@ -3,7 +3,7 @@
 
 /**
  * Space document size cap, second design (inner#1790), web test spec section
- * 16: the size notice (N-01 to N-08, N-12).
+ * 16: the size notice (N-01 to N-08, N-12), and who sees it by role and Space type (N-13, inner#2291).
  *
  * Pushes arrive on the provider's stateless channel, as collab sends them
  * (`{ type: 'doc:size', seq, bytes, limit, ceiling, phase }`). `SpaceOutlet`, the
@@ -16,7 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import * as React from 'react';
-import { formatBytes, spaceContentDocName } from '@breatic/shared';
+import { formatBytes, spaceContentDocName, type ProjectRole } from '@breatic/shared';
 
 vi.mock('@hocuspocus/provider', async (importOriginal) =>
   (await import('@web/data/yjs/__tests__/helpers/doc-size-driver')).mockProviderModule(await importOriginal()),
@@ -39,6 +39,7 @@ vi.mock('@web/spaces', () => {
       document: { type: 'document', bodyComponent: Body },
       timeline: { type: 'timeline', bodyComponent: Body },
       '3d': { type: '3d', bodyComponent: Body },
+      web_animation: { type: 'web_animation', bodyComponent: Body },
     },
   };
 });
@@ -72,7 +73,7 @@ import {
 const PID = '11111111-1111-4111-8111-111111111111';
 const SID = '22222222-2222-4222-8222-222222222222';
 
-type Kind = 'canvas' | 'document' | 'timeline' | '3d';
+type Kind = 'canvas' | 'document' | 'timeline' | '3d' | 'web_animation';
 
 const INFO_TONE = ['border-status-info-border', 'bg-status-info-bg', 'text-status-info-foreground'];
 const WARNING_TONE = ['border-status-warning-border', 'bg-status-warning-bg', 'text-status-warning-foreground'];
@@ -100,15 +101,19 @@ function open(kind: Kind): ProviderSpy {
 /**
  * Renders the Space through the real outlet.
  * @param kind - The Space type.
- * @param options - Viewer role and the connection's write access.
- * @param options.readOnly - The user's role is view-only.
+ * @param options - The user's role and the connection's write access.
+ * @param options.readOnly - The user's role cannot edit content.
+ * @param options.myRole - The user's role on the project, as the page hands it (an archived Project reads as viewer).
  * @param options.writeAccess - What the server granted this connection.
  * @returns The render result.
  */
-function renderOutlet(kind: Kind, options: { readOnly?: boolean; writeAccess?: SocketState['writeAccess'] } = {}): ReturnType<typeof render> {
+function renderOutlet(
+  kind: Kind,
+  options: { readOnly?: boolean; myRole?: ProjectRole; writeAccess?: SocketState['writeAccess'] } = {},
+): ReturnType<typeof render> {
   return render(
     <SpaceConnectionContext.Provider value={{ ...WRITABLE, writeAccess: options.writeAccess ?? 'granted' }}>
-      <SpaceOutlet projectId={PID} spaceId={SID} type={kind} readOnly={options.readOnly} />
+      <SpaceOutlet projectId={PID} spaceId={SID} type={kind} readOnly={options.readOnly} myRole={options.myRole} />
     </SpaceConnectionContext.Provider>,
   );
 }
@@ -260,6 +265,41 @@ describe('N-07 a viewer sees no size notice', () => {
     renderOutlet('canvas');
     expect(notice()).not.toBeNull();
   });
+});
+
+// A Commenter adds notes and replies, which count against the cap, in the Space types that hold annotations; in a 3D or
+// Timeline Space they add nothing, and a Viewer adds nothing anywhere (inner#2291). The page hands the role as it reads
+// it, so an archived Project arrives here as a viewer and shows the notice to nobody.
+describe('N-13 the size notice goes to everyone who can add to the Space', () => {
+  it.each<Kind>(['canvas', 'document', 'web_animation'])('N-13 %s: a Commenter sees the full notice', (kind) => {
+    const provider = open(kind);
+    push(provider, P_FULL);
+    renderOutlet(kind, { readOnly: true, myRole: 'commenter' });
+    expectNotice('full', COPY_V2_EN.N_FULL('10 MiB', '10 MiB'), WARNING_TONE, false);
+  });
+
+  it.each<Kind>(['timeline', '3d'])('N-13 %s: a Commenter sees nothing, an Editor the notice', (kind) => {
+    const provider = open(kind);
+    push(provider, P_FULL);
+    const commenter = renderOutlet(kind, { readOnly: true, myRole: 'commenter' });
+    expect(screen.getByTestId('space-body-stub')).toBeInTheDocument();
+    expect(notice()).toBeNull();
+    commenter.unmount();
+
+    renderOutlet(kind, { myRole: 'editor' });
+    expect(notice()).not.toBeNull();
+  });
+
+  it.each<Kind>(['canvas', 'document', 'web_animation', 'timeline', '3d'])(
+    'N-13 %s: a Viewer, or anyone in an archived Project, sees nothing',
+    (kind) => {
+      const provider = open(kind);
+      push(provider, P_FULL);
+      renderOutlet(kind, { readOnly: true, myRole: 'viewer' });
+      expect(screen.getByTestId('space-body-stub')).toBeInTheDocument();
+      expect(notice()).toBeNull();
+    },
+  );
 });
 
 describe('N-08 the size notice stacks under the read-only notice', () => {

@@ -22,13 +22,22 @@ afterEach(() => setPlatform(''));
 
 /**
  * Render the dialog open.
- * @param readOnly - Whether the user is a read-only member.
+ * @param readOnly - Whether the user cannot edit the canvas.
+ * @param mayComment - Whether the user may place sticky notes; a Viewer may not.
  * @returns The render result.
  */
-function renderOpen(readOnly = false): ReturnType<typeof render> {
+function renderOpen(readOnly = false, mayComment = !readOnly): ReturnType<typeof render> {
   return render(
-    <CanvasShortcutsDialog open onOpenChange={() => {}} readOnly={readOnly} />,
+    <CanvasShortcutsDialog open onOpenChange={() => {}} readOnly={readOnly} mayComment={mayComment} />,
   );
+}
+
+/**
+ * The rows the open dialog shows, in order.
+ * @returns Their test ids.
+ */
+function rowIds(): Array<string | null> {
+  return [...document.querySelectorAll('[data-testid^="shortcut-row-"]')].map((el) => el.getAttribute('data-testid'));
 }
 
 describe('CanvasShortcutsDialog', () => {
@@ -40,17 +49,27 @@ describe('CanvasShortcutsDialog', () => {
     }
   });
 
-  it('shows a read-only member only the rows that work for them', () => {
-    renderOpen(true);
-    const ids = [...document.querySelectorAll('[data-testid^="shortcut-row-"]')].map((el) =>
-      el.getAttribute('data-testid'),
-    );
-    expect(ids).toEqual([
+  it('shows a Viewer only the rows that work for them', () => {
+    renderOpen(true, false);
+    expect(rowIds()).toEqual([
       'shortcut-row-marquee',
       'shortcut-row-toggleSelect',
       'shortcut-row-pan',
       'shortcut-row-zoom',
       'shortcut-row-closePanel',
+    ]);
+  });
+
+  // inner#2291 R3-2: a Commenter places notes on a canvas that is otherwise read-only.
+  it('shows a Commenter how to cancel placing a note, and no edit-only row', () => {
+    renderOpen(true, true);
+    expect(rowIds()).toEqual([
+      'shortcut-row-marquee',
+      'shortcut-row-toggleSelect',
+      'shortcut-row-pan',
+      'shortcut-row-zoom',
+      'shortcut-row-closePanel',
+      'shortcut-row-cancelNote',
     ]);
   });
 

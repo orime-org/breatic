@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
 import { t } from "@breatic/shared";
@@ -19,6 +21,13 @@ describe("the Agent's words for Breatic's things", () => {
       expect(prompt).toContain(runWithLocale("zh-CN", () => t(key)));
     }
     expect(prompt).not.toMatch(/stay in English/i);
+  });
+
+  it("names every project and studio role the catalog has, the new ones included", () => {
+    const prompt = runWithLocale("zh-CN", () => buildSystemPrompt());
+    const roles = Object.keys((JSON.parse(readFileSync(resolve(process.cwd(), "../../locales/en.json"), "utf8")) as { role: Record<string, string> }).role);
+    expect(roles).toContain("commenter");
+    for (const role of roles) expect(prompt).toContain(runWithLocale("zh-CN", () => t(`role.${role}`)));
   });
 
   it("gives an English user the English names", () => {

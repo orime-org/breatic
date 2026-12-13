@@ -231,8 +231,10 @@ export interface SizeTierOption {
 const DEFAULT_SIZE_TIER = "4K";
 
 /**
- * Each tier's output on a source: its long edge scaled to the tier's, the
- * short edge keeping the source's proportion.
+ * Each tier's output on a source: the area of its long edge scaled to the
+ * tier's, the short edge keeping the source's proportion, asked for in whole
+ * megapixels rounded up (the upscaler takes no fraction, inner#2397), and the
+ * size those megapixels make.
  * @param tiers - The param's tiers.
  * @param source - The source's pixel size.
  * @param source.width - Its width.
@@ -249,9 +251,10 @@ export function sizeTierOptions(
   const long = Math.max(source.width, source.height);
   return tiers.map((tier) => {
     const scale = tier.longEdge / long;
-    const width = Math.round(source.width * scale);
-    const height = Math.round(source.height * scale);
-    const megapixels = Math.round((width * height) / 10_000) / 100;
+    const megapixels = Math.ceil((Math.round(source.width * scale) * Math.round(source.height * scale)) / 1_000_000);
+    const made = Math.sqrt((megapixels * 1_000_000) / (source.width * source.height));
+    const width = Math.round(source.width * made);
+    const height = Math.round(source.height * made);
     const usable = tier.longEdge > long && paramValueAllowed(declared ?? {}, megapixels);
     return { label: tier.label, width, height, megapixels, usable };
   });

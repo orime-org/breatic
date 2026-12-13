@@ -30,10 +30,25 @@ function storable(text: string): boolean {
 describe("an upstream's words on an error", () => {
   it("are cleaned on a failed task, in its words and its message", () => {
     const error = new UpstreamTaskFailed("ws_a", UNSTORABLE);
-    expect(storable(error.upstreamError)).toBe(true);
+    expect(storable(error.upstreamError!)).toBe(true);
     expect(storable(error.message)).toBe(true);
     expect(error.upstreamError).toBe("badinput�");
     expect(error.message).toBe("ws_a failed the task: badinput�");
+  });
+
+  it("are cleaned on a refused request, and are none when the upstream said nothing", () => {
+    const said = (upstreamError: string | undefined): string | undefined => new UpstreamRequestRejected("m", "ws_a", "refused", [], { upstreamError }).upstreamError;
+    expect(said(UNSTORABLE)).toBe("badinput\uFFFD");
+    expect(said("")).toBeUndefined();
+    expect(said(undefined)).toBeUndefined();
+  });
+
+  it("are none on a failed task the upstream gave no words for", () => {
+    for (const upstreamError of [undefined, ""]) {
+      const error = new UpstreamTaskFailed("ws_a", upstreamError);
+      expect(error.upstreamError).toBeUndefined();
+      expect(error.message).toBe("ws_a failed the task");
+    }
   });
 
   it("are cleaned on a refused request's message", () => {

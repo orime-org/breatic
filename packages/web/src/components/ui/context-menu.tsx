@@ -3,6 +3,7 @@ import * as ContextMenuPrimitive from '@radix-ui/react-context-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
 
 import { MenuRows, type MenuSurfaceProps } from '@web/components/ui/dropdown-menu';
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -19,7 +20,7 @@ import { cn } from '@web/lib/utils';
  *     </ContextMenuContent>
  *   </ContextMenu>
  */
-const ContextMenu = ContextMenuPrimitive.Root;
+const ContextMenu = closesWithEditRight(ContextMenuPrimitive.Root);
 const ContextMenuTrigger = ContextMenuPrimitive.Trigger;
 const ContextMenuGroup = ContextMenuPrimitive.Group;
 const ContextMenuPortal = ContextMenuPrimitive.Portal;

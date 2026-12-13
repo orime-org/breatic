@@ -90,8 +90,20 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     expect(reported({ a: "选择 text-to-image 继续" })).toEqual(['a reads "text-to-image"']);
   });
 
-  it("reports a half-width comma between two Chinese characters and passes the full-width one", () => {
-    expect(reported({ hint: "拖入素材到画布,或新建节点", ok: "拖入素材到画布，或新建节点", icu: "{count, plural, other {# 个}}" })).toEqual(['hint reads "," between Chinese characters']);
+  it("leaves a synonym alone inside a glossary name that contains it", () => {
+    const context = fakeContext({ "locales/ko.json": JSON.stringify({ role: { commenter: "댓글 작성자" }, hint: "댓글 작성자는 댓글을 남길 수 있습니다", bad: "작성자가 만든 항목" }) });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(":")[0])).toEqual(['bad reads "작성자" where the glossary says "생성자"']);
+  });
+
+  it("reports half-width punctuation beside Chinese text and leaves a template prompt's markers alone", () => {
+    const body = { a: "还没有账号?", b: "嗨, {name}!", c: "(可选)", d: "例:赛博", ok: "还没有账号？", canvas: { template: { x: { prompt: "(💡 先生成场景)一段视频" } } } };
+    const context = fakeContext({ "locales/zh-CN.json": JSON.stringify(body) });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(" beside")[0])).toEqual([
+      'a reads "?"',
+      'b reads ","',
+      'c reads "("',
+      'd reads ":"',
+    ]);
   });
 
   it("reports a second name for a term the glossary names once", () => {

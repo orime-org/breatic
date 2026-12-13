@@ -220,7 +220,7 @@ async function readActor(userId: string): Promise<{ name: string; handle: string
  * Holding a row is not the question — holding AT LEAST what is on offer is.
  * A recipient can already be a lower-ranked member when an EDITOR invite
  * arrives — a viewer row left from the time opening a project joined people
- * automatically, or a viewer let in through a join request. Ruling their
+ * automatically, or a viewer or commenter let in through a join request. Ruling their
  * invite moot would leave them without what was offered, unable to answer,
  * and refused as already-a-member when re-invited. Accepting upserts the row
  * (`projectInvite.confirmInvite`), so a lower-ranked member answering yes is

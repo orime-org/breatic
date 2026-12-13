@@ -250,3 +250,21 @@ describe('ShareDialog invitation delivery feedback', () => {
     expect(useUIStore.getState().shareOpen).toBe(false);
   });
 });
+
+describe('ShareDialog commenter role', () => {
+  it('labels a pending commenter invitation Commenter, not Viewer', async () => {
+    listPending.mockResolvedValueOnce([{ ...REGISTERED, role: 'commenter' }]);
+    setup();
+    expect(await screen.findByText(REGISTERED.email)).toBeInTheDocument();
+    expect(screen.getByText(t('share.pendingBadge', { role: 'Commenter' }))).toBeInTheDocument();
+    expect(screen.queryByText(t('share.pendingBadge', { role: t('share.role.view') }))).toBeNull();
+  });
+
+  it('offers Editor, Commenter, Viewer in that order in the invite picker', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByTestId('share-invite-role'));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Editor', 'Commenter', 'Viewer']);
+  });
+});

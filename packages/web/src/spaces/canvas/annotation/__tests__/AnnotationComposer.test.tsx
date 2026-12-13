@@ -36,22 +36,37 @@ describe('the box that opens at the drop point', () => {
     vi.clearAllMocks();
   });
 
-  it('hands the words over on Enter and closes', () => {
+  it('hands the words over on Enter and closes at once', () => {
     const box = open();
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
-    expect(onClose).toHaveBeenCalled();
+    // Collab writes the note (inner#2291); the box waits for no answer, and the send queue shows the note meanwhile.
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the box and its words when the Space has no room for the note', () => {
+  it('keeps the box and its words when the Space has no room for the note', async () => {
     onCommit.mockReturnValueOnce(false);
     const box = open();
     fillMentionBox(box, 'a cooler shot here');
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onCommit).toHaveBeenCalledWith('a cooler shot here');
+    // Past the point where an answer that it was written would have closed it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onClose).not.toHaveBeenCalled();
     expect(mentionBoxText(screen.getByTestId('annotation-composer-input'))).toBe('a cooler shot here');
+  });
+
+  it('takes another Enter right after a full Space, and closes once the note has gone', () => {
+    onCommit.mockReturnValueOnce(false);
+    const box = open();
+    fillMentionBox(box, 'a cooler shot here');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledTimes(2);
+    expect(onCommit).toHaveBeenLastCalledWith('a cooler shot here');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the Enter that confirms an IME candidate to itself', () => {

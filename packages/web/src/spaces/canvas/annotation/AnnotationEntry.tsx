@@ -14,6 +14,7 @@
  * repeating and leaves the words what is left.
  */
 
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
@@ -26,13 +27,14 @@ import {
 } from '@web/components/ui/dropdown-menu';
 import { MentionTextBox, type MentionTextBoxHandle } from '@web/features/annotation-mentions/MentionTextBox';
 import { useTranslation } from '@web/i18n/use-translation';
+import { AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
 import type { DraftAction } from '@web/stores/annotation-draft';
+import { useQueuedAnnotations } from '@web/stores/annotation-send-queue';
 import { AnnotationBody } from '@web/spaces/canvas/annotation/AnnotationBody';
 import {
   NOTE_EDITOR_CLASS,
   NOTE_BOX_MAX_HEIGHT,
-  NOTE_MAX_CHARS,
   NOTE_REGION_MAX_HEIGHT,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
@@ -52,6 +54,8 @@ export interface AnnotationEntryProps {
   rights: AnnotationRights;
   /** The draft text while this entry is being rewritten, else undefined. */
   editing?: string;
+  /** The send-queue group its rewrite waits in. */
+  rewriteGroup?: string;
   /** Start rewriting this entry. */
   onEdit: () => void;
   /** Remove this entry. */
@@ -104,8 +108,11 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   // uuid where a person belongs. The fallback says what we know: nobody has
   // told us yet.
   const name = authorName.length > 0 ? authorName : t('canvas.annotation.unknownAuthor');
-  const showMenu = rights.canEdit || rights.canDelete;
+  // Its new words, sent and not yet written, stand where the document's do (inner#2291 design 7.1).
+  const rewrite = useQueuedAnnotations(props.rewriteGroup ?? '')[0];
+  const showMenu = rewrite === undefined && (rights.canEdit || rights.canDelete);
   const open = editing !== undefined;
+  const lead = React.useCallback(() => <span className='truncate font-medium'>{name}</span>, [name]);
   // On the transition that OPENS the box, not on every render where it is
   // open. The draft outlives the node's DOM on purpose (the canvas culls
   // offscreen nodes, #1881 E7), so a sticky panned back into view mounts with
@@ -144,16 +151,37 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   const cap =
     props.ownScroller === true
       ? NOTE_REGION_MAX_HEIGHT
-      : open
+      : open || rewrite !== undefined
         ? NOTE_BOX_MAX_HEIGHT
         : null;
+
+  /**
+   * Words under this entry's cap, if it has one.
+   * @param inner - The words, or the box rewriting them.
+   * @returns Them, in a scroller when capped.
+   */
+  const scrolled = (inner: React.ReactNode): React.ReactNode =>
+    cap === null ? inner : (
+      <NoteScroller cap={cap} viewportRef={boxViewport} data-testid={`${testId}-scroller`}>
+        {inner}
+      </NoteScroller>
+    );
 
   // What a cap applies to: the words, settled or being rewritten. The buttons
   // below stay out of it — swept in, they went below the fold on anything long
   // enough to fill the cap and the user had to scroll the box they were
   // typing in to find the one that keeps it.
   const words =
-    editing === undefined ? (
+    rewrite !== undefined ? (
+      <AnnotationSendEntry
+        entry={rewrite}
+        lead={lead}
+        statusAtEnd
+        statusClassName='text-note-foreground-muted'
+        textClassName='text-xs'
+        scroller={scrolled}
+      />
+    ) : editing === undefined ? (
       <AnnotationBody source={content} />
     ) : (
       <div onCompositionStart={rewriteBoxKeys.box.onCompositionStart} onCompositionEnd={rewriteBoxKeys.box.onCompositionEnd}>
@@ -218,7 +246,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     // board and selected nothing. Same reason as the text node's body and the
     // group's name field.
     <div className='nodrag px-2 py-1.5' data-testid={testId}>
-      <div className='flex items-center gap-1.5'>
+      {rewrite !== undefined ? null : <div className='flex items-center gap-1.5'>
         <span className='truncate text-2xs font-medium' data-testid={`${testId}-author`}>
           {name}
         </span>
@@ -274,7 +302,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-      </div>
+      </div>}
       <div className={editing === undefined ? undefined : 'mt-1 flex flex-col gap-1'}>
         {/* An entry with a scroller of its own uses it for both readings —
             the words, and the box rewriting them, which stands where they
@@ -282,17 +310,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             the box grows with what is typed and nothing else bounds it, so
             inside the thread's own 180px scroller a long rewrite pushed its
             buttons below the fold — the body's shape, one level down. */}
-        {cap === null ? (
-          words
-        ) : (
-          <NoteScroller
-            cap={cap}
-            viewportRef={boxViewport}
-            data-testid={`${testId}-scroller`}
-          >
-            {words}
-          </NoteScroller>
-        )}
+        {rewrite === undefined ? scrolled(words) : words}
         {buttons}
       </div>
     </div>

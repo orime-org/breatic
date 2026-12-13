@@ -16,7 +16,7 @@ import { NODE_NAME_PREFIXES, nodeNamePrefixKey } from "@breatic/shared/mini-tool
 /** Why a message is not in the guide. */
 export const REASONS = {
   SCREEN_READER: "Only a screen reader announces it; the guide describes the control by how it looks.",
-  VIEWERS_ONLY: "Only viewers see it, and viewers get no chat.",
+  VIEWERS_ONLY: "Only viewers and commenters see it, and they get no chat.",
   OUTSIDERS_ONLY: "Only someone who is not a member of the project sees it, and they get no chat.",
   ARCHIVED_ONLY: "Only shown on an archived project, which is read-only for everyone and has no chat.",
   PASSING: "A loading or in-progress word that goes away by itself.",
@@ -115,7 +115,6 @@ const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntri
     .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
 );
 
-/** Every message the guide does not quote, and what the guide does with it. */
 /** Names of a value picked in a mini-tool: the equalizer's and compressor's presets, the flips and the pan reading, like the reverb's rooms (inner#2384). */
 const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
   ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => [eqPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
@@ -125,8 +124,11 @@ const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
   // The flip buttons and the pan slider's reading name the value picked (inner#2384).
   ...["canvas.miniTool.image.rotate.flipX", "canvas.miniTool.image.rotate.flipY", "canvas.miniTool.audio.pan.center", "canvas.miniTool.audio.pan.left", "canvas.miniTool.audio.pan.right"]
     .map((key) => [key, { excluded: REASONS.FILLS_A_VALUE }]),
+  // The lip-sync tool's duration modes name the value picked (inner#2384).
+  ...["cut_off", "silence", "loop", "bounce", "remap"].map((mode) => [`canvas.miniTool.video.lip-sync.syncMode.${mode}`, { excluded: REASONS.FILLS_A_VALUE }]),
 ]);
 
+/** Every message the guide does not quote, and what the guide does with it. */
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   ...TOOL_NAME_PREFIXES,
   ...AUDIO_PRESETS,
@@ -170,6 +172,40 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.transparentSource": { described: /Neither erase nor expansion works on a video with transparency/ },
   "canvas.miniTool.videoUI.trackingEstimate": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.trackingActual": { excluded: REASONS.FILLS_A_VALUE },
+  // inner#2047 (execution design §13.4, §13.5; restore DD domain rows product-guide-coverage): the lip-sync panel's people,
+  // dialogue rows and range toasts, and the transitions timeline. A failed people identification shows its task row code
+  // like a tracking (§12.3), so it has no panel sentence of its own; per-person failure lines and their retry are gone (§13.2).
+  "canvas.miniTool.videoUI.identifyingPeople": { excluded: REASONS.PASSING },
+  "canvas.miniTool.videoUI.pickAudio": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  "canvas.miniTool.videoUI.peopleEmpty": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "canvas.miniTool.videoUI.peopleIdle": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.miniTool.videoUI.personNumber": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.removeDialogue": { excluded: REASONS.SCREEN_READER, look: /The bin at the end of a dialogue row removes it/ },
+  "canvas.miniTool.videoUI.dialogueStartInvalid": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.miniTool.videoUI.dialogueStartPastEnd": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.miniTool.videoUI.personCapReached": { described: /other people are dimmed in the person dropdown with the limit beside them/ },
+  "canvas.miniTool.videoUI.dialogueTimingHint": { described: /Times use the source video's clock and retain silence/ },
+  "canvas.miniTool.videoUI.lipSyncDurationRange": { described: /with a toast giving the range, while the result is outside the model's duration range/ },
+  "canvas.miniTool.videoUI.lipSyncTrackingRange": { described: /the used part of the video is outside what person tracking takes/ },
+  "canvas.miniTool.videoUI.previewUnavailable": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "canvas.miniTool.videoUI.selectedClipEmpty": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "canvas.miniTool.videoUI.timelineEmpty": { excluded: REASONS.EMPTY_OR_SEARCH },
+  "canvas.miniTool.videoUI.timelineInstructions": { described: /drag either end of a clip on (its|the) track/ },
+  "canvas.miniTool.videoUI.timelineComposition": { described: /plays the result/ },
+  "canvas.miniTool.videoUI.timelineProperties": { described: /The column on the right holds the clip settings/ },
+  "canvas.miniTool.videoUI.pickVideo": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  "canvas.miniTool.videoUI.rewind": { excluded: REASONS.SCREEN_READER, look: /the round arrow before it goes back to the start/ },
+  "canvas.miniTool.videoUI.sourceDuration": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.videoInputs": { described: /then a video node; it and the node's video become two clips/ },
+  "canvas.miniTool.videoUI.selectedClip": { described: /The column on the right holds the clip settings/ },
+  "canvas.miniTool.videoUI.pause": { excluded: REASONS.PASSING },
+  "canvas.miniTool.videoUI.video": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.timelineExportHint": { described: /makes one new video node from the timeline/ },
+  "canvas.miniTool.videoUI.transitionTooShort": { described: /clips too short for one leave only Cut/ },
+  "canvas.miniTool.videoUI.timelineSlotHint": { excluded: REASONS.TOOL_NOTE },
+  "canvas.miniTool.videoUI.clipDuration": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.transitionDurationInvalid": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.miniTool.videoUI.overlapLimit": { described: /any type but Cut lasts at most half the shorter clip/ },
   "server.credit.agent_tools_need_credits": { described: /web search, image search and page reading, and a web animation's rendering, are paid in credits/ },
   // inner#2041: the desktop client's Downloads panel.
   "desktopDownloads.running": { described: /its title bar says how many are downloading or failed/ },
@@ -1297,6 +1333,10 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.expand_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.tracking_empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.tracking_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  // inner#2047 (execution design §13.6): a failed lip-sync run's task-row reasons, each naming the person.
+  "canvas.task.failure.lipsync_no_face": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.lipsync_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.lipsync_model_failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.missing_source": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.prompt_not_taken": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.too_many_inputs": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1581,6 +1621,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "membership.period.year": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "menu.createAria": { excluded: REASONS.SCREEN_READER, look: /a floating menu of icons runs along the left edge/ },
   "menu.disabledTooltip": { excluded: REASONS.VIEWERS_ONLY },
+  "menu.commentDisabledTooltip": { excluded: REASONS.VIEWERS_ONLY },
   "notFound.body": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notFound.cta": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notFound.heading": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1634,6 +1675,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "notifications.headline.studioTransferApproved": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.headline.studioTransferRequest": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.loading": { excluded: REASONS.PASSING },
+  "notifications.subtitle.invitedAsCommenter": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.subtitle.invitedAsEditor": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.subtitle.invitedAsGuest": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "notifications.subtitle.invitedAsMaintainer": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1645,6 +1687,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   // inner#1706: a copy still being copied opens to this notice alone, with no chat.
   "project.copying.backToStudio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "project.copying.title": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "project.editRightLost": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "project.header.renameFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "project.leave.body": { described: /can no longer open the project/ },
   "project.leave.done": { excluded: REASONS.ECHO },
@@ -1884,6 +1927,16 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.mini_tool.transparentSource": { described: /Neither erase nor expansion works on a video with transparency/ },
   "server.mini_tool.expandTooLong": { described: /it takes videos up to [\d.]+ s/ },
   "server.mini_tool.expandTooLarge": { described: /long side can be at most \d+ px/ },
+  // inner#2047 (execution design §13.4 admission and quote row; restore DD row server.mini_tool.lipSync*): the lip-sync refusals.
+  "server.mini_tool.lipSyncModelUnavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.mini_tool.lipSyncStepTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.mini_tool.lipSyncAnchorTooLate": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.mini_tool.lipSyncDurationOutOfRange": { described: /outside the model's duration range/ },
+  "server.mini_tool.lipSyncTrackingOutOfRange": { described: /the used part of the video is outside what person tracking takes/ },
+  "server.mini_tool.lipSyncTooManyPeople": { described: /A run takes up to \d+ people and \d+ dialogue rows/ },
+  "server.mini_tool.lipSyncTooManyDialogues": { described: /A run takes up to \d+ people and \d+ dialogue rows/ },
+  "server.mini_tool.lipSyncPeopleRunning": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.mini_tool.lipSyncPeopleStale": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.payment.unavailable": { excluded: REASONS.DEPLOYMENT },
   "server.project.already_archived": { excluded: REASONS.NOT_ON_THESE_SCREENS },
   "server.project.archived": { excluded: REASONS.ARCHIVED_ONLY },
@@ -1893,7 +1946,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.project.email_not_registered": { excluded: REASONS.NOT_USED },
   "server.project.join_already_member": { excluded: REASONS.OUTSIDERS_ONLY },
   "server.project.join_already_pending": { excluded: REASONS.OUTSIDERS_ONLY },
-  "server.project.leave_owner": { described: /The owner has to transfer the project to someone else before leaving/ },
+  "server.project.leave_owner": { described: /The Owner has to transfer the project to someone else before leaving/ },
   "server.project.limit_reached": { excluded: REASONS.NOT_ON_THESE_SCREENS },
   "server.project.no_active_owner": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.project.not_archived": { excluded: REASONS.ARCHIVED_ONLY },
@@ -2063,7 +2116,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.table.cellMenu": { excluded: REASONS.SCREEN_READER, look: /a small box with a down arrow/ },
   "spaces.document.table.columnHandle": { excluded: REASONS.SCREEN_READER, look: /one above its column/ },
   "spaces.document.table.rowHandle": { excluded: REASONS.SCREEN_READER, look: /a small handle of dots at the left of its row/ },
-  "spaces.drawer.action.deleteConfirmDescription": { described: /says the owner can restore it/ },
+  "spaces.drawer.action.deleteConfirmDescription": { described: /says the Owner can restore it/ },
   "spaces.drawer.action.deleteConfirmTitle": { described: /which asks whether to delete the space by name/ },
   "spaces.drawer.action.deleteFail": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.drawer.action.lockFail": { excluded: REASONS.SAYS_WHAT_HAPPENED },

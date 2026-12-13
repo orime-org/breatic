@@ -20,6 +20,7 @@ import {
   pictureToolBlockedKey,
   selectionSeek,
   shownSelection,
+  standsAt,
   type MediaAnnotationThread,
 } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 
@@ -187,6 +188,34 @@ describe('selectionSeek', () => {
   it('goes to a point with nothing on the picture, and nowhere for a whole-media note', () => {
     expect(selectionSeek(at({ time: { start: 3, end: 3 } }), null)).toBe(3);
     expect(selectionSeek(at({}), NTSC)).toBeUndefined();
+  });
+});
+
+describe('standsAt (inner#2222 DD 7.2: the playhead at its frame)', () => {
+  const at = (anchor: Partial<MediaAnnotationAnchor>): MediaAnnotationAnchor => ({ media: V1, time: null, frame: null, pin: null, marks: [], ...anchor });
+  const GRID_30 = { fps: { numerator: 30, denominator: 1 }, frameCount: 300 };
+
+  it('stands at a pin on the first frame when the playhead is at the start, grid known', () => {
+    expect(standsAt(at({ frame: 0, pin: { x: 0, y: 0 } }), 0, GRID_30)).toBe(true);
+  });
+
+  it('stands at a pin on frame 10 when the playhead shows frame 10, and not when it shows frame 11', () => {
+    const pinned = at({ frame: 10 / 30, pin: { x: 0, y: 0 } });
+    expect(standsAt(pinned, 10 / 30, GRID_30)).toBe(true);
+    expect(standsAt(pinned, 11 / 30, GRID_30)).toBe(false);
+  });
+
+  it('stands at a drawing on frame 10 when the playhead shows frame 10', () => {
+    expect(standsAt(at({ frame: 10 / 30, marks: [{ id: 'm1', kind: 'pen', color: '#000', size: 1, points: [[0, 0], [0.5, 0.5]] }] }), 10 / 30, GRID_30)).toBe(true);
+  });
+
+  it('stands at a pin on its stored frame while the grid is not known', () => {
+    expect(standsAt(at({ frame: 0, pin: { x: 0, y: 0 } }), 0, null)).toBe(true);
+  });
+
+  it('stands at a timed note with nothing on the picture only at its time', () => {
+    expect(standsAt(at({ time: { start: 5, end: 5 } }), 5, GRID_30)).toBe(true);
+    expect(standsAt(at({ time: { start: 5, end: 5 } }), 0, GRID_30)).toBe(false);
   });
 });
 

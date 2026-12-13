@@ -94,6 +94,15 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
   "bria-video-eraser-mask": ["video", "mask_video", "copy_audio"],
   "wan-2.1-14b-vace": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
+  // The nine more lip-sync models (inner#2047 design §13.3); their bodies are checked in `lipsync-models.test.ts`.
+  "sync-lipsync-2-pro": ["audio", "video"],
+  "sync-lipsync-2": ["audio", "video"],
+  "bytedance-latentsync": ["audio", "video"],
+  "veed-lipsync": ["audio", "video"],
+  "veed-lipsync-v2": ["audio", "video"],
+  "pixverse-lipsync": ["audio", "video"],
+  "kling-lipsync": ["audio", "video"],
+  "bytedance-lipsync": ["audio", "video"],
 };
 
 /**

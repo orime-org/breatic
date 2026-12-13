@@ -68,7 +68,7 @@ export function checkMaterial(node: ProposalNode, at: NodeLabel, materials: Mate
   }
   if (facts === "missing") {
     // A mistyped address and one copied from another studio read the same here.
-    return refuse("material-missing", `"${node.name}" holds an address in our storage that is not registered in this studio. Material comes only from this studio's storage: files the user uploaded in the chat, pictures saved with ${SAVE_IMAGE}, and pictures or clips already on the canvas.`);
+    return refuse("material-missing", `"${node.name}" holds an address in our storage that is not registered in this studio. Material comes only from this studio's storage: files the user uploaded in the chat and pictures saved with ${SAVE_IMAGE}; a picture or clip already on the canvas is used by naming its node with existing.`);
   }
   if (facts.kind !== node.type) {
     return refuse("material-wrong-kind", `"${node.name}" is ${aNode(node.type)} and its material is ${facts.kind}.`);

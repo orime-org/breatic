@@ -8,7 +8,7 @@
  * The recipe names one grid frame of its tool source: `grid` {fps, gridStart, frameCount, realFrameCount} as ffprobe reads the
  * source (the harness's `gridOf`), `source` the original with its keyframe statistics, and `frameIndex`; plus a target:
  * display geometry, the plan's matrix and tone mapping, the PNG bit depth (16 when the source is deeper than 8 bits) and
- * whether the picture keeps its alpha. Every fixture is 25 fps and generated here; the
+ * whether the picture keeps its alpha, and optionally a display crop. Every fixture is 25 fps and generated here; the
  * planned job schema admits each recipe before the container runs it, and assertions are facts FFmpeg and the PNG header
  * read back.
  */
@@ -32,16 +32,17 @@ const grids = new Map<string, GridFacts>();
  * @param name - The source fixture.
  * @param frameIndex - The grid frame.
  * @param target - The PNG target.
+ * @param extra - Other recipe fields (a crop).
  * @returns The PNG bytes.
  */
-async function frame(name: string, frameIndex: number, target: Record<string, unknown>): Promise<Uint8Array> {
+async function frame(name: string, frameIndex: number, target: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Uint8Array> {
   const path = join(dir, name);
   let facts = grids.get(name);
   if (facts === undefined) {
     facts = await gridOf(path, { numerator: 25, denominator: 1 });
     grids.set(name, facts);
   }
-  const [png] = await produce({ [SOURCE]: path }, [{ recipe: { kind: 'frame', inputId: SOURCE, grid: facts.grid, source: facts.source, frameIndex, target }, contentType: 'image/png' }]);
+  const [png] = await produce({ [SOURCE]: path }, [{ recipe: { kind: 'frame', inputId: SOURCE, grid: facts.grid, source: facts.source, frameIndex, target, ...extra }, contentType: 'image/png' }]);
   return png!;
 }
 
@@ -146,6 +147,9 @@ beforeAll(async () => {
   await ff('shrink-whole.webm', ['-f', 'concat', '-safe', '0', '-i', join(dir, 'shrink.txt'), '-c', 'copy']);
   await writePixelCropped(join(dir, 'shrink-whole.webm'), join(dir, 'shrink.webm'), { left: 2 });
   await ff('rot90.mp4', ['-display_rotation', '90', '-i', join(dir, 'flash.mp4'), '-c', 'copy']);
+  // A white 20x12 box at (40, 20) on black, every frame a keyframe: FC07's crops are read against its known edges.
+  await ff('box.mp4', ['-f', 'lavfi', '-i', "color=c=black:s=160x96:r=25:d=0.2,drawbox=x=40:y=20:w=20:h=12:color=white:t=fill,format=yuv420p",
+    '-c:v', 'libx264', '-g', '1', '-bf', '0', '-pix_fmt', 'yuv420p', '-crf', '0', ...tagged]);
 }, 120_000);
 afterAll(async () => { await rm(dir, { recursive: true, force: true }); });
 
@@ -201,5 +205,27 @@ describe('frame on a grid frame of the original (§92 D4-3; design §7.17 frame 
   it('FC06 the frame is upright in the display geometry (§7.17 方向与几何): a 90° source gives 96x160', async () => {
     const png = await frame('rot90.mp4', 25, { ...OPAQUE, width: 96, height: 160 });
     expect(header(png)).toMatchObject({ width: 96, height: 160 });
+  });
+
+  // §93 D5 (frames-split design §7.17 frame row; execution design §13.4 people row): the people candidate thumbnails are cut
+  // with the frame recipe's display crop, so the pixel-exact crop facts (odd origin and size, one pixel, the whole frame) are
+  // read on the grid frame recipe.
+  it.each([
+    ['the whole box', { x: 40, y: 20, width: 20, height: 12 }, (x: number, y: number): boolean => x >= 0 && y >= 0],
+    ['an odd origin and size inside it', { x: 41, y: 21, width: 5, height: 3 }, (): boolean => true],
+    ['one pixel at its corner', { x: 59, y: 31, width: 1, height: 1 }, (): boolean => true],
+    ['a crop across its left edge', { x: 37, y: 20, width: 5, height: 1 }, (x: number): boolean => x >= 3],
+    ['the whole frame', { x: 0, y: 0, width: 160, height: 96 }, (x: number, y: number): boolean => x >= 40 && x < 60 && y >= 20 && y < 32],
+  ])('FC07 a display crop of %s keeps exactly the selected pixels', async (_name, rect, white) => {
+    const png = await frame('box.mp4', 0, OPAQUE, { crop: { sourceWidth: 160, sourceHeight: 96, rect } });
+    expect(header(png)).toMatchObject({ width: rect.width, height: rect.height, colorType: 2 });
+    const { stdout } = await run('ffmpeg', ['-v', 'error', '-i', await saved(png), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 });
+    const gray = stdout as unknown as Buffer;
+    for (let y = 0; y < rect.height; y += 1) {
+      for (let x = 0; x < rect.width; x += 1) {
+        const value = gray[y * rect.width + x]!;
+        expect(white(x, y) ? value > 200 : value < 40, `pixel (${x}, ${y}) = ${value}`).toBe(true);
+      }
+    }
   });
 });

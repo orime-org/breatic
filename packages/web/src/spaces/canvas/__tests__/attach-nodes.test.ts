@@ -39,7 +39,8 @@ const IN_GROUP = node('v1', 'video', { name: 'Opening', mode: 't2v', model: 'kli
 const MODEL = node('m1', '3d', { name: 'Model' });
 const NOTE = node('a1', 'annotation', { content: 'Check the colours here', replies: [] });
 const SPEECH = node('s1', 'audio', { name: 'Voice', mode: 'tts' });
-const ALL = [IMAGE, TEXT, GROUP, IN_GROUP, MODEL, NOTE, SPEECH];
+const PERSON = node('p1', 'image', { name: 'Person' });
+const ALL = [IMAGE, TEXT, GROUP, IN_GROUP, MODEL, NOTE, SPEECH, PERSON];
 
 /**
  * A paragraph of text, as the editors write one.
@@ -54,11 +55,13 @@ function paragraph(text?: string): Y.XmlElement {
 
 /**
  * A reference mention, as the prompt editor writes one.
- * @param label - The name of the node it points at.
+ * @param source - The node it points at.
+ * @param label - The name of that node stored on it.
  * @returns The element.
  */
-function mention(label: string): Y.XmlElement {
+function mention(source: string, label: string): Y.XmlElement {
   const element = new Y.XmlElement('referenceMention');
+  element.setAttribute('sourceNodeId', source);
   element.setAttribute('label', label);
   element.setAttribute('kind', 'image');
   return element;
@@ -105,8 +108,8 @@ function dataMaps(): (id: string) => Y.Map<unknown> | null {
   const doc = new Y.Doc();
   const root = doc.getMap<Y.Map<unknown>>('data');
   const styled = paragraph('Use ');
-  styled.insert(1, [mention('Image 1'), new Y.XmlText(' as the style')]);
-  const person = mention('Person');
+  styled.insert(1, [mention('i1', 'Image 1'), new Y.XmlText(' as the style')]);
+  const person = mention('p1', 'Person');
   person.setAttribute('optional', true as unknown as string);
   const optionalLine = paragraph('The person looks like ');
   optionalLine.insert(1, [person, new Y.XmlText('.')]);
@@ -183,6 +186,7 @@ const readers = { dataOf: dataMaps(), catalog: CATALOG, firstVoiceOf: () => unde
 const EDGES: CanvasEdge[] = [
   { id: 'e1', source: 'i1', target: 'v1' },
   { id: 'e2', source: 't1', target: 'x9' },
+  { id: 'e3', source: 'p1', target: 'i1' },
 ];
 const GRAPH = { nodes: ALL, edges: EDGES };
 
@@ -221,11 +225,11 @@ describe('a piece of the canvas handed to the agent', () => {
     expect(text?.data).toEqual({ name: 'Script', body: 'Line one\nLine two' });
   });
 
-  it('turns every fragment into plain text, mentions read as their label', () => {
+  it('turns every fragment into plain text, mentions read as the name their source has', () => {
     const item = itemForPick(GRAPH, ['v1'], readers);
 
     expect(JSON.stringify(item?.chip?.data_snapshot)).not.toContain('<paragraph>');
-    expect(JSON.stringify(item?.chip?.data_snapshot)).toContain('Use @Image 1 as the style');
+    expect(JSON.stringify(item?.chip?.data_snapshot)).toContain('Use @Cover as the style');
   });
 
   it('gives the prompt of every mode, not only the one in use', () => {
@@ -421,6 +425,58 @@ describe('a dialogue handed over (inner#1825)', () => {
 
   it('gives the words as written when the node reads in one voice', () => {
     expect(handed({ speakers: PAIR, _stand_in_on: false })?.data).toMatchObject({ prompts: { tts: 'Hi.\nHello.\nBye.' } });
+  });
+});
+
+describe('the read record a canvas attachment carries (inner#2039 design 5.1)', () => {
+  const SPACE = { id: 'c1', name: 'Board' };
+
+  /**
+   * The `read` key of the attachment a pick makes on a named canvas.
+   * @param picked - The ids picked.
+   * @returns The record, as the chip carries it.
+   */
+  function readOf(picked: string[]): Record<string, unknown> | undefined {
+    const item = itemForPick(GRAPH, picked, readers, SPACE);
+    return (item?.chip?.data_snapshot as { read?: Record<string, unknown> } | undefined)?.read;
+  }
+
+  it('names the canvas the nodes were picked on', () => {
+    expect(readOf(['t1'])).toMatchObject({ spaceId: 'c1', spaceName: 'Board' });
+  });
+
+  it('gives each picked node its fields, whole: none fitted to its name, no words cut', () => {
+    const read = readOf(['i1', 't1', 'v1']) as { nodes: Array<Record<string, unknown>> };
+
+    expect(read.nodes.map((n) => n.id)).toEqual(['i1', 't1', 'v1']);
+    expect(read.nodes[0]).toEqual({ id: 'i1', type: 'image', name: 'Cover', locked: false, content: 'https://cdn.example/c.png', mentions: { p1: 'Person' }, partial: false, cut: [] });
+    expect(read.nodes[1]).toEqual({ id: 't1', type: 'text', name: 'Script', locked: false, text: 'Line one\nLine two', partial: false, cut: [] });
+    expect(read.nodes[2]).toMatchObject({
+      id: 'v1',
+      type: 'video',
+      name: 'Opening',
+      locked: false,
+      generation: { mode: 't2v', model: 'kling', params: { duration: 5 }, prompt: 'Use @Cover as the style' },
+      partial: false,
+      cut: [],
+    });
+  });
+
+  it('keeps every link into the picked nodes as source and target only, its source picked or not', () => {
+    expect((readOf(['t1', 'v1']) as { edges: unknown[] }).edges).toEqual([{ source: 'i1', target: 'v1' }]);
+    expect((readOf(['t1']) as { edges: unknown[] }).edges).toEqual([]);
+  });
+
+  it('leaves the nodes the Agent reads as they were', () => {
+    const withRead = itemForPick(GRAPH, ['i1', 'v1'], readers, SPACE)?.chip?.data_snapshot as Record<string, unknown>;
+    const without = itemForPick(GRAPH, ['i1', 'v1'], readers)?.chip?.data_snapshot as Record<string, unknown>;
+
+    expect(withRead.nodes).toEqual(without.nodes);
+    expect(withRead.edges).toEqual(without.edges);
+  });
+
+  it('carries no read record for nodes on no canvas, as a pasted clipboard has', () => {
+    expect(itemForPick(GRAPH, ['t1'], readers)?.chip?.data_snapshot).not.toHaveProperty('read');
   });
 });
 

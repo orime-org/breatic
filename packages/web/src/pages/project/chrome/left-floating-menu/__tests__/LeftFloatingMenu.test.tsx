@@ -9,7 +9,7 @@ import { LeftFloatingMenu } from '@web/pages/project/chrome/left-floating-menu/L
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 
-function setup(disabled = false, armedTool?: 'comment') {
+function setup(disabled = false, armedTool?: 'comment', commentEnabled?: boolean) {
   const onPick = vi.fn();
   const onCreateNode = vi.fn();
   render(
@@ -19,6 +19,7 @@ function setup(disabled = false, armedTool?: 'comment') {
         onCreateNode={onCreateNode}
         disabled={disabled}
         armedTool={armedTool}
+        commentEnabled={commentEnabled}
       />
     </TooltipProvider>,
   );
@@ -77,6 +78,67 @@ describe('LeftFloatingMenu', () => {
     await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(screen.getByTestId('shortcut-row-pan')).toBeInTheDocument();
     expect(screen.queryByTestId('shortcut-row-undo')).toBeNull();
+    expect(screen.queryByTestId('shortcut-row-cancelNote')).toBeNull();
+  });
+
+  // inner#2291 R3-2: a Commenter's canvas is read-only but the note tool works, so the dialog tells them Esc cancels
+  // placing a note, and still lists no edit-only row.
+  it('commenter (disabled, comment enabled): the shortcuts dialog lists cancelling a note and no edit-only row', async () => {
+    const user = userEvent.setup();
+    setup(true, undefined, true);
+    await user.click(screen.getByTestId('tool-shortcuts'));
+    await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    expect(screen.getByTestId('shortcut-row-cancelNote')).toBeInTheDocument();
+    expect(screen.queryByTestId('shortcut-row-undo')).toBeNull();
+    expect(screen.queryByTestId('shortcut-row-exitPick')).toBeNull();
+  });
+
+  // A Viewer lacks Commenter, not Editor, for the comment tool (inner#2291).
+  it('viewer: the disabled comment tool says it requires Commenter permission', async () => {
+    const user = userEvent.setup();
+    setup(true, undefined, false);
+    await user.hover(screen.getByTestId('tool-comment'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Requires Commenter permission');
+  });
+
+  it('viewer: the other disabled tools still say they require Editor permission', async () => {
+    const user = userEvent.setup();
+    setup(true, undefined, false);
+    await user.hover(screen.getByTestId('tool-upload'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Requires Editor permission');
+  });
+
+  // In an archived Project every editing tool is off for every member, so the disabled tools name the archive rather
+  // than a role the user may already hold (inner#2291). The page then hands a viewer's flags whatever the real role.
+  it.each(['tool-comment', 'tool-upload', 'tool-nodes'])(
+    'archived: the disabled %s says the project is archived',
+    async (testId) => {
+      const user = userEvent.setup();
+      render(
+        <TooltipProvider>
+          <LeftFloatingMenu onPick={vi.fn()} onCreateNode={vi.fn()} disabled commentEnabled={false} archived />
+        </TooltipProvider>,
+      );
+      await user.hover(screen.getByTestId(testId));
+      const tooltip = await screen.findByRole('tooltip');
+      expect(tooltip).toHaveTextContent('This project is archived and can only be viewed');
+      expect(tooltip).not.toHaveTextContent('Requires');
+    },
+  );
+
+  it.each([
+    ['tool-comment', 'Requires Commenter permission'],
+    ['tool-upload', 'Requires Editor permission'],
+    ['tool-nodes', 'Requires Editor permission'],
+  ])('not archived: the disabled %s keeps its permission tooltip', async (testId, text) => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <LeftFloatingMenu onPick={vi.fn()} onCreateNode={vi.fn()} disabled commentEnabled={false} archived={false} />
+      </TooltipProvider>,
+    );
+    await user.hover(screen.getByTestId(testId));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
   });
 
   it('lights the comment button while the annotation tool is armed', () => {

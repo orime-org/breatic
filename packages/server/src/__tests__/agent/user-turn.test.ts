@@ -96,6 +96,32 @@ describe("a reference to an attachment inside the typed words", () => {
   });
 });
 
+describe("a piece of the canvas carrying its read record (inner#2039 design 5.1)", () => {
+  const snapshot = { nodes: [{ id: "n-hero", name: "Hero" }], edges: [] };
+  const read = {
+    spaceId: "c1",
+    spaceName: "Cast",
+    nodes: [
+      { id: "n-hero", type: "image", name: "Hero", locked: false, generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "RECORD-ONLY-PROMPT", outputCount: 1 }, partial: false, cut: [] },
+    ],
+    edges: [],
+  };
+  const plain: ChatAttachedChip = { id: "a5", type: "canvas", name: "", data_snapshot: snapshot };
+  const recorded: ChatAttachedChip = { ...plain, data_snapshot: { ...snapshot, read } };
+
+  it("reaches the model as the same piece, with the canvas it is on", () => {
+    const message = `look at ${attachmentMarker("a5")}`;
+    const placed = { ...plain, data_snapshot: { space: { id: "c1", name: "Cast" }, ...snapshot } };
+    expect(userTurnForModel({ chips: [recorded], message })).toBe(userTurnForModel({ chips: [placed], message }));
+  });
+
+  it("does not put the record in the text the model receives", () => {
+    const turn = userTurnForModel({ chips: [recorded], message: "what is this?" });
+    expect(turn).not.toContain("RECORD-ONLY-PROMPT");
+    expect(turn).not.toContain("\"read\"");
+  });
+});
+
 describe("the Spaces the user is in (inner#1413, inner#2258)", () => {
   const storyboard = { id: "s1", name: "Storyboard", kind: "document" as const };
   const cast = { id: "s2", name: "Cast", kind: "canvas" as const };

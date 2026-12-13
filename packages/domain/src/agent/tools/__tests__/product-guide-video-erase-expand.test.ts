@@ -115,21 +115,21 @@ describe("erase in the guide (§12.6)", () => {
 
 describe("expand and transparency in the guide (§12.6)", () => {
   it("says video expansion keeps the source fixed and moves the frame", () => {
-    expect(section("Mini-tools")).toMatch(/Video expansion uses the frame around the fixed source/);
+    expect(section("Video mini-tools")).toMatch(/Video expansion uses the frame around the fixed source/);
   });
 
   it("says neither erase nor expansion takes a video with transparency", () => {
-    expect(section("Mini-tools")).toMatch(/Neither erase nor expansion works on a video with transparency/);
+    expect(section("Video mini-tools")).toMatch(/Neither erase nor expansion works on a video with transparency/);
   });
 
   it("never lists an expansion's failures by window", () => {
-    expect(section("Mini-tools")).not.toMatch(/by window/);
+    expect(section("Video mini-tools")).not.toMatch(/by window/);
   });
 });
 
 describe("remove background in the guide (§12.6)", () => {
   it("keeps the transparent source and opens a ready result on a checkerboard", () => {
-    const tools = section("Mini-tools");
+    const tools = section("Video mini-tools");
     expect(tools).toMatch(/Removing a video's background keeps the transparent source available for download and downstream tools/);
     expect(tools).toContain(quote("canvas.miniTool.videoUI.preserveAudio"));
     expect(tools).toContain(quote("canvas.miniTool.videoUI.resultsReady"));

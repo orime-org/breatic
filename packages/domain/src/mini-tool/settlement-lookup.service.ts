@@ -12,6 +12,7 @@ import {
   type DueMiniToolSettlement, type DueMiniToolSettlementPage,
 } from "@domain/mini-tool/consumption.types.js";
 import { consumptionDueAt, nextSettlementDue } from "@domain/mini-tool/consumption-due.js";
+import { stepKeyId } from "@domain/mini-tool/consumption.service.js";
 
 const claimInputSchema = miniToolSettlementWakeSchema;
 const deferInputSchema = z.strictObject({
@@ -51,7 +52,10 @@ export interface ClaimedMiniToolSettlement {
   leaseUntil: string;
   parent: { status: string; consumptionSetComplete: boolean };
   nextConsumption: { stepId: string; consumption: MiniToolConsumptionRecord } | null;
-  /** The payer's media key row the task's model calls went out on, whose key asks about what it paid; null on our keys. */
+  /**
+   * The payer's media key row the next consumption's model calls went out on (its own model's in a lip-sync run), whose key
+   * asks about what it paid; null on our keys.
+   */
   keyId: string | null;
 }
 
@@ -84,6 +88,7 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
     // The unrecorded item due first; one whose lookup is not yet due is never looked up early (§11.4 lookup row).
     const now = Date.parse(clock.now);
     let nextConsumption: ClaimedMiniToolSettlement["nextConsumption"] = null;
+    let nextEndpoint: string | null = null;
     let unrecorded = false;
     let dueAt = Infinity;
     for (const step of steps) {
@@ -92,7 +97,7 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
       if (consumption.state === "recorded") continue;
       unrecorded = true;
       const due = consumptionDueAt(consumption, now);
-      if (due <= now && due < dueAt) { dueAt = due; nextConsumption = { stepId: step.id, consumption }; }
+      if (due <= now && due < dueAt) { dueAt = due; nextConsumption = { stepId: step.id, consumption }; nextEndpoint = step.endpoint; }
     }
     if (unrecorded && nextConsumption === null) {
       const due = nextSettlementDue(steps, now);
@@ -105,7 +110,8 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
     }, tx);
     return {
       taskId: task.id, claim: { version: previous.version, leaseToken }, leaseUntil: clock.leaseUntil,
-      parent: { status: task.status, consumptionSetComplete: previous.consumptionSetComplete === true }, nextConsumption, keyId: task.keyId,
+      parent: { status: task.status, consumptionSetComplete: previous.consumptionSetComplete === true }, nextConsumption,
+      keyId: nextEndpoint === null ? task.keyId : stepKeyId(task, nextEndpoint),
     };
   });
 }

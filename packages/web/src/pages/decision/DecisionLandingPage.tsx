@@ -73,7 +73,7 @@ export default function DecisionLandingPage(): React.JSX.Element {
   // The role a join request's approval grants; only that kind shows the picker.
   const [grantRole, setGrantRole] = React.useState<DecisionGrantRole>('viewer');
   const onGrantRoleChange = React.useCallback(
-    (value: string): void => setGrantRole(value === 'editor' ? 'editor' : 'viewer'),
+    (value: string): void => setGrantRole(value === 'editor' || value === 'commenter' ? value : 'viewer'),
     [],
   );
   const [attempt, setAttempt] = React.useState(0);
@@ -348,8 +348,9 @@ export default function DecisionLandingPage(): React.JSX.Element {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value='viewer'>{t('role.viewer')}</SelectItem>
                   <SelectItem value='editor'>{t('role.editor')}</SelectItem>
+                  <SelectItem value='commenter'>{t('role.commenter')}</SelectItem>
+                  <SelectItem value='viewer'>{t('role.viewer')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
