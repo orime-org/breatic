@@ -248,7 +248,7 @@
       "transparentSource": "这个工具不支持带透明背景的视频。",
       "expandTooLong": "外扩支持最长 {max} 秒的视频。",
       "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。",
-      "lipSyncModelUnavailable": "这个对口型模型不可用，请换一个模型。",
+      "lipSyncModelUnavailable": "这个部署没有提供对口型。",
       "lipSyncDurationOutOfRange": "{max, select, none {这个模型的结果时长需在 {min} 秒以上。} other {这个模型的结果时长需在 {min}–{max} 秒之间。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物跟踪只能处理 {min} 秒以上的视频。} other {人物跟踪只能处理 {min}–{max} 秒的视频。}}",
       "lipSyncTooManyPeople": "对口型一次最多支持 {max} 个人物。",
@@ -1308,8 +1308,8 @@
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
-        "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。}}",
-        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。}}",
+        "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频或调整区间，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频或调整区间，然后再运行。}}",
+        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。}}",
         "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
