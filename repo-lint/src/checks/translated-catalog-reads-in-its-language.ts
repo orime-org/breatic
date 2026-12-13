@@ -21,11 +21,11 @@ const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
 const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
 
 /**
- * An e-mail address, a web address, a path of our own (/studio/{slug}) or a
- * slug-shaped example (my-studio): written as the user types or reads it in
- * the address bar, so it is the same in every language.
+ * An e-mail address, a web address or a path of our own (/studio/{slug}):
+ * written as the user types or reads it in the address bar, so it is the same
+ * in every language.
  */
-const ADDRESS = /(?:^|(?<=[\s(（]))\/[a-z][\w\-./{}…]*|\b[a-z0-9]+(?:-[a-z0-9]+)+\b|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
+const ADDRESS = /(?:^|(?<=[\s(（]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
 /** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
 const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;

@@ -16,10 +16,11 @@ export const GLOSSARY_SYNONYMS: ReadonlyMap<string, ReadonlyMap<string, string>>
 
 /**
  * Multi-word names a translated catalog keeps whole: a model or a standard is
- * named the same in every language. Their words are not kept on their own
+ * named the same in every language, and the slug examples, which a slug's
+ * rules keep in lower-case Latin letters. Their words are not kept on their own
  * (Pro is also a membership tier, which is translated).
  */
-export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "HappyWan Prime", "Global Privacy Control", "E = mc^2"];
+export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "HappyWan Prime", "your-slug", "my-studio", "Global Privacy Control", "E = mc^2"];
 
 /**
  * English words a translated catalog may keep, compared case-sensitively:
