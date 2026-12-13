@@ -120,7 +120,7 @@ describe("model tools against the catalog", () => {
         precheck_seconds: expect.any(Number), max_outputs: expect.any(Number) });
     }
     expect(config.executions["video.transitions"]).toMatchObject({ window_container_class: "MiniToolContainerGl", max_outputs: 1 });
-    // Lip-sync prepares, composites and stitches on standard-4 (frames-split §5.4; inner#2047 execution design §13.4).
+    // Lip-sync prepares, composites and stitches on standard-4 (inner#2047).
     expect(config.executions["video.lip-sync"]).toMatchObject({ container_class: "MiniToolContainerStd4" });
     expect(config.classes.MiniToolContainerStd4).toMatchObject({ vcpu: 4, memory_gib: 12 });
     expect(config.classes.MiniToolContainerGl).toMatchObject({ vcpu: 4, memory_gib: 12, render_pixels_per_second: expect.any(Number) });

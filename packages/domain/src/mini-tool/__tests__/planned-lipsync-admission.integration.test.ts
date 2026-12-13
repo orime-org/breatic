@@ -51,7 +51,7 @@ vi.mock("@breatic/shared", async (original) => ({
 
 const SECRET = crypto.randomBytes(32);
 const RING = { current: "t1", keys: { t1: SECRET } };
-/** The one lip-sync model (inner#2403) and the tracker the run calls per person and segment (§13.4). */
+/** The one lip-sync model (inner#2403) and the tracker the run calls per person and segment. */
 const SYNC = "sync-lipsync-3";
 const SAM3 = "sam3-video-rle";
 /** A lip-sync model the panel once offered (inner#2403); an old draft may still name it. */

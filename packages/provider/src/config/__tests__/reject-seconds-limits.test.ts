@@ -58,7 +58,7 @@ describe("seconds limits", () => {
     expect(limitsOf("wan-2.1-14b-vace")).toEqual([]);
   });
 
-  // inner#2047 design §13.3 "时长上下限": only what the vendor page states (inner#2403: sync-lipsync-3 is the one model).
+  // inner#2047: only what the vendor page states (inner#2403: sync-lipsync-3 is the one model).
   it("give the lip-sync model only the lengths its vendor page states", () => {
     const limitsOf = (model: string): unknown[] => modelRejects().filter((r) => r.model === model).map((r) => r.reject.limit);
     expect(limitsOf("sync-lipsync-3")).toEqual([{ field: "video", measure: "seconds", max: 300 }]);

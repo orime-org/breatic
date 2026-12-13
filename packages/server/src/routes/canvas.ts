@@ -163,8 +163,7 @@ function lipSyncLimits(): { model: { minSeconds: number; maxSeconds: number | nu
   tracking: { minSeconds: number; maxSeconds: number }; maxPeople: number; maxDialogues: number } | null {
   const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
   if (lipSync === undefined) return null;
-  // The model's and the tracker's seconds are their vendors', from provider rejects (inner#1306 execution design §11.5,
-  // §13.3). A model with no longest call keeps a null maximum; a tracker with none cannot run, so nothing is offered.
+  // The model's and the tracker's seconds are their vendors', from provider rejects (inner#1306). A model with no longest call keeps a null maximum; a tracker with none cannot run, so nothing is offered.
   const tracker = modelSecondsRange(lipSync.tracking.model);
   if (tracker.maxSeconds === null) return null;
   return {

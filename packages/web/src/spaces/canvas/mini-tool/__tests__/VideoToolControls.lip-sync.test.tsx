@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#2047 lip-sync bottom row (execution design §13.4; restore DD web rows 12, 26, 27): the duration mode offers the
- * five modes by their English names. Restored from `614229d2a6^`; its failure-line cases are not restored (§13.2: the run
- * failure is one task row sentence on the result node).
+ * inner#2047 lip-sync bottom row: the duration mode offers the five modes by their English names; a run failure is one
+ * task row sentence on the result node.
  *
- * inner#2403 (execution design §13.10): lip-sync runs on the one configured model, so the row has no model picker and the
+ * inner#2403: lip-sync runs on the one configured model, so the row has no model picker and the
  * panel never writes the draft's `params.modelId`, which old drafts may still hold.
  */
 

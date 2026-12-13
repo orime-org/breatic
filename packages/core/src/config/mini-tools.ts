@@ -55,8 +55,8 @@ const removeBackgroundSchema = z.strictObject({
   preparation: preparationSchema.default(preparationDefaults),
 });
 
-// Lip-sync (execution design §9.3, §13.3, §13.10): the one single-person model (inner#2403), the tracking model and the
-// run caps; the model's seconds are its vendor's, written once as provider rejects (§11.5), or the limit we offer where
+// Lip-sync (inner#2047, inner#2403): the one single-person model, the tracking model and the run caps; the model's
+// seconds are its vendor's, written once as provider rejects, or the limit we offer where
 // the vendor's depends on the plan. No default: a deployment without the block offers no lip-sync.
 const lipSyncSchema = containerExecutionSchema.extend({
   model: z.strictObject({

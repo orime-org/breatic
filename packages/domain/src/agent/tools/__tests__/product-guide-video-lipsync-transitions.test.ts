@@ -8,10 +8,10 @@
  *
  * Lip-sync keeps the old paragraph's operating sentences (dialogue rows, person dropdown, identify again, outlines on the
  * node, audio slot, start time, the five length modes on the bottom row, the range toasts and the caps), with
- * three changes (restore DD row product-guide.ts lip-sync paragraph): a failed run is one sentence on its output node's task row, which
+ * three changes: a failed run is one sentence on its output node's task row, which
  * may name the person, with Clear only, and is run again from the panel, never one line per person or a retry of the failed
  * people; a failed identification shows its task row's reason with that row's Retry, not the identify button offering a
- * retry. inner#2403 (execution design §13.10): the run uses one model, so the guide offers no model choice.
+ * retry. inner#2403: the run uses one model, so the guide offers no model choice.
  *
  * Transitions keeps what still holds (two clips, swap, at most half the shorter clip, only Cut when too short, a shorter
  * picked video turns it into Cut, one new video node from the timeline) and quotes none of the removed timeline controls.

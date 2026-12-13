@@ -117,7 +117,7 @@ const draftSchemas = {
       dialogues: z.array(videoToolDialogueRowSchema).refine((rows) => new Set(rows.map((row) => row.dialogueId)).size === rows.length),
       syncMode: videoToolSyncModeSchema,
       // The lip-sync model the panel's picker once stored; kept so old drafts still parse, ignored everywhere and no longer
-      // written: a run always uses the configured model (execution design §13.10, inner#2403).
+      // written: a run always uses the configured model (inner#2403).
       modelId: z.string().min(1).optional(),
     }),
   }),

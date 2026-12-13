@@ -3,10 +3,7 @@
 
 /**
  * inner#2047 the lip-sync panel as `CanvasSpace` mounts it (`MiniToolPanelContainer` with no `lipSync` prop), which wires
- * its limits, quote and people itself (restore DD lip-sync web rows on `use-video-tool-models` reading the limits,
- * restored as is, and on `CanvasLimits.lipSync` and this test file, moved to the frame grid; execution design
- * §13.3 release and duration range rows, §13.4 admission and quote and two-model payer key rows, §12.6 payer key price row;
- * tools design §2 acceptance item 3):
+ * its limits, quote and people itself, reading the limits through `use-video-tool-models` and `CanvasLimits.lipSync`:
  * - the model and ranges come from `GET /canvas/limits` `lipSync` in the provider-sourced shape (`minSeconds`, `maxSeconds`,
  *   null where the binding has no maximum reject); the run uses the one configured model and the panel offers no model
  *   picker (inner#2403); Run's range toast names that model's range and the tracking range;
@@ -251,7 +248,7 @@ beforeEach(() => {
 });
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); canvasApi.resetLimitsCache(); resetRunOnceForTests(); vi.restoreAllMocks(); });
 
-describe('the lip-sync panel reads its model and ranges from the canvas limits (§13.3; restore DD use-video-tool-models row)', () => {
+describe('the lip-sync panel reads its model and ranges from the canvas limits', () => {
   it('offers no model picker (inner#2403)', async () => {
     serve(WIDE);
     await mount();

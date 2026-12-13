@@ -4,7 +4,7 @@
 /**
  * The facts a video tool panel reads beyond its draft (inner#1306): the quote debounce, the output cap, the erase and
  * expand limits from `GET /canvas/limits`, and for lip-sync the configured model's and the tracking ranges and the caps
- * (inner#2047 §13.3; inner#2403).
+ * (inner#2047, inner#2403).
  */
 import { useQuery } from '@tanstack/react-query';
 import type { VideoToolId } from '@breatic/shared/mini-tools';

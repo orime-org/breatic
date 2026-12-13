@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The lip-sync facts a fresh admission checks and freezes (inner#2047 execution design §13.4; §9.2, §9.3; frames-split
- * §7.11 fresh row): the configured model, the run caps, the referenced people analysis, the registered audio durations, the
+ * The lip-sync facts a fresh admission checks and freezes (inner#2047): the configured model, the run caps, the referenced people analysis, the registered audio durations, the
  * timeline and the used source range on the grid. Each refusal is a 400 whose message tells the user why.
  */
 import { z } from "zod";
@@ -40,7 +39,7 @@ export interface LipSyncPerson {
 
 /**
  * The configured model and the run caps, checked before anything is read. The run always uses the configured model; a
- * draft's `params.modelId`, left by the model picker the panel once had, is ignored (execution design §13.10).
+ * draft's `params.modelId`, left by the model picker the panel once had, is ignored (inner#2403).
  * @param request - The request.
  * @param settings - The configured lip-sync execution, absent where the deployment offers none.
  * @returns The configuration and its model.

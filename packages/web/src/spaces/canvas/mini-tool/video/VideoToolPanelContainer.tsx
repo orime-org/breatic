@@ -188,8 +188,7 @@ function eraseOutsideGrid(draft: VideoToolDraftById['video.erase'], frameCount: 
 }
 
 /**
- * Why a complete lip-sync draft cannot run on the configured model (canvas design §4 lip-sync row; execution design §9.3,
- * §13.3, §13.4, §13.10), by the check admission runs (`lipsyncRangeCheck`): its result lasts outside the model's seconds,
+ * Why a complete lip-sync draft cannot run on the configured model (inner#2047, inner#2403), by the check admission runs (`lipsyncRangeCheck`): its result lasts outside the model's seconds,
  * or the source range it uses lies outside the tracking model's; a model without a maximum is judged on its minimum only.
  * A draft's `params.modelId`, left by the model picker the panel once had, is ignored.
  * @param draft - The draft, every row bound.
