@@ -75,3 +75,32 @@ export function containerOutputSeconds(op: ContainerOp, params: Record<string, u
 export function proresAlphaMaxSeconds(picture: { width: number; height: number; fps: number }, bitsPerPixel: number, maxBytes: number): number {
   return (maxBytes * 8) / (picture.width * picture.height * picture.fps * bitsPerPixel);
 }
+
+/** How long a presented original plays and how fast its own frames come, as a tool reading the original meets them. */
+export interface OriginalVideoTiming {
+  /** The grid's length, the picture held to the sound's end. */
+  seconds: number;
+  /** The picture's own length: the grid's real frames. */
+  videoSeconds: number;
+  /** The original's frames a second: its counted frames over its picture's length, or the grid's rate without them. */
+  fps: number;
+}
+
+/**
+ * A presented original's timing (inner#2261): container tools read the original at its own rate, which the grid replaces
+ * with 30 when the original is faster than the presentation's frame rate cap, and write only its picture, which the grid
+ * holds to the end of the sound.
+ * @param display - The selected version's grid.
+ * @param display.fps - The grid's rate.
+ * @param display.frameCount - Its slots.
+ * @param display.realFrameCount - Its real frames.
+ * @param videoFrames - The original's counted frames, absent on versions prepared before they were kept.
+ * @returns The timing.
+ * @throws {never} Never.
+ */
+export function originalVideoTiming(display: { fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number },
+  videoFrames: number | undefined): OriginalVideoTiming {
+  const gridFps = display.fps.numerator / display.fps.denominator;
+  const videoSeconds = display.realFrameCount / gridFps;
+  return { seconds: display.frameCount / gridFps, videoSeconds, fps: videoFrames === undefined ? gridFps : videoFrames / videoSeconds };
+}

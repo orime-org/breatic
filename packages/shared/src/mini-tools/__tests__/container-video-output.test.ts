@@ -13,6 +13,7 @@ import {
   containerVideoFormat,
   copiesTransparentVideo,
   miniToolRequestSchema,
+  originalVideoTiming,
   proresAlphaMaxSeconds,
   type ContainerOp,
 } from "@shared/mini-tools/index.js";
@@ -70,6 +71,23 @@ describe("containerOutputSeconds", () => {
 
   it("counts the whole source for the other operations", () => {
     for (const op of ["crop", "adjust", "audio_denoise", "stabilize", "hdr"] as const) expect(containerOutputSeconds(op, {}, 10, [])).toBe(10);
+  });
+});
+
+describe("originalVideoTiming", () => {
+  const grid = (frameCount: number, realFrameCount: number) => ({ fps: { numerator: 30, denominator: 1 }, frameCount, realFrameCount });
+
+  it("reads the grid's rate and lengths when the version carries no frame count", () => {
+    expect(originalVideoTiming(grid(300, 300), undefined)).toEqual({ seconds: 10, videoSeconds: 10, fps: 30 });
+  });
+
+  it("reads the original's rate from its frames over its picture's length", () => {
+    // 10 s of a 240 fps original on the 30 fps grid it falls back to.
+    expect(originalVideoTiming(grid(300, 300), 2400)).toEqual({ seconds: 10, videoSeconds: 10, fps: 240 });
+  });
+
+  it("keeps the picture's length apart from the sound that runs on past it", () => {
+    expect(originalVideoTiming(grid(27_000, 1800), 1800)).toEqual({ seconds: 900, videoSeconds: 60, fps: 30 });
   });
 });
 

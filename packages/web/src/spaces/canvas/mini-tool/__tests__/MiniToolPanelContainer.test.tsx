@@ -21,7 +21,7 @@ vi.mock('@web/spaces/canvas/mini-tool/paint-drawing', () => ({ hasInk: vi.fn() }
 // waits themselves are MiniToolPanelContainer.container-video.test.tsx's.
 vi.mock('@web/spaces/canvas/mini-tool/video/use-input-presentations', () => ({
   useInputPresentations: (_projectId: string, urls: readonly string[]) => ({
-    grids: new Map(), refs: new Map(), formats: new Map(), failures: new Map(), states: new Map(urls.map((url) => [url, 'usable'])),
+    grids: new Map(), refs: new Map(), formats: new Map(), failures: new Map(), timings: new Map(), states: new Map(urls.map((url) => [url, 'usable'])),
   }),
 }));
 

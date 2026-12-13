@@ -15,21 +15,23 @@ import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
-  read: { state: 'usable', failure: null as string | null, transparent: false, frameCount: 300 },
+  read: { state: 'usable', failure: null as string | null, transparent: false, frameCount: 300, videoFrames: undefined as number | undefined },
   repair: vi.fn(),
   limits: { bitsPerPixel: 8, maxBytes: 2_147_483_648 } as { bitsPerPixel: number; maxBytes: number } | null,
 }));
 
 vi.mock('@web/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
-vi.mock('@web/spaces/canvas/mini-tool/video/use-input-presentations', () => ({
-  useInputPresentations: (_projectId: string, urls: readonly string[]) => ({
+vi.mock('@web/spaces/canvas/mini-tool/video/use-input-presentations', async () => {
+  const { originalVideoTiming } = await import('@breatic/shared/mini-tools');
+  return { useInputPresentations: (_projectId: string, urls: readonly string[]) => ({
     states: new Map(urls.map((url) => [url, h.read.state])),
     failures: new Map(h.read.failure === null ? [] : urls.map((url) => [url, h.read.failure])),
     refs: new Map(urls.map((url) => [url, { toolInputId: 'a'.repeat(64), planSha256: 'b'.repeat(64) }])),
     formats: new Map(urls.map((url) => [url, { width: 1920, height: 1080, transparent: h.read.transparent }])),
     grids: new Map(urls.map((url) => [url, { fps: { numerator: 30, denominator: 1 }, frameCount: h.read.frameCount }])),
-  }),
-}));
+    timings: new Map(urls.map((url) => [url, originalVideoTiming({ fps: { numerator: 30, denominator: 1 }, frameCount: h.read.frameCount, realFrameCount: h.read.frameCount }, h.read.videoFrames)])),
+  }) };
+});
 vi.mock('@web/spaces/canvas/video-presentation/video-presentation-recovery', () => ({
   useVideoPresentationRepair: () => ({ repair: h.repair, repairing: new Set<string>() }),
 }));
@@ -68,7 +70,7 @@ function panel(tool: string, params: Record<string, unknown>, onRun: () => Promi
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.read = { state: 'usable', failure: null, transparent: false, frameCount: 300 };
+  h.read = { state: 'usable', failure: null, transparent: false, frameCount: 300, videoFrames: undefined };
   h.limits = { bitsPerPixel: 8, maxBytes: 2_147_483_648 };
   canvasSessions.of('').getState().closeActivePanel();
 });
@@ -129,6 +131,16 @@ describe('HDR on a transparent video', () => {
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('A transparent HDR result can be at most about 34 seconds at this size.');
+  });
+
+  it('holds Run on a short video whose own frame rate is far past its grid\'s', () => {
+    // 20 s of a 240 fps original on its 30 fps grid: the cap at 240 fps is about 4 seconds.
+    h.read = { ...h.read, transparent: true, frameCount: 20 * 30, videoFrames: 20 * 240 };
+    const onRun = vi.fn(() => Promise.resolve());
+    render(panel('video.hdr', { transfer: 'pq' }, onRun));
+    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    expect(onRun).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('A transparent HDR result can be at most about 4 seconds at this size.');
   });
 
   it('runs a transparent video that fits, and an opaque one of any length', () => {

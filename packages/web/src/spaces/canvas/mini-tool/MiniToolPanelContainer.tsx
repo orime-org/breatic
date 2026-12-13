@@ -366,9 +366,9 @@ function OpenMiniToolPanel({
   const gate = React.useMemo(() => containerVideoGate(inputUrls.map((url) => ({ url, state: inputs.states.get(url) ?? 'waiting-presentation', failure: inputs.failures.get(url) ?? null }))),
     [inputUrls, inputs]);
   const hostFormat = inputs.formats.get(sent.source.url);
-  const hostGrid = inputs.grids.get(sent.source.url);
-  const hdrMax = spec.run.kind === 'container' && spec.run.op === 'hdr' && hostFormat?.transparent === true && hostGrid !== undefined
-    ? hdrAlphaMaxSeconds({ width: hostFormat.width, height: hostFormat.height, fps: hostGrid.fps }, hostGrid.frameCount * hostGrid.fps.denominator / hostGrid.fps.numerator, getCachedProresAlphaLimits())
+  const hostTiming = inputs.timings.get(sent.source.url);
+  const hdrMax = spec.run.kind === 'container' && spec.run.op === 'hdr' && hostFormat?.transparent === true && hostTiming !== undefined
+    ? hdrAlphaMaxSeconds({ width: hostFormat.width, height: hostFormat.height, fps: hostTiming.fps }, hostTiming.videoSeconds, getCachedProresAlphaLimits())
     : null;
   const runBlockedReason = gate.kind === 'packed' ? t('canvas.miniTool.videoUI.ledgerUnsupported')
     : gate.kind === 'retryable' ? t('canvas.miniTool.videoUI.preparationFailed')

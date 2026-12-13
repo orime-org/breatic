@@ -15,6 +15,7 @@ import {
   containerOutputSeconds,
   containerVideoFormat,
   copiesTransparentVideo,
+  originalVideoTiming,
   proresAlphaMaxSeconds,
   type ContainerOp,
   type ContainerVideoFormat,
@@ -39,11 +40,17 @@ export interface ContainerVideoAdmission {
 /** What the estimate reads of one input. */
 interface InputFacts {
   transparent: boolean;
+  /** Its length with the picture held to the sound's end, as a join writes it. */
   seconds: number;
+  /** Its picture's own length, as the other tools read and write it. */
+  videoSeconds: number;
   width: number;
   height: number;
+  /** Its own frames a second. */
   fps: number;
   decodeRate: number;
+  /** False for an unpresented input whose registered length or size is unknown. */
+  measured: boolean;
 }
 
 /**
@@ -59,16 +66,16 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
   const rates = config.encoding.encoder.decode_convert_pixels_per_second;
   if (input.ref !== undefined) {
     const version = await selectedToolInput(input.ref, { contentHash: input.asset.contentHash }, input.key, config);
-    const fps = version.display.fps.numerator / version.display.fps.denominator;
-    return { transparent: presentsTransparent(version), seconds: version.display.frameCount / fps, width: version.display.width,
-      height: version.display.height, fps, decodeRate: rates[version.toolSource.sourceDecodeKey] };
+    return { transparent: presentsTransparent(version), ...originalVideoTiming(version.display, version.toolSource.videoFrames), width: version.display.width,
+      height: version.display.height, decodeRate: rates[version.toolSource.sourceDecodeKey], measured: true };
   }
   // Only a transparent source is packed for playback, so this failure says the source is transparent and unpresented.
   if ((await readPresentation(input.key, input.asset.contentHash, config)).preparation?.failure === "packed_over_cap") {
     throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
   }
-  return { transparent: false, seconds: input.asset.durationSeconds ?? 0, width: input.asset.width ?? 1, height: input.asset.height ?? 1,
-    fps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)) };
+  const { durationSeconds, width, height } = input.asset;
+  return { transparent: false, seconds: durationSeconds ?? 0, videoSeconds: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
+    fps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)), measured: durationSeconds !== null && width !== null && height !== null };
 }
 
 /**
@@ -106,10 +113,10 @@ function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: 
    */
   const decode = (fact: InputFacts, seconds: number): number => Math.ceil(seconds * fact.fps) * (fact.width * fact.height) / fact.decodeRate;
   if (op === "join") {
-    return facts.reduce((total, fact) => total + decode(fact, fact.seconds) + Math.ceil(fact.seconds * source.fps) * output / encodeRate, startSeconds);
+    return facts.reduce((total, fact) => total + decode(fact, fact.videoSeconds) + Math.ceil(fact.seconds * source.fps) * output / encodeRate, startSeconds);
   }
-  const written = containerOutputSeconds(op, params, source.seconds, []);
-  const read = op === "speed" ? source.seconds : written;
+  const written = containerOutputSeconds(op, params, source.videoSeconds, []);
+  const read = op === "speed" ? source.videoSeconds : written;
   const frames = Math.min(Math.ceil(read * source.fps), Math.ceil(written * source.fps));
   return startSeconds + decode(source, read) + frames * output / encodeRate;
 }
@@ -131,11 +138,13 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
   const format = containerVideoFormat(op, facts.some((fact) => fact.transparent));
   const ownClass = config.ops[op].container_class;
   if (format === "mp4" || copiesTransparentVideo(op, params, inputs[0]!.asset.mimeType)) return { format, containerClass: ownClass, plannedSeconds: 0 };
+  // An unpresented input of unknown length or size cannot be shown to fit one job's share; the container would write all of it.
+  if (facts.some((fact) => !fact.measured)) throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
   const { encoder } = config.encoding;
   const [source] = facts as [InputFacts, ...InputFacts[]];
   if (format === "mov") {
     const max = proresAlphaMaxSeconds(source, encoder.prores_alpha_bits_per_pixel, getStorageConfig().upload.max_upload_bytes);
-    if (containerOutputSeconds(op, params, source.seconds, []) > max) throw new AppError(400, t("server.mini_tool.hdrAlphaTooLong", { seconds: Math.floor(max) }));
+    if (containerOutputSeconds(op, params, source.videoSeconds, []) > max) throw new AppError(400, t("server.mini_tool.hdrAlphaTooLong", { seconds: Math.floor(max) }));
   }
   const encodeRate = format === "mov" ? encoder.prores_4444_encode_pixels_per_second : encoder.vp9_alpha_encode_pixels_per_second;
   const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder.start_seconds);

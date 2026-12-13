@@ -40,21 +40,17 @@ export function containerVideoGate(inputs: readonly ContainerVideoInputState[]):
 
 /**
  * The whole seconds a transparent HDR result may last when the source is longer, as admission refuses it.
- * @param picture - The source's display size and frame rate.
+ * @param picture - The source's display size and its own frame rate.
  * @param picture.width - Its width.
  * @param picture.height - Its height.
- * @param picture.fps - Its frame rate.
- * @param picture.fps.numerator - Frames.
- * @param picture.fps.denominator - Per so many seconds.
- * @param seconds - The source's length.
+ * @param picture.fps - Its own frames a second.
+ * @param seconds - The source picture's length.
  * @param limits - The canvas limits' ProRes facts, null before they load.
  * @returns The most seconds, or null when the result fits or the limits are not known.
  * @throws {never} Never.
  */
-export function hdrAlphaMaxSeconds(picture: { width: number; height: number; fps: { numerator: number; denominator: number } },
-  seconds: number, limits: ProresAlphaLimits | null): number | null {
+export function hdrAlphaMaxSeconds(picture: { width: number; height: number; fps: number }, seconds: number, limits: ProresAlphaLimits | null): number | null {
   if (limits === null) return null;
-  const max = proresAlphaMaxSeconds({ width: picture.width, height: picture.height, fps: picture.fps.numerator / picture.fps.denominator },
-    limits.bitsPerPixel, limits.maxBytes);
+  const max = proresAlphaMaxSeconds(picture, limits.bitsPerPixel, limits.maxBytes);
   return seconds > max ? Math.floor(max) : null;
 }

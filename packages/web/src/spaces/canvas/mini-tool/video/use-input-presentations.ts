@@ -4,7 +4,7 @@
 import { useQueries } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { MiniToolPresentationRef, VideoPlanGrid } from '@breatic/shared/mini-tools';
+import { originalVideoTiming, type MiniToolPresentationRef, type OriginalVideoTiming, type VideoPlanGrid } from '@breatic/shared/mini-tools';
 
 import type { VideoTimelineFormat } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
 import { deriveVideoToolPanelState, type VideoToolPanelState } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
@@ -20,6 +20,8 @@ export interface InputPresentations {
   formats: ReadonlyMap<string, VideoTimelineFormat>;
   /** Each input's preparation failure code, where it has one (inner#2261). */
   failures: ReadonlyMap<string, string>;
+  /** Each presented input's picture length and own frame rate, as container tools read it (inner#2261). */
+  timings: ReadonlyMap<string, OriginalVideoTiming>;
 }
 
 /**
@@ -39,13 +41,14 @@ function readsOf<T>(results: readonly { data: T | undefined; status: 'pending' |
  * @param projectId - The Project.
  * @param urls - The picked inputs' source URLs.
  * @param repairing - The URLs whose Retry is still waiting.
- * @returns The grids, refs, panel states, display formats and failure codes read so far, by URL.
+ * @returns The grids, refs, panel states, display formats, failure codes and timings read so far, by URL.
  * @throws {never} Never.
  */
 export function useInputPresentations(projectId: string, urls: readonly string[], repairing: ReadonlySet<string>): InputPresentations {
   const responses = useQueries({ queries: urls.map((url) => videoPresentationQuery({ projectId, canonicalURL: url, active: true })), combine: readsOf });
   return React.useMemo(() => {
-    const grids = new Map<string, VideoPlanGrid>(); const refs = new Map<string, ToolInputRef>(); const states = new Map<string, VideoToolPanelState>(); const formats = new Map<string, VideoTimelineFormat>(); const failures = new Map<string, string>();
+    const grids = new Map<string, VideoPlanGrid>(); const refs = new Map<string, ToolInputRef>(); const states = new Map<string, VideoToolPanelState>();
+    const formats = new Map<string, VideoTimelineFormat>(); const failures = new Map<string, string>(); const timings = new Map<string, OriginalVideoTiming>();
     urls.forEach((url, at) => {
       const read = responses[at];
       const response = read?.data;
@@ -54,12 +57,13 @@ export function useInputPresentations(projectId: string, urls: readonly string[]
         grids.set(url, { fps: selected.display.fps, frameCount: selected.display.frameCount });
         refs.set(url, { toolInputId: selected.toolInputId, planSha256: selected.planSha256 });
         formats.set(url, { width: selected.display.width, height: selected.display.height, transparent: selected.playback.kind === 'alpha-packed' });
+        timings.set(url, originalVideoTiming(selected.display, selected.toolSource.videoFrames));
       }
       const failure = response?.preparation?.failure ?? null;
       if (failure !== null) failures.set(url, failure);
       states.set(url, deriveVideoToolPanelState({ sourceURL: url, presentationStatus: response !== undefined ? 'ready' : read?.status === 'error' ? 'failed' : 'loading', response,
         resourceVersionId: selected?.versionId ?? null, toolInputId: selected?.toolInputId ?? null, retrying: repairing.has(url) }));
     });
-    return { grids, refs, states, formats, failures };
+    return { grids, refs, states, formats, failures, timings };
   }, [urls, responses, repairing]);
 }

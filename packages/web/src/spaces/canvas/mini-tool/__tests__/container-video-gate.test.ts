@@ -40,7 +40,7 @@ describe('containerVideoGate', () => {
 
 describe('hdrAlphaMaxSeconds', () => {
   const limits = { bitsPerPixel: 8, maxBytes: 2_147_483_648 };
-  const picture = { width: 1920, height: 1080, fps: { numerator: 30, denominator: 1 } };
+  const picture = { width: 1920, height: 1080, fps: 30 };
 
   it('is null for a run whose result fits', () => {
     expect(hdrAlphaMaxSeconds(picture, 10, limits)).toBeNull();

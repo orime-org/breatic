@@ -14,13 +14,13 @@ import type * as coreModule from "@breatic/core";
 /** A presentation version as far as admission reads it. */
 interface FakeVersion {
   playback: { kind: "native" | "alpha-packed" };
-  display: { width: number; height: number; fps: { numerator: number; denominator: number }; frameCount: number };
-  toolSource: { sourceDecodeKey: string };
+  display: { width: number; height: number; fps: { numerator: number; denominator: number }; frameCount: number; realFrameCount: number };
+  toolSource: { sourceDecodeKey: string; videoFrames?: number };
   color: { toneMap: "none" | "sdr-bt709" };
 }
 
 const h = vi.hoisted(() => ({
-  assets: new Map<string, { kind: string; sizeBytes: number; mimeType: string; width: number; height: number; durationSeconds: number; contentHash: string }>(),
+  assets: new Map<string, { kind: string; sizeBytes: number; mimeType: string; width: number | null; height: number | null; durationSeconds: number | null; contentHash: string }>(),
   versions: new Map<string, unknown>(),
   failures: new Map<string, string | null>(),
   selected: vi.fn(),
@@ -114,7 +114,7 @@ const REF = { toolInputId: "a".repeat(64), planSha256: "b".repeat(64) };
 function version(transparent: boolean, seconds: number, hdr = false, frame = { width: 1920, height: 1080 }): FakeVersion {
   return {
     playback: { kind: transparent ? "alpha-packed" : "native" },
-    display: { ...frame, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30 },
+    display: { ...frame, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30, realFrameCount: seconds * 30 },
     toolSource: { sourceDecodeKey: "sdr_8bit" },
     color: { toneMap: hdr ? "sdr-bt709" : "none" },
   };
@@ -128,11 +128,13 @@ function version(transparent: boolean, seconds: number, hdr = false, frame = { w
  * @param options.seconds - Its length.
  * @param options.presented - Its selected version, or none.
  * @param options.failure - Its preparation's failure code when it has no version.
+ * @param options.unsized - Whether its registered width and height are unknown.
  * @returns Its address.
  */
-function stored(key: string, options: { mimeType?: string; seconds?: number; presented?: FakeVersion; failure?: string | null } = {}): string {
-  const seconds = options.seconds ?? 10;
-  h.assets.set(key, { kind: "video", sizeBytes: 10_000_000, mimeType: options.mimeType ?? "video/webm", width: 1920, height: 1080, durationSeconds: seconds, contentHash: `${key}-hash` });
+function stored(key: string, options: { mimeType?: string; seconds?: number | null; presented?: FakeVersion; failure?: string | null; unsized?: boolean } = {}): string {
+  const seconds = options.seconds === undefined ? 10 : options.seconds;
+  const side = (value: number): number | null => (options.unsized === true ? null : value);
+  h.assets.set(key, { kind: "video", sizeBytes: 10_000_000, mimeType: options.mimeType ?? "video/webm", width: side(1920), height: side(1080), durationSeconds: seconds, contentHash: `${key}-hash` });
   if (options.presented !== undefined) h.versions.set(key, options.presented);
   h.failures.set(key, options.failure ?? null);
   return `${BUCKET}${key}`;
@@ -297,6 +299,46 @@ describe("prepareRun — the estimate counts what the container encodes", () => 
     // About 170 s: 4500 frames of 4K decoded and written at 640x360. Counted at 4K it would be about 4190 s.
     const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }]));
     expect(run.params).toMatchObject({ output_format: "webm", container_class: "MiniToolContainerStd4" });
+  });
+});
+
+describe("prepareRun — the estimate counts the original's own frames", () => {
+  it("counts a source faster than the grid at the frames it really has", async () => {
+    // 150 s at 240 fps on a 30 fps grid: 36,000 frames written, far past one job's share; the grid's 4500 would pass.
+    const fast = { ...version(true, 150), toolSource: { sourceDecodeKey: "sdr_8bit", videoFrames: 36_000 } };
+    const src = stored("v/a.webm", { seconds: 150, presented: fast });
+    const err = await refusal(prepareRun(tool("video.adjust"), request("video.adjust", src, { value: {} })));
+    expect(err.message).toBe(t("server.mini_tool.alphaRunTooLong"));
+  });
+
+  it("counts only the picture of a source whose sound runs on past it", async () => {
+    // 60 s of picture under 15 min of sound: the grid holds 27,000 slots, the container writes the 1800 real frames.
+    const tail = { ...version(true, 900), display: { ...version(true, 900).display, realFrameCount: 1800 } };
+    const src = stored("v/a.webm", { seconds: 900, presented: tail });
+    const run = await prepareRun(tool("video.crop"), request("video.crop", src, { rect: { x: 0, y: 0, w: 1920, h: 1080 } }));
+    const seconds = 3 + 1800 * (2_073_600 / 910_000_000 + 2_073_600 / 9_000_000);
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
+  });
+
+  it("refuses a transparent join with a clip whose length was never measured", async () => {
+    const src = stored("v/a.webm", { presented: version(true, 10) });
+    const clip = stored("v/b.webm", { seconds: null, failure: "too_long" });
+    const err = await refusal(prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: false }])));
+    expect(err.message).toBe(t("server.mini_tool.sourceUnsupported"));
+  });
+
+  it("refuses a transparent join with a clip whose size was never measured", async () => {
+    const src = stored("v/a.webm", { presented: version(true, 10) });
+    const clip = stored("v/b.webm", { unsized: true, failure: "too_long" });
+    const err = await refusal(prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: false }])));
+    expect(err.message).toBe(t("server.mini_tool.sourceUnsupported"));
+  });
+
+  it("keeps an opaque join with an unmeasured clip as it is", async () => {
+    const src = stored("v/a.mp4", { mimeType: "video/mp4", presented: version(false, 10) });
+    const clip = stored("v/b.webm", { seconds: null, failure: "too_long" });
+    const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: false }]));
+    expect(run.params).toEqual({ crossfade: 0 });
   });
 });
 
