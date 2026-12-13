@@ -123,15 +123,32 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ]);
   });
 
-  it("reports an en dash between two numbers in Japanese and Korean, which write a wave dash", () => {
+  it("reports a range mark other than the language's own in Japanese and Korean", () => {
     const context = fakeContext({
-      "locales/ja.json": JSON.stringify({ one: "{min}–{max} 文字", two: "{min}～{max} 文字" }),
+      "locales/ja.json": JSON.stringify({ one: "{min}–{max} 文字", two: "{min}\u301C{max} 文字", three: "2\uFF5E4 本", four: "2~4 本" }),
       "locales/ko.json": JSON.stringify({ one: "{min}–{max}자", two: "{min}~{max}자" }),
       "locales/zh-CN.json": JSON.stringify({ one: "需 {min}–{max} 个字符" }),
     });
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
       'locales/ja.json one reads "–" between two values',
+      'locales/ja.json three reads "\uFF5E" between two values',
+      'locales/ja.json four reads "~" between two values',
       'locales/ko.json one reads "–" between two values',
+    ]);
+  });
+
+  it("reads Korean dashes and template prompts' punctuation, all but the note mark (inner#2384 round 10)", () => {
+    const context = fakeContext({
+      "locales/ko.json": JSON.stringify({
+        doubled: "허용합니다 —— 일부를 제거하세요",
+        single: "진행 중입니다 — 완료하세요",
+        canvas: { template: { x: { prompt: "(💡 장면을 먼저 생성하세요)0–4초: 장면" } } },
+      }),
+      "locales/zh-CN.json": JSON.stringify({ canvas: { template: { y: { prompt: "(💡 先生成场景)一段视频" } } } }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/ko.json doubled reads "——"',
+      'locales/ko.json canvas.template.x.prompt reads "–" between two values',
     ]);
   });
 
