@@ -19,14 +19,18 @@ describe('the generate footer in a long locale', () => {
   it('lets the settings and camera pills give way only once the mode pill has, so the run button stays in the panel', () => {
     const classes = PARAMS_PILL_CLASS.split(' ');
     expect(classes).toContain('min-w-0');
-    expect(classes).not.toContain('shrink-0');
+    // Factor 1: once the mode pill stops, these take the whole shortfall
+    // (factors summing under 1 would leave part of it overflowing).
+    expect(classes.some((c) => c.startsWith('shrink'))).toBe(false);
   });
 
   it('lets the mode pill give way first, cutting its name', () => {
     render(<ModePill value='t2v' options={[{ value: 't2v', testId: 'mode-t2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
     const classes = screen.getByTestId('mode').className.split(' ');
     expect(classes).toContain('min-w-0');
-    expect(classes).toContain('shrink-[999]');
+    // A million times the settings pill's factor: while it still has room,
+    // their share stays under a layout unit and draws no ellipsis.
+    expect(classes).toContain('shrink-[1000000]');
   });
 
   it('lets the model pill grow to show a variant name and keeps it at that width (inner#2192)', () => {

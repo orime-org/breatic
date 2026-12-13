@@ -95,7 +95,7 @@ export function ModePill({ value, options, onChange, triggerTestId, avoidCollisi
   const select = React.useCallback((next: string | number): void => onChange(String(next)), [onChange]);
   const named = options.map((option) => ({ ...option, label: t(generationModeKey(option.value)) }));
   return (
-    <ChoiceMenu value={value} options={named} onSelect={select} triggerTestId={triggerTestId} triggerClassName='min-w-0 shrink-[999] rounded-full'
+    <ChoiceMenu value={value} options={named} onSelect={select} triggerTestId={triggerTestId} triggerClassName='min-w-0 shrink-[1000000] rounded-full'
       side='top' avoidCollisions={avoidCollisions} onOpenChange={onOpenChange} disabled={disabled} />
   );
 }
