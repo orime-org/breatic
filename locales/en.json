@@ -1338,7 +1338,9 @@
           }
         },
         "rotate": {
-          "label": "Rotate & flip"
+          "label": "Rotate & flip",
+          "flipX": "Flip H",
+          "flipY": "Flip V"
         },
         "grid": {
           "label": "Grid split"
@@ -1520,7 +1522,10 @@
           }
         },
         "pan": {
-          "label": "Stereo"
+          "label": "Stereo",
+          "center": "Center",
+          "left": "L {n}",
+          "right": "R {n}"
         },
         "reverb": {
           "label": "Reverb",

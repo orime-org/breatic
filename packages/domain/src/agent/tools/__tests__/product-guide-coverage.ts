@@ -116,10 +116,13 @@ const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntri
 );
 
 /** Every message the guide does not quote, and what the guide does with it. */
-/** The equalizer's and compressor's preset names: each one fills a value, like the reverb's rooms (inner#2384). */
+/** Names of a value picked in a mini-tool: the equalizer's and compressor's presets, the flips and the pan reading, like the reverb's rooms (inner#2384). */
 const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
   ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => [eqPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
   ...[...Object.keys(DYNAMICS_PRESETS), "custom"].map((preset) => [dynamicsPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
+  // The flip buttons and the pan slider's reading name the value picked (inner#2384).
+  ...["canvas.miniTool.image.rotate.flipX", "canvas.miniTool.image.rotate.flipY", "canvas.miniTool.audio.pan.center", "canvas.miniTool.audio.pan.left", "canvas.miniTool.audio.pan.right"]
+    .map((key) => [key, { excluded: REASONS.FILLS_A_VALUE }]),
 ]);
 
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {

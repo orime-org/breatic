@@ -182,7 +182,7 @@
         "line": "{text}"
       },
       "membership_ended": {
-        "subject": "{tier} メンバーシップが終了しました",
+        "subject": "{tier}メンバーシップが終了しました",
         "lead": "<b>{tier}</b> メンバーシップが終了しました。アカウントは無料プランになっています。",
         "footer": "メンバーシップパネルからいつでも再登録できます。"
       },
@@ -1338,7 +1338,9 @@
           }
         },
         "rotate": {
-          "label": "回転・反転"
+          "label": "回転・反転",
+          "flipX": "左右反転",
+          "flipY": "上下反転"
         },
         "grid": {
           "label": "グリッド分割"
@@ -1520,7 +1522,10 @@
           }
         },
         "pan": {
-          "label": "ステレオ"
+          "label": "ステレオ",
+          "center": "中央",
+          "left": "左 {n}",
+          "right": "右 {n}"
         },
         "reverb": {
           "label": "リバーブ",
@@ -4916,10 +4921,10 @@
         "unexpected": "サブスクリプションの状態を一時的に確認できません。"
       },
       "source": {
-        "manual": "手動で付与された {tier} の有効期限：{expiresAt}。",
-        "subscription": "サブスクリプションによる {tier} の特典が有効です。",
-        "subscriptionUntil": "サブスクリプションによる {tier} の有効期限：{expiresAt}。",
-        "enterprise": "契約による {tier} の有効期限：{expiresAt}。",
+        "manual": "手動で付与された{tier}の有効期限：{expiresAt}。",
+        "subscription": "サブスクリプションによる{tier}の特典が有効です。",
+        "subscriptionUntil": "サブスクリプションによる{tier}の有効期限：{expiresAt}。",
+        "enterprise": "契約による{tier}の有効期限：{expiresAt}。",
         "self_hosted": "デプロイの特典：{tier}。"
       }
     },
@@ -4938,9 +4943,9 @@
       "studioInviteAccepted": "{actor} さんが {studio} への招待を承認しました",
       "projectInviteRequest": "{actor} さんが {project} への参加に招待しました",
       "projectInviteAccepted": "{actor} さんが {project} への招待を承認しました",
-      "membershipEnded": "{tier} メンバーシップが終了しました",
-      "membershipUpgradeIncomplete": "{tier} {period} への変更のお支払いが完了しませんでした",
-      "membershipUpgradeIncompleteNoPeriod": "{tier} への変更のお支払いが完了しませんでした",
+      "membershipEnded": "{tier}メンバーシップが終了しました",
+      "membershipUpgradeIncomplete": "{tier}{period}への変更のお支払いが完了しませんでした",
+      "membershipUpgradeIncompleteNoPeriod": "{tier}への変更のお支払いが完了しませんでした",
       "storageQuotaExceeded": "ストレージがいっぱいです",
       "creditRefundCompleted": "{credits} クレジットの返金が完了しました",
       "creditRefundRejected": "{credits} クレジットの返金リクエストは承認されませんでした",
@@ -5521,7 +5526,7 @@
     "contactEnterpriseAccount": "利用上限についてのご質問や変更のご相談は、メールでお問い合わせください:",
     "loadFailed": "メンバーシップ情報を読み込めませんでした。通信の問題かもしれません。少し時間をおいてお試しください。",
     "action": {
-      "choose": "{tier} を選ぶ",
+      "choose": "{tier}を選ぶ",
       "inProgress": "処理中",
       "current": "現在"
     },

@@ -208,7 +208,8 @@ function entryMessage(entry: ProjectActivityEntry): {
     case 'member:role-changed':
       return {
         key: 'activity.type.memberRoleChanged',
-        params: { actor, role: typeof p['role'] === 'string' ? p['role'] : '' },
+        // The stored role code, named as the member list names it (inner#2384).
+        params: { actor, role: typeof p['role'] === 'string' ? translate(`role.${p['role']}`) : '' },
       };
     case 'member:ownership-transferred':
       return { key: 'activity.type.ownershipTransferred', params: { actor } };

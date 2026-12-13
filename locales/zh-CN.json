@@ -182,7 +182,7 @@
         "line": "{text}"
       },
       "membership_ended": {
-        "subject": "你的 {tier} 会员已结束",
+        "subject": "你的{tier}会员已结束",
         "lead": "你的 <b>{tier}</b> 会员已结束，账号已回到免费方案。",
         "footer": "随时可以在会员面板重新订阅。"
       },
@@ -1338,7 +1338,9 @@
           }
         },
         "rotate": {
-          "label": "旋转/翻转"
+          "label": "旋转/翻转",
+          "flipX": "水平翻转",
+          "flipY": "垂直翻转"
         },
         "grid": {
           "label": "宫格切图"
@@ -1520,7 +1522,10 @@
           }
         },
         "pan": {
-          "label": "声像"
+          "label": "声像",
+          "center": "居中",
+          "left": "左 {n}",
+          "right": "右 {n}"
         },
         "reverb": {
           "label": "混响",
@@ -4904,7 +4909,7 @@
     "markAllRead": "全部已读",
     "subscriptionSettled": {
       "title": "订阅相关会员状态已更新",
-      "effective": "截至 {asOf}，实际会员为 {tier}。",
+      "effective": "截至 {asOf}，实际会员为{tier}。",
       "unavailable": "通知详情暂不可用。",
       "situation": {
         "none": "当前无有效订阅。",
@@ -4916,10 +4921,10 @@
         "unexpected": "订阅状态暂不可用。"
       },
       "source": {
-        "manual": "人工 {tier} 授权有效至 {expiresAt}。",
-        "subscription": "订阅提供 {tier} 权益。",
-        "subscriptionUntil": "订阅 {tier} 权益有效至 {expiresAt}。",
-        "enterprise": "合同 {tier} 权益有效至 {expiresAt}。",
+        "manual": "人工{tier}授权有效至 {expiresAt}。",
+        "subscription": "订阅提供{tier}权益。",
+        "subscriptionUntil": "订阅{tier}权益有效至 {expiresAt}。",
+        "enterprise": "合同{tier}权益有效至 {expiresAt}。",
         "self_hosted": "部署权益：{tier}。"
       }
     },
@@ -4938,9 +4943,9 @@
       "studioInviteAccepted": "{actor} 接受了你对 {studio} 的邀请",
       "projectInviteRequest": "{actor} 邀请你加入 {project}",
       "projectInviteAccepted": "{actor} 接受了你对 {project} 的邀请",
-      "membershipEnded": "{tier} 会员已结束",
-      "membershipUpgradeIncomplete": "换到 {tier} {period} 的付款没有完成",
-      "membershipUpgradeIncompleteNoPeriod": "换到 {tier} 的付款没有完成",
+      "membershipEnded": "{tier}会员已结束",
+      "membershipUpgradeIncomplete": "换到{tier}{period}的付款没有完成",
+      "membershipUpgradeIncompleteNoPeriod": "换到{tier}的付款没有完成",
       "storageQuotaExceeded": "存储已满",
       "creditRefundCompleted": "{credits} 积分的退款已完成",
       "creditRefundRejected": "{credits} 积分的退款申请未通过",
@@ -5521,7 +5526,7 @@
     "contactEnterpriseAccount": "额度有疑问或需要调整？发邮件跟我们谈：",
     "loadFailed": "没能读到你的会员信息，可能是网络问题。稍后再试一次。",
     "action": {
-      "choose": "选择 {tier}",
+      "choose": "选择{tier}",
       "inProgress": "处理中",
       "current": "当前"
     },

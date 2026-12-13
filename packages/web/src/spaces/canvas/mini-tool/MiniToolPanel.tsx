@@ -8,6 +8,7 @@ import {
   ADJUST_RANGES,
   defaultAdjustValue,
   denoiseReductionDb,
+  getLocale,
   parseAdjustValue,
   type AdjustValue,
   type DynamicsValue,
@@ -601,7 +602,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
             <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
               {t('canvas.miniTool.panel.outputsNote', {
                 count: outputsOf(spec, params).length,
-                names: outputsOf(spec, params).map((output) => nodeNamePrefix(output.namePrefix)).join(', '),
+                names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(outputsOf(spec, params).map((output) => nodeNamePrefix(output.namePrefix))),
               })}
             </p>
           ) : null}
@@ -702,16 +703,20 @@ function RectSideInput({ side, value, onCommit }: RectSideInputProps): React.JSX
 
 /**
  * How a number param's value reads beside its slider: signed, as a balance
- * (Center, L n, R n), as the noise reduction it sets, or as the number and its
- * unit.
+ * (centre, left n, right n, in the interface language), as the noise
+ * reduction it sets, or as the number and its unit.
  * @param value - The value.
  * @param param - The param.
+ * @param t - The translator.
  * @returns The reading.
  */
-function numberReading(value: number, param: NumberParam): string {
+function numberReading(value: number, param: NumberParam, t: (key: string, values?: Record<string, number>) => string): string {
   if (param.format === 'signed') return signedReading(value);
   if (param.format === 'denoiseDb') return `${denoiseReductionDb(value)} dB`;
-  if (param.format === 'balance') return value === 0 ? 'Center' : value < 0 ? `L ${-value}` : `R ${value}`;
+  if (param.format === 'balance') {
+    if (value === 0) return t('canvas.miniTool.audio.pan.center');
+    return value < 0 ? t('canvas.miniTool.audio.pan.left', { n: -value }) : t('canvas.miniTool.audio.pan.right', { n: value });
+  }
   return param.unit === undefined ? String(value) : `${value}${param.unit}`;
 }
 
@@ -743,7 +748,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots }: Loc
           max={cap ?? param.max}
           step={param.step}
           value={typeof params[param.key] === 'number' ? (params[param.key] as number) : param.default}
-          format={(value) => numberReading(value, param)}
+          format={(value) => numberReading(value, param, t)}
           onChange={onParams}
           testIdPrefix='mini-tool-param'
           className={undefined}
@@ -931,13 +936,13 @@ function LocalParamControl({ param, spec, params, onParams, source, slots }: Loc
     }
     case 'orient': {
       const held = (params[param.key] as typeof UPRIGHT | undefined) ?? UPRIGHT;
-      // Each button is one value the orientation can take, named by its angle;
-      // the control's own name is the localized one.
+      // Each button is one value the orientation can take: a turn named by its
+      // angle, a flip by its axis in the interface language.
       const buttons = [
         { id: 'left', Icon: RotateCcw, label: '−90°', next: { ...held, turns: (held.turns + 3) % 4 } },
         { id: 'right', Icon: RotateCw, label: '90°', next: { ...held, turns: (held.turns + 1) % 4 } },
-        { id: 'flipX', Icon: FlipHorizontal2, label: 'Flip H', next: { ...held, flipX: !held.flipX } },
-        { id: 'flipY', Icon: FlipVertical2, label: 'Flip V', next: { ...held, flipY: !held.flipY } },
+        { id: 'flipX', Icon: FlipHorizontal2, label: t('canvas.miniTool.image.rotate.flipX'), next: { ...held, flipX: !held.flipX } },
+        { id: 'flipY', Icon: FlipVertical2, label: t('canvas.miniTool.image.rotate.flipY'), next: { ...held, flipY: !held.flipY } },
       ] as const;
       return (
         <div className='grid grid-cols-4 gap-1.5'>
