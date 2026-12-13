@@ -129,7 +129,8 @@ const OPS: { op: ContainerOp; params: Record<string, unknown> }[] = [
   { op: "cut", params: { range: { start: 0.2, end: 1.4 } } },
   { op: "crop", params: { rect: { x: 0, y: 0, w: 301, h: 201 } } },
   { op: "crop", params: { rect: null } },
-  { op: "speed", params: { rate: 2 } },
+  // Admission freezes a transparent speed-up's output rate (inner#2261).
+  { op: "speed", params: { rate: 2, output_fps: 25 } },
   { op: "adjust", params: { value: { exposure: 10, contrast: 10, saturation: 10, temperature: 10, hue: 20, sharpness: 20, noiseReduction: 20, clarity: 20, vignette: 40, grain: 20 } } },
   { op: "audio_denoise", params: { intensity: 50 } },
   { op: "stabilize", params: { shakiness: 5, smoothing: 10 } },
@@ -157,7 +158,7 @@ describe.each([["a VP9 WebM", () => vp9], ["a ProRes 4444 MOV", () => prores]])(
 
 describe("a join with a transparent clip", () => {
   it("writes a VP9 WebM: the transparent clip stays transparent and the opaque clip opaque, through a crossfade", async () => {
-    const out = await apply("join", { crossfade: 0.5, output_format: "webm", output_crf: 18 }, vp9, [opaque]);
+    const out = await apply("join", { crossfade: 0.5, output_format: "webm", output_crf: 18, output_fps: 25 }, vp9, [opaque]);
     expect(facts(out)).toMatchObject({ codec: "vp9" });
     expect(alphaAt(out, 10, 0.2)).toBeLessThan(16);
     expect(alphaAt(out, 10, 3.2)).toBeGreaterThan(239);
