@@ -19,7 +19,7 @@ import type { MiniToolSourceBinding } from "@breatic/shared/mini-tools";
  * @throws {ValidationError} When the tool input is not the selected one.
  * @throws {Error} When ingest fails.
  */
-export async function selectedToolInput(ref: { toolInputId: string; planSha256: string }, binding: MiniToolSourceBinding, sourceKey: string, config: MiniToolsConfig): Promise<VideoPresentationVersion> {
+export async function selectedToolInput(ref: { toolInputId: string; planSha256: string }, binding: Pick<MiniToolSourceBinding, "contentHash">, sourceKey: string, config: MiniToolsConfig): Promise<VideoPresentationVersion> {
   const snapshot = await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
     action: "read", storageKey: sourceKey, sourceFingerprint: binding.contentHash, targetPolicyVersion: config.presentation.policy_version,
   });
@@ -37,4 +37,20 @@ export async function selectedToolInput(ref: { toolInputId: string; planSha256: 
  */
 export function presentsTransparent(version: VideoPresentationVersion): boolean {
   return version.playback.kind === "alpha-packed";
+}
+
+/**
+ * The failure code of a source's target-policy preparation, read when no selected version is named (inner#2261): a
+ * container video tool refuses a source whose transparent playback was too large to pack.
+ * @param sourceKey - The source's storage key.
+ * @param contentHash - Its registered content hash.
+ * @param config - The acceptance snapshot.
+ * @returns The failure code, or null while it has none.
+ * @throws {Error} When ingest fails.
+ */
+export async function presentationPreparationFailure(sourceKey: string, contentHash: string, config: MiniToolsConfig): Promise<string | null> {
+  const snapshot = await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
+    action: "read", storageKey: sourceKey, sourceFingerprint: contentHash, targetPolicyVersion: config.presentation.policy_version,
+  });
+  return snapshot.preparation?.failure ?? null;
 }

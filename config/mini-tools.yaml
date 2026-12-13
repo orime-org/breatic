@@ -158,6 +158,14 @@ encoding:
     # Picture pixels per second YuNet searches in the lip-sync faces step, one detector thread: a maintainer-machine reading
     # (arm64 Docker at standard-4 limits, 1080p frames), to be replaced by a Cloudflare standard-4 measurement.
     face_detect_pixels_per_second: 13000000
+    # Output pixels per second a container video tool encodes for a transparent source (inner#2261): VP9 with alpha and
+    # ProRes 4444, native FFmpeg 8.0.1 at four threads on a maintainer machine (1080p), to be replaced by measurements on
+    # Cloudflare standard-4.
+    vp9_alpha_encode_pixels_per_second: 9000000
+    prores_4444_encode_pixels_per_second: 26000000
+    # ProRes 4444 bits per pixel of each frame for a transparent HDR result's size, against the single-video cap: Apple's
+    # 1080p target is about 5.3 and a complex picture measured 6.3.
+    prores_alpha_bits_per_pixel: 8
   # Source pixels per second each edit-file tier decodes when a tool reads the edit file; provisional until measured
   # on Cloudflare standard-4.
   decoder:
