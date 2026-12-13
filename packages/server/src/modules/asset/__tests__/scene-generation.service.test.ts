@@ -100,3 +100,18 @@ describe("checkSubmission", () => {
     expect(resolveProjectImageInputs).not.toHaveBeenCalled();
   });
 });
+
+describe("a model that does not serve the mode (inner#2384)", () => {
+  it("names the mode the way the dialog shows it", async () => {
+    const zh = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../../locales/zh-CN.json"), "utf8")) as { canvas: { generatePanel: { mode: Record<string, string> } } };
+    setLocaleMessages("zh-CN", zh as unknown as Record<string, unknown>);
+    setLocale("zh-CN");
+    planSceneGeneration.mockReturnValue({ ok: false, problem: { kind: "model", model: "m", mode: "t23d" } });
+
+    const refused = await checkSubmission("p", { mode: "t23d", model: "m", prompt: "a chair", params: {} } as never).catch((error: unknown) => error);
+
+    expect(String((refused as Error).message)).toContain(zh.canvas.generatePanel.mode["t23d"] ?? "missing");
+    expect(String((refused as Error).message)).not.toContain("t23d");
+  });
+});
+

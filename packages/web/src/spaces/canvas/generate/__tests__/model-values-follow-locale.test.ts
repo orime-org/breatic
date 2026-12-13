@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { modelDescriptionText, modelValueName, setLocale, setLocaleMessages, setModelWords } from '@breatic/shared';
+import { modelDescriptionText, modelLabel, modelValueName, setLocale, setLocaleMessages, setModelWords } from '@breatic/shared';
 import type { ParamDescriptor } from '@breatic/shared';
 
 import { optionLabel } from '@web/spaces/canvas/generate/model-controls';
@@ -14,7 +14,7 @@ const CONFIG = resolve(process.cwd(), '../../config/models');
 const LOCALES = resolve(process.cwd(), '../../locales');
 const TRANSLATED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
 
-interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[]; voices?: { id: string; description?: string }[] }
+interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[]; variant?: string; voices?: { id: string; description?: string }[] }
 
 
 /** Params whose values are product names: cameras, lenses and f-stops read the same everywhere. */
@@ -57,6 +57,8 @@ function shownValueNames(): [string, string][] {
         .map((label): [string, string] => [param, label]);
     }),
     ...(model.camera_commands ?? []).map((command): [string, string] => ['camera_commands', command.name]),
+    // A variant says what the model does (Image-to-Video, Reference), so it reads as a value name (inner#2384).
+    ...(model.variant === undefined ? [] : [['variant', model.variant] as [string, string]]),
   ]).filter(([param, label]) => /[A-Za-z]/.test(label) && !valueKeepsItsName(param, label));
 }
 
@@ -120,4 +122,14 @@ describe('model value names and descriptions in every interface language (inner#
       expect(modelDescriptionText(one?.name ?? '', one?.description ?? '')).not.toBe(one?.description);
     });
   });
+
+  it('names a model by its variant in the interface language where two models share a name', () => {
+    setLocaleMessages('zh-CN', {});
+    setLocale('zh-CN');
+    setModelWords('zh-CN', catalog('zh-CN') as never);
+    const a = { display_name: 'Kling 2.6', variant: 'Image-to-Video' };
+    const b = { display_name: 'Kling 2.6', variant: 'Text-to-Video' };
+    expect(modelLabel(a, [a, b])).not.toContain('Image-to-Video');
+  });
 });
+
