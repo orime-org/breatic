@@ -204,8 +204,9 @@ export const useCurrentUserStore = create<CurrentUserState>()(
       announceSignedIn({ userId: user.id, email: user.email });
     },
     signOut: () => {
-      // A page that left its account had its sign-out refused before it was
-      // sent; the browser is still signed in, and the dialog already says as whom.
+      // A page that left its account, before or while its logout was out,
+      // leaves the store to the account dialog, which says what the browser is
+      // signed in as now.
       if (readAccountState().kind !== 'matching') return;
       get().clear();
       announceSignedOut();

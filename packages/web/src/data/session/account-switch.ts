@@ -124,14 +124,31 @@ export function recheckAccount(check: AccountCheck): Promise<void> {
 }
 
 /**
- * Ask once and apply what the answer means, unless another event was applied
- * after it was asked.
+ * Ask and apply what the answer means, unless another event was applied after
+ * it was asked.
+ *
+ * An answer that names this page's account but was read before collab said the
+ * session ended describes a session that no longer stands, so it is asked again
+ * and the second answer decides.
  * @param check - This page's account and how to ask.
  * @returns Once done.
  */
 async function runCheck(check: AccountCheck): Promise<void> {
   const askedAt = applied;
-  const event = await check.ask().then(
+  const endedWhenAsked = check.sessionEnded();
+  let event = await askOnce(check);
+  if (event.kind === 'answered-same-after-session-ended' && !endedWhenAsked) event = await askOnce(check);
+  if (applied !== askedAt) return;
+  applyAccountEvent(event);
+}
+
+/**
+ * Ask `/auth/me` once and say what the answer means (design §6.3, E4–E8).
+ * @param check - This page's account and how to ask.
+ * @returns The event the answer is.
+ */
+function askOnce(check: AccountCheck): Promise<AccountEvent> {
+  return check.ask().then(
     (user): AccountEvent => {
       if (user.id !== check.userId) return { kind: 'answered-other', email: user.email };
       return check.sessionEnded() ? { kind: 'answered-same-after-session-ended' } : { kind: 'answered-same' };
@@ -139,8 +156,6 @@ async function runCheck(check: AccountCheck): Promise<void> {
     (err: unknown): AccountEvent =>
       err instanceof ApiException && err.status === 401 ? { kind: 'answered-signed-out' } : { kind: 'answer-failed' },
   );
-  if (applied !== askedAt) return;
-  applyAccountEvent(event);
 }
 
 /**

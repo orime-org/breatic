@@ -289,13 +289,26 @@ describe('what the answer means (design §6.3 E4–E8)', () => {
     })).toEqual(MATCHING);
   });
 
-  it('reads whether the session ended when the answer arrives, not when it was asked', async () => {
-    const answer = deferred<{ id: string; email: string }>();
+  it('asks again when the session ended while the answer was out, and goes by the second answer', async () => {
+    const first = deferred<{ id: string; email: string }>();
     let ended = false;
-    const done = recheckAccount({ userId: 'u-a', sessionEnded: () => ended, ask: () => answer.promise });
+    const ask = vi.fn()
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(async () => {
+        throw new ApiException({ status: 401, message: 'Unauthorized', fromServer: true });
+      });
+    const done = recheckAccount({ userId: 'u-a', sessionEnded: () => ended, ask });
     ended = true;
-    answer.resolve({ id: 'u-a', email: 'a@example.test' });
+    first.resolve({ id: 'u-a', email: 'a@example.test' });
     await done;
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(readAccountState()).toEqual(ENDED);
+  });
+
+  it('takes the same account as signed in again when the session had already ended before asking', async () => {
+    const ask = vi.fn(async () => ({ id: 'u-a', email: 'a@example.test' }));
+    await recheckAccount({ userId: 'u-a', sessionEnded: () => true, ask });
+    expect(ask).toHaveBeenCalledOnce();
     expect(readAccountState()).toEqual(RE_SIGNED_IN);
   });
 });
