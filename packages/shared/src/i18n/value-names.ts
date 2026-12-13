@@ -30,7 +30,6 @@ const KEPT_VALUE_NAMES: ReadonlySet<string> = new Set(["HDR", "SDR", "Webm_vp9"]
  * Set one language's model catalog words.
  * @param locale - The language.
  * @param table - Its words.
- * @returns Nothing.
  */
 export function setModelWords(locale: Locale, table: ModelWords): void {
   words.set(locale, table);
