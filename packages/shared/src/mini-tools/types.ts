@@ -48,11 +48,13 @@ export type ContainerOp = (typeof CONTAINER_OPS)[number];
  * or the output upload; `empty_foreground` is a tracking join finding no
  * foreground over the range, `tracking_output_mismatch` a track that does not
  * match its clip, and `model_output_mismatch` an erase result whose frame count
- * is not the range's (execution design §10.2, §10.4); `expired` is ingest ending the job at its
+ * is not the range's (execution design §10.2, §10.4); `no_face` is the lip-sync
+ * faces step finding no face inside a person's track over the used range
+ * (execution design §9.4, §13.4); `expired` is ingest ending the job at its
  * deadline, which the worker shows as the tool's timeout reason; everything
  * else the tool broke on is `tool_failed`.
  */
-export const CONTAINER_FAILURES = ["tool_failed", "no_audio_track", "internal", "empty_foreground", "tracking_output_mismatch", "model_output_mismatch", "expired"] as const;
+export const CONTAINER_FAILURES = ["tool_failed", "no_audio_track", "internal", "empty_foreground", "no_face", "tracking_output_mismatch", "model_output_mismatch", "expired"] as const;
 
 /** One of {@link CONTAINER_FAILURES}. */
 export type ContainerFailure = (typeof CONTAINER_FAILURES)[number];
@@ -104,7 +106,8 @@ export type MiniToolIcon =
   | "Mic"
   | "Music2"
   | "Sparkles"
-  | "Languages";
+  | "Languages"
+  | "UserRound";
 
 /**
  * One choice of an enum param. It reads as its `label` when it has one — the

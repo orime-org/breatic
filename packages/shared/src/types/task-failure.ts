@@ -146,6 +146,21 @@ export const TASK_FAILURE_REASONS = [
   /** The tracking model would not take the selection (inner#2048); another selection or description may work. */
   "tracking_rejected",
   /**
+   * A lip-sync person shows no face anywhere in the range the run uses (inner#2047): removing that person's dialogue
+   * rows, or detecting people again on another anchor frame, may work.
+   */
+  "lipsync_no_face",
+  /**
+   * The lip-sync model would not take a person's video or dialogue audio (inner#2047), in the model's own words when it
+   * gave any; another dialogue audio, range or model may work.
+   */
+  "lipsync_rejected",
+  /**
+   * A person's lip-sync model step ended without a result, other than by a refusal (inner#2047), in the model's own words
+   * when it gave any; running again or choosing another model may work.
+   */
+  "lipsync_model_failed",
+  /**
    * A step of a proposal card's run (inner#2193) never ran because a step it waits on ended without a result: it
    * failed, ran out of time or was cancelled. Nothing was held or charged for it.
    */
@@ -260,6 +275,10 @@ export type TaskFailureDetail = {
    * after the Studio changes hands too.
    */
   keyOwner?: string;
+  /** Which lip-sync person a cause is about: the frozen plan's detection number, from 1 (inner#2047). */
+  person?: number;
+  /** The upstream's own words about a lip-sync model's refusal or failure (inner#2047); absent when it gave none. */
+  said?: string;
   /** The type of track a separation answered without, as the upstream names it (inner#2082). */
   track?: string;
 };
@@ -295,6 +314,8 @@ export function encodeTaskFailure(
     ...(about.upstream !== undefined && about.upstream !== "" && { upstream: about.upstream }),
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
     ...(about.keyOwner !== undefined && about.keyOwner !== "" && { keyOwner: about.keyOwner }),
+    ...(isPerson(about.person) && { person: about.person }),
+    ...(about.said !== undefined && about.said !== "" && { said: about.said }),
     ...(about.track !== undefined && about.track !== "" && { track: about.track }),
   };
   return Object.keys(detail).length === 0
@@ -342,8 +363,19 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(typeof held.upstream === "string" && held.upstream !== "" && { upstream: held.upstream }),
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),
     ...(typeof held.keyOwner === "string" && held.keyOwner !== "" && { keyOwner: held.keyOwner }),
+    ...(isPerson(held.person) && { person: held.person }),
+    ...(typeof held.said === "string" && held.said !== "" && { said: held.said }),
     ...(typeof held.track === "string" && held.track !== "" && { track: held.track }),
   };
+}
+
+/**
+ * Whether a value is a person's detection number: a positive integer.
+ * @param value - What was given or stored; anything.
+ * @returns True for a detection number.
+ */
+function isPerson(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
 /**

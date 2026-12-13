@@ -5,10 +5,17 @@ import * as React from 'react';
 import { Check } from 'lucide-react';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
-import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
+import type { MiniToolAnalysisResult, VideoToolDraftById } from '@breatic/shared/mini-tools';
 import type { TrackedBoxAt } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
 import { useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { HANDLE_HIT_AREA } from '@web/spaces/canvas/crop/crop-source';
+import { useBoxSize } from '@web/lib/use-box-size';
+
+// A person label's height (a text-xs line, py-1 and its borders: 26px) plus the 4px gap to its box.
+const PERSON_LABEL_PX = 30;
+// What the node player's control row covers at the frame's foot while it is shown over the video (MediaPlayer's
+// `controls`: a --btn-inline button of 28px over pb-1.5); its gradient above stays see-through.
+const PLAYER_CONTROLS_PX = 34;
 
 export type VideoEraseRegion = VideoToolDraftById['video.erase']['params']['region'];
 export interface VideoToolNodeOverlayProps {
@@ -23,6 +30,14 @@ export interface VideoToolNodeOverlayProps {
   liveClock?: VideoPlaybackLiveClock;
   /** Whether the tracking applies to the current selection, which the chip on the video says. */
   tracked?: boolean;
+  /** The newest identification's people, each drawn at its face box on the anchor frame (execution design §9.1). */
+  people?: Extract<MiniToolAnalysisResult, { kind: 'people' }>;
+  /** The person bound to the active dialogue row, the one box drawn selected. */
+  activePersonId?: string | null;
+  /** Reports a pressed person box. */
+  onPerson?: (personId: string) => void;
+  /** The people a press would take past the people limit: dimmed and aria-disabled, their press still reported to say so. */
+  cappedPersonIds?: ReadonlySet<string>;
   disabled: boolean;
   revision: string;
   sourceEpoch: number;
@@ -38,14 +53,37 @@ export interface VideoToolNodeOverlayProps {
 function unit(value: number): number { return Math.min(1, Math.max(0, value)); }
 
 /**
- * Draws the erase selection over the existing source player (execution design §10.3 overlay paragraph).
+ * Where a person label goes so it leaves its face visible: above the box when the room above holds it, else below the
+ * box when that stays clear of the player controls, else beside the box. Above while the frame is not laid out.
+ * @param faceBox - The face box, normalized to the frame.
+ * @param faceBox.y - Its top.
+ * @param faceBox.height - Its height.
+ * @param frame - The frame in px.
+ * @param frame.height - Its height.
+ * @param frame.reservedBottom - What the player controls cover at its foot.
+ * @param label - The label's height plus its gap, in px.
+ * @returns The placement.
+ * @throws {never} Never.
+ */
+export function personLabelPlacement(faceBox: { y: number; height: number }, frame: { height: number; reservedBottom: number }, label: number): 'above' | 'below' | 'side' {
+  const H = frame.height;
+  if (H <= 0 || faceBox.y * H >= label) return 'above';
+  return (faceBox.y + faceBox.height) * H + label <= H - frame.reservedBottom ? 'below' : 'side';
+}
+
+/**
+ * Draws the erase selection (execution design §10.3 overlay paragraph) or the lip-sync person boxes (§9.1) over the existing
+ * source player.
  * @param props - The current draft geometry and source presentation epochs.
  * @returns The controlled source selection layer.
  * @throws {never} Never.
  */
 export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JSX.Element {
   const t = useTranslation();
-  const root = React.useRef<HTMLDivElement>(null);
+  const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
+  const rootSize = useBoxSize(root);
+  // The overlay is portaled into MediaPlayer's `video-tool-overlay-host`, whose data-controls says whether the control row covers the frame's foot.
+  const labelFrame = { height: rootSize?.height ?? 0, reservedBottom: root?.parentElement?.dataset.controls === 'shown' ? PLAYER_CONTROLS_PX : 0 };
   const [preview, setPreview] = React.useState<VideoEraseRegion | null>(null);
   const gesture = React.useRef<{ pointerId: number; x: number; y: number; region: VideoEraseRegion; mode: string; latest: VideoEraseRegion | null; revision: string; sourceEpoch: number; seekEpoch: number } | null>(null);
   const latest = React.useRef(props);
@@ -75,7 +113,7 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
    * @throws {never} Never.
    */
   function point(event: React.PointerEvent): { x: number; y: number } {
-    const box = root.current?.getBoundingClientRect();
+    const box = root?.getBoundingClientRect();
     return box === undefined ? { x: 0, y: 0 } : { x: unit((event.clientX - box.left) / box.width), y: unit((event.clientY - box.top) / box.height) };
   }
   /**
@@ -87,11 +125,11 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
   function begin(event: React.PointerEvent, mode: string): void {
     if (props.disabled || props.region === undefined || props.onRegion === undefined || event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
-    root.current?.focus();
+    root?.focus();
     const at = point(event);
     if (mode === 'draw' && props.selection === 'point') { props.onRegion({ ...props.region, points: [...props.region.points, { ...at, label: event.altKey ? 'negative' : 'positive' }] }); return; }
     gesture.current = { pointerId: event.pointerId, ...at, region: mode === 'draw' || shownBox === null ? props.region : { ...props.region, box: shownBox }, mode, latest: null, revision: props.revision, sourceEpoch: props.sourceEpoch, seekEpoch: props.seekEpoch };
-    root.current?.setPointerCapture(event.pointerId);
+    root?.setPointerCapture(event.pointerId);
   }
   /**
    * Updates only the transient geometry owned by this pointer.
@@ -129,7 +167,7 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
     setPreview(null);
   }
   // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The source selection group owns geometry keyboard commands; its handles remain native focusable buttons.
-  return <div ref={root} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} role='group' tabIndex={props.disabled ? undefined : 0} onKeyDown={(event) => {
+  return <div ref={setRoot} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} role='group' tabIndex={props.disabled ? undefined : 0} onKeyDown={(event) => {
     if (props.disabled || props.region === undefined || props.onRegion === undefined) return;
     if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); event.stopPropagation(); props.onRegion({ box: null, points: [] }); return; }
     const box = shownBox;
@@ -151,6 +189,16 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
     {props.region === undefined ? null : <div data-testid='video-tool-region-gesture' role='presentation' className='pointer-events-auto absolute inset-0 cursor-crosshair' onPointerDown={(event) => begin(event, 'draw')} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />}
     {shownBox === null ? null : <div data-testid='video-tool-region-box' className={`pointer-events-auto absolute cursor-move border ${following ? 'border-status-success bg-status-success/10' : 'border-status-selected bg-status-selected/10'}`} style={{ left: `${shownBox.x * 100}%`, top: `${shownBox.y * 100}%`, width: `${shownBox.width * 100}%`, height: `${shownBox.height * 100}%` }} onPointerDown={(event) => begin(event, 'move')} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>{['nw', 'ne', 'sw', 'se'].map((handle) => <Button key={handle} data-region-handle={handle} variant={null} size={null} disabled={props.disabled} className={`absolute size-2 rounded-none border bg-popover ${HANDLE_HIT_AREA} ${following ? 'border-status-success' : 'border-status-selected'}`} style={{ left: handle.includes('w') ? 0 : '100%', top: handle.includes('n') ? 0 : '100%', transform: 'translate(-50%,-50%)', cursor: `${handle}-resize` }} onPointerDown={(event) => begin(event, handle)} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />)}</div>}
     {region?.points.map((at, index) => <Button key={index} variant={null} size={null} disabled={props.disabled} className={`pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-status-selected bg-popover ${HANDLE_HIT_AREA}`} style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }} onClick={() => props.onRegion?.({ ...region, points: region.points.filter((_, position) => position !== index) })}>{at.label === 'positive' ? '+' : '−'}</Button>)}
+    {/* Demo FaceOverlay: only the active row's person is drawn selected; the others carry the crop frame's two-tone line. A label
+        hangs its own height (a line, padding and borders) and a gap above its box, never above the frame's top edge; where that
+        would cover the face it goes the same gap below the box, or beside the box toward the frame's centre (personLabelPlacement). */}
+    {props.people?.people.map((person, index) => {
+      const active = props.activePersonId === person.personId; const capped = props.cappedPersonIds?.has(person.personId) === true; const onRight = person.faceBox.x + person.faceBox.width / 2 > 0.5;
+      const placement = personLabelPlacement(person.faceBox, labelFrame, PERSON_LABEL_PX);
+      const labelStyle = placement === 'above' ? { top: `max(-1lh - 0.75rem - 2px, ${-person.faceBox.y / person.faceBox.height * 100}%)` }
+        : placement === 'below' ? { top: 'calc(100% + 0.25rem)' } : { top: 0, [onRight ? 'right' : 'left']: 'calc(100% + 0.25rem)' };
+      return <Button key={person.personId} variant={null} size={null} disabled={props.disabled} aria-pressed={active} aria-disabled={capped ? true : undefined} className={`pointer-events-auto absolute rounded-none border focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-disabled:opacity-50 ${active ? 'border-dashed border-status-selected bg-status-selected/10' : 'border-background outline outline-foreground'}`} style={{ left: `${person.faceBox.x * 100}%`, top: `${person.faceBox.y * 100}%`, width: `${person.faceBox.width * 100}%`, height: `${person.faceBox.height * 100}%` }} onClick={(event) => { event.stopPropagation(); props.onPerson?.(person.personId); }}><span data-placement={placement} className={`absolute whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-1 text-xs ${placement === 'side' ? '' : onRight ? 'right-0' : 'left-0'} ${active ? 'ring-1 ring-status-selected' : ''}`} style={labelStyle}>{t('canvas.miniTool.videoUI.personNumber', { number: index + 1 })}</span></Button>;
+    })}
     {/* The chip says what the panel cannot show where the user acts: how to start, and that the selection is tracked. */}
     {props.region === undefined || props.tracked !== true && (props.region.box !== null || props.region.points.length > 0) ? null : <span data-testid='video-tool-selection-status' className='pointer-events-none absolute left-1 top-1 flex items-center gap-1 rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs'>{props.tracked === true ? <Check className='size-3 text-status-success' aria-hidden='true' /> : null}{t(props.tracked === true ? 'canvas.miniTool.videoUI.tracked' : props.selection === 'point' ? 'canvas.miniTool.videoUI.point' : 'canvas.miniTool.videoUI.drawBox')}</span>}
   </div>;

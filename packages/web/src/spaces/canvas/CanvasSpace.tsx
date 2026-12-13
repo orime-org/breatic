@@ -67,6 +67,7 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { Button } from '@web/components/ui/button';
 import { assetsApi, canvasApi } from '@web/data/api';
 import {
+  canvasLimitsQuery,
   getCachedReferencePoolCap,
   type NodeHistoryEntry,
 } from '@web/data/api/canvas';
@@ -265,8 +266,9 @@ import {
   joinOfSelection,
   miniToolSlotCandidate,
   miniToolSlotValue,
+  slotCopy,
 } from '@web/spaces/canvas/mini-tool/mini-tool-slot-pick';
-import { isJoinSlot, isJoinTool, joinFirstClipOf } from '@web/spaces/canvas/mini-tool/join';
+import { isJoinTool, joinFirstClipOf } from '@web/spaces/canvas/mini-tool/join';
 import { pickedSlotUrl } from '@web/spaces/canvas/generate/slot-pick';
 import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/generate/slots';
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
@@ -571,13 +573,15 @@ const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
 /**
  * The tools a node of this kind runs, as the right-click Tools submenu and the
  * tools bar list them: a model tool whose pinned model the catalog does not
- * serve is left off, as the generation panel leaves such models off its list.
+ * serve is left off, as the generation panel leaves such models off its list,
+ * and so is lip-sync on a deployment that offers no lip-sync model.
  * @param type - The node's kind.
  * @param catalog - The served model catalog, absent while it loads.
+ * @param offersLipSync - Whether the deployment offers a lip-sync model.
  * @returns The tools, in menu order.
  */
-function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined): NodeMenuTool[] {
-  return servedMiniToolsFor(type, catalog).map((tool) => ({
+function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined, offersLipSync: boolean): NodeMenuTool[] {
+  return servedMiniToolsFor(type, catalog).filter((tool) => tool.id !== 'video.lip-sync' || offersLipSync).map((tool) => ({
     id: tool.id,
     labelKey: tool.labelKey,
     icon: tool.icon,
@@ -1758,10 +1762,7 @@ function CanvasSpaceInner({
         if (!miniToolSlotCandidate(node, target, slot, held)) return;
         const value = miniToolSlotValue(node);
         if (value === null) return;
-        // Only a join's list is ordered and wired by node (inner#1825 §6.5);
-        // any other slot keeps the copy it always held.
-        const { nodeId: _nodeId, name: _name, ...copy } = value;
-        fillMiniToolSlot(slot.key, isJoinSlot(slot) ? value : copy, slot.many);
+        fillMiniToolSlot(slot.key, slotCopy(slot, value), slot.many);
         if (!slot.many || (session.capacity !== undefined && held.size + 1 >= session.capacity)) endPick();
         return;
       }
@@ -3186,9 +3187,10 @@ function CanvasSpaceInner({
   );
   // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
   const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
+  const offersLipSync = useQuery(canvasLimitsQuery()).data?.lipSync !== null;
   const toolsBarTools = React.useMemo(
-    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog)),
-    [toolsBarType, modelCatalog],
+    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog, offersLipSync)),
+    [toolsBarType, modelCatalog, offersLipSync],
   );
   // A marquee that ends on one node leaves xyflow's NodesSelection active,
   // and its rect lies over the node and takes the presses meant for the
@@ -4176,8 +4178,8 @@ function CanvasSpaceInner({
   // when Download is offered (inner#888 §7.1).
   const menuTools = React.useMemo(
     () =>
-      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog),
-    [menuDownloadUrl, nodeMenu.type, modelCatalog],
+      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog, offersLipSync),
+    [menuDownloadUrl, nodeMenu.type, modelCatalog, offersLipSync],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
   // The picture adjust is judged in fine detail (inner#1303 §6.1): on opening

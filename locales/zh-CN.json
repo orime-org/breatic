@@ -247,7 +247,16 @@
       "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
       "transparentSource": "这个工具不支持带透明背景的视频。",
       "expandTooLong": "外扩支持最长 {max} 秒的视频。",
-      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。"
+      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。",
+      "lipSyncModelUnavailable": "这个对口型模型不可用，请换一个模型。",
+      "lipSyncDurationOutOfRange": "{max, select, none {这个模型的结果时长需在 {min} 秒以上。} other {这个模型的结果时长需在 {min}–{max} 秒之间。}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {人物跟踪只能处理 {min} 秒以上的视频。} other {人物跟踪只能处理 {min}–{max} 秒的视频。}}",
+      "lipSyncTooManyPeople": "对口型一次最多支持 {max} 个人物。",
+      "lipSyncTooManyDialogues": "对口型最多支持 {max} 行对白。",
+      "lipSyncPeopleRunning": "人物识别仍在进行，完成后再试。",
+      "lipSyncPeopleStale": "识别出的人物已和这个视频对不上，请重新识别人物。",
+      "lipSyncStepTooLong": "这次对口型太长，单个处理步骤无法完成。请缩短对白或视频。",
+      "lipSyncAnchorTooLate": "识别人物的画面离视频开头太远，一次跟踪不回去。请在更靠前的画面上识别人物，或换一段更短、分辨率更低的视频。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -1298,6 +1307,9 @@
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
+        "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
+        "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。}}",
+        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。}}",
         "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
@@ -1456,6 +1468,12 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "对口型"
+        },
+        "transitions": {
+          "label": "转场"
         },
         "translate": {
           "label": "视频翻译"
@@ -1732,7 +1750,58 @@
         "connectionUnavailable": "连接不可用",
         "preparingVideo": "正在准备视频…",
         "preparationFailed": "视频准备失败",
-        "tooLongToPrepare": "超出可准备时长"
+        "tooLongToPrepare": "超出可准备时长",
+        "dialoguePairs": "人物与对白",
+        "targetPerson": "目标人物",
+        "dialogueAudio": "对白音频",
+        "dialogueStartTime": "开始时间",
+        "dialogueStartInvalid": "请输入大于或等于 0 秒的时间。",
+        "dialogueStartPastEnd": "请输入 {last} 秒或更早的时间，不能晚于视频结尾。",
+        "dialogueTimingHint": "时间以视频起点为准，保留每段音频内部的静音。",
+        "identifyingPeople": "正在识别人物…",
+        "peopleEmpty": "未找到合适人物，可重新识别或更换源视频。",
+        "peopleIdle": "识别人物后选择目标。",
+        "personCapReached": "最多 {count} 个人物",
+        "personNumber": "人物 {number}",
+        "pickAudio": "在 Canvas 上选择一个音频节点。",
+        "removeDialogue": "移除对白",
+        "lipSyncDurationRange": "{max, select, none {这个模型支持 {min} 秒以上，当前结果为 {duration} 秒。} other {这个模型支持 {min}–{max} 秒，当前结果为 {duration} 秒。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物跟踪支持 {min} 秒以上的视频，这次用到 {length} 秒。} other {人物跟踪支持 {min}–{max} 秒的视频，这次用到 {length} 秒。}}",
+        "choosePerson": "选择人物",
+        "chooseDialogueAudio": "选择",
+        "redetectPeople": "重新识别",
+        "addDialogue": "添加对白",
+        "swapClips": "交换顺序",
+        "transition": "转场类型",
+        "transitionCut": "直接切换",
+        "transitionFade": "交叉淡化",
+        "transitionWipeLeft": "向左擦除",
+        "transitionWipeRight": "向右擦除",
+        "transitionDuration": "转场时长",
+        "export": "导出",
+        "editTimeline": "编辑时间线",
+        "preview": "预览",
+        "previewUnavailable": "预览不可用，请重试。",
+        "timelineComposition": "合成时间线",
+        "timelineEmpty": "时间线为空",
+        "timelineProperties": "片段设置",
+        "timelineExportHint": "按当前时间线导出为一个新视频节点。",
+        "transitionTooShort": "片段太短，无法添加转场",
+        "timelineSlotHint": "选择一个视频，与当前视频组成转场。",
+        "clipDuration": "片段时长",
+        "overlapLimit": "最长 {limit}，即较短片段时长的一半。",
+        "transitionDurationInvalid": "请输入 {min} 到 {max} 秒。",
+        "selectedClip": "当前片段",
+        "selectedClipEmpty": "选择片段以编辑参数。",
+        "transitionBetween": "中间转场",
+        "timelineInstructions": "拖动片段两端调整入出点，用交换按钮调换两段顺序，设置两段之间的转场，播放预览后导出。",
+        "videoInputs": "视频输入",
+        "addVideoSlot": "添加视频",
+        "pickVideo": "点击一个视频节点填入槽位，按 Escape 结束选择。",
+        "rewind": "回到开头",
+        "pause": "暂停",
+        "sourceDuration": "原片时长",
+        "video": "视频"
       }
     },
     "template": {

@@ -12,16 +12,17 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
-import { PACKED_PLANE_GAP, checkGridFrames } from "@shared/mini-tools/video-encode-plan.js";
+import { PACKED_PLANE_GAP, checkGridFrames, clipFrameOnOutput, transitionFitRect, transitionProgress } from "@shared/mini-tools/video-encode-plan.js";
 import { gridFilterChain, gridLandingLate, gridSeekPosition, type SourceKeyframeStats } from "@shared/upload/frame-grid.js";
 import type { FrameRate } from "@shared/upload/frame-grid-rate.js";
 import type {
-  MiniToolPlanEditEncode, MiniToolPlanEditStitch, MiniToolPlanExpandComposite, MiniToolPlanFrames, MiniToolPlanGrid, MiniToolPlanRecipe, MiniToolPlanStitch,
-  MiniToolPlanToolSource,
+  MiniToolPlanClipPlacement, MiniToolPlanEditEncode, MiniToolPlanEditStitch, MiniToolPlanExpandComposite, MiniToolPlanFrameCrop, MiniToolPlanFrames, MiniToolPlanGrid,
+  MiniToolPlanRecipe, MiniToolPlanStitch, MiniToolPlanTarget, MiniToolPlanToolSource, MiniToolPlanTransitionProfile, MiniToolPlanTransitionStitch, MiniToolPlanTransitionWindow,
 } from "@shared/upload/mini-tool-plan-types.js";
 import type { ContainerFailure } from "@shared/mini-tools/types.js";
 import type { MediaOfOutput } from "@ingest/jobs/container-report.js";
 import type { ModelRecipe } from "@ingest/container/model-recipes.js";
+import type { LipsyncRecipe } from "@ingest/container/lipsync-recipes.js";
 import { runPlanCommand, startPlanCommand } from "@ingest/container/plan-command.js";
 import { TAGGED_MATRICES } from "@ingest/container/physical-video-probe.js";
 import { BT709_TAGS, audioOutput, decodedPicture, picture, placement, scaleMatrix, videoOutput } from "@ingest/container/playback-command.js";
@@ -30,7 +31,7 @@ import { MFRA, alphaDecoderArgs, demuxerOptions, probeArgs, readProbeOutput } fr
 import { pickMediaMetadata } from "@ingest/media-metadata.js";
 import { pngSize } from "@ingest/png-size.js";
 import { runAnalysisPipeline } from "@ingest/container/analysis-pipeline.js";
-import { readSceneCutObservations } from "@ingest/container/analysis-detection.js";
+import { readSceneCutObservations, readYuNetFaces } from "@ingest/container/analysis-detection.js";
 
 export { BT709_TAGS, picture, placement, videoOutput };
 
@@ -45,8 +46,11 @@ export class RecipeFailure extends Error {
 
 /** Caller-frozen process IO bounds, with no local operational fallback. */
 export interface PlanLimits { probeStdoutBytes: number; analysisStdoutBytes: number; stderrTailBytes: number }
-/** The recipes this module runs; the erase, expand-window and tracking steps run in `model-recipes.ts`. */
-export type PresentationRecipe = Exclude<MiniToolPlanRecipe, ModelRecipe>;
+/**
+ * The recipes this module runs; the erase, expand-window and tracking steps run in `model-recipes.ts`, the lip-sync steps in
+ * `lipsync-recipes.ts`.
+ */
+export type PresentationRecipe = Exclude<MiniToolPlanRecipe, ModelRecipe | LipsyncRecipe>;
 /** The process lifetime and IO bounds of one command. */
 export type Run = { signal: AbortSignal; stdoutBytes: number; stderrTailBytes: number };
 /** One recipe's local files and lifetime. */
@@ -211,7 +215,7 @@ export async function decodeGridWindow(window: GridWindow, facts: Pick<SourceFac
  * @throws {RangeError} When the run directory is not a plain path.
  * @throws {Error} When FFmpeg fails.
  */
-async function settleGridWindow(window: GridWindow, facts: Pick<SourceFacts, "demuxer" | "decoder">, directory: string, run: Run): Promise<Pick<GridAttempt, "input" | "graph">> {
+export async function settleGridWindow(window: GridWindow, facts: Pick<SourceFacts, "demuxer" | "decoder">, directory: string, run: Run): Promise<Pick<GridAttempt, "input" | "graph">> {
   for (let attempt = 0; ; attempt += 1) {
     const tried = gridAttempt(window, facts, directory, attempt);
     if (tried.position === null) return tried;
@@ -312,15 +316,16 @@ export async function writeJson(output: string, value: unknown): Promise<void> {
  * @throws {RangeError} When the plan matrix has no decode value.
  * @throws {Error} When FFmpeg fails or the PNG is incomplete.
  */
-async function renderFrame(recipe: Extract<MiniToolPlanRecipe, { kind: "frame" }>, request: PresentationRecipeRequest, run: Run,
-  output = request.output): Promise<{ width: number; height: number }> {
-  const { target } = recipe;
+async function renderFrame(recipe: Extract<MiniToolPlanRecipe, { kind: "frame" | "people" }> & { crop?: MiniToolPlanFrameCrop },
+  request: PresentationRecipeRequest, run: Run, output = request.output): Promise<{ width: number; height: number }> {
+  const { target, crop } = recipe;
   const keep = target.alpha === "straight";
   const pixel = keep ? (target.pngBitDepth === 16 ? "rgba64be" : "rgba") : (target.pngBitDepth === 16 ? "rgb48be" : "rgb24");
+  const cropped = crop === undefined ? "" : `,crop=${crop.rect.width}:${crop.rect.height}:${crop.rect.x}:${crop.rect.y}:exact=1`;
   const file = local(request.inputs, recipe.inputId);
   const facts = await sourceFacts(file, run);
   await decodeGridWindow({ file, grid: recipe.grid, source: recipe.source, frames: { start: recipe.frameIndex, end: recipe.frameIndex + 1 } }, facts, request.directory, run,
-    (input, graph) => [...input, "-filter_complex", `${graph};[g]${decodedPicture(target.colorMatrix, facts.range, target.width, target.height, { format: pixel })}[v]`,
+    (input, graph) => [...input, "-filter_complex", `${graph};[g]${decodedPicture(target.colorMatrix, facts.range, target.width, target.height, { format: pixel })}${cropped}[v]`,
       "-map", "[v]", "-frames:v", "1", "-c:v", "png", "-f", "image2", output]);
   const size = pngSize(new Uint8Array(await readFile(output)));
   if (size === null) throw new Error("The frame recipe produced no complete PNG");
@@ -466,7 +471,8 @@ async function concatList(chunks: readonly { file: string; frames: number }[], f
 
 /**
  * Join playback chunks by stream copy (§5.4 stitching row, §7.17 stitch row), adding the original's audio over the chunks'
- * grid frames.
+ * grid frames, or for a lip-sync stitch the persons' stems summed sample by sample without normalising, in place of the
+ * original's audio (execution design §9.2, §13.4).
  * @param recipe - The stitch.
  * @param request - Its files and lifetime.
  * @param run - The lifetime and IO bounds.
@@ -481,7 +487,14 @@ async function stitch(recipe: MiniToolPlanStitch, request: PresentationRecipeReq
   const args = [...HEAD, "-f", "concat", "-safe", "0", "-i", list];
   const window = { start: recipe.chunks[0]!.frames.start, end: recipe.chunks.at(-1)!.frames.end };
   let graph: string | null = null;
-  if (recipe.audio) {
+  if (typeof recipe.audio === "object") {
+    const samples = gridSample(window.end, recipe.grid.fps) - gridSample(window.start, recipe.grid.fps);
+    const labels = recipe.audio.inputs.map((_stem, at) => `[s${at}]`);
+    for (const stem of recipe.audio.inputs) args.push("-i", local(request.inputs, stem));
+    const heads = recipe.audio.inputs.map((_stem, at) => `[${at + 1}:a:0]aresample=48000,asetpts=PTS-STARTPTS${labels[at]}`);
+    const mix = labels.length === 1 ? "anull" : `amix=inputs=${labels.length}:normalize=0:duration=longest`;
+    graph = [...heads, `${labels.join("")}${mix},apad=whole_len=${samples},atrim=end_sample=${samples}[a]`].join(";");
+  } else if (recipe.audio) {
     const source = local(request.inputs, recipe.inputId);
     const facts = await sourceFacts(source, run);
     if (facts.audio) {
@@ -534,6 +547,180 @@ async function stitchEdit(recipe: MiniToolPlanEditStitch, request: PresentationR
   await uploaded;
   if (uploadFailure !== undefined) throw uploadFailure;
   return { ...size, durationSeconds: (count * recipe.grid.fps.denominator) / recipe.grid.fps.numerator };
+}
+
+/** A transition chunk: a chunk encoded to the transition's output profile at its clip's placement. */
+type TransitionChunk = Extract<PresentationRecipe, { kind: "chunk_encode" }> & { profile: MiniToolPlanTransitionProfile; placement: MiniToolPlanClipPlacement };
+
+/**
+ * Whether a chunk is a transition's: it names the output profile and its clip's placement.
+ * @param recipe - The chunk.
+ * @returns True for a transition chunk.
+ * @throws {never} Never.
+ */
+function isTransitionChunk(recipe: Extract<PresentationRecipe, { kind: "chunk_encode" }>): recipe is TransitionChunk {
+  return recipe.profile !== undefined && recipe.placement !== undefined;
+}
+
+/**
+ * A transition output profile as an encode target (§7.17 transition output profile row): VP9 in WebM with straight alpha,
+ * H.264 in MP4 otherwise.
+ * @param profile - The profile.
+ * @returns The target.
+ * @throws {never} Never.
+ */
+function profileTarget(profile: MiniToolPlanTransitionProfile): MiniToolPlanTarget {
+  return { width: profile.width, height: profile.height, displayRect: null, colorMatrix: "bt709", toneMap: "none", alpha: profile.alpha ? "straight" : "none",
+    crf: profile.encode.crf, preset: profile.encode.preset, format: profile.codec === "vp9" ? "webm-vp9" : "mp4-h264" };
+}
+
+/**
+ * The encoder and muxer of a transition output: the profile's target on its rate, an MP4 track on the profile's time base
+ * (the MP4 muxer would otherwise multiply a 1/25 clock up to 1/12800), so encode and window chunks carry 1/fps.
+ * @param profile - The profile.
+ * @returns The encoder arguments and the muxer arguments.
+ * @throws {never} Never.
+ */
+function profileOutput(profile: MiniToolPlanTransitionProfile): { video: string[]; muxer: string[] } {
+  const { video, muxer } = videoOutput(profileTarget(profile), profile.fps);
+  return { video, muxer: profile.codec === "vp9" ? muxer : ["-video_track_timescale", String(profile.timeBase.denominator), ...muxer] };
+}
+
+/**
+ * The clip frames output frames [s, e) show (execution design §13.5 in/out row, §7.16): output frame k shows the clip's own
+ * grid frame inFrame + ⌊(k − startFrame) · clip fps / output fps⌋; and the chain that puts those frames on their output slots.
+ * @param clipFps - The clip's grid rate.
+ * @param at - Where the clip sits: its first output frame and its in-point on its own grid.
+ * @param profile - The output profile.
+ * @param frames - The output frames.
+ * @returns The clip grid frames to read and the chain from them to the output frames on 1/fps.
+ * @throws {never} Never.
+ */
+function clipOnOutput(clipFps: FrameRate, at: MiniToolPlanClipPlacement, profile: MiniToolPlanTransitionProfile, frames: MiniToolPlanFrames): { read: MiniToolPlanFrames; chain: string } {
+  const [cn, cd, on, od] = [BigInt(clipFps.numerator), BigInt(clipFps.denominator), BigInt(profile.fps.numerator), BigInt(profile.fps.denominator)];
+  const covering = (k: number): number => clipFrameOnOutput({ startFrame: at.startFrame, inFrame: at.inFrame, fps: clipFps }, k, profile.fps);
+  const read = { start: covering(frames.start), end: covering(frames.end - 1) + 1 };
+  const count = frames.end - frames.start;
+  // Clip frame read.start + N takes the first output slot at or after its start: ceil((read.start + N − inFrame) · cd·on / (cn·od)),
+  // counted from the chunk's first output frame and clamped to it.
+  const [a, b] = [cd * on, cn * od];
+  const slot = `max(ceil((N+${read.start - at.inFrame})*${a}/${b})-${frames.start - at.startFrame}\\,0)`;
+  return { read, chain: `settb=${profile.fps.denominator}/${profile.fps.numerator},setpts=${slot},fps=fps=${profile.fps.numerator}/${profile.fps.denominator}:round=up,` +
+    `tpad=stop_mode=clone:stop=${count},trim=end_frame=${count}` };
+}
+
+/**
+ * Encode one transition chunk outside the overlap window (§7.17 chunk_encode row; execution design §13.5): the clip's grid
+ * frames on the output grid, decoded with its own plan matrix, fitted from its display size (`target`) into the profile as
+ * the window places it, encoded with the profile so its headers equal the window chunks'; its frames are checked.
+ * @param recipe - The chunk.
+ * @param request - Its files and lifetime.
+ * @param run - The lifetime and IO bounds.
+ * @returns Nothing once written.
+ * @throws {RangeError} When the plan matrix has no decode value.
+ * @throws {Error} When FFmpeg fails, or `grid_mismatch` when the written frames are not the chunk's output frames.
+ */
+async function renderTransitionChunk(recipe: TransitionChunk, request: PresentationRecipeRequest, run: Run): Promise<void> {
+  const { profile } = recipe;
+  const file = local(request.inputs, recipe.inputId);
+  const facts = await sourceFacts(file, run);
+  const target = profileTarget(profile);
+  const fit = transitionFitRect(recipe.target, profile);
+  const head = profile.alpha
+    ? `${decodedPicture(recipe.target.colorMatrix, facts.range, fit.width, fit.height, { format: "yuva444p", bt709: true })},pad=${profile.width}:${profile.height}:${fit.x}:${fit.y}:color=black@0,format=yuva420p,${BT709_TAGS}`
+    : picture({ ...target, displayRect: fit, colorMatrix: recipe.target.colorMatrix }, facts.range, "t");
+  const { read, chain } = clipOnOutput(recipe.grid.fps, recipe.placement, profile, recipe.frames);
+  const { video, muxer } = profileOutput(profile);
+  await decodeGridWindow({ file, grid: recipe.grid, source: recipe.source, frames: read }, facts, request.directory, run, (input, graph) => [
+    ...input, "-filter_complex", `${graph};[g]${head},${chain}[v]`, "-map", "[v]", ...video, "-an", ...muxer, request.output,
+  ]);
+  await checkWritten(request.output, { start: 0, end: recipe.frames.end - recipe.frames.start }, run);
+}
+
+/** The headless-gl renderer of the MiniToolContainerGl image (the gl variant of packages/ingest/Dockerfile), a separate program. */
+const GL_RENDERER = "/app/gl-renderer/render.mjs";
+
+/**
+ * Render one chunk of a transition's overlap window (§7.17 transition_window row; execution design §13.5): each clip's grid
+ * frames on the output grid as RGBA, decoded with its own plan matrix, in its fitted rectangle; the headless-gl renderer draws
+ * output frame k with the preview's `gl-transitions` shader at progress (k − startFrame) / frameCount; FFmpeg encodes them with
+ * the profile and the written frames are checked.
+ * @param recipe - The window chunk.
+ * @param request - Its files and lifetime.
+ * @param run - The lifetime and IO bounds.
+ * @returns Nothing once written.
+ * @throws {RangeError} When a plan matrix has no decode value.
+ * @throws {Error} When an input is missing, the renderer or FFmpeg fails, or `grid_mismatch` when the frames are not the chunk's.
+ */
+async function renderTransitionWindow(recipe: MiniToolPlanTransitionWindow, request: PresentationRecipeRequest, run: Run): Promise<void> {
+  const { profile, frames, window } = recipe;
+  const { width, height } = profile;
+  const count = frames.end - frames.start;
+  const fill = `black@${profile.alpha ? 0 : 1}`;
+  // Both clips' RGBA windows and the rendered one sit on disk (three times width × height × 4 bytes a frame); admission caps
+  // window chunks at the frames the GL class's raw disk share holds (execution design §13.8).
+  const decoded = await Promise.all(recipe.clips.map(async (clip, at) => {
+    const file = local(request.inputs, clip.inputId);
+    const facts = await sourceFacts(file, run);
+    const { read, chain } = clipOnOutput(clip.grid.fps, clip.placement, profile, frames);
+    const out = join(request.directory, `transition-${at}.rgba`);
+    const convert = `${decodedPicture(clip.colorMatrix, facts.range, clip.fit.width, clip.fit.height, { format: profile.alpha ? "yuva444p" : "yuv444p", bt709: true })},` +
+      `scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgba,pad=${width}:${height}:${clip.fit.x}:${clip.fit.y}:color=${fill},setsar=1`;
+    await decodeGridWindow({ file, grid: clip.grid, source: clip.source, frames: read }, facts, request.directory, run, (input, graph) => [
+      ...input, "-filter_complex", `${graph};[g]${convert},${chain},format=rgba[v]`, "-map", "[v]", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba", out,
+    ]);
+    return out;
+  }));
+  const rendered = join(request.directory, "transition-out.rgba");
+  const description = join(request.directory, "transition-request.json");
+  await writeJson(description, { width, height, frameCount: count, transition: recipe.transition, from: decoded[0], to: decoded[1], output: rendered,
+    progress: Array.from({ length: count }, (_unused, at) => transitionProgress(window, frames.start + at)) });
+  await runPlanCommand("node", [GL_RENDERER, description], run);
+  const { video, muxer } = profileOutput(profile);
+  await runPlanCommand("ffmpeg", [...HEAD, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-framerate", `${profile.fps.numerator}/${profile.fps.denominator}`,
+    "-i", rendered, "-vf", `scale=in_range=pc:out_color_matrix=bt709:out_range=tv,format=${profile.alpha ? "yuva420p" : "yuv420p"},setsar=1,${BT709_TAGS}`,
+    ...video, "-an", ...muxer, request.output], run);
+  await checkWritten(request.output, { start: 0, end: count }, run);
+}
+
+/**
+ * Join a transition's chunks by stream copy and lay both clips' audio under them (§7.17 stitch and transition rows; execution
+ * design §13.5): each clip's audio over its own span from its in-point on its own grid, a clip without audio as silence; a
+ * Cut joins them directly and a transition crosses them over the window (`acrossfade c1=tri:c2=tri`). Both meet in stereo.
+ * The written frames are checked against the chunks' output frames.
+ * @param recipe - The transition stitch.
+ * @param request - Its files and lifetime.
+ * @param run - The lifetime and IO bounds.
+ * @returns Nothing once written.
+ * @throws {Error} When the chunks' headers differ, an input is missing, FFmpeg fails, or `grid_mismatch` when the frames differ.
+ */
+async function transitionStitch(recipe: MiniToolPlanTransitionStitch, request: PresentationRecipeRequest, run: Run): Promise<void> {
+  const files = recipe.chunks.map((chunk) => local(request.inputs, chunk.inputId));
+  await sameCodecHeaders(files, run);
+  const list = join(request.directory, "stitch.txt");
+  await concatList(recipe.chunks.map((chunk, at) => ({ file: files[at]!, frames: chunk.frames.end - chunk.frames.start })), recipe.profile.fps, list);
+  const args = [...HEAD, "-f", "concat", "-safe", "0", "-i", list, "-copyts"];
+  const graph: string[] = [];
+  const facts = await Promise.all(recipe.clips.map(async (clip) => (clip.audio ? sourceFacts(local(request.inputs, clip.inputId), run) : null)));
+  if (facts.some((fact) => fact?.audio === true)) {
+    let inputs = 1;
+    recipe.clips.forEach((clip, at) => {
+      const samples = gridSample(clip.frameCount, recipe.profile.fps);
+      const fact = facts[at];
+      if (fact?.audio !== true) { graph.push(`anullsrc=r=48000:cl=stereo,atrim=end_sample=${samples},asetpts=N/SR/TB[d${at}]`); return; }
+      args.push(...fact.demuxer, "-i", local(request.inputs, clip.inputId));
+      const from = gridSample(clip.placement.inFrame, clip.grid.fps);
+      graph.push(audioSamples(inputs, clip.grid.gridStart, from, from + samples, `c${at}`));
+      inputs += 1;
+      graph.push(`[c${at}]${fact.mono ? "pan=stereo|c0=c0|c1=c0" : "aformat=channel_layouts=stereo"},apad=whole_len=${samples},atrim=end_sample=${samples},asetpts=N/SR/TB[d${at}]`);
+    });
+    graph.push(recipe.crossfade === null ? "[d0][d1]concat=n=2:v=0:a=1[a]" : `[d0][d1]acrossfade=ns=${gridSample(recipe.crossfade.frameCount, recipe.profile.fps)}:c1=tri:c2=tri[a]`);
+  }
+  const target = profileTarget(recipe.profile);
+  args.push(...(graph.length === 0 ? [] : ["-filter_complex", graph.join(";")]), "-map", "0:v:0", "-c:v", "copy",
+    ...(graph.length === 0 ? ["-an"] : audioOutput(target)), ...(target.format === "webm-vp9" ? ["-f", "webm"] : ["-movflags", "+faststart", "-f", "mp4"]), request.output);
+  await runPlanCommand("ffmpeg", args, run);
+  await checkWritten(request.output, { start: 0, end: recipe.chunks.at(-1)!.frames.end - recipe.chunks[0]!.frames.start }, run);
 }
 
 /**
@@ -614,7 +801,7 @@ async function compositeWindow(recipe: MiniToolPlanExpandComposite, request: Pre
  * @returns The detector's JSON object.
  * @throws {Error} When the detector, its input or its JSON fails.
  */
-export async function detect(kind: "scene_cuts", profile: unknown, frames: { width: number; height: number; count: number; args: string[] }, directory: string,
+export async function detect(kind: "people" | "scene_cuts" | "faces", profile: unknown, frames: { width: number; height: number; count: number; args: string[] }, directory: string,
   signal: AbortSignal, limits: PlanLimits): Promise<Record<string, unknown>> {
   const path = join(directory, "analysis-request.json");
   await writeJson(path, { kind, width: frames.width, height: frames.height, expectedFrameCount: frames.count, profile });
@@ -625,6 +812,25 @@ export async function detect(kind: "scene_cuts", profile: unknown, frames: { wid
   })).toString("utf8"));
   if (typeof answer !== "object" || answer === null || Array.isArray(answer)) throw new TypeError("Expected a complete detector object");
   return answer as Record<string, unknown>;
+}
+
+/**
+ * Detect people on the anchor's grid frame (§7.17 people anchor row): the frame rendered at the target size, the candidates in
+ * that display geometry with their integer pixel boxes, from which the worker cuts each thumbnail (execution design §13.4).
+ * @param recipe - The people recipe.
+ * @param request - Its files and lifetime.
+ * @param run - The lifetime and IO bounds.
+ * @returns Nothing once written.
+ * @throws {Error} When rendering, detection or writing fails.
+ */
+async function detectPeople(recipe: Extract<PresentationRecipe, { kind: "people" }>, request: PresentationRecipeRequest, run: Run): Promise<void> {
+  const { width, height } = recipe.target;
+  const anchor = join(request.directory, "people-anchor.png");
+  await renderFrame(recipe, request, run, anchor);
+  const result = await detect("people", recipe.profile, { width, height, count: 1,
+    args: [...HEAD.filter((arg) => arg !== "-y"), "-i", anchor, "-map", "0:v:0", "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1"] },
+  request.directory, request.signal, request.limits);
+  await writeJson(request.output, { schemaVersion: 1, kind: "people", coordinateSpace: "display", width, height, candidates: readYuNetFaces(result.faces, { width, height }, true) });
 }
 
 /**
@@ -696,17 +902,20 @@ export async function executePresentationRecipe(request: PresentationRecipeReque
   const run = { signal, stdoutBytes: limits.analysisStdoutBytes, stderrTailBytes: limits.stderrTailBytes };
   switch (recipe.kind) {
     case "frame": return { ...await renderFrame(recipe, request, run), durationSeconds: null, cover: null };
+    case "people": await detectPeople(recipe, request, run); return NO_MEDIA;
     case "scene_cuts": await detectScenes(recipe, request, run); return NO_MEDIA;
     case "grid_count": throw new Error("A grid count is the job's count, never an output (§7.17 grid_count)");
     case "edit_encode": await encodeEditChunk(recipe, request, run); break;
     case "stitch":
       if ("edit" in recipe) return { ...await stitchEdit(recipe, request, run), cover: null };
-      await stitch(recipe, request, run); break;
+      await ("clips" in recipe ? transitionStitch(recipe, request, run) : stitch(recipe, request, run)); break;
+    case "chunk_encode": await (isTransitionChunk(recipe) ? renderTransitionChunk(recipe, request, run) : renderWindow(recipe, request, run)); break;
+    case "transition_window": await renderTransitionWindow(recipe, request, run); break;
     case "model_composite": await compositeWindow(recipe, request, run); break;
     default: await renderWindow(recipe, request, run);
   }
   const metadata = await readVideoMetadata(request.output, request, recipe.kind);
-  if (recipe.kind !== "stitch" || recipe.target.alpha !== "packed") return { ...metadata, cover: null };
+  if (recipe.kind !== "stitch" || !("target" in recipe) || recipe.target.alpha !== "packed") return { ...metadata, cover: null };
   const { rect, planeWidth } = placement(recipe.target);
   return { ...metadata, cover: null, packing: { packedWidth: recipe.target.width, packedHeight: recipe.target.height,
     colorRect: rect, alphaRect: { ...rect, x: rect.x + planeWidth + PACKED_PLANE_GAP } } };

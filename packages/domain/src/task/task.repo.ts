@@ -65,6 +65,11 @@ export interface LockedMiniToolConsumptionTask {
   billedCredits: number | null;
   /** The account key row the run's media goes out on (inner#1953); null on our keys. */
   keyId: string | null;
+  /**
+   * Each model's frozen key row of a run with more than one model (a lip-sync run, inner#2047 §13.4); null for a one-model
+   * run, whose `keyId` is its only key.
+   */
+  modelKeys: Record<string, { keyId: string | null }> | null;
   result: Record<string, unknown>;
 }
 
@@ -80,6 +85,7 @@ export async function lockMiniToolConsumptionTask(taskId: string, tx: DbTx): Pro
     id: tasks.id, taskType: tasks.taskType, userId: tasks.userId, projectId: tasks.projectId,
     status: tasks.status, source: tasks.source, result: tasks.result,
     model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits, keyId: tasks.keyId,
+    modelKeys: sql<Record<string, { keyId: string | null }> | null>`${tasks.params} #> '{miniToolExecution,modelKeys}'`,
   }).from(tasks).where(eq(tasks.id, taskId)).for("update");
   return row ? { ...row, result: row.result ?? {} } : null;
 }

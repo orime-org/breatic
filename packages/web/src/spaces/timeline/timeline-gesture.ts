@@ -21,8 +21,8 @@ export interface TimelineGesturePreview {
   snapFrame: number | null;
 }
 
-/** View facts a preview depends on; `web` resolves the extents of web-animation copies. */
-export interface TimelineGestureOptions { snap: boolean; pixelsPerFrame: number; playhead: number; magnet?: boolean; web?: TimelineWebResolution }
+/** View facts a preview depends on; `web` resolves the extents of web-animation copies, and `lead` is the empty frames before frame 0 a start edge can go into. */
+export interface TimelineGestureOptions { snap: boolean; pixelsPerFrame: number; playhead: number; magnet?: boolean; web?: TimelineWebResolution; lead?: number }
 
 /**
  * Clamp a value into an inclusive range.
@@ -98,14 +98,15 @@ export function previewTimelineGesture(
   if (mode === 'trim-start') {
     // On the magnetic main track the planner keeps the clip packed, so only the source in-point bounds the head.
     const keepsStart = packed && clip.trackId === TIMELINE_MAIN_TRACK_ID;
+    const lead = options.lead ?? 0;
     if (source === undefined) {
       // Without its source the in-point moves frame for frame; the planner refuses the edit and says why.
-      const shift = clamp(deltaFrames, -(keepsStart ? clip.sourceInFrame : Math.min(clip.sourceInFrame, clip.startFrame)), clip.durationFrames - 1);
+      const shift = clamp(deltaFrames, -(keepsStart ? clip.sourceInFrame : Math.min(clip.sourceInFrame, clip.startFrame + lead)), clip.durationFrames - 1);
       if (shift === 0) return base;
-      return { ...base, startFrame: clip.startFrame + shift < 0 ? clip.startFrame : clip.startFrame + shift, sourceInFrame: clip.sourceInFrame + shift, durationFrames: clip.durationFrames - shift };
+      return { ...base, startFrame: clip.startFrame + shift < -lead ? clip.startFrame : clip.startFrame + shift, sourceInFrame: clip.sourceInFrame + shift, durationFrames: clip.durationFrames - shift };
     }
     const headRoom = timelineHeadRoom(clip, source, fps);
-    const lowest = -(keepsStart ? headRoom : Math.min(headRoom, clip.startFrame));
+    const lowest = -(keepsStart ? headRoom : Math.min(headRoom, clip.startFrame + lead));
     const highest = clip.durationFrames - 1;
     let shift = clamp(deltaFrames, lowest, highest);
     let snapFrame: number | null = null;
@@ -122,8 +123,8 @@ export function previewTimelineGesture(
       sourceInFrame = timelineTrimHead(clip, source, fps, shift);
     }
     if (sourceInFrame === null || shift === 0) return base;
-    // A head pulled past frame 0 on the magnetic main track previews the committed result: the clip keeps its slot.
-    return { ...base, startFrame: clip.startFrame + shift < 0 ? clip.startFrame : clip.startFrame + shift, sourceInFrame, durationFrames: clip.durationFrames - shift, snapFrame: shift === target ? snapFrame : null };
+    // A head pulled past the lane's first frame on the magnetic main track previews the committed result: the clip keeps its slot.
+    return { ...base, startFrame: clip.startFrame + shift < -lead ? clip.startFrame : clip.startFrame + shift, sourceInFrame, durationFrames: clip.durationFrames - shift, snapFrame: shift === target ? snapFrame : null };
   }
 
   const longest = source === undefined ? Number.MAX_SAFE_INTEGER - clip.startFrame : Math.max(1, timelineSourceRoom(clip, source, fps));

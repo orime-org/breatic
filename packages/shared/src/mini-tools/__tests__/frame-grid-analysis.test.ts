@@ -32,6 +32,13 @@ function identity(analysisInput: Record<string, unknown>): Record<string, unknow
 }
 
 describe("SC12: analysis ranges are grid frame numbers", () => {
+  // inner#2047 (restore DD SC12 row): the restored people analysis reads one anchor, a grid frame number.
+  it("SC12: a people anchor is its grid frame number, so a fractional or seconds anchor is refused", () => {
+    expect(miniToolAnalysisInputSchema.safeParse({ ...common, kind: "people", anchor: { frameIndex: 3 } }).success).toBe(true);
+    expect(miniToolAnalysisInputSchema.safeParse({ ...common, kind: "people", anchor: { frameIndex: 2.5 } }).success).toBe(false);
+    expect(miniToolAnalysisInputSchema.safeParse({ ...common, kind: "people", anchor: { time: 0.12 } }).success).toBe(false);
+  });
+
   it("SC12: a range is grid frames, so a fractional range is refused", () => {
     expect(miniToolAnalysisInputSchema.safeParse({ ...common, kind: "scene_cuts", range: { start: 0, end: 125 } }).success).toBe(true);
     expect(miniToolAnalysisInputSchema.safeParse({ ...common, kind: "scene_cuts", range: { start: 0.5, end: 2.25 } }).success).toBe(false);

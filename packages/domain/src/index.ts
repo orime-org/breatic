@@ -81,8 +81,16 @@ export {
   type AcceptedMiniToolExecution,
   type MiniToolExecutionAdmission,
   type MiniToolExecutionTaskParams,
+  type LipSyncExecution,
+  type TransitionsExecution,
+  type MiniToolModelKeys,
+  type MiniToolGlContainerPolicy,
 } from "@domain/mini-tool/execution-admission.service.js";
 export * as miniToolSceneAnalysis from "@domain/mini-tool/scene-analysis.js";
+export * as miniToolPeopleAnalysis from "@domain/mini-tool/people-analysis.js";
+export type { MiniToolDisplayPeople, MiniToolPeopleAnalysisResult, MiniToolRegisteredAnalysisJob } from "@domain/mini-tool/people-analysis.js";
+export type { LipSyncPerson, LipSyncPersonStep, LipSyncSharedStep } from "@domain/mini-tool/lipsync-admission.js";
+export { gridFrameCovering, transitionSourceWindow, type TransitionClipPlace } from "@domain/mini-tool/transition-source-window.js";
 export { recordMiniToolConsumption, confirmMiniToolConsumption } from "@domain/mini-tool/consumption.service.js";
 export { openMiniToolConsumption, completeMiniToolConsumptionSet } from "@domain/mini-tool/consumption-producer.service.js";
 export { openMiniToolPlanJob, type OpenMiniToolPlanJobInput, type OpenMiniToolPlanJobResult } from "@domain/mini-tool/planned-job.service.js";

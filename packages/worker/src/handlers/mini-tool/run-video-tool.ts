@@ -25,6 +25,7 @@ import { chunkInputId, frameRecipeOf, segmentRecipesOf, toolInputOf, type ToolIn
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { registerRemovalOutput, runMiniToolModelTool } from "@worker/handlers/mini-tool/run-model-tools.js";
 import { isVideoModelTool, type VideoModelTool } from "@worker/handlers/mini-tool/run-failure.js";
+import { runMiniToolTransitions } from "@worker/handlers/mini-tool/run-transitions.js";
 
 /** A frames or split execution. */
 type VideoTool = Extract<AcceptedMiniToolExecution, { tool: "video.extract-frames" | "video.split" }>;
@@ -263,7 +264,8 @@ async function advanceEncode(execution: VideoTool, encode: VideoTool["layout"]["
 /**
  * One pickup of a planned video run (§93 D5-1..D5-10): a frames or split run advances every frozen batch
  * and oversized segment on the frozen version's grid and tool source, stopping at the first output that fails for good
- * (§7.19); a remove-background, erase or expand run walks its model and container steps (`run-model-tools.ts`). Every
+ * (§7.19); a remove-background, erase, expand or lip-sync run walks its model and container steps (`run-model-tools.ts`), and
+ * a transitions run its encode and window chunks and its stitch (`run-transitions.ts`). Every
  * attempt already opened is read before any is opened, so a failure anywhere in the run is known before new work starts.
  * @param execution - The frozen run.
  * @param userId - Who ran the tool.
@@ -275,6 +277,7 @@ async function advanceEncode(execution: VideoTool, encode: VideoTool["layout"]["
  */
 export async function runMiniToolVideoTool(execution: AcceptedMiniToolExecution, userId: string, deadlineAt: number, keyId: string | null = null): Promise<VideoToolPickup> {
   if (isVideoModelTool(execution.tool)) return runMiniToolModelTool(execution as Extract<AcceptedMiniToolExecution, { tool: VideoModelTool }>, userId, deadlineAt, keyId);
+  if (execution.tool === "video.transitions") return runMiniToolTransitions(execution, userId, deadlineAt);
   const tool = videoTool(execution);
   const pickup: VideoToolPickup = { results: new Map(), waiting: false };
   const steps = [
@@ -307,7 +310,8 @@ function videoTool(execution: AcceptedMiniToolExecution): VideoTool {
 /**
  * Register every output a run staged, once the run's commit point is written (frames-split §7.19): each
  * output from the latest batch or stitch step whose report wrote it, a removal's from its generate step, a video output with a presentation deadline counted
- * from this registration. Registering again reads the step's cached registrations back.
+ * from this registration; a lip-sync or transitions run's from its stitch. Registering again reads the step's cached
+ * registrations back.
  * @param execution - The frozen run.
  * @param deadlineAt - The presentation deadline of a video output.
  * @returns Each output's registered result, by output index.

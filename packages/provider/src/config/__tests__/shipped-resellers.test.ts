@@ -105,6 +105,15 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "happywan-motion-control": {},
   "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
+  // inner#2047 design §13.3: the eight more lip-sync models, WaveSpeed only.
+  "sync-lipsync-2-pro": {},
+  "sync-lipsync-2": {},
+  "bytedance-latentsync": {},
+  "veed-lipsync": {},
+  "veed-lipsync-v2": {},
+  "pixverse-lipsync": {},
+  "kling-lipsync": {},
+  "bytedance-lipsync": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
   "sam3-video-rle": {},
   "bria-fibo-video-background-remover": {},
@@ -338,6 +347,17 @@ describe("the limits a reseller states beyond its schema", () => {
     ["happywan-talking-avatar", { prompt: "x".repeat(5001), params: { image: URL_A, audio: URL_A } }, { prompt: "x".repeat(5000), params: { image: URL_A, audio: URL_A } }, "5,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
+    ["sync-lipsync-3", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [301] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [300] } }, "5 minutes"],
+    // inner#2047 design §13.3: only the limits each vendor page states; a truncation it states is our maximum.
+    // wavespeed.ai/models/sync/lipsync-2-pro: "Input audio is trimmed to a maximum of 300 seconds before processing."
+    ["sync-lipsync-2-pro", { params: { audio: URL_A, video: URL_A }, durations: { audio: [301], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [300], video: [5] } }, "300 seconds"],
+    // wavespeed.ai/models/sync/lipsync-2: "The input video is trimmed to a maximum of 120 seconds before processing."
+    ["sync-lipsync-2", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [121] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [120] } }, "120 seconds"],
+    // wavespeed.ai/models/kwaivgi/kling-lipsync/audio-to-video: "the length of the input audio and video must be at least
+    // 2 seconds"; its API docs: "video length does not exceed 10s and is not shorter than 2s".
+    ["kling-lipsync", { params: { audio: URL_A, video: URL_A }, durations: { audio: [1.5], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [2], video: [5] } }, "at least 2 seconds"],
+    ["kling-lipsync", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [1.5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [2] } }, "at least 2 seconds"],
+    ["kling-lipsync", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [10.5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [10] } }, "does not exceed 10s"],
     ["gpt-image-2.6-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["gpt-image-2.6-flare-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["sam3-video-rle", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],

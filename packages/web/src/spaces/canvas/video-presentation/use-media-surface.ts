@@ -126,9 +126,13 @@ export function useMediaSurface({ host, container, source, active, createRendere
             getPresentedFrame: frameClock.getFrame,
             seek: (seconds) => {
               if (!live || terminal || !Number.isFinite(seconds)) return;
-              frameClock.invalidate();
               const mediaEnd = Number.isFinite(element.duration) && element.duration >= 0 ? element.duration : Infinity;
-              element.currentTime = Math.min(mediaEnd, Math.max(0, seconds));
+              const target = Math.min(mediaEnd, Math.max(0, seconds));
+              // Chromium keeps currentTime in whole microseconds, truncating the target, and presents no frame for a seek
+              // whose truncated target is the current time, so the frame already shown stays current.
+              if (Math.trunc(target * 1e6) === Math.round(element.currentTime * 1e6) && frameClock.getFrame() !== null) return;
+              frameClock.invalidate();
+              element.currentTime = target;
             },
             play: async () => {
               if (!live || terminal) return;

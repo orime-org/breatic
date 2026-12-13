@@ -5,10 +5,12 @@
  * The video tool limits the guide states come from `config/mini-tools.yaml`, and the eraser's seconds from its vendor's
  * provider rejects (inner#1306 execution design §11.5), so a changed limit cannot leave the guide telling the user an old one.
  * inner#2048 (execution design §12.6 product guide row) restores the erase and expand limits.
+ * inner#2047 (execution design §13.4 admission and quote row; restore DD product-guide-mini-tool-limits row) restores the lip-sync
+ * people and dialogue caps (`executions["video.lip-sync"].max_people` / `max_dialogues`).
  */
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import type * as Core from "@breatic/core";
-import { loadLocales } from "@breatic/core";
+import { getMiniToolsConfig, loadLocales } from "@breatic/core";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
 
@@ -28,6 +30,12 @@ vi.mock("@breatic/core", async (importOriginal) => {
       expand.max_duration_seconds = 95;
       expand.max_target_side = 2048;
       split.max_outputs = 13;
+      // Read by name: the tracked config's type has no lip-sync execution until it is restored.
+      const lipSync = Reflect.get(config.executions, "video.lip-sync") as { max_people: number; max_dialogues: number } | undefined;
+      if (lipSync !== undefined) {
+        lipSync.max_people = 3;
+        lipSync.max_dialogues = 11;
+      }
       return config;
     },
   };
@@ -50,5 +58,10 @@ describe("video tool limits in the guide", () => {
     const guide = renderProductGuide();
     expect(guide).toContain("videos up to 95 s");
     expect(guide).toContain("at most 2048 px");
+  });
+
+  it("states the lip-sync people and dialogue caps the config sets", () => {
+    expect(Reflect.get(getMiniToolsConfig().executions, "video.lip-sync"), "the tracked config offers lip-sync").toBeDefined();
+    expect(renderProductGuide()).toContain("up to 3 people and 11 dialogue rows");
   });
 });
