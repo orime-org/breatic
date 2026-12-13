@@ -297,8 +297,11 @@ export interface MiniToolOutput {
   readonly modality: MiniToolMedium | "text";
   /** Upper-case prefix of the new node's name, as in `CROP-IMAGE-1`. */
   readonly namePrefix: string;
-  /** A video stored as WebM rather than MP4: a transparent split output, VP9 with alpha (§93 D5-12). */
-  readonly container?: "webm";
+  /**
+   * A video stored outside MP4: WebM for a transparent output, VP9 with alpha (§93 D5-12, inner#2261), or MOV for a
+   * transparent HDR result, ProRes 4444.
+   */
+  readonly container?: "webm" | "mov";
   /**
    * The label the upstream gives this result (an OpenRouter separated track's type): the run's outputs are matched to
    * result nodes by it, and a node whose label the answer lacks fails on its own (inner#2082).

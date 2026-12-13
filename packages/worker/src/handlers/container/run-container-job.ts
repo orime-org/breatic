@@ -114,9 +114,12 @@ function storedJob(output: Record<string, unknown>): StoredJob | null {
  * @throws {Error} When the task has no container step.
  */
 async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunInput): Promise<{ stepId: string; job: StoredJob }> {
-  const plan = getMiniToolsConfig().ops[op];
+  // Admission froze a transparent video run's class and output format into its params (inner#2261); a run without them
+  // is opaque, or was queued before they existed, and keeps its op's class and MP4.
+  const containerClass = typeof input.params.container_class === "string" ? input.params.container_class : getMiniToolsConfig().ops[op].container_class;
+  const format = input.params.output_format === "webm" || input.params.output_format === "mov" ? input.params.output_format : undefined;
   const [step] = await upstreamStepRepo.ensureSteps(input.taskId, [
-    { kind: "container_job", endpoint: plan.container_class, itemIndex: null },
+    { kind: "container_job", endpoint: containerClass, itemIndex: null },
   ]);
   if (!step) throw new Error(`task ${input.taskId} has no container step`);
   if (step.status === "failed") {
@@ -128,14 +131,14 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
   const { deadlineAt } = input;
   const job: StoredJob = {
     jobId: `task:${input.taskId}`,
-    containerClass: plan.container_class,
+    containerClass,
     deadlineAt,
     outputs: await openContainerOutputs({
       projectId: input.projectId,
       actingUserId: input.userId,
       taskId: input.taskId,
       deadlineAt,
-      outputs: outputsOf(spec, input.params),
+      outputs: outputsOf(spec, input.params).map((output) => (format === undefined ? output : { ...output, container: format })),
     }),
   };
   await upstreamStepRepo.recordInline(step.id, { ...job }, 0);
