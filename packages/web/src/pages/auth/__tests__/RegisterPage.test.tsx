@@ -16,6 +16,9 @@ import { ApiException } from '@web/data/api/types';
 import { useCurrentUserStore } from '@web/stores';
 
 // Mock only the network-touching calls; keep types + deriveDisplayName real.
+// inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
+const accountChannel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut: vi.fn() }));
+vi.mock('@web/data/session/account-channel', () => accountChannel);
 vi.mock('@web/data/api/auth', async () => {
   const actual =
     await vi.importActual<typeof MockModule0>(
@@ -112,6 +115,7 @@ describe('RegisterPage without email (two-step entry)', () => {
     );
     // Step one leaves the user gated (personalStudio null) in the store.
     expect(useCurrentUserStore.getState().user?.personalStudio).toBeNull();
+    expect(accountChannel.announceSignedIn).toHaveBeenCalledWith({ userId: USER.id, email: USER.email });
   });
 
   it('marks the create button busy while the server answers, then leaves for the next step', async () => {
@@ -205,6 +209,7 @@ describe('RegisterPage with email (code step, #287)', () => {
     expect(authApi.verifySignupCode).toHaveBeenCalledWith({ code: '123456' });
     expect(authApi.verifySignupCode).toHaveBeenCalledTimes(1);
     expect(useCurrentUserStore.getState().user?.personalStudio).toBeNull();
+    expect(accountChannel.announceSignedIn).toHaveBeenCalledWith({ userId: USER.id, email: USER.email });
     expect(screen.queryByText(/recovery code/i)).not.toBeInTheDocument();
   });
 

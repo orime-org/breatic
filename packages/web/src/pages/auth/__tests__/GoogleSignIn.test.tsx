@@ -17,6 +17,9 @@ import en from '@locales/en.json';
 import type * as AuthModule from '@web/data/api/auth';
 import type * as AnalyticsModule from '@web/data/analytics';
 
+// inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
+const accountChannel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut: vi.fn() }));
+vi.mock('@web/data/session/account-channel', () => accountChannel);
 vi.mock('@web/data/api/auth', async () => {
   const actual = await vi.importActual<typeof AuthModule>('@web/data/api/auth');
   return { ...actual, authApi: { ...actual.authApi, options: vi.fn(), me: vi.fn(), login: vi.fn(), register: vi.fn(), invitation: vi.fn() } };
@@ -201,6 +204,7 @@ describe('returning from Google with a session', () => {
     expect(screen.getByTestId('location').textContent).toBe(destination);
     expect(authApi.me).toHaveBeenCalledTimes(1);
     expect(useCurrentUserStore.getState().user?.id).toBe('g-1');
+    expect(accountChannel.announceSignedIn).toHaveBeenCalledWith(expect.objectContaining({ userId: 'g-1' }));
     expect(reportConversion).not.toHaveBeenCalled();
   });
 
