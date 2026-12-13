@@ -37,6 +37,7 @@ import {
   outputsOf,
   type ContainerOp,
   type MiniToolSpec,
+  type TransparentVideoContainer,
 } from "@breatic/shared/mini-tools";
 
 import { planReadUntil, planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
@@ -117,7 +118,7 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
   // Admission froze a transparent video run's class and output format into its params (inner#2261); a run without them
   // is opaque, or was queued before they existed, and keeps its op's class and MP4.
   const containerClass = typeof input.params.container_class === "string" ? input.params.container_class : getMiniToolsConfig().ops[op].container_class;
-  const format = input.params.output_format === "webm" || input.params.output_format === "mov" ? input.params.output_format : undefined;
+  const format: TransparentVideoContainer | undefined = input.params.output_format === "webm" || input.params.output_format === "mov" ? input.params.output_format : undefined;
   const [step] = await upstreamStepRepo.ensureSteps(input.taskId, [
     { kind: "container_job", endpoint: containerClass, itemIndex: null },
   ]);

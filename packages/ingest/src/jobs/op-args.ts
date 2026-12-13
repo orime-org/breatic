@@ -10,7 +10,7 @@
  * the same way it carries the probe's arguments.
  */
 
-import type { ContainerFailure, ContainerOp } from "@shared/mini-tools/types.js";
+import type { ContainerFailure, ContainerOp, TransparentVideoContainer } from "@shared/mini-tools/types.js";
 // The runtime pieces of shared the container needs, each taken from its own
 // file: the container's bundle is built without shared's dependencies, and
 // these files have none.
@@ -20,7 +20,7 @@ import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamic
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
 import { shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
-import { alphaDecoderArgs, ffmpegSeconds, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
+import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
 
 /** The container's run endpoint, which the Durable Object posts a job to. */
 export const RUN_PATH = "/run";
@@ -48,7 +48,7 @@ const FASTSTART = ["-movflags", "+faststart"];
  * presentation's quality, as every other transparent result is, or ProRes 4444 in MOV for HDR, the one format that holds
  * a 10-bit picture with alpha. Null for an opaque run, which writes H.264 MP4.
  */
-type TransparentOut = { format: "webm"; crf: number } | { format: "mov" } | null;
+type TransparentOut = { format: Extract<TransparentVideoContainer, "webm">; crf: number } | { format: Extract<TransparentVideoContainer, "mov"> } | null;
 
 /**
  * A run's frozen transparent output.
@@ -69,7 +69,7 @@ function transparentOf(params: Record<string, unknown>): TransparentOut {
 function videoEncode(out: TransparentOut): string[] {
   if (out === null) return H264;
   if (out.format === "mov") return ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"];
-  return ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-crf", String(out.crf), "-b:v", "0", "-deadline", "good", "-row-mt", "1", "-auto-alt-ref", "0"];
+  return vp9EncoderArgs(out.crf, true);
 }
 
 /**
@@ -299,7 +299,7 @@ export function mediumOf(op: ContainerOp): "audio" | "video" {
  */
 export function outputFileName(op: ContainerOp, params: Record<string, unknown> = {}): string {
   if (mediumOf(op) === "audio") return "out.m4a";
-  return params.output_format === "webm" ? "out.webm" : params.output_format === "mov" ? "out.mov" : "out.mp4";
+  return `out.${transparentOf(params)?.format ?? "mp4"}`;
 }
 
 /**

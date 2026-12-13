@@ -6,10 +6,10 @@
  * every other transparent result is, except HDR, whose 10-bit picture only ProRes 4444 carries with alpha.
  */
 
-import type { ContainerOp } from "@shared/mini-tools/types.js";
+import type { ContainerOp, TransparentVideoContainer } from "@shared/mini-tools/types.js";
 
 /** The container a container video tool writes. */
-export type ContainerVideoFormat = "mp4" | "webm" | "mov";
+export type ContainerVideoFormat = "mp4" | TransparentVideoContainer;
 
 /**
  * The container a video operation writes.

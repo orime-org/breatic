@@ -10,6 +10,7 @@
 
 import { proresAlphaMaxSeconds } from '@breatic/shared/mini-tools';
 
+import type { ProresAlphaLimits } from '@web/data/api/canvas';
 import type { VideoToolPanelState } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 
 /** One input's presentation as the panel read it. */
@@ -35,12 +36,6 @@ export function containerVideoGate(inputs: readonly ContainerVideoInputState[]):
   const failed = inputs.find((input) => input.state === 'retryable');
   if (failed !== undefined) return { kind: 'retryable', url: failed.url };
   return inputs.some((input) => input.state === 'waiting-presentation') ? { kind: 'waiting' } : { kind: 'ready' };
-}
-
-/** The ProRes size facts the canvas limits carry. */
-export interface ProresAlphaLimits {
-  bitsPerPixel: number;
-  maxBytes: number;
 }
 
 /**

@@ -309,6 +309,19 @@ export function alphaDecoderArgs(codecName: string | null | undefined, alphaMode
 }
 
 /**
+ * The encoder options of every VP9 result, the counterpart of `alphaDecoderArgs`: 8-bit 4:2:0 at a constant quality; with
+ * alpha, alt-ref frames off because libvpx cannot keep alpha with them.
+ * @param crf - The quality.
+ * @param alpha - Whether the result keeps alpha.
+ * @returns The options to put before the output.
+ * @throws {never} Never.
+ */
+export function vp9EncoderArgs(crf: number, alpha: boolean): string[] {
+  return ["-c:v", "libvpx-vp9", "-pix_fmt", alpha ? "yuva420p" : "yuv420p", "-crf", String(crf), "-b:v", "0", "-deadline", "good", "-row-mt", "1",
+    ...(alpha ? ["-auto-alt-ref", "0"] : [])];
+}
+
+/**
  * The decoder options for the video stream FFmpeg cuts a cover from: the first that is not attached art.
  * @param report - The object's probe report.
  * @returns The options to put before `-i`.
