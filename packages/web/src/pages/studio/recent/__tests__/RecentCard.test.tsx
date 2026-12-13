@@ -63,10 +63,10 @@ describe('RecentCard', () => {
     expect(role.className).not.toMatch(/\bborder\b/);
   });
 
-  it('keeps the opened time whole and lets the studio name truncate', () => {
+  it('lets the studio name and the opened time truncate, so a long role never overlaps the time (inner#2291)', () => {
     setup();
     expect(screen.getByText('Acme Studio').className).toMatch(/\btruncate\b/);
-    expect(screen.getByText(/^Opened\b/).className).toMatch(/\bshrink-0\b/);
+    expect(screen.getByText(/^Opened\b/).className).toMatch(/\btruncate\b/);
   });
 
   it('links a project to /project/{slug}-{uuid}', () => {
