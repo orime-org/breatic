@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   versions: new Map<string, unknown>(),
   failures: new Map<string, string | null>(),
   selected: vi.fn(),
-  failureRead: vi.fn(),
+  presentationRead: vi.fn(),
 }));
 
 const CONFIG = {
@@ -87,7 +87,8 @@ vi.mock("@breatic/domain", async () => ({
   },
   selectedToolInput: h.selected,
   presentsTransparent: (version: FakeVersion): boolean => version.playback.kind === "alpha-packed",
-  presentationPreparationFailure: h.failureRead,
+  readPresentation: h.presentationRead,
+  shareSeconds: (config: typeof CONFIG): number => config.encoding.chunk_share * 7200,
 }));
 
 import { AppError } from "@breatic/core";
@@ -105,12 +106,15 @@ const REF = { toolInputId: "a".repeat(64), planSha256: "b".repeat(64) };
  * @param transparent - Whether its playback is alpha-packed.
  * @param seconds - Its length at 30 fps.
  * @param hdr - Whether its source is tone mapped.
+ * @param frame - Its display size.
+ * @param frame.width - Its width.
+ * @param frame.height - Its height.
  * @returns The version.
  */
-function version(transparent: boolean, seconds: number, hdr = false): FakeVersion {
+function version(transparent: boolean, seconds: number, hdr = false, frame = { width: 1920, height: 1080 }): FakeVersion {
   return {
     playback: { kind: transparent ? "alpha-packed" : "native" },
-    display: { width: 1920, height: 1080, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30 },
+    display: { ...frame, fps: { numerator: 30, denominator: 1 }, frameCount: seconds * 30 },
     toolSource: { sourceDecodeKey: "sdr_8bit" },
     color: { toneMap: hdr ? "sdr-bt709" : "none" },
   };
@@ -184,7 +188,7 @@ beforeEach(() => {
   h.versions.clear();
   h.failures.clear();
   h.selected.mockReset().mockImplementation(async (_ref: unknown, _binding: unknown, key: string) => h.versions.get(key));
-  h.failureRead.mockReset().mockImplementation(async (key: string) => h.failures.get(key) ?? null);
+  h.presentationRead.mockReset().mockImplementation(async (key: string) => ({ presentation: null, preparation: { failure: h.failures.get(key) ?? null } }));
 });
 
 describe("prepareRun — a container video tool on an opaque source", () => {
@@ -209,7 +213,7 @@ describe("prepareRun — a container video tool on a transparent source", () => 
     const run = await prepareRun(tool("video.speed"), request("video.speed", src, { rate: 1 }));
     // 3600 frames × (2,073,600 ÷ 910,000,000 + 2,073,600 ÷ 9,000,000) + 3 start seconds.
     const seconds = 3 + 3600 * (2_073_600 / 910_000_000 + 2_073_600 / 9_000_000);
-    expect(run.credits).toBe(held(seconds, "MiniToolContainerStd4"));
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
   });
 
   it("writes ProRes MOV for HDR", async () => {
@@ -256,6 +260,43 @@ describe("prepareRun — a container video tool on a transparent source", () => 
     h.selected.mockRejectedValueOnce(new AppError(400, t("server.mini_tool.foreignSource")));
     const err = await refusal(prepareRun(tool("video.cut"), request("video.cut", src, { range: { start: 0, end: 5 } })));
     expect(err.message).toBe(t("server.mini_tool.foreignSource"));
+  });
+});
+
+const UHD = { width: 3840, height: 2160 };
+const SMALL = { width: 640, height: 360 };
+
+describe("prepareRun — the estimate counts what the container encodes", () => {
+  it("counts a crop at the size of its rect", async () => {
+    // 7200 frames of 4K decoded, 640x360 encoded: about 250 s. Counted at 4K it would be about 6700 s.
+    const src = stored("v/a.webm", { seconds: 240, presented: version(true, 240, false, UHD) });
+    const run = await prepareRun(tool("video.crop"), request("video.crop", src, { rect: { x: 0, y: 0, w: 640, h: 360 } }));
+    const seconds = 3 + 7200 * (8_294_400 / 910_000_000 + 230_400 / 9_000_000);
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
+  });
+
+  it("counts a slowed-down run at the source's frames", async () => {
+    // Slowing down retimes the source's 6000 frames and adds none: about 1400 s, where 24,000 frames would be about 5600 s.
+    const src = stored("v/a.webm", { seconds: 200, presented: version(true, 200) });
+    const run = await prepareRun(tool("video.speed"), request("video.speed", src, { rate: 0.25 }));
+    const seconds = 3 + 6000 * (2_073_600 / 910_000_000 + 2_073_600 / 9_000_000);
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
+  });
+
+  it("refuses a join whose later clips are encoded at a large first clip's frame", async () => {
+    // Every clip is written at the first clip's 4K: 302 s at 30 fps of 4K VP9 is far past one job's share.
+    const src = stored("v/a.webm", { seconds: 2, presented: version(true, 2, false, UHD) });
+    const clip = stored("v/b.webm", { seconds: 300, presented: version(true, 300, false, SMALL) });
+    const err = await refusal(prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }])));
+    expect(err.message).toBe(t("server.mini_tool.alphaRunTooLong"));
+  });
+
+  it("runs a join whose large later clip is encoded at a small first clip's frame", async () => {
+    const src = stored("v/a.webm", { seconds: 10, presented: version(true, 10, false, SMALL) });
+    const clip = stored("v/b.webm", { seconds: 150, presented: version(true, 150, false, UHD) });
+    // About 170 s: 4500 frames of 4K decoded and written at 640x360. Counted at 4K it would be about 4190 s.
+    const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }]));
+    expect(run.params).toMatchObject({ output_format: "webm", container_class: "MiniToolContainerStd4" });
   });
 });
 

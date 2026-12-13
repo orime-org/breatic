@@ -57,7 +57,7 @@ vi.mock("@breatic/domain", async () => ({
   MIN_TASK_CREDIT_COST: 5,
   estimateTaskCredits: vi.fn().mockResolvedValue(5),
   modelCatalog: { getModelCatalog: vi.fn().mockReturnValue({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
-  presentationPreparationFailure: vi.fn().mockResolvedValue(null),
+  readPresentation: vi.fn().mockResolvedValue({ presentation: null, preparation: null }),
   assetRepo: {
     findLiveByStorageKey: vi.fn(async (key: string) => {
       const asset = h.assets.get(key);

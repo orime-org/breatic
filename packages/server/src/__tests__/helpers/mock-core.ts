@@ -802,7 +802,7 @@ export const domainMock = async () => ({
   uploadGrantService: mocks.uploadGrantService,
   uploadGrantRepo: mocks.uploadGrantRepo,
   // A container video tool reads its inputs' presentations (inner#2261); with none named, nothing failed to pack.
-  presentationPreparationFailure: vi.fn().mockResolvedValue(null),
+  readPresentation: vi.fn().mockResolvedValue({ presentation: null, preparation: null }),
   selectedToolInput: vi.fn(),
   presentsTransparent: vi.fn().mockReturnValue(false),
   assetRepo: {

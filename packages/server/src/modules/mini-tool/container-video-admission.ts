@@ -8,8 +8,8 @@
  * single-video cap; a source whose transparent playback was too large to pack is refused.
  */
 
-import { AppError, getNodeTaskConfig, getStorageConfig, type MiniToolsConfig } from "@breatic/core";
-import { presentationPreparationFailure, presentsTransparent, selectedToolInput } from "@breatic/domain";
+import { AppError, getStorageConfig, type MiniToolsConfig } from "@breatic/core";
+import { presentsTransparent, readPresentation, selectedToolInput, shareSeconds } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import {
   containerOutputSeconds,
@@ -64,11 +64,54 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
       height: version.display.height, fps, decodeRate: rates[version.toolSource.sourceDecodeKey] };
   }
   // Only a transparent source is packed for playback, so this failure says the source is transparent and unpresented.
-  if (await presentationPreparationFailure(input.key, input.asset.contentHash, config) === "packed_over_cap") {
+  if ((await readPresentation(input.key, input.asset.contentHash, config)).preparation?.failure === "packed_over_cap") {
     throw new AppError(400, t("server.mini_tool.sourceUnsupported"));
   }
   return { transparent: false, seconds: input.asset.durationSeconds ?? 0, width: input.asset.width ?? 1, height: input.asset.height ?? 1,
     fps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)) };
+}
+
+/**
+ * A side as the container writes it: rounded down to even, at least 2 (`op-args.ts` `even`, `EVEN`).
+ * @param side - The side.
+ * @returns The even side.
+ * @throws {never} Never.
+ */
+function even(side: number): number {
+  return Math.max(2, Math.floor(side / 2) * 2);
+}
+
+/**
+ * The seconds a transparent encode takes (design 4.4): its start, then for each input the frames it decodes at its own
+ * pixels and decode rate, plus the frames written of it at the output's pixels and the encode rate. A join writes every clip
+ * at the first clip's even frame and rate; a crop writes its rect; slowing down retimes the source's frames and adds none.
+ * @param op - The operation.
+ * @param params - Its validated params.
+ * @param facts - The source, then a join's clips.
+ * @param encodeRate - The output encoder's pixels a second.
+ * @param startSeconds - A job's start seconds.
+ * @returns The seconds.
+ * @throws {never} Never.
+ */
+function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: readonly InputFacts[], encodeRate: number, startSeconds: number): number {
+  const [source] = facts as [InputFacts, ...InputFacts[]];
+  const rect = op === "crop" ? params.rect as { w: number; h: number } | null : null;
+  const output = rect === null ? even(source.width) * even(source.height) : even(rect.w) * even(rect.h);
+  /**
+   * The seconds decoding so long of one input takes.
+   * @param fact - The input.
+   * @param seconds - The seconds read of it.
+   * @returns The seconds.
+   * @throws {never} Never.
+   */
+  const decode = (fact: InputFacts, seconds: number): number => Math.ceil(seconds * fact.fps) * (fact.width * fact.height) / fact.decodeRate;
+  if (op === "join") {
+    return facts.reduce((total, fact) => total + decode(fact, fact.seconds) + Math.ceil(fact.seconds * source.fps) * output / encodeRate, startSeconds);
+  }
+  const written = containerOutputSeconds(op, params, source.seconds, []);
+  const read = op === "speed" ? source.seconds : written;
+  const frames = Math.min(Math.ceil(read * source.fps), Math.ceil(written * source.fps));
+  return startSeconds + decode(source, read) + frames * output / encodeRate;
 }
 
 /**
@@ -95,11 +138,7 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
     if (containerOutputSeconds(op, params, source.seconds, []) > max) throw new AppError(400, t("server.mini_tool.hdrAlphaTooLong", { seconds: Math.floor(max) }));
   }
   const encodeRate = format === "mov" ? encoder.prores_4444_encode_pixels_per_second : encoder.vp9_alpha_encode_pixels_per_second;
-  const pieces = op === "join" ? facts.map((fact) => ({ fact, seconds: fact.seconds })) : [{ fact: source, seconds: containerOutputSeconds(op, params, source.seconds, []) }];
-  const plannedSeconds = pieces.reduce((total, { fact, seconds }) => {
-    const pixels = fact.width * fact.height;
-    return total + Math.ceil(seconds * fact.fps) * (pixels / fact.decodeRate + pixels / encodeRate);
-  }, encoder.start_seconds);
-  if (plannedSeconds > config.encoding.chunk_share * (getNodeTaskConfig().default_budget_ms / 1000)) throw new AppError(400, t("server.mini_tool.alphaRunTooLong"));
+  const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder.start_seconds);
+  if (plannedSeconds > shareSeconds(config)) throw new AppError(400, t("server.mini_tool.alphaRunTooLong"));
   return { format, containerClass: encoder.container_class, plannedSeconds };
 }
