@@ -51,15 +51,6 @@ export function useEditRight(): boolean | undefined {
 }
 
 /**
- * How many times the region has lost the right to edit. A part that drops its drafts by remounting keys on this, so a
- * loss and a return the hidden part never rendered still remount it when it renders next (design 7.2).
- * @returns The count; 0 outside any region.
- */
-export function useEditRightLosses(): number {
-  return React.useContext(EditRightContext).losses;
-}
-
-/**
  * Answers each loss of the right to edit, once, even when the right has come back by the time a hidden Space shows.
  * @param onLost - Puts away what is open, and says whether anything was; the user is then told why.
  * @returns Whether the user may edit; undefined outside any region.
@@ -78,6 +69,21 @@ export function useEditRightLost(onLost: () => boolean): boolean | undefined {
     if (latest.current()) toast.warning(t('project.editRightLost'));
   }, [losses]);
   return right;
+}
+
+/**
+ * A count the calling part raises on each loss of the right, for a key that drops its drafts by remounting. It is
+ * raised from the caller's own loss answer, which runs after its children's, so an overlay inside is put away with its
+ * notice before the remount; a loss a hidden Space slept through raises it once the Space shows (design 7.2).
+ * @returns How many losses the caller has answered.
+ */
+export function useEditRightResets(): number {
+  const [resets, setResets] = React.useState(0);
+  useEditRightLost(() => {
+    setResets((n) => n + 1);
+    return false;
+  });
+  return resets;
 }
 
 /** The open state every overlay root takes. */

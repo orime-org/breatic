@@ -104,7 +104,7 @@ import { DocumentLinkPopover } from '@web/spaces/document/DocumentLinkPopover';
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import { onEditorSettled, useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
 import { Separator } from '@web/components/ui/separator';
-import { useEditRightLosses } from '@web/lib/edit-right';
+import { useEditRightResets } from '@web/lib/edit-right';
 import { usePressKeepsFocus } from '@web/lib/use-press-keeps-focus';
 import { cn } from '@web/lib/utils';
 import { setBubbleBarUp, textBarsStandAside, useDocumentBars } from '@web/spaces/document/document-bars';
@@ -511,9 +511,9 @@ export function SelectionBubbleBar({
   mayComment = !readOnly,
 }: SelectionBubbleBarProps): React.JSX.Element | null {
   // Remounted on each loss of the right, so a link address typed before it is dropped (inner#2291 design 7.2).
-  const losses = useEditRightLosses();
+  const resets = useEditRightResets();
   if (readOnly && !mayComment) return null;
-  return <BubbleBar key={losses} editor={editor} viewport={viewport} commentOnly={readOnly} />;
+  return <BubbleBar key={resets} editor={editor} viewport={viewport} commentOnly={readOnly} />;
 }
 
 /**

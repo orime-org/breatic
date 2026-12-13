@@ -28,7 +28,7 @@ import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 import { TIMELINE_MAX_PIXELS_PER_FRAME, TIMELINE_TRACK_HEADER_PX, timelineMinZoom } from '@web/spaces/timeline/timeline-zoom';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
 import { useTranslation } from '@web/i18n/use-translation';
-import { useEditRightLosses } from '@web/lib/edit-right';
+import { useEditRightResets } from '@web/lib/edit-right';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { toast } from '@web/lib/toast';
 import { stopFollowing } from '@web/stores/follow';
@@ -188,7 +188,7 @@ function nearFrame(clip: TimelineClip, frame: number, lead: number): boolean {
 function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false, doc, stored }: TimelineEditorProps): React.JSX.Element {
   const t = useTranslation();
   // Part of the properties panel's key: each loss of the right remounts it, dropping its drafts (inner#2291 design 7.2).
-  const editRightLosses = useEditRightLosses();
+  const editRightResets = useEditRightResets();
   // The stored document reaches only the web resolution; every reader below sees the view document, whose clips are
   // the ones that can be shown, each at the length it plays (inner#1709).
   const web = useTimelineWebResolution(projectId, spaceId, stored);
@@ -976,7 +976,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
             {/* A change of the right to edit restarts the fields as a change of clip does, so a draft typed before the
                 right went is dropped (inner#2291 design 7.2). */}
             {selected === undefined ? <p className='text-muted-foreground'>{t('timeline.selectClip')}</p>
-              : <TimelineSelectedProperties key={`${selected.id}:${readOnly}:${editRightLosses}`} spaceId={spaceId} document={document} web={web} clip={selected} atFrame={selectedAtFrame}
+              : <TimelineSelectedProperties key={`${selected.id}:${readOnly}:${editRightResets}`} spaceId={spaceId} document={document} web={web} clip={selected} atFrame={selectedAtFrame}
                 labels={labels} readOnly={readOnly} placement={placement} onCommit={commitCommand} focusBody={focusTextId === selected.id}
                 elementFailed={failedIds.has(selected.id)} onRetry={retryLayer} webCopy={selectedWebCopy} upload={selectedUpload} />}
           </section>
