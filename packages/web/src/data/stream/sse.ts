@@ -261,7 +261,7 @@ export async function sseStream<TEvent>({
       },
     });
   } catch (err) {
-    // AbortError from caller is expected — swallow.
+    // An abort is expected, whether the caller gave up or the page left its account — swallow.
     if (leaving.signal.aborted) return;
     onError?.(classify(err, opened));
   } finally {

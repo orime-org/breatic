@@ -11,8 +11,9 @@
  * closes their connections and those pages find out even where no in-browser
  * message reaches them.
  *
- * The pins, for each way in (email login, email sign-up with and without a
- * code, Google, the desktop exchange):
+ * The pins, 1 and 2 for each way in (email login, email sign-up with and
+ * without a code, Google, the desktop exchange), 3 and 4 for email login,
+ * since every way in goes through the same `startSession`:
  *
  *   1. The session the request carried is deleted and its id is published.
  *   2. The new session is kept.
