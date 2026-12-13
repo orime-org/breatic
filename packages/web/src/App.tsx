@@ -7,6 +7,8 @@ import { AppRouter } from '@web/app/AppRouter';
 import AuthBootstrap from '@web/app/AuthBootstrap';
 import { LoadingScreenHost } from '@web/components/LoadingScreen';
 import { StaleReleaseDialog } from '@web/app/StaleReleaseDialog';
+import { AccountSwitchDialog } from '@web/app/AccountSwitchDialog';
+import { AccountWatcher } from '@web/app/AccountWatcher';
 import { Toaster } from '@web/components/ui/sonner';
 import { DownloadPanel } from '@web/features/desktop-downloads/DownloadPanel';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -43,6 +45,8 @@ export default function App(): React.JSX.Element {
           <AppRouter router={router} />
           <LoadingScreenHost />
           <StaleReleaseDialog />
+          <AccountWatcher />
+          <AccountSwitchDialog />
           {/* Toast surface mounts at the top-center of the viewport so
               critical / interaction-blocking messages (lock notice,
               RPC failures, rename refusals) sit in the user's primary

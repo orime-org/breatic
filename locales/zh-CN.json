@@ -5879,6 +5879,23 @@
       "title": "页面版本已过期",
       "description": "当前页面是旧版本，这次操作没有完成。刷新后即可继续。",
       "refresh": "更新"
+    },
+    "accountSwitch": {
+      "switched": {
+        "title": "已切换到另一个账号",
+        "description": "你在另一个窗口登录了 {email}。刷新后以这个账号继续。",
+        "action": "刷新"
+      },
+      "reSignedIn": {
+        "title": "已重新登录",
+        "description": "你在另一个窗口重新登录了。刷新后即可继续。",
+        "action": "刷新"
+      },
+      "ended": {
+        "title": "登录已失效",
+        "description": "这个窗口的登录已失效，请重新登录。",
+        "action": "重新登录"
+      }
     }
   },
   "timeline": {

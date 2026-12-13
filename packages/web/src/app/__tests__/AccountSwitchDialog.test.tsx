@@ -24,23 +24,19 @@ vi.mock('@web/stores/reload-for-update', async (importOriginal) => ({
 import { AccountSwitchDialog } from '@web/app/AccountSwitchDialog';
 
 let consoleError: MockInstance<typeof console.error>;
-
-/**
- * Whether jsdom was asked to navigate, which is all a reload does there.
- * @returns True when a navigation was attempted.
- */
-function navigated(): boolean {
-  return consoleError.mock.calls.some((args) => String(args[0]).includes('navigation'));
-}
+const reload = vi.fn();
 
 beforeEach(() => {
   account.state = { kind: 'matching' };
   reloadForUpdate.mockReset();
+  reload.mockReset();
+  vi.stubGlobal('location', { ...window.location, reload });
   consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
   consoleError.mockRestore();
+  vi.unstubAllGlobals();
 });
 
 describe('the dialog of a page that left its account', () => {
@@ -58,7 +54,7 @@ describe('the dialog of a page that left its account', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    expect(navigated()).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
     expect(reloadForUpdate).not.toHaveBeenCalled();
   });
 
@@ -72,6 +68,7 @@ describe('the dialog of a page that left its account', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(reloadForUpdate).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('says the page is signed out, and sends it to sign in again', async () => {
@@ -83,7 +80,7 @@ describe('the dialog of a page that left its account', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1);
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
-    expect(navigated()).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
     expect(reloadForUpdate).not.toHaveBeenCalled();
   });
 

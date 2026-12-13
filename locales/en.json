@@ -5879,6 +5879,23 @@
       "title": "Page out of date",
       "description": "This page is out of date and the last action did not go through. Refresh to continue.",
       "refresh": "Update"
+    },
+    "accountSwitch": {
+      "switched": {
+        "title": "Switched to another account",
+        "description": "You signed in as {email} in another window. Refresh to continue with this account.",
+        "action": "Refresh"
+      },
+      "reSignedIn": {
+        "title": "Signed in again",
+        "description": "You signed in again in another window. Refresh to continue.",
+        "action": "Refresh"
+      },
+      "ended": {
+        "title": "Signed out",
+        "description": "This window is no longer signed in. Sign in again.",
+        "action": "Sign in again"
+      }
     }
   },
   "timeline": {

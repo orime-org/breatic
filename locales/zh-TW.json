@@ -5879,6 +5879,23 @@
       "title": "頁面版本已過期",
       "description": "目前頁面是舊版本，這次操作沒有完成。重新整理後即可繼續。",
       "refresh": "更新"
+    },
+    "accountSwitch": {
+      "switched": {
+        "title": "已切換到另一個帳號",
+        "description": "你在另一個視窗登入了 {email}。重新整理後以這個帳號繼續。",
+        "action": "重新整理"
+      },
+      "reSignedIn": {
+        "title": "已重新登入",
+        "description": "你在另一個視窗重新登入了。重新整理後即可繼續。",
+        "action": "重新整理"
+      },
+      "ended": {
+        "title": "登入已失效",
+        "description": "這個視窗的登入已失效，請重新登入。",
+        "action": "重新登入"
+      }
     }
   },
   "timeline": {

@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@web/components/ui/alert-dialog';
 import { useStaleRelease } from '@web/data/deployment/stale-release';
+import { useAccountState } from '@web/data/session/account-switch';
 import { useTranslation } from '@web/i18n/use-translation';
 import { reloadForUpdate, useUpdatePending } from '@web/stores/reload-for-update';
 
@@ -26,7 +27,9 @@ export function StaleReleaseDialog(): React.JSX.Element | null {
   const t = useTranslation();
   const stale = useStaleRelease();
   const updating = useUpdatePending();
-  if (!stale) return null;
+  // A page that left its account shows that dialog instead; its reload also brings the current build.
+  const accountKind = useAccountState().kind;
+  if (!stale || accountKind !== 'matching') return null;
   return (
     <AlertDialog open>
       <AlertDialogContent>
