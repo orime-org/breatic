@@ -1622,6 +1622,19 @@ describe('sound, music and voice templates (inner#1825)', () => {
     }
   });
 
+  it('quotes the cut prefix the way each language names it wherever English quotes CUT- (inner#2384)', () => {
+    const leaves = (node: unknown, prefix: string): string[] =>
+      typeof node === 'string' ? [prefix]
+        : node !== null && typeof node === 'object' ? Object.entries(node).flatMap(([k, v]) => leaves(v, `${prefix}.${k}`)) : [];
+    const keys = leaves((MESSAGES.get('en') as Record<string, Record<string, unknown>>)['canvas']?.['template'], 'canvas.template')
+      .filter((key) => (raw('en', key) ?? '').includes('CUT-'));
+    expect(keys.length).toBeGreaterThan(1);
+    for (const locale of LOCALES) {
+      const cut = raw(locale, 'canvas.nodeNamePrefix.CUT') ?? '';
+      expect(keys.filter((key) => !(raw(locale, key) ?? '').includes(`${cut}-`)), locale).toEqual([]);
+    }
+  });
+
   it('tells the agent the dialogue goes line by line, with no name in front of a line', () => {
     const note = sound('two-voice-dialogue').agentNote;
     expect.soft(note).not.toMatch(/starting with the speaker's name and a colon/);

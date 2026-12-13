@@ -888,6 +888,13 @@ describe("in the user's language", () => {
     expect(text).not.toContain("Cancel or Esc");
   });
 
+  it("names value names and node name prefixes the way a Chinese screen shows them (inner#2384)", () => {
+    const text = runWithLocale("zh-CN", renderProductGuide);
+    for (const english of ["1K · 1:1 · Medium", "Style & references", "and Melody shows", "left on Auto", "GRID-r1c1-", "SPLIT-1-"]) {
+      expect(text, english).not.toContain(english);
+    }
+  });
+
   it("names every control it quotes the way a Chinese screen shows it", () => {
     // Every quoted name in the guide comes from quoted(t(...)), so in a locale
     // whose words differ from English each quoted fragment must be one of the
