@@ -10,21 +10,12 @@
  * Each case signs in through the form in a fresh context, so the sessions it
  * ends are its own and the slot's stored sessions stay untouched.
  */
-import { expect, type Browser, type BrowserContext, type Page } from 'playwright/test';
+import { expect, type BrowserContext, type Page } from 'playwright/test';
 
 import { test } from '../helpers/slot';
 import { credentialsFor } from '../helpers/credentials';
 import { smokeProjectUrl } from '../helpers/project';
-import { signIn, signOut } from '../helpers/session';
-
-/**
- * A context with no session, so the case owns every session it makes.
- * @param browser - The browser.
- * @returns The context.
- */
-async function freshContext(browser: Browser): Promise<BrowserContext> {
-  return await browser.newContext({ storageState: { cookies: [], origins: [] } });
-}
+import { NO_SESSION, signIn, signOut } from '../helpers/session';
 
 /**
  * Sign the first window in as A and open A's Project there.
@@ -41,7 +32,7 @@ async function firstWindowOnProject(context: BrowserContext): Promise<Page> {
 }
 
 test('a window signed in as another account in the same browser covers the first one, which reloads into it', async ({ browser }) => {
-  const context = await freshContext(browser);
+  const context = await browser.newContext({ storageState: NO_SESSION });
   try {
     const first = await firstWindowOnProject(context);
     const second = await context.newPage();
@@ -66,7 +57,7 @@ test('a window signed in as another account in the same browser covers the first
 });
 
 test('a window that signs out covers the first one, which goes to sign in again', async ({ browser }) => {
-  const context = await freshContext(browser);
+  const context = await browser.newContext({ storageState: NO_SESSION });
   try {
     const first = await firstWindowOnProject(context);
     const second = await context.newPage();

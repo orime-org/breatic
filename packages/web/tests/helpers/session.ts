@@ -16,6 +16,14 @@
 import { expect, type Page, type Response } from 'playwright/test';
 
 /**
+ * The storage state of a browser with no session. A context that signs in
+ * starts from this: a sign-in ends the session the browser carries
+ * (inner#2399), and the session a context inherits is the worker slot's,
+ * which every other case shares.
+ */
+export const NO_SESSION = { cookies: [], origins: [] };
+
+/**
  * Fill the login form and submit it, the way a person does, and hand back the
  * server's answer to the sign-in, for the caller to judge.
  * @param page - A page on the login route.

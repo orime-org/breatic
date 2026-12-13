@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { test } from '../helpers/slot';
 
 import { registerAccount } from '../helpers/signup';
-import { signIn } from '../helpers/session';
+import { NO_SESSION, signIn } from '../helpers/session';
 
 /**
  * Credentials nobody else will hold.
@@ -59,8 +59,7 @@ test.describe('sign out of other devices', () => {
       'this case registers an account, so it runs against the local stack only',
     ).toBe(true);
 
-    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
-    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+    const api = await request.newContext({ baseURL, storageState: NO_SESSION });
     const made = freshCredentials();
     const projectId = await accountWithProject(api, made);
 
@@ -71,8 +70,7 @@ test.describe('sign out of other devices', () => {
     await expect(page.getByTestId('project-page')).toBeVisible({ timeout: 30_000 });
 
     // Device two: its own sign-in, so its own session.
-    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
-    const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const other = await browser.newContext({ storageState: NO_SESSION });
     const otherPage = await other.newPage();
     await signIn(otherPage, made.email, made.password);
     await otherPage.goto(`/project/${projectId}`);

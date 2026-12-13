@@ -15,8 +15,9 @@ import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { emailVerification, readSignupCode } from '../helpers/signup';
+import { NO_SESSION } from '../helpers/session';
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: NO_SESSION });
 
 /** An address and password nobody else will hold. */
 function freshCredentials(): { email: string; password: string } {

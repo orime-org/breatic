@@ -23,7 +23,7 @@ import { expect, type Locator, type Page } from 'playwright/test';
 
 import { credentialsFor } from '../helpers/credentials';
 import { openSmokeProject, smokeProjectUrl } from '../helpers/project';
-import { signIn, signOut } from '../helpers/session';
+import { NO_SESSION, signIn, signOut } from '../helpers/session';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import {
   VIEWPORT,
@@ -303,8 +303,7 @@ test('keeps one account’s strip out of the next account’s hands', async ({ b
   // names (`POST /auth/logout` invalidates the current one), and the stored
   // cookie names the one every other case opens with — measured: the two
   // cases after this one then found a project page with no canvas on it.
-  // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
-  const context = await browser.newContext({ viewport: VIEWPORT, storageState: { cookies: [], origins: [] } });
+  const context = await browser.newContext({ viewport: VIEWPORT, storageState: NO_SESSION });
   const page = await context.newPage();
   const first = credentialsFor('A');
   await signIn(page, first.email, first.password);
