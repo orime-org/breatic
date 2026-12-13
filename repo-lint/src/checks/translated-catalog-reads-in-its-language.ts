@@ -28,19 +28,28 @@ const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
 const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
 /**
- * A half-width mark beside Chinese text; Chinese punctuation is full-width. A
- * template prompt's half-width brackets are its markers and are not read.
+ * Per CJK language, its script and the half-width marks it writes full-width
+ * when they sit beside that script, a space between them or not. Korean
+ * writes Latin punctuation except the ellipsis.
  */
-const HALF_WIDTH_MARK_IN_CHINESE = /[\u4e00-\u9fff]([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/;
-
-/** A half-width parenthesis beside Japanese text; Japanese writes full-width parentheses. */
-const HALF_WIDTH_PAREN_IN_JAPANESE = /[\u3040-\u30ff\u4e00-\u9fff]([()])|([()])[\u3040-\u30ff\u4e00-\u9fff]/;
+const HALF_WIDTH_MARKS: Record<string, { name: string; mark: RegExp }> = {
+  "zh-CN": { name: "Chinese", mark: /[\u4e00-\u9fff]\s*([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/ },
+  "zh-TW": { name: "Chinese", mark: /[\u4e00-\u9fff]\s*([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/ },
+  ja: { name: "Japanese", mark: /[\u3040-\u30ff\u4e00-\u9fff]\s*([()]|\.{3})|([()])\s*[\u3040-\u30ff\u4e00-\u9fff]/ },
+  ko: { name: "Korean", mark: /[\uac00-\ud7a3]\s*(\.{3})()/ },
+};
 
 /** A single em dash; Chinese and Japanese write the dash doubled (——). */
 const SINGLE_EM_DASH = /(?<!—)—(?!—)/;
 
-/** An en dash between two values; Japanese and Korean write a range with a wave dash. */
-const RANGE_EN_DASH = /\}\s*–\s*\{/;
+/** A doubled dash with a space beside it in the message as written; Chinese and Japanese set it tight. */
+const SPACED_DOUBLE_DASH = /\s——|——\s/;
+
+/** An en dash between two numbers or values; Japanese and Korean write a range with a wave dash. */
+const RANGE_EN_DASH = /[\d}]\s*–\s*[\d{]/;
+
+/** The wave dash each language writes a range with: Japanese U+301C, the form its catalogs use. */
+const RANGE_MARK: Record<string, string> = { ja: "\u301C", ko: "~" };
 
 /**
  * The keys that name a glossary term: a synonym inside one of these names is
@@ -85,24 +94,26 @@ function visibleText(elements: readonly MessageFormatElement[]): string[] {
 }
 
 /**
- * The dash and parenthesis forms a CJK catalog writes its own way.
+ * The punctuation forms a CJK catalog writes its own way: full-width marks,
+ * the doubled dash and the wave-dash range.
  * @param file - The catalog.
  * @param language - Its language.
  * @param key - The message key.
  * @param value - The message.
+ * @param shown - The message as the user sees it.
  * @returns One finding per form written the English way.
  */
-function punctuation(file: string, language: string, key: string, value: string): Finding[] {
-  const text = readable(value);
+function punctuation(file: string, language: string, key: string, value: string, shown: string): Finding[] {
   const found: Finding[] = [];
-  if ((language.startsWith("zh") || language === "ja") && SINGLE_EM_DASH.test(text)) {
-    found.push({ file, message: `${key} reads a single "—": write it doubled as "——". Found: ${value}` });
+  const marks = HALF_WIDTH_MARKS[language];
+  const mark = marks?.mark.exec(shown);
+  if (marks && mark) found.push({ file, message: `${key} reads "${mark[1] || mark[2]}" beside ${marks.name} text: write its full-width form. Found: ${value}` });
+  if (language.startsWith("zh") || language === "ja") {
+    if (SINGLE_EM_DASH.test(shown)) found.push({ file, message: `${key} reads a single "—": write it doubled as "——". Found: ${value}` });
+    if (SPACED_DOUBLE_DASH.test(value)) found.push({ file, message: `${key} reads "——" with a space beside it: write it with no space. Found: ${value}` });
   }
-  if ((language === "ja" || language === "ko") && RANGE_EN_DASH.test(value)) {
-    found.push({ file, message: `${key} reads "–" between two values: write "${language === "ja" ? "\uFF5E" : "~"}". Found: ${value}` });
-  }
-  const paren = language === "ja" ? HALF_WIDTH_PAREN_IN_JAPANESE.exec(text) : null;
-  if (paren !== null) found.push({ file, message: `${key} reads "${paren[1] ?? paren[2]}" beside Japanese text: write its full-width form. Found: ${value}` });
+  const wave = RANGE_MARK[language];
+  if (wave && RANGE_EN_DASH.test(value)) found.push({ file, message: `${key} reads "–" between two values: write "${wave}". Found: ${value}` });
   return found;
 }
 
@@ -148,17 +159,15 @@ export const translatedCatalogReadsInItsLanguage = {
       const glossaryNames = strings.filter(([key]) => GLOSSARY_KEY.test(key)).map(([, name]) => name);
       for (const [key, value] of strings) {
         if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
-        let text = readable(value).replace(ADDRESS, " ");
+        const shown = readable(value);
+        const modelRead = MODEL_READ_KEY.test(key);
+        let text = shown.replace(ADDRESS, " ");
         for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
-        if (MODEL_READ_KEY.test(key)) text = text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ");
+        if (modelRead) text = text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ");
         for (const word of text.match(WORD) ?? []) {
           if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
         }
-        const mark = language.startsWith("zh") && !MODEL_READ_KEY.test(key) ? HALF_WIDTH_MARK_IN_CHINESE.exec(readable(value)) : null;
-        if (mark !== null) {
-          findings.push({ file: catalog, message: `${key} reads "${mark[1] ?? mark[2]}" beside Chinese text: write its full-width form. Found: ${value}` });
-        }
-        if (!MODEL_READ_KEY.test(key)) findings.push(...punctuation(catalog, language, key, value));
+        if (!modelRead) findings.push(...punctuation(catalog, language, key, value, shown));
         const unnamed = glossaryNames.reduce((rest, name) => rest.split(name).join(" "), value);
         for (const [synonym, name] of synonyms) {
           if (unnamed.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });

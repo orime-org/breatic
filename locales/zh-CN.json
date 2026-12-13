@@ -904,8 +904,8 @@
       "errorUnavailable": "生成服务暂时不可用，请稍后重试。",
       "errorFailed": "生成启动失败，请重试。",
       "errorTooLargeNoLimit": "请求内容过大，请缩短提示词或减少引用的文字。",
-      "errorNoSourceImage": "该模型需要源图 —— 在提示词里输入 @ 选择一张已连线的图。",
-      "errorTooManyReferences": "该模型最多接受 {limit} {kind, select, video {段参考视频} audio {段参考音频} other {张参考图}} —— 移除一些再生成。",
+      "errorNoSourceImage": "该模型需要源图——在提示词里输入 @ 选择一张已连线的图。",
+      "errorTooManyReferences": "该模型最多接受 {limit} {kind, select, video {段参考视频} audio {段参考音频} other {张参考图}}——移除一些再生成。",
       "referenceAddFailed": "无法添加参考——该节点已不存在。",
       "referencePoolFull": "参考池已满（上限{cap}）——请先移除一些参考。",
       "modelUnavailable": "该模型已不可用——请另选一个。",
@@ -923,7 +923,7 @@
       "imageParams": "参数",
       "videoParams": "参数",
       "videoPromptPlaceholder": "描述你想生成的视频，@ 引用参考",
-      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} imageOrVideo {一张参考图或一段参考视频} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
+      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} imageOrVideo {一张参考图或一段参考视频} other {参考素材}}——先把它连到这个节点，再在提示词里输入 @ 引用它。",
       "firstFrame": "首帧",
       "firstFrameTip": "挑一张图作为视频的第一帧",
       "removeFirstFrame": "移除首帧",
@@ -4075,7 +4075,7 @@
     "modal": {
       "title": "协作者管理",
       "description": "管理项目成员及其权限",
-      "membersSection": "成员 ({count})",
+      "membersSection": "成员（{count}）",
       "ownerNote": "所有者固定为项目创建者",
       "roleSelectAria": "修改 {name} 的角色",
       "roleChanged": "角色已更新。",
@@ -4096,8 +4096,8 @@
       "transferFailed": "转让请求发送失败，请重试。",
       "transferPending": "等待 {name} 接受。",
       "transferWithdraw": "撤回",
-      "transferWithdrawn": "转让申请已撤回。",
-      "transferWithdrawFailed": "撤回转让申请失败。",
+      "transferWithdrawn": "转让请求已撤回。",
+      "transferWithdrawFailed": "撤回转让请求失败。",
       "transferPendingUnnamed": "等待接收人接受。"
     },
     "stack": {
@@ -4179,7 +4179,7 @@
       }
     },
     "annotatedReadOnlyNotice": "这个空间现在无法保存改动，你写的批注和评论照常保存。",
-    "readOnlyNotice": "这个空间现在只能查看 —— 你做的改动不会被保存。",
+    "readOnlyNotice": "这个空间现在只能查看——你做的改动不会被保存。",
     "lockedAria": "已锁定",
     "document": {
       "loading": "正在加载编辑器…",
@@ -5118,9 +5118,9 @@
         "viewer": "查看者"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的项目 —— 跨你所有的工作室，按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的项目——跨你所有的工作室，按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
-      "emptyHint": "你还没有创建或参与任何项目。创建第一个项目，或进入一个工作室开始创作 —— 之后你最近编辑的内容会显示在这里。",
+      "emptyHint": "你还没有创建或参与任何项目。创建第一个项目，或进入一个工作室开始创作——之后你最近编辑的内容会显示在这里。",
       "loadError": "无法加载最近的项目，请刷新页面重试。",
       "openedAt": "打开于 {time}"
     },
@@ -5366,8 +5366,8 @@
         "leaveDone": "已退出该工作室",
         "transferPending": "等待 {name} 接受。",
         "transferWithdraw": "撤回",
-        "transferWithdrawn": "转让申请已撤回。",
-        "transferWithdrawFailed": "撤回转让申请失败。",
+        "transferWithdrawn": "转让请求已撤回。",
+        "transferWithdrawFailed": "撤回转让请求失败。",
         "transferPendingUnnamed": "等待接收人接受。"
       },
       "dialog": {

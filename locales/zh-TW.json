@@ -904,8 +904,8 @@
       "errorUnavailable": "生成服務暫時無法使用，請稍後重試。",
       "errorFailed": "生成啟動失敗，請重試。",
       "errorTooLargeNoLimit": "請求內容過大，請縮短提示詞或減少引用的文字。",
-      "errorNoSourceImage": "此模型需要來源圖 —— 在提示詞裡輸入 @ 選擇一張已連線的圖。",
-      "errorTooManyReferences": "此模型最多接受 {limit} {kind, select, video {段參考影片} audio {段參考音訊} other {張參考圖}} —— 移除一些再生成。",
+      "errorNoSourceImage": "此模型需要來源圖——在提示詞裡輸入 @ 選擇一張已連線的圖。",
+      "errorTooManyReferences": "此模型最多接受 {limit} {kind, select, video {段參考影片} audio {段參考音訊} other {張參考圖}}——移除一些再生成。",
       "referenceAddFailed": "無法加入參考——該節點已不存在。",
       "referencePoolFull": "參考池已滿（上限 {cap}）——請先移除一些參考。",
       "modelUnavailable": "該模型已無法使用——請另選一個。",
@@ -923,7 +923,7 @@
       "imageParams": "參數",
       "videoParams": "參數",
       "videoPromptPlaceholder": "描述你想生成的影片，@ 引用參考",
-      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} imageOrVideo {一張參考圖或一段參考影片} other {參考素材}} —— 先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
+      "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖} imageOrVideo {一張參考圖或一段參考影片} other {參考素材}}——先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
       "firstFrame": "首幀",
       "firstFrameTip": "挑一張圖作為影片的第一幀",
       "removeFirstFrame": "移除首幀",
@@ -4075,7 +4075,7 @@
     "modal": {
       "title": "協作者管理",
       "description": "管理專案成員及其權限",
-      "membersSection": "成員 ({count})",
+      "membersSection": "成員（{count}）",
       "ownerNote": "擁有者永久綁定專案建立者",
       "roleSelectAria": "修改 {name} 的角色",
       "roleChanged": "角色已更新。",
@@ -4096,8 +4096,8 @@
       "transferFailed": "轉讓請求傳送失敗，請重試。",
       "transferPending": "等待 {name} 接受。",
       "transferWithdraw": "撤回",
-      "transferWithdrawn": "轉讓申請已撤回。",
-      "transferWithdrawFailed": "撤回轉讓申請失敗。",
+      "transferWithdrawn": "轉讓請求已撤回。",
+      "transferWithdrawFailed": "撤回轉讓請求失敗。",
       "transferPendingUnnamed": "等待接收人接受。"
     },
     "stack": {
@@ -4179,7 +4179,7 @@
       }
     },
     "annotatedReadOnlyNotice": "這個空間現在無法儲存變更，你寫的註解和批註照常儲存。",
-    "readOnlyNotice": "這個空間現在只能檢視 —— 你做的變更不會被儲存。",
+    "readOnlyNotice": "這個空間現在只能檢視——你做的變更不會被儲存。",
     "lockedAria": "已鎖定",
     "document": {
       "loading": "正在載入編輯器…",
@@ -5118,9 +5118,9 @@
         "viewer": "檢視者"
       },
       "title": "最近",
-      "subtitle": "你最近編輯、參與過的專案 —— 跨你所有的工作室，按最近時間排序。",
+      "subtitle": "你最近編輯、參與過的專案——跨你所有的工作室，按最近時間排序。",
       "emptyTitle": "還沒有最近的內容",
-      "emptyHint": "你還沒有建立或參與任何專案。建立第一個專案，或進入一個工作室開始創作 —— 之後你最近編輯的內容會顯示在這裡。",
+      "emptyHint": "你還沒有建立或參與任何專案。建立第一個專案，或進入一個工作室開始創作——之後你最近編輯的內容會顯示在這裡。",
       "loadError": "無法載入最近的專案，請重新整理頁面再試。",
       "openedAt": "開啟於 {time}"
     },
@@ -5366,8 +5366,8 @@
         "leaveDone": "已退出該工作室",
         "transferPending": "等待 {name} 接受。",
         "transferWithdraw": "撤回",
-        "transferWithdrawn": "轉讓申請已撤回。",
-        "transferWithdrawFailed": "撤回轉讓申請失敗。",
+        "transferWithdrawn": "轉讓請求已撤回。",
+        "transferWithdrawFailed": "撤回轉讓請求失敗。",
         "transferPendingUnnamed": "等待接收人接受。"
       },
       "dialog": {

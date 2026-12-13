@@ -2183,7 +2183,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.threeD.peerSelection": { described: /each user's name and selected-object count/ },
   "spaces.threeD.selectedCount": { described: /For several objects the panel shows a selection count/ },
   "spaces.threeD.selectObject": { described: /Clearing the selection closes its properties panel/ },
-  "spaces.threeD.look.part": { described: /is called Part followed by its place in the list/ },
   "spaces.threeD.look.loadingParts": { excluded: REASONS.PASSING },
   "spaces.threeD.look.checking": { excluded: REASONS.PASSING },
   "spaces.threeD.look.objectTexturesTooLarge": { described: /a message says how large the images would be and what the limit is/ },

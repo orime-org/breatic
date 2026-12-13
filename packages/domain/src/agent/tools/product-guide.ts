@@ -208,7 +208,7 @@ function opensGenerationPanel(): string {
  */
 function splitLimit(): string {
   const split = getMiniToolsConfig().executions["video.split"];
-  return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and Run says it instead of running`;
+  return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and the arrow button says it instead of running`;
 }
 
 /**
@@ -1750,7 +1750,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without ${quoted(t("canvas.task.action.retry"))}.`,
     `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
-      "and, once the tool has settings for this video, stay choosable while it is being prepared; only Run waits for it. " +
+      `and, once the tool has settings for this video, stay choosable while it is being prepared; only the arrow button waits for it. ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))} requires an actually displayed frame. Until one is available, ` +
       `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why ${quoted(t("canvas.miniTool.videoUI.current"))} cannot run; ` +
       `the other modes can still run. ` +
@@ -1786,7 +1786,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
       "says why on the video node's task row, and the same sentence under that row in the panel, with " +
       `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
-      `range; ${quoted(t("canvas.miniTool.videoUI.trackObject"))} and Run stay unavailable, with a toast saying why, until both hold. A failed erase or ` +
+      `range; ${quoted(t("canvas.miniTool.videoUI.trackObject"))} and the arrow button stay unavailable, with a toast saying why, until both hold. A failed erase or ` +
       `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
       "run the tool again from its panel. Video expansion uses the frame around the " +
       "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
@@ -1808,8 +1808,8 @@ export function renderProductGuide(): string {
       `A filled slot shows the audio node's name (${quoted(t("canvas.connection.kindAudio"))} once that node is deleted); hover it to listen in the preview. ` +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
-      `${syncModes.join(", ")} for matching the result length. Run stays unavailable, with a toast giving the range, while the result is ` +
+      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds the arrow button back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
+      `${syncModes.join(", ")} for matching the result length. The arrow button stays unavailable, with a toast giving the range, while the result is ` +
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
       "A failed run says why in one sentence on its output node's task row, saying which person, by their number, and quoting any reason the model gave, " +
       `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
@@ -1820,7 +1820,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
       "and the round arrow before it goes back to the start; it matches the export. Undo and redo work in the dialog. " +
       `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
-      `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${cut}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
       `its length in seconds, to the hundredth; any type but ${cut} lasts at most half the shorter clip and at least one frame, ` +
@@ -1924,7 +1924,7 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.proposal.promptReady"))} ${quoted(t("chat.proposal.settingsReady"))}`,
     `Pressing ${quoted(t("chat.proposal.place"))} or ${quoted(t("chat.proposal.run"))} opens a list headed ` +
       `${quoted(t("chat.proposal.pickCanvas"))}: the canvas in front first, marked ${quoted(t("chat.proposal.currentCanvas"))}, ` +
-      `then the Project's other canvases, and ${quoted(t("chat.proposal.newCanvas"))} last, which makes a canvas named Canvas ` +
+      `then the Project's other canvases, and ${quoted(t("chat.proposal.newCanvas"))} last, which makes a canvas named ${quoted(t("spaces.kind.canvas"))} ` +
       "(when the Project already has as many Spaces as it can hold that row is dimmed and pressing it says so). " +
       "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
@@ -2472,7 +2472,7 @@ export function renderProductGuide(): string {
     `Selecting an object opens the properties panel on the right, unless the viewfinder or the director console is open; ${quoted(t("spaces.threeD.properties"))} in the bar at the bottom right opens it too. ` +
       `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, it has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
       `Its title row has ${quoted(t("spaces.threeD.look.resetAll"))} at the right, greyed while the object has no changes. Below it is one row per part of the model: a small swatch of the part's colour, or of its image, ` +
-      `the part's name from the model (a part without a name, or with the name of an earlier part, is called Part followed by its place in the list), and a dot on parts that were changed. ` +
+      `the part's name from the model (a part without a name, or with the name of an earlier part, is called ${quoted(t("spaces.threeD.look.part", { index: 1 }))} and so on by its place in the list), and a dot on parts that were changed. ` +
       `Parts are listed in the model's order; ${quoted(t("spaces.threeD.look.defaultPart"))} holds whatever has no material of its own and comes last. Built-in models name every part by number. ` +
       `While the model loads the section says it is reading the parts; when the model did not load it says ${quoted(t("spaces.threeD.look.partsUnavailable"))}. ` +
       `Changes can sit on up to ${String(SCENE_LOOK_MAX_PARTS)} parts of one object; changing one more part is refused with a notice naming that limit. ` +
