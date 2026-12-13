@@ -94,7 +94,7 @@ describe("the container request's presentation refs", () => {
     const parsed = miniToolRequestSchema.safeParse({ ...base, source: { url: "https://cdn.example/a.webm", presentation_ref: ref },
       slots: { clips: [{ url: "https://cdn.example/b.webm", presentation_ref: ref }, { url: "https://cdn.example/c.mp4" }] } });
     expect(parsed.success).toBe(true);
-    const data = parsed.data as { source: { presentation_ref?: unknown }; slots: { clips: { presentation_ref?: unknown }[] } };
+    const data = parsed.data as unknown as { source: { presentation_ref?: unknown }; slots: { clips: { presentation_ref?: unknown }[] } };
     expect(data.source.presentation_ref).toEqual(ref);
     expect(data.slots.clips[0]!.presentation_ref).toEqual(ref);
     expect(data.slots.clips[1]!.presentation_ref).toBeUndefined();
