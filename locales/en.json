@@ -75,7 +75,7 @@
     },
     "project": {
       "join_already_member": "You're already a member of this project.",
-      "join_already_pending": "You've already asked to join this project. The owner hasn't answered yet.",
+      "join_already_pending": "You've already asked to join this project. The Owner hasn't answered yet.",
       "email_not_registered": "No account is registered with that email.",
       "already_member": "That user already has access.",
       "already_invited": "That user already has a pending invitation.",
@@ -85,12 +85,12 @@
       "restore_limit_reached": "{limit, plural, one {This studio's plan allows 1 project. Archive another project or upgrade to restore this one.} other {This studio's plan allows up to # projects. Archive another project or upgrade to restore this one.}}",
       "collaborator_limit_reached": "{limit, plural, =0 {This project does not allow collaborators. Upgrade to add some.} one {This project allows 1 collaborator. Upgrade to add more.} other {This project allows up to # collaborators. Upgrade to add more.}}",
       "collaborator_limit_reached_for_invitee": "This project is full. Ask its Owner to make room.",
-      "only_viewer_can_request_upgrade": "Only a Viewer can request a role upgrade",
+      "only_viewer_can_request_upgrade": "Only a Viewer or Commenter can request a role upgrade",
       "no_active_owner": "This project has no active Owner",
       "not_found": "Project not found",
       "archived": "This project is archived and can only be viewed.",
       "copy_name": "Copy of {name}",
-      "leave_owner": "The owner has to transfer ownership before leaving.",
+      "leave_owner": "The Owner has to transfer ownership before leaving.",
       "email_not_registered_no_mail": "That email is not registered. This deployment has email disabled, so it cannot invite unregistered addresses.",
       "invite_mail_failed": "The email could not be sent. Please try again."
     },
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} invited you to {project}",
-        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code>.",
+        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code>.",
         "action": "Open the invitation"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} asked for a bigger role on {project}",
-        "lead": "<b>{requester}</b> asked to become <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code> on <b>{project}</b>.",
+        "lead": "<b>{requester}</b> asked to become <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}}</code> on <b>{project}</b>.",
         "action": "Review this request"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} invited you to join {project}",
-        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code>.",
+        "lead": "<b>{inviter}</b> invited you to collaborate on the project <b>{project}</b> as <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code>.",
         "action": "Register and join"
       },
       "studio_signup_invite": {
@@ -3820,14 +3820,14 @@
   },
   "roleTag": {
     "upgradeRequest": {
-      "ariaLabel": "Request editor access",
-      "title": "Request editor access",
-      "description": "You are currently a viewer on this project. Send a message to the owner asking for editor access.",
-      "placeholder": "Optional message to the owner…",
+      "ariaLabel": "Request Editor access",
+      "title": "Request Editor access",
+      "description": "You are currently a {role} on this project. Send a message to the Owner asking for Editor access.",
+      "placeholder": "Optional message to the Owner…",
       "submit": "Send request",
       "sending": "Sending…",
       "toast": {
-        "sent": "Request sent — the owner will see it in their notifications.",
+        "sent": "Request sent — the Owner will see it in their notifications.",
         "failed": "Could not send the request. Please try again.",
         "withdrawn": "Request withdrawn.",
         "withdrawFailed": "Could not withdraw the request. Please try again."
@@ -3840,6 +3840,7 @@
     }
   },
   "project": {
+    "editRightLost": "You can no longer edit this Project.",
     "leaveGuard": {
       "title": "Leave with work in progress?",
       "description": "An upload, edit or run you started hasn't finished. Leaving now may lose it.",
@@ -3950,7 +3951,7 @@
       "transferButton": "Transfer ownership…",
       "transferSelectPlaceholder": "Select a member",
       "transferSend": "Send request",
-      "transferNoCandidates": "No eligible members yet. Add an Editor or Viewer who also belongs to this Studio first.",
+      "transferNoCandidates": "No eligible members yet. Add an Editor, Commenter or Viewer who also belongs to this Studio first.",
       "transferSuccess": "Transfer request sent to {name}.",
       "transferFailed": "Could not send the transfer request. Please try again.",
       "transferPending": "Waiting for {name} to accept.",
@@ -4037,6 +4038,7 @@
         "failed": "Could not rename the space. Please try again."
       }
     },
+    "annotatedReadOnlyNotice": "Edits to this Space aren't being saved right now. Annotations and comments you write still are.",
     "readOnlyNotice": "You can only view this Space right now — anything you change will not be saved.",
     "lockedAria": "Locked",
     "document": {
@@ -4633,7 +4635,7 @@
         "filterEmpty": "No tasks match the filters."
       },
       "proposalBusy": "Another generation is being submitted.",
-      "readOnlyCreate": "Viewers can’t add, import or generate models.",
+      "readOnlyCreate": "Viewers and Commenters can’t add, import or generate models.",
       "force": {
         "low_poly_skips_parts": "Smart low-poly doesn't separate parts.",
         "parts_geometry_only": "Separate parts generates geometry only.",
@@ -4797,7 +4799,6 @@
       "placed": "Put on {name}",
       "viewPlaced": "View",
       "placing": "The video is still being put on the Canvas.",
-      "readOnlyNotice": "The collaborator limit is reached, so annotations are view-only for now. New, Modify and Export still work.",
       "reexport": "Export again",
       "replies": "{count, plural, one {# reply} other {# replies}}",
       "sourceLabel": "Source animation",
@@ -4817,7 +4818,8 @@
       "comment": "Annotate on canvas",
       "shortcuts": "Keyboard shortcuts"
     },
-    "disabledTooltip": "Requires editor permission"
+    "disabledTooltip": "Requires Editor permission",
+    "commentDisabledTooltip": "Requires Commenter permission"
   },
   "viewportToolbar": {
     "aria": "Viewport tools",
@@ -4844,6 +4846,7 @@
   "role": {
     "owner": "Owner",
     "editor": "Editor",
+    "commenter": "Commenter",
     "viewer": "Viewer"
   },
   "share": {
@@ -4856,7 +4859,8 @@
     "invalidEmail": "Please enter a valid email address.",
     "role": {
       "view": "Viewer",
-      "edit": "Editor"
+      "edit": "Editor",
+      "comment": "Commenter"
     },
     "inviteSentPendingSignup": "{email} is not registered yet. We sent an email inviting them to register.",
     "awaitingSignup": "Waiting for registration",
@@ -4901,9 +4905,9 @@
       }
     },
     "headline": {
-      "roleUpgradeRequest": "{actor} requested editor access on {project}",
-      "roleUpgradeApproved": "{actor} approved your editor access on {project}",
-      "roleUpgradeRejected": "{actor} rejected your editor access on {project}",
+      "roleUpgradeRequest": "{actor} requested Editor access on {project}",
+      "roleUpgradeApproved": "{actor} approved your Editor access on {project}",
+      "roleUpgradeRejected": "{actor} rejected your Editor access on {project}",
       "studioTransferRequest": "{actor} asked you to take over {studio}",
       "studioTransferApproved": "{actor} accepted your admin transfer for {studio}",
       "projectTransferRequest": "{actor} asked you to take over {project}",
@@ -4932,8 +4936,9 @@
       "invitedAsGuest": "Joined as a Guest",
       "studioTransferHint": "Accept to become the Studio Admin",
       "projectTransferHint": "Accept to become the Project Owner",
-      "invitedAsEditor": "Joined as an editor",
-      "invitedAsViewer": "Joined as a viewer"
+      "invitedAsEditor": "Joined as an Editor",
+      "invitedAsCommenter": "Joined as a Commenter",
+      "invitedAsViewer": "Joined as a Viewer"
     },
     "expiresLabel": {
       "expired": "expired",
@@ -4969,6 +4974,7 @@
       "role": {
         "owner": "Owner",
         "editor": "Editor",
+        "commenter": "Commenter",
         "viewer": "Viewer"
       },
       "title": "Recent",
@@ -5026,6 +5032,7 @@
       "badge": {
         "roleOwner": "Owner",
         "roleEditor": "Editor",
+        "roleCommenter": "Commenter",
         "roleViewer": "Viewer",
         "typePersonal": "Personal",
         "typeTeam": "Team",
@@ -5351,16 +5358,16 @@
   },
   "projectJoin": {
     "title": "You're not a member of this project",
-    "body": "The owner needs to approve before you can open {project}.",
-    "messageLabel": "Message to the owner (optional)",
+    "body": "The Owner needs to approve before you can open {project}.",
+    "messageLabel": "Message to the Owner (optional)",
     "messagePlaceholder": "Why you'd like to join",
     "cancel": "Cancel",
     "request": "Request to join",
     "sentTitle": "Request sent",
-    "sentBody": "You'll get a notification when the owner approves.",
+    "sentBody": "You'll get a notification when the Owner approves.",
     "ok": "OK",
     "pendingTitle": "Request pending",
-    "pendingBody": "You asked to join {project} on {date}. The owner hasn't answered yet.",
+    "pendingBody": "You asked to join {project} on {date}. The Owner hasn't answered yet.",
     "withdraw": "Withdraw request",
     "requestFailed": "Couldn't send the request. Try again.",
     "withdrawFailed": "Couldn't withdraw the request. Try again.",
@@ -5385,7 +5392,7 @@
       "memberJoined": "{actor} joined the project",
       "memberRemoved": "{actor} removed a member",
       "memberLeft": "{actor} left the project",
-      "memberRoleChanged": "{actor} changed a member's role to {role}",
+      "memberRoleChanged": "{actor} changed a member's role to {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}}",
       "ownershipTransferred": "{actor} transferred project ownership",
       "spaceCreated": "{actor} created space {spaceName}",
       "spaceDeleted": "{actor} deleted space {spaceName}",
@@ -5417,7 +5424,7 @@
     "loadingTitle": "Opening this request…",
     "loadingBody": "One moment while we look it up.",
     "title": "{kind, select, studio_invite {You've been invited to a Studio} project_invite {You've been invited to a Project} role_upgrade {Someone asked for a bigger role} project_join {Join request} project_transfer {A Project is being handed to you} studio_transfer {A Studio is being handed to you} other {Something needs your answer}}",
-    "body": "{kind, select, studio_invite {{actor} invited you to join {entity} as {role, select, maintainer {a Maintainer} guest {a Guest} other {a Member}}.} project_invite {{actor} invited you to work on {entity} as {role, select, editor {an Editor} viewer {a Viewer} other {a Member}}.} role_upgrade {{actor} asked to become {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}} on {entity}.} project_join {{actor} asked to join {entity}.} project_transfer {{actor} wants to make you the Owner of {entity}.} studio_transfer {{actor} wants to make you the Admin of {entity}.} other {{actor} is waiting on your answer about {entity}.}}",
+    "body": "{kind, select, studio_invite {{actor} invited you to join {entity} as {role, select, maintainer {a Maintainer} guest {a Guest} other {a Member}}.} project_invite {{actor} invited you to work on {entity} as {role, select, editor {an Editor} commenter {a Commenter} viewer {a Viewer} other {a Member}}.} role_upgrade {{actor} asked to become {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}} on {entity}.} project_join {{actor} asked to join {entity}.} project_transfer {{actor} wants to make you the Owner of {entity}.} studio_transfer {{actor} wants to make you the Admin of {entity}.} other {{actor} is waiting on your answer about {entity}.}}",
     "reason": "They said: {message}",
     "confirm": "{kind, select, role_upgrade {Approve} project_join {Approve} other {Accept}}",
     "decline": "{kind, select, role_upgrade {Decline} project_join {Decline} other {Decline}}",
@@ -6156,5 +6163,11 @@
       "commentGone": "This comment was deleted",
       "threadGone": "This annotation was deleted"
     }
+  },
+  "annotationSend": {
+    "sending": "Sending",
+    "failed": "Not sent",
+    "retry": "Retry",
+    "discard": "Discard"
   }
 }

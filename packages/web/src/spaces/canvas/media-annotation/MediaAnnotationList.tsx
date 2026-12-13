@@ -8,7 +8,7 @@
  */
 
 import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { ThreadStore } from '@blocknote/core/comments';
 import * as React from 'react';
 import type { AnnotationTarget, MediaAnnotationAnchor, ProjectRole } from '@breatic/shared';
 
@@ -25,6 +25,9 @@ import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
 import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
 import { textBoxAt } from '@web/lib/is-editable-target';
+import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
+import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { useCurrentUserStore } from '@web/stores/current-user';
 
 /**
  * Where an anchor points in time, as the list and the card say it.
@@ -35,6 +38,16 @@ import { textBoxAt } from '@web/lib/is-editable-target';
 export function timeLabel(time: MediaAnnotationAnchor['time']): string | null {
   if (time === null) return null;
   return time.start === time.end ? formatAnnotationTime(time.start) : `${formatAnnotationTime(time.start)} – ${formatAnnotationTime(time.end)}`;
+}
+
+/**
+ * What leads a sent note's row: where it points, as a written one's row says it.
+ * @param entry - The sent note.
+ * @returns Its time, or nothing.
+ * @throws {never} Never.
+ */
+function sendLead(entry: QueuedAnnotation): React.ReactNode {
+  return entry.label === undefined || entry.label === '' ? null : <span className='tabular-nums text-muted-foreground'>{entry.label}</span>;
 }
 
 /** One listed thread. */
@@ -102,7 +115,7 @@ interface MediaAnnotationListProps {
   onHideResolved: (hide: boolean) => void;
   selectedId: string | null;
   onSelect: (threadId: string) => void;
-  store: YjsThreadStore | null;
+  store: ThreadStore | null;
   myRole: ProjectRole;
   viewerId: string | undefined;
   /** Whether this person may write annotations here now. */
@@ -110,7 +123,7 @@ interface MediaAnnotationListProps {
   /** Whether the medium has time. */
   timed: boolean;
   /** The annotation being written: where it points and its words; null while nothing is. */
-  draft: { anchor: DraftAnchor; text: string; sending: boolean } | null;
+  draft: { anchor: DraftAnchor; text: string } | null;
   /** The playhead, which a whole-media note goes back to when its time is put back. */
   playhead: number;
   onStart: () => void;
@@ -121,6 +134,8 @@ interface MediaAnnotationListProps {
   onToggleTime: () => void;
   /** Where a notice about a thread opens it (inner#2342). */
   noticeTarget: (threadId: string) => AnnotationTarget;
+  /** Where this picture's sent notes wait for collab (inner#2291 design 7.1). */
+  sendGroup: string;
 }
 
 /**
@@ -129,6 +144,8 @@ interface MediaAnnotationListProps {
  * @returns The side.
  */
 export const MediaAnnotationList = React.memo(function MediaAnnotationList(props: MediaAnnotationListProps): React.JSX.Element {
+  // A sent note reads like the written row it becomes: its author on the line under the words (inner#2291 design 7.1).
+  const myName = useCurrentUserStore((s) => s.user?.name);
   const { listed, shown, labels, hideResolved, onHideResolved, selectedId, onSelect, store, myRole, viewerId, canWrite, timed, draft } = props;
   const t = useTranslation();
   const openCount = React.useMemo(() => openOnly(listed).length, [listed]);
@@ -144,6 +161,8 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
     return next;
   }), []);
   const draftTime = draft === null ? null : timeLabel(draft.anchor.time);
+  // A note on its way is in the list too, so the list is not empty while one waits (inner#2291 design 7.1).
+  const queued = useQueuedAnnotations(props.sendGroup);
   // A note selected anywhere (its pin, its mark, a send) is brought into the list with its card (inner#2222 DD §7.2).
   const viewport = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
@@ -159,7 +178,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
         <FilterButton testId='media-annotation-filter-all' on={!hideResolved} label={t('canvas.mediaAnnotation.filterAll')} count={listed.length} onPress={() => onHideResolved(false)} />
       </div>
       <ScrollArea className='min-h-0 flex-1' viewportRef={viewport}>
-        {shown.length === 0 ? (
+        {shown.length === 0 && queued.length === 0 ? (
           <p className='p-6 text-center text-xs text-muted-foreground'>
             {t(hideResolved && listed.length > 0 ? 'canvas.mediaAnnotation.noneOpen' : 'canvas.mediaAnnotation.none')}
           </p>
@@ -194,6 +213,8 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
             </div>
           ))
         )}
+        {/* Sent and not yet written: after the written ones, unnumbered (inner#2291 design 7.1). */}
+        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} byline={myName} className='px-3 py-2 pl-9' textClassName='line-clamp-2 text-xs' />
       </ScrollArea>
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).

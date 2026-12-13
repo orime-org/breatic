@@ -92,7 +92,7 @@ const owners: Array<{ doc: Y.Doc; session: SceneSession; client: QueryClient }> 
  * @param root0.myRole - The member's role.
  * @returns The editor.
  */
-function Bound({ session, myRole }: { session: SceneSession; myRole: 'editor' | 'viewer' }): React.JSX.Element {
+function Bound({ session, myRole }: { session: SceneSession; myRole: 'editor' | 'commenter' | 'viewer' }): React.JSX.Element {
   const snapshot = React.useSyncExternalStore(session.subscribe, session.getSnapshot);
   return <SceneEditor projectId='project' spaceId='scene' myRole={myRole} userId='alice' session={session} snapshot={snapshot}
     connection={{ status: 'connected', synced: true }} namedPeers={[]}
@@ -104,12 +104,12 @@ function Bound({ session, myRole }: { session: SceneSession; myRole: 'editor' | 
  * @param myRole - The member's role.
  * @returns The session.
  */
-async function setup(myRole: 'editor' | 'viewer' = 'editor'): Promise<{ session: SceneSession }> {
+async function setup(myRole: 'editor' | 'commenter' | 'viewer' = 'editor'): Promise<{ session: SceneSession }> {
   const doc = new Y.Doc(); doc.getMap('scene').set('formatVersion', SCENE_FORMAT_VERSION);
   const objects: SceneObject[] = [{ id: ID, name: 'Box', model: { kind: 'builtin', id: 'box' }, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], locked: false }];
   applySceneCommand(doc, { type: 'create', objects }, Symbol('fixture'), true, NAME);
   const session = new SceneSession(doc, NAME);
-  session.setEnvironment({ readOnly: myRole === 'viewer', connected: true, hasEverSynced: true, writeAccess: myRole === 'viewer' ? 'denied' : 'granted', refused: false, awareness: null });
+  session.setEnvironment({ readOnly: myRole !== 'editor', connected: true, hasEverSynced: true, writeAccess: myRole !== 'editor' ? 'denied' : 'granted', refused: false, awareness: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); owners.push({ doc, session, client });
   render(<QueryClientProvider client={client}><TooltipProvider><div data-space-outlet='scene'><Bound session={session} myRole={myRole} /></div></TooltipProvider></QueryClientProvider>);
   await screen.findByTestId('scene-native-boundary');
@@ -166,6 +166,11 @@ describe('the viewfinder entry (acceptance 1)', () => {
     expect(trigger()).toBeEnabled();
     cleanup();
     await setup('viewer');
+    expect(trigger()).toBeDisabled();
+  });
+
+  it('is unavailable to a Commenter, who cannot change content', async () => {
+    await setup('commenter');
     expect(trigger()).toBeDisabled();
   });
 });

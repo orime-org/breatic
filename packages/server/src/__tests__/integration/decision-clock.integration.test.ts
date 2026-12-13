@@ -81,7 +81,7 @@ async function seedRelatedRequests(fixture: InvitationFixture): Promise<RequestR
     INSERT INTO project_members (project_id, user_id, role)
     VALUES (${fixture.projectId}, ${member.id}, 'viewer')
   `;
-  await roleUpgrades.request({ requesterUserId: member.id, projectId: fixture.projectId, projectName: "Clock Project" });
+  await roleUpgrades.request({ fromRole: "viewer", requesterUserId: member.id, projectId: fixture.projectId, projectName: "Clock Project" });
   await transfers.requestProjectTransfer(fixture.projectId, fixture.adminId, member.id);
   await projectJoins.request({ projectId: fixture.projectId, requesterUserId: guest.id });
   return Promise.all([

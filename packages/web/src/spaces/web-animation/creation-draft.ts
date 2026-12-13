@@ -8,7 +8,7 @@
  * Execute fixes the input and the action id; until the accept answers, edits are ignored, a second Execute joins the
  * same action and opening shows that submission. Closing while submitting hides the dialog and lets the submission go
  * on; the acceptance of its own action closes the draft (another action's never does), a refusal brings it back with
- * the user's input and the reason.
+ * the user's input and the reason. Losing the right to edit drops it, whatever its submission answers.
  */
 
 import type { WebAnimationAspect } from '@breatic/shared/space-content';
@@ -39,6 +39,8 @@ export type CreationDraftEvent =
   | { type: 'edit'; patch: Partial<CreationDraftInput> }
   | { type: 'execute'; actionId: string }
   | { type: 'close' }
+  /** The user may no longer edit. */
+  | { type: 'drop' }
   /** An accept answered; only the submission's own action closes the draft. */
   | { type: 'accepted'; actionId: string }
   | { type: 'refused'; error: string | null };
@@ -54,6 +56,7 @@ export const CREATION_DRAFT_CLOSED: CreationDraftState = { status: 'closed' };
  * @throws {never} Never.
  */
 export function transitionCreationDraft(state: CreationDraftState, event: CreationDraftEvent): CreationDraftState {
+  if (event.type === 'drop') return CREATION_DRAFT_CLOSED;
   switch (state.status) {
     case 'closed':
       return event.type === 'open' ? { status: 'drafting', open: true, input: event.input, error: null, retry: event.retry } : state;

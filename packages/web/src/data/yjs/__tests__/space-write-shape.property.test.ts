@@ -23,8 +23,8 @@ import { type CanvasNodeFields, type DocSizeStatus, type NodeMediaFields } from 
 import { updateShape } from '@breatic/shared/update-shape';
 import { P_FULL, P_OVER } from '@web/data/yjs/__tests__/helpers/size-v2-fixtures';
 import {
-  addEdge, addNode, addReply, appendNodeSlotItem, createGroup, editAnnotationBody, editReply,
-  expandGroup, removeEdge, removeElements, removeNode, removeNodeSlotItem, removeReply,
+  addEdge, addNode, appendNodeSlotItem, createGroup,
+  expandGroup, removeEdge, removeElements, removeNode, removeNodeSlotItem,
   resizeGroup, restoreNodeMedia, runCanvasUndoBatch, setGroupBackground, setNodeExtractedText, setNodeLocked,
   setNodeMode, setNodeModel, setNodeName, setNodeParams, setNodeParent, setNodePosition, setNodeSlotValue,
   setNodeTemplateNode, writeSnapshotNodes, _resetCanvasUndoCacheForTests,
@@ -85,8 +85,14 @@ function loadC0(): void {
   ];
   for (const seed of seeds) expect(addNode(P, SRC, seed)).toEqual({ ok: true });
   expect(addEdge(P, SRC, { id: 'e1', source: 'img1', target: 'txt1' })).toBe(true);
-  expect(addReply(P, SRC, 'ann1', { id: 'r1', content: 'one', createdBy: 'u', createdAt: 1 })).toBe(true);
-  expect(addReply(P, SRC, 'ann1', { id: 'r2', content: 'two', createdBy: 'u', createdAt: 2 })).toBe(true);
+  // The note's replies, as collab writes them (inner#2291): maps pushed onto its replies.
+  const source = getDoc(docName.canvasSpace(P, SRC));
+  const replies = ((source.getMap('nodesMap').get('ann1') as Y.Map<unknown>).get('data') as Y.Map<unknown>).get('replies') as Y.Array<Y.Map<unknown>>;
+  for (const [id, content, createdAt] of [['r1', 'one', 1], ['r2', 'two', 2]] as const) {
+    const reply = new Y.Map<unknown>();
+    replies.push([reply]);
+    for (const [key, value] of Object.entries({ id, content, createdBy: 'u', createdAt })) reply.set(key, value);
+  }
   setStoryboardShots(P, SRC, 'v1', [3, 3, 4]);
   expect(readShots(P, SRC, 'v1')?.length).toBe(3);
   Y.applyUpdate(getDoc(NAME), Y.encodeStateAsUpdate(getDoc(docName.canvasSpace(P, SRC))), 'remote');
@@ -113,12 +119,9 @@ const CALLS: ReadonlyArray<readonly [string, () => void]> = [
   }],
   ['createGroup', () => { fresh += 1; createGroup(P, S, node(`grp${fresh}`, 'group'), [{ id: 'img1', position: { x: 1, y: 1 } }]); }],
   ['addEdge', () => { fresh += 1; addEdge(P, S, { id: `edge${fresh}`, source: 'txt1', target: 'img1' }); }],
-  ['addReply', () => { fresh += 1; addReply(P, S, 'ann1', { id: `reply${fresh}`, content: 'new', createdBy: 'u', createdAt: 3 }); }],
   ['appendNodeSlotItem', () => { appendNodeSlotItem(P, S, 'img1', 'styleImages', 'u3', 4); }],
   ['setNodeExtractedText', () => { setNodeExtractedText(P, S, 'txt1', 'line1\nline2'); }],
   ['restoreNodeMedia', () => { restoreNodeMedia(P, S, 'img1', { content: 'https://example.com/b.png', media: {} as NodeMediaFields }); }],
-  ['editAnnotationBody', () => { editAnnotationBody(P, S, 'ann1', 'new body', 5); }],
-  ['editReply', () => { editReply(P, S, 'ann1', 'r1', 'new', 5); }],
   ['setNodeName', () => { setNodeName(P, S, 'img1', 'B'); }],
   ['setNodeTemplateNode', () => { setNodeTemplateNode(P, S, 'img1', { template: 't', key: 'k' }); }],
   ['setNodeParams', () => { setNodeParams(P, S, 'img1', { m: { a: 1 } }); }],
@@ -140,7 +143,6 @@ const CALLS: ReadonlyArray<readonly [string, () => void]> = [
   ['removeNode g1', () => { removeNode(P, S, 'g1'); }],
   ['removeNode g2', () => { removeNode(P, S, 'g2'); }],
   ['removeEdge', () => { removeEdge(P, S, 'e1'); }],
-  ['removeReply', () => { removeReply(P, S, 'ann1', 'r1'); }],
   ['removeElements group with members', () => { removeElements(P, S, ['g1', 'm1', 'm2'], []); }],
   ['removeElements group alone', () => { removeElements(P, S, ['g3'], []); }],
   ['removeElements group and one member', () => { removeElements(P, S, ['g1', 'm1'], []); }],

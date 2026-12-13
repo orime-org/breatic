@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { ProjectRole } from '@breatic/shared';
 import { apiDelete, apiGet, apiPatch } from '@web/data/api/request';
 
-export type MemberRole = 'owner' | 'editor' | 'viewer';
+export type MemberRole = ProjectRole;
 
 /**
  * The role relation row returned by `GET /projects/:id/members` (v10 §7.2.6).
@@ -37,7 +38,7 @@ export const membersApi = {
   },
   /**
    * `GET /projects/:id/members/transfer-candidates` — owner-only. The eligible
-   * owner-transfer recipients: active project members (editor / viewer) who are
+   * owner-transfer recipients: active project members (editor / commenter / viewer) who are
    * also active non-guest studio members (ADR D3). Carries the role relation
    * only (like `list`); the caller merges display profiles it already has.
    * @param projectId - The project whose transfer candidates to list.

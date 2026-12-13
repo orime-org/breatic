@@ -22,7 +22,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { projectAuthService } from "@breatic/core";
 import { ForbiddenError } from "@breatic/core";
-import { ROLE_RANK, t } from "@breatic/shared";
+import { hasRoleAtLeast, t } from "@breatic/shared";
 import type { ProjectRole } from "@breatic/shared";
 import type { AuthVariables } from "@server/middleware/auth.js";
 
@@ -55,7 +55,7 @@ export function requireRoleOnParam(
     if (role === null) {
       throw new ForbiddenError(t("server.error.forbidden"));
     }
-    if (ROLE_RANK[role] < ROLE_RANK[min]) {
+    if (!hasRoleAtLeast(role, min)) {
       throw new ForbiddenError(t("server.error.forbidden"));
     }
 

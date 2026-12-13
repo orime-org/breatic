@@ -21,7 +21,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AnnotationComposer } from '@web/spaces/canvas/annotation/AnnotationComposer';
 import { AnnotationEntry } from '@web/spaces/canvas/annotation/AnnotationEntry';
-import { NOTE_MAX_CHARS } from '@web/spaces/canvas/annotation/caps';
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 /**

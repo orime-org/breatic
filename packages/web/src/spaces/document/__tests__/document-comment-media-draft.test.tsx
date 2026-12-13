@@ -15,7 +15,7 @@
 
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import * as React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { documentBodyFragment, documentCommentThreads } from '@breatic/shared';
@@ -31,9 +31,14 @@ import {
 } from '@web/spaces/document/document-comment-draft-range';
 import { openMediaCommentDraft } from '@web/spaces/document/document-comment-entries';
 import { MEDIA_BLOCK_ID } from '@web/spaces/document/document-comment-media';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { domElementOf } from '@web/spaces/document/document-editor-view';
 import { useCommentAnchors } from '@web/spaces/document/use-comment-anchors';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -59,7 +64,7 @@ const PENDING = { id: 'pending', type: 'image', props: { uploadId: 'up-1', url: 
  * @returns The editor and its document.
  */
 function open(blocks: unknown[]): { editor: Editor; doc: Y.Doc } {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const { manager, extension } = createDocumentUndo(doc);
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),

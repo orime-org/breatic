@@ -21,16 +21,13 @@ export const SyncConfirmedResponseSchema = z.object({
 export type SyncConfirmRequest = z.infer<typeof SyncConfirmRequestSchema>;
 export type SyncConfirmedResponse = z.infer<typeof SyncConfirmedResponseSchema>;
 
-/**
- * Content documents whose unsynced edits the page counts before it lets the user leave. A Motion Space's document holds
- * only its annotations, which the page waits for like a Document's comments.
- */
-const CONFIRMING: ReadonlySet<DocKind> = new Set<DocKind>(["canvas", "document", "web_animation"]);
+/** Content documents whose unsynced edits the page counts before it lets the user leave. */
+const CONFIRMING: ReadonlySet<DocKind> = new Set<DocKind>(["canvas", "document"]);
 
 /**
  * Whether a document of this kind takes a sync confirmation: the page sends one and collab answers it (#1490 design §3.3).
  * @param kind - The document's kind.
- * @returns True for canvas, Document and Motion content documents.
+ * @returns True for canvas and Document content documents.
  * @throws {never} Never.
  */
 export function confirmsSync(kind: DocKind): boolean {

@@ -57,7 +57,7 @@ import {
   sessionId,
 } from "@breatic/core";
 import type { OwnSeat } from "@collab/services/connection-registry.js";
-import { parseDocName, READ_ONLY_COLLAB_TOKEN } from "@breatic/shared";
+import { canEditContent, parseDocName, READ_ONLY_COLLAB_TOKEN } from "@breatic/shared";
 import type { ProjectRole } from "@breatic/shared";
 
 /**
@@ -89,7 +89,7 @@ export interface AuthContext {
   };
   /**
    * The ceiling this handshake judged the connection by, or null when it
-   * takes no seat (meta doc, viewer, full document where the person holds no
+   * takes no seat (meta doc, viewer, commenter, full document where the person holds no
    * seat, unresolvable ceiling). The `connected` hook takes the seat
    * atomically under this cap; nothing is taken here, because the framework
    * can still abandon the connection before `connected`.
@@ -351,7 +351,7 @@ export function createAuthHook({
       // enforcement. Returning `{ connection: { readOnly } }` (the prior
       // bug) left every viewer connection writable — viewers could drag
       // canvas nodes around, bypassing the server path entirely.
-      // A connection is read-only when the viewer role forbids writes,
+      // A connection is read-only when the role forbids content writes (viewer, commenter),
       // OR the document is already at its connection cap, OR it is the
       // meta doc (no client writes that one, see below) — in the cap
       // case we degrade the extra connection to read-only rather
@@ -370,7 +370,7 @@ export function createAuthHook({
       //     doc already holds `cap` connections → this one is the extra),
       //     matching the old local `getConnectionsCount() >= cap`.
       //   - The count is evaluated only for roles that would otherwise be
-      //     writable: a viewer is already read-only, so we skip the Redis
+      //     writable: a viewer or commenter is already read-only, so we skip the Redis
       //     round-trip (the degrade log below then applies only to a real
       //     drop of an editor / owner).
       //   - THE OWNER GETS NO RESERVED SEAT. One predicate, everybody on
@@ -392,7 +392,7 @@ export function createAuthHook({
       const readsOnly = presentedToken === READ_ONLY_COLLAB_TOKEN;
       let atCapacity = false;
       let seatCap: number | null = null;
-      if (role !== "viewer" && !readsOnly && parsed.kind !== "meta") {
+      if (canEditContent(role) && !readsOnly && parsed.kind !== "meta") {
         // Resolving the ceiling is the one step here that can fail on OUR
         // data rather than on anything the user did: a tier value outside
         // the enum after a hand-written UPDATE, a missing account, a
@@ -484,7 +484,7 @@ export function createAuthHook({
       // Content docs are unaffected: a canvas or a document body is the
       // user's own work, it has no rules to enforce, and role decides.
       connectionConfig.readOnly =
-        parsed.kind === "meta" || role === "viewer" || readsOnly || atCapacity;
+        parsed.kind === "meta" || !canEditContent(role) || readsOnly || atCapacity;
 
       // NOTE: this connection takes its seat in the cross-instance registry
       // in the `connected` lifecycle hook (see hocuspocus.ts), NOT here; the

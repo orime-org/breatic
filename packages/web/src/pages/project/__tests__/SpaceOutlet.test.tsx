@@ -10,6 +10,7 @@ import * as Y from 'yjs';
 import { encodeInitialSpaceContent } from '@breatic/shared';
 
 import { SpaceOutlet } from '@web/pages/project/SpaceOutlet';
+import { SPACE_TYPES, type SpaceBodyProps } from '@web/spaces';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
@@ -151,5 +152,20 @@ describe('SpaceOutlet', () => {
     expect(screen.getByTestId('canvas-space')).not.toHaveAttribute(
       'data-readonly',
     );
+  });
+
+  // An archived project reaches the body with a viewer's role, so only `archived` lets the body name the archive
+  // as the reason it is read-only (inner#2291). The 3D entry is swapped for a probe that shows what it was handed.
+  it.each([true, false])('hands the body archived=%s', (archived) => {
+    const original = SPACE_TYPES['3d'].bodyComponent;
+    SPACE_TYPES['3d'].bodyComponent = (props: SpaceBodyProps) => (
+      <div data-testid='body-probe' data-archived={String(props.archived)} />
+    );
+    try {
+      renderOutlet(<SpaceOutlet projectId='p' spaceId='s' type='3d' readOnly={archived} myRole='viewer' archived={archived} />);
+      expect(screen.getByTestId('body-probe')).toHaveAttribute('data-archived', String(archived));
+    } finally {
+      SPACE_TYPES['3d'].bodyComponent = original;
+    }
   });
 });

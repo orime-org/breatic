@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Role-upgrade request routes — a viewer asks the owner for editor rights.
+ * Role-upgrade request routes — a viewer or commenter asks the owner for editor rights.
  *
  * Two mount points:
  *   - `/api/v1/projects/:pid/role-upgrade-requests`
- *       POST  — the viewer files a request
+ *       POST  — a viewer or commenter files a request
  *       GET   `/mine` — their own live request, for the button that turns into
  *               "requested · cancel"
  *   - `/api/v1/role-upgrade-requests/:requestId`
@@ -38,7 +38,7 @@ import {
   roleUpgradeRequestService,
   projectService,
 } from "@server/modules";
-import { t } from "@breatic/shared";
+import { canRequestEditorAccess, t } from "@breatic/shared";
 
 // ── Per-project endpoints (the requester's side) ───────────────────
 
@@ -52,10 +52,10 @@ const requestBodySchema = z.object({
 });
 
 /**
- * `POST /api/v1/projects/:pid/role-upgrade-requests` — a viewer asks the owner
+ * `POST /api/v1/projects/:pid/role-upgrade-requests` — a viewer or commenter asks the owner
  * for editor access.
  *
- * Gate: the caller must currently be `viewer` on the project. `editor` and
+ * Gate: the caller must currently be `viewer` or `commenter` on the project. `editor` and
  * `owner` callers get 403 — they have nothing to upgrade to.
  */
 projectRoleUpgradeRequests.post(
@@ -65,7 +65,7 @@ projectRoleUpgradeRequests.post(
   async (c) => {
     const user = c.get("user");
     const role = c.get("role");
-    if (role !== "viewer") {
+    if (!canRequestEditorAccess(role)) {
       throw new ForbiddenError(t("server.project.only_viewer_can_request_upgrade"));
     }
     const projectId = getProjectId(c);
@@ -77,6 +77,7 @@ projectRoleUpgradeRequests.post(
     // request's token); the route only forwards the Origin for the link.
     const filed = await roleUpgradeRequestService.request({
       requesterUserId: user.id,
+      fromRole: role === "commenter" ? "commenter" : "viewer",
       projectId,
       projectName: project.name,
       message: body.message ?? null,
@@ -96,7 +97,7 @@ projectRoleUpgradeRequests.post(
  * `GET /api/v1/projects/:pid/role-upgrade-requests/mine` — the caller's own
  * live request on this project, or null.
  *
- * Open to any project member rather than to viewers only: a request that was
+ * Open to any project member rather than to viewers and commenters only: a request that was
  * just approved leaves its filer an editor, and an editor asking "do I still
  * have one outstanding" deserves the honest answer (none) rather than a 403.
  */

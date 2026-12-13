@@ -208,6 +208,12 @@ export function attachDivider(group: HTMLElement, row: HTMLElement, editor: Divi
   /** Writes the two widths once, on release. */
   const onUp = (): void => {
     if (drag === null) return;
+    // The right to edit can go mid-drag (a role change lands over the wire): the drag is dropped, nothing written,
+    // as the canvas drops a node drag (inner#2291 design 7.2).
+    if (!editor.isEditable) {
+      onCancel();
+      return;
+    }
     const { left, right, last } = drag;
     drag = null;
     delete divider.dataset['dragging'];

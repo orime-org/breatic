@@ -35,8 +35,8 @@ import {
 import type { Route } from "@breatic/provider";
 import {
   ConsentSnapshotSchema,
+  canEditContent,
   RELAXED_MODERATION,
-  ROLE_RANK,
   encodeTaskFailure,
   extractPromptText,
   t,
@@ -127,7 +127,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   const { userId, projectId, model, params, asked, outputCount } = run;
   const role = await projectAuthService.loadProjectRole(userId, projectId);
   if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
-  if (ROLE_RANK[role] < ROLE_RANK.editor) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
+  if (!canEditContent(role)) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
   // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation.
   if (params[RELAXED_MODERATION] === true) {
     const studioId = await projectsRepo.findOwnerStudioId(projectId);

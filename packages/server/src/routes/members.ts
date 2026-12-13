@@ -41,7 +41,7 @@ members.get("/", requireRole("viewer"), async (c) => {
 
 /**
  * `GET /api/v1/projects/:pid/members/transfer-candidates` — the eligible
- * owner-transfer recipients (owner-only): active project members (editor /
+ * owner-transfer recipients (owner-only): active project members (editor / commenter /
  * viewer) who are ALSO active non-guest members of the project's studio
  * (ADR D3). Backs the transfer recipient picker so it never offers a recipient
  * the transfer would reject. The transfer itself runs via
@@ -56,7 +56,7 @@ members.get("/transfer-candidates", requireRole("owner"), async (c) => {
 });
 
 const patchBodySchema = z.object({
-  role: z.enum(["viewer", "editor"]),
+  role: z.enum(["viewer", "commenter", "editor"]),
 });
 
 /**

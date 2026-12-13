@@ -379,3 +379,13 @@ describe("the document size knobs (inner#1790, second version)", () => {
     }
   });
 });
+
+// inner#2291: how many annotation requests one user may send a minute, a knob operations may turn.
+describe("the annotation request limit", () => {
+  it("is read from the YAML, 120 a minute", async () => {
+    const yaml = readFileSync(resolve(import.meta.dirname, "../../../../config/collab.yaml"), "utf-8");
+    expect(yaml).toMatch(/^annotation_requests_per_minute\s*:\s*120\s*$/m);
+    const cfg = await loadConfig();
+    expect((cfg as { annotation_requests_per_minute?: unknown }).annotation_requests_per_minute).toBe(120);
+  });
+});

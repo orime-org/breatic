@@ -39,7 +39,7 @@ interface DocumentOutlineProps {
   editor: Editor;
   /** The body's scrolling viewport, once it is mounted. */
   viewport: HTMLElement | null;
-  /** True for a viewer: a jump scrolls and leaves the selection alone. */
+  /** True for a viewer or commenter: a jump scrolls and leaves the selection alone. */
   readOnly: boolean;
   /** Whether the comment panel is open beside the body; it takes width from the text. */
   commentsOpen: boolean;
@@ -218,7 +218,7 @@ const OutlineRow = React.memo(function OutlineRow({
  * @param root0 - Outline props.
  * @param root0.editor - The editor whose document it lists.
  * @param root0.viewport - The body's scrolling viewport.
- * @param root0.readOnly - True for a viewer.
+ * @param root0.readOnly - True for a viewer or commenter.
  * @param root0.commentsOpen - Whether the comment panel is open.
  * @returns The outline column.
  */

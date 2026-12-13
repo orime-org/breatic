@@ -115,6 +115,12 @@ throttle_enabled: true
 throttle_max_attempts: 200       # max attempts per address within the 60s window before a ban
 throttle_ban_time: 1             # ban duration in MINUTES (shared-throttle.ts sets the ban key with EX minutes*60 — NOT ms)
 
+# ── Annotation requests (inner#2291) ─────────────────────
+# annotation_requests_per_minute: annotation writes (notes, replies, resolves)
+#   one user may send in a 60s window, counted across collab instances; a
+#   request over it is answered BUSY and writes nothing.
+annotation_requests_per_minute: 120
+
 # ── Persistence ───────────────────────────────────
 # Quiet mode: suppress internal Hocuspocus logs (use our pino logger instead).
 quiet: true

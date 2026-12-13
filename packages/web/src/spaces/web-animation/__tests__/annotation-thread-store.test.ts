@@ -3,9 +3,9 @@
 
 /**
  * A Motion Space's annotation threads (#1490 design §10.2): the same BlockNote `YjsThreadStore` and size gate the
- * Document comments use, under the root key `webAnimationAnnotationThreads` of the Motion Space's own document. A
- * full Space refuses a new thread, and still lets the last comment of a thread go by removing the whole thread from
- * that root.
+ * Document comments use, under the root key `webAnimationAnnotationThreads` of the Motion Space's own document, written
+ * by collab on the writer's behalf (inner#2291). A full Space refuses a new thread before anything is sent, and still
+ * sends the deletion of a thread's last comment.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,11 @@ const { toast } = vi.hoisted(() => ({
   toast: { warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock('@web/lib/toast', () => ({ toast, muteToasts: vi.fn(), _unmuteToastsForTests: vi.fn() }));
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
@@ -30,6 +34,7 @@ const ANCHOR = { executionId: 'e0000000-0000-4000-8000-000000000001', timeSecond
 afterEach(() => {
   clearAllDocSizes();
   _resetForTests();
+  fakeCollab.reset();
   vi.clearAllMocks();
 });
 
@@ -58,15 +63,17 @@ describe('webAnimationAnnotationStore', () => {
     const before = Y.encodeStateAsUpdate(doc);
     await expect(store.createThread({ initialComment: { body: asCommentBody('x') as never }, metadata: { webAnimationAnchor: ANCHOR } })).rejects.toBeInstanceOf(SpaceFullError);
     expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+    expect(fakeCollab.types()).toEqual([]);
     expect(checkCommentAdd(store, false).ok).toBe(false);
   });
 
-  it('removes the whole thread from its own root when its last comment is deleted on a full Space', async () => {
-    const { doc, store } = open();
+  it('sends the deletion of a thread\'s last comment on a full Space', async () => {
+    const { store } = open();
     const thread = await store.createThread({ initialComment: { body: asCommentBody('x') as never }, metadata: { webAnimationAnchor: ANCHOR } });
     enterSize(NAME, 'F');
-    await store.deleteComment({ threadId: thread.id, commentId: thread.comments[0]!.id });
-    expect(webAnimationAnnotationThreads(doc).has(thread.id)).toBe(false);
+    const commentId = [...store.getThreads().get(thread.id)!.comments][0]!.id;
+    await expect(store.deleteComment({ threadId: thread.id, commentId })).resolves.toBeUndefined();
+    expect(fakeCollab.requests.at(-1)).toMatchObject({ type: 'annotation:comment:delete', payload: { threadId: thread.id, commentId } });
   });
 
   it('keeps the anchor it was created with through a reply, a resolve and a reopen', async () => {

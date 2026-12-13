@@ -3,6 +3,7 @@ import * as SheetPrimitive from '@radix-ui/react-dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
@@ -23,11 +24,12 @@ import { cn } from '@web/lib/utils';
  * visible at a time across the app (opening a new one closes any
  * peer). See `features/exclusive-overlay/use-exclusive-overlay.ts`.
  */
+const SheetRoot = closesWithEditRight(SheetPrimitive.Root);
 const Sheet = ({
   modal = false,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Root>) => (
-  <SheetPrimitive.Root modal={modal} {...props} />
+}: React.ComponentProps<typeof SheetRoot>) => (
+  <SheetRoot modal={modal} {...props} />
 );
 Sheet.displayName = 'Sheet';
 

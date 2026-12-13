@@ -5,7 +5,7 @@
 
 import { act } from '@testing-library/react';
 import { TextSelection } from '@tiptap/pm/state';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import type { DocumentProposal } from '@breatic/shared';
@@ -32,6 +32,11 @@ import {
 import { landedAt } from '@web/spaces/document/document-proposal-landing';
 import { isCurrentProposalLocation, type ProposalLocation } from '@web/spaces/document/document-proposal-location';
 import { useDocumentProposals } from '@web/stores/document-proposals';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 interface Fixture {
   readonly doc: Y.Doc;
@@ -71,7 +76,7 @@ function firstRun(handle: DocumentEditorHandle): { from: number; to: number } {
 async function open(): Promise<Fixture> {
   nextDocument += 1;
   const name = `project-p/document-location-state-${String(nextDocument)}`;
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const awareness = new Awareness(doc);
   const handle = getDocumentEditor(doc, name, {
     caretProvider: { awareness },

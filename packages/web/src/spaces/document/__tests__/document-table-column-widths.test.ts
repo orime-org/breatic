@@ -11,6 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { columnResizingPluginKey } from '@tiptap/pm/tables';
 
 import { documentBodyFragment } from '@breatic/shared';
 
@@ -126,5 +127,54 @@ describe('a row added to a table with set column widths', () => {
       [[140], [300]],
       [[140], [300]],
     ]);
+  });
+});
+
+// inner#2291 design 7.2: a column edge drag begun while the user may edit, released after the right to edit was lost,
+// writes nothing and ends the drag.
+describe('a column edge drag released after the right to edit is lost', () => {
+  /**
+   * Where a cell holding some text starts.
+   * @param editor - The editor.
+   * @param text - Its words.
+   * @returns The position before the cell.
+   */
+  function cellOf(editor: Editor, text: string): number {
+    let at = -1;
+    editor.prosemirrorState.doc.descendants((node, pos) => {
+      if (at < 0 && node.type.name === 'docTableCell' && node.textContent === text) at = pos;
+      return at < 0;
+    });
+    return at;
+  }
+
+  it('control: sets the column\'s width when released while the user may edit', () => {
+    const editor = open([{ cells: ['a1', 'b1'] }, { cells: ['a2', 'b2'] }]);
+    const view = editor.prosemirrorView!;
+    view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: cellOf(editor, 'a1') }));
+    view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100 }));
+    const before = widths(view.state.doc);
+
+    document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 300 }));
+
+    expect(widths(view.state.doc)).not.toEqual(before);
+    expect(columnResizingPluginKey.getState(view.state)?.dragging).toBeFalsy();
+  });
+
+  it('writes nothing and ends the drag', () => {
+    const editor = open([{ cells: ['a1', 'b1'] }, { cells: ['a2', 'b2'] }]);
+    const view = editor.prosemirrorView!;
+    view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: cellOf(editor, 'a1') }));
+    view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100 }));
+    expect(columnResizingPluginKey.getState(view.state)?.dragging).toBeTruthy();
+    const before = widths(view.state.doc);
+    // The right to edit is lost mid-drag; the page's guard makes the body read-only.
+    editor.isEditable = false;
+    expect(view.editable).toBe(false);
+
+    document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 300 }));
+
+    expect(widths(view.state.doc)).toEqual(before);
+    expect(columnResizingPluginKey.getState(view.state)?.dragging).toBeFalsy();
   });
 });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Role-upgrade request service — a viewer asks the owner for editor rights.
+ * Role-upgrade request service — a viewer or commenter asks the owner for editor rights.
  *
  * Five operations: `request` files one, `approve` / `reject` answer it,
  * `cancel` withdraws it, and `readdressOnOwnerChange` moves it to a project's
@@ -23,7 +23,7 @@
  *   2. it must still be pending, else 409 "already handled"
  *   3. it must not have timed out, else retire it and 409
  *   4. the caller must be the project's CURRENT owner, else 403
- *   5. the requester must still be a viewer, else retire it and 409
+ *   5. the requester must still hold the role they asked from (viewer or commenter), else retire it and 409
  *   6. write, settle, retire the bell entry, announce the outcome
  *
  * Steps 3 and 5 end the request as `failed` — `expired` and `invalidated`
@@ -65,6 +65,8 @@ import type { NotificationEntity, RequestFailedReason } from "@breatic/shared";
 
 interface RoleUpgradeRequestInput {
   requesterUserId: string;
+  /** The role the requester holds now. */
+  fromRole: "viewer" | "commenter";
   projectId: string;
   projectName: string;
   message?: string | null;
@@ -88,13 +90,13 @@ export interface FiledRequest {
  * that could have moved it had already run.
  *
  * The two carry the SAME `expires_at`, because they are two projections of one
- * fact and a viewer must never see them disagree. `createPending` reaps any
- * timed-out request on this key first, so a viewer whose earlier request was
+ * fact and the requester must never see them disagree. `createPending` reaps any
+ * timed-out request on this key first, so a requester whose earlier request was
  * never answered can file again rather than being locked out by their own
  * silence.
  * @param input - Requester, project, and the optional note.
  * @returns The new request's id and the bell entry announcing it.
- * @throws {ConflictError} when this viewer already has a live request here.
+ * @throws {ConflictError} when this requester already has a live request here.
  * @throws {NotFoundError} when the project is gone or has no active owner.
  */
 export async function request(
@@ -120,6 +122,7 @@ export async function request(
         projectId: input.projectId,
         requesterUserId: input.requesterUserId,
         requestedRole: "editor",
+        fromRole: input.fromRole,
         message: input.message ?? undefined,
         expiresAt,
         tx,
@@ -204,8 +207,8 @@ interface DecisionInput {
  * Owner approves a request: the requester becomes an editor.
  *
  * The premise check and the role write are one statement, so nothing can slip
- * between them — if the requester stopped being a viewer while the request
- * waited, nothing is written and the request is retired instead.
+ * between them — if the requester stopped holding the role they asked from
+ * while the request waited, nothing is written and the request is retired instead.
  * @param input - Request id and the deciding owner.
  * @throws {NotFoundError} when there is no such request.
  * @throws {ConflictError} when it was already handled, has timed out, or its
@@ -220,7 +223,7 @@ export async function approve(input: DecisionInput): Promise<void> {
   // concurrent decisions.
   const decider = await resolveActorProfile(input.ownerUserId);
   const outcome = await db.transaction<
-    Refused | { projectId: string; requesterUserId: string }
+    Refused | { projectId: string; requesterUserId: string; fromRole: "viewer" | "commenter" }
   >(async (tx) => {
     const opened = await openForDecision(tx, input);
     if (isRefused(opened)) return opened;
@@ -228,7 +231,7 @@ export async function approve(input: DecisionInput): Promise<void> {
     const won = await projectMembersRepo.updateRoleUnderOwner(
       req.projectId,
       req.requesterUserId,
-      "viewer",
+      req.fromRole,
       "editor",
       input.ownerUserId,
       tx,
@@ -248,7 +251,7 @@ export async function approve(input: DecisionInput): Promise<void> {
         // it is left exactly as it was.
         return { refusal: "forbidden" };
       }
-      // The requester is no longer the viewer this request was filed about —
+      // The requester no longer holds the role this request was filed from —
       // promoted by another route, or removed from the project. The request
       // has stopped being answerable, so it is settled rather than left to
       // occupy its slot for another week.
@@ -276,7 +279,7 @@ export async function approve(input: DecisionInput): Promise<void> {
       tx,
     });
     await accountActivityRepo.recordActivity({ userId: input.ownerUserId, projectId: req.projectId, kind: "project_action" }, tx);
-    return { projectId: req.projectId, requesterUserId: req.requesterUserId };
+    return { projectId: req.projectId, requesterUserId: req.requesterUserId, fromRole: req.fromRole };
   });
   // The refusal is raised only now: its own writes had to commit first.
   if (isRefused(outcome)) throw refusalError(outcome.refusal);
@@ -288,7 +291,7 @@ export async function approve(input: DecisionInput): Promise<void> {
     type: "member:role-changed",
     payload: {
       role: "editor",
-      previousRole: "viewer",
+      previousRole: outcome.fromRole,
       targetUserId: outcome.requesterUserId,
     },
   });
@@ -318,7 +321,7 @@ export async function reject(input: DecisionInput): Promise<void> {
       req.requesterUserId,
       tx,
     );
-    if (role !== "viewer") {
+    if (role !== req.fromRole) {
       await fail(req, "invalidated", tx);
       return { refusal: "conflict" };
     }
@@ -348,7 +351,7 @@ export async function reject(input: DecisionInput): Promise<void> {
 /**
  * The requester withdraws their own request, freeing the slot at once.
  *
- * Without this the viewer is held hostage by their own unanswered ask: the
+ * Without this the requester is held hostage by their own unanswered ask: the
  * unique index refuses a second one, and only time releases it. The owner's
  * bell entry goes down in the same transaction, since what it announced is
  * over.
@@ -441,7 +444,7 @@ export async function readdressOnOwnerChange(
  * The requester's own live request on a project, for the surface that replaces
  * their "request editor access" button with "requested · N days left · cancel".
  * @param projectId - The project being viewed.
- * @param requesterUserId - The signed-in viewer.
+ * @param requesterUserId - The signed-in viewer or commenter.
  * @returns Their live request, or null when they have none.
  */
 export async function findLive(
@@ -460,6 +463,8 @@ interface OpenRequest {
   id: string;
   projectId: string;
   requesterUserId: string;
+  /** The role the requester held when asking. */
+  fromRole: "viewer" | "commenter";
   notificationId: string | null;
 }
 
@@ -497,12 +502,13 @@ async function openForDecision(
     id: row.id,
     projectId: row.projectId,
     requesterUserId: row.requesterUserId,
+    fromRole: row.fromRole,
     notificationId: row.notificationId,
   };
   if (row.status !== "pending") return { refusal: "conflict" };
   if (row.expired) {
     // Nobody answered in time. Somebody has to write that down, or the row
-    // stays `pending` forever and holds this viewer's slot — a timed-out
+    // stays `pending` forever and holds this requester's slot — a timed-out
     // request is by definition the case where no other path runs.
     await fail(req, "expired", tx);
     return { refusal: "conflict" };

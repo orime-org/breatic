@@ -40,6 +40,7 @@ export const TRANSLATED_PRODUCT_NOUNS: ReadonlyMap<string, readonly string[]> =
     ["Slug", ["网址标识", "網址標識", "ハンドル", "핸들"]],
     ["Owner", ["所有者", "拥有者", "擁有者", "オーナー", "소유자"]],
     ["Editor", ["编辑者", "編輯者", "編集者", "편집자"]],
+    ["Commenter", ["评论者", "評論者", "批注者", "批註者", "コメンター", "코멘터"]],
     [
       "Viewer",
       [

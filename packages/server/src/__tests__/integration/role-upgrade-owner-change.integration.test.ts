@@ -126,7 +126,7 @@ async function scene(): Promise<Scene> {
  * @param requester - The viewer asking.
  */
 async function file(s: Scene, requester: string): Promise<void> {
-  await upgradeService.request({
+  await upgradeService.request({ fromRole: "viewer",
     requesterUserId: requester,
     projectId: s.project.id,
     projectName: s.project.name,

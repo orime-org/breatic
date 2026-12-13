@@ -16,14 +16,6 @@ import { useCanvasStore } from '@web/stores/canvas';
 import { useUIStore } from '@web/stores/ui';
 import { canvasSessions } from '@web/stores/canvas-session';
 
-vi.mock('@web/data/yjs/canvas-space', async (orig) => ({
-  ...(await orig<Record<string, unknown>>()),
-  addReply: () => true,
-  editAnnotationBody: () => true,
-  editReply: () => true,
-  removeReply: () => true,
-}));
-
 const warn = vi.fn();
 vi.mock('@web/lib/toast', () => ({ toast: { warning: (m: string) => warn(m) } }));
 

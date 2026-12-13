@@ -30,22 +30,22 @@ const CARD: CommentCardView = {
  * The card as a person sees it.
  * @param props - Who reads, and whether editing is offered.
  * @param props.role - Their role.
- * @param props.onEdit - Rewrites a comment, when the card offers it.
+ * @param props.onEdit - Hands a rewrite over, when the card offers it; false for a full Space.
  * @returns The render result.
  */
-function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?: (threadId: string, commentId: string, body: string) => Promise<boolean> }): ReturnType<typeof render> {
+function show({ role = 'editor', onEdit }: { role?: 'editor' | 'viewer'; onEdit?: (threadId: string, commentId: string, body: string) => boolean }): ReturnType<typeof render> {
   const noop = (): void => undefined;
   return render(
     <DocumentCommentCard card={CARD} marked={false} reading myRole={role} viewerId='u1' draft='' onDraft={noop}
-      onReply={async () => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} onEdit={onEdit} />,
+      onReply={() => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} onEdit={onEdit} />,
   );
 }
 
 afterEach(cleanup);
 
 describe('editing a comment on its card', () => {
-  it('offers the author their own comment and sends the words they rewrite', async () => {
-    const onEdit = vi.fn(async () => true);
+  it('offers the author their own comment and sends the words they rewrite, closing the box at once', () => {
+    const onEdit = vi.fn(() => true);
     show({ onEdit });
     const edits = screen.getAllByTestId('doc-comment-edit');
     expect(edits).toHaveLength(1);
@@ -55,11 +55,24 @@ describe('editing a comment on its card', () => {
     fillMentionBox(box, 'a warmer sky');
     fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
     expect(onEdit).toHaveBeenCalledWith('t1', 'c1', 'a warmer sky');
-    await vi.waitFor(() => expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull());
+    // Collab writes it (inner#2291); the box waits for no answer, and the send queue shows the words meanwhile.
+    expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull();
+  });
+
+  it('keeps the box open with its words when the rewrite could not go, and sends them on the next press', () => {
+    const onEdit = vi.fn(() => true).mockReturnValueOnce(false);
+    show({ onEdit });
+    fireEvent.click(screen.getByTestId('doc-comment-edit'));
+    fillMentionBox(screen.getByTestId('doc-comment-edit-input'), 'a warmer sky');
+    fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
+    expect(mentionBoxText(screen.getByTestId('doc-comment-edit-input'))).toBe('a warmer sky');
+    fireEvent.click(screen.getByTestId('doc-comment-edit-save'));
+    expect(onEdit).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('doc-comment-edit-input')).toBeNull();
   });
 
   it('offers nothing to someone who may only read, or on a card that does not edit', () => {
-    show({ role: 'viewer', onEdit: async () => true });
+    show({ role: 'viewer', onEdit: () => true });
     expect(screen.queryByTestId('doc-comment-edit')).toBeNull();
     cleanup();
     show({});
@@ -78,7 +91,7 @@ describe('the reply box on a card whose annotations send no notices (inner#2342)
     render(
       <MentionRosterProvider members={[{ id: '22222222-2222-4222-8222-222222222222', name: 'Bo', avatarUrl: null }]}>
         <DocumentCommentCard card={CARD} marked={false} reading myRole='editor' viewerId='u1' draft='' onDraft={noop}
-          onReply={async () => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} allowMentions={allowMentions} />
+          onReply={() => true} onResolve={noop} onReopen={noop} onDelete={noop} onDeleteReply={noop} allowMentions={allowMentions} />
       </MentionRosterProvider>,
     );
     const editor = mentionBoxEditor(screen.getByTestId('doc-comment-reply-input'));

@@ -8,11 +8,11 @@
  * layer. A project invite no longer takes effect immediately: the owner creates
  * a `pending` row, the invitee confirms via the bell notification or an email
  * link, and only then becomes a `project_members` row. The granted role is
- * `editor` | `viewer` only — `owner` is never invited.
+ * `editor` | `commenter` | `viewer` only — `owner` is never invited.
  */
 
 /** The role an invite may grant — never `owner`. */
-export type InvitableProjectRole = "editor" | "viewer";
+export type InvitableProjectRole = "editor" | "commenter" | "viewer";
 
 /**
  * Project invitation lifecycle status (mirror of the studio invite lifecycle).

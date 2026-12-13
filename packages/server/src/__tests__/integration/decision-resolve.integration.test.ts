@@ -140,7 +140,7 @@ describe("a token resolves to exactly one request, whichever flow it is", () => 
       invitedBy: scene.ownerId,
       expiresAt: IN_A_WEEK(),
     });
-    const { id: roleUpgradeId } = await roleUpgradeRequestsRepo.createPending({
+    const { id: roleUpgradeId } = await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId: scene.projectId,
       requesterUserId: scene.memberId,
       requestedRole: "editor",

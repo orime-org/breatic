@@ -10,9 +10,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
-import { deriveId, type DocumentProposal } from '@breatic/shared';
+import { AnnotationRpcRequestSchema, deriveId, type DocumentProposal } from '@breatic/shared';
 
 import { assetsApi } from '@web/data/api/assets';
 import { _resetForTests, getDoc } from '@web/data/yjs/manager';
@@ -28,10 +27,16 @@ import {
 import { landedAt, landProposal, sourceAt, sourceSpot } from '@web/spaces/document/document-proposal-landing';
 import { setTableFullscreen, tableFullscreenIn } from '@web/spaces/document/document-table-fullscreen';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 afterEach(() => {
   _resetDocumentEditorCacheForTests();
   _resetForTests();
+  fakeCollab.reset();
   document.body.innerHTML = '';
 });
 
@@ -39,13 +44,15 @@ afterEach(() => {
  * A mounted document holding some Markdown, with comments and undo wired the
  * way a document Space gets them.
  * @param markdown - What it holds.
- * @param inProject - Whether the body is open as a Space of a Project.
  * @returns The handle.
  */
-async function open(markdown: string, inProject = false): Promise<DocumentEditorHandle> {
+async function open(markdown: string): Promise<DocumentEditorHandle> {
   const name = `project-p/document-${String(Math.random())}`;
-  // A body open in this tab, as a Space is, names its Project through the document manager.
-  const doc = inProject ? getDoc(name) : new Y.Doc();
+  // A body open in this tab, as a Space is, names its Project and its connection through the document manager;
+  // its comments go to collab over that connection (inner#2291).
+  const doc = getDoc(name);
+  // The comment store sends what the user writes to collab under its author (inner#2291).
+  fakeCollab.caller.userId = 'user-1';
   const handle = getDocumentEditor(doc, name, {
     caretProvider: { awareness: new Awareness(doc) },
     readWho: () => ({ role: 'editor', viewerId: 'user-1' }),
@@ -192,6 +199,24 @@ describe('a rewrite put on as a comment (review round 4)', () => {
   });
 });
 
+// inner#2291 design 4.3 (user 2026-12-10): an Agent-landed comment carries the whole rewrite, as on main; no
+// NOTE_MAX_CHARS cut on the way, and the request it sends is one collab's schema takes.
+describe('a long rewrite put on as a comment', () => {
+  it('reaches collab whole, in a request the annotation schema accepts', async () => {
+    const handle = await open('Morning light falls on the table.');
+    const parts = ['a'.repeat(150), 'b'.repeat(150), 'c'.repeat(150)];
+
+    const result = await landProposal(handle, proposalOn(handle, 0, { kind: 'rewrite', body: parts.join('\n\n') }), 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
+
+    const sent = fakeCollab.requests.filter((r) => r.type === 'annotation:thread:create');
+    expect(sent).toHaveLength(1);
+    const body = sent[0]!.payload.body as Array<{ content: Array<{ text: string }> }>;
+    expect(body.map((p) => p.content.map((c) => c.text).join(''))).toEqual(parts);
+    expect(AnnotationRpcRequestSchema.safeParse({ id: sent[0]!.id, type: sent[0]!.type, payload: sent[0]!.payload }).success).toBe(true);
+    expect(result).toMatchObject({ outcome: 'applied', how: 'comment' });
+  });
+});
+
 describe('a rewrite', () => {
   it('replaces the block with the body, and one undo puts it back', async () => {
     const handle = await open('Before.\n\nMorning light falls on the table.\n\nAfter.');
@@ -247,6 +272,15 @@ describe('what is checked before anything is written', () => {
 
     expect(await landProposal(handle, proposalOn(handle, 0, { kind: 'rewrite', body: 'Two.' }), 'write', () => ({ available: true, writeAccess: 'denied' }), { name: '', text: '' })).toEqual({ outcome: 'readOnly' });
     expect(blocks(handle).map((b) => b.text)).toEqual(['One.']);
+  });
+
+  // A connection without an editing seat: collab writes the comment, so the page's connection needs no writes (inner#2291).
+  it.each([['denied', 'applied'], ['unknown', 'failed']] as const)('puts on a comment while the connection\'s write access is %s: %s', async (writeAccess, outcome) => {
+    const handle = await open('The hero arrives.');
+    const proposal = proposalOn(handle, 0, { kind: 'comment', quote: 'hero', body: 'Who?' });
+
+    expect(await landProposal(handle, proposal, 'comment', () => ({ available: true, writeAccess }), { name: '', text: '' })).toMatchObject({ outcome });
+    expect(marked(handle).map((m) => m.text)).toEqual(outcome === 'applied' ? ['hero'] : []);
   });
 
   it('says the block is gone when it was deleted', async () => {
@@ -435,7 +469,7 @@ describe('our own media in a proposal (review round 4; inner#2171 design §5.2)'
     const spy = vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue({ assetUrlPrefix: ours } as never);
     const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: { [`${ours}a.png`]: `${ours}a-copy.png` }, media: {} } as never);
     try {
-      const handle = await open('One.', true);
+      const handle = await open('One.');
 
       await landProposal(
         handle,
@@ -459,7 +493,7 @@ describe('our own media in a proposal (review round 4; inner#2171 design §5.2)'
     const spy = vi.spyOn(assetsApi, 'fetchUploadConfig').mockResolvedValue({ assetUrlPrefix: ours } as never);
     const paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(new Error('offline'));
     try {
-      const handle = await open('One.', true);
+      const handle = await open('One.');
 
       const result = await landProposal(handle, proposalOn(handle, 0, { body: `![own](${ours}a.png)` }), 'write', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
 

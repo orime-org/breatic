@@ -25,13 +25,18 @@
  * TDD: red because neither export exists yet.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { CommentsExtension } from '@blocknote/core/comments';
 
 import { documentBodyFragment, documentCommentThreads } from '@breatic/shared';
 
+// Collab writes every thread (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
+
+import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { toCommentUsers } from '@web/spaces/document/document-comment-thread-store';
 
@@ -43,7 +48,14 @@ afterEach(() => {
   mounted.splice(0).forEach((editor) => {
     editor.unmount();
   });
+  _resetForTests();
 });
+
+/**
+ * A document Space's document, opened under its name so its comments can be sent.
+ * @returns The document.
+ */
+const spaceDoc = (): Y.Doc => getDoc(docName.documentSpace('p1', 'd1'));
 
 /**
  * Opens an editor with comments wired to the document given.
@@ -96,7 +108,7 @@ describe('documentCommentsExtension', () => {
   });
 
   it('writes a new thread into the map beside the body', async () => {
-    const doc = new Y.Doc();
+    const doc = spaceDoc();
     const editor = open(doc);
     const comments = editor.getExtension(CommentsExtension)!;
 
@@ -106,7 +118,7 @@ describe('documentCommentsExtension', () => {
   });
 
   it('reports no position for a thread the body does not mark', async () => {
-    const doc = new Y.Doc();
+    const doc = spaceDoc();
     const editor = open(doc);
     const comments = editor.getExtension(CommentsExtension)!;
 

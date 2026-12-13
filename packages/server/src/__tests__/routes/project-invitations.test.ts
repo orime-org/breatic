@@ -72,4 +72,16 @@ describe("POST /projects/:pid/invitations", () => {
     expect(text).not.toContain("/decision");
     expect(createInvite).toHaveBeenCalledWith(PID, "user-1", "b@x.com", "viewer", expect.any(String));
   });
+
+  it("accepts commenter as the invited role", async () => {
+    const app = createApp();
+    const res = await app.request(`/api/v1/projects/${PID}/invitations`, {
+      method: "POST",
+      headers: { ...AUTH, Origin: "https://app.test" },
+      body: JSON.stringify({ email: "b@x.com", role: "commenter" }),
+    });
+
+    expect(res.status).toBe(201);
+    expect(createInvite).toHaveBeenCalledWith(PID, "user-1", "b@x.com", "commenter", expect.any(String));
+  });
 });

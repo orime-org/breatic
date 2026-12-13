@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { annotationRights } from '@web/spaces/canvas/annotation/rights';
+import { annotationRights, canPostAnnotations } from '@web/spaces/canvas/annotation/rights';
 
 const AUTHOR = 'u-author';
 const SOMEONE_ELSE = 'u-other';
@@ -33,6 +33,20 @@ describe('who may do what to an annotation or a reply', () => {
         authorId: AUTHOR,
       }),
     ).toEqual({ canEdit: false, canDelete: true });
+  });
+
+  it('lets a commenter write, and lets them touch only their own', () => {
+    expect(canPostAnnotations('commenter')).toBe(true);
+    expect(
+      annotationRights({ role: 'commenter', viewerId: AUTHOR, authorId: AUTHOR }),
+    ).toEqual({ canEdit: true, canDelete: true });
+    expect(
+      annotationRights({ role: 'commenter', viewerId: SOMEONE_ELSE, authorId: AUTHOR }),
+    ).toEqual({ canEdit: false, canDelete: false });
+  });
+
+  it('lets every role but a viewer post', () => {
+    expect((['viewer', 'commenter', 'editor', 'owner'] as const).map(canPostAnnotations)).toEqual([false, true, true, true]);
   });
 
   it('gives a viewer nothing to do, not even on something they wrote', () => {

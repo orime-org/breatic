@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { ProjectRole } from '@breatic/shared';
 import * as Sentry from '@sentry/react';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
@@ -31,7 +32,7 @@ import { rememberSession } from '@web/lib/session-seen';
  * page load would briefly flash the login page before the cookie
  * check returned.
  */
-export type UserRole = 'owner' | 'editor' | 'viewer' | null;
+export type UserRole = ProjectRole | null;
 
 export interface CurrentUser {
   id: string;

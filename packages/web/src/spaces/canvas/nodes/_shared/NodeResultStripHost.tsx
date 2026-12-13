@@ -4,7 +4,7 @@
 /**
  * A picture, video or sound node's result row, bound to its canvas (inner#2037): a click on a result puts it on the node,
  * the split square splits them, both behind the node's lock, and puts the group it built in front of the user; a
- * viewer sees the row and changes nothing. The row waits while a run is in flight on the node.
+ * viewer or commenter sees the row and changes nothing. The row waits while a run is in flight on the node.
  */
 
 import * as React from 'react';

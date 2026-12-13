@@ -21,6 +21,11 @@ import { _resetDocumentEditorCacheForTests, type DocumentEditorHandle } from '@w
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 const reveal = vi.hoisted(() => vi.fn());
 vi.mock('@web/spaces/document/document-table-reveal', () => ({ revealInTable: reveal }));
@@ -35,7 +40,7 @@ describe('media comments on the document page', () => {
   let handle: DocumentEditorHandle;
 
   beforeEach(async () => {
-    doc = new Y.Doc();
+    doc = newSpaceDoc();
     awareness = new Awareness(doc);
     const { result } = renderHook(() =>
       useDocumentEditor({ doc, name: NAME, caretProvider: { awareness }, readWho: () => ({ role: 'editor', viewerId: 'u1' }) }),

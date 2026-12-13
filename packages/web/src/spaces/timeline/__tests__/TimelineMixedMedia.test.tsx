@@ -31,6 +31,7 @@ import type * as MediaUploadModule from '@web/data/upload/media-upload';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { writeUserPreference } from '@web/lib/user-preferences-storage';
 import { formatShortcut } from '@web/spaces/canvas/format-shortcut';
@@ -1137,5 +1138,103 @@ describe('upload placeholders (design §4.5, §7.1-§7.3)', () => {
       }, 'timeline-upload');
     });
     await waitFor(() => expect(invalidate.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey) === JSON.stringify(timelineMediaQueryKey(PROJECT, 'audio')))).toBe(true));
+  });
+});
+
+describe('text and position drafts when the right to edit is lost (inner#2291 design 7.2)', () => {
+  /**
+   * Select the text clip and type into its body, size and X without leaving the fields.
+   * @returns The view, its cache, the document and the stored X shown before typing.
+   */
+  async function typeUnsent(): Promise<{ view: RenderResult; client: QueryClient; doc: Y.Doc; storedX: string }> {
+    const doc = seed([TEXT]);
+    const { view, client } = show();
+    fireEvent.click(await screen.findByTestId('timeline-clip-' + TEXT.id));
+    const storedX = (screen.getByTestId('timeline-clip-x') as HTMLInputElement).value;
+    fireEvent.change(screen.getByTestId('timeline-clip-text-body'), { target: { value: 'Unsent words' } });
+    fireEvent.change(screen.getByTestId('timeline-clip-text-size'), { target: { value: '99' } });
+    fireEvent.change(screen.getByTestId('timeline-clip-x'), { target: { value: '500' } });
+    return { view, client, doc, storedX };
+  }
+
+  it('commits the typed body and X on leaving them while the user may still edit', async () => {
+    await typeUnsent();
+    fireEvent.blur(screen.getByTestId('timeline-clip-text-body'));
+    fireEvent.blur(screen.getByTestId('timeline-clip-x'));
+    await waitFor(() => expect(storedClips()[TEXT.id]).toMatchObject({ text: { body: 'Unsent words', size: 0.06 } }));
+    expect((storedClips()[TEXT.id]?.transform as { frameX: number }).frameX).not.toBe(0);
+  });
+
+  it('shows the stored text while read-only, and after the right returns shows stored values and commits nothing', async () => {
+    const { view, client, doc, storedX } = await typeUnsent();
+    const before = Y.encodeStateAsUpdate(doc);
+    view.rerender(body(client, SPACE, true));
+    expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue(TEXT.text.body);
+    expect(screen.getByTestId('timeline-clip-text-size')).toHaveValue('65');
+    view.rerender(body(client));
+    expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue(TEXT.text.body);
+    expect(screen.getByTestId('timeline-clip-text-size')).toHaveValue('65');
+    expect(screen.getByTestId('timeline-clip-x')).toHaveValue(storedX);
+    fireEvent.blur(screen.getByTestId('timeline-clip-text-body'));
+    fireEvent.blur(screen.getByTestId('timeline-clip-text-size'));
+    fireEvent.blur(screen.getByTestId('timeline-clip-x'));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+  });
+
+  // A Space hidden while the right goes and comes back may never render the read-only value (React renders a hidden
+  // subtree at its own pace), so the readOnly prop alone cannot drop the draft; the loss counted where the right is
+  // given does. Modelled directly: the prop stays false while the region's right goes true, false, true.
+  describe('when the right of the region goes and comes back without the Space rendering read-only', () => {
+    /**
+     * Select the text clip and type into its body without leaving it, in a region whose right is given.
+     * @returns The view, its cache and the document.
+     */
+    async function typeInRegion(): Promise<{ view: RenderResult; client: QueryClient; doc: Y.Doc }> {
+      const doc = seed([TEXT]);
+      const client = newClient();
+      const view = render(<EditRightProvider value>{body(client)}</EditRightProvider>);
+      fireEvent.click(await screen.findByTestId('timeline-clip-' + TEXT.id));
+      fireEvent.change(screen.getByTestId('timeline-clip-text-body'), { target: { value: 'Unsent words' } });
+      return { view, client, doc };
+    }
+
+    it('shows the stored text and commits nothing on leaving the body', async () => {
+      const { view, client, doc } = await typeInRegion();
+      const before = Y.encodeStateAsUpdate(doc);
+      view.rerender(<EditRightProvider value={false}>{body(client)}</EditRightProvider>);
+      view.rerender(<EditRightProvider value>{body(client)}</EditRightProvider>);
+      expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue(TEXT.text.body);
+      fireEvent.blur(screen.getByTestId('timeline-clip-text-body'));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+      expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+    });
+
+    it('control: keeps the draft when the right never went', async () => {
+      const { view, client } = await typeInRegion();
+      view.rerender(<EditRightProvider value>{body(client)}</EditRightProvider>);
+      expect(screen.getByTestId('timeline-clip-text-body')).toHaveValue('Unsent words');
+    });
+  });
+});
+
+// inner#2291 design 7.2: the properties drop their drafts on a loss by remounting, and a list open in them still
+// answers that loss before it goes, so the user is told why it went.
+describe('the track list open in a clip\'s properties when the right to edit goes', () => {
+  it('is put away with one notice', async () => {
+    seed([VIDEO, IMAGE]);
+    const client = newClient();
+    const view = render(<EditRightProvider value>{body(client)}</EditRightProvider>);
+    const user = userEvent.setup();
+    fireEvent.click(await screen.findByTestId('timeline-clip-' + IMAGE.id));
+    await user.click(screen.getByTestId('timeline-clip-track'));
+    expect(await screen.findByRole('option', { name: '新建轨道' })).toBeInTheDocument();
+    vi.mocked(toast.warning).mockClear();
+
+    view.rerender(<EditRightProvider value={false}>{body(client)}</EditRightProvider>);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+
+    expect(screen.queryByRole('option', { name: '新建轨道' })).toBeNull();
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledTimes(1);
   });
 });

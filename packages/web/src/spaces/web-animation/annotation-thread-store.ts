@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A Motion Space's annotation threads (#1490 design §10.2): the same BlockNote `YjsThreadStore`, authorization and
+ * A Motion Space's annotation threads (#1490 design §10.2): the same thread store, authorization and
  * size gate the Document comments use, under the root key `webAnimationAnnotationThreads` of the Motion Space's own
  * document. No editor is involved: the Space reads and writes the store directly.
  */
 
-import { YjsThreadStore } from '@blocknote/core/yjs';
 import type * as Y from 'yjs';
 
 import { webAnimationAnnotationThreads } from '@breatic/shared';
 
 import { documentCommentAuth, type DocumentCommentAuthInput } from '@web/spaces/document/document-comment-auth';
+import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
 import { sizeGated } from '@web/spaces/document/document-comment-thread-store';
 
 /** What the store is built from. */
@@ -29,10 +29,15 @@ export interface AnnotationStoreOptions {
  * @returns The size-gated store.
  * @throws {never} Never.
  */
-export function webAnimationAnnotationStore(options: AnnotationStoreOptions): YjsThreadStore {
+export function webAnimationAnnotationStore(options: AnnotationStoreOptions): CollabThreadStore {
   return sizeGated(
-    new YjsThreadStore(options.readWho().viewerId ?? '', webAnimationAnnotationThreads(options.doc), documentCommentAuth(options.readWho)),
+    new CollabThreadStore(
+      options.readWho().viewerId ?? '',
+      options.doc,
+      webAnimationAnnotationThreads(options.doc),
+      { surface: 'motion' },
+      documentCommentAuth(options.readWho),
+    ),
     options.doc,
-    webAnimationAnnotationThreads,
   );
 }

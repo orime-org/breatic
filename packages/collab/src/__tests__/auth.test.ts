@@ -650,6 +650,22 @@ describe("createAuthHook", () => {
     expect(ownSpy).not.toHaveBeenCalled();
   });
 
+  it("E-A05b makes a commenter's content connection read-only, with no seat and no cap lookup", async () => {
+    const { ctx, connectionConfig, resolveSpy, countSpy, ownSpy } = await capCase({ count: 0, role: "commenter" });
+    expect(connectionConfig.readOnly).toBe(true);
+    expect(ctx.seatCap).toBeNull();
+    expect(resolveSpy).not.toHaveBeenCalled();
+    expect(countSpy).not.toHaveBeenCalled();
+    expect(ownSpy).not.toHaveBeenCalled();
+  });
+
+  it("E-A05c keeps an editor writable with a seat beside a commenter", async () => {
+    const { ctx, connectionConfig, resolveSpy } = await capCase({ count: 0, role: "editor" });
+    expect(connectionConfig.readOnly).toBe(false);
+    expect(ctx.seatCap).toBe(2);
+    expect(resolveSpy).toHaveBeenCalledTimes(1);
+  });
+
   it("E-A06 gives the meta doc no seat and asks nothing about the cap", async () => {
     const { ctx, connectionConfig, resolveSpy, countSpy, ownSpy } = await capCase({
       count: 999,

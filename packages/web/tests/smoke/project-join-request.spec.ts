@@ -99,7 +99,7 @@ test('B asks to join from the card; A approves as Editor; B walks in', async ({ 
   const dialog = pageB.getByTestId('join-project-dialog');
   await expect(dialog.getByText('You\'re not a member of this project')).toBeVisible();
   expect(pageB.url()).toContain(`/studio/${studioSlug}/projects`);
-  await dialog.getByLabel('Message to the owner (optional)').fill('I cut the trailer');
+  await dialog.getByLabel('Message to the Owner (optional)').fill('I cut the trailer');
   await dialog.getByRole('button', { name: 'Request to join' }).click();
   await expect(dialog.getByText('Request sent')).toBeVisible();
   await dialog.getByRole('button', { name: 'OK' }).click();

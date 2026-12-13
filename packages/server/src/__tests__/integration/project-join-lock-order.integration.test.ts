@@ -390,7 +390,7 @@ describe("a role upgrade decision against an owner change", () => {
       INSERT INTO project_members (project_id, user_id, role, added_by)
       VALUES (${s.projectId}, ${viewerId}, 'viewer', ${s.ownerId})
     `;
-    const { requestId } = await roleUpgradeService.request({
+    const { requestId } = await roleUpgradeService.request({ fromRole: "viewer",
       requesterUserId: viewerId,
       projectId: s.projectId,
       projectName: "Project",
@@ -639,7 +639,7 @@ async function pendingUpgrade(s: Awaited<ReturnType<typeof scene>>): Promise<{ v
   const viewerId = await insertUser();
   await sql`INSERT INTO studio_members (studio_id, user_id, role) VALUES (${s.studioId}, ${viewerId}, 'maintainer')`;
   await sql`INSERT INTO project_members (project_id, user_id, role, added_by) VALUES (${s.projectId}, ${viewerId}, 'viewer', ${s.ownerId})`;
-  const filed = await roleUpgradeService.request({ requesterUserId: viewerId, projectId: s.projectId, projectName: "Project" });
+  const filed = await roleUpgradeService.request({ fromRole: "viewer", requesterUserId: viewerId, projectId: s.projectId, projectName: "Project" });
   return { viewerId, requestId: filed.requestId };
 }
 

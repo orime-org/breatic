@@ -32,7 +32,7 @@ import { threadRangesByThread } from '@web/spaces/document/document-comment-rang
 import { domElementOf } from '@web/spaces/document/document-editor-view';
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
 
-/** The draft card's id and where it is aimed: at words, or at a media block. */
+/** The id of a card whose thread is not written yet and where it is aimed: at words, or at a media block. */
 export type DraftAnchor =
   | { readonly id: string; readonly from: number }
   | { readonly id: string; readonly mediaBlockId: string };
@@ -49,6 +49,9 @@ export interface CommentAnchors {
   readonly measuredFor: DraftAnchor | null;
 }
 
+/** No comment being sent, one array for every such answer. */
+const NOT_SENDING: readonly DraftAnchor[] = [];
+
 /** Nothing measured, one object for every such answer. */
 const NOTHING: CommentAnchors = { tops: new Map(), measuredFor: null };
 
@@ -64,6 +67,8 @@ const NOTHING: CommentAnchors = { tops: new Map(), measuredFor: null };
  * @param draft - The draft card's id and where it is aimed, while one is
  *   open. Held steady by the caller: this re-measures whenever it changes,
  *   and a fresh object per render would do that on every keystroke.
+ * @param sending - The comments being sent, the same way and held steady
+ *   too.
  * @returns Each thread's top, and the draft they were measured for.
  */
 export function useCommentAnchors(
@@ -71,6 +76,7 @@ export function useCommentAnchors(
   threadIds: readonly string[],
   column: React.RefObject<HTMLElement | null>,
   draft: DraftAnchor | null = null,
+  sending: readonly DraftAnchor[] = NOT_SENDING,
 ): CommentAnchors {
   const [anchors, setAnchors] = React.useState(NOTHING);
   // The ids as one string, so an effect can depend on WHICH threads rather
@@ -92,18 +98,20 @@ export function useCommentAnchors(
       const top = origin.getBoundingClientRect().top;
       const next = new Map<string, number>();
       const stale: string[] = [];
-      if (draft !== null && 'mediaBlockId' in draft) {
-        // Read off the body on every measure: text added above the block
-        // moves it without the draft changing.
-        const block = blockElement(view, draft.mediaBlockId);
-        if (block === null) stale.push(draft.id);
-        else next.set(draft.id, block.getBoundingClientRect().top - top);
-      } else if (draft !== null) {
-        try {
-          next.set(draft.id, view.coordsAtPos(draft.from).top - top);
-        } catch {
-          // Same reason as below: a position the view has not laid out yet.
-          stale.push(draft.id);
+      for (const unwritten of draft === null ? sending : [draft, ...sending]) {
+        if ('mediaBlockId' in unwritten) {
+          // Read off the body on every measure: text added above the block
+          // moves it without the draft changing.
+          const block = blockElement(view, unwritten.mediaBlockId);
+          if (block === null) stale.push(unwritten.id);
+          else next.set(unwritten.id, block.getBoundingClientRect().top - top);
+        } else {
+          try {
+            next.set(unwritten.id, view.coordsAtPos(unwritten.from).top - top);
+          } catch {
+            // Same reason as below: a position the view has not laid out yet.
+            stale.push(unwritten.id);
+          }
         }
       }
       // One walk for every thread: this runs on each settle, and per-thread
@@ -168,7 +176,7 @@ export function useCommentAnchors(
       sizes.disconnect();
       stop();
     };
-  }, [editor, key, column, draft]);
+  }, [editor, key, column, draft, sending]);
 
   return anchors;
 }

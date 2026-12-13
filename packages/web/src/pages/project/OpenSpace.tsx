@@ -34,6 +34,8 @@ interface OpenSpaceProps {
   readOnly?: boolean;
   /** The current user's role on the project; goes to the body. */
   myRole?: ProjectRole;
+  /** Whether the project is archived; goes to the body. */
+  archived?: boolean;
 }
 
 /**
@@ -86,6 +88,7 @@ export function SpaceConnection({
  * @param root0.visited - Whether this tab has been on screen since it opened.
  * @param root0.readOnly - Read-only mode for the current user.
  * @param root0.myRole - The current user's role on the project.
+ * @param root0.archived - Whether the project is archived.
  * @returns The tab's connection and, once visited, its body.
  */
 export const OpenSpace = React.memo(function OpenSpace({
@@ -96,6 +99,7 @@ export const OpenSpace = React.memo(function OpenSpace({
   visited,
   readOnly,
   myRole,
+  archived,
 }: OpenSpaceProps): React.JSX.Element | null {
   const place = React.useMemo(() => ({ projectId, spaceId, spaceType: type }), [projectId, spaceId, type]);
   // Who annotations in this Space can mention, and the names mentions show (inner#2342).
@@ -111,6 +115,7 @@ export const OpenSpace = React.memo(function OpenSpace({
             type={type}
             readOnly={readOnly}
             myRole={myRole}
+            archived={archived}
           />
         </MentionRosterProvider>
       </AnnotationPlaceProvider>

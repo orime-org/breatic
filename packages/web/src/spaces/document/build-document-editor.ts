@@ -87,6 +87,7 @@ import {
   type DocumentCommentsOptions,
 } from '@web/spaces/document/document-comment-thread-store';
 import { documentCommentDraftRange } from '@web/spaces/document/document-comment-draft-range';
+import { documentCommentSending } from '@web/spaces/document/document-comment-sending-range';
 import { documentAiRange } from '@web/spaces/document/document-ai-range';
 import { documentCommentPasteExtension } from '@web/spaces/document/document-comment-paste';
 import { documentCommentSelection } from '@web/spaces/document/document-comment-selection';
@@ -239,6 +240,7 @@ export function buildDocumentEditor(
       ...(options.comments === undefined ? [] : [documentCommentLiveMarkExtension(options.comments.doc)]),
       documentCommentPasteExtension(),
       documentCommentDraftRange(),
+      documentCommentSending(),
       documentAiRange(),
       documentFileDropExtension(options.onFiles),
       documentPastedMediaExtension(options.media),

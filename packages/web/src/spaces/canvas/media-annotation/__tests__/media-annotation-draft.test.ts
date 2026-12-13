@@ -4,6 +4,10 @@
 /**
  * Writing a media annotation (inner#2222 DD §7.1, the table whose one writer is
  * `transitionMediaAnnotationDraft`). Every cell of the table is one case.
+ *
+ * Since inner#2291 (design 7.1, DD §7.1 and §7.4) the draft has no `sending` state: `send` goes back to `idle` at
+ * once and hands the note to the page's send queue in its `write` effect, so the box is free for the next note while
+ * collab answers. Whether it landed or failed is the queue's, never the draft's.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -31,7 +35,6 @@ const POINT: DraftAnchor = { time: { start: 3.2, end: 3.2 }, frame: null, pin: n
  */
 const writing = (text: string, anchor: Partial<DraftAnchor> = {}, timeFromPlayhead = true): MediaAnnotationDraftState =>
   ({ status: 'writing', media: MEDIA, anchor: { ...POINT, ...anchor }, text, timeFromPlayhead });
-const SENDING: MediaAnnotationDraftState = { status: 'sending', media: MEDIA, anchor: POINT, text: 'Too slow', timeFromPlayhead: true };
 
 const start: MediaAnnotationDraftEvent = { type: 'start', media: MEDIA, time: 3.2 };
 const range: MediaAnnotationDraftEvent = { type: 'set_range', media: MEDIA, start: 12, end: 16.5 };
@@ -82,8 +85,6 @@ describe('transitionMediaAnnotationDraft: idle', () => {
     { type: 'restore_time', time: 1 },
     { type: 'follow', time: 1, frame: 1 },
     send,
-    { type: 'written' },
-    { type: 'write_failed', reason: 'full' },
     { type: 'cancel', confirmed: false },
     { type: 'drop' },
   ] as MediaAnnotationDraftEvent[])('stays idle on $type', (event) => {
@@ -148,9 +149,9 @@ describe('transitionMediaAnnotationDraft: writing', () => {
     expect(step(ranged, { ...draw, time: 6, frame: 5.98 }).state).toEqual(writing('a', { time: { start: 1, end: 2 }, frame: 5.98, marks: [RECT] }, false));
   });
 
-  it('sends the anchor with the picture it was written on', () => {
+  it('hands the note to the send queue with the picture it was written on, and is idle at once', () => {
     expect(step(writing('Too slow'), send)).toEqual({
-      state: SENDING,
+      state: IDLE,
       effects: [{ type: 'write', anchor: { media: MEDIA, ...POINT }, text: 'Too slow' }],
     });
   });
@@ -159,14 +160,14 @@ describe('transitionMediaAnnotationDraft: writing', () => {
     const held = writing('a', { frame: 3.2, pin: { x: 0, y: 0 } });
     const { state, effects } = step(held, { type: 'send', time: 8, frame: 7.98 });
     const anchor = { time: { start: 8, end: 8 }, frame: 7.98, pin: { x: 0, y: 0 }, marks: [] };
-    expect(state).toEqual({ ...held, status: 'sending', anchor });
+    expect(state).toEqual(IDLE);
     expect(effects).toEqual([{ type: 'write', anchor: { media: MEDIA, ...anchor }, text: 'a' }]);
   });
 
   it('keeps a range where it is when sending', () => {
     const ranged = writing('a', { time: { start: 1, end: 2 }, frame: 1, pin: { x: 0, y: 0 } }, false);
-    expect(step(ranged, { type: 'send', time: 8, frame: 7.98 }).state)
-      .toEqual({ ...ranged, status: 'sending', anchor: { time: { start: 1, end: 2 }, frame: 7.98, pin: { x: 0, y: 0 }, marks: [] } });
+    expect(step(ranged, { type: 'send', time: 8, frame: 7.98 }).effects)
+      .toEqual([{ type: 'write', anchor: { media: MEDIA, time: { start: 1, end: 2 }, frame: 7.98, pin: { x: 0, y: 0 }, marks: [] }, text: 'a' }]);
   });
 
   it('does not send blank text', () => {
@@ -182,34 +183,16 @@ describe('transitionMediaAnnotationDraft: writing', () => {
   it('drops without asking when the node goes away, the user may no longer write, or the picture changed', () => {
     expect(step(writing('a'), { type: 'drop' })).toEqual({ state: IDLE, effects: [] });
   });
-
-  it.each([{ type: 'written' }, { type: 'write_failed', reason: 'full' }] as MediaAnnotationDraftEvent[])('ignores $type while nothing is being sent', (event) => {
-    expect(step(writing('a'), event)).toEqual({ state: writing('a'), effects: [] });
-  });
 });
 
-describe('transitionMediaAnnotationDraft: sending', () => {
-  it('closes once written', () => {
-    expect(step(SENDING, { type: 'written' })).toEqual({ state: IDLE, effects: [] });
-  });
-
-  it('hands the text back and says why when the write fails', () => {
-    expect(step(SENDING, { type: 'write_failed', reason: 'full' })).toEqual({
-      state: { status: 'writing', media: MEDIA, anchor: POINT, text: 'Too slow', timeFromPlayhead: true },
-      effects: [{ type: 'toast_failed', reason: 'full' }],
+describe('transitionMediaAnnotationDraft: the next note (inner#2291 design 7.1)', () => {
+  it('starts the next note at once after a send, with nothing of the one sent', () => {
+    const sent = step(writing('Too slow', { pin: { x: 0.5, y: 0.5 }, frame: 3.2 }), send).state;
+    expect(step(sent, { type: 'type', media: MEDIA, time: 6, text: 'And here' })).toEqual({
+      state: writing('And here', { time: { start: 6, end: 6 } }),
+      effects: [{ type: 'pause' }, { type: 'deselect' }],
     });
   });
-
-  it('drops when the node goes away', () => {
-    expect(step(SENDING, { type: 'drop' })).toEqual({ state: IDLE, effects: [] });
-  });
-
-  it.each([start, range, click, draw, { type: 'clear_time' }, { type: 'type', media: MEDIA, time: 1, text: 'x' }, send, { type: 'cancel', confirmed: true }] as MediaAnnotationDraftEvent[])(
-    'waits for the result on $type',
-    (event) => {
-      expect(step(SENDING, event)).toEqual({ state: SENDING, effects: [] });
-    },
-  );
 });
 
 describe('transitionMediaAnnotationDraft: the selected annotation', () => {
@@ -230,10 +213,6 @@ describe('transitionMediaAnnotationDraft: the selected annotation', () => {
     { type: 'cancel', confirmed: false },
     { type: 'drop' },
   ] as MediaAnnotationDraftEvent[])('keeps it on $type', (event) => {
-    for (const state of [IDLE, writing(''), writing('a'), SENDING]) expect(lettingGo(state, event)).toBe(false);
-  });
-
-  it('keeps it while a note is being sent', () => {
-    expect(lettingGo(SENDING, type)).toBe(false);
+    for (const state of [IDLE, writing(''), writing('a')]) expect(lettingGo(state, event)).toBe(false);
   });
 });

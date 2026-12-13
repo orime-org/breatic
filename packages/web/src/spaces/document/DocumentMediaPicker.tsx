@@ -30,7 +30,7 @@ type MediaPick = (kind: MediaBlockType, place: MediaPlace) => void;
 const MediaPickContext = React.createContext<MediaPick | null>(null);
 
 /**
- * The pick the nearest picker offers, or null where there is none (a viewer).
+ * The pick the nearest picker offers, or null where there is none (a viewer or commenter).
  * @returns The pick.
  */
 export function useDocumentMediaPick(): MediaPick | null {
@@ -38,7 +38,7 @@ export function useDocumentMediaPick(): MediaPick | null {
 }
 
 interface DocumentMediaPickerProps {
-  /** What admits chosen files; null where nothing may be picked (a viewer). */
+  /** What admits chosen files; null where nothing may be picked (a viewer or commenter). */
   files: FileUploads | null;
   children: React.ReactNode;
 }

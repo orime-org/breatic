@@ -75,6 +75,8 @@ const collabConfigSchema = z.object({
   // ban length in MINUTES — shared-throttle.ts sets the ban key with EX
   // minutes*60, so this is NOT milliseconds (the 60000-read-as-ms bug = a 41.7-day ban).
   throttle_ban_time: z.number().int().positive().default(1),
+  // Annotation write requests one user may send in a minute, across instances (inner#2291).
+  annotation_requests_per_minute: z.number().int().positive().default(120),
 
   // Logging
   quiet: z.boolean().default(true),

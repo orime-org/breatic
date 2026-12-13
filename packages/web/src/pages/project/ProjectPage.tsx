@@ -12,7 +12,7 @@ import { useStore } from 'zustand';
 import { useLocation, useParams } from 'react-router-dom';
 import { toast } from '@web/lib/toast';
 
-import { MAX_SPACES_PER_PROJECT, newId, type SpaceRpcResponse } from '@breatic/shared';
+import { MAX_SPACES_PER_PROJECT, canComment, canEditContent, newId, type SpaceRpcResponse } from '@breatic/shared';
 import { projectsApi } from '@web/data/api';
 import { ApiException } from '@web/data/api/types';
 import type { ProjectDetail } from '@web/data/api/projects';
@@ -39,6 +39,7 @@ import { evictModelImportController } from '@web/spaces/three-d/model-import-con
 import { docName } from '@web/data/yjs/manager';
 import { evictCanvasUndoManager } from '@web/data/yjs/canvas-space';
 import { useTranslation } from '@web/i18n/use-translation';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { evictDocumentEditor } from '@web/spaces/document/document-editor-cache';
 import { evictTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
 import { evictTimelineUploads } from '@web/spaces/timeline/timeline-uploads';
@@ -321,10 +322,20 @@ function ProjectWorkspace({
   const role = archived ? 'viewer' : actualRole;
   // Viewer affordance model (access-permission § 6.2, option B): the canvas
   // left creation menu stays visible + disabled (LeftFloatingMenu) and the
-  // canvas body is read-only (SpaceOutlet); everything else a viewer cannot
-  // do is HIDDEN (Agent column, share, manage, new-space, title edit, Space
-  // rename). The upgrade entry lives on the top-bar RoleTag.
-  const isViewer = role === 'viewer';
+  // canvas body is read-only (SpaceOutlet); everything else a role below
+  // Editor cannot do is HIDDEN (Agent column, share, manage, new-space, title
+  // edit, Space rename). The upgrade entry lives on the top-bar RoleTag. A
+  // Commenter reads like a viewer and keeps the comment tool (inner#2291);
+  // each Space's annotation entries read the role itself.
+  const contentReadOnly = !canEditContent(role);
+  // The Space region takes a new role one render after its overlays hear of the right it brings (inner#2291 design
+  // 7.2): an overlay whose entry goes with the right is still mounted when it is told, and both renders are done
+  // before the frame is painted.
+  const [space, setSpace] = React.useState({ role, archived });
+  React.useLayoutEffect(() => {
+    setSpace((shown) => (shown.role === role && shown.archived === archived ? shown : { role, archived }));
+  }, [role, archived]);
+  const spaceReadOnly = !canEditContent(space.role);
   // Its own query, so a generation can refresh what the pool has left without
   // refetching the project's name and role, which do not change with it.
   const creditsQuery = useQuery({
@@ -575,7 +586,7 @@ function ProjectWorkspace({
   // The Agent's reads of Spaces are answered for as long as this page is open,
   // the Agent column collapsed or not, once the Space list has synced and for
   // a user the Agent column is shown to (inner#2258).
-  useSpaceReadWatcher(projectId, activeSpace, spaces, metaSynced, isViewer);
+  useSpaceReadWatcher(projectId, activeSpace, spaces, metaSynced, contentReadOnly);
 
   // The tabs that have been on screen since they opened. A tab's body mounts
   // the first time it is on screen, so restoring a strip of many tabs mounts
@@ -1054,7 +1065,7 @@ function ProjectWorkspace({
               backend gates agent chat on role; this hide is UX only. The
               handle goes with it: there is nothing to drag against once the
               column is gone, and the space region then has the row to itself. */}
-              {collapsed || isViewer ? null : (
+              {collapsed || contentReadOnly ? null : (
                 <>
                   <Panel
                     id={AGENT_PANEL_ID}
@@ -1108,127 +1119,132 @@ function ProjectWorkspace({
                 minSize={`${SPACE_MIN_WIDTH}px`}
                 style={PANEL_STYLE}
               >
-                <section
-                  className='flex min-w-0 flex-1 flex-col'
-                  data-region='space'
-                >
-                  <SpaceTabBar
-                    spaces={openTabs}
-                    allSpaces={spaces}
-                    activeSpaceId={activeSpace?.id ?? ''}
-                    projectId={projectId}
-                    onActivate={onActivate}
-                    onCreate={onCreateSpace}
-                    onClose={onCloseTab}
-                    onDeleteSpace={onDeleteSpace}
-                    onSetSpaceLocked={onSetSpaceLocked}
-                    onRenameSpace={isViewer ? undefined : onRenameSpace}
-                    onReorder={onReorderTab}
-                    metaProvider={provider}
-                    currentUserRole={role}
-                    onRestoreSpace={onRestoreSpace}
-                  />
-                  {/* overflow-hidden: the pick-mode chrome slide-out (batch-2 item
+                <EditRightProvider value={!contentReadOnly}>
+                  <section
+                    className='flex min-w-0 flex-1 flex-col'
+                    data-region='space'
+                  >
+                    <SpaceTabBar
+                      spaces={openTabs}
+                      allSpaces={spaces}
+                      activeSpaceId={activeSpace?.id ?? ''}
+                      projectId={projectId}
+                      onActivate={onActivate}
+                      onCreate={onCreateSpace}
+                      onClose={onCloseTab}
+                      onDeleteSpace={spaceReadOnly ? undefined : onDeleteSpace}
+                      onSetSpaceLocked={spaceReadOnly ? undefined : onSetSpaceLocked}
+                      onRenameSpace={spaceReadOnly ? undefined : onRenameSpace}
+                      onReorder={onReorderTab}
+                      metaProvider={provider}
+                      currentUserRole={space.role}
+                      onRestoreSpace={onRestoreSpace}
+                    />
+                    {/* overflow-hidden: the pick-mode chrome slide-out (batch-2 item
                 13) must exit THROUGH this section's edges — without the clip
                 the left menu slides on top of the chat sidebar instead of
                 disappearing (caught by the real-browser screenshot). Floating
                 UI that must escape the box (menus / tooltips) portals to
                 document.body and is unaffected. */}
-                  <div className='relative flex flex-1 flex-col overflow-hidden'>
-                    <FollowBar spaceType={activeSpace?.type ?? null} />
-                    <div className='relative min-h-0 flex-1'>
-                      {/* The desktop Downloads panel's default place: right of the canvas's left menu (52px at --space-5). */}
-                      <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'left-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
-                      {/* Every open tab holds its document's connection; the
+                    <div className='relative flex flex-1 flex-col overflow-hidden'>
+                      <FollowBar spaceType={activeSpace?.type ?? null} />
+                      <div className='relative min-h-0 flex-1'>
+                        {/* The desktop Downloads panel's default place: right of the canvas's left menu (52px at --space-5). */}
+                        <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'left-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
+                        {/* Every open tab holds its document's connection; the
                     one on screen shows its body, and a tab switched away from
                     keeps its body mounted and hidden (inner#1235). */}
-                      <ProjectRpcProvider send={callRpc}>
-                        {openBodies.map((tab) => (
-                          <OpenSpace
-                            key={tab.id}
-                            projectId={projectId}
-                            spaceId={tab.id}
-                            type={tab.type}
-                            active={tab.id === activeSpace?.id}
-                            visited={visited.has(tab.id)}
-                            readOnly={isViewer}
-                            myRole={role}
-                          />
-                        ))}
-                      </ProjectRpcProvider>
-                      {activeSpace ? null : (
-                        <div
-                          data-testid='no-active-space'
-                          className='flex h-full w-full items-center justify-center text-sm text-muted-foreground'
-                        >
-                          {t('project.space.noActive')}
-                        </div>
-                      )}
-                      {activeSpace?.type === 'canvas' ? (
-                        <>
-                          <input
-                            ref={uploadInputRef}
-                            type='file'
-                            multiple
-                            accept={`${uploadAcceptFor('all')},text/*`}
-                            hidden
-                            data-testid='canvas-upload-input'
-                            onChange={(e) => {
-                              const files = e.target.files;
-                              if (files && files.length > 0) {
-                                requestUpload([...files]);
-                              }
-                              // Reset so picking the same file again re-fires change.
-                              e.target.value = '';
-                            }}
-                          />
-                          <LeftFloatingMenu
-                            disabled={isViewer}
-                            concealed={picking}
-                            armedTool={placingAnnotation ? 'comment' : undefined}
-                            onCreateNode={requestNodeCreate}
-                            onPick={(tool) => {
+                        <ProjectRpcProvider send={callRpc}>
+                          {openBodies.map((tab) => (
+                            <OpenSpace
+                              key={tab.id}
+                              projectId={projectId}
+                              spaceId={tab.id}
+                              type={tab.type}
+                              active={tab.id === activeSpace?.id}
+                              visited={visited.has(tab.id)}
+                              readOnly={spaceReadOnly}
+                              myRole={space.role}
+                              archived={space.archived}
+                            />
+                          ))}
+                        </ProjectRpcProvider>
+                        {activeSpace ? null : (
+                          <div
+                            data-testid='no-active-space'
+                            className='flex h-full w-full items-center justify-center text-sm text-muted-foreground'
+                          >
+                            {t('project.space.noActive')}
+                          </div>
+                        )}
+                        {activeSpace?.type === 'canvas' ? (
+                          <>
+                            <input
+                              ref={uploadInputRef}
+                              type='file'
+                              multiple
+                              accept={`${uploadAcceptFor('all')},text/*`}
+                              hidden
+                              data-testid='canvas-upload-input'
+                              onChange={(e) => {
+                                const files = e.target.files;
+                                if (files && files.length > 0) {
+                                  requestUpload([...files]);
+                                }
+                                // Reset so picking the same file again re-fires change.
+                                e.target.value = '';
+                              }}
+                            />
+                            <LeftFloatingMenu
+                              disabled={spaceReadOnly}
+                              commentEnabled={canComment(space.role)}
+                              archived={space.archived}
+                              concealed={picking}
+                              armedTool={placingAnnotation ? 'comment' : undefined}
+                              onCreateNode={requestNodeCreate}
+                              onPick={(tool) => {
                               // Open the file picker synchronously inside the click so
                               // the browser keeps user-activation; the canvas fulfils
                               // the picked files via the upload mailbox.
-                              if (tool === 'upload') uploadInputRef.current?.click();
-                              // Arm the annotation tool; the canvas is waiting for the
-                              // click that says where the note goes (#1881 §6.4).
-                              // The lit button is the third way back out, beside
-                              // Escape and dropping the note — pressing the tool
-                              // that is already in hand puts it down.
-                              if (tool === 'comment') {
-                                if (placingAnnotation) endAnnotationPlacement();
-                                else startAnnotationPlacement();
-                              }
+                                if (tool === 'upload') uploadInputRef.current?.click();
+                                // Arm the annotation tool; the canvas is waiting for the
+                                // click that says where the note goes (#1881 §6.4).
+                                // The lit button is the third way back out, beside
+                                // Escape and dropping the note — pressing the tool
+                                // that is already in hand puts it down.
+                                if (tool === 'comment') {
+                                  if (placingAnnotation) endAnnotationPlacement();
+                                  else startAnnotationPlacement();
+                                }
                               // Comment is the one button here that arms a mode, so
                               // it is the one that wears a pressed state; upload is
                               // fire and forget. The node-library (`nodes`) button
                               // owns its own dropdown, and the shortcuts button its
                               // own dialog.
-                            }}
-                          />
-                          <ViewportToolbar
-                            zoom={zoom}
-                            concealed={picking}
-                            minimapVisible={minimapVisible}
-                            snapToGrid={snapToGrid}
-                            canUndo={canUndo}
-                            canRedo={canRedo}
-                            onZoomIn={() => requestViewportCommand('zoomIn')}
-                            onZoomOut={() => requestViewportCommand('zoomOut')}
-                            onZoomChange={(z) => requestViewportCommand({ zoomTo: z })}
-                            onFit={() => requestViewportCommand('fit')}
-                            onToggleSnap={toggleSnapToGrid}
-                            onToggleMinimap={toggleMinimap}
-                            onUndo={() => requestHistoryCommand('undo')}
-                            onRedo={() => requestHistoryCommand('redo')}
-                          />
-                        </>
-                      ) : null}
+                              }}
+                            />
+                            <ViewportToolbar
+                              zoom={zoom}
+                              concealed={picking}
+                              minimapVisible={minimapVisible}
+                              snapToGrid={snapToGrid}
+                              canUndo={canUndo}
+                              canRedo={canRedo}
+                              onZoomIn={() => requestViewportCommand('zoomIn')}
+                              onZoomOut={() => requestViewportCommand('zoomOut')}
+                              onZoomChange={(z) => requestViewportCommand({ zoomTo: z })}
+                              onFit={() => requestViewportCommand('fit')}
+                              onToggleSnap={toggleSnapToGrid}
+                              onToggleMinimap={toggleMinimap}
+                              onUndo={() => requestHistoryCommand('undo')}
+                              onRedo={() => requestHistoryCommand('redo')}
+                            />
+                          </>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                </section>
+                  </section>
+                </EditRightProvider>
               </Panel>
             </Group>
             {/* A visual signal that something is wrong — that is the whole job, and

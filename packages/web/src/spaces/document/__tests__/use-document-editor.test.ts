@@ -22,7 +22,9 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { TextSelection } from '@tiptap/pm/state';
+import { columnResizingPluginKey } from '@tiptap/pm/tables';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
@@ -36,8 +38,10 @@ import {
   documentBodyFragment,
   encodeInitialSpaceContent,
 } from '@breatic/shared';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { viewOf } from '@web/spaces/document/document-editor-view';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
+import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 /** A block, as `replaceBlocks` takes it. */
 type Block = { type: string; content?: string };
@@ -548,6 +552,106 @@ describe('useDocumentEditor', () => {
       const { editor: first } = await mountEditor('project-p/document-one');
       const { editor: second } = await mountEditor('project-p/document-two');
       expect(second).not.toBe(first);
+    });
+  });
+
+  // inner#2291 design 7.2: a column edge handle shown, or dragged, when the editor stops being editable goes away;
+  // prosemirror-tables' own pointer handlers return early on a read-only view and would leave it drawn.
+  describe('a table column edge handle when the editor stops being editable (inner#2291)', () => {
+    /** What the hook is told, and the live right to edit around it. */
+    type Inputs = { editable: boolean; right: boolean | undefined };
+
+    /**
+     * Mounts the hook on a body holding one 2 × 2 table, puts it on the page and shows the handle on a1's right
+     * edge.
+     * @returns The editor's view and a way to change the hook's inputs.
+     */
+    async function withHandle(): Promise<{
+      view: NonNullable<ReturnType<typeof viewOf>>;
+      set: (inputs: Inputs) => void;
+    }> {
+      let right: boolean | undefined = true;
+      const rendered = renderHook<DocumentEditorHandle | null, Inputs>(
+        ({ editable }) =>
+          useDocumentEditor({
+            doc,
+            name: NAME,
+            caretProvider: { awareness },
+            readWho: () => ({ role: 'editor', viewerId: 'u1' }),
+            editable,
+          }),
+        {
+          initialProps: { editable: true, right },
+          wrapper: ({ children }: { children: ReactNode }) => createElement(EditRightProvider, { value: right }, children),
+        },
+      );
+      await waitFor(() => expect(rendered.result.current).not.toBeNull());
+      const handle = rendered.result.current as DocumentEditorHandle;
+      show(handle);
+      act(() => {
+        handle.editor.replaceBlocks(handle.editor.document, [tableBlock({ rows: [{ cells: ['a1', 'b1'] }, { cells: ['a2', 'b2'] }] })] as never);
+      });
+      const view = viewOf(handle.editor)!;
+      let cell = -1;
+      view.state.doc.descendants((node, pos) => {
+        if (cell < 0 && node.type.name === 'docTableCell' && node.textContent === 'a1') cell = pos;
+        return cell < 0;
+      });
+      act(() => {
+        view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: cell }));
+      });
+      expect(columnResizingPluginKey.getState(view.state)?.activeHandle).toBeGreaterThan(-1);
+      expect(view.dom.classList.contains('resize-cursor')).toBe(true);
+      expect(view.dom.querySelectorAll('.column-resize-handle').length).toBeGreaterThan(0);
+      return {
+        view,
+        set: (inputs) => {
+          right = inputs.right;
+          rendered.rerender(inputs);
+        },
+      };
+    }
+
+    /**
+     * Expects no handle: none in the plugin, no resize cursor on the body, none drawn.
+     * @param view - The editor's view.
+     */
+    function expectNoHandle(view: NonNullable<ReturnType<typeof viewOf>>): void {
+      expect(view.editable).toBe(false);
+      expect(columnResizingPluginKey.getState(view.state)?.activeHandle).toBe(-1);
+      expect(view.dom.classList.contains('resize-cursor')).toBe(false);
+      expect(view.dom.querySelectorAll('.column-resize-handle')).toHaveLength(0);
+    }
+
+    it('control: keeps the handle while the editor stays editable', async () => {
+      const { view, set } = await withHandle();
+      set({ editable: true, right: true });
+      expect(view.editable).toBe(true);
+      expect(columnResizingPluginKey.getState(view.state)?.activeHandle).toBeGreaterThan(-1);
+    });
+
+    it('takes the handle away when the live right to edit is lost', async () => {
+      const { view, set } = await withHandle();
+      set({ editable: true, right: false });
+      expectNoHandle(view);
+    });
+
+    it('takes the handle away when the editor is made read-only', async () => {
+      const { view, set } = await withHandle();
+      set({ editable: false, right: true });
+      expectNoHandle(view);
+    });
+
+    it('takes the handle away from an edge being dragged when the live right to edit is lost', async () => {
+      const { view, set } = await withHandle();
+      view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0, clientX: 100 }));
+      try {
+        expect(columnResizingPluginKey.getState(view.state)?.dragging).toBeTruthy();
+        set({ editable: true, right: false });
+        expectNoHandle(view);
+      } finally {
+        document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 100 }));
+      }
     });
   });
 });

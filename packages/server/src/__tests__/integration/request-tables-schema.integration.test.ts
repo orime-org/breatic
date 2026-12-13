@@ -190,8 +190,8 @@ describe("one live pending per key, and a terminal status frees it", () => {
     for (const viewer of [viewerA, viewerB]) {
       await sql`
         INSERT INTO role_upgrade_requests
-          (project_id, requester_user_id, requested_role, status, expires_at, share_token)
-      VALUES (${projectId}, ${viewer}, 'editor', 'pending', now() + interval '7 days', replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-',''))
+          (project_id, requester_user_id, requested_role, from_role, status, expires_at, share_token)
+      VALUES (${projectId}, ${viewer}, 'editor', 'viewer', 'pending', now() + interval '7 days', replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-',''))
       `;
     }
 
@@ -199,8 +199,8 @@ describe("one live pending per key, and a terminal status frees it", () => {
     await expect(
       sql`
         INSERT INTO role_upgrade_requests
-          (project_id, requester_user_id, requested_role, status, expires_at, share_token)
-      VALUES (${projectId}, ${viewerA}, 'editor', 'pending', now() + interval '7 days', replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-',''))
+          (project_id, requester_user_id, requested_role, from_role, status, expires_at, share_token)
+      VALUES (${projectId}, ${viewerA}, 'editor', 'viewer', 'pending', now() + interval '7 days', replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-',''))
       `,
     ).rejects.toThrow(/role_upgrade_requests_one_pending/);
   });

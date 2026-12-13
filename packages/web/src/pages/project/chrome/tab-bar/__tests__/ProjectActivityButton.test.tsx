@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
 
-import type { ProjectActivityEntry } from '@breatic/shared';
+import { setLocale, t, type ProjectActivityEntry } from '@breatic/shared';
 import {
   ProjectActivityButton,
   entryDotClass,
@@ -36,6 +36,7 @@ import {
   expectStandaloneRow,
 } from '@web/test-utils/list-rows';
 import { expectEveryLocaleRenders } from '@web/test-utils/i18n-keys';
+import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useUIStore } from '@web/stores/ui';
 import { resetPreviewRecords } from '@web/lib/preview-src';
@@ -458,6 +459,43 @@ describe('entryMessage for a member who left', () => {
     expect(entryDotClass(entry({ type: 'member:removed', actorUserId: 'u-owner', payload }))).toBe(
       'bg-status-error-border',
     );
+  });
+});
+
+// inner#2291: role names are frozen product terms (packages/web/AGENTS.md#product-terms-are-never-translated), so a role change reads the role's name in
+// every locale, never the stored lowercase value.
+describe('a member role change in the feed', () => {
+  const ROLES = [['owner', 'Owner'], ['editor', 'Editor'], ['commenter', 'Commenter'], ['viewer', 'Viewer']] as const;
+
+  it('names the new role as the product does, in every locale', () => {
+    const problems: string[] = [];
+    try {
+      for (const [tag] of LOCALE_CATALOGS) {
+        setLocale(tag);
+        for (const [role, name] of ROLES) {
+          const msg = entryMessage(entry({ type: 'member:role-changed', payload: { role, targetUserId: 'u-2' } }));
+          const rendered = t(msg.key, msg.params);
+          if (!rendered.includes(name) || new RegExp(`(^|[^A-Za-z])${role}([^A-Za-z]|$)`).test(rendered)) {
+            problems.push(`${tag} ${role}: ${rendered}`);
+          }
+        }
+      }
+    } finally {
+      setLocale('en');
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('shows a change to Commenter as Commenter on the feed row', async () => {
+    listMock.mockResolvedValue({
+      items: [entry({ id: 'r-1', type: 'member:role-changed', payload: { role: 'commenter', targetUserId: 'u-2' } })],
+      nextCursor: null,
+    });
+    const user = userEvent.setup();
+    render(<ProjectActivityButton projectId={PID} />);
+    await user.click(screen.getByTestId('project-activity-trigger'));
+    const row = await screen.findByTestId('project-activity-entry-r-1');
+    expect(row).toHaveTextContent('Yuki changed a member\'s role to Commenter');
   });
 });
 

@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, withActorAdmission, env, getMiniToolsConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { ceilToCreditCent, redactValue, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
+import { canEditContent, ceilToCreditCent, redactValue, t, videoPresentationVersionSchema, type ConsentSnapshot, type VideoPresentationVersion } from "@breatic/shared";
 import { canonicalMiniToolValue, fingerprintMiniToolAnalysisInput, hashMiniToolValue, miniToolAnalysisInputSchema, miniToolChargeTo, miniToolPresentationRefSchema, miniToolAnalysisRecordSchema, miniToolAnalysisResultSchema, miniToolSourceBindingSchema, projectMiniToolAnalysisInput, trackingClips, videoToolSourceRefSchema, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolSourceBinding } from "@breatic/shared/mini-tools";
 import * as assetRepo from "@domain/asset/asset.repo.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -158,12 +158,12 @@ type AnalysisIdentity = Omit<MiniToolAnalysisRecord, "status" | "result" | "erro
  * @param write - Whether the request starts paid or compute work.
  * @returns Nothing.
  * @throws {NotFoundError} When the project is absent or hidden from this caller.
- * @throws {ForbiddenError} When a viewer tries to start work.
+ * @throws {ForbiddenError} When a viewer or commenter tries to start work.
  */
 async function assertAccess(projectId: string, userId: string, write: boolean): Promise<void> {
   const role = await projectAuthService.loadProjectRole(userId, projectId);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
-  if (write && role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
+  if (write && !canEditContent(role)) throw new ForbiddenError(t("server.error.forbidden"));
 }
 
 /**
@@ -365,7 +365,7 @@ async function freeze(body: MiniToolAnalysisRequest): Promise<{
  * @param userId - The authenticated editor.
  * @returns The credits admission would hold (only what our keys pay) and whether the payer's key pays its model calls.
  * @throws {NotFoundError} When the Project is not visible to the caller.
- * @throws {ForbiddenError} When a viewer asks.
+ * @throws {ForbiddenError} When a viewer or commenter asks.
  * @throws {ValidationError} When admission would refuse the request.
  * @throws {AppError} When neither the deployment nor the payer has a key its model runs on.
  */

@@ -17,6 +17,8 @@ import type { CardStyleState } from '@web/spaces/document/use-document-styles';
 import type { DocumentProposal } from '@breatic/shared';
 
 import { useDocumentProposals } from '@web/stores/document-proposals';
+import { AnnotationWriteRefused } from '@web/data/yjs/annotation-rpc-client';
+import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -217,6 +219,39 @@ describe('taking up the cards pressed for this document', () => {
       expect(cards().p1).toBeUndefined();
       expect(toast.error).toHaveBeenCalledWith('Could not insert. Try again.');
     });
+  });
+});
+
+describe('a comment press collab refused (inner#2291)', () => {
+  // The annotation client has already shown its own toast for these, so the
+  // card says nothing more: one refusal, one toast.
+  it.each([
+    ['INTERNAL', new AnnotationWriteRefused('INTERNAL', 'internal')],
+    ['NOT_FOUND', new AnnotationWriteRefused('NOT_FOUND', 'not found')],
+    ['CONFLICT', new AnnotationWriteRefused('CONFLICT', 'conflict')],
+    ['the Space being full', new SpaceFullError()],
+  ])('ends the card without a second toast when the write was refused for %s', async (_label, err) => {
+    landProposal.mockRejectedValue(err);
+    useDocumentProposals.getState().start(proposal('p1'), 'comment');
+
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
+
+    await waitFor(() => expect(useDocumentProposals.getState().pending.p1).toBeUndefined());
+    expect(cards().p1).toBeUndefined();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('still says the comment failed when the rejection was announced by no one', async () => {
+    landProposal.mockRejectedValue(new Error('socket closed'));
+    useDocumentProposals.getState().start(proposal('p1'), 'comment');
+
+    renderHook(() => useDocumentProposalPickup('d1', HANDLE, 'granted', false, NAME, { name: '', text: '' }));
+
+    await waitFor(() => expect(useDocumentProposals.getState().pending.p1).toBeUndefined());
+    expect(cards().p1).toBeUndefined();
+    expect(toast.error.mock.calls).toEqual([['Could not add the comment. Try again.']]);
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
 
