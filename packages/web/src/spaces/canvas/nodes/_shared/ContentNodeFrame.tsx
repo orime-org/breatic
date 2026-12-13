@@ -19,7 +19,7 @@ import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterS
 import type { Modality } from '@web/data/yjs/node-view';
 
 interface ContentNodeFrameProps {
-  /** Modality, selecting the header icon + fixed-English label fallback. */
+  /** Modality, selecting the header icon and the name shown when the node has none. */
   modality: Modality;
   /** Current node name (blank → modality label). */
   name?: string;

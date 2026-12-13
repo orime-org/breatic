@@ -430,7 +430,7 @@ function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateP
   );
 }
 
-/** The never-translated role names a Project member's row shows. */
+/** The catalog keys of the role names a Project member's row shows. */
 const ROLE_NAME_KEY = { owner: 'role.owner', editor: 'role.editor', viewer: 'role.viewer' } as const;
 
 /**

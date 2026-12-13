@@ -72,8 +72,8 @@ interface ContentNodeViewBase extends NodeViewCommon {
   mimeType?: string;
   sizeBytes?: number;
   /**
-   * Editable display name shown in the node name header (fixed-English
-   * default). Optional in the view (like `locked`) so component tests that
+   * Editable display name shown in the node name header (its default is
+   * named in the creator's interface language). Optional in the view (like `locked`) so component tests that
    * only exercise the body need not spell it out; `toNodeView` always
    * populates it from the required wire `data.name`.
    */
