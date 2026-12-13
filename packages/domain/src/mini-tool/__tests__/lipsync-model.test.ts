@@ -37,5 +37,7 @@ describe("lipSyncModel", () => {
 
   it("refuses with 400 where the deployment offers no lip-sync", () => {
     expect(() => lipSyncModel(requestNaming(undefined), undefined)).toThrow(expect.objectContaining({ statusCode: 400, message: t("server.mini_tool.lipSyncModelUnavailable") }));
+    // inner#2403: there is no other model to choose, so the message does not ask for one.
+    expect(t("server.mini_tool.lipSyncModelUnavailable")).not.toMatch(/another model/i);
   });
 });
