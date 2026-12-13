@@ -60,7 +60,7 @@ export interface Studio {
 
 /**
  * Studio-level roles (3-role model, 2026-06-07). Two role layers exist:
- * studio Admin/Maintainer/Guest (this type) and project Owner/Editor/Viewer
+ * studio Admin/Maintainer/Guest (this type) and project Owner/Editor/Commenter/Viewer
  * (`ProjectRole` in role.ts).
  *
  * - `admin`: the studio owner (transferable; one active admin per studio,

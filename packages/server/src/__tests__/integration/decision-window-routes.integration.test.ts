@@ -234,6 +234,7 @@ describe("answering an expired role-upgrade request", () => {
       project_id: projectId,
       requester_user_id: viewerId,
       requested_role: "editor",
+      from_role: "viewer",
     });
 
     const res = await respond(token, ownerId, "confirm");
@@ -252,6 +253,7 @@ describe("answering an expired role-upgrade request", () => {
       project_id: projectId,
       requester_user_id: viewerId,
       requested_role: "editor",
+      from_role: "viewer",
     });
 
     const res = await respond(token, ownerId, "decline");

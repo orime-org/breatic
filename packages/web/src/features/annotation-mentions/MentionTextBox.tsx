@@ -216,8 +216,9 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
             },
           },
           filterTransaction: (tr, state): boolean => {
+            if (!tr.docChanged) return true;
             const max = live.current.maxLength;
-            if (max === undefined || !tr.docChanged) return true;
+            if (max === undefined) return true;
             const after = visibleLength(tr.doc);
             return after <= max || after <= visibleLength(state.doc);
           },

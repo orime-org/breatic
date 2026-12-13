@@ -54,7 +54,7 @@ interface SpaceDrawerProps {
    */
   onDeleteSpace?: (spaceId: string) => Promise<void> | void;
   onSetSpaceLocked?: (spaceId: string, locked: boolean) => Promise<void> | void;
-  /** Renames a Space; omitted for a viewer, whose rows then offer no Rename. */
+  /** Renames a Space; omitted for a viewer or commenter, whose rows then offer no Rename. */
   onRenameSpace?: (spaceId: string, name: string) => Promise<void> | void;
 }
 
@@ -98,8 +98,8 @@ const ROW_BODY = 'flex min-w-0 flex-1 items-start gap-3 pr-8 text-left';
  * @param root0.spaces - All spaces in the project to list in the drawer.
  * @param root0.activeSpaceId - Id of this user's active space, driving the "editing" chip.
  * @param root0.onActivate - Activates a space (opens its tab and makes it active).
- * @param root0.onDeleteSpace - RPC handler to delete a space; when omitted, rows render read-only.
- * @param root0.onSetSpaceLocked - RPC handler to lock/unlock a space; when omitted, rows render read-only.
+ * @param root0.onDeleteSpace - RPC handler to delete a space; when omitted, rows offer no Delete.
+ * @param root0.onSetSpaceLocked - RPC handler to lock/unlock a space; when omitted, rows offer no Lock.
  * @param root0.onRenameSpace - RPC handler to rename a space; when omitted, rows offer no Rename.
  * @returns The "All Spaces" drawer trigger button and its sheet listing every space.
  */
@@ -244,8 +244,8 @@ interface SpaceDrawerRowProps {
  * @param root0.isActive - Whether this space is the user's active tab (shows the "editing" chip).
  * @param root0.isLastSpace - Whether this is the project's only space (disables delete — projects keep >=1).
  * @param root0.onActivate - Opens this space as a tab; the row and View both run it.
- * @param root0.onDeleteSpace - RPC handler to delete this space; when omitted, the delete action is read-only.
- * @param root0.onSetSpaceLocked - RPC handler to lock/unlock this space; when omitted, the lock action is read-only.
+ * @param root0.onDeleteSpace - RPC handler to delete this space; when omitted, the row offers no Delete.
+ * @param root0.onSetSpaceLocked - RPC handler to lock/unlock this space; when omitted, the row offers no Lock.
  * @param root0.onRenameSpace - RPC handler to rename this space; when omitted, the row offers no Rename.
  * @param root0.onConfirmCloseAutoFocus - Close-focus handler for the delete-confirm dialog (#1539: drawer panel reclaims focus).
  * @returns The drawer row for the space.
@@ -524,44 +524,48 @@ function SpaceDrawerRow({
                   </span>
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem
-                data-testid={`space-drawer-lock-${space.id}`}
-                disabled={lockBusy}
-                onSelect={() => void onToggleLock()}
-              >
-                {space.locked ? (
-                  <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
-                ) : (
-                  <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
-                )}
-                {space.locked
-                  ? t('spaces.drawer.action.unlock')
-                  : t('spaces.drawer.action.lock')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                data-testid={`space-drawer-delete-${space.id}`}
-                disabled={deleteBlocked !== null || deleteBusy}
-                // Red while it is on offer, as every delete is; greyed with
-                // the not-allowed cursor when it is not (the primitive turns
-                // pointer events off on a disabled item).
-                className={cn(
-                  'items-start data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed',
-                  deleteBlocked === null && 'text-status-error-foreground',
-                )}
-                onSelect={() => {
-                  chose.current = 'delete';
-                }}
-              >
-                <Trash2 className='mr-2 mt-0.5 h-4 w-4' aria-hidden='true' />
-                <span className='flex flex-col'>
-                  {t('spaces.drawer.action.delete')}
-                  {deleteBlocked !== null ? (
-                    <span className='text-2xs text-muted-foreground'>
-                      {t(deleteBlocked)}
-                    </span>
-                  ) : null}
-                </span>
-              </DropdownMenuItem>
+              {onSetSpaceLocked ? (
+                <DropdownMenuItem
+                  data-testid={`space-drawer-lock-${space.id}`}
+                  disabled={lockBusy}
+                  onSelect={() => void onToggleLock()}
+                >
+                  {space.locked ? (
+                    <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+                  ) : (
+                    <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+                  )}
+                  {space.locked
+                    ? t('spaces.drawer.action.unlock')
+                    : t('spaces.drawer.action.lock')}
+                </DropdownMenuItem>
+              ) : null}
+              {onDeleteSpace ? (
+                <DropdownMenuItem
+                  data-testid={`space-drawer-delete-${space.id}`}
+                  disabled={deleteBlocked !== null || deleteBusy}
+                  // Red while it is on offer, as every delete is; greyed with
+                  // the not-allowed cursor when it is not (the primitive turns
+                  // pointer events off on a disabled item).
+                  className={cn(
+                    'items-start data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed',
+                    deleteBlocked === null && 'text-status-error-foreground',
+                  )}
+                  onSelect={() => {
+                    chose.current = 'delete';
+                  }}
+                >
+                  <Trash2 className='mr-2 mt-0.5 h-4 w-4' aria-hidden='true' />
+                  <span className='flex flex-col'>
+                    {t('spaces.drawer.action.delete')}
+                    {deleteBlocked !== null ? (
+                      <span className='text-2xs text-muted-foreground'>
+                        {t(deleteBlocked)}
+                      </span>
+                    ) : null}
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
           <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>

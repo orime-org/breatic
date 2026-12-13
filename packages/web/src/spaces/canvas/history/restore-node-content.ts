@@ -27,7 +27,7 @@ export type RestoreDecision =
 /**
  * Decide what a history restore should do (#1619). Pure: the caller reads the
  * fresh gate state + performs the write. Invariants:
- * - INV-9: `readOnly` → noop (an editor→viewer downgrade cannot write).
+ * - INV-9: `readOnly` → noop (an editor→viewer or commenter downgrade cannot write).
  * - INV-4: a failed / content-less entry → noop (never restorable).
  * - INV-1: a locked node → blocked with the gate's toast key. A task running
  *   on the node does not block: a node takes several tasks at once now, and
@@ -39,7 +39,7 @@ export type RestoreDecision =
  * - INV-3: an allowed restore writes the entry's content back, with the media
  *   numbers it landed with (#2184).
  * @param opts - The restore inputs.
- * @param opts.readOnly - Whether the viewer is read-only.
+ * @param opts.readOnly - Whether the user is read-only (viewer, commenter).
  * @param opts.entry - The chosen history row.
  * @param opts.modality - The host node's modality.
  * @param opts.gateState - The node's fresh lock state.

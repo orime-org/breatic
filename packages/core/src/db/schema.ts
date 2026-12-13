@@ -354,8 +354,8 @@ export const projects = pgTable(
 
 // ── 4. Project Members ───────────────────────────────────────────────
 //
-// Three roles: `owner` (unique per project, partial unique index) /
-// `editor` / `viewer`. The owner row is written in the same transaction as
+// Four roles: `owner` (unique per project, partial unique index) /
+// `editor` / `commenter` / `viewer`. The owner row is written in the same transaction as
 // the project insert - `addedBy` is null for that row (creator has no
 // inviter). `transfer-owner` is intentionally not implemented in V1
 // (v10 spec §7.2.5) - the partial unique index would have to be dance-
@@ -2462,9 +2462,9 @@ export const notifications = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     /**
      * Notification type. Allowed values (CHECK enforced at SQL level):
-     * - 'access.role_upgrade_request' - viewer asks owner for editor role
-     * - 'access.role_upgrade_approved' - owner approved viewer's request
-     * - 'access.role_upgrade_rejected' - owner rejected viewer's request
+     * - 'access.role_upgrade_request' - viewer or commenter asks owner for editor role
+     * - 'access.role_upgrade_approved' - owner approved the requester's request
+     * - 'access.role_upgrade_rejected' - owner rejected the requester's request
      * - 'studio.transfer_request' - admin asks the user to take admin (TTL)
      * - 'studio.transfer_approved' - user accepted; old admin is notified
      * - 'studio.invite_request' - admin invites the user to a studio (TTL; answered on the decision page)
@@ -2624,7 +2624,7 @@ export const studioInvitations = pgTable(
 // `failed` with reason `expired`: the `one_pending` partial index ignores `expires_at`, so re-invite
 // (`expireStalePending`) flips the stale row before taking the slot (#1769). All
 // FKs are `onDelete: restrict` except `notification_id` (`set null` — the bell
-// row may be GC'd). The granted `role` is `editor` | `viewer` only (never
+// row may be GC'd). The granted `role` is `editor` | `commenter` | `viewer` only (never
 // `owner` — owner is granted at project creation / transfer, never invited). One
 // LIVE pending invite per (project, invitee) is enforced by a partial unique
 // index in the migration. See the project-invite parity spec (2026-06-18).
@@ -2642,7 +2642,7 @@ export const projectInvitations = pgTable(
     invitedEmail: varchar("invited_email", { length: 320 }),
     /** Starts the recipient decision window after email verification. */
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
-    /** Granted project role — 'editor' | 'viewer' (owner is never invited). */
+    /** Granted project role — 'editor' | 'commenter' | 'viewer' (owner is never invited). */
     role: varchar("role", { length: 16 }).notNull(),
     invitedBy: uuid("invited_by")
       .notNull()
@@ -2715,7 +2715,7 @@ export const projectInvitations = pgTable(
 //     the bell row may be GC'd).
 //
 // Uniqueness GRAIN differs by table and is deliberate: a role upgrade is one
-// live request per (project, requester), so two viewers may each ask; a
+// live request per (project, requester), so two requesters may each ask; a
 // transfer is one live request per CONTAINER, since a project has exactly one
 // owner and can never be offered to two people at once. All three partial
 // unique indexes live in the migration.
@@ -2730,8 +2730,13 @@ export const roleUpgradeRequests = pgTable(
     requesterUserId: uuid("requester_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    /** Role being asked for — 'editor' (a viewer asking to edit). */
+    /** Role being asked for — 'editor'. */
     requestedRole: varchar("requested_role", { length: 16 }).notNull(),
+    /**
+     * The role the requester held when asking: 'viewer' | 'commenter' (CHECK
+     * in 0162). Approval writes the new role only while they still hold it.
+     */
+    fromRole: varchar("from_role", { length: 16 }).$type<"viewer" | "commenter">().notNull(),
     /** Optional note the requester wrote for the decider. */
     message: text("message"),
     /**
@@ -2789,8 +2794,9 @@ export const roleUpgradeRequests = pgTable(
  * A studio member who is not on a project asks its owner to let them in (#96).
  *
  * Mirrors `role_upgrade_requests`. The requester asks for membership, not for
- * a role: the owner picks viewer or editor when approving, and that choice is
- * `granted_role`, set exactly when `status = 'approved'` (CHECK in 0082). One
+ * a role: the owner picks viewer, commenter or editor when approving, and that
+ * choice is `granted_role`, set exactly when `status = 'approved'` (CHECK in
+ * 0082, commenter added in 0161). One
  * live pending request per (project, requester) is the partial unique index
  * `project_join_requests_one_pending` in the migration.
  */
@@ -2814,7 +2820,7 @@ export const projectJoinRequests = pgTable(
      * every other status (CHECK in 0098).
      */
     failedReason: varchar("failed_reason", { length: 16 }).$type<RequestFailedReason>(),
-    /** The role the owner granted: 'viewer' | 'editor'; non-null iff approved. */
+    /** The role the owner granted: 'viewer' | 'commenter' | 'editor'; non-null iff approved. */
     grantedRole: varchar("granted_role", { length: 16 }),
     decidedByUserId: uuid("decided_by_user_id").references(() => users.id, {
       onDelete: "restrict",

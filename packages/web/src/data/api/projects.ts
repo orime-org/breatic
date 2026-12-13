@@ -35,7 +35,7 @@ export interface ProjectDetail extends ProjectSummary {
   canManageMeta: boolean;
   /** Whether the caller may restore it: a studio admin, on an archived project. */
   canRestore: boolean;
-  /** Whether the caller may leave it: an editor or a viewer, on a live project. */
+  /** Whether the caller may leave it: an editor, a commenter or a viewer, on a live project. */
   canLeave: boolean;
   /** A copy still being copied (inner#1706): the page shows that and opens nothing. */
   copying: boolean;

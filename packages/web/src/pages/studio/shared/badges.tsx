@@ -10,6 +10,14 @@ import type {
   StudioType,
 } from '@web/pages/studio/shared/studio-types';
 
+/** The locale key naming each project role. */
+export const ROLE_KEY: Record<ItemRole, string> = {
+  owner: 'studio.container.badge.roleOwner',
+  editor: 'studio.container.badge.roleEditor',
+  commenter: 'studio.container.badge.roleCommenter',
+  viewer: 'studio.container.badge.roleViewer',
+};
+
 // All badges carry TEXT (not color alone) for a11y (spec §3.5). Body badges use
 // the mode-aware `secondary` / `muted` tokens, never raw `neutral-*` (which is
 // mode-blind). The studio chrome is neutral (visual ADR 2026-06-06 — studio no
@@ -37,7 +45,7 @@ export function ArchivedBadge(): React.JSX.Element {
 
 /**
  * The viewer's role badge (spec §3.5) — neutral only (brand forbidden for
- * roles, §F10); Owner reads slightly heavier than Editor / Viewer.
+ * roles, §F10); Owner reads slightly heavier than the other roles.
  * @param props the viewer's role.
  * @param props.itemRole the role to label.
  * @returns the role badge.
@@ -48,12 +56,6 @@ export function RoleBadge({
   itemRole: ItemRole;
 }): React.JSX.Element {
   const t = useTranslation();
-  const key =
-    itemRole === 'owner'
-      ? 'roleOwner'
-      : itemRole === 'editor'
-        ? 'roleEditor'
-        : 'roleViewer';
   return (
     <Badge
       variant='secondary'
@@ -61,7 +63,7 @@ export function RoleBadge({
         itemRole === 'owner' ? 'rounded-chrome text-foreground' : 'rounded-chrome'
       }
     >
-      {t(`studio.container.badge.${key}`)}
+      {t(ROLE_KEY[itemRole])}
     </Badge>
   );
 }

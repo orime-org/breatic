@@ -9,9 +9,9 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import type { CanvasNodeFields, ModelCatalog, NodeType, ParamDescriptor } from '@breatic/shared';
+import { CANVAS_NODES_KEY, type CanvasNodeFields, type ModelCatalog, type NodeType, type ParamDescriptor } from '@breatic/shared';
 
-import { addNode, addReply, getLyricsFragment, getPromptFragment, getTextBody, readEdges, readNodes } from '@web/data/yjs/canvas-space';
+import { addNode, getLyricsFragment, getPromptFragment, getTextBody, readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
@@ -275,8 +275,12 @@ describe('a sticky with a mention (inner#2342)', () => {
   it('hands each mention in its words and replies over as @name, whole or cut down', () => {
     const MENTION = '[@Ann](mention:11111111-1111-4111-8111-111111111111)';
     addNode(PID, SID, { id: 'a1', type: 'annotation', position: { x: 0, y: 0 }, data: { ...EVERY_FIELD, content: `ask ${MENTION} now`, replies: [] } });
-    addReply(PID, SID, 'a1', { id: 'r1', content: `${MENTION} ok`, createdBy: 'u2', createdAt: 3 });
     const doc = getDoc(docName.canvasSpace(PID, SID));
+    // The reply as collab writes one (inner#2291): a map pushed onto the note's replies.
+    const replies = ((doc.getMap(CANVAS_NODES_KEY).get('a1') as Y.Map<unknown>).get('data') as Y.Map<unknown>).get('replies') as Y.Array<Y.Map<unknown>>;
+    const reply = new Y.Map<unknown>();
+    replies.push([reply]);
+    for (const [key, value] of Object.entries({ id: 'r1', content: `${MENTION} ok`, createdBy: 'u2', createdAt: 3 })) reply.set(key, value);
     const nodes = readNodes(doc);
     const snapshot = snapshotOfPick({ nodes, edges: readEdges(doc) }, ['a1'], pickReaders(CATALOG, doc, cachedFirstVoiceOf(new QueryClient())));
     const entry = snapshot!.nodes[0]!;

@@ -5,7 +5,7 @@
  * How tall each part of a sticky may grow before it scrolls.
  *
  * A sticky is a fixed landmark on the board, and how tall it draws is not
- * settled by how much may be written on it: measured before `NOTE_MAX_CHARS`
+ * settled by how much may be written on it: measured before `NOTE_MAX_CHARS` (`@breatic/shared`)
  * existed, 10800 characters made a 200px note 6487px tall, reaching past the
  * viewport in both directions with no way to see the note as a whole. The
  * character cap narrowed that without closing it — 300 characters of short
@@ -42,18 +42,6 @@ export const NOTE_REGION_MAX_HEIGHT = 'max-h-[180px]';
  */
 export const NOTE_BOX_MAX_HEIGHT = 'max-h-[120px]';
 
-/**
- * How much one person may write on one note, in characters (user 2026-09-16).
- *
- * A note is a landmark on the board, so what goes into it is bounded the same
- * way what it draws is. The three boxes are `MentionTextBox`es given it as
- * `maxLength`, which refuses the 301st character as it is typed or pasted, a
- * mention counting as its "@name".
- *
- * Every box on a note takes the same number: a reply and a rewrite sit on the
- * same 200px surface as the body and grow it the same way.
- */
-export const NOTE_MAX_CHARS = 300;
 
 /**
  * A mention on a note (inner#2342): the chip takes the note's own colour, a faint wash of its text colour, so it does

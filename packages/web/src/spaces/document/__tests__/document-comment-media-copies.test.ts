@@ -28,6 +28,11 @@ import { rowById } from '@web/spaces/document/document-row-by-id';
 import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
 import { OURS, settled, type Editor } from '@web/spaces/document/__tests__/paste-harness';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 const mounted: Editor[] = [];
 
@@ -46,7 +51,7 @@ const WORDS = { id: 'words', type: 'paragraph', content: 'alpha bravo' };
  * @returns The editor.
  */
 function open(blocks: unknown[]): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   Y.applyUpdate(doc, encodeInitialSpaceContent('document'));
   const { extension } = createDocumentUndo(doc);
   const editor = buildDocumentEditor({

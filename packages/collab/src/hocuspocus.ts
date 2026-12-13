@@ -29,6 +29,9 @@ import {
   type AccountIdentity,
   createRedisClient,
   getRedis,
+  getRunningLeaseMs,
+  createRunRecords,
+  checkRateLimit,
   getSession,
   getCollabRedis,
   getProjectConcurrentEditorLimit,
@@ -65,6 +68,9 @@ import {
   SpaceRpcRequestSchema,
   confirmsSync,
   SyncConfirmRequestSchema,
+  ANNOTATION_RPC_PREFIX,
+  AnnotationRpcRequestSchema,
+  type AnnotationRpcResponse,
   DocSizeSeenSchema,
   type ProjectRole,
   type SpaceRpcResponse,
@@ -116,8 +122,50 @@ import { fetchDocData } from "@collab/services/yjs-documents.repo.js";
 import {
   handleSpaceRpc,
 } from "@collab/services/space-rpc.js";
+import { handleAnnotationRpc, type AnnotationRpcContext } from "@collab/services/annotation-rpc.js";
 
 const logger = createLogger("hocuspocus");
+
+/**
+ * Whether a stateless message is an annotation write request (inner#2291). The handler answers one sent on a Space
+ * kind that holds no such annotation.
+ * @param json - The parsed message.
+ * @returns True for an `annotation:*` message.
+ */
+function isAnnotationRequest(json: unknown): boolean {
+  const type = typeof json === "object" && json !== null ? (json as { type?: unknown }).type : undefined;
+  return typeof type === "string" && type.startsWith(ANNOTATION_RPC_PREFIX);
+}
+
+/**
+ * Answer one annotation request with the connection's own user and the document it arrived on.
+ * @param ctx - The running server and the run-once records.
+ * @param connection - The connection it arrived on.
+ * @param connection.context - Its context, holding the user `onAuthenticate` resolved.
+ * @param documentName - That connection's document.
+ * @param json - The parsed message.
+ * @returns The answer.
+ */
+async function answerAnnotationRequest(
+  ctx: AnnotationRpcContext,
+  connection: { context?: unknown },
+  documentName: string,
+  json: unknown,
+): Promise<AnnotationRpcResponse> {
+  const rawId = (json as { id?: unknown }).id;
+  const id = typeof rawId === "string" && rawId.length > 0 && rawId.length <= 64 ? rawId : "invalid";
+  const user = (connection.context as { user?: { id?: string; role?: ProjectRole } } | undefined)?.user;
+  if (!user?.id || !user.role) return { id, ok: false, error: { code: "FORBIDDEN", message: "Anonymous caller" } };
+  const request = AnnotationRpcRequestSchema.safeParse(json);
+  if (!request.success) return { id, ok: false, error: { code: "INVALID_INPUT", message: "Malformed annotation request" } };
+  try {
+    return await handleAnnotationRpc(ctx, { userId: user.id, role: user.role }, documentName, request.data);
+  } catch (err) {
+    // Hocuspocus does not await the stateless hook, so nothing may reject past it.
+    logger.error({ err, ctx: { documentName, userId: user.id } }, "annotation_request_failed");
+    return { id, ok: false, error: { code: "INTERNAL", message: "Annotation write failed" } };
+  }
+}
 
 /** External infra config (env-based, not in YAML). */
 export interface CollabServerInfra {
@@ -245,6 +293,26 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
   // connections below stay separate (protocol requires dedicated
   // sockets for blocking / subscribe modes).
   const authRedis = getRedis();
+  /**
+   * Count one annotation request against its sender's limit, over a minute across instances (inner#2291).
+   * @param userId - The sender.
+   * @returns Whether the sender is still within the limit.
+   * @throws {Error} When Redis cannot count it.
+   */
+  const limitAnnotations = async (userId: string): Promise<boolean> =>
+    (await checkRateLimit(getRedis(), [{ key: `collab-annotation:${userId}`, max: getCollabConfig().annotation_requests_per_minute, windowSeconds: 60 }])).allowed;
+  // Each caller's annotation request id runs once (inner#2291 design 4.7), on the records the server's run-once keeps.
+  const runRecords = createRunRecords({
+    redis: getRedis,
+    keyPrefix: () => infra.redisKeyPrefix,
+    leaseMs: getRunningLeaseMs,
+    service: "collab",
+    report: (event) => {
+      const { kind, ...rest } = event;
+      if (kind === "renew_failed") logger.warn(rest, "annotation_idempotency_renew_failed");
+      else logger.error(rest, `annotation_idempotency_${kind}`);
+    },
+  });
 
   // Build extensions list
   const extensions: Extension[] = [
@@ -307,7 +375,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
     // A handshake is per DOCUMENT, not per socket — one socket carries the
     // meta doc plus every open Space, and `onAuthenticate` fires for each
     // (@hocuspocus/server 4.6.0 keys its hook payloads by document). Meta
-    // and viewers skip the ceiling entirely (`auth.ts`), so the real cost
+    // viewers and commenters skip the ceiling entirely (`auth.ts`), so the real cost
     // is one lookup per Space document opened.
     resolveConnectionLimit: getProjectConcurrentEditorLimit,
     // Cluster-wide count via the cross-instance registry (#1421), NOT
@@ -799,6 +867,11 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
           acknowledge(documentName, connection, seen.data.seq);
           return;
         }
+      }
+      if (parsed.kind !== "meta" && isAnnotationRequest(json)) {
+        const answer = await answerAnnotationRequest({ hocuspocus: wsServer.hocuspocus, runRecords, limit: limitAnnotations }, connection, documentName, json);
+        connection.sendStateless(JSON.stringify(answer));
+        return;
       }
       if (confirmsSync(parsed.kind)) {
         const request = SyncConfirmRequestSchema.safeParse(json);

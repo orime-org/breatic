@@ -83,7 +83,7 @@ function ResolvedNodeVideo(props: MediaPlayerProps & { nodeId: string; projectId
    */
   const onFrame = React.useCallback((frame: PresentedMediaFrame): void => actions.onVideoFrame?.(nodeId, player.src, frame), [actions, nodeId, player.src]);
   const { openFrameTool } = actions;
-  // The camera menu opens Extract frames on this node (tools design §4 camera menu); viewers get none.
+  // The camera menu opens Extract frames on this node (tools design §4 camera menu); viewers and commenters get none.
   const onPickFrame = React.useMemo(() => openFrameTool === undefined ? undefined : (mode: FrameMode): void => openFrameTool(nodeId, mode), [openFrameTool, nodeId]);
   /**
    * Restarts only this source after its existing recovery operation completes.

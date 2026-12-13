@@ -18,8 +18,7 @@
  */
 
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { describe, it, expect, afterEach } from 'vitest';
-import * as Y from 'yjs';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 
 import { CommentsExtension } from '@blocknote/core/comments';
 
@@ -29,8 +28,13 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   DOCUMENT_COMMENT_DRAFT_RANGE,
 } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { useCommentRail } from '@web/spaces/document/use-comment-rail';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -48,7 +52,7 @@ afterEach(() => {
  * @returns The editor.
  */
 function open(): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     comments: { doc, readWho: () => ({ role: 'editor', viewerId: 'u1' }) },

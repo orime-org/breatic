@@ -15,20 +15,20 @@ import { spaceReadWatcher } from '@web/stores/space-read-watcher';
  * Answer the Agent's reads of Spaces for as long as the Project page is open,
  * whether or not the Agent column shows the conversation (inner#2258). The
  * watcher opens once the Space list has synced, since an unsynced list reads
- * as a project with no Spaces, and never for a Viewer, who has no Agent
+ * as a project with no Spaces, and never for a Viewer or Commenter, who has no Agent
  * column; it closes when either stops holding.
  * @param projectId - The project.
  * @param activeSpace - The Space whose tab is active, if any.
  * @param spaces - Every Space in the project.
  * @param synced - Whether the project's Space list has synced.
- * @param isViewer - Whether the user can only view the project, an archived one included.
+ * @param contentReadOnly - Whether the user cannot edit content (a Viewer or Commenter, or an archived project).
  */
 export function useSpaceReadWatcher(
   projectId: string,
   activeSpace: ProjectSpace | undefined,
   spaces: readonly ProjectSpace[],
   synced: boolean,
-  isViewer: boolean,
+  contentReadOnly: boolean,
 ): void {
   const queryClient = useQueryClient();
   const { url } = useCollabSocketContext();
@@ -36,7 +36,7 @@ export function useSpaceReadWatcher(
   // the Spaces and the address it reads with are the ones standing then.
   const source = React.useRef({ activeSpace, spaces, url });
   source.current = { activeSpace, spaces, url };
-  const answers = synced && !isViewer;
+  const answers = synced && !contentReadOnly;
   React.useEffect(
     () => {
       if (!answers) return undefined;

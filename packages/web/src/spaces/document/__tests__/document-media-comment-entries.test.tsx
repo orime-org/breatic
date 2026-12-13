@@ -17,12 +17,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as Y from 'yjs';
 import { TextSelection } from '@tiptap/pm/state';
 
 import { documentBodyFragment } from '@breatic/shared';
 
 import type { TrayItem } from '@web/stores/chat-attachments';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 const attachToChat = vi.hoisted(() =>
   vi.fn(async (_projectId: string, _items: readonly TrayItem[]): Promise<void> => undefined),
@@ -70,7 +74,7 @@ const PENDING = { id: 'pending', type: 'image', props: { uploadId: 'up-1', url: 
  * @returns The editor.
  */
 function open(blocks: unknown[], { readOnly = false, projectId = 'project-1' }: { readOnly?: boolean; projectId?: string | null } = {}): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     // Whoever posts is an editor; a viewer's page is the read-only view below.

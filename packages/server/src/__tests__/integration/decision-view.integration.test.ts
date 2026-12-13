@@ -192,7 +192,7 @@ describe("the view names the right thing, in every flow", () => {
 
   it("a role upgrade carries the requester's own words", async () => {
     const s = await seedScene();
-    const { id } = await roleUpgradeRequestsRepo.createPending({
+    const { id } = await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId: s.projectId,
       requesterUserId: s.memberId,
       requestedRole: "editor",

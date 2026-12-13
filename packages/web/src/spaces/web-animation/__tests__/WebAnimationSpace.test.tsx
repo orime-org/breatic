@@ -14,7 +14,9 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import { t } from '@breatic/shared';
+import { t, webAnimationAnnotationThreads } from '@breatic/shared';
+import { DefaultThreadStoreAuth } from '@blocknote/core/comments';
+import { YjsThreadStore } from '@blocknote/core/yjs';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { ApiException } from '@web/data/api/types';
@@ -26,10 +28,12 @@ import type * as FilterButtonModule from '@web/components/FilterButton';
 import { getSceneControls } from '@web/data/api/scene';
 import type * as SceneApiModule from '@web/data/api/scene';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import type { KeyFailureWords } from '@web/features/byok/key-failure-words';
 import { downloadAsset } from '@web/lib/download';
+import { EditRightProvider } from '@web/lib/edit-right';
 import { toast } from '@web/lib/toast';
 import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { placeVideoOnCanvas } from '@web/spaces/canvas/place-video-on-canvas';
@@ -40,6 +44,7 @@ import { motionListQueryKey } from '@web/spaces/web-animation/use-motion-lists';
 import { WebAnimationSpace } from '@web/spaces/web-animation/WebAnimationSpace';
 import { useCurrentUserStore } from '@web/stores';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
+import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
@@ -64,6 +69,9 @@ vi.mock('@web/components/ui/popover', async (importOriginal) => {
   });
   return { ...actual, PopoverContent: Recorded };
 });
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 vi.mock('@web/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 // The Project page's key words, as its key plan gives them; a case sets them (inner#1953).
 const keyWords = vi.hoisted((): { current: KeyFailureWords | undefined } => ({ current: undefined }));
@@ -242,11 +250,13 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetAnnotationSendQueueForTests();
   resetRunOnceForTests();
   useCurrentUserStore.setState({ user: null });
   useSpaceOpenRequestStore.setState({ state: { status: 'none' } });
   for (const client of clients.splice(0)) client.clear();
   _resetForTests();
+  fakeCollab.reset();
 });
 
 describe('the bottom bar', () => {
@@ -546,7 +556,9 @@ describe('opening an annotation', () => {
     await user.click(screen.getByTestId('motion-action-add-annotation'));
     await writeIn(user, await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('doc-comment-motion-annotation-save'));
-    await waitFor(() => expect(screen.queryByTestId('motion-annotation-draft')).toBeNull());
+    // The written annotation's card, its own write box gone.
+    await screen.findByTestId('motion-thread-card');
+    expect(screen.queryByTestId('motion-annotation-draft')).toBeNull();
     const bar = screen.getByTestId('motion-bottom-bar');
     within(bar).getByRole('slider').focus();
     await user.keyboard('{End}');
@@ -1746,6 +1758,75 @@ describe('creating a web animation', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
     expect(screen.getByTestId('web-animation-prompt')).toHaveValue('A dot');
   });
+
+  // inner#2291 design 7.2: a loss of the right to edit is an event. A Space hidden at the time runs no effects, so it
+  // drops the draft once it shows again, even if the right came back meanwhile; a late refusal then brings nothing back.
+  describe('a submission put away while the right to edit is lost behind a hidden Space', () => {
+    /**
+     * Render the Motion Space for an Editor inside a React Activity, in a region whose right to edit can change.
+     * @returns Sets whether the user may edit and whether the Space shows.
+     */
+    function showWithRight(): (mayEdit: boolean, mode: 'visible' | 'hidden') => void {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+      clients.push(client);
+      const tree = (mayEdit: boolean, mode: 'visible' | 'hidden'): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={CONNECTED}>
+        <EditRightProvider value={mayEdit}>
+          <React.Activity mode={mode}>
+            <WebAnimationSpace projectId={PROJECT} spaceId={SPACE} readOnly={!mayEdit} myRole={mayEdit ? 'editor' : 'commenter'} />
+          </React.Activity>
+        </EditRightProvider>
+      </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
+      const { rerender } = render(tree(true, 'visible'));
+      return (mayEdit, mode) => rerender(tree(mayEdit, mode));
+    }
+
+    /**
+     * Execute a new animation whose accept is held, and put its dialog away.
+     * @returns Refuses the held accept.
+     */
+    async function holdSubmission(): Promise<(err: Error) => void> {
+      let refuse: (err: Error) => void = () => undefined;
+      vi.mocked(timelineApi.acceptExecution).mockReset().mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }) as never);
+      const user = userEvent.setup();
+      await executeNew(user, 'A dot');
+      await waitFor(() => expect(timelineApi.acceptExecution).toHaveBeenCalledOnce());
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByTestId('web-animation-prompt')).toBeNull());
+      return (err) => refuse(err);
+    }
+
+    it('is dropped on showing again when the right came back while hidden', async () => {
+      const set = showWithRight();
+      const refuse = await holdSubmission();
+      set(true, 'hidden');
+      set(false, 'hidden');
+      set(true, 'hidden');
+      set(true, 'visible');
+      await act(async () => { refuse(new ApiException({ status: 422, message: 'Too long', fromServer: true })); });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+    });
+
+    it('control: is dropped on showing again while the loss is still in force', async () => {
+      const set = showWithRight();
+      const refuse = await holdSubmission();
+      set(true, 'hidden');
+      set(false, 'hidden');
+      set(false, 'visible');
+      await act(async () => { refuse(new ApiException({ status: 422, message: 'Too long', fromServer: true })); });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+    });
+
+    it('control: comes back with its refusal on showing again with no loss', async () => {
+      const set = showWithRight();
+      const refuse = await holdSubmission();
+      set(true, 'hidden');
+      set(true, 'visible');
+      await act(async () => { refuse(new ApiException({ status: 422, message: 'Too long', fromServer: true })); });
+      expect(await screen.findByTestId('web-animation-prompt')).toHaveValue('A dot');
+    });
+  });
 });
 
 describe('the creation dialog\'s settings', () => {
@@ -2055,5 +2136,201 @@ describe('discarding an annotation', () => {
     await writeIn(user, await screen.findByTestId('doc-comment-motion-annotation-input'), 'Logo too small');
     await user.click(screen.getByTestId('motion-action-view-video'));
     expect(await screen.findByTestId('motion-discard-annotation')).toHaveClass('text-status-error-foreground');
+  });
+});
+
+/**
+ * Render the Motion Space on a finished result.
+ * @param first - The user's role to begin with.
+ * @returns Renders it again as a member of this role, in a live or archived Project.
+ */
+async function showAs(first: 'editor' | 'commenter'): Promise<(myRole: 'editor' | 'commenter' | 'viewer', archived?: boolean) => void> {
+  listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  clients.push(client);
+  const as = (myRole: 'editor' | 'commenter' | 'viewer', archived = false): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider>
+    <SpaceConnectionContext.Provider value={CONNECTED}>
+      <WebAnimationSpace projectId={PROJECT} spaceId={SPACE} readOnly={myRole !== 'editor'} myRole={myRole} archived={archived} />
+    </SpaceConnectionContext.Provider>
+  </TooltipProvider></QueryClientProvider>;
+  const { rerender } = render(as(first));
+  await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+  if (first === 'editor') await waitFor(() => expect(screen.getByTestId('motion-new')).not.toHaveAttribute('aria-busy'));
+  return (myRole, archived) => rerender(as(myRole, archived));
+}
+
+describe('the New and Modify dialog once the user may no longer edit (inner#2291)', () => {
+  // An archived Project reaches the Space as a Viewer whatever the member's real role (ProjectPage).
+  it.each([
+    ['New', 'a role lowered to Commenter', 'motion-new', 'commenter', false],
+    ['New', 'the Project archived', 'motion-new', 'viewer', true],
+    ['Modify', 'a role lowered to Commenter', 'motion-action-modify', 'commenter', false],
+    ['Modify', 'the Project archived', 'motion-action-modify', 'viewer', true],
+  ] as const)('closes %s on %s, and does not bring it back with the right', async (_name, _why, button, myRole, archived) => {
+    const as = await showAs('editor');
+    await userEvent.click(screen.getByTestId(button));
+    await userEvent.type(await screen.findByTestId('web-animation-prompt'), 'A dot');
+
+    as(myRole, archived);
+    await waitFor(() => expect(screen.queryByTestId('web-animation-prompt')).toBeNull());
+    as('editor');
+    expect(await screen.findByTestId('motion-new')).toBeInTheDocument();
+    expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+  });
+
+  it('stays closed when the press it was sending is refused after the right was lost', async () => {
+    let refuse: (err: Error) => void = () => undefined;
+    vi.mocked(timelineApi.acceptExecution).mockReset().mockImplementation(() => new Promise((_resolve, reject) => { refuse = reject; }) as never);
+    const as = await showAs('editor');
+    await userEvent.click(screen.getByTestId('motion-new'));
+    await userEvent.type(await screen.findByTestId('web-animation-prompt'), 'A dot');
+    await userEvent.click(screen.getByTestId('web-animation-execute'));
+    await waitFor(() => expect(timelineApi.acceptExecution).toHaveBeenCalledOnce());
+
+    as('commenter');
+    await waitFor(() => expect(screen.queryByTestId('web-animation-prompt')).toBeNull());
+    await act(async () => {
+      refuse(new ApiException({ status: 403, message: 'Editors only', fromServer: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+    as('editor');
+    expect(await screen.findByTestId('motion-new')).toBeInTheDocument();
+    expect(screen.queryByTestId('web-animation-prompt')).toBeNull();
+  });
+});
+
+// inner#2291 design 7.2: whoever may no longer comment loses what they were writing, told why and not asked.
+describe('a Motion annotation being written once the user may no longer comment (inner#2291)', () => {
+  beforeEach(() => {
+    vi.mocked(toast.warning).mockClear();
+  });
+
+  /**
+   * Start an annotation and write it.
+   * @param words - What it says.
+   */
+  async function startWriting(words: string): Promise<void> {
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId('motion-action-add-annotation'));
+    await writeIn(user, await screen.findByTestId('doc-comment-motion-annotation-input'), words);
+  }
+
+  /** What the user was told. */
+  const told = (): unknown[][] => vi.mocked(toast.warning).mock.calls;
+
+  // An archived Project reaches the Space as a Viewer whatever the member's real role (ProjectPage).
+  it.each([
+    ['an Editor made Viewer', 'editor', false],
+    ['a Commenter made Viewer', 'commenter', false],
+    ['an Editor whose Project is archived', 'editor', true],
+    ['a Commenter whose Project is archived', 'commenter', true],
+  ] as const)('ends for %s without asking, says why once, and does not come back with the right', async (_who, first, archived) => {
+    const as = await showAs(first);
+    await startWriting('Logo too small');
+
+    as('viewer', archived);
+    await waitFor(() => expect(screen.queryByTestId('motion-annotation-draft')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(told()).toEqual([[t('canvas.annotation.cannotWrite')]]);
+    expect(fakeCollab.requests).toEqual([]);
+
+    as(first);
+    expect(await screen.findByTestId('motion-action-add-annotation')).toBeInTheDocument();
+    expect(screen.queryByTestId('motion-annotation-draft')).toBeNull();
+    expect(told()).toHaveLength(1);
+  });
+
+  it('ends while its point is still being picked', async () => {
+    const as = await showAs('editor');
+    await userEvent.click(await screen.findByTestId('motion-action-add-annotation'));
+    expect(await screen.findByTestId('motion-annotation-draft')).toBeInTheDocument();
+
+    as('viewer');
+    await waitFor(() => expect(screen.queryByTestId('motion-annotation-draft')).toBeNull());
+    as('editor');
+    expect(screen.queryByTestId('motion-annotation-draft')).toBeNull();
+  });
+
+  it('ends with the question whether to discard it, when that is open', async () => {
+    const as = await showAs('editor');
+    await startWriting('Logo too small');
+    await userEvent.click(within(screen.getByTestId('motion-annotation-draft')).getByRole('button', { name: t('spaces.webAnimation.closePanel') }));
+    expect(await screen.findByTestId('motion-discard-annotation')).toBeInTheDocument();
+
+    as('viewer');
+    await waitFor(() => expect(screen.queryByTestId('motion-discard-annotation')).toBeNull());
+    expect(screen.queryByTestId('motion-annotation-draft')).toBeNull();
+    expect(told()).toEqual([[t('canvas.annotation.cannotWrite')]]);
+    expect(fakeCollab.requests).toEqual([]);
+  });
+
+  it('control: goes on for an Editor made Commenter, who may still comment', async () => {
+    const as = await showAs('editor');
+    await startWriting('Logo too small');
+
+    as('commenter');
+    await waitFor(() => expect(screen.queryByTestId('motion-new')).toBeNull());
+    expect(mentionBoxText(screen.getByTestId('doc-comment-motion-annotation-input'))).toBe('Logo too small');
+    expect(told()).toEqual([]);
+    await userEvent.click(screen.getByTestId('doc-comment-motion-annotation-save'));
+    expect(fakeCollab.types()).toEqual(['annotation:thread:create']);
+  });
+
+  it('control: says nothing to a user who was writing nothing', async () => {
+    const as = await showAs('editor');
+    as('viewer');
+    await waitFor(() => expect(screen.queryByTestId('motion-action-add-annotation')).toBeNull());
+    expect(told()).toEqual([]);
+  });
+});
+
+// inner#2291 design 7: a Commenter reads the Motion Space like a Viewer (read-only content, a connection that may
+// not write), and annotates like an Editor: Add annotation is there, the actions that change content are not.
+describe('a Commenter in the Motion Space', () => {
+  /**
+   * Render the Motion Space for a Commenter: content read-only, their connection refused writes.
+   * @throws {never} Never.
+   */
+  function showCommenter(): void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(client);
+    render(<QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={{ ...CONNECTED, writeAccess: 'denied' }}>
+      <div data-region='space' data-testid='space-region'>
+        <WebAnimationSpace projectId={PROJECT} spaceId={SPACE} readOnly myRole='commenter' />
+      </div>
+    </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>);
+  }
+
+  it('offers Add annotation and none of the actions that change content', async () => {
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    showCommenter();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    expect(await screen.findByTestId('motion-action-add-annotation')).toBeInTheDocument();
+    for (const id of ['motion-action-modify', 'motion-action-export', 'motion-new']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
+  it('opens a draft a Commenter can write in', async () => {
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    showCommenter();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId('motion-action-add-annotation'));
+    expect(await screen.findByTestId('doc-comment-motion-annotation-input')).toBeInTheDocument();
+  });
+
+  it('gives a Commenter a reply box on an existing annotation', async () => {
+    useCurrentUserStore.setState({ user: { id: 'u1', name: 'Mika', email: 'mika@example.com', personalStudio: null, membershipTier: 'base' } });
+    // Seeded with the library's own local store: the Space's store sends its writes to collab (design 4.6).
+    const seed = new YjsThreadStore('u2', webAnimationAnnotationThreads(getDoc(docName.webAnimationSpace(PROJECT, SPACE))), new DefaultThreadStoreAuth('u2', 'editor'));
+    await seed.createThread({ initialComment: { body: asCommentBody('Logo too small') as never }, metadata: { webAnimationAnchor: { executionId: NEWER, timeSeconds: 0, point: null } } });
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    showCommenter();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('motion-open-annotations'));
+    const panel = await screen.findByTestId('motion-panel-annotations');
+    await user.click(within(panel).getByRole('button', { name: /Logo too small/ }));
+    expect(await screen.findByTestId('doc-comment-reply-input')).toBeInTheDocument();
   });
 });

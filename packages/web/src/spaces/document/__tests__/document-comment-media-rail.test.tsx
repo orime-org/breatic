@@ -13,7 +13,7 @@
 
 import { act, cleanup, renderHook } from '@testing-library/react';
 import * as React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { documentBodyFragment } from '@breatic/shared';
@@ -28,6 +28,11 @@ import { rowById } from '@web/spaces/document/document-row-by-id';
 import { useCommentAnchors } from '@web/spaces/document/use-comment-anchors';
 import { useCommentCards } from '@web/spaces/document/use-comment-cards';
 import { useCommentRail } from '@web/spaces/document/use-comment-rail';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -52,7 +57,7 @@ const WORDS = { id: 'words', type: 'paragraph', content: 'alpha bravo' };
  * @returns The editor.
  */
 function open(blocks: unknown[]): Editor {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const { manager, extension } = createDocumentUndo(doc);
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),

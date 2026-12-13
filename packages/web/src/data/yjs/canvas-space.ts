@@ -5,7 +5,6 @@ import * as React from 'react';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 import * as Y from 'yjs';
 import type {
-  AnnotationReply,
   CanvasNodeFields,
   NodeType,
 } from '@breatic/shared';
@@ -414,21 +413,6 @@ function modelPickFields(
       ? (prev as Record<string, string>)
       : {};
   return { model, paramsByModel, modelByMode: { ...base, [mode]: model } };
-}
-
-/**
- * The map an annotation edit writes: the annotation's data, or one reply.
- * @param doc - The canvas document.
- * @param nodeId - Id of the annotation.
- * @param replyId - The reply, or null for the body.
- * @returns The map, or null when it is gone.
- */
-function annotationEditTarget(doc: Y.Doc, nodeId: string, replyId: string | null): Y.Map<unknown> | null {
-  if (replyId === null) return nodeDataMap(doc, nodeId);
-  const replies = repliesArray(doc, nodeId);
-  if (!replies) return null;
-  const index = replyIndex(replies, replyId);
-  return index === -1 ? null : replies.get(index);
 }
 
 /** Who made a canvas document's writes, as far as the canvas needs to know. */
@@ -1044,169 +1028,6 @@ export function setNodeLocked(
       if (locked) data.set('locked', true);
       else data.delete('locked');
     }, CANVAS_UNDO);
-  });
-}
-
-/**
- * An annotation's replies sequence.
- *
- * The `Y.Array` check narrows what the document hands back rather than
- * allowing for a sticky without a container: every sticky is born holding one
- * ({@link buildDataMap}) and nothing removes it.
- * @param doc - The canvas-space document.
- * @param nodeId - Id of the annotation node.
- * @returns The sequence, or `null` when the node is gone.
- */
-function repliesArray(
-  doc: Y.Doc,
-  nodeId: string,
-): Y.Array<Y.Map<unknown>> | null {
-  const replies = nodeDataMap(doc, nodeId)?.get('replies');
-  return replies instanceof Y.Array
-    ? (replies as Y.Array<Y.Map<unknown>>)
-    : null;
-}
-
-/**
- * Index of the reply with this id.
- * @param replies - The annotation's replies sequence.
- * @param replyId - Id of the reply to find.
- * @returns Its position, or `-1` when no reply carries that id.
- */
-function replyIndex(replies: Y.Array<Y.Map<unknown>>, replyId: string): number {
-  return replies.toArray().findIndex((reply) => reply.get('id') === replyId);
-}
-
-/**
- * Append a reply to an annotation — frontend-owned operation.
- *
- * Appending is all a reply ever does to the sequence, so two people answering
- * at once keep both answers in whatever order the merge settles on; the
- * container they append to was born with the node, which is what makes that
- * true (see `buildDataMap`).
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space holding the annotation.
- * @param nodeId - Id of the annotation being replied to.
- * @param reply - The reply to post.
- * @returns Whether it was appended; false when the annotation is already gone
- *   or the size cap refused it (the refusal says so itself).
- */
-export function addReply(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  reply: AnnotationReply,
-): boolean {
-  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const replies = repliesArray(doc, nodeId);
-  if (!replies) return false;
-  const { name, options } = canvasWrite(projectId, spaceId, 'add');
-  return writeSpaceDoc(name, options, () => {
-    doc.transact(() => {
-      const map = new Y.Map<unknown>();
-      map.set('id', reply.id);
-      map.set('content', reply.content);
-      map.set('createdBy', reply.createdBy);
-      map.set('createdAt', reply.createdAt);
-      replies.push([map]);
-    }, CANVAS_UNDO);
-  }).ok;
-}
-
-/**
- * Rewrite an annotation's body and stamp when — frontend-owned operation.
- *
- * `createdAt` and `createdBy` are left alone: an edit changes what was said,
- * not who said it or when the thread started.
- *
- * Whether anything changed is settled by the box before this is called: it is
- * the only thing that saw what it opened with.
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space holding the annotation.
- * @param nodeId - Id of the annotation to rewrite.
- * @param content - The new body, as markdown source.
- * @param editedAt - When this edit happened, epoch milliseconds.
- * @returns Whether it was rewritten; false when the annotation is already gone
- *   or the size cap refused it.
- */
-export function editAnnotationBody(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  content: string,
-  editedAt: number,
-): boolean {
-  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const data = annotationEditTarget(doc, nodeId, null);
-  if (!data) return false;
-  // The body is words the user wrote, of any length: an add (design 5.2).
-  const { name, options } = canvasWrite(projectId, spaceId, 'add');
-  return writeSpaceDoc(name, options, () => {
-    doc.transact(() => {
-      data.set('content', content);
-      data.set('editedAt', editedAt);
-    }, CANVAS_UNDO);
-  }).ok;
-}
-
-/**
- * Rewrite one reply and stamp when — frontend-owned operation.
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space holding the annotation.
- * @param nodeId - Id of the annotation the reply hangs under.
- * @param replyId - Id of the reply to rewrite.
- * @param content - The new body, as markdown source.
- * @param editedAt - When this edit happened, epoch milliseconds.
- * @returns Whether it was rewritten; false when the reply is already gone or
- *   the size cap refused it.
- */
-export function editReply(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  replyId: string,
-  content: string,
-  editedAt: number,
-): boolean {
-  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const reply = annotationEditTarget(doc, nodeId, replyId);
-  if (!reply) return false;
-  const { name, options } = canvasWrite(projectId, spaceId, 'add');
-  return writeSpaceDoc(name, options, () => {
-    doc.transact(() => {
-      reply.set('content', content);
-      reply.set('editedAt', editedAt);
-    }, CANVAS_UNDO);
-  }).ok;
-}
-
-/**
- * Delete one reply — frontend-owned operation. No-op when it is already gone.
- *
- * The index is resolved here rather than passed in: `Y.Array.delete` takes a
- * position, and a position handed down from a render is a position in whatever
- * the list looked like then. Resolving it from the id against the live
- * sequence is what keeps a concurrent insert from making this delete the wrong
- * reply.
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space holding the annotation.
- * @param nodeId - Id of the annotation the reply hangs under.
- * @param replyId - Id of the reply to delete.
- */
-export function removeReply(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  replyId: string,
-): void {
-  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const replies = repliesArray(doc, nodeId);
-  if (!replies) return;
-  const index = replyIndex(replies, replyId);
-  if (index === -1) return;
-  const { name, options } = canvasWrite(projectId, spaceId, 'remove');
-  writeSpaceDoc(name, options, () => {
-    doc.transact(() => replies.delete(index, 1), CANVAS_UNDO);
   });
 }
 

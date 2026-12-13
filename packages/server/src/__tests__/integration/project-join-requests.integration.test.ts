@@ -398,6 +398,26 @@ describe("answering through the decision page (A6 A7 A8)", () => {
     expect(await unreadCount(requester.id, "project.join_approved", project.id)).toBe(1);
   });
 
+  it("approve as commenter makes the requester a commenter and records the granted role", async () => {
+    const { owner, requester, project } = await scene();
+    await joinService.request({ projectId: project.id, requesterUserId: requester.id });
+    const row = await latestRequest(project.id, requester.id);
+
+    await decisionService.respond(row.share_token, owner.id, "confirm", "commenter");
+
+    expect(await activeRole(project.id, requester.id)).toBe("commenter");
+    expect(await latestRequest(project.id, requester.id)).toMatchObject({ status: "approved", granted_role: "commenter" });
+  });
+
+  it("the granted-role constraint accepts commenter", async () => {
+    const { requester, project } = await scene();
+    const [row] = await sql<{ granted_role: string }[]>`
+      INSERT INTO project_join_requests (project_id, requester_user_id, status, granted_role, expires_at, share_token)
+      VALUES (${project.id}, ${requester.id}, 'approved', 'commenter', now() + interval '1 day', ${`commenter-${crypto.randomUUID()}`})
+      RETURNING granted_role`;
+    expect(row?.granted_role).toBe("commenter");
+  });
+
   it("approve without a role grants viewer", async () => {
     const { owner, requester, project } = await scene();
     await joinService.request({ projectId: project.id, requesterUserId: requester.id });

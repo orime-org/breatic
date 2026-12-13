@@ -140,7 +140,7 @@ export const TextNode = React.memo(function TextNode({
   );
   // `readOnly` is a third writability premise, IN the condition for the same
   // reason as the other two (round-5): the role is a live query, so an
-  // editor→viewer downgrade can land mid-edit exactly like a lock or a task —
+  // editor→viewer or commenter downgrade can land mid-edit exactly like a lock or a task —
   // and when the first cut left it out, the exit below never closed on a
   // downgrade, leaving a viewer's ghost editor publishing their caret into
   // shared awareness.
@@ -149,17 +149,17 @@ export const TextNode = React.memo(function TextNode({
   /**
    * Open the editor on this node's body, unless something says no.
    *
-   * A viewer may not write at all, and a locked node is frozen by its owner —
+   * A viewer or commenter may not write at all, and a locked node is frozen by its owner —
    * both say why, because a double-click that silently does nothing reads as a
    * bug.
    *
    * A node with no body is repaired here rather than at render: repair is a
    * write, so it happens when somebody actually intends to write, and never
-   * for a viewer.
+   * for a viewer or commenter.
    */
   const startEdit = React.useCallback((): void => {
     // Not the writability gate — `canEdit` below already covers `readOnly`.
-    // This return is toast POLICY: a viewer double-clicking a locked node
+    // This return is toast POLICY: a viewer or commenter double-clicking a locked node
     // should not be told "unlock it to edit" when unlocking would not let
     // them edit either, so their refusal stays silent and comes first.
     if (readOnly || !nodeId) return;

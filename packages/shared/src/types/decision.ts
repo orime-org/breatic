@@ -109,7 +109,7 @@ export type DecisionAction = "confirm" | "decline";
  * The role an owner grants when confirming a join request. Only a
  * `project_join` confirmation carries one; it defaults to viewer.
  */
-export type DecisionGrantRole = "viewer" | "editor";
+export type DecisionGrantRole = "viewer" | "commenter" | "editor";
 
 /**
  * What the server says after an answer lands.

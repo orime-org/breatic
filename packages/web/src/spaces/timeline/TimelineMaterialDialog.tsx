@@ -36,6 +36,7 @@ interface TimelineMaterialDialogProps {
   spaceId: string;
   draft: TimelineMediaDraft;
   canWrite: boolean;
+  archived: boolean;
   document: TimelineDocumentV1;
   placement: TimelineEditPlacement;
   onClose: () => void;
@@ -82,13 +83,14 @@ function ProjectVideoChoice({ asset, selected, disabled, onSelect }: ProjectVide
  * @param props.spaceId - The target Space tab's stable identity.
  * @param props.draft - The document-owned material state and actions.
  * @param props.canWrite - The current Project role's permission.
+ * @param props.archived - The Project is archived, which is then the reason nothing can be added.
  * @param props.document - The current Timeline, for target tracks and the main-track insertion hint.
  * @param props.placement - The editing user's magnet and linkage switches.
  * @param props.onClose - The explicit cancel and overlay-release action.
  * @returns The Project picker, local file picker and placement confirmation.
  * @throws {never} Never.
  */
-export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, document, placement, onClose }: TimelineMaterialDialogProps): React.JSX.Element {
+export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, archived, document, placement, onClose }: TimelineMaterialDialogProps): React.JSX.Element {
   const t = useTranslation();
   const state = React.useSyncExternalStore(draft.subscribe, draft.getSnapshot);
   const fileInput = React.useRef<HTMLInputElement>(null);
@@ -156,8 +158,8 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, do
             <Label htmlFor={`timeline-start-${spaceId}`}>{t('timeline.startFrame')}</Label><Input id={`timeline-start-${spaceId}`} data-testid='timeline-start-frame' type='text' inputMode='numeric' autoComplete='off' value={state.startFrame} onChange={changeFrame} disabled={state.busy} />
           </div>
           {showsHint && <p data-testid='timeline-material-insert-hint' className='text-xs text-muted-foreground'>{before === undefined ? t('timeline.material.insertFirst') : t('timeline.material.insertAfter', { name: beforeName })}</p>}
-          {state.errorKey !== null && <p data-testid='timeline-material-error' className='text-sm text-status-error-foreground'>{t(`timeline.errors.${state.errorKey}`, { kind })}</p>}
-          {!canWrite && <p className='text-sm text-muted-foreground'>{t('timeline.errors.readonly')}</p>}
+          {canWrite && state.errorKey !== null && <p data-testid='timeline-material-error' className='text-sm text-status-error-foreground'>{t(`timeline.errors.${state.errorKey}`, { kind })}</p>}
+          {!canWrite && <p className='text-sm text-muted-foreground'>{t(archived ? 'project.archived.banner' : 'timeline.errors.readonly')}</p>}
         </div>
         <DialogFooter className='shrink-0 border-t border-border p-4'><Button type='button' variant='outline' onClick={onClose}>{t('timeline.cancel')}</Button><Button type='submit' data-testid='timeline-confirm-material' loading={state.busy} disabled={!canWrite}>{t('timeline.material.confirm')}</Button></DialogFooter>
       </form>

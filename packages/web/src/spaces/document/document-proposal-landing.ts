@@ -446,9 +446,11 @@ function landBlocks(handle: Landable, proposal: DocumentProposal, blocks: readon
 }
 
 /**
- * Reads the lifecycle before deduplication, then admission and current target.
+ * Reads the lifecycle before deduplication, then admission and current target. A comment is written by collab
+ * (inner#2291), so it lands on a connection that may not write; collab checks the role.
  * @param handle - The current document.
  * @param proposal - The request being checked.
+ * @param action - Whether it goes on as a comment or into the body.
  * @param readAdmission - Reads current request, document and connection facts.
  * @returns An existing landing or refusal, or null when a new write may commit.
  * @throws {Error} If reading admission or document facts fails.
@@ -456,6 +458,7 @@ function landBlocks(handle: Landable, proposal: DocumentProposal, blocks: readon
 function currentResult(
   handle: Landable,
   proposal: DocumentProposal,
+  action: LandingAction,
   readAdmission: () => ProposalAdmission,
 ): LandingResult | null {
   const admission = readAdmission();
@@ -463,7 +466,7 @@ function currentResult(
   const already = landedAt(handle, proposal);
   if (already !== null) return { outcome: 'applied', ...already };
   const refusal = writeRefusal(admission, handle.editor);
-  if (refusal !== null) return { outcome: refusal };
+  if (refusal !== null && !(refusal === 'readOnly' && action === 'comment')) return { outcome: refusal };
   const problem = blockProblem(handle, proposal);
   return problem === null ? null : { outcome: problem };
 }
@@ -496,11 +499,11 @@ export async function landProposal(
   readAdmission: () => ProposalAdmission,
   cardStyle: CardStyle,
 ): Promise<LandingResult> {
-  const initial = currentResult(handle, proposal, readAdmission);
+  const initial = currentResult(handle, proposal, action, readAdmission);
   if (initial !== null) return initial;
   if (action === 'comment') {
     const body = await prepareComment(proposal);
-    const ready = currentResult(handle, proposal, readAdmission);
+    const ready = currentResult(handle, proposal, action, readAdmission);
     if (ready !== null) return ready;
     const blockId = proposal.blockId!;
     const aim = proposal.quote === undefined ? wholeBlockAim(blockId) : quoteAim(blockId, proposal.quote);
@@ -508,12 +511,12 @@ export async function landProposal(
     // (#1427 §5.3).
     setTableFullscreen(handle.editor, null);
     const posted = await commentOn(handle.editor as never, body, (state) =>
-      currentResult(handle, proposal, readAdmission) === null ? aim(state) : null, {
+      currentResult(handle, proposal, action, readAdmission) === null ? aim(state) : null, {
       thread: { proposalId: proposal.proposalId },
       comment: { fromAgent: true },
     }, { notify: false });
     if (posted !== null && 'ok' in posted) return { outcome: 'refused', refusal: posted };
-    const result = currentResult(handle, proposal, readAdmission);
+    const result = currentResult(handle, proposal, action, readAdmission);
     return result ?? { outcome: 'changed' };
   }
   if (proposal.card !== undefined) {
@@ -531,7 +534,7 @@ export async function landProposal(
     // Media of ours that could not join this Project are not written (inner#2171 design §10).
     return { outcome: 'failed' };
   }
-  const ready = currentResult(handle, proposal, readAdmission);
+  const ready = currentResult(handle, proposal, action, readAdmission);
   if (ready !== null) return ready;
   const leftOut = prepared.leftOut;
   setTableFullscreen(handle.editor, null);

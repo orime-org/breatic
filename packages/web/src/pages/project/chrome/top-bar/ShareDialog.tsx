@@ -430,8 +430,8 @@ function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateP
   );
 }
 
-/** The never-translated role names a Project member's row shows. */
-const ROLE_NAME_KEY = { owner: 'role.owner', editor: 'role.editor', viewer: 'role.viewer' } as const;
+/** The invite labels, in the order the picker lists them: most rights first. */
+const INVITE_ROLE_KEY = { editor: 'share.role.edit', commenter: 'share.role.comment', viewer: 'share.role.view' } as const;
 
 /**
  * The avatar of an address with no account behind it: an envelope in the
@@ -497,7 +497,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
   /** Pick or unpick this row. */
   const handleSelect = React.useCallback((): void => onToggle(email), [onToggle, email]);
   const stateLabel = memberRole !== null
-    ? t('share.alreadyMember', { role: t(ROLE_NAME_KEY[memberRole]) })
+    ? t('share.alreadyMember', { role: t(`role.${memberRole}`) })
     : state === 'invited' ? t('share.alreadyInvited') : null;
   return (
     <CommandItem
@@ -572,7 +572,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
 }: ProjectInvitationRowProps): React.JSX.Element {
   const t = useTranslation();
   const name = invitation.awaitingSignup ? invitation.email : invitation.name;
-  const role = invitation.role === 'editor' ? t('share.role.edit') : t('share.role.view');
+  const role = t(INVITE_ROLE_KEY[invitation.role]);
   /** Revoke the invitation displayed by this row. */
   const handleRevoke = React.useCallback((): void => {
     onRevoke(invitation.invitationId);
@@ -634,13 +634,13 @@ interface RoleSelectProps {
 }
 
 /**
- * Role picker (viewer/editor) for the invite flow.
+ * Role picker (editor/commenter/viewer) for the invite flow.
  * @param root0 - Role select props.
  * @param root0.value - Currently selected grantable role.
  * @param root0.onChange - Called with the new role when the selection changes.
  * @param root0.disabled - Whether the select is disabled.
  * @param root0.testId - Test id applied to the select trigger.
- * @returns the viewer/editor role select control.
+ * @returns the role select control.
  */
 function RoleSelect({
   value,
@@ -655,12 +655,13 @@ function RoleSelect({
       onValueChange={(v) => onChange(v as InvitableProjectRole)}
       disabled={disabled}
     >
-      <SelectTrigger className='w-[88px] text-xs' data-testid={testId}>
+      <SelectTrigger className='w-28 text-xs' data-testid={testId}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value='viewer'>{t('share.role.view')}</SelectItem>
-        <SelectItem value='editor'>{t('share.role.edit')}</SelectItem>
+        {(Object.keys(INVITE_ROLE_KEY) as InvitableProjectRole[]).map((role) => (
+          <SelectItem key={role} value={role}>{t(INVITE_ROLE_KEY[role])}</SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );

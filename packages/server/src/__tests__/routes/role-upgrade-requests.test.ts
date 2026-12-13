@@ -120,6 +120,23 @@ describe("POST /projects/:pid/role-upgrade-requests", () => {
     expect(body).toContain("r-1");
   });
 
+  it("returns 201 when the caller is a commenter", async () => {
+    mocks.projectAuthService.loadProjectRole.mockResolvedValue("commenter");
+    const app = createApp();
+    const res = await app.request(
+      `/api/v1/projects/${PID}/role-upgrade-requests`,
+      {
+        method: "POST",
+        headers: AUTH,
+        body: JSON.stringify({ message: "Please" }),
+      },
+    );
+    expect(res.status).toBe(201);
+    expect(mocks.roleUpgradeRequestService.request).toHaveBeenCalledWith(
+      expect.objectContaining({ requesterUserId: "user-1", projectId: PID }),
+    );
+  });
+
   it("returns 403 when caller is editor (not viewer)", async () => {
     mocks.projectAuthService.loadProjectRole.mockResolvedValue("editor");
     const app = createApp();

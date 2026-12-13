@@ -5,7 +5,7 @@
 export type InvitationKind = "project" | "studio";
 
 /** Membership roles that an invitation may grant. */
-export type InvitationRole = "editor" | "viewer" | "maintainer" | "guest";
+export type InvitationRole = "editor" | "commenter" | "viewer" | "maintainer" | "guest";
 
 /** Invitation facts read by the shared recipient arbitration flow. */
 export interface RecipientInvitation {

@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
+import { useEditRightLost } from '@web/lib/edit-right';
 
 /** {@link useInlineEditExit} inputs. */
 export interface InlineEditExitOptions {
@@ -122,6 +123,12 @@ export function useInlineEditExit({
   }, [editing]);
 
   React.useEffect(() => () => releaseHeld.current?.(), []);
+
+  // The name is no longer this user's to change.
+  useEditRightLost(() => {
+    if (editing) cancel();
+    return editing;
+  });
 
   const onKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>): void => {

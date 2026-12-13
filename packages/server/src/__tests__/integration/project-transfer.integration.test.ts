@@ -144,7 +144,7 @@ async function insertProject(
 async function insertProjectMember(
   projectId: string,
   userId: string,
-  role: "owner" | "editor" | "viewer",
+  role: "owner" | "editor" | "commenter" | "viewer",
 ): Promise<void> {
   await sql`INSERT INTO project_members (project_id, user_id, role) VALUES (${projectId}, ${userId}, ${role})`;
 }
@@ -251,7 +251,7 @@ interface Seeded {
  */
 async function seedProjectTransfer(opts?: {
   recipientStudioRole?: "admin" | "maintainer" | "guest" | null;
-  recipientProjectRole?: "editor" | "viewer" | null;
+  recipientProjectRole?: "editor" | "commenter" | "viewer" | null;
 }): Promise<Seeded> {
   const recipientStudioRole =
     opts?.recipientStudioRole === undefined ? "maintainer" : opts.recipientStudioRole;
@@ -414,6 +414,20 @@ describe("confirmProjectTransfer", () => {
   it("promotes a recipient who was a project viewer to owner (viewer can receive)", async () => {
     const { projectId, ownerId, recipientId } = await seedProjectTransfer({
       recipientProjectRole: "viewer",
+    });
+    await projectTransferService.requestProjectTransfer(projectId, ownerId, recipientId);
+    const [req] = await transferRequestsFor(recipientId);
+
+    await projectTransferService.confirmProjectTransfer(req!.transfer_id, recipientId);
+
+    expect(await getProjectRole(projectId, ownerId)).toBe("editor");
+    expect(await getProjectRole(projectId, recipientId)).toBe("owner");
+    expect(await activeOwnerCount(projectId)).toBe(1);
+  });
+
+  it("promotes a recipient who was a project commenter to owner (commenter can receive)", async () => {
+    const { projectId, ownerId, recipientId } = await seedProjectTransfer({
+      recipientProjectRole: "commenter",
     });
     await projectTransferService.requestProjectTransfer(projectId, ownerId, recipientId);
     const [req] = await transferRequestsFor(recipientId);
@@ -688,6 +702,14 @@ describe("listTransferCandidates (recipient picker data)", () => {
       (r) => r.userId,
     );
     expect(ids).toContain(recipientId);
+  });
+
+  it("includes a commenter recipient with its role (commenter can receive)", async () => {
+    const { projectId, recipientId } = await seedProjectTransfer({
+      recipientProjectRole: "commenter",
+    });
+    const candidates = await projectMembersRepo.listTransferCandidates(projectId);
+    expect(candidates).toContainEqual({ userId: recipientId, role: "commenter" });
   });
 
   it("excludes a studio guest, an outside collaborator, and a non-project-member", async () => {

@@ -785,7 +785,7 @@ export interface ProjectEntity {
  *
  * Shape that the frontend consumes — joins ProjectEntity with the
  * caller's role on this project. The frontend uses `myRole` to gate
- * UI (e.g. hide chat for viewer, hide member-management for non-owner).
+ * UI (e.g. hide chat for viewer and commenter, hide member-management for non-owner).
  */
 export interface ProjectDetail {
   id: string;
@@ -815,7 +815,7 @@ export interface ProjectDetail {
   canManageMeta: boolean;
   /** Whether the user may restore it — archived and they are the studio's admin. */
   canRestore: boolean;
-  /** Whether the user may leave it — live, and they are an editor or a viewer. */
+  /** Whether the user may leave it — live, and they are an editor, a commenter or a viewer. */
   canLeave: boolean;
   /** A copy whose documents are not copied yet (inner#1706); the page shows that and opens nothing. */
   copying: boolean;

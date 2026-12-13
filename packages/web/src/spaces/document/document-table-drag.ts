@@ -401,7 +401,8 @@ function tableDragPlugin(editor: DropEditor): Plugin<Drag | null> {
        */
       const dropped = (event: DragEvent): void => {
         const drag = tableDragKey.getState(view.state);
-        if (drag != null && inBody(view, event.target)) dropAtGap(editor, view, drag, event);
+        // A drag still under way when the right to edit goes ends without moving anything (inner#2291 design 7.2).
+        if (drag != null && view.editable && inBody(view, event.target)) dropAtGap(editor, view, drag, event);
         end();
       };
       page.addEventListener('dragend', end);

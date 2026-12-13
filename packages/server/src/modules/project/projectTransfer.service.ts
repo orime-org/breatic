@@ -56,7 +56,7 @@ import {
 } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { notificationRepo, projectTransfersRepo as transfersRepo, studioMembersRepo, transferExpiryService } from "@breatic/domain";
-import { t } from "@breatic/shared";
+import { isCollaboratorRole, t } from "@breatic/shared";
 import {
   getDecisionWindowMs,
 } from "@server/config/limits.js";
@@ -69,13 +69,14 @@ import type { Refused } from "@server/utils/deferred-decision.js";
 import { onProjectOwnerChanged } from "@server/modules/project/projectOwnerChange.service.js";
 import type { RequestFailedReason } from "@breatic/shared";
 
+
 /**
  * The current owner offers the project to another collaborator.
  *
  * Refuses personal-studio projects, verifies the caller is the current owner
  * (ADR D4: only the owner initiates — not the studio admin), and requires the
  * recipient to satisfy BOTH layers (ADR D3): already a member of THIS project
- * (editor or viewer) AND a non-guest member of the project's studio. The studio
+ * (editor, commenter or viewer) AND a non-guest member of the project's studio. The studio
  * layer is what stops ownership leaving the studio to an outside collaborator.
  *
  * The offer row and its bell entry are written in one transaction and carry the
@@ -90,7 +91,7 @@ import type { RequestFailedReason } from "@breatic/shared";
  * @throws {ForbiddenError} the studio is personal, or the caller is not the owner
  * @throws {ConflictError} this project already has a live offer outstanding
  * @throws {ValidationError} the recipient is the acting owner, is not a project
- *   member (editor/viewer), is not a studio member (would transfer out of the
+ *   member (editor, commenter or viewer), is not a studio member (would transfer out of the
  *   studio), or is a studio guest
  */
 export async function requestProjectTransfer(
@@ -115,14 +116,14 @@ export async function requestProjectTransfer(
     throw new ValidationError(t("server.error.validation"));
   }
   // Recipient eligibility is TWO layers (ADR D3 — both required):
-  // 1) project layer — must ALREADY collaborate on this project (editor or
-  //    viewer). A recipient with the owner role would be the initiator (rejected
-  //    by the self-transfer guard above), so only editor / viewer / null occur.
+  // 1) project layer — must ALREADY collaborate on this project (editor,
+  //    commenter or viewer). A recipient with the owner role would be the
+  //    initiator (rejected by the self-transfer guard above).
   const recipientProjectRole = await projectMembersRepo.getRole(
     projectId,
     toUserId,
   );
-  if (recipientProjectRole !== "editor" && recipientProjectRole !== "viewer") {
+  if (!isCollaboratorRole(recipientProjectRole)) {
     throw new ValidationError(t("server.error.validation"));
   }
   // 2) studio layer — must be a non-guest (admin / maintainer) member of the
@@ -287,7 +288,7 @@ export async function confirmProjectTransfer(
       receiverUserId,
       tx,
     );
-    if (recipientProjectRole !== "editor" && recipientProjectRole !== "viewer") {
+    if (!isCollaboratorRole(recipientProjectRole)) {
       await fail(offer, "invalidated", tx);
       return { refusal: "conflict" };
     }

@@ -372,3 +372,30 @@ describe('MembersModal opening again', () => {
     await waitFor(() => expect(projectsApi.liveTransfer).toHaveBeenCalledTimes(2));
   });
 });
+
+describe('MembersModal commenter role', () => {
+  const WITH_COMMENTER: ReadonlyArray<Member> = [
+    { id: 'u-a', userId: 'u-a', name: 'Real Owner', email: 'a@e.com', role: 'owner' },
+    { id: 'u-c', userId: 'u-c', name: 'Real Commenter', email: 'c@e.com', role: 'commenter' },
+  ];
+
+  beforeEach(() => {
+    act(() => {
+      useUIStore.getState().setActiveOverlayId('members-modal');
+    });
+  });
+
+  it('labels my own commenter row Commenter, not Viewer', () => {
+    renderModal(<MembersModal projectId='p1' members={WITH_COMMENTER} currentUserId='u-c' />);
+    expect(screen.getByText('Commenter')).toBeInTheDocument();
+    expect(screen.queryByText('Viewer')).toBeNull();
+  });
+
+  it('offers Editor, Commenter, Viewer in that order on a member row', async () => {
+    const user = userEvent.setup();
+    renderModal(<MembersModal projectId='p1' members={WITH_COMMENTER} currentUserId='u-a' />);
+    await user.click(screen.getByTestId('members-modal-role-u-c'));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(['Editor', 'Commenter', 'Viewer']);
+  });
+});

@@ -89,8 +89,8 @@ export { mapLocalRange as mapDraftRange } from '@web/spaces/document/document-lo
  */
 export const DRAFT_THREAD_ID = 'doc-comment-draft';
 
-/** The comment wash over the words a draft is aimed at. */
-const DRAFT_MARK_CLASS = 'doc-comment-draft-mark';
+/** The comment wash over the words a draft, or a comment being sent, is aimed at. */
+export const DRAFT_MARK_CLASS = 'doc-comment-draft-mark';
 
 /**
  * One stretch an unposted comment is going to land on. A draft has one per

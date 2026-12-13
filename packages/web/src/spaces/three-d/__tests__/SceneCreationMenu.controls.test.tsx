@@ -12,6 +12,7 @@ import { toast } from '@web/lib/toast';
 import { SceneCreationMenu } from '@web/spaces/three-d/SceneCreationMenu';
 import { fillFromProposal } from '@web/spaces/three-d/scene-generation';
 import { MODE_LABEL, PROJECT, RAW_CATALOG, SPACE, valueLabel } from '@web/spaces/three-d/__tests__/scene-generate-fixtures';
+import { EditRightProvider } from '@web/lib/edit-right';
 
 const api = vi.hoisted(() => ({ get: vi.fn(async (url: string) => {
   if (url === '/models') return RAW_CATALOG;
@@ -40,7 +41,7 @@ function renderMenu(canEdit = true, onImport = vi.fn()): ReturnType<typeof rende
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} canEdit={canEdit} onAdd={vi.fn()} onImport={onImport} />
+        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} archived={false} canEdit={canEdit} onAdd={vi.fn()} onImport={onImport} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -51,15 +52,16 @@ function renderMenu(canEdit = true, onImport = vi.fn()): ReturnType<typeof rende
  * @param root0 - The role and the scene's readiness.
  * @param root0.myRole - The member's project role.
  * @param root0.canEdit - Whether the scene is ready for shared edits.
+ * @param root0.archived - Whether the project is archived.
  * @returns The add and import handlers.
  */
-function renderRail({ myRole, canEdit }: { myRole: ProjectRole; canEdit: boolean }): { onAdd: ReturnType<typeof vi.fn>; onImport: ReturnType<typeof vi.fn> } {
+function renderRail({ myRole, canEdit, archived = false }: { myRole: ProjectRole; canEdit: boolean; archived?: boolean }): { onAdd: ReturnType<typeof vi.fn>; onImport: ReturnType<typeof vi.fn> } {
   const onAdd = vi.fn();
   const onImport = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TooltipProvider>
-        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} canEdit={canEdit} onAdd={onAdd} onImport={onImport} />
+        <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} archived={archived} canEdit={canEdit} onAdd={onAdd} onImport={onImport} />
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -130,6 +132,16 @@ describe('SceneCreationMenu entries by project role and scene readiness (inner#1
     expect(onImport).not.toHaveBeenCalled();
   });
 
+  it('treats a commenter like a viewer: AI generation present but unmet, a click saying why and opening nothing', async () => {
+    const user = userEvent.setup();
+    renderRail({ myRole: 'commenter', canEdit: false });
+    const generate = within(screen.getByTestId('scene-left-menu')).getByRole('button', { name: 'AI generation' });
+    expect(generate).toHaveAttribute('aria-disabled', 'true');
+    await user.click(generate);
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('keeps Add and Import model unavailable for an editor while the scene is not ready, with AI generation opening the generation dialog', async () => {
     const user = userEvent.setup();
     renderRail({ myRole: 'editor', canEdit: false });
@@ -146,6 +158,70 @@ describe('SceneCreationMenu entries by project role and scene readiness (inner#1
     const dialog = await screen.findByRole('dialog', { name: 'AI generation' });
     expect(await within(dialog).findByTestId('scene-generate-mode')).toHaveTextContent(MODE_LABEL.t23d);
     expect(toast.warning).not.toHaveBeenCalled();
+  });
+});
+
+// An archived project reaches the rail as a viewer whatever the member's real role (ProjectPage), so the warning a
+// press gives must name the archive, not the role; a live project's Viewer or Commenter still hears about their role
+// (inner#2291).
+describe('SceneCreationMenu read-only warning names the archive in an archived project (inner#2291)', () => {
+  const ARCHIVED = 'This project is archived and can only be viewed';
+  const ROLE = 'Viewers and Commenters can’t add, import or generate models.';
+
+  /**
+   * Press Add, Import model and AI generation and read what each press said.
+   * @returns The warning of every press.
+   */
+  async function pressAll(): Promise<unknown[]> {
+    const user = userEvent.setup();
+    const rail = screen.getByTestId('scene-left-menu');
+    for (const name of ['Add', 'Import model', 'AI generation']) await user.click(within(rail).getByRole('button', { name }));
+    return vi.mocked(toast.warning).mock.calls.map((call) => call[0]);
+  }
+
+  // An Owner or Editor of an archived project arrives here as a viewer.
+  it.each<ProjectRole>(['viewer', 'commenter'])('says the project is archived to a %s of an archived project', async (myRole) => {
+    const { onAdd, onImport } = renderRail({ myRole, canEdit: false, archived: true });
+    expect(await pressAll()).toEqual([ARCHIVED, ARCHIVED, ARCHIVED]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it.each<ProjectRole>(['viewer', 'commenter'])('still names the role to a %s of a live project', async (myRole) => {
+    renderRail({ myRole, canEdit: false, archived: false });
+    expect(await pressAll()).toEqual([ROLE, ROLE, ROLE]);
+  });
+});
+
+describe('SceneCreationMenu once the user may no longer edit (inner#2291)', () => {
+  // An archived project reaches the rail as a viewer whatever the member's real role (ProjectPage).
+  it.each<[string, ProjectRole, boolean]>([
+    ['a role lowered to Commenter', 'commenter', false],
+    ['the project archived', 'viewer', true],
+  ])('closes the generation dialog on %s, and does not bring it back with the right', async (_why, lowered, archived) => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const as = (myRole: ProjectRole, isArchived = false): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <EditRightProvider value={myRole === 'editor'}>
+            <SceneCreationMenu projectId={PROJECT} spaceId={SPACE} myRole={myRole} archived={isArchived} canEdit={myRole === 'editor'} onAdd={vi.fn()} onImport={vi.fn()} />
+          </EditRightProvider>
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(as('editor'));
+    await user.click(screen.getByRole('button', { name: 'AI generation' }));
+    const dialog = await screen.findByRole('dialog', { name: 'AI generation' });
+    await user.type(await within(dialog).findByTestId('scene-generate-prompt'), 'A stone lion');
+
+    rerender(as(lowered, archived));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'AI generation' })).toBeNull());
+    rerender(as('editor'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'AI generation' })).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.queryByRole('dialog', { name: 'AI generation' })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
   });
 });
 
@@ -225,6 +301,7 @@ describe('SceneCreationMenu focus after the generation dialog closes (inner#1691
             projectId={PROJECT}
             spaceId={SPACE}
             myRole='editor'
+            archived={false}
             canEdit
             onAdd={vi.fn()}
             onImport={vi.fn()}

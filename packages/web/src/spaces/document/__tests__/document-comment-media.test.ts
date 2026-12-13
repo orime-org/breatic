@@ -12,7 +12,7 @@
  */
 
 import fc from 'fast-check';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { documentBodyFragment, documentCommentThreads } from '@breatic/shared';
@@ -28,6 +28,11 @@ import {
 import { commentOn } from '@web/spaces/document/document-comment-post';
 import { duplicateRow } from '@web/spaces/document/document-handle-commands';
 import { rowById } from '@web/spaces/document/document-row-by-id';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -89,7 +94,7 @@ function postOn(editor: Editor, blockId: string): ReturnType<typeof commentOn> {
 
 describe('commentOn a media block', () => {
   it('writes the block id on the thread and leaves the body as it was', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [WORDS, PICTURE]);
     const before = editor.prosemirrorState.doc.toJSON();
 
@@ -103,7 +108,7 @@ describe('commentOn a media block', () => {
   });
 
   it('keeps the metadata a caller hands in beside the block id', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [PICTURE]);
 
     const posted = await commentOn(editor, asCommentBody('x'), { mediaBlockId: 'pic' }, { thread: { proposalId: 'p1' } });
@@ -117,7 +122,7 @@ describe('commentOn a media block', () => {
     ['a picture still uploading', 'pending'],
     ['an id the body does not hold', 'gone'],
   ])('creates nothing on %s', async (_label, blockId) => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [WORDS, PICTURE, PENDING]);
 
     const posted = await postOn(editor, blockId);
@@ -129,7 +134,7 @@ describe('commentOn a media block', () => {
 
 describe('mediaThreadPositions', () => {
   it('places a media thread on its block and leaves text threads to the library', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [WORDS, PICTURE]);
     const posted = (await postOn(editor, 'pic')) as { id: string };
     await commentOn(editor, asCommentBody('on words'), (state) => {
@@ -144,7 +149,7 @@ describe('mediaThreadPositions', () => {
   });
 
   it('drops the thread when the block goes and brings it back with an undo', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [WORDS, PICTURE]);
     const posted = (await postOn(editor, 'pic')) as { id: string };
 
@@ -160,7 +165,7 @@ describe('mediaThreadPositions', () => {
   });
 
   it('leaves a duplicated picture without the comment', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [PICTURE]);
     const posted = (await postOn(editor, 'pic')) as { id: string };
 
@@ -179,8 +184,8 @@ describe('mediaThreadPositions', () => {
         fc.integer({ min: 1, max: 3 }),
         fc.boolean(),
         async (fromA, fromB, aFirst) => {
-          const docA = new Y.Doc();
-          const docB = new Y.Doc();
+          const docA = newSpaceDoc();
+          const docB = newSpaceDoc();
           const a = mount(docA, [PICTURE]);
           Y.applyUpdate(docB, Y.encodeStateAsUpdate(docA));
           const b = mount(docB);
@@ -217,7 +222,7 @@ describe('mediaThreadPositions', () => {
 
 describe('anchoredMediaIds', () => {
   it('reads the block ids threads stand on, and forgets a deleted thread', async () => {
-    const doc = new Y.Doc();
+    const doc = newSpaceDoc();
     const editor = mount(doc, [WORDS, PICTURE]);
     const kept = (await postOn(editor, 'pic')) as { id: string };
     await commentOn(editor, asCommentBody('on words'), (state) => {

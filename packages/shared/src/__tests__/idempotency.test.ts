@@ -20,6 +20,7 @@ describe("idempotency scopes", () => {
   it("name the requests that run once per press", () => {
     expect([...IDEMPOTENCY_SCOPES].sort()).toEqual(
       [
+        "annotation",
         "conversation",
         "credits-checkout",
         "generate",
@@ -36,6 +37,11 @@ describe("idempotency scopes", () => {
 
   it("keep a Timeline execution press for a day, like the other runs", () => {
     expect(IDEMPOTENCY_RETENTION_SECONDS["timeline-execution"]).toBe(24 * 60 * 60);
+  });
+
+  // inner#2291 design 4.7: collab runs an annotation write once per caller and request id, and keeps its answer a day.
+  it("keep an annotation write for a day", () => {
+    expect(IDEMPOTENCY_RETENTION_SECONDS.annotation).toBe(24 * 60 * 60);
   });
 
   it("each have a retention", () => {

@@ -34,7 +34,7 @@ async function invitationToken(context: BrowserContext, projectId: string): Prom
  * @returns The invitee's page after the invitation is accepted.
  * @throws {Error} When invitation delivery, acceptance or role verification fails.
  */
-export async function inviteMember(owner: Page, invitee: BrowserContext, projectId: string, email: string, role: 'editor' | 'viewer'): Promise<Page> {
+export async function inviteMember(owner: Page, invitee: BrowserContext, projectId: string, email: string, role: 'editor' | 'commenter' | 'viewer'): Promise<Page> {
   await dataOf(await owner.request.post(`/api/v1/projects/${projectId}/invitations`, { data: { email, role } }), 'invite another account');
   const token = await invitationToken(invitee, projectId);
   const page = await invitee.newPage();

@@ -88,7 +88,7 @@ export interface ConnectCreateIntent {
  * only an OUTPUT-stub drag (references flow downstream; an input-stub drag
  * asks for an upstream, which is what the @ picker / pick mode are for),
  * released over the BLANK pane (a node body / chrome release is a normal
- * cancel), by an editor (viewers cannot create), with at least one
+ * cancel), by an editor (viewers and commenters cannot create), with at least one
  * rule-compatible creatable type to offer.
  * @param input - The reconstructed drag-release.
  * @param input.fromNodeId - The drag's source node id, or null.

@@ -42,7 +42,7 @@ function labelOf(preset: TimelineFramePreset): React.JSX.Element {
 
 /**
  * The Timeline frame ratio control at the right end of the play bar (#1502): it shows the current preset, or the stored
- * size muted with no preset checked for a size outside the presets, and is disabled for a Viewer.
+ * size muted with no preset checked for a size outside the presets, and is disabled for a Viewer or Commenter.
  * @param props - The frame size and the commit.
  * @param props.width - Frame width.
  * @param props.height - Frame height.

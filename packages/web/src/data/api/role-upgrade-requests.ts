@@ -8,7 +8,7 @@ export interface SubmitRoleUpgradeBody {
 }
 
 /**
- * What a viewer gets back after asking: the id of the request they filed.
+ * What a viewer or commenter gets back after asking: the id of the request they filed.
  *
  * Not the bell entry the server also wrote — that one is the owner's, and its
  * payload carries the token that answers this request.
@@ -26,10 +26,10 @@ export interface LiveRoleUpgradeRequest {
 
 export const roleUpgradeRequestsApi = {
   /**
-   * Viewer asks the owner for the editor role. The server gates on
-   * `requireRole('viewer')` — editors and owners get 403, since editor is
+   * A viewer or commenter asks the owner for the editor role. The server gates on
+   * `requireRole('viewer')` and `canRequestEditorAccess` — editors and owners get 403, since editor is
    * already the highest non-owner role.
-   * @param projectId - Project the viewer wants edit access to.
+   * @param projectId - Project the viewer or commenter wants edit access to.
    * @param body - Optional message included with the request.
    * @returns The new request's id and the bell entry announcing it.
    */
@@ -62,7 +62,7 @@ export const roleUpgradeRequestsApi = {
   /**
    * The requester withdraws their own request, freeing the slot at once.
    *
-   * Without this a viewer is held hostage by their own unanswered ask: one
+   * Without this a requester is held hostage by their own unanswered ask: one
    * live request per person per project, and only time releases it.
    * @param requestId - The `role_upgrade_requests` row being withdrawn.
    * @returns An acknowledgement once it is withdrawn.

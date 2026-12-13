@@ -85,13 +85,13 @@ describe('CANVAS_SHORTCUT_GROUPS', () => {
       'group', 'ungroup',
       'nudge', 'nudgeFar',
       'brushSize',
-      'exitPick', 'cancelNote',
+      'exitPick',
     ]);
   });
 
-  it('a read-only member sees only the rows that work for them, with empty groups dropped', () => {
+  it('a Viewer sees only the rows that work for them, with empty groups dropped', () => {
     expect(
-      visibleShortcutGroups(true).map((g) => [g.id, g.rows.map((r) => r.id)]),
+      visibleShortcutGroups(true, false).map((g) => [g.id, g.rows.map((r) => r.id)]),
     ).toEqual([
       ['select', ['marquee', 'toggleSelect']],
       ['view', ['pan', 'zoom']],
@@ -99,8 +99,20 @@ describe('CANVAS_SHORTCUT_GROUPS', () => {
     ]);
   });
 
-  it('an editor sees every group', () => {
-    expect(visibleShortcutGroups(false)).toEqual(CANVAS_SHORTCUT_GROUPS);
+  // inner#2291 R3-2: a Commenter's canvas is read-only, yet they place sticky notes, so Esc cancelling a note being
+  // placed works for them; the edit-only rows stay hidden.
+  it('a Commenter also sees how to cancel placing a note, and no edit-only row', () => {
+    expect(
+      visibleShortcutGroups(true, true).map((g) => [g.id, g.rows.map((r) => r.id)]),
+    ).toEqual([
+      ['select', ['marquee', 'toggleSelect']],
+      ['view', ['pan', 'zoom']],
+      ['exit', ['closePanel', 'cancelNote']],
+    ]);
+  });
+
+  it('an Editor sees every group', () => {
+    expect(visibleShortcutGroups(false, true)).toEqual(CANVAS_SHORTCUT_GROUPS);
   });
 });
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as Y from 'yjs';
@@ -9,6 +10,7 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import { DocumentMediaViews } from '@web/spaces/document/DocumentMediaViews';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { documentBarsOf } from '@web/spaces/document/document-bars';
+import { EditRightProvider } from '@web/lib/edit-right';
 
 const editors: ReturnType<typeof buildDocumentEditor>[] = [];
 afterEach(() => { cleanup(); for (const editor of editors.splice(0)) editor.unmount(); document.body.innerHTML = ''; vi.restoreAllMocks(); });
@@ -25,6 +27,24 @@ function open(type: 'image' | 'video' = 'image', width = 80) {
   act(() => editor.replaceBlocks(editor.document, [{ type, props: { url: '/clip.mp4', caption: 'Shared A', mediaWidth: 240, mediaHeight: 160 } }] as never));
   const id = (editor.document[0] as { id: string }).id;
   return { editor, id, rendered, scroller };
+}
+
+/**
+ * Expect the caption field, opened again if it was put away, to show the stored caption, and Enter and blur on it to
+ * write nothing.
+ * @param editor - The document editor.
+ * @param id - The media block.
+ */
+async function expectStoredCaptionWritesNothing(editor: ReturnType<typeof buildDocumentEditor>, id: string): Promise<void> {
+  if (screen.queryByTestId('doc-media-caption-input') === null) fireEvent.click(screen.getByTestId('doc-media-caption-button'));
+  const field = screen.getByTestId('doc-media-caption-input');
+  expect(field).toHaveValue('Shared A');
+  const update = vi.spyOn(editor, 'updateBlock');
+  fireEvent.keyDown(field, { key: 'Enter' });
+  fireEvent.blur(field);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(update).not.toHaveBeenCalled();
+  expect((editor.getBlock(id) as unknown as { props: { caption: string } }).props.caption).toBe('Shared A');
 }
 
 describe('document media control integration', () => {
@@ -84,7 +104,9 @@ describe('document media control integration', () => {
     expect(screen.queryByTestId('doc-media-video-panel')).toBeNull();
   });
 
-  it('keeps a dirty caption copyable through a role change and rejects its late blur', async () => {
+  // inner#2291 design 7.2, the caption exception (user 2026-12-12): while read-only the draft stays on screen to copy;
+  // once the right to edit returns it is dropped, the stored caption shows and nothing is written.
+  it('keeps a dirty caption copyable through a role change and drops it when the right returns', async () => {
     const { editor, id, rendered } = open();
     fireEvent.click(screen.getByTestId('doc-media-caption-button'));
     fireEvent.change(screen.getByTestId('doc-media-caption-input'), { target: { value: 'Local draft' } });
@@ -97,9 +119,26 @@ describe('document media control integration', () => {
     expect((editor.getBlock(id) as unknown as { props: { caption: string } }).props.caption).toBe('Shared A');
     act(() => { editor.isEditable = true; });
     rendered.rerender(<TooltipProvider><DocumentMediaViews editor={editor} /></TooltipProvider>);
-    expect(screen.getByTestId('doc-media-caption-input')).toHaveValue('Local draft');
-    fireEvent.keyDown(screen.getByTestId('doc-media-caption-input'), { key: 'Enter' });
-    await waitFor(() => expect((editor.getBlock(id) as unknown as { props: { caption: string } }).props.caption).toBe('Local draft'));
+    await expectStoredCaptionWritesNothing(editor, id);
+  });
+
+  it('drops a dirty caption when the right goes and comes back while its Space is hidden', async () => {
+    const { editor, id, rendered } = open();
+    const tree = (readOnly: boolean, mode: 'visible' | 'hidden'): React.JSX.Element => (
+      <TooltipProvider><EditRightProvider value={!readOnly}><React.Activity mode={mode}>
+        <DocumentMediaViews editor={editor} readOnly={readOnly} />
+      </React.Activity></EditRightProvider></TooltipProvider>
+    );
+    rendered.rerender(tree(false, 'visible'));
+    fireEvent.click(screen.getByTestId('doc-media-caption-button'));
+    fireEvent.change(screen.getByTestId('doc-media-caption-input'), { target: { value: 'Local draft' } });
+    rendered.rerender(tree(false, 'hidden'));
+    act(() => { editor.isEditable = false; });
+    rendered.rerender(tree(true, 'hidden'));
+    act(() => { editor.isEditable = true; });
+    rendered.rerender(tree(false, 'hidden'));
+    rendered.rerender(tree(false, 'visible'));
+    await expectStoredCaptionWritesNothing(editor, id);
   });
 
   it('preserves a dirty draft when a media view remounts and cancels to the latest shared caption', async () => {

@@ -28,6 +28,7 @@ import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 import { TIMELINE_MAX_PIXELS_PER_FRAME, TIMELINE_TRACK_HEADER_PX, timelineMinZoom } from '@web/spaces/timeline/timeline-zoom';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useEditRightResets } from '@web/lib/edit-right';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { toast } from '@web/lib/toast';
 import { stopFollowing } from '@web/stores/follow';
@@ -178,13 +179,16 @@ function nearFrame(clip: TimelineClip, frame: number, lead: number): boolean {
  * @param props.projectId - The owning Project.
  * @param props.spaceId - The open Space tab's identity.
  * @param props.readOnly - The existing Project role's editing restriction.
+ * @param props.archived - The Project is archived.
  * @param props.doc - The content document held by the existing Space connection.
  * @param props.stored - Its validated native Timeline projection, as stored.
  * @returns The preview, toolbar, tracks and properties.
  * @throws {never} Never.
  */
-function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: TimelineEditorProps): React.JSX.Element {
+function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false, doc, stored }: TimelineEditorProps): React.JSX.Element {
   const t = useTranslation();
+  // Part of the properties panel's key: each loss of the right remounts it, dropping its drafts (inner#2291 design 7.2).
+  const editRightResets = useEditRightResets();
   // The stored document reaches only the web resolution; every reader below sees the view document, whose clips are
   // the ones that can be shown, each at the length it plays (inner#1709).
   const web = useTimelineWebResolution(projectId, spaceId, stored);
@@ -576,7 +580,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: T
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'web_animation' } });
   }, []);
   const selectedWeb = selected?.kind === 'web-animation' ? webClips.get(selected.id) : undefined;
-  // A Viewer can open a Motion Space but cannot make one, and no one makes one while the web offers no Motion.
+  // A Viewer or Commenter can open a Motion Space but cannot make one, and no one makes one while the web offers no Motion.
   const canOpenInMotion = hasMotionSpace || (!readOnly && isMotionOffered());
   const selectedOrigin = selectedWeb?.originExecutionId ?? null;
   /**
@@ -969,15 +973,17 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: T
       <ScrollArea className='min-h-0 flex-1' viewportClassName='p-3'>
         <div className='flex flex-col gap-3'>
           <section className={PANEL}>
+            {/* A change of the right to edit restarts the fields as a change of clip does, so a draft typed before the
+                right went is dropped (inner#2291 design 7.2). */}
             {selected === undefined ? <p className='text-muted-foreground'>{t('timeline.selectClip')}</p>
-              : <TimelineSelectedProperties key={selected.id} spaceId={spaceId} document={document} web={web} clip={selected} atFrame={selectedAtFrame}
+              : <TimelineSelectedProperties key={`${selected.id}:${readOnly}:${editRightResets}`} spaceId={spaceId} document={document} web={web} clip={selected} atFrame={selectedAtFrame}
                 labels={labels} readOnly={readOnly} placement={placement} onCommit={commitCommand} focusBody={focusTextId === selected.id}
                 elementFailed={failedIds.has(selected.id)} onRetry={retryLayer} webCopy={selectedWebCopy} upload={selectedUpload} />}
           </section>
         </div>
       </ScrollArea>
     </aside>
-    {materialState.open && materialOpen && <TimelineMaterialDialog key={`${projectId}:${spaceId}`} projectId={projectId} spaceId={spaceId} draft={material} canWrite={!readOnly} document={document} placement={placement} onClose={closeMaterial} />}
+    {materialState.open && materialOpen && <TimelineMaterialDialog key={`${projectId}:${spaceId}`} projectId={projectId} spaceId={spaceId} draft={material} canWrite={!readOnly} archived={archived} document={document} placement={placement} onClose={closeMaterial} />}
     {pickerOpen && <TimelineWebAnimationPicker projectId={projectId} making={goMakeAsked && requestStatus === 'creating'} onPick={placeResult} onGoMake={isMotionOffered() ? goMake : null} onClose={closePicker} />}
   </div>;
 }

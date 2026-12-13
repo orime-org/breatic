@@ -89,6 +89,7 @@ import { insertAtGapTr, type FilesArrival } from '@web/spaces/document/document-
 import { putBlocks, selectPlaced } from '@web/spaces/document/document-put';
 import { openPageBodyUploads } from '@web/spaces/document/document-page-uploads';
 import type { PendingUploadsStore } from '@web/spaces/document/document-pending-uploads';
+import { aimSendingComments } from '@web/spaces/document/document-comment-sending-range';
 import { captionDraftsFor, type CaptionDrafts } from '@web/spaces/document/document-caption-drafts';
 
 /** The editor plus what is handed out alongside it. */
@@ -341,6 +342,8 @@ function createDocumentEditor(
 const cache = createDocScopedCache<DocumentEditorHandle, DocumentEditorInputs>(
   createDocumentEditor,
   (handle) => {
+    // Before the binding goes: comments still being sent find their words again in the next editor.
+    aimSendingComments(handle.editor.prosemirrorState);
     handle.evicted();
     handle.closeUploads();
     handle.captionDrafts.dispose();
@@ -400,7 +403,7 @@ export function getDocumentEditor(
   const handle = cache.get(doc, name, inputs);
   // Editability is settled HERE, on the way out, and nowhere else. The editor
   // defaults to editable and the effect in `useDocumentEditor` that keeps it in
-  // step runs after the first paint, so a viewer would otherwise get a writable
+  // step runs after the first paint, so a viewer or commenter would otherwise get a writable
   // document for a frame. Setting it at construction would only cover a fresh
   // editor — on a cache HIT the inputs are ignored by design, because
   // rebuilding would discard the undo stack and the selection. One correction

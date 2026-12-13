@@ -85,7 +85,7 @@
       "restore_limit_reached": "{limit, plural, other {這個 Studio 的會員等級最多可有 # 個 Project，封存其他 Project 或升級後才能還原。}}",
       "collaborator_limit_reached": "{limit, plural, =0 {這個 Project 不支援新增協作者，升級後即可新增。} other {這個 Project 最多可有 # 位協作者，升級可新增更多。}}",
       "collaborator_limit_reached_for_invitee": "這個 Project 的協作者名額已滿，請聯絡它的 Owner 騰出名額。",
-      "only_viewer_can_request_upgrade": "只有 Viewer 可以申請角色升級",
+      "only_viewer_can_request_upgrade": "只有 Viewer 或 Commenter 可以申請角色升級",
       "no_active_owner": "這個 Project 沒有在任的 Owner",
       "not_found": "找不到這個 Project",
       "archived": "這個 Project 已封存，只能檢視。",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} 邀請你參與 {project}",
-        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> 身分參與 Project <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code> 身分參與 Project <b>{project}</b>。",
         "action": "開啟邀請"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} 申請在 {project} 中取得更高的角色",
-        "lead": "<b>{requester}</b> 申請在 <b>{project}</b> 中成為 <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code>。",
+        "lead": "<b>{requester}</b> 申請在 <b>{project}</b> 中成為 <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}}</code>。",
         "action": "查看這則申請"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀請你加入 {project}",
-        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> 身分參與 Project <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以 <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code> 身分參與 Project <b>{project}</b>。",
         "action": "註冊並加入"
       },
       "studio_signup_invite": {
@@ -3822,7 +3822,7 @@
     "upgradeRequest": {
       "ariaLabel": "申請 Editor 權限",
       "title": "申請 Editor 權限",
-      "description": "你目前是該 Project 的 Viewer。給 Project Owner 發送訊息,申請 Editor 權限。",
+      "description": "你目前是該 Project 的 {role}。給 Project Owner 發送訊息,申請 Editor 權限。",
       "placeholder": "給 Project Owner 的留言(可選)…",
       "submit": "發送申請",
       "sending": "發送中…",
@@ -3840,6 +3840,7 @@
     }
   },
   "project": {
+    "editRightLost": "你已無法編輯這個 Project。",
     "leaveGuard": {
       "title": "有未完成的操作,確定離開?",
       "description": "上傳、編輯或執行還沒完成，現在離開可能遺失。",
@@ -3950,7 +3951,7 @@
       "transferButton": "轉讓所有權…",
       "transferSelectPlaceholder": "選擇一位成員",
       "transferSend": "傳送請求",
-      "transferNoCandidates": "暫無合適的成員。請先新增一位同屬本 Studio 的 Editor 或 Viewer。",
+      "transferNoCandidates": "暫無合適的成員。請先新增一位同屬本 Studio 的 Editor、Commenter 或 Viewer。",
       "transferSuccess": "已向 {name} 傳送轉讓請求。",
       "transferFailed": "轉讓請求傳送失敗,請重試。",
       "transferPending": "等待 {name} 接受。",
@@ -4037,6 +4038,7 @@
         "failed": "重新命名失敗,請再試一次。"
       }
     },
+    "annotatedReadOnlyNotice": "這個 Space 現在無法儲存變更，你寫的註解和批註照常儲存。",
     "readOnlyNotice": "這個 Space 現在只能檢視 —— 你做的變更不會被儲存。",
     "lockedAria": "已鎖定",
     "document": {
@@ -4633,7 +4635,7 @@
         "filterEmpty": "沒有符合篩選的任務。"
       },
       "proposalBusy": "正在提交另一次生成。",
-      "readOnlyCreate": "Viewer 不能新增、匯入或生成模型。",
+      "readOnlyCreate": "Viewer 和 Commenter 不能新增、匯入或生成模型。",
       "force": {
         "low_poly_skips_parts": "智慧低面數不拆分部件。",
         "parts_geometry_only": "拆分部件只生成幾何。",
@@ -4797,7 +4799,6 @@
       "placed": "已放到「{name}」",
       "viewPlaced": "查看",
       "placing": "影片仍在放到 Canvas 上。",
-      "readOnlyNotice": "協作人數已滿，註解暫時只能檢視。新增、修改、匯出照常可用。",
       "reexport": "重新匯出",
       "replies": "{count} 則回覆",
       "sourceLabel": "來源動畫",
@@ -4817,7 +4818,8 @@
       "comment": "在 Canvas 加註解",
       "shortcuts": "鍵盤快捷鍵"
     },
-    "disabledTooltip": "需要 Editor 權限"
+    "disabledTooltip": "需要 Editor 權限",
+    "commentDisabledTooltip": "需要 Commenter 權限"
   },
   "viewportToolbar": {
     "aria": "視口工具",
@@ -4844,6 +4846,7 @@
   "role": {
     "owner": "Owner",
     "editor": "Editor",
+    "commenter": "Commenter",
     "viewer": "Viewer"
   },
   "share": {
@@ -4856,7 +4859,8 @@
     "invalidEmail": "請輸入有效的電子郵件地址。",
     "role": {
       "view": "Viewer",
-      "edit": "Editor"
+      "edit": "Editor",
+      "comment": "Commenter"
     },
     "inviteSentPendingSignup": "{email} 尚未註冊，已寄出郵件邀請對方註冊。",
     "awaitingSignup": "等待註冊",
@@ -4933,6 +4937,7 @@
       "studioTransferHint": "接受後即成為該 Studio 的 Admin",
       "projectTransferHint": "接受後即成為該 Project 的 Owner",
       "invitedAsEditor": "以 Editor 身分加入",
+      "invitedAsCommenter": "以 Commenter 身分加入",
       "invitedAsViewer": "以 Viewer 身分加入"
     },
     "expiresLabel": {
@@ -4969,6 +4974,7 @@
       "role": {
         "owner": "Owner",
         "editor": "Editor",
+        "commenter": "Commenter",
         "viewer": "Viewer"
       },
       "title": "最近",
@@ -5026,6 +5032,7 @@
       "badge": {
         "roleOwner": "Owner",
         "roleEditor": "Editor",
+        "roleCommenter": "Commenter",
         "roleViewer": "Viewer",
         "typePersonal": "個人",
         "typeTeam": "團隊",
@@ -5385,7 +5392,7 @@
       "memberJoined": "{actor} 加入了 Project",
       "memberRemoved": "{actor} 移除了一名成員",
       "memberLeft": "{actor} 退出了 Project",
-      "memberRoleChanged": "{actor} 將一名成員的角色改為 {role}",
+      "memberRoleChanged": "{actor} 將一名成員的角色改為 {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}}",
       "ownershipTransferred": "{actor} 轉移了 Project 擁有權",
       "spaceCreated": "{actor} 建立了 Space {spaceName}",
       "spaceDeleted": "{actor} 刪除了 Space {spaceName}",
@@ -5417,7 +5424,7 @@
     "loadingTitle": "正在開啟這個請求…",
     "loadingBody": "稍等，正在查找。",
     "title": "{kind, select, studio_invite {有人邀請你加入一個 Studio} project_invite {有人邀請你加入一個 Project} role_upgrade {有人申請更高的角色} project_join {加入申請} project_transfer {有人要把一個 Project 交給你} studio_transfer {有人要把一個 Studio 交給你} other {有件事等你答覆}}",
-    "body": "{kind, select, studio_invite {{actor} 邀請你以{role, select, maintainer {Maintainer} guest {Guest} other {Member}}身分加入 {entity}。} project_invite {{actor} 邀請你以{role, select, editor {Editor} viewer {Viewer} other {Member}}身分參與 {entity}。} role_upgrade {{actor} 申請在 {entity} 中成為 {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}。} project_join {{actor} 申請加入 {entity}。} project_transfer {{actor} 想把 {entity} 的所有權交給你。} studio_transfer {{actor} 想讓你成為 {entity} 的 Admin。} other {{actor} 在等你對 {entity} 的答覆。}}",
+    "body": "{kind, select, studio_invite {{actor} 邀請你以{role, select, maintainer {Maintainer} guest {Guest} other {Member}}身分加入 {entity}。} project_invite {{actor} 邀請你以{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}身分參與 {entity}。} role_upgrade {{actor} 申請在 {entity} 中成為 {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}}。} project_join {{actor} 申請加入 {entity}。} project_transfer {{actor} 想把 {entity} 的所有權交給你。} studio_transfer {{actor} 想讓你成為 {entity} 的 Admin。} other {{actor} 在等你對 {entity} 的答覆。}}",
     "reason": "附言：{message}",
     "confirm": "{kind, select, role_upgrade {核准} project_join {通過} other {接受}}",
     "decline": "{kind, select, role_upgrade {拒絕} project_join {拒絕} other {拒絕}}",
@@ -6139,5 +6146,11 @@
       "commentGone": "這則註解已刪除",
       "threadGone": "這則註解已刪除"
     }
+  },
+  "annotationSend": {
+    "sending": "傳送中",
+    "failed": "傳送失敗",
+    "retry": "重試",
+    "discard": "捨棄"
   }
 }

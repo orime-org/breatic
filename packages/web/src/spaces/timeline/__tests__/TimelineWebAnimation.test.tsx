@@ -44,6 +44,7 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { gesture, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { TimelineSpace } from '@web/spaces/timeline/TimelineSpace';
 import { MAIN, clip as videoClip, seededDoc, timeline, track } from '@web/data/yjs/__tests__/timeline-document-fixtures';
+import { EditRightProvider } from '@web/lib/edit-right';
 import {
   EXEC_A, EXEC_FAILED, EXEC_RUNNING, MOTION_SPACE, RESOLUTION, SRC_A, SRC_B, boundTo, waitingFor, webClip,
 } from '@web/data/yjs/__tests__/timeline-web-fixtures';
@@ -811,6 +812,31 @@ describe('Add web animation', () => {
     });
     expect(screen.getByTestId('timeline-web-animation-picker')).toBeInTheDocument();
     expect(within(picker).getByTestId('timeline-web-animation-go-make')).not.toHaveAttribute('aria-busy', 'true');
+  });
+
+  // An archived Project reaches the Space as a Viewer whatever the member's real role (ProjectPage).
+  it.each([
+    ['a role lowered to Commenter', 'commenter', false],
+    ['the Project archived', 'viewer', true],
+  ] as const)('closes the picker on %s, and does not bring it back with the right (inner#2291)', async (_why, lowered, archived) => {
+    seed();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(client);
+    const as = (myRole: 'editor' | 'commenter' | 'viewer', isArchived = false): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider>
+      <SpaceConnectionContext.Provider value={CONNECTED}>
+        <EditRightProvider value={myRole === 'editor'}>
+          <div data-region='space'><TimelineSpace projectId={PROJECT} spaceId={SPACE} readOnly={myRole !== 'editor'} myRole={myRole} archived={isArchived} /></div>
+        </EditRightProvider>
+      </SpaceConnectionContext.Provider>
+    </TooltipProvider></QueryClientProvider>;
+    const { rerender } = render(as('editor'));
+    await openPicker();
+
+    rerender(as(lowered, archived));
+    await waitFor(() => expect(screen.queryByTestId('timeline-web-animation-picker')).toBeNull());
+    rerender(as('editor'));
+    expect(await screen.findByTestId('timeline-add-web-animation')).toBeInTheDocument();
+    expect(screen.queryByTestId('timeline-web-animation-picker')).toBeNull();
   });
 
   it('shows the error with a retry when the results cannot be read', async () => {

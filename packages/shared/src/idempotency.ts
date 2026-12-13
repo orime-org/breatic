@@ -23,6 +23,7 @@ export const IDEMPOTENCY_SCOPES = [
   "credits-checkout",
   "referral",
   "timeline-execution",
+  "annotation",
 ] as const;
 
 /** One of the run-once requests. */
@@ -51,6 +52,7 @@ export const IDEMPOTENCY_RETENTION_SECONDS: Readonly<Record<IdempotencyScope, nu
   "credits-checkout": 2 * 60 * 60,
   referral: DAY_SECONDS,
   "timeline-execution": DAY_SECONDS,
+  annotation: DAY_SECONDS,
 };
 
 /**

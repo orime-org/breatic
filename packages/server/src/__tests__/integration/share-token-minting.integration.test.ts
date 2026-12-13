@@ -140,7 +140,7 @@ describe("every flow mints a share token when the request is filed", () => {
       invitedBy: scene.ownerId,
       expiresAt: IN_A_WEEK(),
     });
-    const { id: roleUpgradeId } = await roleUpgradeRequestsRepo.createPending({
+    const { id: roleUpgradeId } = await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId: scene.projectId,
       requesterUserId: scene.memberId,
       requestedRole: "editor",

@@ -30,10 +30,47 @@ import {
   type IdempotencyScope,
 } from "@breatic/shared";
 
-/** A run-once record as stored in Redis. */
+/**
+ * A run-once record as stored in Redis. A finished record carries its answer's
+ * fields beside `state` and `fingerprint`, the shape the server has always stored.
+ */
 type RunRecord =
   | { state: "running"; fingerprint: string; owner: string }
-  | { state: "done"; fingerprint: string; status: number; body: string; contentType: string | null };
+  | ({ state: "done"; fingerprint: string } & Record<string, unknown>);
+
+/** What a claim found: this run's to execute, another run's, another body's, or a finished answer. */
+export type RunClaim =
+  | { state: "claimed"; owner: string }
+  | { state: "running" }
+  | { state: "mismatch" }
+  | { state: "done"; answer: Record<string, unknown> };
+
+/** One request's record, apart from any transport (inner#2291 design 4.7). */
+export interface RunRecords {
+  /**
+   * Take the record for this run, or say what holds it.
+   * @param ctx - Who and what.
+   * @param fingerprint - The request content's hash.
+   * @returns The claim.
+   */
+  claim: (ctx: RunContext, fingerprint: string) => Promise<RunClaim>;
+  /**
+   * Keep a claimed record's lease alive until stopped.
+   * @param ctx - Who and what.
+   * @param owner - The claim's owner token.
+   * @returns `stop`, which clears the timer and waits for a renewal in flight.
+   */
+  keepLease: (ctx: RunContext, owner: string) => { stop: () => Promise<void> };
+  /**
+   * Store the answer as the finished record, unless another run took the record over.
+   * @param ctx - Who and what.
+   * @param owner - The claim's owner token.
+   * @param fingerprint - The request content's hash.
+   * @param answer - What later repeats get back; no `state` or `fingerprint` key.
+   * @returns Nothing; a failure is reported, never thrown.
+   */
+  finish: (ctx: RunContext, owner: string, fingerprint: string, answer: Record<string, unknown>) => Promise<void>;
+}
 
 /** Returns the record when one exists, otherwise writes `running` and returns nil. */
 const CLAIM_SCRIPT = `
@@ -88,6 +125,8 @@ export interface RunOnceDeps {
   leaseMs: () => number;
   /** Log one event. */
   report: (event: RunOnceEvent) => void;
+  /** The service the records are kept under; `server` when not given. */
+  service?: string;
 }
 
 /** The variables run-once reads: the signed-in user. */
@@ -121,19 +160,125 @@ function refuse(
   );
 }
 
+/** The HTTP answer the middleware stores. */
+interface StoredResponse {
+  status: number;
+  body: string;
+  contentType: string | null;
+}
+
 /**
  * Hand back a finished answer as it was first given.
  * @param c - The request context.
  * @param record - The finished record.
  * @returns The replayed response.
  */
-function replay(c: Context, record: Extract<RunRecord, { state: "done" }>): Response {
+function replay(c: Context, record: StoredResponse): Response {
   const headers: Record<string, string> = {
     "Idempotency-Status": "done",
     "Idempotent-Replayed": "true",
   };
   if (record.contentType) headers["Content-Type"] = record.contentType;
   return c.body(record.body, record.status as ContentfulStatusCode, headers);
+}
+
+/**
+ * Build a service's run-once records.
+ * @param deps - Redis, the key prefix, the lease, the log sink and the service.
+ * @returns The claim, lease and finish.
+ */
+export function createRunRecords(deps: RunOnceDeps): RunRecords {
+  const service = deps.service ?? "server";
+  /**
+   * The record's key.
+   * @param ctx - Who and what.
+   * @returns The Redis key.
+   */
+  const keyOf = (ctx: RunContext): string =>
+    `${deps.keyPrefix()}:${service}:idempotency:${ctx.userId}:${ctx.scope}:${ctx.key}`;
+
+  return {
+    claim: async (ctx, fingerprint) => {
+      const owner = randomUUID();
+      const running: RunRecord = { state: "running", fingerprint, owner };
+      const existing = (await deps.redis().eval(
+        CLAIM_SCRIPT,
+        1,
+        keyOf(ctx),
+        JSON.stringify(running),
+        String(deps.leaseMs()),
+      )) as string | null;
+      if (existing === null) return { state: "claimed", owner };
+      const record = JSON.parse(existing) as RunRecord;
+      if (record.fingerprint !== fingerprint) return { state: "mismatch" };
+      if (record.state === "running") return { state: "running" };
+      const { state: _state, fingerprint: _fingerprint, ...answer } = record;
+      return { state: "done", answer };
+    },
+
+    keepLease: (ctx, owner) => {
+      const redisKey = keyOf(ctx);
+      const leaseMs = deps.leaseMs();
+      let securedUntil = Date.now() + leaseMs;
+      let inFlight: Promise<void> = Promise.resolve();
+      let stopped = false;
+
+      /**
+       * One renewal; never rejects. A renewal that errors is retried on the next
+       * tick; the renewer gives up only when the record is no longer this run's,
+       * or when the lease it last secured has run out.
+       * @returns A promise that settles when the renewal does.
+       */
+      const renew = async (): Promise<void> => {
+        try {
+          const renewed = await deps.redis().eval(RENEW_SCRIPT, 1, redisKey, owner, String(leaseMs));
+          if (renewed === 1) {
+            securedUntil = Date.now() + leaseMs;
+            return;
+          }
+          stopped = true;
+          clearInterval(timer);
+          deps.report({ kind: "lease_lost", ...ctx });
+        } catch (err) {
+          deps.report({ kind: "renew_failed", err, ...ctx });
+          if (Date.now() > securedUntil) {
+            stopped = true;
+            clearInterval(timer);
+            deps.report({ kind: "lease_expired", err, ...ctx });
+          }
+        }
+      };
+
+      const timer = setInterval(() => {
+        if (!stopped) inFlight = renew();
+      }, Math.floor(leaseMs / 3));
+
+      return {
+        stop: async (): Promise<void> => {
+          stopped = true;
+          clearInterval(timer);
+          await inFlight;
+        },
+      };
+    },
+
+    finish: async (ctx, owner, fingerprint, answer) => {
+      const record: RunRecord = { ...answer, state: "done", fingerprint };
+      try {
+        const written = await deps.redis().eval(
+          FINISH_SCRIPT,
+          1,
+          keyOf(ctx),
+          owner,
+          JSON.stringify(record),
+          String(IDEMPOTENCY_RETENTION_SECONDS[ctx.scope]),
+        );
+        if (written !== 1) deps.report({ kind: "lease_lost", ...ctx });
+      } catch (err) {
+        deps.report({ kind: "store_failed", err, ...ctx });
+      }
+    },
+  };
 }
 
 /**
@@ -144,106 +289,7 @@ function replay(c: Context, record: Extract<RunRecord, { state: "done" }>): Resp
 export function createRunOnce(
   deps: RunOnceDeps,
 ): (scope: IdempotencyScope) => MiddlewareHandler<{ Variables: RunOnceVariables }> {
-  /**
-   * Keep a running record's lease alive until stopped.
-   *
-   * A renewal that errors is retried on the next tick; the renewer gives up only
-   * when the record is no longer this run's, or when the lease it last secured
-   * has run out — after that the record may already belong to someone else.
-   * @param redisKey - The record's key.
-   * @param owner - This run's owner token.
-   * @param leaseMs - The lease length.
-   * @param ctx - Who and what, for the log.
-   * @returns `stop`, which clears the timer and waits for a renewal in flight.
-   */
-  function keepLease(
-    redisKey: string,
-    owner: string,
-    leaseMs: number,
-    ctx: RunContext,
-  ): { stop: () => Promise<void> } {
-    let securedUntil = Date.now() + leaseMs;
-    let inFlight: Promise<void> = Promise.resolve();
-    let stopped = false;
-
-    /**
-     * One renewal; never rejects.
-     * @returns A promise that settles when the renewal does.
-     */
-    const renew = async (): Promise<void> => {
-      try {
-        const renewed = await deps.redis().eval(RENEW_SCRIPT, 1, redisKey, owner, String(leaseMs));
-        if (renewed === 1) {
-          securedUntil = Date.now() + leaseMs;
-          return;
-        }
-        stopped = true;
-        clearInterval(timer);
-        deps.report({ kind: "lease_lost", ...ctx });
-      } catch (err) {
-        deps.report({ kind: "renew_failed", err, ...ctx });
-        if (Date.now() > securedUntil) {
-          stopped = true;
-          clearInterval(timer);
-          deps.report({ kind: "lease_expired", err, ...ctx });
-        }
-      }
-    };
-
-    const timer = setInterval(() => {
-      if (!stopped) inFlight = renew();
-    }, Math.floor(leaseMs / 3));
-
-    return {
-      stop: async (): Promise<void> => {
-        stopped = true;
-        clearInterval(timer);
-        await inFlight;
-      },
-    };
-  }
-
-  /**
-   * Store the handler's answer as the finished record and mark it done.
-   *
-   * A failed store is an infrastructure fault: it is logged and the answer is
-   * still handed back, since the request has already done all its writes.
-   * @param c - The request context, holding the handler's response.
-   * @param redisKey - The record's key.
-   * @param owner - This run's owner token.
-   * @param fingerprint - The request body's hash.
-   * @param ctx - Who and what, for the log.
-   * @returns Nothing; `c.res` carries the `done` status afterwards.
-   */
-  async function finish(
-    c: Context,
-    redisKey: string,
-    owner: string,
-    fingerprint: string,
-    ctx: RunContext,
-  ): Promise<void> {
-    const record: RunRecord = {
-      state: "done",
-      fingerprint,
-      status: c.res.status,
-      body: await c.res.clone().text(),
-      contentType: c.res.headers.get("Content-Type"),
-    };
-    try {
-      const written = await deps.redis().eval(
-        FINISH_SCRIPT,
-        1,
-        redisKey,
-        owner,
-        JSON.stringify(record),
-        String(IDEMPOTENCY_RETENTION_SECONDS[ctx.scope]),
-      );
-      if (written !== 1) deps.report({ kind: "lease_lost", ...ctx });
-    } catch (err) {
-      deps.report({ kind: "store_failed", err, ...ctx });
-    }
-    c.res.headers.set("Idempotency-Status", "done");
-  }
+  const records = createRunRecords(deps);
 
   /**
    * Run the route once per `Idempotency-Key`; mount after `requireAuth` and
@@ -258,35 +304,25 @@ export function createRunOnce(
       if (!key) return refuse(c, 400, "server.idempotency.missing", undefined, REQUEST_SHAPE_REASON);
 
       const ctx: RunContext = { userId: c.get("user").id, scope, key };
-      const redisKey = `${deps.keyPrefix()}:server:idempotency:${ctx.userId}:${scope}:${key}`;
       const fingerprint = createHash("sha256").update(await c.req.text()).digest("hex");
-      const owner = randomUUID();
-      const leaseMs = deps.leaseMs();
-      const running: RunRecord = { state: "running", fingerprint, owner };
+      const claim = await records.claim(ctx, fingerprint);
+      if (claim.state === "mismatch") return refuse(c, 422, "server.idempotency.mismatch");
+      if (claim.state === "running") return refuse(c, 409, "server.idempotency.in_progress", "in_progress");
+      if (claim.state === "done") return replay(c, claim.answer as unknown as StoredResponse);
 
-      const existing = (await deps.redis().eval(
-        CLAIM_SCRIPT,
-        1,
-        redisKey,
-        JSON.stringify(running),
-        String(leaseMs),
-      )) as string | null;
-      if (existing !== null) {
-        const record = JSON.parse(existing) as RunRecord;
-        if (record.fingerprint !== fingerprint) return refuse(c, 422, "server.idempotency.mismatch");
-        if (record.state === "running") {
-          return refuse(c, 409, "server.idempotency.in_progress", "in_progress");
-        }
-        return replay(c, record);
-      }
-
-      const lease = keepLease(redisKey, owner, leaseMs, ctx);
+      const lease = records.keepLease(ctx, claim.owner);
       try {
         await next();
       } finally {
         await lease.stop();
       }
-      await finish(c, redisKey, owner, fingerprint, ctx);
+      // A failed store is logged by finish and the answer still goes back: the request has done all its writes.
+      await records.finish(ctx, claim.owner, fingerprint, {
+        status: c.res.status,
+        body: await c.res.clone().text(),
+        contentType: c.res.headers.get("Content-Type"),
+      });
+      c.res.headers.set("Idempotency-Status", "done");
     };
   }
 

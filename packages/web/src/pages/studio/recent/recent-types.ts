@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { ProjectRole } from '@breatic/shared';
 /** The caller's role on a recent item (studio redesign role names). */
-export type RecentItemRole = 'owner' | 'editor' | 'viewer';
+export type RecentItemRole = ProjectRole;
 
 /**
  * A project the user recently opened, aggregated across all

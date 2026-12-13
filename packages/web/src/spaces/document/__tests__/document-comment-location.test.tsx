@@ -39,8 +39,11 @@ import { useDocumentProposals } from '@web/stores/document-proposals';
 import { useFollowStore } from '@web/stores/follow';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
+import { _resetForTests, getDoc } from '@web/data/yjs/manager';
+
 const connection = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock('@web/data/yjs/collab-socket', async (readActual) => ({
+// Collab writes every comment (inner#2291); the fake stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (readActual) => (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab({
   ...await readActual<typeof import('@web/data/yjs/collab-socket')>(),
   readDocConnection: connection.read,
 }));
@@ -57,7 +60,7 @@ describe('an explicit Agent comment View', () => {
 
   beforeEach(async () => {
     useDocumentProposals.getState().reset();
-    doc = new Y.Doc();
+    doc = getDoc(NAME);
     awareness = new Awareness(doc);
     transport = new HocuspocusProviderWebsocket({
       url: 'ws://localhost',
@@ -93,7 +96,7 @@ describe('an explicit Agent comment View', () => {
     provider.destroy();
     transport.destroy();
     awareness.destroy();
-    doc.destroy();
+    _resetForTests();
     vi.restoreAllMocks();
   });
 
