@@ -31,10 +31,14 @@ const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\
  * A half-width mark beside Chinese text; Chinese punctuation is full-width. A
  * template prompt's half-width brackets are its markers and are not read.
  */
-const HALF_WIDTH_MARK_IN_CHINESE = /[\u4e00-\u9fff]([,?!:;()])|([,?!:;()])\s*[\u4e00-\u9fff]/;
+const HALF_WIDTH_MARK_IN_CHINESE = /[\u4e00-\u9fff]([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/;
 
-/** The keys that name a glossary term: a synonym inside one of these names is that name, not a second one. */
-const GLOSSARY_KEY = /^(?:glossary|role|spaces\.kind)\./;
+/**
+ * The keys that name a glossary term: a synonym inside one of these names is
+ * that name, not a second one. A Space type's description is a sentence and
+ * is read like any other.
+ */
+const GLOSSARY_KEY = /^(?:glossary|role)\.|^spaces\.kind\.(?:canvas|document|timeline|threeD|webAnimation)$/;
 
 /** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
 const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;

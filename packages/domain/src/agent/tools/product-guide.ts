@@ -407,6 +407,16 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  // The transition type that is no transition, as its menu names it (inner#2384).
+  const cut = quoted(t("canvas.miniTool.videoUI.transitionCut"));
+  // The lip-sync tool's duration modes as its pill names them, in its order (inner#2384).
+  const syncModes = [
+    quoted(t("canvas.miniTool.video.lip-sync.syncMode.cut_off")),
+    quoted(t("canvas.miniTool.video.lip-sync.syncMode.silence")),
+    quoted(t("canvas.miniTool.video.lip-sync.syncMode.loop")),
+    quoted(t("canvas.miniTool.video.lip-sync.syncMode.bounce")),
+    quoted(t("canvas.miniTool.video.lip-sync.syncMode.remap")),
+  ];
   // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
   const sampleCanvas = "Board";
   const sampleNode = "Hero";
@@ -1798,10 +1808,10 @@ export function renderProductGuide(): string {
       "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
-      "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
+      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
+      `${syncModes.join(", ")} for matching the result length. Run stays unavailable, with a toast giving the range, while the result is ` +
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
-      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) and quoting any reason the model gave, " +
+      "A failed run says why in one sentence on its output node's task row, saying which person, by their number, and quoting any reason the model gave, " +
       `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
     `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
       "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
@@ -1813,9 +1823,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
-      "its length in seconds, to the hundredth; any type but Cut lasts at most half the shorter clip and at least one frame, " +
-      "and clips too short for one leave only Cut. " +
-      "Trimming pulls the length into that range, making it Cut only when none fits; picking a shorter video turns the transition into Cut " +
+      `its length in seconds, to the hundredth; any type but ${cut} lasts at most half the shorter clip and at least one frame, ` +
+      `and clips too short for one leave only ${cut}. ` +
+      `Trimming pulls the length into that range, making it ${cut} only when none fits; picking a shorter video turns the transition into ${cut} ` +
       `when its length no longer fits, as does ${quoted(t("canvas.miniTool.videoUI.applyToVideo"))} after an update. ` +
       `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos; it keeps any transparency. ` +
       "A failed transition says why in one sentence on its output node's task row, which offers only " +

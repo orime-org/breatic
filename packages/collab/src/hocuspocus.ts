@@ -15,7 +15,7 @@
  */
 
 import { runWithConsent } from "@breatic/core";
-import { NO_CONSENT } from "@breatic/shared";
+import { NO_CONSENT, REQUEST_SHAPE_REASON } from "@breatic/shared";
 import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { Server } from "@hocuspocus/server";
@@ -157,7 +157,7 @@ async function answerAnnotationRequest(
   const user = (connection.context as { user?: { id?: string; role?: ProjectRole } } | undefined)?.user;
   if (!user?.id || !user.role) return { id, ok: false, error: { code: "FORBIDDEN", message: "Anonymous caller" } };
   const request = AnnotationRpcRequestSchema.safeParse(json);
-  if (!request.success) return { id, ok: false, error: { code: "INVALID_INPUT", message: "Malformed annotation request" } };
+  if (!request.success) return { id, ok: false, error: { code: "INVALID_INPUT", message: "Malformed annotation request", reason: REQUEST_SHAPE_REASON } };
   try {
     return await handleAnnotationRpc(ctx, { userId: user.id, role: user.role }, documentName, request.data);
   } catch (err) {

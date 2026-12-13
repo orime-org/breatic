@@ -25,7 +25,6 @@ import { STUDIO_NAME_MAX_CHARS } from "@shared/schemas/api.js";
  */
 export const NOTE_MAX_CHARS = 300;
 
-
 const IdSchema = z.string().min(1).max(200);
 const SpaceIdSchema = z.string().min(1).max(64);
 
@@ -204,7 +203,8 @@ export const AnnotationRpcResponseSchema = z.discriminatedUnion("ok", [
   z.object({
     id: z.string().min(1).max(64),
     ok: z.literal(false),
-    error: z.object({ code: AnnotationRpcErrorCodeSchema, message: z.string() }),
+    // `reason` names a refusal the page acts on, such as a request shape from an older release (inner#2384).
+    error: z.object({ code: AnnotationRpcErrorCodeSchema, message: z.string(), reason: z.string().optional() }),
   }),
 ]);
 export type AnnotationRpcResponse = z.infer<typeof AnnotationRpcResponseSchema>;

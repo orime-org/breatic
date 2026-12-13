@@ -3847,7 +3847,7 @@
       "title": "登入",
       "subtitle": "歡迎回來。",
       "signIn": "登入",
-      "signingIn": "登入中...",
+      "signingIn": "登入中…",
       "signUp": "註冊",
       "noAccount": "還沒有帳號？",
       "forgotPassword": "忘記密碼？",
@@ -3857,7 +3857,7 @@
       "title": "建立帳號",
       "subtitle": "開始用 breatic 創作。",
       "create": "建立帳號",
-      "creating": "建立中...",
+      "creating": "建立中…",
       "haveAccount": "已有帳號？",
       "signIn": "登入",
       "passwordHint": "至少 8 個字元。",
@@ -3882,7 +3882,7 @@
       "slugPlaceholder": "your-slug",
       "helper": "你的首頁將位於 /studio/…。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號；必須唯一。",
       "submit": "繼續",
-      "submitting": "設定中...",
+      "submitting": "設定中…",
       "failed": "無法設定你的工作室，請重試。"
     },
     "recovery": {
@@ -3898,7 +3898,7 @@
     "forgot": {
       "title": "忘記密碼？",
       "sendResetLink": "寄送重設連結",
-      "sending": "寄送中...",
+      "sending": "寄送中…",
       "useRecoveryCode": "使用復原碼",
       "sentTitle": "請查收郵件",
       "sentSubtitle": "若該電子郵件已註冊帳號，重設連結已在送出中。",
@@ -3918,7 +3918,7 @@
       "recoveryCodeRequired": "請填寫復原碼。",
       "newPassword": "新密碼",
       "save": "儲存密碼",
-      "saving": "儲存中...",
+      "saving": "儲存中…",
       "success": "密碼已更新，請登入。",
       "failed": "密碼重設失敗，請重試。",
       "backToSignIn": "返回登入"
@@ -4046,7 +4046,7 @@
   },
   "common": {
     "cancel": "取消",
-    "loading": "載入中...",
+    "loading": "載入中…",
     "clipboardError": "複製失敗",
     "pageUnavailable": {
       "message": "這個頁面未能載入。",
@@ -5524,7 +5524,7 @@
       "assetUploadedAudio": "{actor} 上傳了音訊",
       "assetDeleted": "{actor} 刪除了素材",
       "generationSucceeded": "{actor} 完成了一次生成",
-      "generationSucceededTool": "{actor} 使用 {toolName} 生成了內容",
+      "generationSucceededTool": "{actor} 使用{toolName}生成了內容",
       "generationSucceededImage": "{actor} 生成了圖片",
       "generationSucceededVideo": "{actor} 生成了影片",
       "generationSucceededAudio": "{actor} 生成了音訊",
@@ -5659,7 +5659,7 @@
       "paymentOverdue": "這次扣款沒有成功"
     },
     "checkout": {
-      "done": "{plan} 已生效",
+      "done": "{plan}已生效",
       "processing": "付款還在處理中",
       "failed": "會員沒有開通"
     },

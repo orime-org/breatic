@@ -5045,9 +5045,9 @@
       }
     },
     "headline": {
-      "roleUpgradeRequest": "{actor}님이 {project}의 편집자 액세스를 요청했습니다",
-      "roleUpgradeApproved": "{actor}님이 {project}의 편집자 액세스를 승인했습니다",
-      "roleUpgradeRejected": "{actor}님이 {project}의 편집자 액세스를 거절했습니다",
+      "roleUpgradeRequest": "{actor}님이 {project}의 편집자 권한을 요청했습니다",
+      "roleUpgradeApproved": "{actor}님이 {project}의 편집자 권한을 승인했습니다",
+      "roleUpgradeRejected": "{actor}님이 {project}의 편집자 권한을 거절했습니다",
       "studioTransferRequest": "{actor}님이 {studio} 인수를 요청했습니다",
       "studioTransferApproved": "{actor}님이 {studio}의 관리자 이전을 수락했습니다",
       "projectTransferRequest": "{actor}님이 {project} 인수를 요청했습니다",

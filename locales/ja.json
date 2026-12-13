@@ -5524,7 +5524,7 @@
       "assetUploadedAudio": "{actor} が音声をアップロードしました",
       "assetDeleted": "{actor} が素材を削除しました",
       "generationSucceeded": "{actor} が生成を完了しました",
-      "generationSucceededTool": "{actor} が {toolName} で生成しました",
+      "generationSucceededTool": "{actor} が{toolName}で生成しました",
       "generationSucceededImage": "{actor} が画像を生成しました",
       "generationSucceededVideo": "{actor} が動画を生成しました",
       "generationSucceededAudio": "{actor} が音声を生成しました",
@@ -5659,7 +5659,7 @@
       "paymentOverdue": "お支払いが完了しませんでした"
     },
     "checkout": {
-      "done": "{plan} が有効になりました",
+      "done": "{plan}が有効になりました",
       "processing": "お支払いを処理しています",
       "failed": "メンバーシップは有効になっていません"
     },

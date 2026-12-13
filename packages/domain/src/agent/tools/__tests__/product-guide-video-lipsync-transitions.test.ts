@@ -143,8 +143,8 @@ describe("transitions in the guide (§13.5, §13.6)", () => {
     const paragraph = toolParagraph(TRANSITIONS);
     expect(paragraph).toMatch(/two clips/);
     expect(paragraph).toContain(quote("canvas.miniTool.videoUI.swapClips"));
-    expect(paragraph).toMatch(/any type but Cut lasts at most half the shorter clip/);
-    expect(paragraph).toMatch(/clips too short for one leave only Cut/);
+    expect(paragraph).toContain(`any type but ${quote("canvas.miniTool.videoUI.transitionCut")} lasts at most half the shorter clip`);
+    expect(paragraph).toContain(`clips too short for one leave only ${quote("canvas.miniTool.videoUI.transitionCut")}`);
   });
 
   it("names the four transition types and the duration", () => {
@@ -163,9 +163,9 @@ describe("transitions in the guide (§13.5, §13.6)", () => {
     expect(toolParagraph(TRANSITIONS)).toMatch(/drag either end of a clip on (its|the) track/);
   });
 
-  it("says a shorter picked video turns the transition into Cut, and the export makes one new video node", () => {
+  it("says a shorter picked video turns the transition into the cut type, and the export makes one new video node", () => {
     const paragraph = toolParagraph(TRANSITIONS);
-    expect(paragraph).toMatch(/shorter video turns the transition into Cut/);
+    expect(paragraph).toContain(`shorter video turns the transition into ${quote("canvas.miniTool.videoUI.transitionCut")}`);
     expect(paragraph).toContain(quote("canvas.miniTool.videoUI.export"));
     expect(paragraph).toMatch(/makes one new video node from the timeline/);
   });

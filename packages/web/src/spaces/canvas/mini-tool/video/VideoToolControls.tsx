@@ -32,9 +32,14 @@ import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import type { CanvasSecondsRange } from '@web/data/api/canvas';
 
-/** Lip-sync duration modes, named in English like every generation-panel value (web AGENTS "Product terms"). */
-/** How a lip-sync run matches a voice of another length; each is named from the catalog (inner#2384). */
-const SYNC_MODES = ['cut_off', 'silence', 'loop', 'bounce', 'remap'] as const;
+/** How a lip-sync run matches a voice of another length, in the pill's order, each with its catalog name (inner#2384). */
+const SYNC_MODE_KEYS = {
+  cut_off: 'canvas.miniTool.video.lip-sync.syncMode.cut_off',
+  silence: 'canvas.miniTool.video.lip-sync.syncMode.silence',
+  loop: 'canvas.miniTool.video.lip-sync.syncMode.loop',
+  bounce: 'canvas.miniTool.video.lip-sync.syncMode.bounce',
+  remap: 'canvas.miniTool.video.lip-sync.syncMode.remap',
+} as const;
 
 /** A lip-sync model as the panel offers it: its catalog entry and the seconds its call takes, the maximum null where none. */
 export type LipSyncModel = ModelEntry & CanvasSecondsRange;
@@ -150,7 +155,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
   const t = useTranslation();
   const locale = getLocale();
   const syncModes = React.useMemo(
-    () => SYNC_MODES.map((value) => ({ value, label: t(`canvas.miniTool.video.lip-sync.syncMode.${value}`), testId: `video-sync-${value}` })),
+    () => Object.entries(SYNC_MODE_KEYS).map(([value, key]) => ({ value, label: t(key), testId: `video-sync-${value}` })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the names read the active locale
     [locale],
   );
@@ -258,7 +263,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
     <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height}
       presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} />
     {/* Canvas design §4 lip-sync row: the bottom row holds the model on the left and the duration mode on the right. */}
-    <div data-testid='video-lipsync-bottom-row' className='flex items-center gap-1.5'>{props.lipSync === undefined || props.lipSync.models.length === 0 ? null : <ModelPicker models={props.lipSync.models} value={draft.params.modelId ?? props.lipSync.models[0]!.name} disabled={props.disabled} onChange={(modelId) => props.onChange({ ...draft, params: { ...draft.params, modelId } })} />}<ChoiceMenu value={draft.params.syncMode} options={syncModes} triggerTestId='video-sync-mode' triggerClassName='shrink-0 rounded-full' side='top' disabled={props.disabled} onSelect={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
+    <div data-testid='video-lipsync-bottom-row' className='flex items-center gap-1.5'>{props.lipSync === undefined || props.lipSync.models.length === 0 ? null : <ModelPicker models={props.lipSync.models} value={draft.params.modelId ?? props.lipSync.models[0]!.name} disabled={props.disabled} onChange={(modelId) => props.onChange({ ...draft, params: { ...draft.params, modelId } })} />}<ChoiceMenu value={draft.params.syncMode} options={syncModes} triggerTestId='video-sync-mode' triggerClassName='shrink-0 rounded-full' side='top' avoidCollisions={false} onOpenChange={setOpen} disabled={props.disabled} onSelect={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
   </section>;
 }
 
