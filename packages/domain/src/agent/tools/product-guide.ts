@@ -1755,11 +1755,11 @@ export function renderProductGuide(): string {
       "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
-      "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
+      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds a pill offering Cut off, " +
+      "Silence, Loop, Bounce and Remap for matching the result length; the tool always runs on one model, with nothing to choose. Run stays unavailable, with a toast giving the range, while the result is " +
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
       "A failed run says why in one sentence on its output node's task row, naming the person (Person N) and quoting any reason the model gave, " +
-      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
+      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows and run the tool again from its panel.`,
     `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
       "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
       `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; ` +
