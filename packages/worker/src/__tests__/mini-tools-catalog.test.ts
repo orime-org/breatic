@@ -63,21 +63,22 @@ const plannedClaims = {
   "video.remove-bg": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
 } as const;
 // Erase and expand fill every request field of their model in the worker's step runner (execution design §10.4, §10.5).
+// Lip-sync names its one model the same way (inner#2403); that model takes its audio and video from the canvas, so it
+// claims no tool field.
 const modelRunClaims = {
+  "video.lip-sync": [],
   "video.erase": ["video", "mask_video", "copy_audio"],
   "video.expand": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
 } as const;
 const plannedContainerClasses = {
   "video.extract-frames": "MiniToolContainerStd4",
   "video.split": "MiniToolContainerStd4",
-  // Lip-sync prepares, composites and stitches on standard-4 (frames-split §5.4; inner#2047 execution design §13.4).
-  "video.lip-sync": "MiniToolContainerStd4",
   // Transitions encode and stitch on standard-4; their window chunks run on the GL class (inner#2047 §13.5 GL 容器类 row).
   "video.transitions": "MiniToolContainerStd4",
 } as const;
 
 /**
- * The model each erase or expand execution configures under `model.name`.
+ * The model each erase, expand or lip-sync execution configures under `model.name`.
  * @returns Configured operation-to-model names.
  * @throws {Error} When the execution configuration cannot be loaded.
  */
@@ -119,6 +120,8 @@ describe("model tools against the catalog", () => {
         precheck_seconds: expect.any(Number), max_outputs: expect.any(Number) });
     }
     expect(config.executions["video.transitions"]).toMatchObject({ window_container_class: "MiniToolContainerGl", max_outputs: 1 });
+    // Lip-sync prepares, composites and stitches on standard-4 (frames-split §5.4; inner#2047 execution design §13.4).
+    expect(config.executions["video.lip-sync"]).toMatchObject({ container_class: "MiniToolContainerStd4" });
     expect(config.classes.MiniToolContainerStd4).toMatchObject({ vcpu: 4, memory_gib: 12 });
     expect(config.classes.MiniToolContainerGl).toMatchObject({ vcpu: 4, memory_gib: 12, render_pixels_per_second: expect.any(Number) });
   });
