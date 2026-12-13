@@ -1451,6 +1451,7 @@ describe("controls the guide names, in the user's language (inner#2384)", () => 
       "Erase takes", "from History", "Film styles", "Static shot", "- Shots,", "the Shots row", "Start and End", "Retry",
       "Current requires", "why Current", "Track selection", "(Audio once", "generations Run", "After Run", "by Run",
       "press of Run", "New Space", "New Project", "reopen Properties",
+      "only Run waits", "and Run stay", "holds Run back", "Run stays unavailable", "and Run says", "called Part", "named Canvas",
     ];
     expect(english.filter((name) => guide.includes(name))).toEqual([]);
   });

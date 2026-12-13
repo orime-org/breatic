@@ -135,6 +135,24 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ]);
   });
 
+  it("reads each CJK catalog's own forms of the ellipsis, dashes, ranges and parentheses (inner#2384 round 9)", () => {
+    const context = fakeContext({
+      "locales/zh-CN.json": JSON.stringify({ spacedParen: "成员 ({count})", spacedDash: "已锁定 —— 解锁后才能修改", ok: "成员（{count}）" }),
+      "locales/ja.json": JSON.stringify({ dots: "読み込み中...", spacedParen: "位置 (m)", wave: "{min}–{max} 文字", ok: "読み込み中…" }),
+      "locales/ko.json": JSON.stringify({ dots: "불러오는 중...", numbers: "(0–15초, 15–30초)", ok: "불러오는 중…" }),
+    });
+    const found = translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(": write")[0]} ${one.message.split(": ")[1]?.split(". Found")[0] ?? ""}`);
+    expect(found).toEqual([
+      'locales/zh-CN.json spacedParen reads "(" beside Chinese text write its full-width form',
+      'locales/zh-CN.json spacedDash reads "——" with a space beside it write it with no space',
+      'locales/ja.json dots reads "..." beside Japanese text write its full-width form',
+      'locales/ja.json spacedParen reads "(" beside Japanese text write its full-width form',
+      'locales/ja.json wave reads "–" between two values write "\u301C"',
+      'locales/ko.json dots reads "..." beside Korean text write its full-width form',
+      'locales/ko.json numbers reads "–" between two values write "~"',
+    ]);
+  });
+
   it("reports half-width parentheses beside Japanese text", () => {
     const context = fakeContext({ "locales/ja.json": JSON.stringify({ one: "メッセージ(任意)", two: "メッセージ（任意）" }) });
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(" beside")[0])).toEqual(['one reads "("']);
