@@ -1625,6 +1625,7 @@
         "joinTotal": "≈ {seconds}초",
         "joinNeedsClip": "클립을 하나 더 추가하면 실행할 수 있습니다.",
         "joinTooMany": "최대 {n}개까지",
+        "hdrAlphaTooLong": "이 크기의 투명 HDR 결과는 최대 약 {seconds}초입니다.",
         "outputsNote": "결과는 새 노드 {count}개에 들어갑니다: {names}"
       },
       "adjust": {

@@ -48,6 +48,8 @@ export interface PanelRunFooterProps {
   leading?: React.ReactNode;
   /** Whether a line sets the row off from the panel above; a dialog's footer draws none (inner#1691). */
   divided?: boolean;
+  /** A control set just before Run, such as the Retry of a preparation Run waits on (inner#2261). */
+  beforeRun?: React.ReactNode;
 }
 
 /**
@@ -67,6 +69,7 @@ export interface PanelRunFooterProps {
  * @param props.beforeCost - A reading just before the cost.
  * @param props.leading - Controls at the row's start, before the cost.
  * @param props.divided - Whether a line sets the row off from the panel above.
+ * @param props.beforeRun - A control just before Run.
  * @returns The footer row.
  */
 export function PanelRunFooter({
@@ -84,6 +87,7 @@ export function PanelRunFooter({
   beforeCost,
   leading,
   divided = true,
+  beforeRun,
 }: PanelRunFooterProps): React.JSX.Element {
   const cost = (
     <div className='flex items-center gap-3'>
@@ -92,7 +96,7 @@ export function PanelRunFooter({
       {children}
     </div>
   );
-  const run = (
+  const runButton = (
     <Button
       type='button'
       variant={null}
@@ -107,6 +111,7 @@ export function PanelRunFooter({
       className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover-enabled:bg-primary-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:opacity-50'
     />
   );
+  const run = beforeRun === undefined ? runButton : <div className='flex items-center gap-2'>{beforeRun}{runButton}</div>;
   return (
     <div className={cn('flex items-center justify-between gap-1.5 px-3 py-2', divided && 'border-t border-border')}>
       {leading === undefined ? <>{cost}{run}</> : <>{leading}<div className='flex items-center gap-3'>{cost}{run}</div></>}

@@ -61,7 +61,12 @@ export interface CanvasLimits {
    * absent from a server that predates the join, which then leaves the list uncapped here.
    */
   joinMaxClips?: number;
+  /** A transparent HDR result's ProRes bits per pixel and the single-video cap (inner#2261); absent from an older server. */
+  proresAlpha?: ProresAlphaLimits;
 }
+
+/** What a transparent HDR result's length is held to. */
+export interface ProresAlphaLimits { bitsPerPixel: number; maxBytes: number }
 
 /** The erase model input's seconds and grid rate (config `executions.video.erase.model`). */
 export interface CanvasEraseLimits { minSeconds: number; maxSeconds: number; maxGridFps: number }
@@ -179,6 +184,15 @@ export function getCachedWaveformLimits(): WaveformLimits | null {
       maxBytes: limitsCache.waveformMaxBytes,
     }
     : null;
+}
+
+/**
+ * Sync accessor for a transparent HDR result's size facts, or `null` before the canvas knobs load or from a server that
+ * predates them; the server judges the length then.
+ * @returns The facts, or null.
+ */
+export function getCachedProresAlphaLimits(): ProresAlphaLimits | null {
+  return limitsCache?.proresAlpha ?? null;
 }
 
 /**

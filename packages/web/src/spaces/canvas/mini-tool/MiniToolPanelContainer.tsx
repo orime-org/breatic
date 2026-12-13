@@ -22,7 +22,8 @@ import {
   type MiniToolSpec,
 } from '@breatic/shared/mini-tools';
 
-import { getCachedJoinMaxClips } from '@web/data/api/canvas';
+import { getCachedJoinMaxClips, getCachedProresAlphaLimits } from '@web/data/api/canvas';
+import { Button } from '@web/components/ui/button';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { asContentView } from '@web/data/yjs/node-view';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -35,6 +36,9 @@ import { controlsForKeys } from '@web/spaces/canvas/generate/model-controls';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { isJoinTool, joinClipsOf } from '@web/spaces/canvas/mini-tool/join';
+import { containerVideoGate, hdrAlphaMaxSeconds } from '@web/spaces/canvas/mini-tool/container-video-gate';
+import { useInputPresentations } from '@web/spaces/canvas/mini-tool/video/use-input-presentations';
+import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { useMiniToolRunning } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { VideoToolPanelContainer, type VideoToolPanelContainerProps, type VideoToolPresentation } from '@web/spaces/canvas/mini-tool/video/VideoToolPanelContainer';
 import { MiniToolPanel } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
@@ -54,6 +58,9 @@ import { expandDrop, frameForRatio, ratioFits, type ExpandRatio } from '@web/spa
 import type { MiniToolCapture } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { visibleOps } from '@web/stores/drawing-draft';
+
+/** No video inputs: a tool that reads no presentation. */
+const NO_URLS: readonly string[] = [];
 
 /** The params a changed source resets: they are measured on, or picked from, the source. */
 const SOURCE_BOUND = new Set(['rect', 'range', 'orient', 'cells']);
@@ -345,10 +352,49 @@ function OpenMiniToolPanel({
       slots: { ...slots, [list.key]: rest },
     };
   }, [join, spec, slots, content, source.duration]);
-  const snapshot = React.useMemo<MiniToolSnapshot>(
-    () => ({ params, prompt, source: sent.source, slots: sent.slots }),
-    [params, prompt, sent],
-  );
+  // A container video tool's output follows its inputs' transparency, which their selected presentation versions tell
+  // (inner#2261): the run names each version, and waits while one is prepared or its preparation failed.
+  const videoTool = spec.source === 'video' && spec.run.kind === 'container';
+  const clipList = join ? spec.slots.find((slot) => slot.many)?.key : undefined;
+  const inputUrls = React.useMemo((): readonly string[] => {
+    if (!videoTool || sent.source.url === '') return NO_URLS;
+    const clips = clipList === undefined ? [] : ((sent.slots[clipList] ?? []) as readonly MiniToolSlotValue[]).map((clip) => clip.url);
+    return [sent.source.url, ...clips];
+  }, [videoTool, sent, clipList]);
+  const { repair, repairing } = useVideoPresentationRepair(projectId);
+  const inputs = useInputPresentations(projectId, inputUrls, repairing);
+  const gate = React.useMemo(() => containerVideoGate(inputUrls.map((url) => ({ url, state: inputs.states.get(url) ?? 'waiting-presentation', failure: inputs.failures.get(url) ?? null }))),
+    [inputUrls, inputs]);
+  const hostFormat = inputs.formats.get(sent.source.url);
+  const hostGrid = inputs.grids.get(sent.source.url);
+  const hdrMax = spec.run.kind === 'container' && spec.run.op === 'hdr' && hostFormat?.transparent === true && hostGrid !== undefined
+    ? hdrAlphaMaxSeconds({ width: hostFormat.width, height: hostFormat.height, fps: hostGrid.fps }, hostGrid.frameCount * hostGrid.fps.denominator / hostGrid.fps.numerator, getCachedProresAlphaLimits())
+    : null;
+  const runBlockedReason = gate.kind === 'packed' ? t('canvas.miniTool.videoUI.ledgerUnsupported')
+    : gate.kind === 'retryable' ? t('canvas.miniTool.videoUI.preparationFailed')
+      : gate.kind === 'waiting' ? t('canvas.miniTool.videoUI.preparingVideo')
+        : hdrMax === null ? undefined : t('canvas.miniTool.panel.hdrAlphaTooLong', { seconds: hdrMax });
+  const retryUrl = gate.kind === 'retryable' ? gate.url : null;
+  const runSideAction = React.useMemo(() => (retryUrl === null ? undefined : (
+    <Button type='button' variant='outline' size='sm' data-testid='mini-tool-presentation-retry' loading={repairing.has(retryUrl)} onClick={() => repair(retryUrl)}>
+      {t('canvas.task.action.retry')}
+    </Button>
+  )), [retryUrl, repairing, repair, t]);
+  const snapshot = React.useMemo<MiniToolSnapshot>(() => {
+    if (inputUrls.length === 0) return { params, prompt, source: sent.source, slots: sent.slots };
+    /**
+     * The version an input's request names, where it was read.
+     * @param url - The input's address.
+     * @returns Its ref, or nothing.
+     */
+    const refOf = (url: string): { presentationRef: { toolInputId: string; planSha256: string } } | Record<string, never> => {
+      const ref = inputs.refs.get(url);
+      return ref === undefined ? {} : { presentationRef: ref };
+    };
+    const slotsWithRefs = clipList === undefined ? sent.slots
+      : { ...sent.slots, [clipList]: ((sent.slots[clipList] ?? []) as readonly MiniToolSlotValue[]).map((clip) => ({ ...clip, ...refOf(clip.url) })) };
+    return { params, prompt, source: { ...sent.source, ...refOf(sent.source.url) }, slots: slotsWithRefs };
+  }, [params, prompt, sent, inputUrls, inputs, clipList]);
   const estimateInput = React.useMemo(() => miniToolEstimateInput(spec, snapshot), [spec, snapshot]);
   // Priced, and asked why no upstream here takes it (#1521), said by the press.
   const { creditText: estimate, creditDetail: estimateDetail, refusalText } = useRunCheck(entry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
@@ -482,6 +528,8 @@ function OpenMiniToolPanel({
         creditText={creditText}
         creditDetail={creditDetail}
         refusal={refusal}
+        runBlockedReason={runBlockedReason}
+        runSideAction={runSideAction}
         onRun={onRunPress}
         onClose={closeActivePanel}
         expand={expand}

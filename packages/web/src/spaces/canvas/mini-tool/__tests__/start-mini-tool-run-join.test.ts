@@ -117,6 +117,16 @@ describe('a join press (inner#1825 §6.5)', () => {
     ]);
   });
 
+  it('carries each input\'s selected presentation version, the source\'s and each clip\'s (inner#2261)', async () => {
+    const ref = { toolInputId: 'a'.repeat(64), planSha256: 'b'.repeat(64) };
+    const run = press();
+    await startMiniToolRun({ ...run, snapshot: { ...SNAPSHOT, source: { ...SNAPSHOT.source, presentationRef: ref }, slots: { clips: [{ ...B, presentationRef: ref }, C] } } });
+    const body = api.run.mock.calls[0]?.[0] as { source: Record<string, unknown>; slots: { clips: Record<string, unknown>[] } };
+    expect(body.source.presentation_ref).toEqual(ref);
+    expect(body.slots.clips[0]).toEqual({ url: B.url, duration: 5, presentation_ref: ref });
+    expect(body.slots.clips[1]).toEqual({ url: C.url, duration: 6 });
+  });
+
   it('places the one result right of the clip furthest right, a grouped clip at its group origin', async () => {
     await startMiniToolRun(press());
     const built = canvas.addNode.mock.calls.map((call) => call[2] as { type: string; position: { x: number; y: number } });

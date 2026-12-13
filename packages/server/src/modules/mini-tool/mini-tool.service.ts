@@ -36,7 +36,6 @@ import {
   variantKeyOf,
   type ContainerOp,
   type MiniToolRequest,
-  type MiniToolRequestSlot,
   type MiniToolSnapshot,
   type MiniToolSpec,
 } from "@breatic/shared/mini-tools";
@@ -229,7 +228,7 @@ async function prepareContainerRun(spec: MiniToolSpec, op: string, body: MiniToo
   const plan = config.ops[op as keyof typeof config.ops];
   // ponytail: the joins are the only container tools with slots, so slots mean a join.
   if (spec.slots.length > 0) {
-    const clips = spec.slots.flatMap((slot) => body.slots[slot.key] ?? []) as MiniToolRequestSlot[];
+    const clips = spec.slots.flatMap((slot) => body.slots[slot.key] ?? []);
     // The panel holds a join to the cap; a request past it is said as the count.
     if (clips.length < 1 || clips.length > config.join_max_clips - 1) {
       throw new AppError(400, t("server.mini_tool.joinClipCount", { max: config.join_max_clips }));

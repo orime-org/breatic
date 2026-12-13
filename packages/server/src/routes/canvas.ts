@@ -17,6 +17,7 @@ import {
   validate,
   defaultJobOpts,
   getMiniToolsConfig,
+  getStorageConfig,
   ConflictError,
   ValidationError,
   NotFoundError,
@@ -106,6 +107,7 @@ canvas.use("*", requireAuth);
  * `joinMaxClips`: the most clips one join takes, its source included; the
  * join panel's add tile and slot pick stop there (inner#1825 §6.3).
  * `lipSync`: the lip-sync models, tracking range and caps, null where none is offered (inner#2047).
+ * `proresAlpha`: the bits per pixel and the single-video cap a transparent HDR result's length is held to (inner#2261).
  * @param c - Hono context (auth required, no params)
  * @returns `200` with the canvas knobs the frontend reads.
  */
@@ -124,6 +126,7 @@ canvas.get("/limits", (c) => {
       lipSync: lipSyncChoices(),
       maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
+      proresAlpha: { bitsPerPixel: getMiniToolsConfig().encoding.encoder.prores_alpha_bits_per_pixel, maxBytes: getStorageConfig().upload.max_upload_bytes },
     },
   });
 });

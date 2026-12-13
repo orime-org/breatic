@@ -1625,6 +1625,7 @@
         "joinTotal": "≈ {seconds} s",
         "joinNeedsClip": "Add one more clip to run.",
         "joinTooMany": "Up to {n} clips",
+        "hdrAlphaTooLong": "A transparent HDR result can be at most about {seconds} seconds at this size.",
         "outputsNote": "{count, plural, one {The result goes into # new node: {names}} other {The results go into # new nodes: {names}}}"
       },
       "adjust": {

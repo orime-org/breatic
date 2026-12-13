@@ -17,6 +17,13 @@ vi.mock('@web/lib/toast', () => ({
 }));
 // jsdom has no 2D rasteriser; the pixel check runs in Playwright.
 vi.mock('@web/spaces/canvas/mini-tool/paint-drawing', () => ({ hasInk: vi.fn() }));
+// A container video tool waits on its inputs' presentations (inner#2261); here each reads usable and opaque, and the
+// waits themselves are MiniToolPanelContainer.container-video.test.tsx's.
+vi.mock('@web/spaces/canvas/mini-tool/video/use-input-presentations', () => ({
+  useInputPresentations: (_projectId: string, urls: readonly string[]) => ({
+    grids: new Map(), refs: new Map(), formats: new Map(), failures: new Map(), states: new Map(urls.map((url) => [url, 'usable'])),
+  }),
+}));
 
 import { defaultAdjustValue, type ModelCatalog, type ModelEntry } from '@breatic/shared';
 

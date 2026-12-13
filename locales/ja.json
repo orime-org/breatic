@@ -1625,6 +1625,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう1つクリップを追加すると実行できます。",
         "joinTooMany": "最大 {n} 本まで",
+        "hdrAlphaTooLong": "このサイズの透過 HDR 結果は最長約 {seconds} 秒です。",
         "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
       },
       "adjust": {
