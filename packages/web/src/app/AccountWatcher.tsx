@@ -7,7 +7,7 @@ import { authApi } from '@web/data/api/auth';
 import { accountCheckRequest } from '@web/data/api/request';
 import { onAccountMessage } from '@web/data/session/account-channel';
 import { applyAccountEvent, recheckAccount } from '@web/data/session/account-switch';
-import { onSessionEnded, readSessionEnded } from '@web/data/yjs/collab-socket';
+import { onSessionEnded, readSessionEnded } from '@web/data/session/session-ended';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
 /**

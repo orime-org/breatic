@@ -74,10 +74,9 @@ import {
   _resetCollabSocketForTests,
   acquireDocProvider,
   createCollabSocket,
-  onSessionEnded,
   readDocProvider,
-  readSessionEnded,
 } from '@web/data/yjs/collab-socket';
+import { onSessionEnded, readSessionEnded } from '@web/data/session/session-ended';
 import { getDoc, _resetForTests as _resetDocsForTests } from '@web/data/yjs/manager';
 import { _resetAccountSwitchForTests, applyAccountEvent } from '@web/data/session/account-switch';
 

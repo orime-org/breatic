@@ -21,6 +21,7 @@ import {
 } from '@web/data/yjs/doc-size';
 import { toast } from '@web/lib/toast';
 import { onAccountLeft, readAccountState } from '@web/data/session/account-switch';
+import { clearSessionEnded, markSessionEnded, readSessionEnded } from '@web/data/session/session-ended';
 
 /**
  * Placeholder token the Hocuspocus client must send purely to trip the
@@ -194,8 +195,6 @@ let sharedSocket: HocuspocusProviderWebsocket | null = null;
 const docEntries = new Map<string, DocEntry>();
 const providerObservers = new Map<string, Set<() => void>>();
 const projectSyncObservers = new Map<string, Set<() => void>>();
-let sessionEnded = false;
-const sessionEndedListeners = new Set<() => void>();
 /** A definite native refusal inherited by documents opened before the next accepted handshake. */
 let transportAuthFailure: string | null = null;
 let boundAccount: string | undefined;
@@ -338,35 +337,6 @@ function destroyDocEntry(name: string, entry: DocEntry): void {
   notifyDocProvider(name);
 }
 
-/** Collab ended this page's session: remember it and tell whoever listens. */
-function markSessionEnded(): void {
-  if (sessionEnded) return;
-  sessionEnded = true;
-  for (const listener of sessionEndedListeners) listener();
-}
-
-/**
- * Whether collab said the session this page's connections opened with ended,
- * since the last accepted handshake.
- * @returns True once it did.
- */
-export function readSessionEnded(): boolean {
-  return sessionEnded;
-}
-
-/**
- * Be told when collab ends this page's session, which is how a page learns of
- * a sign-in on another site sharing the cookie (inner#2399).
- * @param listener - Called each time the session is found ended.
- * @returns The unsubscribe function.
- */
-export function onSessionEnded(listener: () => void): () => void {
-  sessionEndedListeners.add(listener);
-  return () => {
-    sessionEndedListeners.delete(listener);
-  };
-}
-
 /** Release the previous account's transports and their document-scoped state. */
 function destroyAccountTransport(): void {
   const entries = [...docEntries];
@@ -374,7 +344,7 @@ function destroyAccountTransport(): void {
   docEntries.clear();
   entries.forEach(([name, entry]) => destroyDocEntry(name, entry));
   clearAllDocSizes();
-  sessionEnded = false;
+  clearSessionEnded();
   transportAuthFailure = null;
   if (sharedSocket) {
     sharedSocket.destroy();
@@ -631,7 +601,7 @@ export function acquireDocProvider(
   provider.on('authenticated', () => {
     if (docEntries.get(name) !== entry) return;
     entry.facts.authFailure = null;
-    sessionEnded = false;
+    clearSessionEnded();
     transportAuthFailure = null;
     notifyDocProvider(name);
   });
@@ -695,7 +665,7 @@ function resetDocument(name: string): void {
  */
 export function readDocFacts(name: string): DocFacts {
   const facts = docEntries.get(name)?.facts ?? { hasEverSynced: false, authFailure: null };
-  return { ...facts, sessionEnded };
+  return { ...facts, sessionEnded: readSessionEnded() };
 }
 
 /**

@@ -38,7 +38,7 @@ const collab = vi.hoisted(() => ({
   ended: new Set<() => void>(),
   readSessionEnded: vi.fn(() => false),
 }));
-vi.mock('@web/data/yjs/collab-socket', () => ({
+vi.mock('@web/data/session/session-ended', () => ({
   readSessionEnded: collab.readSessionEnded,
   onSessionEnded: (listener: () => void) => {
     collab.ended.add(listener);
