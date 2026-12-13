@@ -20,7 +20,7 @@ import {
   clearAllDocSizes, clearDocSize, docSizeSynced, isSpaceContentDoc, readDocSize, receiveDocSizePayload, startDocResync,
 } from '@web/data/yjs/doc-size';
 import { toast } from '@web/lib/toast';
-import { readAccountState, subscribeAccountState } from '@web/data/session/account-switch';
+import { onAccountLeft, readAccountState } from '@web/data/session/account-switch';
 
 /**
  * Placeholder token the Hocuspocus client must send purely to trip the
@@ -367,14 +367,6 @@ export function onSessionEnded(listener: () => void): () => void {
   };
 }
 
-// A page that left its account closes its connection for good, so nothing is
-// written or read under the account the cookie names now (inner#2399). The
-// documents stay, so the page keeps showing what it showed.
-subscribeAccountState(() => {
-  if (readAccountState().kind === 'matching') return;
-  sharedSocket?.disconnect();
-});
-
 /** Release the previous account's transports and their document-scoped state. */
 function destroyAccountTransport(): void {
   const entries = [...docEntries];
@@ -403,12 +395,17 @@ function destroyAccountTransport(): void {
  * @throws {never} Never.
  */
 export function createCollabSocket(url: string): HocuspocusProviderWebsocket {
-  return new HocuspocusProviderWebsocket({
+  const socket = new HocuspocusProviderWebsocket({
     url: toAbsoluteWsUrl(url),
     WebSocketPolyfill: ChunkingWebSocket,
     // Never dial under another account once the page left its own (inner#2399).
     ...(readAccountState().kind === 'matching' ? {} : { autoConnect: false }),
   });
+  // A page that left its account closes every socket for good, so nothing is
+  // written or read under the account the cookie names now. The documents
+  // stay, so the page keeps showing what it showed.
+  socket.on('destroy', onAccountLeft(() => socket.disconnect()));
+  return socket;
 }
 
 /**
@@ -445,6 +442,8 @@ function ensureSharedSocket(url: string): HocuspocusProviderWebsocket {
       // sent any more and the provider drops the idle connection every 30 s.
       // That drop is the expected end state, not a failure.
       if ([...docEntries.values()].every((e) => e.facts.authFailure !== null)) return;
+      // A page that left its account closed it on purpose: also an expected end.
+      if (readAccountState().kind !== 'matching') return;
       reportCollabFailure({
         kind: 'disconnect',
         code: data?.event?.code,

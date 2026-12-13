@@ -11,7 +11,7 @@ import { getLocale } from '@breatic/shared';
 import { ApiException, type ApiEnvelope, type ApiError } from '@web/data/api/types';
 import { API_BASE_PATH } from '@web/data/api/base-path';
 import { checkStaleRelease } from '@web/data/deployment/stale-release';
-import { readAccountState, waitForAccountCheck } from '@web/data/session/account-switch';
+import { accountGateOpen } from '@web/data/session/account-switch';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -38,6 +38,8 @@ export const ACCOUNT_SWITCHED_REASON = 'account_switched';
  *   dev uses the Vite proxy.
  * - Request interceptor: send the language the user picked, so the server
  *   can answer in it.
+ * - Request interceptor: hold for a recheck of the page's account, and refuse
+ *   locally once the page no longer runs as its own account.
  * - Response interceptor: unwrap backend error envelope into `ApiException`.
  * @returns A configured axios instance with the locale and error-normalizing interceptors attached.
  */
@@ -76,8 +78,7 @@ function createClient(): AxiosInstance {
   // once the page left its account none of them leaves the browser.
   instance.interceptors.request.use(async (config) => {
     if (config.accountCheck) return config;
-    await waitForAccountCheck();
-    if (readAccountState().kind !== 'matching') {
+    if (!(await accountGateOpen())) {
       throw new ApiException({
         status: 0,
         message: 'This page no longer runs as its signed-in account',

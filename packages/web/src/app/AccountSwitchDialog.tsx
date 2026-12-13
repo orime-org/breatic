@@ -29,6 +29,22 @@ export function AccountSwitchDialog(): React.JSX.Element | null {
   const state = useAccountState();
   const updating = useUpdatePending();
   const [reloading, setReloading] = React.useState(false);
+  // The browser's leave prompt can keep the page; the next press or key then
+  // counts as giving up on that reload, as `reload-for-update` does for Update.
+  React.useEffect(() => {
+    if (!reloading) return;
+    /**
+     * Forget the reload the leave prompt cancelled.
+     * @returns Nothing.
+     */
+    const keptPage = (): void => setReloading(false);
+    window.addEventListener('pointerdown', keptPage, true);
+    window.addEventListener('keydown', keptPage, true);
+    return () => {
+      window.removeEventListener('pointerdown', keptPage, true);
+      window.removeEventListener('keydown', keptPage, true);
+    };
+  }, [reloading]);
   if (state.kind === 'matching') return null;
   const key = `app.accountSwitch.${state.kind}` as const;
   return (

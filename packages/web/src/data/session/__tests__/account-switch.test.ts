@@ -26,7 +26,9 @@ vi.mock('@web/lib/toast', () => ({ muteToasts }));
 
 import {
   _resetAccountSwitchForTests,
+  accountGateOpen,
   applyAccountEvent,
+  onAccountLeft,
   nextAccountState,
   readAccountState,
   recheckAccount,
@@ -295,5 +297,33 @@ describe('what the answer means (design §6.3 E4–E8)', () => {
     answer.resolve({ id: 'u-a', email: 'a@example.test' });
     await done;
     expect(readAccountState()).toEqual(RE_SIGNED_IN);
+  });
+});
+
+describe('the gate every channel shares', () => {
+  it('opens at once while the page runs as its own account', async () => {
+    expect(await accountGateOpen()).toBe(true);
+  });
+
+  it('waits for a recheck that is out, then answers by its result', async () => {
+    const answer = deferred<{ id: string; email: string }>();
+    void recheckAccount({ userId: 'u-a', sessionEnded: () => false, ask: () => answer.promise });
+    const open = accountGateOpen();
+    expect(await settled(open)).toBe(false);
+    answer.resolve({ id: 'u-b', email: 'b@example.test' });
+    expect(await open).toBe(false);
+  });
+
+  it('tells each listener every time the page is told something after leaving, and nothing before', () => {
+    const left = vi.fn();
+    const stop = onAccountLeft(left);
+    applyAccountEvent(E6);
+    expect(left).not.toHaveBeenCalled();
+    applyAccountEvent(E3);
+    applyAccountEvent(E1);
+    expect(left).toHaveBeenCalledTimes(2);
+    stop();
+    applyAccountEvent(E2);
+    expect(left).toHaveBeenCalledTimes(2);
   });
 });

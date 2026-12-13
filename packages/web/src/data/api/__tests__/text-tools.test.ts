@@ -105,15 +105,19 @@ describe('the request', () => {
 
   it('hands the caller\'s signal to the transport, so closing the dialog aborts the fetch', async () => {
     const abort = new AbortController();
+    const seen: boolean[] = [];
+    // The fetch is still running when the dialog closes.
+    fetchEventSourceMock.mockImplementation(async (_url: string, options: LibraryOptions) => {
+      seen.push(options.signal?.aborted ?? false);
+      abort.abort();
+      seen.push(options.signal?.aborted ?? false);
+    });
     await textToolsApi.stream(
       { tool: 'polish', project_id: 'p-1', selection: 'Hello', document: 'Hello world' },
       { onEvent: () => undefined, signal: abort.signal },
     );
 
-    const handed = lastOptions().signal;
-    expect(handed?.aborted).toBe(false);
-    abort.abort();
-    expect(handed?.aborted).toBe(true);
+    expect(seen).toEqual([false, true]);
   });
 });
 

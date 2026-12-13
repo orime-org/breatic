@@ -116,3 +116,39 @@ describe('a stream being read', () => {
     expect(signal?.aborted).toBe(false);
   });
 });
+
+describe('a caller that gives up while the account is rechecked', () => {
+  it('opens nothing once the caller aborted during the wait', async () => {
+    const answer = deferred<{ id: string; email: string }>();
+    const done = recheckAccount({ userId: 'u-a', sessionEnded: () => false, ask: () => answer.promise });
+    const caller = new AbortController();
+    const onError = vi.fn();
+    const stream = sseStream({ url: '/mini-tools/text', body: {}, parseEvent: (d) => d, onEvent: () => undefined, onError, signal: caller.signal });
+    caller.abort();
+    answer.resolve({ id: 'u-a', email: 'a@example.test' });
+    await done;
+    await stream;
+    expect(fetchEventSourceMock).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('a browser without AbortSignal.any', () => {
+  it('still hands the caller\'s abort to the transport', async () => {
+    vi.stubGlobal('AbortSignal', new Proxy(AbortSignal, { get: (target, key) => (key === 'any' ? undefined : Reflect.get(target, key)) }));
+    const caller = new AbortController();
+    const seen: boolean[] = [];
+    // The caller gives up while the stream is being read.
+    fetchEventSourceMock.mockImplementation((_url: string, options: { signal?: AbortSignal }) => {
+      seen.push(options.signal?.aborted ?? false);
+      caller.abort();
+      seen.push(options.signal?.aborted ?? false);
+      return Promise.resolve();
+    });
+    const onError = vi.fn();
+    await sseStream({ url: '/mini-tools/text', body: {}, parseEvent: (d) => d, onEvent: () => undefined, onError, signal: caller.signal });
+    vi.unstubAllGlobals();
+    expect(onError).not.toHaveBeenCalled();
+    expect(seen).toEqual([false, true]);
+  });
+});

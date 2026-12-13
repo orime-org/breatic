@@ -84,6 +84,16 @@ describe('the dialog of a page that left its account', () => {
     expect(reloadForUpdate).not.toHaveBeenCalled();
   });
 
+  it('can be pressed again after the browser\'s leave prompt kept the page', async () => {
+    account.state = { kind: 'switched', email: 'b@example.test' };
+    render(<AccountSwitchDialog />);
+    const button = screen.getByRole('button', { name: 'Refresh' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(button);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
   it('cannot be dismissed with Escape', async () => {
     account.state = { kind: 'ended' };
     render(<AccountSwitchDialog />);

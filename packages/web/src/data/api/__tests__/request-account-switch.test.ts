@@ -14,7 +14,7 @@ import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 vi.mock('@web/data/deployment/stale-release', () => ({ checkStaleRelease: async () => false }));
 vi.mock('@web/lib/toast', () => ({ muteToasts: () => undefined }));
 
-import { accountCheckRequest, apiGet, request } from '@web/data/api/request';
+import { ACCOUNT_SWITCHED_REASON, accountCheckRequest, apiGet, request } from '@web/data/api/request';
 import { ApiException } from '@web/data/api/types';
 import {
   _resetAccountSwitchForTests,
@@ -95,7 +95,7 @@ describe('while a recheck is out', () => {
     await done;
     const error = await pending.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiException);
-    expect((error as ApiException).reason).toBe('account_switched');
+    expect((error as ApiException).reason).toBe(ACCOUNT_SWITCHED_REASON);
     expect(sent).toEqual([]);
   });
 
@@ -117,7 +117,7 @@ describe('once the page no longer runs as its own account', () => {
     applyAccountEvent(event);
     const error = await apiGet('/projects').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiException);
-    expect((error as ApiException).reason).toBe('account_switched');
+    expect((error as ApiException).reason).toBe(ACCOUNT_SWITCHED_REASON);
     expect((error as ApiException).fromServer).toBe(false);
     expect(sent).toEqual([]);
   });

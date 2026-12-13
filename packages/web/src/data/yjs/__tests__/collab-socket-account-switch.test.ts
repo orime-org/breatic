@@ -63,7 +63,8 @@ vi.mock('@hocuspocus/provider', () => ({
   },
 }));
 
-vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
+const reportCollabFailure = vi.hoisted(() => vi.fn());
+vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure }));
 vi.mock('@web/lib/toast', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@web/lib/toast')>()),
   muteToasts: () => undefined,
@@ -84,6 +85,7 @@ const META = 'project-p1/meta';
 const CANVAS = 'project-p1/space-s1';
 
 beforeEach(() => {
+  reportCollabFailure.mockReset();
   _resetAccountSwitchForTests();
   _resetCollabSocketForTests();
   _resetDocsForTests();
@@ -153,5 +155,29 @@ describe('once the page no longer runs as its own account', () => {
     acquireDocProvider(META, getDoc(META));
     applyAccountEvent({ kind: 'answered-same' });
     expect(wsInstances[0]!.disconnect).not.toHaveBeenCalled();
+  });
+});
+
+describe('closing on purpose', () => {
+  it('is not reported as a lost connection', () => {
+    acquireDocProvider(META, getDoc(META));
+    wsInstances[0]!.emit('open');
+    applyAccountEvent({ kind: 'signed-out' });
+    wsInstances[0]!.emit('close', { event: { code: 1005, reason: '' } });
+    expect(reportCollabFailure).not.toHaveBeenCalled();
+  });
+
+  it('a drop while the page runs as its own account is still reported', () => {
+    acquireDocProvider(META, getDoc(META));
+    wsInstances[0]!.emit('open');
+    wsInstances[0]!.emit('close', { event: { code: 1006, reason: '' } });
+    expect(reportCollabFailure).toHaveBeenCalledOnce();
+  });
+
+  it('closes a socket a Space read opened before the page left its account', () => {
+    const read = createCollabSocket('/collab');
+    applyAccountEvent({ kind: 'other-signed-in', email: 'b@example.test' });
+    expect(wsInstances.at(-1)).toBe(read);
+    expect(wsInstances.at(-1)!.disconnect).toHaveBeenCalledOnce();
   });
 });

@@ -126,7 +126,7 @@ describe('what rechecks the account', () => {
   it.each([
     ['becoming visible', () => document.dispatchEvent(new Event('visibilitychange'))],
     ['getting focus', () => window.dispatchEvent(new Event('focus'))],
-    ['coming back from the page cache', () => window.dispatchEvent(new Event('pageshow'))],
+    ['coming back from the page cache', () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))],
     ['collab ending the session', () => { for (const listener of collab.ended) listener(); }],
   ])('%s rechecks for this page\'s account', async (_name, trigger) => {
     render(<AccountWatcher />);
@@ -137,6 +137,14 @@ describe('what rechecks the account', () => {
     expect(args.sessionEnded).toBe(collab.readSessionEnded);
     await args.ask();
     expect(me).toHaveBeenCalledOnce();
+  });
+
+  it('an ordinary page load does not', () => {
+    render(<AccountWatcher />);
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    });
+    expect(switcher.recheckAccount).not.toHaveBeenCalled();
   });
 
   it('becoming hidden does not', () => {
@@ -168,7 +176,7 @@ describe('when it listens', () => {
     expect(collab.ended.size).toBe(0);
     act(() => {
       window.dispatchEvent(new Event('focus'));
-      window.dispatchEvent(new Event('pageshow'));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(switcher.recheckAccount).not.toHaveBeenCalled();

@@ -17,7 +17,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
  * The session cookie is shared by every page of the browser. Another page of
  * the site says when it signs in or out; collab says when this page's session
  * ended, which reaches pages on other sites too; and every return to the page
- * (visible again, focused, back from the page cache) asks `/auth/me` before
+ * (visible again, focused, back from the back/forward cache) asks `/auth/me` before
  * anything else the page sends. Nothing is listened to while nobody is signed
  * in: this page's own sign-in happens there, and it is not a switch.
  * @returns Nothing visible.
@@ -40,6 +40,13 @@ export function AccountWatcher(): null {
     const onVisibility = (): void => {
       if (document.visibilityState === 'visible') recheck();
     };
+    /**
+     * Recheck when the page comes back from the back/forward cache, not on an ordinary load.
+     * @param event - The page transition.
+     */
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (event.persisted) recheck();
+    };
     const stopMessages = onAccountMessage((message) => {
       if (message.type === 'signed-out') applyAccountEvent({ kind: 'signed-out' });
       else if (message.userId === userId) applyAccountEvent({ kind: 'same-signed-in' });
@@ -48,13 +55,13 @@ export function AccountWatcher(): null {
     const stopSessionEnded = onSessionEnded(recheck);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', recheck);
-    window.addEventListener('pageshow', recheck);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       stopMessages();
       stopSessionEnded();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', recheck);
-      window.removeEventListener('pageshow', recheck);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, [userId]);
 

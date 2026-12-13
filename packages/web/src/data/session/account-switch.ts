@@ -152,6 +152,28 @@ export function waitForAccountCheck(): Promise<void> {
 }
 
 /**
+ * The gate every channel that carries the session cookie passes: wait for a
+ * recheck that is out, then say whether this page still runs as its own account.
+ * @returns True when the channel may send.
+ */
+export async function accountGateOpen(): Promise<boolean> {
+  await waitForAccountCheck();
+  return state.kind === 'matching';
+}
+
+/**
+ * Be told each time the page is told something once it left its own account,
+ * so a channel can close itself; nothing before it leaves.
+ * @param listener - Called on each change after leaving.
+ * @returns The unsubscribe function.
+ */
+export function onAccountLeft(listener: () => void): () => void {
+  return subscribeAccountState(() => {
+    if (state.kind !== 'matching') listener();
+  });
+}
+
+/**
  * The page's account state now.
  * @returns The state.
  */
