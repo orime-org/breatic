@@ -21,13 +21,16 @@ const TIERS: readonly SizeTier[] = [
 ];
 
 describe("sizeTierOptions", () => {
-  it("scales the long edge to each tier and keeps the proportion", () => {
+  // The upscaler takes whole megapixels only (inner#2397), so each tier's area is rounded up, never giving less than
+  // the tier, and the size shown is the output of those megapixels in the source's proportion.
+  it("asks for each tier's area in whole megapixels, rounded up, and shows the size they make", () => {
     const options = sizeTierOptions(TIERS, { width: 1024, height: 1536 }, LIMITS);
     expect(options.map((o) => [o.label, o.width, o.height, o.megapixels, o.usable])).toEqual([
-      ["2K", 1365, 2048, 2.8, true],
-      ["4K", 2731, 4096, 11.19, true],
-      ["8K", 5461, 8192, 44.74, true],
+      ["2K", 1414, 2121, 3, true],
+      ["4K", 2828, 4243, 12, true],
+      ["8K", 5477, 8216, 45, true],
     ]);
+    for (const o of options) expect(Number.isInteger(o.megapixels)).toBe(true);
   });
 
   it("holds back a tier no longer than the source, which would not enlarge it", () => {
@@ -37,7 +40,7 @@ describe("sizeTierOptions", () => {
 
   // The server refuses a value under the model's floor, so the panel must too.
   it("holds back a tier under the model's floor", () => {
-    const options = sizeTierOptions(TIERS, { width: 1500, height: 300 }, LIMITS);
+    const options = sizeTierOptions(TIERS, { width: 1500, height: 300 }, { min: 2, max: 64 });
     expect(options.map((o) => o.usable)).toEqual([false, true, true]);
   });
 
