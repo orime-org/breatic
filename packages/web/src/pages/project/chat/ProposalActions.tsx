@@ -41,14 +41,14 @@ export const ProposalActions = React.forwardRef<HTMLDivElement, { children: Reac
 });
 
 /**
- * One land button on a proposal card.
- * @param props - Any button props; type, variant and size are fixed.
+ * One land button on a proposal card: the one that runs, and spends credits, filled; any other outline.
+ * @param props - Any button props, and whether it is the one that runs; type, variant and size are fixed.
  * @returns The button.
  * @throws {never} Never.
  */
-export const ProposalAction = React.forwardRef<HTMLButtonElement, ButtonProps>(function ProposalAction(
-  { className, ...props },
+export const ProposalAction = React.forwardRef<HTMLButtonElement, ButtonProps & { runs?: boolean }>(function ProposalAction(
+  { className, runs = false, ...props },
   ref,
 ): React.JSX.Element {
-  return <Button ref={ref} type='button' variant='outline' size='form' className={cn('flex-1', className)} {...props} />;
+  return <Button ref={ref} type='button' variant={runs ? 'default' : 'outline'} size='form' className={cn('flex-1', className)} {...props} />;
 });

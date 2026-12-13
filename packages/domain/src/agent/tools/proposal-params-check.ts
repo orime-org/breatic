@@ -28,9 +28,6 @@ export function theirsToFill(name: string, info: ParamInfo): boolean {
   return info.valuesFrom !== undefined || name === PANEL_EDITOR_PARAM;
 }
 
-/** How many values a refusal lists before it falls back to the range and step. */
-const LISTED_STEPS = 12;
-
 /**
  * Why a number sits between two steps of its slider, or null when it is on one.
  *
@@ -45,12 +42,7 @@ function offStepReason(key: string, value: number, info: ParamInfo): string | nu
   const { min, max, step } = info;
   if (min === undefined || max === undefined || step === undefined || step <= 0) return null;
   if (onStep(value, min, step)) return null;
-  const count = Math.floor((max - min) / step + 1e-9) + 1;
-  const takes =
-    count <= LISTED_STEPS
-      ? Array.from({ length: count }, (_, i) => Number((min + i * step).toFixed(6))).join(", ")
-      : `values from ${String(min)} to ${String(max)}`;
-  return `"${key}" moves in steps of ${String(step)} from ${String(min)}, so it takes ${takes}, not ${String(value)}.`;
+  return `"${key}" moves in steps of ${String(step)} from ${String(min)}, so it takes values from ${String(min)} to ${String(max)}, not ${String(value)}.`;
 }
 
 /**
@@ -103,11 +95,13 @@ function placedElsewhere(chosen: ModelInfo, node: ProposalNode, key: string, inf
  * @param chosen - The model the proposal picked, as the catalog projects it.
  * @param node - The node being judged.
  * @param at - The node, as a fix names it.
+ * @param sent - The params the proposal sends; every one the node carries when not given.
  * @returns Whether every value stands, and which one does not.
  * @throws {never} Never.
  */
-export function checkParams(chosen: ModelInfo, node: ProposalNode, at: NodeLabel): ProposalVerdict {
+export function checkParams(chosen: ModelInfo, node: ProposalNode, at: NodeLabel, sent?: ReadonlySet<string>): ProposalVerdict {
   for (const [key, value] of Object.entries(node.params ?? {})) {
+    if (sent !== undefined && !sent.has(key)) continue;
     const info = chosen.params[key];
     if (!info) {
       const settable = Object.entries(chosen.params).filter(([name, declared]) => placedElsewhere(chosen, node, name, declared, at) === undefined).map(([name]) => name);

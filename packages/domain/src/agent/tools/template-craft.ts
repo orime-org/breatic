@@ -4,34 +4,45 @@
 /**
  * How to write a template's prompts well (inner#1807), handed to the agent
  * with the template it reads. The craft is shared by every template of a kind,
- * so it is written once here and joined to a template by the node types it
- * generates and the goal it serves, rather than repeated in each template.
+ * so it is joined to a template by the node types it generates and the goal
+ * it serves, rather than repeated in each template.
  */
 
 import type { GenerationTemplate } from "@breatic/shared";
 
+import { loadSkills } from "@domain/agent/skills/skill-loader.js";
+
+/**
+ * One craft section: a reference of the writing-prompts skill (inner#2139),
+ * so the words are written once, there. Read on first use, so importing this
+ * module touches no file.
+ * @param part - The section.
+ * @returns Its paragraph.
+ * @throws {Error} When the writing-prompts skill or that reference is missing.
+ */
+function craftPart(part: "picture" | "video" | "audio" | "character"): string {
+  const skill = loadSkills().find((one) => one.name === "writing-prompts");
+  if (skill === undefined) throw new Error("skills/writing-prompts is missing; the template craft is read from its references.");
+  const text = skill.references.get(`${part}.md`);
+  if (text === undefined) throw new Error(`skills/writing-prompts/references/${part}.md is missing; the template craft is read from it.`);
+  return text;
+}
+
 /** The craft sections, each one paragraph the agent reads. */
 export const TEMPLATE_CRAFT = {
-  picture:
-    "Craft for a picture or a video: say what each reference is for, what to take from it and what not to inherit; " +
-    "repeat 3 to 6 identifying features word for word and write every count as a number; name concrete light " +
-    "sources and materials, never empty words such as cinematic or 8K; put no text in the picture unless the template asks for it (labels, a title, lines of verse); write what " +
-    "can be seen happening, not what someone feels inside.",
-  video:
-    "Craft for video: the first frame is already the finished picture and already moving, with a hook within " +
-    "2 seconds; timecodes are whole seconds, continuous, not overlapping and adding up to the duration, with a " +
-    "visible beat every 2 to 3 seconds unless the template sets its own cut rhythm; one main camera move per shot, with its start, direction and end and " +
-    "what stays still; one light source logic; sound in layers, saying where silence falls.",
-  audio:
-    "Craft for sound: for music, name the genre, the BPM, the key, 2 to 3 instruments and how the energy rises " +
-    "and falls, except what the template takes from a reference picture, video or song, and say it is instrumental " +
-    "when no one sings; for a voice, give the line to be said exactly as written and nothing more, with its pace, " +
-    "where it pauses and breathes, recorded dry with no music or room under it; for sound effects, each sound in its " +
-    "own phrase, saying how near or far it is and how sparse or dense, and how the layers sit together (a bed may hold several).",
-  character:
-    "Craft for a character: keep the reference's rendering (a 3D render stays 3D, a drawing stays a drawing) unless " +
-    "the prompt names another style.",
-} as const;
+  get picture(): string {
+    return craftPart("picture");
+  },
+  get video(): string {
+    return craftPart("video");
+  },
+  get audio(): string {
+    return craftPart("audio");
+  },
+  get character(): string {
+    return craftPart("character");
+  },
+};
 
 /**
  * The craft that fits one template, by what its generate nodes make: the
@@ -39,7 +50,7 @@ export const TEMPLATE_CRAFT = {
  * sound (inner#1825), and a character's when it serves the character goal.
  * @param template - The template.
  * @returns The sections joined, one paragraph each.
- * @throws {never} Never.
+ * @throws {Error} When the writing-prompts skill or one of its references is missing.
  */
 export function templateCraft(template: GenerationTemplate): string {
   const makes = new Set(template.nodes.flatMap((node) => (node.role === "generate" ? [node.type] : [])));

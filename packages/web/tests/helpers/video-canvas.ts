@@ -150,13 +150,17 @@ export function nodeOf(c: Canvas, file: string, page: Page = c.page): Locator {
 }
 
 /**
- * Wait until a video source plays through its presentation.
+ * Wait until a video source plays through its presentation, reaching for it as a user does.
  * @param c - The canvas.
  * @param file - Its file name.
  */
 export async function presented(c: Canvas, file: string): Promise<void> {
   const media = nodeOf(c, file).getByTestId('media-element');
-  await expect(media).toBeAttached({ timeout: 5 * 60_000 });
+  // A transparent video with a cover rests on it until the pointer reaches the node.
+  await expect.poll(async () => {
+    if (await media.count() === 0) await nodeOf(c, file).hover({ timeout: 2_000 }).catch(() => undefined);
+    return media.count();
+  }, { timeout: 5 * 60_000, intervals: [500] }).toBe(1);
   // An alpha-packed presentation draws on a canvas, which the player marks only after its first frame is drawn.
   await expect.poll(() => media.evaluate((el) => el instanceof HTMLVideoElement ? el.readyState >= 2 : el instanceof HTMLCanvasElement), { timeout: 60_000 }).toBe(true);
 }

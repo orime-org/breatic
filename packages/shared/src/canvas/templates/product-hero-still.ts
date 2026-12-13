@@ -14,7 +14,7 @@ export const PRODUCT_HERO_STILL: GenerationTemplate = {
   inputs: [{ key: "product", type: "image" }],
   steps: [],
   agentNote:
-    "a square studio hero shot of the user's product from their own photo, its shape, colours, label and logo unchanged, a key light and a rim light, a foreground, the product and a background, and empty space left for copy added later; it also serves as the first frame of a product video; the user fills in the surface it stands on",
+    "a square studio hero shot of the user's product from their own photo or the picture of it they picked, its shape, colours, label and logo unchanged, a key light and a rim light, a foreground, the product and a background, and empty space left for copy added later; it also serves as the first frame of a product video; the user fills in the surface it stands on",
   goal: "product-showcase",
   triggers: {
     asks: ["a product main image", "a white-background product shot"],

@@ -27,6 +27,7 @@ import {
 } from '@breatic/shared';
 import type { ModelEntry } from '@breatic/shared';
 
+import type { KeyPlan } from '@web/data/api/byok';
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import {
   deriveReferences,
@@ -39,6 +40,7 @@ import {
 } from '@web/spaces/canvas/generate/mode-selection';
 import { resolveModelSwitch } from '@web/spaces/canvas/generate/model-params';
 import { withStyleImages } from '@web/spaces/canvas/generate/style-picks';
+import { withRelaxedModeration } from '@web/spaces/canvas/generate/relaxed-moderation';
 import {
   mentionDurations,
   mentionTokens,
@@ -294,6 +296,7 @@ export function selectVideoModeModels(
  * @param input.textById - What each referenced text node says, for the rail's previews.
  * @param input.atMentionedSourceIds - The sources the prompt `@`-mentions right
  *   now. Absent means none, which is what an untouched prompt has.
+ * @param input.keyPlan - The Project's key plan, once read: whether its runs may have relaxed moderation.
  * @returns The derived view model.
  */
 export function buildVideoPanelViewModel(input: {
@@ -304,6 +307,7 @@ export function buildVideoPanelViewModel(input: {
   edges: ReadonlyArray<CanvasEdge>;
   textById: ReadonlyMap<string, string>;
   atMentionedSourceIds?: ReadonlySet<string>;
+  keyPlan: KeyPlan | undefined;
 }): VideoPanelViewModel {
   const { nodeId, nodes, mode } = input;
   const content = asContentView(nodes.find((n) => n.id === nodeId)?.data);
@@ -360,7 +364,7 @@ export function buildVideoPanelViewModel(input: {
   return {
     outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
     model,
-    params: style.params,
+    params: withRelaxedModeration(current, style.params, input.keyPlan),
     nodeExists: content !== undefined,
     mode,
     slots,

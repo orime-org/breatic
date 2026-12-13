@@ -61,6 +61,8 @@ function prepareMedia(): string {
   playable('refuse.mp4', '640x360', 3, 340);
   playable('frames.mp4', '640x360', 3, 350);
   playable('collab.mp4', '640x360', 6, 360);
+  // 30 fps: a frame's midpoint such as 1/60 s is not a whole microsecond, which Chromium truncates a seek target to.
+  ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-an', ...mark('frames30.mp4'), join(dir, 'frames30.mp4'));
   playable('parked.mp4', '640x360', 6, 370);
   // MPEG-2 in QuickTime with no audio: the browser cannot play any track of it, so the original fails in the player.
   for (const name of ['unplayable.mov', 'doc.mov', 'timeline.mov', 'hover.mov']) {
@@ -439,6 +441,31 @@ test('extract frames: the panel says Free and a run spends no credits @needs-ing
     await stored(c, made);
     await page.waitForTimeout(10_000);
     expect(await credits(page, c.projectId)).toEqual(before);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// Chromium elides a seek to the current time, compared at whole microseconds: pressing the same frame card twice must keep
+// the frame the player shows, so Current stays available (inner#2047 implementation review round 2).
+test('extract frames: pressing the same frame card twice keeps the current frame available @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'frames-twice');
+  try {
+    await upload(c, 'frames30.mp4');
+    await presented(c, 'frames30.mp4');
+    await openTool(c, 'frames30.mp4', 'video.extract-frames');
+    await page.getByTestId('video-frame-mode-first').click();
+    const card = page.getByTestId('video-frame-previews').getByRole('button').first();
+    const current = page.getByTestId('video-frame-mode-current');
+    await card.click();
+    await expect(current).toBeEnabled({ timeout: 30_000 });
+    await card.click();
+    // The second seek presents no new frame; the frame already shown must stay the presented one.
+    await page.waitForTimeout(1_500);
+    await expect(current).toBeEnabled();
+    await current.click();
+    await expect(current).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByText('Current frame unavailable')).toHaveCount(0);
   } finally {
     await deleteSpace(page, c.spaceId);
   }

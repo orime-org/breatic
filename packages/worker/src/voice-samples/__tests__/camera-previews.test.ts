@@ -17,6 +17,9 @@ const PARAMS = {
   shots: { default: null, type: "items", modes: ["t2v"], fill: "storyboard" },
 };
 
+/** The usage notes every catalog entry carries; the camera previews do not read them. */
+const USAGE: FullModelEntry["usage"] = { strengths: "s", limits: "l", inputs: {}, prompt: "p", sources: ["https://example.com/docs"] };
+
 /**
  * A video entry as the yaml declares it.
  * @param name - Its name.
@@ -25,7 +28,7 @@ const PARAMS = {
  * @returns The entry.
  */
 const entry = (name: string, mode: string[], commands?: typeof COMMANDS): FullModelEntry =>
-  ({ name, mode, takes_prompt: true, params: PARAMS, camera_commands: commands });
+  ({ name, mode, takes_prompt: true, params: PARAMS, camera_commands: commands, usage: USAGE });
 
 describe("planCameraPreviews", () => {
   it("makes one clip per key with the text-to-video entry, at its own defaults", () => {

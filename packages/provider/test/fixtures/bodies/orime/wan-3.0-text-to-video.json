@@ -8,7 +8,8 @@
         "aspect_ratio": "16:9",
         "duration": 5,
         "generate_audio": true,
-        "resolution": "720p"
+        "resolution": "720p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -18,7 +19,8 @@
           "aspect_ratio": "16:9",
           "duration": 5,
           "generate_audio": true,
-          "resolution": "720p"
+          "resolution": "720p",
+          "relaxed_moderation": false
         }
       }
     }

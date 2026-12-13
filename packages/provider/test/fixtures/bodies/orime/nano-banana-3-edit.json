@@ -1,0 +1,35 @@
+{
+  "model": "nano-banana-3-edit",
+  "upstream": "orime",
+  "model_id": "nano-banana-3-edit",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "1k",
+        "transparency": false,
+        "enable_web_search": false,
+        "enable_image_search": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "nano-banana-3-edit",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "resolution": "1k",
+          "transparency": false,
+          "enable_web_search": false,
+          "enable_image_search": false
+        }
+      }
+    }
+  ],
+  "steps": []
+}

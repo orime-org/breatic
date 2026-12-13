@@ -117,7 +117,7 @@ describe('the little diagram of what gets built', () => {
     const groups = shapeOf(proposal);
 
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.[0]?.[0]).toEqual({ label: 'Your portrait', empty: false });
+    expect(groups[0]?.[0]?.[0]).toEqual({ label: 'Your portrait', empty: false, existing: false, removed: false });
     expect(groups[0]?.[1]?.[0]?.label).toBe('Talking head');
   });
 
@@ -133,7 +133,7 @@ describe('the little diagram of what gets built', () => {
 
     const groups = shapeOf(proposal);
 
-    expect(groups[0]?.[0]?.[0]).toEqual({ label: 'Style', empty: false });
+    expect(groups[0]?.[0]?.[0]).toEqual({ label: 'Style', empty: false, existing: false, removed: false });
   });
 
   it('stacks a template guide under what feeds its anchor, as the canvas places it (inner#1345)', () => {

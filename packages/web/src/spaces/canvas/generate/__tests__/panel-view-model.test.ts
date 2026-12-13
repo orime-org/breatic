@@ -20,9 +20,9 @@ import type { ImageNodeView, NodeViewOf } from '@web/data/yjs/node-view';
  * @returns The view model.
  */
 function buildVm(
-  input: Omit<Parameters<typeof buildGeneratePanelViewModel>[0], 'textById'>,
+  input: Omit<Parameters<typeof buildGeneratePanelViewModel>[0], 'textById' | 'keyPlan'>,
 ): ReturnType<typeof buildGeneratePanelViewModel> {
-  return buildGeneratePanelViewModel({ ...input, textById: new Map() });
+  return buildGeneratePanelViewModel({ ...input, textById: new Map(), keyPlan: undefined });
 }
 
 /**

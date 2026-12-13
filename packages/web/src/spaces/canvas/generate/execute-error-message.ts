@@ -68,12 +68,12 @@ export async function executeErrorMessage(err: unknown, translate: Translate): P
 
 /**
  * Maps any failed execute press to what the user reads: the sentence our server refused it with (a 422 names the
- * rule, the limit or the slot, in the user's language), else {@link executeErrorMessage}.
+ * rule, the limit or the slot, a 403 what the account may not do, in the user's language), else {@link executeErrorMessage}.
  * @param err - What the request threw.
  * @param translate - The i18n translate function.
  * @returns A localized error message.
  */
 export async function executeFailureMessage(err: unknown, translate: Translate): Promise<string> {
-  if (err instanceof ApiException && err.status === 422 && err.fromServer) return err.message;
+  if (err instanceof ApiException && (err.status === 422 || err.status === 403) && err.fromServer) return err.message;
   return executeErrorMessage(err, translate);
 }

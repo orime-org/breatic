@@ -20,7 +20,7 @@ describe("Seed Audio 1.5 bodies", () => {
 
   it("sends video to audio its video and voice samples, each sample named the way the prompt points at it", () => {
     expect(bodyOf("seed-audio-1.5-video-to-audio", { video: CLIP, audios: [VOICE] }, "{{ref:audios:1}} says \"hello\"")).toEqual({
-      prompt: "@Audio1 says \"hello\"", video: CLIP, audios: [VOICE],
+      prompt: "@Audio 1 says \"hello\"", video: CLIP, audios: [VOICE],
     });
     expect(bodyOf("seed-audio-1.5-video-to-audio", { video: CLIP })).toEqual({ prompt: "a cat", video: CLIP });
   });

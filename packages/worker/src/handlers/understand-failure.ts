@@ -199,6 +199,7 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   cut_short: false,
   input_refused: false,
   model_not_configured: false,
+  relaxed_moderation_not_allowed: false,
   // About the account's key or its upstream, never the file (inner#1953).
   account_key_failed: false,
   account_key_missing: false,
@@ -213,6 +214,10 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   expand_rejected: false,
   tracking_empty: false,
   tracking_rejected: false,
+  // About a lip-sync run's person or its dialogue audio, never the file read (inner#2047).
+  lipsync_no_face: false,
+  lipsync_rejected: false,
+  lipsync_model_failed: false,
   // About a proposal card's run step and why it never ran, never the file (inner#2193).
   upstream_failed: false,
   missing_source: false,

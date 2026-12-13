@@ -939,7 +939,7 @@ describe('useNodeCreation', () => {
         expect(voice).toMatchObject({ content: VOICE, duration: 3 });
       });
 
-      it('fills the talking head the way picks in its panel would, with no wire drawn', () => {
+      it('fills the talking head the way picks in its panel would, and wires each material to it (inner#1446)', () => {
         const { result } = renderHook(() => useNodeCreation('p-fill', 's-fill'));
 
         const { nodeIds: ids } = placeOk(result.current, TALKING, { x: 0, y: 0 }, []);
@@ -951,7 +951,7 @@ describe('useNodeCreation', () => {
         expect(head.characterImageUrl).toBe(PORTRAIT);
         expect(head.firstFrameUrl).toBeUndefined();
         expect(head.drivingAudio).toEqual({ url: VOICE, duration: 3 });
-        expect(edges).toHaveLength(0);
+        expect(edges.map((e) => `${e.source}->${e.target}`).sort()).toEqual([`${ids[0]}->${ids[2]}`, `${ids[1]}->${ids[2]}`].sort());
       });
 
       it('lists every picture filling a slot that holds several', () => {

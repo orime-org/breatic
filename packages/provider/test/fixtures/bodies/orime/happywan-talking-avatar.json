@@ -1,0 +1,26 @@
+{
+  "model": "happywan-talking-avatar",
+  "upstream": "orime",
+  "model_id": "happywan-talking-avatar",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "image": "https://example.com/image.png",
+        "prime": false,
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "happywan-talking-avatar",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "image": "https://example.com/image.png",
+          "resolution": "720p"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

@@ -18,7 +18,7 @@
 
 import { describe, it, expect, afterEach } from "vitest";
 
-import { useFixtureCatalog, restoreRealCatalog } from "./fixture-catalog.js";
+import { useFixtureCatalog, restoreRealCatalog, fixtureUsage } from "./fixture-catalog.js";
 
 /** One video model, so the mode below has something behind it. */
 const VIDEO = [
@@ -27,6 +27,7 @@ const VIDEO = [
   '    display_name: "A Model"',
   '    mode: "t2v"',
   "    takes_prompt: true",
+  ...fixtureUsage([]),
 ].join("\n");
 
 /** That mode, called something no table anywhere would guess. */

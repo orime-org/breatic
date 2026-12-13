@@ -30,10 +30,10 @@
 import { createHash } from "node:crypto";
 import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
-import { ASK_USER, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
+import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
 import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
-import type { MessageData } from "@breatic/shared";
+import { readCanvasSchema, type ChatAttachedChip, type MessageData, type MessagePart, type ReadCanvas } from "@breatic/shared";
 
 import { UNANSWERED_ASK, UNANSWERED_SPACE_REQUEST } from "@server/agent/ask-result.js";
 import { toModelMessages } from "@server/agent/model-messages.js";
@@ -106,6 +106,12 @@ const replyForModel = z.object({
    * for a document proposal to be checked against.
    */
   readDocuments: z.record(z.string(), z.array(readDocumentSchema)).optional(),
+  /**
+   * The canvases each read this reply made showed, by the read's call id
+   * (inner#2039): kept beside the messages, for a canvas proposal on
+   * existing nodes to be checked against.
+   */
+  readCanvases: z.record(z.string(), z.array(readCanvasSchema)).optional(),
   pictures: z.array(picture).optional(),
   steps: z.array(generationStep).optional(),
   countCoverage: z.object({ version: z.literal(1), turnHash: z.string().optional(), endHash: z.string().optional() }).optional(),
@@ -407,4 +413,126 @@ export function readDocumentsOf(rows: readonly ReplayRow[]): ReadDocument[] {
     }
   }
   return [...last.values()];
+}
+
+/**
+ * The read record each attached piece of a canvas carries (inner#2039).
+ * @param chips - What a user message attached.
+ * @returns The records, in order.
+ * @throws {never} Never.
+ */
+export function canvasReadsOfChips(chips: readonly ChatAttachedChip[]): ReadCanvas[] {
+  return chips.flatMap((chip) => {
+    const read = chip.type === "canvas" ? readCanvasSchema.safeParse(chip.data_snapshot.read) : undefined;
+    return read?.success === true ? [read.data] : [];
+  });
+}
+
+/** What of a canvas proposal's answer says which nodes of the canvas it changes. */
+const proposalAnswer = z.object({
+  spaceId: z.string(),
+  nodes: z.array(z.object({ existing: z.string().optional(), before: z.unknown().optional(), remove: z.literal(true).optional() })),
+  removeEdges: z.array(z.object({ fromIndex: z.number(), toIndex: z.number() })).optional(),
+});
+
+/**
+ * Canvases as read, without the nodes a canvas proposal changes (inner#2039):
+ * the conversation cannot see whether the user pressed the card, so what it
+ * read of them no longer holds, and the next proposal on one of them has it
+ * read again. A node whose words @ a node it removes, or unwires from it,
+ * changes too: those words lose that @. Their edges stay: a change to a node leaves its edges, and an
+ * edge a card removed is taken as done when the next card removes it.
+ * @param canvases - The canvases as read so far.
+ * @param answer - What the proposal tool answered.
+ * @returns The canvases.
+ * @throws {never} Never.
+ */
+export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown): ReadCanvas[] {
+  const parsed = proposalAnswer.safeParse(answer);
+  if (!parsed.success) return [...canvases];
+  const { spaceId, nodes, removeEdges = [] } = parsed.data;
+  const changed = new Set(nodes.flatMap((node) => (node.before === undefined ? [] : [node.existing])));
+  const removed = new Set(nodes.flatMap((node) => (node.remove === true ? [node.existing] : [])));
+  const unwired = new Set(removeEdges.map(({ fromIndex, toIndex }) => `${nodes[fromIndex]?.existing ?? ""}>${nodes[toIndex]?.existing ?? ""}`));
+  return canvases.map((canvas) =>
+    canvas.spaceId !== spaceId
+      ? canvas
+      : {
+        ...canvas,
+        nodes: canvas.nodes.filter((node) =>
+          !changed.has(node.id) && !Object.keys(node.mentions ?? {}).some((source) => removed.has(source) || unwired.has(`${source}>${node.id}`))),
+      });
+}
+
+/** One thing a stored message did to the canvases as read: read some, or proposed changing some nodes. */
+type CanvasEvent = { reads: ReadCanvas[] } | { proposed: unknown };
+
+/**
+ * What the pieces of a canvas a user message attached recorded as read.
+ * @param parts - The message's parts.
+ * @returns The records.
+ * @throws {never} Never.
+ */
+function attachedReads(parts: readonly MessagePart[]): ReadCanvas[] {
+  return canvasReadsOfChips(parts.flatMap((part) => (part.type === "attachment" ? [part.chip] : [])));
+}
+
+/**
+ * What a stored message did to the canvases as read, in the order it did it
+ * (inner#2039): a reply's Space reads and canvas proposals, and the read
+ * record of each piece of a canvas a user message attached, one a reply took
+ * in while it ran included.
+ * @param row - A stored message.
+ * @returns Its events, in order.
+ * @throws {never} Never.
+ */
+function canvasEventsOf(row: ReplayRow): CanvasEvent[] {
+  if (row.role !== "assistant") return [{ reads: attachedReads(row.parts ?? []) }];
+  // Only this field is read: a row whose other fields would not parse still holds what was read.
+  const kept = replyForModel.pick({ readCanvases: true }).safeParse(row.forModel);
+  const reads = kept.success ? (kept.data.readCanvases ?? {}) : {};
+  const events: CanvasEvent[] = [];
+  for (const part of row.parts ?? []) {
+    if (part.type === "user-message") events.push({ reads: attachedReads(part.parts) });
+    if (part.type !== "tool") continue;
+    const read = reads[part.toolCallId];
+    if (read !== undefined) events.push({ reads: read });
+    else if (part.toolName === PROPOSE_CANVAS_ACTION && part.status === "success") events.push({ proposed: part.output });
+  }
+  return events;
+}
+
+/**
+ * Canvases as read so far with newer reads laid over them (inner#2039): each
+ * node as its newest read showed it, and each edge as the newest read of the
+ * node it goes into had it.
+ * @param known - The canvases as read so far.
+ * @param reads - Newer reads, oldest first.
+ * @returns The canvases, one per Space.
+ * @throws {never} Never.
+ */
+export function withCanvasReads(known: readonly ReadCanvas[], reads: readonly ReadCanvas[]): ReadCanvas[] {
+  const last = new Map(known.map((canvas) => [canvas.spaceId, canvas]));
+  for (const read of reads) {
+    const before = last.get(read.spaceId);
+    const shown = new Set(read.nodes.map((node) => node.id));
+    const nodes = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
+    for (const node of read.nodes) nodes.set(node.id, node);
+    const edges = (before?.edges ?? []).filter((edge) => !shown.has(edge.target));
+    last.set(read.spaceId, { spaceId: read.spaceId, spaceName: read.spaceName, nodes: [...nodes.values()], edges: [...edges, ...read.edges] });
+  }
+  return [...last.values()];
+}
+
+/**
+ * Each canvas as the conversation last read it (inner#2039).
+ * @param rows - Stored messages, oldest first, as they are replayed.
+ * @returns The canvases, one per Space.
+ * @throws {never} Never.
+ */
+export function readCanvasesOf(rows: readonly ReplayRow[]): ReadCanvas[] {
+  return rows.flatMap(canvasEventsOf).reduce<ReadCanvas[]>(
+    (canvases, event) => ("reads" in event ? withCanvasReads(canvases, event.reads) : withoutProposed(canvases, event.proposed)),
+    [],
+  );
 }

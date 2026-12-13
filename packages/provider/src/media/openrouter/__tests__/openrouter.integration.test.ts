@@ -397,7 +397,21 @@ describe("an OpenRouter image, made in the one request", () => {
     or.answer(() => refused(403, "Your input was flagged", { reasons: ["violence"], flagged_input: "a fox...", provider_name: "google", model_slug: "google/gemini-3-pro-image" }));
     const failed = expectState(await sent(run, "image"), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamRequestRejected);
+    expect((failed.reason as UpstreamRequestRejected).upstreamError).toBe("Your input was flagged");
     expect(submits(ws.seen)).toEqual([]);
+  });
+
+  // The shape OpenRouter relays a provider's own refusal in, recorded in llm/__tests__/context-overflow.test.ts.
+  it.each([
+    ["a JSON error", '{"error":{"message":"Unable to process input image","type":"invalid_request_error"}}', "Unable to process input image"],
+    ["plain text", "image prompt rejected: unsafe", "image prompt rejected: unsafe"],
+    ["JSON without a message", '{"detail":"too large"}', '{"detail":"too large"}'],
+    ["nothing", "", "Provider returned error"],
+  ])("hands over the words of the provider behind it, relayed as %s", async (_name, raw, words) => {
+    const { run } = runner();
+    or.answer(() => refused(400, "Provider returned error", { raw, provider_name: "Google" }));
+    const failed = expectState(await sent(run, "image"), "failed");
+    expect((failed.reason as UpstreamRequestRejected).upstreamError).toBe(words);
   });
 
   it("a moderation refusal whose body is no JSON is still the request's", async () => {

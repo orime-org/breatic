@@ -30,6 +30,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "gpt-image-2.6-flare-text-to-image": { openrouter: "openai/gpt-image-2.6-flare" },
   "grok-imagine-image-v2.0-text-to-image": { openrouter: "x-ai/grok-imagine-image-2.0" },
   "nano-banana-2": { openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-3-text-to-image": { openrouter: "google/gemini-nano-banana-3" },
+  "nano-banana-3-edit": { openrouter: "google/gemini-nano-banana-3" },
   "nano-banana-2-relight": { openrouter: "google/gemini-3.1-flash-image" },
   "nano-banana-2-quick-edit": { openrouter: "google/gemini-3.1-flash-image" },
   "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },
@@ -97,7 +99,21 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "seedance-2.5-flash-motion-control": {},
   "omnihuman-1.5": {},
   "seedance-2.5-talking-avatar": {},
+  "happywan-text-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-image-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-reference-to-video": { openrouter: "alibaba/happywan" },
+  "happywan-motion-control": {},
+  "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
+  // inner#2047 design §13.3: the eight more lip-sync models, WaveSpeed only.
+  "sync-lipsync-2-pro": {},
+  "sync-lipsync-2": {},
+  "bytedance-latentsync": {},
+  "veed-lipsync": {},
+  "veed-lipsync-v2": {},
+  "pixverse-lipsync": {},
+  "kling-lipsync": {},
+  "bytedance-lipsync": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
   "sam3-video-rle": {},
   "bria-fibo-video-background-remover": {},
@@ -170,8 +186,8 @@ describe("the reseller upstreams", () => {
 });
 
 describe("the reseller bindings that serve only part of a model, or always send a field", () => {
-  it("names Gemini Omni reference videos on WaveSpeed the way its schema says", () => {
-    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "<IMAGE_REF_{i}>", videos: "<VIDEO_REF_{i}>" });
+  it("names Gemini Omni references on WaveSpeed in plain words, as Google's guide asks", () => {
+    expect(bindingOf("gemini-omni-1.1-flash-reference-to-video", "wavespeed")?.mentions).toMatchObject({ images: "the reference image {n}", videos: "the reference video {n}" });
   });
 
   it.each(["wavespeed", "openrouter"])("names HappyHorse 1.1 reference images on %s as [Image n]", (upstream) => {
@@ -325,8 +341,23 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 8] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A, URL_A] }, durations: { videos: [8, 7] } }, "15 seconds"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [0.5] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1] } }, "[1, 15]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
+    ["happywan-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 23] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [23, 22] } }, "45 seconds"],
+    ["happywan-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 23] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [23, 22] } }, "45 seconds"],
+    ["happywan-motion-control", { prompt: "x".repeat(5001), params: { video: URL_A } }, { prompt: "x".repeat(5000), params: { video: URL_A } }, "5,000"],
+    ["happywan-talking-avatar", { prompt: "x".repeat(5001), params: { image: URL_A, audio: URL_A } }, { prompt: "x".repeat(5000), params: { image: URL_A, audio: URL_A } }, "5,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
+    ["sync-lipsync-3", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [301] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [300] } }, "5 minutes"],
+    // inner#2047 design §13.3: only the limits each vendor page states; a truncation it states is our maximum.
+    // wavespeed.ai/models/sync/lipsync-2-pro: "Input audio is trimmed to a maximum of 300 seconds before processing."
+    ["sync-lipsync-2-pro", { params: { audio: URL_A, video: URL_A }, durations: { audio: [301], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [300], video: [5] } }, "300 seconds"],
+    // wavespeed.ai/models/sync/lipsync-2: "The input video is trimmed to a maximum of 120 seconds before processing."
+    ["sync-lipsync-2", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [121] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [120] } }, "120 seconds"],
+    // wavespeed.ai/models/kwaivgi/kling-lipsync/audio-to-video: "the length of the input audio and video must be at least
+    // 2 seconds"; its API docs: "video length does not exceed 10s and is not shorter than 2s".
+    ["kling-lipsync", { params: { audio: URL_A, video: URL_A }, durations: { audio: [1.5], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [2], video: [5] } }, "at least 2 seconds"],
+    ["kling-lipsync", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [1.5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [2] } }, "at least 2 seconds"],
+    ["kling-lipsync", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [10.5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [10] } }, "does not exceed 10s"],
     ["gpt-image-2.6-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["gpt-image-2.6-flare-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["sam3-video-rle", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
@@ -356,6 +387,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["pro-upscaler", { params: { image: URL_A, creativity: 11 } }, { params: { image: URL_A, creativity: 10 } }, "between -10 and 10"],
     ["pro-upscaler", { params: { image: URL_A, creativity: -11 } }, { params: { image: URL_A, creativity: -10 } }, "between -10 and 10"],
     ["pro-upscaler", { params: { image: URL_A, target_megapixels: 65 } }, { params: { image: URL_A, target_megapixels: 64 } }, "64 MP"],
+    ["realtime-tts-2", { prompt: "x".repeat(2001) }, { prompt: "x".repeat(2000) }, "2,000"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 1.55 } }, { prompt: "hi", params: { speed: 1.5 } }, "[0.5, 1.5]"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 0.45 } }, { prompt: "hi", params: { speed: 0.5 } }, "[0.5, 1.5]"],
     ["minimax-speech-2.8-hd", { prompt: "hi", params: { voice_id: "Wise_Woman", speed: 2.05 } }, { prompt: "hi", params: { voice_id: "Wise_Woman", speed: 2 } }, "[0.5, 2]"],

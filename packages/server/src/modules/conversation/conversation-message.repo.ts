@@ -211,6 +211,8 @@ export interface AskSettlement {
    * (inner#2258).
    */
   readDocuments?: unknown[];
+  /** The canvases a read of Spaces showed, kept the same way (inner#2039). */
+  readCanvases?: unknown[];
 }
 
 /**
@@ -235,10 +237,15 @@ async function settleInRow(
   const parts = row.parts.map((part) =>
     part.type === "tool" && part.toolCallId === toolCallId ? { ...part, status: "success" as const, output: asStorable(settlement.output) } : part,
   );
-  const kept = row.forModel as { messages?: unknown[]; readDocuments?: Record<string, unknown> } | null;
-  const read = settlement.readDocuments === undefined || settlement.readDocuments.length === 0
-    ? {}
-    : { readDocuments: { ...kept?.readDocuments, [toolCallId]: asStorable(settlement.readDocuments) } };
+  const kept = row.forModel as { messages?: unknown[]; readDocuments?: Record<string, unknown>; readCanvases?: Record<string, unknown> } | null;
+  const read = {
+    ...(settlement.readDocuments === undefined || settlement.readDocuments.length === 0
+      ? {}
+      : { readDocuments: { ...kept?.readDocuments, [toolCallId]: asStorable(settlement.readDocuments) } }),
+    ...(settlement.readCanvases === undefined || settlement.readCanvases.length === 0
+      ? {}
+      : { readCanvases: { ...kept?.readCanvases, [toolCallId]: asStorable(settlement.readCanvases) } }),
+  };
   const forModel =
     kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)], ...read } : kept;
   await tx.update(conversationMessages).set({ parts, forModel }).where(eq(conversationMessages.id, row.id));

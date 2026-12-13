@@ -103,8 +103,39 @@ describe("planned media job requests", () => {
     expect(sameMiniToolPlanJob(base, deeper)).toBe(false);
   });
 
-  it("refuses a frame recipe that carries a crop", () => {
+  // inner#2047 (execution design §13.4 人物识别 row): a person's thumbnail is the anchor frame cropped in its display
+  // geometry, so the frame recipe takes a crop again, naming the target's size as its source size.
+  it.each([
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 3, y: 1, width: 5, height: 3 } },
+    { sourceWidth: 7, sourceHeight: 5, rect: { x: 6, y: 4, width: 1, height: 1 } },
+  ])("retains an integer display crop and its original geometry", (crop) => {
+    const recipe = { ...frameAt(INPUT_A, 1), target: { ...FRAME_TARGET, width: crop.sourceWidth, height: crop.sourceHeight }, crop };
+    expect(miniToolPlanRecipeSchema.parse(recipe)).toEqual(recipe);
+  });
+
+  it.each([
+    { sourceWidth: 0, sourceHeight: 9, rect: { x: 0, y: 0, width: 1, height: 1 } },
+    { sourceWidth: 11, sourceHeight: 0, rect: { x: 0, y: 0, width: 1, height: 1 } },
+    { sourceWidth: 11.5, sourceHeight: 9, rect: { x: 0, y: 0, width: 1, height: 1 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: -1, y: 0, width: 1, height: 1 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: -1, width: 1, height: 1 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: 0, height: 1 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: 1, height: 0 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 1.25, y: 1, width: 2, height: 2 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 1, y: 1, width: 2.5, height: 2 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 10, y: 0, width: 2, height: 1 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 8, width: 1, height: 2 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: "1", height: 1 } },
+    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: Infinity, height: 1 } },
+  ])("refuses invalid saved pixel geometry", (crop) => {
+    const side = (value: unknown, fallback: number): number => (Number.isSafeInteger(value) && (value as number) > 0 ? value as number : fallback);
+    const target = { ...FRAME_TARGET, width: side(crop.sourceWidth, 11), height: side(crop.sourceHeight, 9) };
+    expect(miniToolPlanRecipeSchema.safeParse({ ...frameAt(INPUT_A, 1), target, crop }).success).toBe(false);
+  });
+
+  it("refuses a crop whose source size is not the target's display size", () => {
     const crop = { sourceWidth: 11, sourceHeight: 9, rect: { x: 3, y: 1, width: 5, height: 3 } };
+    expect(miniToolPlanRecipeSchema.safeParse({ ...frameAt(INPUT_A, 1), target: { ...FRAME_TARGET, width: 11, height: 9 }, crop }).success).toBe(true);
     expect(miniToolPlanRecipeSchema.safeParse({ ...frameAt(INPUT_A, 1), crop }).success).toBe(false);
   });
 
@@ -193,7 +224,7 @@ describe("planned media job output reports", () => {
   });
 
   it("reads a job ingest expired at its deadline as failed with reason expired, and still reads every older reason", () => {
-    for (const reason of ["expired", "tool_failed", "no_audio_track", "internal"]) {
+    for (const reason of ["expired", "tool_failed", "no_audio_track", "internal", "no_face"]) {
       const failed = { schemaVersion: 2, state: "failed", reason, outputs: [], usage: null };
       expect(readMiniToolPlanJobReport(request, failed)).toEqual(failed);
     }

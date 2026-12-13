@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { GENERATION_NODE_MODES } from "@breatic/shared";
+import { GENERATION_NODE_MODES, RELAXED_MODERATION } from "@breatic/shared";
 import type { GenerationNodeType, ModelEntry } from "@breatic/shared";
 
 import { getModelCatalog } from "../model-catalog.js";
@@ -142,6 +142,20 @@ describe("what the answer is built out of", () => {
       const source = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
       for (const name of named) {
         expect(source, `${file} names ${name}`).not.toContain(name);
+      }
+    }
+  });
+});
+
+describe("relaxed moderation (inner#2376)", () => {
+  it("is left out of what the Agent is told a model takes, and so of what it may propose", () => {
+    useFullCatalog();
+    const having = [...getModelCatalog().image, ...getModelCatalog().video].filter((m) => m.params[RELAXED_MODERATION] !== undefined);
+    expect(having.length).toBeGreaterThan(0);
+    for (const nodeType of ["image", "video"] as const) {
+      for (const mode of GENERATION_NODE_MODES[nodeType]) {
+        const answer = modelsForMode(nodeType, mode);
+        for (const model of answer.available ? answer.models : []) expect(Object.keys(model.params), model.name).not.toContain(RELAXED_MODERATION);
       }
     }
   });

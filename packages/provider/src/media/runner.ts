@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { bindingOn, candidateOf, candidatesOf, exclusiveOn, type MediaBinding } from "@provider/config/schema.js";
+import { bindingOn, candidateOf, candidatesOf, exclusiveOn, modelIdOf, type MediaBinding } from "@provider/config/schema.js";
 import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost } from "@provider/cost.js";
 import { costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
@@ -463,7 +463,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     };
     for (const at of ["before", "own", "after"] as const) {
       if (at === "own") {
-        add({ kind: binding.reused_by === undefined ? "generate" : "voice", endpoint: binding.model_id, status: "pending" });
+        add({ kind: binding.reused_by === undefined ? "generate" : "voice", endpoint: modelIdOf(binding, ticket.input.params), status: "pending" });
         continue;
       }
       for (const extra of (binding.extra_steps ?? []).filter((s) => s.at === at)) {
@@ -836,7 +836,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       // The rules come from the same configuration as the candidates, so every candidate has one; undefined is for the type.
       /* v8 ignore next -- @preserve */
       if (read === undefined) return c;
-      if ("rejected" in read) return { ...c, unsupported: read.rejected };
+      if ("refusals" in read) return { ...c, unsupported: read.refusals[0] };
       // Ranked by what the run costs these keys there, the upstream's top-up fee in it, as every estimate is.
       const priced = withFee(read.estimate, feeOf(config, c.upstream, keys.owner));
       return { ...c, estimate: { usd: priced.usd, atLeast: priced.bound === "at_least" } };
@@ -987,7 +987,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         }
         if (decide(failure, "media_submit", 0, 0) === "stop") {
           // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
-          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error } : /* v8 ignore next -- @preserve */ { cause: error };
+          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet } : /* v8 ignore next -- @preserve */ { cause: error };
           const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
@@ -1065,10 +1065,14 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       if (asked.state === "running") return waiting(ticket);
       if (asked.state === "failed") {
-        // A task the upstream failed on the account's side is a failure of the account's key (inner#1953).
+        // A task the upstream failed on the account's side is a failure of the account's key (inner#1953), and on the
+        // deployment's keys one no upstream can serve, as a submit refused that way with none left to try is.
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;
         const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail);
-        const reason = turned === undefined ? failed : keyFailureOf(ticket.model, ticket.upstream, turned, failed);
+        if (turned !== undefined) return endStep(ticket, at.index, bounds, keyFailureOf(ticket.model, ticket.upstream, turned, failed));
+        const reason = asked.refusal === undefined
+          ? failed
+          : new NoUpstreamAvailable(ticket.model, [...(ticket.reasons ?? []), failedReason(ticket.upstream, { kind: asked.refusal }, failed)]);
         return endStep(ticket, at.index, bounds, reason);
       }
       let output: StepOutput;
@@ -1107,7 +1111,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       const base = ticketBase(model, input, chosen, planOptions, { upstream: binding.upstream, next: [], reasons: [], accepted: true });
       if (isPresent(legacy.providerTaskId)) {
-        const steps: Step[] = [{ kind: "generate", endpoint: binding.model_id, status: "submitted", predictionId: legacy.providerTaskId! }];
+        const steps: Step[] = [{ kind: "generate", endpoint: modelIdOf(binding, input.params), status: "submitted", predictionId: legacy.providerTaskId! }];
         return waiting({ ...base, steps }, { warnings: [{ code: "async_resume_stored_provider_task", detail: { model, providerTaskId: legacy.providerTaskId } }] });
       }
       const steps: Step[] = [];

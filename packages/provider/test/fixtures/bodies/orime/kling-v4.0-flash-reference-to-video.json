@@ -10,7 +10,8 @@
         "keep_original_sound": false,
         "images": [
           "https://example.com/images.png"
-        ]
+        ],
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -22,7 +23,8 @@
           "keep_original_sound": false,
           "images": [
             "https://example.com/images.png"
-          ]
+          ],
+          "relaxed_moderation": false
         }
       }
     }

@@ -96,6 +96,7 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   cancelled: { reason: "failed", retryable: true },
   input_refused: { reason: "failed", retryable: false },
   model_not_configured: { reason: "failed", retryable: false },
+  relaxed_moderation_not_allowed: { reason: "failed", retryable: false },
   // An upload runs on no model key; these come from model tasks (inner#1953) and never from an upload.
   account_key_failed: { reason: "failed", retryable: false },
   account_key_missing: { reason: "failed", retryable: false },
@@ -110,6 +111,10 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   expand_rejected: { reason: "failed", retryable: false },
   tracking_empty: { reason: "failed", retryable: false },
   tracking_rejected: { reason: "failed", retryable: false },
+  // Lip-sync's causes (inner#2047) come from lip-sync runs and never from an upload.
+  lipsync_no_face: { reason: "failed", retryable: false },
+  lipsync_rejected: { reason: "failed", retryable: false },
+  lipsync_model_failed: { reason: "failed", retryable: false },
   // A proposal card's run step (inner#2193) ends this way and never an upload.
   upstream_failed: { reason: "failed", retryable: false },
   // The refusals of a run step's admission (inner#2193) come from generations and never from an upload.

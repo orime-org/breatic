@@ -1756,7 +1756,7 @@ describe('GeneratePanelContainer — the request a Run builds for the node', () 
       .mockResolvedValue({ id: 'task-1' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
     seedImageNode();
     seedPromptText('a lighthouse at dusk');
-    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog, keyPlan: undefined });
     mountContainer();
     act(() => {
       canvasSessions.of('s').getState().openGeneratePanel('target', 'image');

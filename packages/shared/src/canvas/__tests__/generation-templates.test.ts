@@ -466,7 +466,6 @@ describe('generation templates', () => {
   it('fixes the mode, model and the params the real runs settled on', () => {
     const NANO = 'nano-banana-pro-edit-ultra';
     const MINIMAX = 'minimax-h3-reference-to-video';
-    const QWEN = 'qwen-image-edit-multiple-angles';
     const T2V = 'seedance-2.5-text-to-video';
     const I2V = 'seedance-2.5-image-to-video';
     const GPT_T2I = 'gpt-image-2.6-sunburst-text-to-image';
@@ -501,9 +500,9 @@ describe('generation templates', () => {
         result: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '4:3', resolution: '4k' } },
       },
       'single-view-refs-scene': {
-        front: { type: 'image', mode: 'i2i', model: QWEN, params: { horizontal_angle: 0 } },
-        side: { type: 'image', mode: 'i2i', model: QWEN, params: { horizontal_angle: 90 } },
-        back: { type: 'image', mode: 'i2i', model: QWEN, params: { horizontal_angle: 180 } },
+        front: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3' } },
+        side: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3' } },
+        back: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '2:3' } },
         result: {
           type: 'video',
           mode: 'ref',
@@ -778,7 +777,6 @@ describe('generation templates', () => {
         ...ref(15),
         'scene-2': { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '9:16', duration: 15, generate_audio: true } },
         'scene-3': { type: 'video', mode: 'ref', model: T2V, params: { aspect_ratio: '9:16', duration: 15, generate_audio: true } },
-        cast: { type: 'image', mode: 'i2i', model: NANO, params: { aspect_ratio: '16:9' } },
       },
     };
     // The sound templates' settings are checked key by key under their own describe below.
@@ -1819,19 +1817,18 @@ describe('short drama templates (inner#1824)', () => {
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.drama'), locale).toBe(NAMES[locale]);
   });
 
-  it('wires the episode\'s script and cast sheet into every scene\'s pool and each scene into the next, the cast sheet fed the character', () => {
+  it('wires the episode\'s script and the main character\'s picture into every scene\'s pool and each scene into the next', () => {
     const episode = drama('short-drama-episode');
     expect(episode.nodes.find((node) => node.key === 'script')).toEqual({ key: 'script', role: 'written', type: 'text' });
     const scenes = ['result', 'scene-2', 'scene-3'];
     expect(sorted(episode.edges)).toEqual(
       sorted([
         ...scenes.map((to) => ({ from: 'script', to, into: 'pool' })),
-        ...scenes.map((to) => ({ from: 'cast', to, into: 'pool' })),
         { from: 'result', to: 'scene-2', into: 'pool' },
         { from: 'scene-2', to: 'scene-3', into: 'pool' },
       ]),
     );
-    expect(episode.inputs).toEqual([{ key: 'character', type: 'image', feeds: ['cast'] }]);
+    expect(episode.inputs).toEqual([{ key: 'character', type: 'image', feeds: scenes }]);
     expect(episode.steps).toEqual(['more', 'join']);
   });
 

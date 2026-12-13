@@ -34,7 +34,8 @@ describe("the shipped provider configuration", () => {
     const unserved = catalog().models.flatMap((model) => {
       const upstreams = provider.pricingRules(model.name).upstreams;
       if (upstreams.length === 0) return [];
-      return Object.entries(model.params as Record<string, { values?: unknown[] }>).flatMap(([param, spec]) =>
+      // Only our gateway runs with looser moderation (inner#2376); the panel shows the switch only where it serves the model.
+      return Object.entries(model.params as Record<string, { values?: unknown[] }>).filter(([param]) => param !== "relaxed_moderation").flatMap(([param, spec]) =>
         (spec.values ?? []).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
           const limit = u.limits?.[param];
           const voices = u.voices?.[param];

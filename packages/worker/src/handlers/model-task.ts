@@ -5,8 +5,8 @@
  * A model run, a canvas generation or a model mini-tool, through provider (inner#1743).
  *
  * The task's params are made into the run provider takes: the prompt lifted out before the rest is validated
- * (#1967), the run laid out in our param names (`paramsToSend`), on the route the estimate used. Nano Banana 2's
- * prompt is rewritten when the run is opened, never on a later pickup. The run itself goes ticket by ticket
+ * (#1967), the run laid out in our param names (`paramsToSend`), on the route the estimate used. The Nano
+ * Banana text-to-image models' prompt is rewritten when the run is opened, never on a later pickup. The run itself goes ticket by ticket
  * (`runMedia`), against the task row, the studio's clone cache and what a task from before provider left behind.
  * Each pickup reads the account keys the task runs on by the key row ids it holds (inner#1953), never storing a key.
  */

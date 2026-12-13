@@ -69,6 +69,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Source slots", "filling a model's source slots on screen"],
       ["Connections", "wiring nodes together"],
       ["Mini-tools", "the tools on a picture, video or sound node, such as Upscale"],
+      ["Video mini-tools", "the panels of the video tools (extracting frames, splitting, erasing, expanding, removing the background, lip sync and transitions), their saved settings and waiting for a video to be prepared"],
       ["Mentions", "mentioning nodes in a prompt"],
       ["Groups and undo", "groups, locking and undo"],
       ["Proposal cards", "placing a canvas proposal from this chat and what to do once it lands"],
@@ -154,6 +155,18 @@ function quoted(message: string): string {
 }
 
 /**
+ * How the generation panel opens, for each section that works inside it: sections are read alone, and a reply built
+ * on one that leaves this out starts inside a panel the user has not opened (inner#2317).
+ * @returns The sentence.
+ * @throws {never} Never.
+ */
+function opensGenerationPanel(): string {
+  return `The generation panel opens just below a picture, video or sound node: right-click the node and choose ` +
+    `${quoted(t("canvas.nodeMenu.generate"))}, or click it so that it is the only node selected, unless ` +
+    `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the canvas's shortcuts list. `;
+}
+
+/**
  * How many segments one split run makes in this deployment.
  * @returns The clause with its leading separator, empty where the deployment offers no split.
  * @throws {Error} When `config/mini-tools.yaml` cannot be read.
@@ -184,6 +197,16 @@ function expandLimits(): string {
   return expand === undefined
     ? ""
     : `; it takes videos up to ${String(expand.max_duration_seconds)} s, and the expanded video's long side can be at most ${String(expand.max_target_side)} px`;
+}
+
+/**
+ * How many people and dialogue rows one lip-sync run takes in this deployment.
+ * @returns The sentence with its trailing space, empty where the deployment offers no lip-sync.
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function lipSyncLimits(): string {
+  const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
+  return lipSync === undefined ? "" : `A run takes up to ${String(lipSync.max_people)} people and ${String(lipSync.max_dialogues)} dialogue rows. `;
 }
 
 /**
@@ -349,6 +372,11 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
+  const sampleCanvas = "Board";
+  const sampleNode = "Hero";
+  const sampleSource = "Sketch";
+  const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
   return [
     "## The top bar",
     "Left to right: the brand mark, which opens our website in a new tab; an arrow with the word Studio, which " +
@@ -1250,7 +1278,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.task.alreadyStarted"))} A node with a waiting task cannot be deleted, as with a running one.`,
     "",
     "## Inside the generation panel",
-    "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
+    opensGenerationPanel() +
+      "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
       "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
       "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
       "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
@@ -1273,7 +1302,7 @@ export function renderProductGuide(): string {
       `estimate shows a key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} for the payer and ` +
       `${quoted(t("canvas.generatePanel.studioKeyLabel"))} for everyone else, and the run takes no credits; hovering it ` +
       `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. ` +
-      "A video tool that runs a model (removing a background, erasing, expanding) still takes credits for processing the video " +
+      "A video tool that runs a model (removing a background, erasing, expanding, lip sync) still takes credits for processing the video " +
       "when the model runs on such a key: its footer, and the estimate beside " +
       `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
       `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
@@ -1324,18 +1353,6 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.focalLength"))} and ${quoted(t("canvas.generatePanel.aperture"))} as ` +
       "well as the camera itself; the wheels only apply while the switch reads " +
       `${quoted(t("canvas.generatePanel.switchOn"))}.`,
-    "- On Qwen Image Multiple Angles (picture panel, Image to Image), the settings popover holds a " +
-      `${quoted(t("canvas.generatePanel.cameraAngle.title"))} control: a small 3D view with the first picture the ` +
-      "model is sent on a card in the middle and a camera on a sphere round it. Dragging moves the camera under the " +
-      "pointer, round and over the card; the wheel moves it nearer or further; with the view focused, the arrow keys " +
-      "step it round and up or down, and + and - step it nearer and further. On release it settles on the nearest of " +
-      "the poses the model makes: eight sides (front, the subject's own right, back, the subject's own left and the " +
-      "four between) at four heights from a low angle to a high angle, and three distances from a close-up to a wide " +
-      "shot. The pose's name (in English in every interface language: Front, Eye level, Medium shot and so on) shows " +
-      "above the view and on the settings pill, three sliders beside the view follow it, " +
-      `and ${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a ` +
-      "medium shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
-      `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))}`,
     `- Video panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then after a thin divider one button ` +
       "for each source slot. " +
       "A model that takes style images adds the same style area at the end, after its own thin divider, and it " +
@@ -1343,10 +1360,20 @@ export function renderProductGuide(): string {
       "will not run without one still needs it mentioned with @. The " +
       "settings pill shows values such as 16:9 · 720p · 8s; clicking it opens " +
       `${quoted(t("canvas.generatePanel.ratio"))}, ${quoted(t("canvas.generatePanel.resolution"))}, ` +
-      `${quoted(t("canvas.generatePanel.duration"))}, ${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
+      `${quoted(t("canvas.generatePanel.duration"))} (one button per length, or a slider showing the seconds beside ` +
+      "it when the model offers more than eight lengths), " +
+      `${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
       `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
-      "out.",
+      "out. A switch of the model's own that runs a higher tier of the model (Prime on HappyWan) has a line under it " +
+      "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. Some " +
+      `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
+      "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
+      "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
+      `and clicking it opens ${quoted(t("canvas.generatePanel.relaxedModeration.title"))}, a dialog with the email ` +
+      `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
+      `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
+      "there for a model that runs on the payer's own key, and only the user can turn it on.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +
@@ -1384,7 +1411,7 @@ export function renderProductGuide(): string {
       "adding up to the video's length: the plus takes a second from another shot and the minus gives one to " +
       "the shot after it, or to the one before it on the last shot, so the minus is greyed at one second or " +
       "when there is only one shot, and the plus is greyed when no other shot has a second to spare. In the " +
-      "settings pill a duration shorter than the number of shots is greyed, and picking another one, or another " +
+      "settings pill a duration shorter than the number of shots is greyed, or out of the duration slider's reach, and picking another one, or another " +
       "model, re-splits the shots. A duration shortened while the shots were not showing can leave fewer seconds than shots; " +
       "they then stay as they were and pressing generate says they do not add up: remove shots until there are " +
       "no more shots than seconds, and the rest are re-split, or pick a duration at least as long as the number " +
@@ -1446,7 +1473,8 @@ export function renderProductGuide(): string {
       "prompt box; make a new node instead.",
     "",
     "## Source slots",
-    "Some modes and models take a particular source in a place of its own and show a button for each, after the " +
+    opensGenerationPanel() +
+      "Some modes and models take a particular source in a place of its own and show a button for each, after the " +
       "divider, an icon over its name, which says on hover what to pick. On the video panel: " +
       `${quoted(t("canvas.generatePanel.firstFrame"))}, ${quoted(t("canvas.generatePanel.endFrame"))}, ` +
       `${quoted(t("canvas.generatePanel.characterImage"))}, ${quoted(t("canvas.generatePanel.drivingVideo"))}, ` +
@@ -1496,7 +1524,8 @@ export function renderProductGuide(): string {
       "else connected into a sound node shows faded in the strip above the prompt; a model that reads one takes it " +
       "in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
-    `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
+    opensGenerationPanel() +
+      `In it, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
       `${quoted(t("canvas.generatePanel.reference"))} again stops. To remove a connection, select it and press the ` +
       `scissors at its middle, right-click it and choose ${quoted(t("canvas.edge.delete"))}, or press the X on ` +
@@ -1509,81 +1538,8 @@ export function renderProductGuide(): string {
       "its right with every tool for that kind of node, each an icon and a name. Text, 3D and web nodes, groups and " +
       "notes have no such row. The tools are:",
     ...miniToolLines(),
-    "Video tools keep their settings when their panel is closed and reopened; undo and redo restore parameter edits. " +
-      `A saved setting that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.unsupportedDraft"))} with ` +
-      `${quoted(t("canvas.miniTool.videoUI.rebuildDraft"))}. A changed source shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.sourceChanged"))} with ${quoted(t("canvas.miniTool.videoUI.useCurrentSource"))}; ` +
-      "review the settings after switching to the current source. A source that cannot be read shows " +
-      `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
-      `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
-      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
-      `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
-      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
-      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
-      "Move or remove the cut, or change the range, then press it again.",
-    `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
-      "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
-      `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
-      "words and Retry as the panel, and a prepared video whose playback cannot load shows " +
-      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
-      `A tool panel's heading says how many outputs a run makes, such as ${quoted(t("canvas.miniTool.videoUI.outputCount", { count: 3 }))}; ` +
-      `a time that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.invalidNumber"))} and the tool cannot run until it is fixed; ` +
-      `while the connection is lost the panel says ${quoted(t("canvas.miniTool.videoUI.connectionUnavailable"))} and takes no edits. ` +
-      "If preparing fails for a reason " +
-      `that may pass, the panel shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))}, or ` +
-      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} when the prepared video cannot be shown, with ` +
-      `${quoted(t("canvas.task.action.retry"))}; Retry stays busy until the video's facts have refreshed, and ` +
-      "closing the panel does not cancel accepted work. A video longer than can be prepared shows " +
-      `${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} and other unusable content shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without Retry.`,
-    `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
-      `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
-      "and, once the tool has settings for this video, stay choosable while it is being prepared; only Run waits for it. " +
-      `Current requires an actually displayed frame. Until one is available, ` +
-      `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why Current cannot run; ` +
-      `the other modes can still run. ` +
-      "The current-frame mode uses the frame actually shown by the player. One preview of the selected frame fills " +
-      "the row below the modes; click it to move the player there; if it cannot be read it shows " +
-      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
-      `In ${quoted(t("canvas.miniTool.video.split.label"))}, ${quoted(t("canvas.miniTool.videoUI.detectScenes"))} ` +
-      `finds candidate cut points within this same tool; after a detection the button reads ${quoted(t("canvas.miniTool.videoUI.detectAgain"))}, and a detection that failed shows ` +
-      `${quoted(t("canvas.miniTool.videoUI.detectionError"))} with ${quoted(t("canvas.task.action.retry"))}, which detects again. Below the button, once the video's frames are read, each cut is a numbered ` +
-      "handle on the filmstrip: drag it, or click it and move it one frame with the arrow keys or remove it with Delete; " +
-      "clicking the strip elsewhere moves the player there. With no cuts the panel says " +
-      `${quoted(t("canvas.miniTool.videoUI.noCuts"))} A detection that finishes after the cuts were edited leaves the edit ` +
-      `as it is and says ${quoted(t("canvas.miniTool.videoUI.detectionSuperseded"))} ` +
-      "Under the strip a line counts the cut points and segments, " +
-      `${quoted(t("canvas.miniTool.videoUI.atCursor"))} adds a cut at the player cursor (greyed where one already is), each cut's ` +
-      "seconds can be edited in its own numbered row, and the bin beside a cut removes it. A bar below has one numbered " +
-      "button per segment, as wide as its share of the video; clicking one plays exactly that segment in the node's player, " +
-      `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
-      "The segment count reflects the complete split plan" + splitLimit() + ". " +
-      `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
-    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
-      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
-      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
-      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
-      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
-      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
-      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
-      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
-      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
-      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
-      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
-      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
-      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
-      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
-      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
-      "run the tool again from its panel. Video expansion uses the frame around the " +
-      "fixed source, with the same ratio buttons as picture expansion, and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
-      "video with transparency, such as a background removal result.",
-    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
-      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
-      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
-      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "What each video tool's panel holds, how video tools keep their settings and how they wait for a video being " +
+      "prepared: see the Video mini-tools section.",
     "A click that leaves a picture, video or sound node the only one selected also shows a bar of these tools above " +
       "it: the first five tools of the right-click list, and " +
       `${quoted(t("canvas.toolsBar.more"))} for a menu of the rest. The bar does not show ` +
@@ -1639,8 +1595,17 @@ export function renderProductGuide(): string {
       `and when none can be used pressing the arrow says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
       "detail of its own. " +
-      `${quoted(t("canvas.miniTool.image.angle.label"))} shows the same ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
-      "sphere and sliders as the generation panel, with the picture on the card in the middle. " +
+      `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
+      "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
+      "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
+      "view focused, the arrow keys step it round and up or down, and + and - step it nearer and further. On release " +
+      "it settles on the nearest of the poses the model makes: eight sides (front, the subject's own right, back, the " +
+      "subject's own left and the four between) at four heights from a low angle to a high angle, and three distances " +
+      "from a close-up to a wide shot. The pose's name (in English in every interface language: Front, Eye level, " +
+      "Medium shot and so on) shows above the view, three sliders beside the view follow it, and " +
+      `${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a medium ` +
+      "shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
+      `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))} ` +
       `${quoted(t("canvas.miniTool.image.relight.label"))} opens a wider panel in two columns: on the left a ` +
       `${quoted(t("canvas.miniTool.relight.lightTitle"))} sphere, whose dot is the light, glowing in the colour chosen, with ` +
       `${quoted(t("canvas.generatePanel.param.light_azimuth"))} and ${quoted(t("canvas.generatePanel.param.light_elevation"))} ` +
@@ -1698,8 +1663,129 @@ export function renderProductGuide(): string {
       "the crop, range and turns go back to their start, the expand frame goes back over the picture, and " +
       "anything drawn or written on it is cleared.",
     "",
+    "## Video mini-tools",
+    `The video tools open from a video node's ${quoted(t("canvas.nodeMenu.tools"))} list; how a tool's panel opens and ` +
+      "closes, what it costs and where its results go: see the Mini-tools section.",
+    "Video tools keep their settings when their panel is closed and reopened; undo and redo restore parameter edits. " +
+      `A saved setting that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.unsupportedDraft"))} with ` +
+      `${quoted(t("canvas.miniTool.videoUI.rebuildDraft"))}. A changed source shows ` +
+      `${quoted(t("canvas.miniTool.videoUI.sourceChanged"))} with ${quoted(t("canvas.miniTool.videoUI.useCurrentSource"))}; ` +
+      "review the settings after switching to the current source. A source that cannot be read shows " +
+      `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
+      `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
+      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
+      `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
+      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
+      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      "So do lip sync, when the frame people were identified on lies past the updated end, and transitions, when a clip's out point does. " +
+      "Move or remove the cut, or change the range, then press it again.",
+    `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
+      "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
+      `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
+      "words and Retry as the panel, and a prepared video whose playback cannot load shows " +
+      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
+      `A tool panel's heading says how many outputs a run makes, such as ${quoted(t("canvas.miniTool.videoUI.outputCount", { count: 3 }))}; ` +
+      `a time that cannot be read shows ${quoted(t("canvas.miniTool.videoUI.invalidNumber"))} and the tool cannot run until it is fixed; ` +
+      `while the connection is lost the panel says ${quoted(t("canvas.miniTool.videoUI.connectionUnavailable"))} and takes no edits. ` +
+      "If preparing fails for a reason " +
+      `that may pass, the panel shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))}, or ` +
+      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} when the prepared video cannot be shown, with ` +
+      `${quoted(t("canvas.task.action.retry"))}; Retry stays busy until the video's facts have refreshed, and ` +
+      "closing the panel does not cancel accepted work. A video longer than can be prepared shows " +
+      `${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} and other unusable content shows ` +
+      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without Retry.`,
+    `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
+      "and, once the tool has settings for this video, stay choosable while it is being prepared; only Run waits for it. " +
+      `Current requires an actually displayed frame. Until one is available, ` +
+      `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why Current cannot run; ` +
+      `the other modes can still run. ` +
+      "The current-frame mode uses the frame actually shown by the player. One preview of the selected frame fills " +
+      "the row below the modes; click it to move the player there; if it cannot be read it shows " +
+      `${quoted(t("canvas.miniTool.videoUI.mediaError"))} with ${quoted(t("canvas.miniTool.videoUI.retryPreview"))}. ` +
+      `In ${quoted(t("canvas.miniTool.video.split.label"))}, ${quoted(t("canvas.miniTool.videoUI.detectScenes"))} ` +
+      `finds candidate cut points within this same tool; after a detection the button reads ${quoted(t("canvas.miniTool.videoUI.detectAgain"))}, and a detection that failed shows ` +
+      `${quoted(t("canvas.miniTool.videoUI.detectionError"))} with ${quoted(t("canvas.task.action.retry"))}, which detects again. Below the button, once the video's frames are read, each cut is a numbered ` +
+      "handle on the filmstrip: drag it, or click it and move it one frame with the arrow keys or remove it with Delete; " +
+      "clicking the strip elsewhere moves the player there. With no cuts the panel says " +
+      `${quoted(t("canvas.miniTool.videoUI.noCuts"))} A detection that finishes after the cuts were edited leaves the edit ` +
+      `as it is and says ${quoted(t("canvas.miniTool.videoUI.detectionSuperseded"))} ` +
+      "Under the strip a line counts the cut points and segments, " +
+      `${quoted(t("canvas.miniTool.videoUI.atCursor"))} adds a cut at the player cursor (greyed where one already is), each cut's ` +
+      "seconds can be edited in its own numbered row, and the bin beside a cut removes it. A bar below has one numbered " +
+      "button per segment, as wide as its share of the video; clicking one plays exactly that segment in the node's player, " +
+      `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
+      "The segment count reflects the complete split plan" + splitLimit() + ". " +
+      `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
+    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
+      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
+      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
+      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
+      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
+      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
+      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
+      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
+      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
+      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
+      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
+      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
+      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
+      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
+      "run the tool again from its panel. Video expansion uses the frame around the " +
+      "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
+      "video with transparency, such as a background removal result.",
+    `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
+      `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueStartTime"))} in seconds on the right. The dropdown and slot initially say ` +
+      `${quoted(t("canvas.miniTool.videoUI.choosePerson"))} and ${quoted(t("canvas.miniTool.videoUI.chooseDialogueAudio"))}. ` +
+      `${quoted(t("canvas.miniTool.videoUI.redetectPeople"))} identifies people again on the current frame, which takes no credits; choose a person for each row. ` +
+      "An identification that failed says why on the video node's task row, and the same sentence in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when identifying again can help. ` +
+      "Once a run's people limit is reached, other people are dimmed in the person dropdown with the limit beside them. " +
+      "Once people are identified, each is outlined on the video node with its number; pressing an outline puts that person in the row " +
+      "being edited (the first row, the row last focused, or a newly added row), only that row's person is drawn selected, " +
+      "and a person over the limit is dimmed there too. " +
+      "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
+      "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
+      "A filled slot shows the audio node's name (Audio once that node is deleted); hover it to listen in the preview. " +
+      `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
+      "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
+      "inside each audio. With Cut off, a start time at or past the video's end is marked red and holds Run back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
+      "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
+      "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
+      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) and quoting any reason the model gave, " +
+      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
+    `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
+      "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
+      `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; ` +
+      "drag either end of a clip on its track to set its in and out points, or into the hatched trimmed footage to bring frames back. " +
+      `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
+      "and the round arrow before it goes back to the start; it matches the export. Undo and redo work in the dialog. " +
+      `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
+      `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
+      "its length in seconds, to the hundredth; any type but Cut lasts at most half the shorter clip and at least one frame, " +
+      "and clips too short for one leave only Cut. " +
+      "Trimming pulls the length into that range, making it Cut only when none fits; picking a shorter video turns the transition into Cut " +
+      `when its length no longer fits, as does ${quoted(t("canvas.miniTool.videoUI.applyToVideo"))} after an update. ` +
+      `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos; it keeps any transparency. ` +
+      "A failed transition says why in one sentence on its output node's task row, which offers only " +
+      `${quoted(t("canvas.task.action.clear"))}; run the tool again from its panel.`,
+    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
+      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
+      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
+      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "",
     "## Mentions",
     "Mentioning a Project member in a note or a comment: see the Notes section, the Node menus section and the Document comments section. " +
+      "Mentioning a node is done in a generation panel's prompt. " +
+      opensGenerationPanel() +
       "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
       "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
       "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
@@ -1789,7 +1875,7 @@ export function renderProductGuide(): string {
       "(when the Project already has as many Spaces as it can hold that row is dimmed and pressing it says so). " +
       "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
-      "by the proposal's edges (a node filling a slot through fills gets no line) and grouped when there are two or more, as one step undo reverses; " +
+      "by the proposal's edges (a node filling a slot through fills is joined to it by a line too) and grouped when there are two or more, as one step undo reverses; " +
       "the view then moves to centre them, zooming out only as far as it takes to show all of them. The pressed " +
       "button shows it is waiting while this happens and the other cannot be pressed, and a short message says " +
       `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. Both can be pressed again: each press asks ` +
@@ -1814,6 +1900,44 @@ export function renderProductGuide(): string {
       `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
       "not need the failed one carry on. Each press of Run charges for the generations it runs, so pressing it again " +
       "runs and charges the group again.",
+    "A proposal that changes what is already on a canvas names that canvas under its summary, in a line such as " +
+      `${quoted(t("chat.proposal.where", { name: sampleCanvas }))}; the chips of nodes already there carry ` +
+      `${quoted(t("chat.proposal.existing"))}, and the chips of nodes it deletes are struck through. Each node it changes has a ` +
+      `block under its name with a ${quoted(t("chat.proposal.locate"))} button, which opens the canvas and selects that node: ` +
+      "each setting that changes shows its name, its old value struck through, an arrow and its new value " +
+      `(${quoted(t("chat.proposal.field.name"))}, ${quoted(t("chat.proposal.field.mode"))}, ${quoted(t("chat.proposal.field.model"))}, ` +
+      `${quoted(t("chat.proposal.field.outputCount"))}, or a setting under the name its generation panel gives it), and rewritten ` +
+      "words show word by word, the removed words struck through on red and the new ones on green, under " +
+      `${quoted(t("chat.proposal.field.prompt"))}, ${quoted(t("chat.proposal.field.text"))} or ${quoted(t("chat.proposal.field.shot", { n: 1 }))} ` +
+      "when a node has more than one. A dialogue's lines show the same way, as its whole script against the script they replace, " +
+      `notes included, under ${quoted(t("chat.proposal.field.prompt"))} when the node has more than one; a shot whose seconds change is labelled like ` +
+      `${quoted(t("chat.proposal.field.shotSeconds", { n: 2, before: 5, after: 10 }))}, and a shot the proposal drops shows its words ` +
+      `struck through. A clip moved between ${quoted(t("canvas.generatePanel.storyboard.single"))} and ` +
+      `${quoted(t("canvas.generatePanel.storyboard.multi"))} shows a ${quoted(t("chat.proposal.field.multiShot"))} row from one to the other. ` +
+      "Lyrics a text node is wired into a song node's lyrics box with show the same way under " +
+      `${quoted(t("chat.proposal.field.lyrics"))}, and a slot the proposal fills from another node, or a new step's result goes into, ` +
+      "shows what it held, an arrow and what goes in (a step after an @), which replaces what it held. Nodes generated again with nothing " +
+      `changed are listed under ${quoted(t("chat.proposal.rerun"))}, each with its own ${quoted(t("chat.proposal.locate"))} button, and ` +
+      `the nodes and lines it deletes under ${quoted(t("chat.proposal.delete"))}, each saying which it is, such as ` +
+      `${quoted(t("chat.proposal.deleteNode", { name: sampleNode }))} or ${quoted(t("chat.proposal.deleteEdge", { from: sampleSource, to: sampleNode }))}.`,
+    `Its buttons are ${quoted(t("chat.proposal.applyAndRun"))} then ${quoted(t("chat.proposal.apply"))}, the first only when the card ` +
+      "has something to generate, and neither asks which " +
+      "canvas: pressing one opens that canvas and, when every node the proposal changes is still as it was when the " +
+      "Agent read it, writes the changes onto those nodes, adds its new nodes there joined to them by lines, and " +
+      "deletes what it deletes along with every line to it, all as one step undo reverses. " +
+      `${quoted(t("chat.proposal.applyAndRun"))} then generates, in the order they feed each other, the new generating nodes, ` +
+      "the nodes whose generation settings change and the nodes listed to generate again, each in place: the new " +
+      "result is added to the node's results, and the earlier ones stay to switch back to. A node only renamed, or only " +
+      "used by the new nodes, is not generated. When a node it changes was deleted, locked, edited or moved to another " +
+      "mode or model since the Agent read it, or a node it deletes is generating, nothing is written and a short message such as " +
+      `${quoted(t("chat.proposal.conflicted", { list: sampleConflict }))} says which; the other ` +
+      `reasons read ${quoted(t("chat.proposal.conflict.gone", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.type", { name: sampleNode }))}, ` +
+      `${quoted(t("chat.proposal.conflict.locked", { name: sampleNode }))}, ${quoted(t("chat.proposal.conflict.running", { name: sampleNode }))} and ` +
+      `${quoted(t("chat.proposal.conflict.model", { name: sampleNode }))}. A node the proposal only uses is not held up by its lock. A card ` +
+      "already applied can be pressed again: nothing is written a second time, and " +
+      `${quoted(t("chat.proposal.applyAndRun"))} generates the same nodes as they now stand, the user's own edits since included; it ` +
+      "stops with that message when a node it changes has since been deleted or locked, another card has changed one of the nodes it " +
+      "changes, or a new node it would generate was deleted.",
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +
@@ -1854,7 +1978,8 @@ export function renderProductGuide(): string {
     "- Into one of the mode's source slots: it is not @'d. A slot a proposal filled from a node holding material " +
       "arrives holding it. For an empty node an orange note says which slot to pick it into, and a required slot " +
       "left empty stops the run. Once that node holds its file or its generated result, the user opens the panel " +
-      "of the node it feeds, presses that slot's button and clicks the node.",
+      `of the node it feeds (right-click it and choose ${quoted(t("canvas.nodeMenu.generate"))}), presses that slot's ` +
+      "button and clicks the node.",
     "- Into a song model's lyrics box: a text node @'d in the lyrics box, where a proposal arrives with it " +
       "already @'d; it is not @'d in the style prompt above it.",
     "",
@@ -2291,7 +2416,8 @@ export function renderProductGuide(): string {
       `with no reload button, and says ${quoted(t("spaces.threeD.unsupportedOld"))}`,
     "",
     "## 3D appearance",
-    `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, the properties panel has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
+    `Selecting an object opens the properties panel on the right, unless the viewfinder or the director console is open; ${quoted(t("spaces.threeD.properties"))} in the bar at the bottom right opens it too. ` +
+      `For one ${quoted(t("spaces.threeD.figure"))}, ${quoted(t("spaces.threeD.box"))}, imported model or generated model, it has a ${quoted(t("spaces.threeD.look.title"))} section below the position, rotation and scale boxes and above ${quoted(t("spaces.threeD.pose.title"))}; cameras, lights and several selected objects have none. ` +
       `Its title row has ${quoted(t("spaces.threeD.look.resetAll"))} at the right, greyed while the object has no changes. Below it is one row per part of the model: a small swatch of the part's colour, or of its image, ` +
       `the part's name from the model (a part without a name, or with the name of an earlier part, is called Part followed by its place in the list), and a dot on parts that were changed. ` +
       `Parts are listed in the model's order; ${quoted(t("spaces.threeD.look.defaultPart"))} holds whatever has no material of its own and comes last. Built-in models name every part by number. ` +
@@ -2667,7 +2793,9 @@ export function renderProductGuide(): string {
       "A comment holds up to 300 " +
       "characters. If the words are deleted before it is posted, the box turns " +
       `into ${quoted(t("spaces.document.comment.targetGone"))} If the user may no longer comment (a Commenter still may), it turns into ` +
-      `${quoted(t("spaces.document.comment.cannotWrite"))} The panel's header has ` +
+      `${quoted(t("spaces.document.comment.cannotWrite"))} ` +
+      `The speech bubble in the column at the body's top right, ${quoted(t("spaces.document.rail.comments"))} on hover, opens the panel ` +
+      "without writing a comment. The panel's header has " +
       `${quoted(t("spaces.document.comment.filterOpen"))} (chosen when opening from the document menu), ` +
       `${quoted(t("spaces.document.comment.filterAll"))}, each followed by a small grey count of the cards ` +
       "it holds when it holds any, and an X that closes it; closing it drops anything not " +

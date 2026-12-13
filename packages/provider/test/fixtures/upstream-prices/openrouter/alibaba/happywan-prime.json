@@ -1,0 +1,15 @@
+{
+  "source": "https://openrouter.ai/api/v1/videos/models",
+  "price": {
+    "provider_slug": "alibaba",
+    "discount": 0,
+    "pricing_skus": {
+      "duration_seconds_480p": "0.068",
+      "duration_seconds_720p": "0.14",
+      "duration_seconds_1080p": "0.28",
+      "input_video_seconds_480p": "0.0408",
+      "input_video_seconds_720p": "0.084",
+      "input_video_seconds_1080p": "0.168"
+    }
+  }
+}

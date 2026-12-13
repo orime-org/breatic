@@ -32,6 +32,8 @@ export interface StoryboardSpec {
   readonly maxShots: number;
   /** The template each shot is written into the prompt with. */
   readonly intoPrompt: string;
+  /** The template the first shot is written with instead, where the model declares one. */
+  readonly firstIntoPrompt: string | undefined;
 }
 
 /**
@@ -60,6 +62,7 @@ export function storyboardSpec(
     totalParam: seconds !== undefined && seconds in params ? seconds : undefined,
     maxShots: Math.min(spec.max_items ?? MULTI_SHOT_MAX_SHOTS, MULTI_SHOT_MAX_SHOTS),
     intoPrompt: spec.into_prompt,
+    firstIntoPrompt: spec.first_into_prompt,
   };
 }
 
@@ -96,15 +99,27 @@ export function storyboardPrompt(spec: StoryboardSpec, shots: readonly Storyboar
   return shots
     .map((shot, index) => {
       const end = start + shot.duration;
-      const line = spec.intoPrompt
+      const template = index === 0 && spec.firstIntoPrompt !== undefined ? spec.firstIntoPrompt : spec.intoPrompt;
+      const line = template
         // Function replacements: a string one reads `$&`, `$$` and the like
         // in the user's words as patterns.
         .replaceAll("{n}", () => String(index + 1))
         .replaceAll("{start}", () => String(start))
         .replaceAll("{end}", () => String(end))
+        .replaceAll("{at}", () => clockOf(start))
         .replaceAll("{prompt}", () => shot.prompt);
       start = end;
       return line;
     })
     .join("\n");
+}
+
+/**
+ * Seconds as minutes:seconds.milliseconds, the cut time MiniMax's shot lines read.
+ * @param seconds - Seconds from the start of the video.
+ * @returns The time, such as `01:05.500`.
+ */
+function clockOf(seconds: number): string {
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+  return `${minutes}:${(seconds % 60).toFixed(3).padStart(6, "0")}`;
 }

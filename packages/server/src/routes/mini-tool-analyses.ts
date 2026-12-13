@@ -18,7 +18,7 @@ const tasksQueue = createQueue("tasks");
 analyses.use("*", requireAuth);
 
 /** The tool that asks for each analysis kind, which its host task row names (inner#2048 execution design §12.3). */
-const TOOL_OF_KIND = { tracked_mask: "video.erase", scene_cuts: "video.split" } as const;
+const TOOL_OF_KIND = { people: "video.lip-sync", tracked_mask: "video.erase", scene_cuts: "video.split" } as const;
 
 /**
  * Quote an analysis with the admission's own checks, keys and price, writing nothing (inner#2048 execution design §12.4).

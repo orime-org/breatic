@@ -42,6 +42,8 @@ export interface MiniToolEnv {
   BUCKET: R2Bucket;
   MINI_TOOL_STD1: DurableObjectNamespace<MiniToolContainerStd1>;
   MINI_TOOL_STD4: DurableObjectNamespace<MiniToolContainerStd4>;
+  /** The transition window class; optional, so a deployment without the GL image answers its jobs 503 (`src/jobs/routes.ts`). */
+  MINI_TOOL_GL?: DurableObjectNamespace<MiniToolContainerGl>;
   /** Where a job's completion messages go (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   /** Reads the waveform of an audio output. */
@@ -52,6 +54,7 @@ export interface MiniToolEnv {
 export const CLASS_BINDINGS = {
   MiniToolContainerStd1: "MINI_TOOL_STD1",
   MiniToolContainerStd4: "MINI_TOOL_STD4",
+  MiniToolContainerGl: "MINI_TOOL_GL",
 } as const satisfies Record<string, keyof MiniToolEnv>;
 
 /** A class name this Worker binds. */
@@ -474,6 +477,9 @@ export class MiniToolContainerStd1 extends MiniToolContainer {}
 /** The standard-4 instance. */
 export class MiniToolContainerStd4 extends MiniToolContainer {}
 
+/** The standard-4 instance of the GL image (`Dockerfile` with `VARIANT=gl`): a transition's overlap windows (frames-split §5.4). */
+export class MiniToolContainerGl extends MiniToolContainer {}
+
 /**
  * The job object an outbound handler answers for.
  * @param env - The bindings.
@@ -536,6 +542,6 @@ async function jobReport(request: Request, env: MiniToolEnv, ctx: OutboundHandle
   return new Response(null, { status: 200 });
 }
 
-for (const kind of [MiniToolContainerStd1, MiniToolContainerStd4]) {
+for (const kind of [MiniToolContainerStd1, MiniToolContainerStd4, MiniToolContainerGl]) {
   kind.outboundHandlers = { [JOB_OBJECTS]: jobObjects, [JOB_REPORT]: jobReport };
 }

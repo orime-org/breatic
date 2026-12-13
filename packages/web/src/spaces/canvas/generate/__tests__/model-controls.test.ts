@@ -212,6 +212,10 @@ describe('ownControlSummary', () => {
   });
   const nameOf = (name: string): string => `name:${name}`;
 
+  it('hands the picker the values its own controls set, and nothing else', () => {
+    expect(ownControlValues(OWN, 't2i', { quality: 'xhigh', chaos: 5, aspect_ratio: '1:1' })).toEqual({ quality: 'xhigh', chaos: 5 });
+  });
+
   it('says what each choice and range stands on in a freshly resolved record', () => {
     expect(ownControlSummary(OWN, 't2i', resolveParamsForModel(OWN, {}), nameOf)).toEqual(['Low', '20']);
   });
@@ -253,34 +257,10 @@ describe('a model whose three params set one camera pose', () => {
     }),
     camera_angle: { azimuth: 'horizontal_angle', elevation: 'vertical_angle', distance: 'distance' },
   };
-  const nameOf = (name: string): string => `name:${name}`;
 
-  it('draws the three as one camera-angle control where the first of them is declared', () => {
-    expect(modelControls(ANGLES, 't2i')).toEqual([
-      { kind: 'choice', name: 'quality', options: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High' }] },
-      {
-        kind: 'cameraAngle',
-        name: 'camera_angle',
-        params: { azimuth: 'horizontal_angle', elevation: 'vertical_angle', distance: 'distance' },
-      },
-    ]);
-  });
-
-  it('hands the picker all three values, so a committed pose redraws it', () => {
-    expect(
-      ownControlValues(ANGLES, 't2i', { quality: 'low', horizontal_angle: 90, vertical_angle: 30, distance: 2 }),
-    ).toEqual({ quality: 'low', horizontal_angle: 90, vertical_angle: 30, distance: 2 });
-  });
-
-  it('names the pose in the pill by its azimuth, elevation and distance', () => {
-    expect(
-      ownControlSummary(ANGLES, 't2i', { quality: 'low', horizontal_angle: 45, vertical_angle: -30, distance: 2 }, nameOf),
-    ).toEqual([
-      'Low',
-      'Front right',
-      'Low angle',
-      'Wide shot',
-    ]);
+  // The sphere is a mini-tool's (inner#2381): the generation panel draws the three as plain sliders.
+  it('leaves the three as plain sliders in the generation panel', () => {
+    expect(modelControls(ANGLES, 't2i').map((c) => c.kind)).toEqual(['choice', 'range', 'range', 'range']);
   });
 
   it('names a pose off the grid by its nearest step', () => {
@@ -289,11 +269,6 @@ describe('a model whose three params set one camera pose', () => {
       'High angle',
       'Close-up',
     ]);
-  });
-
-  it('leaves the three as plain sliders on a model that does not declare them a pose', () => {
-    const plain = { ...ANGLES, camera_angle: undefined };
-    expect(modelControls(plain, 't2i').map((c) => c.kind)).toEqual(['choice', 'range', 'range', 'range']);
   });
 });
 

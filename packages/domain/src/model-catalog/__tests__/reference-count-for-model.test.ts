@@ -87,6 +87,7 @@ describe("violatesReferenceCountForModel — a pool a style slot joins", () => {
 
   it.each([
     ["gpt-image-2.6-sunburst-edit", 13],
+    ["nano-banana-3-edit", 11],
     ["nano-banana-pro-edit-ultra", 11],
     ["muse-image-edit", 7],
     ["seedream-v5.5-edit", 7],

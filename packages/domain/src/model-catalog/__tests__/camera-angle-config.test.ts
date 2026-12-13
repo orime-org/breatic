@@ -8,7 +8,7 @@
  * Read off the real config where the point is what the real files say.
  */
 
-import { CAMERA_ANGLE_GRID } from "@breatic/shared";
+import { CAMERA_ANGLE_GRID, IMAGE_GENERATION_MODES } from "@breatic/shared";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { assertCameraAngle } from "../camera-angle.js";
@@ -25,7 +25,7 @@ const ON_GRID = {
     min: 0,
     max: 315,
     step: 45,
-    fill: "panel",
+    fill: "tool",
     value_labels: { 0: "F", 45: "FR", 90: "R", 135: "BR", 180: "B", 225: "BL", 270: "L", 315: "FL" },
   },
   vertical_angle: {
@@ -34,7 +34,7 @@ const ON_GRID = {
     min: -30,
     max: 60,
     step: 30,
-    fill: "panel",
+    fill: "tool",
     value_labels: { "-30": "Low", 0: "Eye", 30: "Elevated", 60: "High" },
   },
   distance: {
@@ -43,7 +43,7 @@ const ON_GRID = {
     min: 0,
     max: 2,
     step: 1,
-    fill: "panel",
+    fill: "tool",
     value_labels: { 0: "Close", 1: "Medium", 2: "Wide" },
   },
 };
@@ -51,6 +51,13 @@ const ON_GRID = {
 const DECLARED = { azimuth: "horizontal_angle", elevation: "vertical_angle", distance: "distance" };
 
 describe("what the Qwen multiple-angles entry declares", () => {
+  it("is a mini-tool model: none of its modes is an image generation mode (inner#2381)", () => {
+    const model = getFullModelConfig("image").models.find((m) => m.name === QWEN);
+    const modes = [model?.mode ?? []].flat();
+    expect(modes.length).toBeGreaterThan(0);
+    expect(modes.filter((m) => (IMAGE_GENERATION_MODES as readonly string[]).includes(m))).toEqual([]);
+  });
+
   it("names its three params as one camera pose", () => {
     const model = getFullModelConfig("image").models.find((m) => m.name === QWEN);
     expect(model?.camera_angle).toEqual(DECLARED);
@@ -115,12 +122,12 @@ describe("the loader's check", () => {
     );
   });
 
-  it("refuses a param that is not a labelled panel range", () => {
+  it("refuses a param that is not a labelled tool range", () => {
     expect(() =>
       check(DECLARED, { ...ON_GRID, distance: { ...ON_GRID.distance, fill: "none" } }),
     ).toThrow(/distance/);
     expect(() =>
-      check(DECLARED, { ...ON_GRID, distance: { default: 1, min: 0, max: 2, step: 1, fill: "panel" } }),
+      check(DECLARED, { ...ON_GRID, distance: { default: 1, min: 0, max: 2, step: 1, fill: "tool" } }),
     ).toThrow(/distance/);
   });
 

@@ -110,6 +110,7 @@ export type {
 } from "@shared/types/model-catalog.js";
 export {
   modelCatalogSchema,
+  RELAXED_MODERATION,
   sanitizeModelCatalog,
   PARAM_FILLS,
   IMAGE_GENERATION_MODES,
@@ -141,8 +142,11 @@ export type {
 } from "@shared/types/canvas-proposal.js";
 export {
   canvasProposalSchema,
+  runsOnRun,
+  GENERATION_SETTINGS,
   proposalPriceSchema,
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   TEMPLATE_GUIDE_KEY,
@@ -158,6 +162,9 @@ export {
   promptPlainText,
   promptTextOf,
 } from "@shared/types/canvas-proposal.js";
+
+export type { ReadCanvas, ReadCanvasNode, ReadGeneration, ReadRecord } from "@shared/types/read-canvas.js";
+export { readCanvasSchema, readRecordOf } from "@shared/types/read-canvas.js";
 
 export type { DocumentProposal, ProposedSettingCard } from "@shared/types/document-proposal.js";
 export { documentProposalSchema, hasWords, occurrences } from "@shared/types/document-proposal.js";

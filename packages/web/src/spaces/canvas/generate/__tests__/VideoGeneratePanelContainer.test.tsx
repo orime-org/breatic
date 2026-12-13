@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlow } from '@xyflow/react';
-import type { ModelCatalog, ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { RELAXED_MODERATION, type ModelCatalog, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 import type { ReactNode } from 'react';
 
 vi.mock('sonner', () => ({
@@ -87,6 +87,7 @@ import {
   type CanvasContextValue,
 } from '@web/spaces/canvas/canvas-context';
 import { modelsApi } from '@web/data/api';
+import { byokApi } from '@web/data/api/byok';
 import {
   LOCALE_CATALOGS,
   readPath,
@@ -3040,7 +3041,7 @@ describe('VideoGeneratePanelContainer — the request a Run builds for the node'
     addEdge('p', 's', wire);
     typePromptMentioning('she walks into frame', ['ref-a']);
     const sent = await panelSends(stored, { nodes: [source], edges: [wire] });
-    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models, keyPlan: undefined });
     expect(built.params.images).toEqual(['https://cdn/a.png']);
     expect(built).toEqual(sent);
   });
@@ -3058,10 +3059,36 @@ describe('VideoGeneratePanelContainer — the request a Run builds for the node'
       paragraph.insert(0, [new Y.XmlText(text)]);
       shot.prompt.insert(0, [paragraph]);
     });
-    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models });
+    const built = taskRequestForNode({ projectId: 'p', spaceId: 's', nodeId: 'target', catalog: models, keyPlan: undefined });
     // The shots go out written into the prompt, one line each.
     expect(String(built.params.prompt)).toContain('a paper boat');
     expect(String(built.params.prompt)).toContain('the pond at dusk');
     expect(built).toEqual(await panelSends(stored));
+  });
+
+  it('sends relaxed moderation off, as it shows, when the payer may not have it on', async () => {
+    const relaxed: ModelEntry = {
+      ...T2V,
+      params: { ...T2V.params, [RELAXED_MODERATION]: { description: '', values: [true, false], default: false, fill: 'panel' } },
+      availability: { upstreams: [{ upstream: 'orime', weight: 0, configured: true, envVar: 'ORIME_API_KEY' }], exclusive: 'orime' },
+    };
+    vi.spyOn(modelsApi, 'list').mockResolvedValue({ ...catalog(), video: [relaxed] });
+    const keyPlan = vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({
+      payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {},
+    });
+    const stored = { mode: 't2v', model: 'veo-3.1', paramsByModel: { 'veo-3.1': { [RELAXED_MODERATION]: true } } };
+    seedVideoNode(stored);
+    typePromptMentioning('a paper boat', []);
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't1' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    mountContainer('video', stored);
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'video');
+    });
+    const execute = await screen.findByTestId('generate-video-execute');
+    await waitFor(() => expect(keyPlan).toHaveBeenCalled());
+    await waitFor(() => expect(execute).not.toBeDisabled());
+    fireEvent.click(execute);
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect((create.mock.calls[0]?.[0] as { params: Record<string, unknown> }).params[RELAXED_MODERATION]).toBe(false);
   });
 });

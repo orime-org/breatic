@@ -19,16 +19,16 @@ import { openGenerate, seedNode, registerCanvasStage } from '../helpers/audio-pa
 
 registerCanvasStage();
 
-for (const width of [1280, 1920]) {
+for (const [model, name] of [['nano-banana-2', 'Nano Banana 2'], ['nano-banana-3-text-to-image', 'Nano Banana 3']] as const) for (const width of [1280, 1920]) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 1000 } });
 
-    test('Nano Banana 2 opens its camera from a row of the params popover', async ({ page }) => {
+    test(`${name} opens its camera from a row of the params popover`, async ({ page }) => {
       const nodeId = crypto.randomUUID();
       await seedNode(nodeId, 'image', undefined, -350);
       await openGenerate(nodeId, 'generate-execute');
       await page.getByTestId('generate-model-trigger').click();
-      await page.getByTestId('generate-model-option-nano-banana-2').click();
+      await page.getByTestId(`generate-model-option-${model}`).click();
 
       // The bottom row has no camera button of its own.
       await expect(page.getByRole('button', { name: 'Camera', exact: true })).toHaveCount(0);

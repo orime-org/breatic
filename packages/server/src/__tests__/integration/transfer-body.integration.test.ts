@@ -830,21 +830,21 @@ describe("§4.2 refusals and claims", () => {
   it("T72: the read cap is the route's cap, bounded by the declared size", async () => {
     const w = await world();
     const caps = transferConfig().route_max_bytes;
-    // (a) chat: 7 MiB declared, chat caps at 6 MiB.
-    const chatKey = await grant(w, 7_340_032);
+    // (a) chat: 25 MiB declared, chat caps at 24 MiB.
+    const chatKey = await grant(w, 26_214_400);
     read.answer = async (key) => {
       throw new ObjectTooLarge(key);
     };
     const a = await post(app, CHAT, w.a.cookie, ref(chatKey));
-    expect(read.calls).toEqual([[chatKey, 6_291_456]]);
-    expect(caps.chat_message).toBe(6_291_456);
+    expect(read.calls).toEqual([[chatKey, 25_165_824]]);
+    expect(caps.chat_message).toBe(25_165_824);
     expect(a.status).toBe(413);
     expect(await a.json()).toEqual({
-      error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(6_291_456) }) },
+      error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(25_165_824) }) },
     });
     await expectClaimed(chatKey);
 
-    // (b) the same size on the snapshot route.
+    // (b) below the cap, the declared size, on the snapshot route.
     read.calls.length = 0;
     const snapKey = await grant(w, 5_242_880);
     read.answer = async (key) => {

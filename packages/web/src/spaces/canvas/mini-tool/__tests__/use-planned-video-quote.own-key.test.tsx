@@ -36,7 +36,7 @@ const facts: PlannedVideoFacts = { projectId: '01000000-0000-4000-8000-000000000
  * @returns The plan.
  */
 function plan(payer: 'self' | 'admin'): KeyPlan {
-  return { payer, payerUserId: null, llm: { usesAccountKey: false }, models: {}, upstreamNames: {} };
+  return { payer, payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} };
 }
 
 /**

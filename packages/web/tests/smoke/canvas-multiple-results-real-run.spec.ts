@@ -16,6 +16,7 @@ import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { seedNode } from '../helpers/mini-tool';
 import { historyOf } from '../helpers/request-bodies';
+import { pickVideoDuration } from '../helpers/video-params';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -111,7 +112,7 @@ async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Prom
   } else {
     await page.getByTestId('generate-video-params-trigger').click();
     await page.getByTestId('generate-video-resolution-option-360p').click();
-    await page.getByTestId('generate-video-duration-option-3').click();
+    await pickVideoDuration(page, 3);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('generate-video-params-trigger')).toHaveAttribute('data-state', 'closed');
   }

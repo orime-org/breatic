@@ -15,6 +15,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   useFixtureCatalog,
   restoreRealCatalog,
+  fixtureUsage,
 } from "@domain/model-catalog/__tests__/fixture-catalog.js";
 
 /** A video model serving `i2v` off two image slots, which the table scores at one. */
@@ -24,6 +25,7 @@ const VIDEO = [
   '    display_name: "Two Slot Model"',
   '    mode: "i2v"',
   "    takes_prompt: true",
+  ...fixtureUsage(["image", "end_image"]),
   "    generation_time: 10",
   "    params:",
   "      image:",
@@ -45,6 +47,7 @@ const AUDIO = [
   '    display_name: "Three Slot Model"',
   '    mode: "a2m"',
   "    takes_prompt: true",
+  ...fixtureUsage(["song", "voice", "instrumental"]),
   "    generation_time: 10",
   "    params:",
   "      song:",

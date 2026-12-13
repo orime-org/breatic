@@ -16,9 +16,9 @@ export const SINGLE_VIEW_REFS_SCENE: GenerationTemplate = {
       model: "seedance-2.5-text-to-video",
       params: { aspect_ratio: "16:9", duration: 10, generate_audio: true },
     },
-    { key: "front", role: "generate", type: "image", mode: "i2i", model: "qwen-image-edit-multiple-angles", params: { horizontal_angle: 0 } },
-    { key: "side", role: "generate", type: "image", mode: "i2i", model: "qwen-image-edit-multiple-angles", params: { horizontal_angle: 90 } },
-    { key: "back", role: "generate", type: "image", mode: "i2i", model: "qwen-image-edit-multiple-angles", params: { horizontal_angle: 180 } },
+    { key: "front", role: "generate", type: "image", mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { aspect_ratio: "2:3" } },
+    { key: "side", role: "generate", type: "image", mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { aspect_ratio: "2:3" } },
+    { key: "back", role: "generate", type: "image", mode: "i2i", model: "nano-banana-pro-edit-ultra", params: { aspect_ratio: "2:3" } },
   ],
   edges: [
     { from: "front", to: "result", into: "pool" },

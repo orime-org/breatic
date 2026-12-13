@@ -115,6 +115,16 @@ describe("a run step whose admission fails after its rows are written", () => {
     expect(await stepOn(second)).toMatchObject({ task: "pending", job: true, row: "running" });
   });
 
+  it("ends a step asking for relaxed moderation on its node with that reason, for a Studio with no enterprise agreement (inner#2376)", async () => {
+    const a = await seedAccount(sql, { credits: 100 });
+    const node = crypto.randomUUID();
+    const asked = step(a, node);
+    asked.request.params = { ...asked.request.params, relaxed_moderation: true };
+    const started = await startRun({ userId: a.userId, accessVersion: 0, run: { project_id: a.projectId, space_id: a.spaceId, steps: [asked] } });
+    expect(started.refused.map((r) => r.refusal.reason)).toEqual(["relaxed_moderation_not_allowed"]);
+    expect(await stepOn(node)).toMatchObject({ task: "failed", job: false, row: "failed", hold: undefined });
+  });
+
   it("ends a step whose admission fails before it commits, and still starts the others", async () => {
     const a = await seedAccount(sql, { credits: 100 });
     const first = crypto.randomUUID();

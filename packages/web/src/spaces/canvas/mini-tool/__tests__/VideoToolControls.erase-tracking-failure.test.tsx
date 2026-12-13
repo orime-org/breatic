@@ -50,7 +50,7 @@ const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 125 };
  * @returns The plan.
  */
 function plan(payer: 'self' | 'admin'): KeyPlan {
-  return { payer, payerUserId: payer === 'self' ? SELF : ADMIN, llm: { usesAccountKey: false }, models: {}, upstreamNames: UPSTREAMS };
+  return { payer, payerUserId: payer === 'self' ? SELF : ADMIN, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: UPSTREAMS };
 }
 
 /**

@@ -13,7 +13,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /** The check the service hands the store, captured per call. */
-type Check = (input: unknown) => { reason: string } | { output: unknown; forModel: unknown; readDocuments?: unknown[] };
+type Check = (input: unknown) => { reason: string } | { output: unknown; forModel: unknown; readDocuments?: unknown[]; readCanvases?: unknown[] };
 
 const captured = vi.hoisted(() => ({ check: null as Check | null, toolCallId: "" }));
 
@@ -61,7 +61,7 @@ const SHARED = [
 async function settleWith(
   answer: Record<string, unknown>,
   input: unknown,
-): Promise<{ reason: string } | { output: unknown; forModel: unknown; readDocuments?: unknown[] }> {
+): Promise<{ reason: string } | { output: unknown; forModel: unknown; readDocuments?: unknown[]; readCanvases?: unknown[] }> {
   const answerSpaceRequest = (conversationService as unknown as {
     answerSpaceRequest: (conversationId: string, answer: Record<string, unknown>) => Promise<unknown>;
   }).answerSpaceRequest;
@@ -129,6 +129,39 @@ describe("a read document's blocks (inner#2258)", () => {
     expect((settled as { readDocuments?: unknown[] }).readDocuments).toEqual([
       { spaceId: "d1", spaceName: "Script", blocks: [block], first: 3, blocksTotal: 9 },
     ]);
+  });
+});
+
+describe("a read canvas's record (inner#2039 design 5.1)", () => {
+  const record = {
+    spaceId: "c1",
+    spaceName: "Cast",
+    nodes: [
+      { id: "node-in-record-only", type: "image", name: "Hero", locked: false, generation: { mode: "t2i", model: "nano-banana-2", params: {}, prompt: "A hero.", outputCount: 1 }, partial: false, cut: [] },
+    ],
+    edges: [],
+  };
+  const withRecord = [{ ...SHARED[0], canvas: record }, SHARED[1]];
+
+  it("is not sent to the model", async () => {
+    const settled = await settleWith({ toolCallId: "req-1", spaces: withRecord }, REQUEST);
+    expect(JSON.stringify((settled as { forModel: unknown }).forModel)).not.toContain("node-in-record-only");
+    expect((settled as { forModel: unknown }).forModel).toEqual({
+      role: "tool",
+      content: [
+        { type: "tool-result", toolCallId: "req-1", toolName: "request_space_content", output: { type: "json", value: { spaces: SHARED } } },
+      ],
+    });
+  });
+
+  it("is kept beside it, as the canvas read", async () => {
+    const settled = await settleWith({ toolCallId: "req-1", spaces: withRecord }, REQUEST);
+    expect((settled as { readCanvases?: unknown[] }).readCanvases).toEqual([record]);
+  });
+
+  it("is nothing for a canvas read by a page that sends no record", async () => {
+    const settled = await settleWith({ toolCallId: "req-1", spaces: SHARED }, REQUEST);
+    expect((settled as { readCanvases?: unknown[] }).readCanvases ?? []).toEqual([]);
   });
 });
 

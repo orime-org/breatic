@@ -103,6 +103,12 @@ export function failureSentence(
     upstream: held.upstream === undefined ? 'none' : (keys?.upstreamNames[held.upstream] ?? held.upstream),
     whose: whoseKey(keys, held.keyOwner),
     keyReason: held.keyReason ?? 'other',
+    // The lip-sync person a cause is about, by detection number (inner#2047); a failure that named none selects the arm
+    // that names nobody. Always a value: ICU throws on a select with none.
+    person: held.person === undefined ? 'none' : String(held.person),
+    // The lip-sync model's own words about its failure (inner#2047); `none` selects the arm that quotes nothing. Always
+    // a value: ICU throws on a select with none.
+    said: held.said ?? 'none',
     // The kind of track a separation answered without (inner#2082). Always a value: ICU throws on a select with none.
     track: held.track ?? 'other',
   });

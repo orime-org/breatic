@@ -4,7 +4,7 @@
 /**
  * inner#1306 test plan §69 U04 (frames-split design §5.5 and §10.12 `VideoToolPanelContainer.tsx` row): extracting frames
  * is platform funded, so the Extract frames panel's bottom line says `canvas.miniTool.panel.free` ("Free") rather than
- * an empty string or a quoted cost, and stays so when a cost text is around.
+ * an empty string or a quoted cost.
  */
 
 import * as React from 'react';
@@ -19,7 +19,7 @@ vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => (
 }));
 
 import { t } from '@breatic/shared';
-import { VideoToolPanelContainer, type VideoToolCostText } from '../video/VideoToolPanelContainer';
+import { VideoToolPanelContainer } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
 import { CanvasContext } from '../../canvas-context';
 import { addNode, type CanvasNodeView } from '@web/data/yjs/canvas-space';
@@ -34,27 +34,22 @@ const mediaInfo = { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' 
 
 /**
  * Mounts the Extract frames panel on a committed draft.
- * @param costs - Cost text the canvas would pass, when any.
  * @returns The footer's cost text.
  */
-function footerText(costs?: VideoToolCostText): string {
+function footerText(): string {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
   commitVideoToolDraft(doc, nodeId, 'video.extract-frames', createVideoToolDraft('video.extract-frames', { nodeId, canonicalURL: sourceURL, mediaInfo }));
   canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.extract-frames', { sourceContent: sourceURL, params: {} });
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.extract-frames' node={node} costs={costs} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.extract-frames' node={node} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
   return screen.getByTestId('mini-tool-credit').textContent ?? '';
 }
 
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
 
 describe('U04 the Extract frames panel bottom says Free (§5.5)', () => {
-  it('U04: the footer reads the panel Free copy with no cost text around', () => {
+  it('U04: the footer reads the panel Free copy while nothing is quoted', () => {
     expect(footerText()).toBe(t('canvas.miniTool.panel.free'));
-  });
-
-  it('U04: the footer reads Free even when a cost text is passed', () => {
-    expect(footerText({ execution: '3' })).toBe(t('canvas.miniTool.panel.free'));
   });
 });

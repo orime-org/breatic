@@ -47,6 +47,8 @@ import {
   type StoryboardSpec,
 } from '@breatic/shared';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
+import { useKeyPlan } from '@web/features/byok/byok-query';
+import { panelModels } from '@web/spaces/canvas/generate/relaxed-moderation';
 import {
   CatalogGatedFrame,
   useOpenPanelNode,
@@ -199,6 +201,7 @@ function VideoGeneratePanelBody({
   // resolved, modelsApi.list() has run the response through
   // sanitizeModelCatalog, so catalog.video is a guaranteed ModelEntry[].
   const models = React.useMemo(() => modelsForModality(catalog, 'video'), [catalog]);
+  const { data: keyPlan } = useKeyPlan(projectId);
 
   const {
     promptText,
@@ -277,8 +280,8 @@ function VideoGeneratePanelBody({
   const textById = useTextBodies(projectId, spaceId, textNodeIds);
   const vm = React.useMemo(
     () =>
-      buildVideoPanelViewModel({ nodeId, nodes, edges, models, mode, textById }),
-    [nodeId, nodes, edges, models, mode, textById],
+      buildVideoPanelViewModel({ nodeId, nodes, edges, models, mode, textById, keyPlan }),
+    [nodeId, nodes, edges, models, mode, textById, keyPlan],
   );
   // The node's shots, shown and sent only on Multi-shot: `spec` is defined
   // there alone, for a model that takes shots in this mode. Keyed on the
@@ -363,9 +366,10 @@ function VideoGeneratePanelBody({
         // Stated rather than omitted — the parameter is required so that
         // leaving it out cannot be an oversight.
         textById: EMPTY_TEXT,
+        keyPlan,
       });
     },
-    [projectId, spaceId, nodeId, models, availableModes],
+    [projectId, spaceId, nodeId, models, availableModes, keyPlan],
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
@@ -387,8 +391,8 @@ function VideoGeneratePanelBody({
   // every canvas mutation, so a freshly-filtered array or a rebuilt params
   // object would defeat their React.memo on each frame of any node drag.
   const stableModels = React.useMemo(
-    () => selectVideoModeModels(models, mode),
-    [models, mode],
+    () => panelModels(selectVideoModeModels(models, mode), keyPlan),
+    [models, mode, keyPlan],
   );
   // Content-stable because the panel below is memoized and the view model
   // rebuilds on every canvas mutation.

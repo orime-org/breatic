@@ -243,6 +243,7 @@ export {
   getUserMembershipTier,
   getHonouredTierForUser,
   getStudioStorageQuota,
+  hasActiveAgreement,
   getMembershipForUser,
   getLimitsForStudio,
   getProjectConcurrentEditorLimit,

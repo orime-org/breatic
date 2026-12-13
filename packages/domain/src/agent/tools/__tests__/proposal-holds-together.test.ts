@@ -406,7 +406,8 @@ describe("a mode whose material arrives through the reference pool", () => {
     // user would have mentioned, so it takes one of the rows -- counting
     // only the empty nodes lets a group be placed that the panel then refuses.
     const at = pick(
-      (m) => m.byReference && m.poolCap !== undefined && m.nodeType === "video" && m.needs.length > 0,
+      // Fed by the pool alone: a mode with a slot too (a driving clip) puts its first need in the slot.
+      (m) => m.byReference && m.slots === 0 && m.poolCap !== undefined && m.nodeType === "video" && m.needs.length > 0,
       "video pool with a declared cap",
     );
     const kind = at.needs[0] as GenerationNodeType;
@@ -838,31 +839,18 @@ describe("what the model is allowed to fill in", () => {
         .map(([name, p]) => ({ at, name, min: p.min as number, max: p.max as number, step: p.step as number })),
     );
 
-  it("refuses a number between two steps of a stepped range, and names the values it takes", () => {
-    const found = steppedRanges().find((r) => r.step >= 2 && Number.isInteger(r.step));
-    if (!found) throw new Error("the catalog offers no range stepped by more than one");
+  it("refuses a number between two steps of a stepped range, and names its span and step", () => {
+    const found = steppedRanges()[0];
+    if (!found) throw new Error("the catalog offers no stepped range");
 
     const wrong = propose(found.at, { params: { [found.name]: found.min + found.step / 2 } });
     const right = propose(found.at, { params: { [found.name]: found.min + found.step } });
-
-    const takes = Array.from({ length: (found.max - found.min) / found.step + 1 }, (_, i) => found.min + i * found.step);
-    expect(checkProposal(wrong)).toMatchObject({
-      ok: false,
-      reason: `"${found.name}" moves in steps of ${found.step} from ${found.min}, so it takes ${takes.join(", ")}, not ${found.min + found.step / 2}.`,
-    });
-    expect(checkProposal(right)).toEqual({ ok: true });
-  });
-
-  it("names the span and step, not every value, when a stepped range takes more than a dozen", () => {
-    const found = steppedRanges().find((r) => (r.max - r.min) / r.step + 1 > 12);
-    if (!found) throw new Error("the catalog offers no stepped range with more than a dozen values");
-
-    const wrong = propose(found.at, { params: { [found.name]: found.min + found.step / 2 } });
 
     expect(checkProposal(wrong)).toMatchObject({
       ok: false,
       reason: `"${found.name}" moves in steps of ${found.step} from ${found.min}, so it takes values from ${found.min} to ${found.max}, not ${found.min + found.step / 2}.`,
     });
+    expect(checkProposal(right)).toEqual({ ok: true });
   });
 
   it("takes a value on a fractional step that floating-point division would put off it", () => {

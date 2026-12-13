@@ -247,7 +247,16 @@
       "trackingStale": "The tracking no longer matches this selection. Track the selection again.",
       "transparentSource": "This tool doesn't work on videos with transparency.",
       "expandTooLong": "Expand takes videos up to {max} s long.",
-      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller."
+      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller.",
+      "lipSyncModelUnavailable": "This lip-sync model isn't available. Choose another model.",
+      "lipSyncDurationOutOfRange": "{max, select, none {This model takes a result of at least {min} s.} other {This model takes a result of {min}–{max} s.}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {Person tracking takes at least {min} s of video.} other {Person tracking takes {min}–{max} s of video.}}",
+      "lipSyncTooManyPeople": "Lip sync works with up to {max} people at a time.",
+      "lipSyncTooManyDialogues": "Lip sync takes up to {max} dialogue lines.",
+      "lipSyncPeopleRunning": "Person detection is still running. Try again when it finishes.",
+      "lipSyncPeopleStale": "The detected people no longer match this video. Detect people again.",
+      "lipSyncStepTooLong": "This lip-sync run is too long for one processing step. Shorten the dialogue or the video.",
+      "lipSyncAnchorTooLate": "The frame you detected people on is too far from the start of the video to track back in one run. Detect people on an earlier frame, or use a shorter or lower-resolution video."
     },
     "idempotency": {
       "missing": "This page was updated. Refresh it and try again.",
@@ -468,7 +477,9 @@
       "savingImage": "Saving the picture",
       "checkingModels": "Looking up the models",
       "readingGuide": "Reading how the product works",
+      "readingModelUsage": "Reading how the models work",
       "readingTemplate": "Reading the template",
+      "readingSkill": "Reading how to make it",
       "understanding": "Looking at the media",
       "judging": "Weighing it up",
       "searchingConversations": "Searching your conversations",
@@ -491,6 +502,7 @@
         "listModels": "Checking available models",
         "canvasCapabilities": "Checking what the Canvas can do",
         "productGuide": "Checking how the product works",
+        "modelUsage": "Checking how the models work",
         "searchConversations": "Searching your conversations",
         "readConversation": "Reading the conversation",
         "readNodeHistory": "Checking the node's history",
@@ -500,6 +512,7 @@
         "readMemory": "Reading memory",
         "other": "Calling {tool}",
         "readTemplate": "Reading the template",
+        "readSkill": "Reading how to make it",
         "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },
@@ -552,7 +565,37 @@
       "total": "Run: about {credits} credits",
       "totalAtLeast": "Run: at least {credits} credits",
       "totalAtMost": "Run: up to {credits} credits",
-      "totalLeftOut": "Run: about {credits} credits, {count, plural, one {# run} other {# runs}} unpriced"
+      "totalLeftOut": "Run: about {credits} credits, {count, plural, one {# run} other {# runs}} unpriced",
+      "apply": "Apply",
+      "applyAndRun": "Apply and run",
+      "where": "On {name}",
+      "existing": "On canvas",
+      "rerun": "Generate again",
+      "delete": "Delete",
+      "deleteNode": "Node: {name}",
+      "deleteEdge": "Edge: {from} → {to}",
+      "locate": "Locate",
+      "conflicted": "Not applied: {list}. Ask the Agent to read the Canvas again.",
+      "conflict": {
+        "gone": "“{name}” is no longer on the Canvas",
+        "type": "“{name}” is now a different kind of node",
+        "locked": "“{name}” is locked",
+        "running": "“{name}” is generating and cannot be deleted",
+        "model": "“{name}” moved to another mode or model after the proposal",
+        "changed": "“{name}” was edited after the proposal"
+      },
+      "field": {
+        "name": "Name",
+        "mode": "Mode",
+        "model": "Model",
+        "outputCount": "Results",
+        "prompt": "Prompt",
+        "text": "Text",
+        "lyrics": "Lyrics",
+        "shot": "Shot {n}",
+        "multiShot": "Shots",
+        "shotSeconds": "Shot {n} · {before}s → {after}s"
+      }
     },
     "documentProposal": {
       "where": "Document “{name}”",
@@ -810,6 +853,20 @@
       "sourceGone": "The node being transcribed is gone. This transcription has no wire to it."
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "Apply for Relaxed Moderation",
+        "hint": "Loosens the model's content moderation; for enterprise accounts",
+        "bodySelf": "Turning it on loosens the model's content moderation. It is only for enterprise accounts with a signed agreement. Send us the email below, and you can turn it on once the agreement is signed.",
+        "bodyAdmin": "Turning it on loosens the model's content moderation. It is only for enterprise accounts with a signed agreement. The Studio Admin pays for this Project, so the Studio Admin's account needs the enterprise plan.",
+        "to": "To",
+        "subject": "Subject",
+        "copy": "Copy email",
+        "write": "Write email",
+        "copied": "Email copied",
+        "mailSubject": "Applying for Breatic Enterprise (Relaxed Moderation)",
+        "mailBody": "Hello,\n\nI would like the Breatic enterprise plan, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nBreatic account: {email}\nStudio: {studio}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund.",
+        "mailBodyAdmin": "Hello,\n\nI would like the Breatic enterprise plan for the Admin account of Studio {studio}, to turn on Relaxed Moderation.\n\nCompany name:\nCountry or region:\nWhat it is for:\nContact name and phone:\n\nStudio: {studio}\nRequested by: {email}\n\nI confirm that what we generate will have every permission it needs, and will not involve minors, or real people without their consent. If we break this, Breatic may ban the account permanently without a refund."
+      },
       "reference": "Reference",
       "referenceTip": "Pick images from the canvas as references",
       "referenceTipAudio": "Pick text from the canvas as reference",
@@ -1007,6 +1064,8 @@
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
         "keep_original_sound": "Keep original sound",
+        "relaxed_moderation": "Relaxed Moderation",
+        "prime": "Prime",
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
@@ -1236,6 +1295,7 @@
         "cancelled": "Cancelled.",
         "input_refused": "{model} can’t take this run as set up. Change the settings or pick another model.",
         "model_not_configured": "{model} is not set up on this deployment: it needs {envVars}.",
+        "relaxed_moderation_not_allowed": "Relaxed Moderation is only for enterprise accounts with a signed agreement, so this did not run.",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
@@ -1247,6 +1307,9 @@
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
         "tracking_empty": "The selection was not found in the video. Change the selection or the description and track again.",
+        "lipsync_no_face": "{person, select, none {A person has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.} other {Person {person} has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.}}",
+        "lipsync_rejected": "{person, select, none {The model would not take one person's video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, or choose another model, then run again.} other {The model would not take Person {person}'s video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, or choose another model, then run again.}}",
+        "lipsync_model_failed": "{person, select, none {The model could not finish one person's lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again or choose another model.} other {The model could not finish Person {person}'s lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again or choose another model.}}",
         "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again."
       },
       "kind": {
@@ -1405,6 +1468,12 @@
         },
         "split": {
           "label": "Split"
+        },
+        "lip-sync": {
+          "label": "Lip sync"
+        },
+        "transitions": {
+          "label": "Transitions"
         },
         "translate": {
           "label": "Translate video"
@@ -1681,7 +1750,58 @@
         "connectionUnavailable": "Connection unavailable",
         "preparingVideo": "Preparing video…",
         "preparationFailed": "Couldn't prepare the video",
-        "tooLongToPrepare": "Too long to prepare"
+        "tooLongToPrepare": "Too long to prepare",
+        "dialoguePairs": "People and dialogue",
+        "targetPerson": "Target person",
+        "dialogueAudio": "Dialogue audio",
+        "dialogueStartTime": "Start time",
+        "dialogueStartInvalid": "Enter a time of 0 seconds or later.",
+        "dialogueStartPastEnd": "Enter a time of {last} s or earlier, before the video ends.",
+        "dialogueTimingHint": "Times refer to the video. Silence within each audio is kept.",
+        "identifyingPeople": "Detecting people…",
+        "peopleEmpty": "No suitable person found. Re-detect or choose another source video.",
+        "peopleIdle": "Detect people to select a target.",
+        "personCapReached": "Person limit: {count}",
+        "personNumber": "Person {number}",
+        "pickAudio": "Choose an audio node on the Canvas.",
+        "removeDialogue": "Remove dialogue",
+        "lipSyncDurationRange": "{max, select, none {This model takes at least {min} s; the result is {duration} s.} other {This model takes {min}–{max} s; the result is {duration} s.}}",
+        "lipSyncTrackingRange": "{max, select, none {Person tracking takes at least {min} s of video; this run uses {length} s.} other {Person tracking takes {min}–{max} s of video; this run uses {length} s.}}",
+        "choosePerson": "Choose",
+        "chooseDialogueAudio": "Choose",
+        "redetectPeople": "Re-detect",
+        "addDialogue": "Add dialogue",
+        "swapClips": "Swap order",
+        "transition": "Type",
+        "transitionCut": "Cut",
+        "transitionFade": "Crossfade",
+        "transitionWipeLeft": "Wipe left",
+        "transitionWipeRight": "Wipe right",
+        "transitionDuration": "Transition duration",
+        "export": "Export",
+        "editTimeline": "Edit timeline",
+        "preview": "Preview",
+        "previewUnavailable": "Preview unavailable. Try again.",
+        "timelineComposition": "Composition",
+        "timelineEmpty": "The timeline is empty",
+        "timelineProperties": "Clip settings",
+        "timelineExportHint": "Export creates one new video node from this timeline.",
+        "transitionTooShort": "Clips too short for a transition",
+        "timelineSlotHint": "Choose one video; it joins the current video in a transition.",
+        "clipDuration": "Clip duration",
+        "overlapLimit": "At most {limit}, half the length of the shorter clip.",
+        "transitionDurationInvalid": "Enter {min} to {max} s.",
+        "selectedClip": "Selected clip",
+        "selectedClipEmpty": "Select a clip to edit its settings.",
+        "transitionBetween": "Transition",
+        "timelineInstructions": "Drag either end of a clip to set its in and out points, press Swap order to swap the two clips, and set the transition between them. Play the preview, then export.",
+        "videoInputs": "Video inputs",
+        "addVideoSlot": "Add video",
+        "pickVideo": "Click a video node to fill the slot. Press Escape to finish.",
+        "rewind": "Back to start",
+        "pause": "Pause",
+        "sourceDuration": "Source duration",
+        "video": "Video"
       }
     },
     "template": {
@@ -1881,29 +2001,25 @@
       "short-drama-episode": {
         "name": "Short drama episode",
         "description": "Three scenes from one script, joined",
-        "prompt": "(💡 Generate Cast sheet first)Scene 1 of 3 of the short drama written in [📎 Script]: play only scene 1 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. The main character is the person on [📎 Cast sheet]: take from it only that person's face, hair, build and clothes, never the white background or the layout. The characters, the place and the light are the ones the script gives. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 1 are spoken, each once, as the script writes them and in its language; no line of scene 2 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen.",
+        "prompt": "Scene 1 of 3 of the short drama written in [📎 Script]: play only scene 1 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. The main character is the person in [📎 Main character]: take from the picture only that person's face, hair, build and clothes. The characters, the place and the light are the ones the script gives. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 1 are spoken, each once, as the script writes them and in its language; no line of scene 2 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen.",
         "node": {
           "script": {
             "name": "Script",
             "text": "Title: {✏️ the title, e.g. The Letter}\nCharacters: {✏️ who is in it, e.g. Mia, a tired night nurse; Lena, her younger sister}\nPlace and light: {✏️ where and when, e.g. a small hospital break room at night, lit by one flickering fluorescent tube}\n\nScene 1: {✏️ what happens first, with the lines, e.g. Lena bursts in holding a hospital letter. Lena: \"What is this?\"}\n\nScene 2: {✏️ what happens next, with the lines, e.g. Mia admits she has known for months. Mia: \"I wanted to protect you.\"}\n\nScene 3: {✏️ how it ends, with the lines, e.g. Lena tears the letter up, then sits down beside her sister. Lena: \"We tell her together.\"}"
           },
-          "cast": {
-            "name": "Cast sheet",
-            "prompt": "A 16:9 landscape cast sheet of [📎 Main character] only, on a plain white background: on the left, the same person full body from the front, from the side and from the back in one row, standing straight, all at the same scale; on the right, a head-and-shoulders close-up of the face from the front. Face, hair, skin, build and every piece of clothing, shoes and accessories exactly as in the picture; nothing added, no second person, nothing of the picture's background. Even soft light. No text, no labels."
-          },
           "scene-2": {
             "name": "Scene 2",
-            "prompt": "(💡 Generate Cast sheet first)(💡 Generate the first scene first)Scene 2 of 3 of the short drama written in [📎 Script]: play only scene 2 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Short drama episode], which is scene 1: the same people, clothes, place, light and camera position. The main character is the person on [📎 Cast sheet]: take from it only that person's face, hair, build and clothes, never the white background or the layout. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 2 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen."
+            "prompt": "(💡 Generate the first scene first)Scene 2 of 3 of the short drama written in [📎 Script]: play only scene 2 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Short drama episode], which is scene 1: the same people, clothes, place, light and camera position. The main character is the person in [📎 Main character]: take from the picture only that person's face, hair, build and clothes. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 2 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 3 is said. It ends on a held look that leads into the next scene. No music, no text on screen."
           },
           "scene-3": {
             "name": "Scene 3",
-            "prompt": "(💡 Generate Cast sheet first)(💡 Generate Scene 2 first)Scene 3 of 3 of the short drama written in [📎 Script]: play only scene 3 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Scene 2]: the same people, clothes, place, light and camera position. The main character is the person on [📎 Cast sheet]: take from it only that person's face, hair, build and clothes, never the white background or the layout. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 3 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 2 is said. It ends the episode: the camera holds on a face for a beat after the last line. No music, no text on screen."
+            "prompt": "(💡 Generate Scene 2 first)Scene 3 of 3 of the short drama written in [📎 Script]: play only scene 3 as the script gives it, 15 seconds, vertical, with sound, in one continuous shot. It carries straight on from the last frame of [📎 Scene 2]: the same people, clothes, place, light and camera position. The main character is the person in [📎 Main character]: take from the picture only that person's face, hair, build and clothes. Medium shots, faces large in frame, the camera slowly pushing in on whoever speaks. Only the lines the script writes under Scene 3 are spoken, each once, as the script writes them and in its language; no line of scene 1 or 2 is said. It ends the episode: the camera holds on a face for a beat after the last line. No music, no text on screen."
           }
         },
         "input": {
           "character": {
             "name": "Main character",
-            "note": "Add a picture of the main character first, then generate Cast sheet."
+            "note": "Add a picture of the main character first."
           }
         },
         "step": {

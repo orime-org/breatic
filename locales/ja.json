@@ -247,7 +247,16 @@
       "trackingStale": "トラッキング結果が現在の選択と一致しなくなりました。選択範囲をもう一度トラッキングしてください。",
       "transparentSource": "このツールは透明部分のある動画には使えません。",
       "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
-      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。"
+      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。",
+      "lipSyncModelUnavailable": "このリップシンクモデルは利用できません。別のモデルを選んでください。",
+      "lipSyncDurationOutOfRange": "{max, select, none {このモデルの結果は {min} 秒以上である必要があります。} other {このモデルの結果は {min}–{max} 秒である必要があります。}}",
+      "lipSyncTrackingOutOfRange": "{max, select, none {人物トラッキングで処理できる動画は {min} 秒以上です。} other {人物トラッキングで処理できる動画は {min}–{max} 秒です。}}",
+      "lipSyncTooManyPeople": "リップシンクは一度に最大 {max} 人まで対応します。",
+      "lipSyncTooManyDialogues": "リップシンクのセリフは最大 {max} 行です。",
+      "lipSyncPeopleRunning": "人物の検出がまだ実行中です。完了してからもう一度お試しください。",
+      "lipSyncPeopleStale": "検出した人物がこの動画と一致しなくなりました。人物をもう一度検出してください。",
+      "lipSyncStepTooLong": "このリップシンクは長すぎて、1 つの処理ステップで完了できません。セリフか動画を短くしてください。",
+      "lipSyncAnchorTooLate": "人物を検出したフレームが動画の先頭から離れすぎていて、1 回でさかのぼって追跡できません。もっと前のフレームで人物を検出するか、より短い動画か解像度の低い動画を使ってください。"
     },
     "idempotency": {
       "missing": "ページが更新されました。再読み込みしてからもう一度お試しください。",
@@ -468,7 +477,9 @@
       "savingImage": "画像を保存中",
       "checkingModels": "利用できるモデルを確認中",
       "readingGuide": "製品の使い方を確認中",
+      "readingModelUsage": "モデルの使い方を確認中",
       "readingTemplate": "テンプレートを確認中",
+      "readingSkill": "作り方を確認中",
       "understanding": "メディアを確認中",
       "judging": "検討中",
       "searchingConversations": "会話を検索中",
@@ -491,6 +502,7 @@
         "listModels": "利用できるモデルの確認",
         "canvasCapabilities": "Canvas でできることの確認",
         "productGuide": "使い方の確認",
+        "modelUsage": "モデルの使い方の確認",
         "searchConversations": "会話の検索",
         "readConversation": "会話の確認",
         "readNodeHistory": "ノードの履歴の確認",
@@ -500,6 +512,7 @@
         "readMemory": "メモリの確認",
         "other": "{tool} の実行",
         "readTemplate": "テンプレートの確認",
+        "readSkill": "作り方の確認",
         "requestSpace": "Space の読み込み",
         "proposeScene": "3D 生成の提案を作成"
       },
@@ -552,7 +565,37 @@
       "total": "実行で約 {credits} クレジット",
       "totalAtLeast": "実行で {credits} クレジット以上",
       "totalAtMost": "実行で最大 {credits} クレジット",
-      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定"
+      "totalLeftOut": "実行で約 {credits} クレジット、ほか {count} 件は価格未定",
+      "apply": "適用",
+      "applyAndRun": "適用して実行",
+      "where": "{name} 上",
+      "existing": "既存",
+      "rerun": "再生成",
+      "delete": "削除",
+      "deleteNode": "ノード：{name}",
+      "deleteEdge": "接続：{from} → {to}",
+      "locate": "位置を表示",
+      "conflicted": "適用されませんでした：{list}。Agent に Canvas を読み直させてください。",
+      "conflict": {
+        "gone": "「{name}」は Canvas にありません",
+        "type": "「{name}」は別の種類のノードになっています",
+        "locked": "「{name}」はロックされています",
+        "running": "「{name}」は生成中のため削除できません",
+        "model": "「{name}」は提案のあとにモードかモデルが変わりました",
+        "changed": "「{name}」は提案のあとに編集されました"
+      },
+      "field": {
+        "name": "名前",
+        "mode": "モード",
+        "model": "モデル",
+        "outputCount": "数",
+        "prompt": "プロンプト",
+        "text": "テキスト",
+        "lyrics": "歌詞",
+        "shot": "ショット {n}",
+        "multiShot": "ショット",
+        "shotSeconds": "ショット {n} · {before}秒 → {after}秒"
+      }
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -789,6 +832,20 @@
       "sourceGone": "文字起こし元のノードがありません。この文字起こしに線はつながっていません。"
     },
     "generatePanel": {
+      "relaxedModeration": {
+        "title": "審査の緩和を申し込む",
+        "hint": "モデルのコンテンツ審査を緩和します。エンタープライズ限定",
+        "bodySelf": "オンにすると、モデルのコンテンツ審査が緩くなります。契約済みのエンタープライズ専用です。下のメールをお送りください。契約後にオンにできます。",
+        "bodyAdmin": "オンにすると、モデルのコンテンツ審査が緩くなります。契約済みのエンタープライズ専用です。この Project の費用は Studio Admin が支払うため、Studio Admin のアカウントでエンタープライズの契約が必要です。",
+        "to": "宛先",
+        "subject": "件名",
+        "copy": "メールをコピー",
+        "write": "メールを書く",
+        "copied": "メールをコピーしました",
+        "mailSubject": "Breatic エンタープライズの申し込み（審査の緩和）",
+        "mailBody": "ご担当者様\n\n「審査の緩和」を使うため、Breatic エンタープライズを申し込みます。\n\n会社名：\n国または地域：\n用途：\n担当者名と電話番号：\n\nBreatic アカウント：{email}\nStudio：{studio}\n\n生成するコンテンツについて、必要な許可をすべて得ること、未成年者を扱わないこと、同意のない実在の人物を扱わないことを確認します。違反した場合、Breatic は返金なしでアカウントを永久に停止できます。",
+        "mailBodyAdmin": "ご担当者様\n\n「審査の緩和」を使うため、Studio {studio} の Admin アカウントで Breatic エンタープライズを申し込みます。\n\n会社名：\n国または地域：\n用途：\n担当者名と電話番号：\n\nStudio：{studio}\n申請者：{email}\n\n生成するコンテンツについて、必要な許可をすべて得ること、未成年者を扱わないこと、同意のない実在の人物を扱わないことを確認します。違反した場合、Breatic は返金なしでアカウントを永久に停止できます。"
+      },
       "reference": "参照",
       "referenceTip": "Canvas から画像を選んで参照にします",
       "referenceTipAudio": "Canvas から文字を選んで参照にします",
@@ -986,6 +1043,8 @@
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
         "keep_original_sound": "元の音声を保持",
+        "relaxed_moderation": "審査の緩和",
+        "prime": "Prime",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
@@ -1236,6 +1295,7 @@
         "cancelled": "キャンセルしました。",
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "このデプロイでは {model} がまだ設定されていません。{envVars} の設定が必要です。",
+        "relaxed_moderation_not_allowed": "審査の緩和は契約済みのエンタープライズ専用のため、実行されませんでした。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} が Studio Admin のキーを無効として拒否しました。Studio Admin にキーの変更を依頼してください。} no_balance {Studio Admin の {upstream} のキーの残高が不足しています。Studio Admin に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} は Studio Admin のキーでこのモデルを提供していません。Studio Admin に別のアップストリームの選択を依頼してください。} rate_limited {{upstream} が Studio Admin のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {Studio Admin の {upstream} のキーでエラーが発生しました。Studio Admin に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
@@ -1247,6 +1307,9 @@
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
         "tracking_empty": "選択した対象が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
+        "lipsync_no_face": "{person, select, none {使用する範囲で顔が見つからない人物がいます。その人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。} other {使用する範囲で人物 {person} の顔が見つかりません。この人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。}}",
+        "lipsync_rejected": "{person, select, none {モデルがある人物の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。} other {モデルが人物 {person} の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。}}",
+        "lipsync_model_failed": "{person, select, none {モデルがある人物のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。} other {モデルが人物 {person} のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。}}",
         "tracking_rejected": "モデルがこの選択範囲を受け付けませんでした。選択範囲か説明を変えて、もう一度追跡してください。"
       },
       "kind": {
@@ -1405,6 +1468,12 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "リップシンク"
+        },
+        "transitions": {
+          "label": "トランジション"
         },
         "translate": {
           "label": "動画を翻訳"
@@ -1681,7 +1750,58 @@
         "connectionUnavailable": "接続できません",
         "preparingVideo": "動画を準備中…",
         "preparationFailed": "動画を準備できませんでした",
-        "tooLongToPrepare": "準備できる長さを超えています"
+        "tooLongToPrepare": "準備できる長さを超えています",
+        "dialoguePairs": "人物とセリフ",
+        "targetPerson": "対象人物",
+        "dialogueAudio": "セリフ音声",
+        "dialogueStartTime": "開始時間",
+        "dialogueStartInvalid": "0 秒以上の時間を入力してください。",
+        "dialogueStartPastEnd": "{last} 秒以前の時間を入力してください。動画の終わりより後には設定できません。",
+        "dialogueTimingHint": "動画の先頭からの時間です。各音声内の無音は保持されます。",
+        "identifyingPeople": "人物を検出中…",
+        "peopleEmpty": "対象人物が見つかりません。再検出するか、別の動画を選択してください。",
+        "peopleIdle": "人物を検出して対象を選択します。",
+        "personCapReached": "人物は最大 {count} 人です",
+        "personNumber": "人物 {number}",
+        "pickAudio": "Canvas 上の音声ノードを選択してください。",
+        "removeDialogue": "セリフを削除",
+        "lipSyncDurationRange": "{max, select, none {このモデルは {min} 秒以上に対応しています。結果は {duration} 秒です。} other {このモデルは {min}–{max} 秒に対応しています。結果は {duration} 秒です。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物トラッキングは {min} 秒以上の動画に対応しています。今回は {length} 秒を使います。} other {人物トラッキングは {min}–{max} 秒の動画に対応しています。今回は {length} 秒を使います。}}",
+        "choosePerson": "人物を選択",
+        "chooseDialogueAudio": "選択",
+        "redetectPeople": "再検出",
+        "addDialogue": "セリフを追加",
+        "swapClips": "順序を入れ替え",
+        "transition": "種類",
+        "transitionCut": "カット",
+        "transitionFade": "クロスフェード",
+        "transitionWipeLeft": "左ワイプ",
+        "transitionWipeRight": "右ワイプ",
+        "transitionDuration": "切替時間",
+        "export": "書き出し",
+        "editTimeline": "タイムラインを編集",
+        "preview": "プレビュー",
+        "previewUnavailable": "プレビューを利用できません。再試行してください。",
+        "timelineComposition": "合成タイムライン",
+        "timelineEmpty": "タイムラインは空です",
+        "timelineProperties": "クリップ設定",
+        "timelineExportHint": "このタイムラインを新しい動画ノードに書き出します。",
+        "transitionTooShort": "クリップが短すぎてトランジションを追加できません",
+        "timelineSlotHint": "動画を1つ選ぶと、現在の動画とトランジションでつながります。",
+        "clipDuration": "クリップの長さ",
+        "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",
+        "transitionDurationInvalid": "{min}～{max} 秒の値を入力してください。",
+        "selectedClip": "選択中のクリップ",
+        "selectedClipEmpty": "クリップを選択して設定を編集します。",
+        "transitionBetween": "クリップ間のトランジション",
+        "timelineInstructions": "クリップの両端をドラッグしてイン点とアウト点を調整し、「順序を入れ替え」で2つのクリップの順序を入れ替え、その間のトランジションを設定します。再生して確認後、書き出します。",
+        "videoInputs": "動画入力",
+        "addVideoSlot": "動画を追加",
+        "pickVideo": "動画ノードを1つクリックしてスロットに入れます。Escape で終了します。",
+        "rewind": "先頭に戻る",
+        "pause": "一時停止",
+        "sourceDuration": "元の動画の長さ",
+        "video": "動画"
       }
     },
     "template": {
@@ -1881,29 +2001,25 @@
       "short-drama-episode": {
         "name": "ショートドラマ1話",
         "description": "ひとつの台本から三シーン、つなげて一話",
-        "prompt": "(💡 先にキャスト設定を生成してください)[📎 台本] に書かれたショートドラマ全三シーンのうちシーン1：台本のシーン1だけを演じる。15 秒、縦長、音あり、ワンカット。主人公は [📎 キャスト設定] の人物：その人物の顔、髪型、体型、服だけを取り、白い背景やレイアウトは取らない。登場人物、場所、光は台本のとおり。ミディアムショット、顔は画面に大きく、話している人物へカメラがゆっくり寄る。話すのは台本の「シーン1」の下に書かれた台詞だけで、各台詞は一度だけ、台本のとおりに台本の言語で話す。シーン2、3の台詞は一つも話さない。最後は次のシーンへつながる視線で止まる。音楽なし、画面に文字なし。",
+        "prompt": "[📎 台本] に書かれたショートドラマ全三シーンのうちシーン1：台本のシーン1だけを演じる。15 秒、縦長、音あり、ワンカット。主人公は [📎 主人公] の人物：その画像からはその人物の顔、髪型、体型、服だけを取る。登場人物、場所、光は台本のとおり。ミディアムショット、顔は画面に大きく、話している人物へカメラがゆっくり寄る。話すのは台本の「シーン1」の下に書かれた台詞だけで、各台詞は一度だけ、台本のとおりに台本の言語で話す。シーン2、3の台詞は一つも話さない。最後は次のシーンへつながる視線で止まる。音楽なし、画面に文字なし。",
         "node": {
           "script": {
             "name": "台本",
             "text": "タイトル：{✏️ タイトル、例：あの手紙}\n登場人物：{✏️ 誰が出るか、例：ミナ、疲れきった夜勤の看護師。ユナ、その妹}\n場所と光：{✏️ どこで、いつ、例：夜の狭い病院の休憩室、ちらつく蛍光灯が一本}\n\nシーン1：{✏️ 最初に起きること、台詞も、例：ユナが病院からの手紙を持って飛び込んでくる。ユナ「これ、何？」}\n\nシーン2：{✏️ 次に起きること、台詞も、例：ミナが何か月も前から知っていたと認める。ミナ「あなたを守りたかったの」}\n\nシーン3：{✏️ どう終わるか、台詞も、例：ユナは手紙を破り、姉の隣に座る。ユナ「お母さんには一緒に言おう」}"
           },
-          "cast": {
-            "name": "キャスト設定",
-            "prompt": "[📎 主人公] だけを描いた 16:9 の横長のキャスト設定画、無地の白背景：左側に同じ人物の全身の正面、横、背面を一列に、まっすぐ立った姿で同じ大きさに並べ、右側に正面からの顔のバストアップ。顔、髪型、肌、体型、服、靴、アクセサリーのすべてを画像のとおりに。何も足さず、二人目は描かず、画像の背景も入れない。均一でやわらかい光。文字なし、ラベルなし。"
-          },
           "scene-2": {
             "name": "シーン2",
-            "prompt": "(💡 先にキャスト設定を生成してください)(💡 先に最初のシーンを生成してください)[📎 台本] に書かれたショートドラマ全三シーンのうちシーン2：台本のシーン2だけを演じる。15 秒、縦長、音あり、ワンカット。シーン1である [📎 ショートドラマ1話] の最後のフレームからそのまま続く：同じ人物、服、場所、光、カメラ位置。主人公は [📎 キャスト設定] の人物：その人物の顔、髪型、体型、服だけを取り、白い背景やレイアウトは取らない。ミディアムショット、顔は画面に大きく、話している人物へカメラがゆっくり寄る。話すのは台本の「シーン2」の下に書かれた台詞だけで、各台詞は一度だけ、台本のとおりに台本の言語で話す。シーン1、3の台詞は一つも話さない。最後は次のシーンへつながる視線で止まる。音楽なし、画面に文字なし。"
+            "prompt": "(💡 先に最初のシーンを生成してください)[📎 台本] に書かれたショートドラマ全三シーンのうちシーン2：台本のシーン2だけを演じる。15 秒、縦長、音あり、ワンカット。シーン1である [📎 ショートドラマ1話] の最後のフレームからそのまま続く：同じ人物、服、場所、光、カメラ位置。主人公は [📎 主人公] の人物：その画像からはその人物の顔、髪型、体型、服だけを取る。ミディアムショット、顔は画面に大きく、話している人物へカメラがゆっくり寄る。話すのは台本の「シーン2」の下に書かれた台詞だけで、各台詞は一度だけ、台本のとおりに台本の言語で話す。シーン1、3の台詞は一つも話さない。最後は次のシーンへつながる視線で止まる。音楽なし、画面に文字なし。"
           },
           "scene-3": {
             "name": "シーン3",
-            "prompt": "(💡 先にキャスト設定を生成してください)(💡 先にシーン2を生成してください)[📎 台本] に書かれたショートドラマ全三シーンのうちシーン3：台本のシーン3だけを演じる。15 秒、縦長、音あり、ワンカット。[📎 シーン2] の最後のフレームからそのまま続く：同じ人物、服、場所、光、カメラ位置。主人公は [📎 キャスト設定] の人物：その人物の顔、髪型、体型、服だけを取り、白い背景やレイアウトは取らない。ミディアムショット、顔は画面に大きく、話している人物へカメラがゆっくり寄る。話すのは台本の「シーン3」の下に書かれた台詞だけで、各台詞は一度だけ、台本のとおりに台本の言語で話す。シーン1、2の台詞は一つも話さない。このシーンで一話を締めくくる：最後の台詞のあと、カメラはひとつの顔に一拍とどまる。音楽なし、画面に文字なし。"
+            "prompt": "(💡 先にシーン2を生成してください)[📎 台本] に書かれたショートドラマ全三シーンのうちシーン3：台本のシーン3だけを演じる。15 秒、縦長、音あり、ワンカット。[📎 シーン2] の最後のフレームからそのまま続く：同じ人物、服、場所、光、カメラ位置。主人公は [📎 主人公] の人物：その画像からはその人物の顔、髪型、体型、服だけを取る。ミディアムショット、顔は画面に大きく、話している人物へカメラがゆっくり寄る。話すのは台本の「シーン3」の下に書かれた台詞だけで、各台詞は一度だけ、台本のとおりに台本の言語で話す。シーン1、2の台詞は一つも話さない。このシーンで一話を締めくくる：最後の台詞のあと、カメラはひとつの顔に一拍とどまる。音楽なし、画面に文字なし。"
           }
         },
         "input": {
           "character": {
             "name": "主人公",
-            "note": "先に主人公の画像を入れてから、キャスト設定を生成してください"
+            "note": "先に主人公の画像を入れてください"
           }
         },
         "step": {

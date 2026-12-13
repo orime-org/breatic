@@ -18,6 +18,7 @@ import {
   type ParamOption,
 } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
+import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { paramValues } from '@breatic/shared';
 import { modelControls } from '@web/spaces/canvas/generate/model-controls';
@@ -75,6 +76,25 @@ function asString(value: unknown): string | undefined {
  */
 function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
+}
+
+/** Two rows of four buttons; a model offering more durations gets a slider. */
+const DURATION_BUTTONS_MAX = 8;
+
+/**
+ * The slider a model's durations are drawn as: more of them than two rows of
+ * buttons hold, evenly spaced so that every stop of the slider is one of them,
+ * starting at the shortest one the shots allow.
+ * @param values - The durations the model offers, ascending.
+ * @param floor - The fewest seconds the duration may be set to, if any.
+ * @returns The slider's range, or null when the durations stay buttons.
+ */
+function durationSlider(values: readonly number[], floor: number | undefined): { min: number; max: number; step: number } | null {
+  if (values.length <= DURATION_BUTTONS_MAX) return null;
+  const step = values[1] - values[0];
+  if (step <= 0 || values.some((v, i) => i > 0 && v - values[i - 1] !== step)) return null;
+  const min = values.find((v) => floor === undefined || v >= floor);
+  return min === undefined ? null : { min, max: values[values.length - 1], step };
 }
 
 /**
@@ -216,6 +236,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
         disabled: durationFloor !== undefined && v < durationFloor,
       }))
     : [];
+  const slider = durationSlider(durations.map((d) => d.value as number), durationFloor);
   const audioSupported = offers(model, 'generate_audio');
   // Shots (inner#2037): one shot from the prompt, or the shots written out one
   // by one. Its values are English like every value name; only the section
@@ -269,6 +290,14 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   const onSelectDuration = React.useCallback(
     (v: string | number) => onChange({ duration: Number(v) }),
     [onChange],
+  );
+  const onSlideDuration = React.useCallback(
+    (partial: Record<string, number>) => onChange({ duration: partial.duration }),
+    [onChange],
+  );
+  const formatSeconds = React.useCallback(
+    (n: number) => t('canvas.generatePanel.durationSeconds', { n }),
+    [t],
   );
   const onPickShots = React.useCallback(
     (v: string | number) => onSelectShots?.(v as ShotsChoice),
@@ -327,14 +356,29 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           testIdPrefix='generate-video-resolution-option'
           className={durations.length > 0 || shotsShown || audioSupported ? 'mb-3' : undefined}
         />
-        <ParamOptionGroup
-          label={t('canvas.generatePanel.duration')}
-          options={durations}
-          value={value.duration}
-          onSelect={onSelectDuration}
-          testIdPrefix='generate-video-duration-option'
-          className={shotsShown || audioSupported ? 'mb-3' : undefined}
-        />
+        {slider === null ? (
+          <ParamOptionGroup
+            label={t('canvas.generatePanel.duration')}
+            options={durations}
+            value={value.duration}
+            onSelect={onSelectDuration}
+            testIdPrefix='generate-video-duration-option'
+            className={shotsShown || audioSupported ? 'mb-3' : undefined}
+          />
+        ) : (
+          <ParamSliderRow
+            name='duration'
+            label={t('canvas.generatePanel.duration')}
+            min={slider.min}
+            max={slider.max}
+            step={slider.step}
+            value={value.duration}
+            format={formatSeconds}
+            onChange={onSlideDuration}
+            testIdPrefix='generate-video'
+            className={shotsShown || audioSupported ? 'mb-3' : undefined}
+          />
+        )}
         {shotsShown ? (
           <div className={audioSupported ? 'mb-3' : undefined}>
             <ParamOptionGroup

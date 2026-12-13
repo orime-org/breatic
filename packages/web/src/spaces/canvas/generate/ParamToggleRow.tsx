@@ -24,7 +24,6 @@ import * as React from 'react';
 
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
-import { cn } from '@web/lib/utils';
 
 interface ParamToggleRowProps {
   /** The switch's element id, and its test id. */
@@ -37,6 +36,8 @@ interface ParamToggleRowProps {
   onCheckedChange: (next: boolean) => void;
   /** Row spacing from the parent. */
   className?: string;
+  /** A line under the row saying what turning the switch on does. */
+  hint?: string;
   /**
    * Set while a rule holds the switch: it stays pressable but marked
    * `aria-disabled` and dimmed, and a press calls this to say why instead of
@@ -54,6 +55,7 @@ interface ParamToggleRowProps {
  * @param root0.onCheckedChange - Called with the new value.
  * @param root0.className - Row spacing from the parent.
  * @param root0.onLocked - Says why the switch is held, while a rule holds it.
+ * @param root0.hint - A line under the row saying what turning the switch on does.
  * @returns The switch row.
  */
 export function ParamToggleRow({
@@ -63,28 +65,34 @@ export function ParamToggleRow({
   onCheckedChange,
   className,
   onLocked,
+  hint,
 }: ParamToggleRowProps): React.JSX.Element {
   const t = useTranslation();
   const nameId = React.useId();
   return (
-    <div className={cn('flex items-center justify-between gap-3', className)}>
-      <span id={nameId} className='text-xs font-medium text-muted-foreground'>{label}</span>
-      <span className='flex items-center gap-2'>
-        <span aria-hidden='true' className='text-xs text-muted-foreground'>
-          {checked
-            ? t('canvas.generatePanel.switchOn')
-            : t('canvas.generatePanel.switchOff')}
+    <div className={className}>
+      <div className='flex items-center justify-between gap-3'>
+        <span id={nameId} className='text-xs font-medium text-muted-foreground'>{label}</span>
+        <span className='flex items-center gap-2'>
+          <span aria-hidden='true' className='text-xs text-muted-foreground'>
+            {checked
+              ? t('canvas.generatePanel.switchOn')
+              : t('canvas.generatePanel.switchOff')}
+          </span>
+          <Switch
+            id={id}
+            aria-labelledby={nameId}
+            checked={checked}
+            onCheckedChange={onLocked === undefined ? onCheckedChange : onLocked}
+            aria-disabled={onLocked === undefined ? undefined : true}
+            className={onLocked === undefined ? undefined : 'opacity-50'}
+            data-testid={id}
+          />
         </span>
-        <Switch
-          id={id}
-          aria-labelledby={nameId}
-          checked={checked}
-          onCheckedChange={onLocked === undefined ? onCheckedChange : onLocked}
-          aria-disabled={onLocked === undefined ? undefined : true}
-          className={onLocked === undefined ? undefined : 'opacity-50'}
-          data-testid={id}
-        />
-      </span>
+      </div>
+      {hint === undefined ? null : (
+        <p data-testid={`${id}-hint`} className='mt-1.5 text-xs text-muted-foreground'>{hint}</p>
+      )}
     </div>
   );
 }

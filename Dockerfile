@@ -84,9 +84,10 @@ COPY --from=builder /app/packages/shared/package.json ./packages/shared/
 
 COPY --from=builder /app/build-info.json ./build-info.json
 
-# Runtime config, locales
+# Runtime config, locales, the agent's skills
 COPY config/ ./config/
 COPY locales/ ./locales/
+COPY skills/ ./skills/
 COPY package.json pnpm-workspace.yaml ./
 
 # Drizzle migration SQL files (for auto-migrate at startup)

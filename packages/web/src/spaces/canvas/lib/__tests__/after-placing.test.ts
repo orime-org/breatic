@@ -70,10 +70,16 @@ describe('what the canvas puts the user on', () => {
     expect(focus).toEqual({ select: ['g-1'] });
   });
 
+  it('opens the panel of the one node that runs, past the nodes already on the canvas it draws on or deletes', () => {
+    const onCanvas = (name: string, fields: Partial<ProposalNode> = {}): ProposalNode => ({ role: 'generate', type: 'image', name, existing: name, ...fields });
+    const proposal = flow([onCanvas('photo'), generates('Watercolour'), onCanvas('draft', { remove: true })]);
+
+    expect(whatToFocus(proposal, { nodeIds: ['photo', 'n-new', 'draft'] })).toEqual({ select: ['n-new'], panel: { nodeId: 'n-new', type: 'image' } });
+    expect(whatToFocus(flow([onCanvas('photo'), onCanvas('hero', { prompt: [{ text: 'night' }] })]), { nodeIds: ['photo', 'hero'] })).toEqual({ select: ['hero'], panel: { nodeId: 'hero', type: 'image' } });
+    expect(whatToFocus(flow([onCanvas('draft', { remove: true })]), { nodeIds: ['draft'] })).toEqual({ select: [] });
+  });
+
   it('points at nothing when nothing in the flow generates', () => {
-    // The check turns this shape away before a card is drawn, so reaching
-    // here means a payload came in some other way. Leaving the user's
-    // selection alone beats pointing them at a guess.
     const proposal = flow([written('Copy')]);
 
     const focus = whatToFocus(proposal, { nodeIds: ['n-copy'] });

@@ -17,6 +17,7 @@ import {
   modelLabel,
   PANEL_EDITOR_PARAM,
   paramValues,
+  RELAXED_MODERATION,
   storyboardSpec,
   type GenerationNodeType,
   type MissingSource,
@@ -651,7 +652,8 @@ function modelsIn(
         reached
           // A carrier field this mode does not use belongs to another mode of
           // the same model: nothing here fills it and nothing may set it.
-          .filter(([, , by]) => by !== "elsewhere")
+          // Loosening moderation is the user's to turn on, never the Agent's (inner#2376).
+          .filter(([name, , by]) => by !== "elsewhere" && name !== RELAXED_MODERATION)
           .map(([name, spec, by]) => [
             name,
             projectParam(name, spec, by as "canvas" | "panel" | "nothing", entry),

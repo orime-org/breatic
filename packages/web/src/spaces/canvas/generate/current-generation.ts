@@ -13,6 +13,7 @@
 
 import {
   paramsForMode,
+  RELAXED_MODERATION,
   type GenerationNodeType,
   type ModelCatalog,
   type ModelEntry,
@@ -70,23 +71,22 @@ export function currentGeneration(
   const name = pickModelForMode(content.model, mode, content.modelByMode, modeModels);
   const entry = modeModels.find((m) => m.name === name);
   if (!entry) return null;
-  return {
-    mode,
-    model: entry.name,
-    // As the run sends them: the side of a stand-in not in use and its switch
-    // stay behind, and so do params declared for other modes.
-    params: paramsForMode(
-      wireParams(
-        entry,
-        kind === 'audio'
-          ? audioParams(content, models, mode, firstVoiceOf)
-          // The image and video panels send the style images the model takes.
-          : withStyleImages(entry, mode, content.styleImageUrls, resolveModelSwitch(content, entry).params).params,
-      ),
-      entry.params,
-      mode,
+  // As the run sends them: the side of a stand-in not in use and its switch
+  // stay behind, and so do params declared for other modes. Relaxed moderation
+  // stays behind too: the Agent is never offered it (inner#2376), and the
+  // node's stored data still carries it.
+  const { [RELAXED_MODERATION]: _relaxed, ...params } = paramsForMode(
+    wireParams(
+      entry,
+      kind === 'audio'
+        ? audioParams(content, models, mode, firstVoiceOf)
+      // The image and video panels send the style images the model takes.
+        : withStyleImages(entry, mode, content.styleImageUrls, resolveModelSwitch(content, entry).params).params,
     ),
-  };
+    entry.params,
+    mode,
+  );
+  return { mode, model: entry.name, params };
 }
 
 /**

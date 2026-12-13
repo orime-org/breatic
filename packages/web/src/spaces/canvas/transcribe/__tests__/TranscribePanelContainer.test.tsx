@@ -29,7 +29,7 @@ import { useTranscribePreference } from '@web/stores/transcribe-preference';
 const keyPlan = vi.hoisted(() => ({ current: undefined as unknown }));
 vi.mock('@web/data/api/byok', async (importOriginal) => {
   const real = await importOriginal<typeof import('@web/data/api/byok')>();
-  return { ...real, byokApi: { ...real.byokApi, keyPlan: async () => keyPlan.current ?? { payer: 'self', llm: { usesAccountKey: false }, models: {}, upstreamNames: {} } } };
+  return { ...real, byokApi: { ...real.byokApi, keyPlan: async () => keyPlan.current ?? { payer: 'self', llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} } } };
 });
 
 const NODES: CanvasNodeView[] = [
@@ -91,7 +91,7 @@ describe('TranscribePanelContainer', () => {
     ['self', 'Your key'],
     ['admin', 'Studio key'],
   ] as const)('says whose key runs it when the %s payer\'s OpenRouter key does (inner#1953)', async (payer, words) => {
-    keyPlan.current = { payer, payerUserId: null, llm: { usesAccountKey: true }, models: {}, upstreamNames: {} } satisfies KeyPlan;
+    keyPlan.current = { payer, payerUserId: null, llm: { usesAccountKey: true }, relaxedModeration: false, models: {}, upstreamNames: {} } satisfies KeyPlan;
     render(tree(vi.fn()));
     expect(await screen.findByText(words)).toBeInTheDocument();
     const line = screen.getByTestId('transcribe-credit');

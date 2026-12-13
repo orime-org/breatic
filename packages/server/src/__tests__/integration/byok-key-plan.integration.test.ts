@@ -133,6 +133,7 @@ interface KeyPlan {
   payer: "self" | "admin";
   payerUserId: string | null;
   llm: { usesAccountKey: boolean };
+  relaxedModeration: boolean;
   models: Record<string, { upstream: string; availability: { upstreams: { upstream: string; configured: boolean }[] } }>;
   upstreamNames: Record<string, string>;
 }
@@ -245,6 +246,24 @@ describe("GET /api/v1/projects/:id/key-plan", () => {
 
     const asAdmin = await keyPlan(admin.cookie, projectId);
     expect(asAdmin.plan!.payer).toBe("self");
+  });
+
+  it("says every member may turn relaxed moderation on when the Studio's admin has an enterprise agreement in force (inner#2376)", async () => {
+    const admin = await signedIn();
+    const member = await signedIn();
+    const { studioId, projectId } = await seedStudio(admin.userId, "team");
+    await addMember(studioId, member.userId, projectId);
+    expect((await keyPlan(member.cookie, projectId)).plan!.relaxedModeration).toBe(false);
+
+    await sql`UPDATE users SET membership_tier = 'enterprise' WHERE id = ${admin.userId}`;
+    await sql`INSERT INTO enterprise_memberships (user_id, expires_at, entry_timezone, contract_number, team_studios, projects_per_studio, concurrent_editors, studio_members, project_members, storage_bytes, fallback_tier, revision)
+      VALUES (${admin.userId}, '2070-01-01T00:00:00Z', 'UTC', 'TEST-2376', 8, 20, 30, 200, 80, 1099511627776, 'base', 1)`;
+    expect((await keyPlan(member.cookie, projectId)).plan!.relaxedModeration).toBe(true);
+    expect((await keyPlan(admin.cookie, projectId)).plan!.relaxedModeration).toBe(true);
+
+    // The member's own Studio pays for itself.
+    const own = await seedStudio(member.userId, "personal");
+    expect((await keyPlan(member.cookie, own.projectId)).plan!.relaxedModeration).toBe(false);
   });
 
   it("names every upstream as the provider configuration does, so a key failure can say which one", async () => {

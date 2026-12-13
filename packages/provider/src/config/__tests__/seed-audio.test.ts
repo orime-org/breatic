@@ -64,7 +64,7 @@ describe("Seed Audio 1.5 text to audio", () => {
 
   it("sends OpenRouter voice samples and a picture as input references, named as OpenRouter names them", () => {
     expect(buildBody(bindingOf(MODEL, "openrouter"), { prompt: "{{ref:audios:1}} and {{ref:audios:2}} talk", params: { ...base, audios: [VOICE, VOICE] } })).toEqual({
-      input: "@Audio1 and @Audio2 talk",
+      input: "@Audio 1 and @Audio 2 talk",
       speed: 1,
       input_references: [{ type: "input_audio", input_audio: { url: VOICE } }, { type: "input_audio", input_audio: { url: VOICE } }],
       response_format: "mp3",
@@ -106,7 +106,7 @@ describe("Seed Audio 1.5 video to audio", () => {
 
   it("sends OpenRouter the video and the voice samples as input references", () => {
     expect(buildBody(bindingOf(MODEL, "openrouter"), { prompt: "{{ref:audios:1}} narrates", params: { video: CLIP, audios: [VOICE] } })).toEqual({
-      input: "@Audio1 narrates",
+      input: "@Audio 1 narrates",
       input_references: [{ type: "video_url", video_url: { url: CLIP } }, { type: "input_audio", input_audio: { url: VOICE } }],
       response_format: "mp3",
     });

@@ -58,8 +58,8 @@ export type Asked =
   | { state: "running" }
   /** `labels` names each output, in their order, when the upstream names them (a separated track's type). */
   | { state: "done"; outputs: unknown[]; labels?: string[] }
-  /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error fields (such as its code and error), kept as it answered. */
-  | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
+  /** `error` is the upstream's own words, absent when it gave none; `refusal` says it failed the task on the account's side (its balance), as a submit refusal would; `detail` is its own error fields (such as its code and error), kept as it answered. */
+  | { state: "failed"; error?: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
 
 /** What one step answered, for the steps after it and for billing. */
 export interface StepOutput {
@@ -132,6 +132,8 @@ export interface MediaAdapter {
   billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }>;
   /** What a refused submit says, read this upstream's way. */
   refusal(error: HttpStatus): Refusal;
+  /** The upstream's own words in a refused submit's answer, undefined when it holds none. */
+  refusalWords(error: HttpStatus): string | undefined;
   /** Whether the upstream's failure words say a cached clone is gone. */
   gone(kind: string, message: string, id: string): boolean;
   /** The extra step kinds this upstream speaks, and how. */

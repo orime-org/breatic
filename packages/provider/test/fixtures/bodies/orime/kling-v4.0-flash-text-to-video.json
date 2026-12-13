@@ -6,7 +6,8 @@
     {
       "params": {
         "aspect_ratio": "16:9",
-        "duration": 5
+        "duration": 5,
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -14,7 +15,8 @@
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
           "aspect_ratio": "16:9",
-          "duration": 5
+          "duration": 5,
+          "relaxed_moderation": false
         }
       }
     }

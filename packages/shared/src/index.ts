@@ -268,6 +268,10 @@ export type {
   ProposalRefused,
   ProposalAnswer,
   ProposalPrice,
+  ReadCanvas,
+  ReadCanvasNode,
+  ReadGeneration,
+  ReadRecord,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -288,6 +292,7 @@ export type {
 
 export {
   modelCatalogSchema,
+  RELAXED_MODERATION,
   sanitizeModelCatalog,
   PARAM_FILLS,
   IMAGE_GENERATION_MODES,
@@ -304,6 +309,10 @@ export {
   insertRefusal,
   isReferenceMaterial,
   canvasProposalSchema,
+  runsOnRun,
+  GENERATION_SETTINGS,
+  readCanvasSchema,
+  readRecordOf,
   proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
@@ -312,6 +321,7 @@ export {
   hasWords,
   occurrences,
   feedsOf,
+  slotEdgesInto,
   layersOf,
   layoutFeedsOf,
   TEMPLATE_GUIDE_KEY,
@@ -1254,6 +1264,7 @@ export {
   readMiniToolPlanJobReport,
   type MiniToolPlanRecipe,
   type MiniToolPlanPixelRect,
+  type MiniToolPlanFrameCrop,
   type MiniToolPlanExact,
   type MiniToolPlanInterval,
   type MiniToolPlanGrid,
@@ -1263,6 +1274,11 @@ export {
   type MiniToolPlanColorInputs,
   type MiniToolPlanEditEncode,
   type MiniToolPlanEditStitch,
+  type MiniToolPlanStemMix,
+  type MiniToolPlanLipsyncFaces,
+  type MiniToolPlanLipsyncClip,
+  type MiniToolPlanLipsyncStem,
+  type MiniToolPlanLipsyncComposite,
   type MiniToolPlanDetectorProfile,
   type MiniToolPlanAnalysisTarget,
   type MiniToolPlanTarget,

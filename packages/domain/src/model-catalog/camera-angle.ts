@@ -31,8 +31,8 @@ function wrongAxis(axis: CameraAngleAxis, paramName: string, spec: unknown): str
     return `declares camera_angle ${axis} '${paramName}', which is not one of its params`;
   }
   const declared = spec as Record<string, unknown>;
-  if (declared.fill !== "panel" || typeof declared.label !== "string") {
-    return `declares camera_angle ${axis} '${paramName}', which is not a labelled panel param`;
+  if (declared.fill !== "tool" || typeof declared.label !== "string") {
+    return `declares camera_angle ${axis} '${paramName}', which is not a labelled tool param`;
   }
   const steps = CAMERA_ANGLE_GRID[axis];
   const grid: readonly number[] = steps;
@@ -57,7 +57,7 @@ function wrongAxis(axis: CameraAngleAxis, paramName: string, spec: unknown): str
 
 /**
  * Assert that every model in one modality that declares a camera pose names
- * three of its own labelled panel ranges, each walking exactly its axis's
+ * three of its own labelled tool ranges, each walking exactly its axis's
  * grid, defaulting to the shared reset pose and naming every step of it in
  * `value_labels`.
  * @param modality - The modality being loaded, named in the error.

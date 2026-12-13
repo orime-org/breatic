@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { sceneCutsAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
 import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
+import { VIDEO_TOOL_SYNC_MODES } from "@shared/mini-tools/lipsync-timeline.js";
 import { CONTAINER_FAILURES } from "@shared/mini-tools/types.js";
 import { EDIT_FILE_TIERS } from "@shared/mini-tools/video-encode-plan.js";
 import { ingestMeasurements } from "@shared/upload/ingest-client.js";
@@ -16,9 +17,11 @@ import { miniToolPlanRecipeInputs, type MiniToolPlanExact, type MiniToolPlanReci
 export { miniToolPlanRecipeInputs } from "@shared/upload/mini-tool-plan-types.js";
 
 export type {
-  MiniToolPlanRecipe, MiniToolPlanPixelRect, MiniToolPlanFrameTarget, MiniToolPlanExact, MiniToolPlanInterval, MiniToolPlanTarget,
+  MiniToolPlanRecipe, MiniToolPlanPixelRect, MiniToolPlanFrameCrop, MiniToolPlanFrameTarget, MiniToolPlanExact, MiniToolPlanInterval, MiniToolPlanTarget,
   MiniToolPlanAnalysisTarget, MiniToolPlanDetectorProfile, MiniToolPlanGrid, MiniToolPlanToolSource, MiniToolPlanFrames, MiniToolPlanChunkRef,
-  MiniToolPlanColorInputs, MiniToolPlanEditEncode, MiniToolPlanEditStitch,
+  MiniToolPlanColorInputs, MiniToolPlanEditEncode, MiniToolPlanEditStitch, MiniToolPlanStemMix, MiniToolPlanLipsyncFaces, MiniToolPlanLipsyncClip,
+  MiniToolPlanLipsyncStem, MiniToolPlanLipsyncComposite, MiniToolPlanClipPlacement, MiniToolPlanTransitionProfile, MiniToolPlanStitchClip,
+  MiniToolPlanTransitionStitch, MiniToolPlanWindowClip, MiniToolPlanTransitionWindow,
 } from "@shared/upload/mini-tool-plan-types.js";
 
 const inputId = z.uuid();
@@ -28,6 +31,9 @@ const count = z.number().int().positive();
 const profile = sceneCutsAnalysisInputSchema.shape.profile;
 const pixelRect = z.strictObject({ x: index, y: index, width: z.number().int().positive(), height: z.number().int().positive() });
 const frames = z.strictObject({ start: index, end: index }).refine((value) => value.end > value.start);
+// A crop in a frame's display geometry: the geometry it was saved against and an integer rectangle inside it.
+const frameCrop = z.strictObject({ sourceWidth: z.number().int().positive(), sourceHeight: z.number().int().positive(), rect: pixelRect })
+  .refine((crop) => crop.rect.x + crop.rect.width <= crop.sourceWidth && crop.rect.y + crop.rect.height <= crop.sourceHeight);
 
 /**
  * Sign of a − b for exact rationals with positive denominators.
@@ -86,6 +92,27 @@ const windowGrid = z.strictObject({ fps: z.number().int().positive(), frameCount
 const frameSize = z.strictObject({ width: side, height: side });
 const channel = z.number().int().min(0).max(255);
 const editTier = z.enum(EDIT_FILE_TIERS);
+// The lip-sync stitch's audio: every person's stem summed, replacing the original's (execution design §9.2).
+const stemMix = z.strictObject({ kind: z.literal("mix"), inputs: z.array(inputId).min(1) });
+// The frozen lip-sync timeline (execution design §9.2, §13.4); every lip-sync step maps through the prepared video's grid.
+const positiveSeconds = z.number().finite().positive();
+const lipsyncTimeline = z.strictObject({ duration: positiveSeconds, videoDuration: positiveSeconds, syncMode: z.enum(VIDEO_TOOL_SYNC_MODES) });
+const cropSize = z.number().int().positive();
+const containerEncode = z.strictObject({ crf: z.number().int().min(0).max(51), preset: x264PresetSchema });
+// The transition output profile (frames-split §7.17 transition profile row): alpha with VP9 and yuva420p, none with H.264 and
+// yuv420p, even H.264 sides, timeBase 1/fps, SDR BT.709.
+const transitionProfile = z.strictObject({
+  width: side, height: side, fps: positiveRationalSchema, timeBase: positiveRationalSchema, pixFmt: z.enum(["yuv420p", "yuva420p"]),
+  color: z.strictObject({ matrix: z.literal("bt709"), range: z.literal("tv"), primaries: z.literal("bt709"), transfer: z.literal("bt709") }),
+  codec: z.enum(["h264", "vp9"]), encode: containerEncode, alpha: z.boolean(),
+}).refine((value) => value.alpha === (value.codec === "vp9") && value.alpha === (value.pixFmt === "yuva420p"), "Alpha goes with VP9 and yuva420p")
+  .refine((value) => value.codec === "vp9" || (value.width % 2 === 0 && value.height % 2 === 0), "An H.264 output has even sides")
+  .refine((value) => value.fps.numerator * value.timeBase.numerator === value.fps.denominator * value.timeBase.denominator, "The time base is 1/fps");
+// A transition clip's place (execution design §13.5): its first frame on the output grid, its in-point on its own grid.
+const placement = z.strictObject({ startFrame: index, inFrame: index });
+const stitchClip = z.strictObject({ inputId, grid, placement, frameCount: count, audio: z.boolean() });
+// `fit`: where the clip sits on the output frame, the rectangle its encode chunks use too (`transitionFitRect`, §7.17).
+const windowClip = z.strictObject({ inputId, grid, source: toolSource, placement, colorMatrix: z.string().min(1), toneMap: z.enum(["none", "sdr-bt709"]), fit: pixelRect });
 
 /** Output and diagnostic byte ceilings frozen from the task's runtime configuration. */
 export const miniToolPlanLimitsSchema = z.strictObject({
@@ -98,9 +125,11 @@ const frameTarget = z.strictObject({
   width: z.number().int().positive(), height: z.number().int().positive(), colorMatrix: z.string().min(1), toneMap: z.enum(["none", "sdr-bt709"]),
   pngBitDepth: z.union([z.literal(8), z.literal(16)]), alpha: z.enum(["none", "straight"]),
 });
-// §7.17 frame row: one grid frame of the tool source and its PNG target.
-const gridFrame = z.strictObject({ kind: z.literal("frame"), ...stillRecipe, target: frameTarget })
-  .refine((recipe) => recipe.frameIndex < recipe.grid.frameCount, "The frame lies on the grid");
+// §7.17 frame row: one grid frame of the tool source and its PNG target; a crop names the target's display geometry (a
+// person's thumbnail, execution design §13.4).
+const gridFrame = z.strictObject({ kind: z.literal("frame"), ...stillRecipe, target: frameTarget, crop: frameCrop.optional() })
+  .refine((recipe) => recipe.frameIndex < recipe.grid.frameCount, "The frame lies on the grid")
+  .refine((recipe) => recipe.crop === undefined || (recipe.crop.sourceWidth === recipe.target.width && recipe.crop.sourceHeight === recipe.target.height), "A crop is in the target's display geometry");
 const analysisTarget = z.strictObject({ width: side, height: side, colorMatrix: z.string().min(1), toneMap: z.enum(["none", "sdr-bt709"]) });
 /** The explicit colour inputs the probe read (§4.3 colour/HDR row), which an edit chunk decodes with. */
 export const miniToolPlanColorInputsSchema = z.strictObject({
@@ -113,6 +142,8 @@ const recipeUnion = z.discriminatedUnion("kind", [
   gridFrame,
   // §7.17 segment row: grid frames [k0, k1) re-encoded from the tool source, the original's audio over them.
   z.strictObject({ kind: z.literal("segment"), ...windowRecipe, ...audioRef }).refine(framesOnGrid),
+  // The people on one anchor grid frame (execution design §9.1).
+  z.strictObject({ kind: z.literal("people"), ...stillRecipe, target: frameTarget, profile }).refine((recipe) => recipe.frameIndex < recipe.grid.frameCount, "The anchor lies on the grid"),
   z.strictObject({ kind: z.literal("scene_cuts"), inputId, grid, source: toolSource, frames, profile, target: analysisTarget }).refine(framesOnGrid),
   gridCount,
   // §7.17 edit_encode: one edit-file chunk at its tier, the plan's explicit colour inputs, tone mapped once for HDR.
@@ -120,15 +151,19 @@ const recipeUnion = z.discriminatedUnion("kind", [
     kind: z.literal("edit_encode"), inputId, grid, source: toolSource, frames,
     edit: z.strictObject({ profile: editTier, crf: z.number().int().min(0).max(51), preset: x264PresetSchema }), color: colorInputs, toneMap: z.enum(["none", "sdr-bt709"]),
   }).refine(framesOnGrid),
-  // One encode chunk of an output over its grid frames.
-  z.strictObject({ kind: z.literal("chunk_encode"), ...windowRecipe }).refine(framesOnGrid, "A chunk's frames lie on its grid"),
+  // One encode chunk of an output over its grid frames. A transition chunk names its profile and where its clip sits, both
+  // or neither; its frames are then output frames, which may run past its clip's grid.
+  z.strictObject({ kind: z.literal("chunk_encode"), ...windowRecipe, profile: transitionProfile.optional(), placement: placement.optional() })
+    .refine((recipe) => (recipe.profile === undefined) === (recipe.placement === undefined), "A transition chunk names its profile and placement")
+    .refine((recipe) => recipe.profile !== undefined || framesOnGrid(recipe), "A chunk's frames lie on its grid"),
   // Each chunk is a bound job input with its grid frames. A single-source stitch names the original its audio comes from, the
-  // grid and the target; an edit stitch names the grid and the tier only. One object holds both forms so the union keeps one
-  // option per kind.
+  // grid and the target; an edit stitch names the grid and the tier only; a transition stitch names both clips, the
+  // crossfade window and the profile. One object holds the forms so the union keeps one option per kind.
   z.strictObject({
     kind: z.literal("stitch"), chunks: z.array(chunkRef).min(1),
-    inputId: inputId.optional(), grid: grid.optional(), audio: z.boolean().optional(), target: target.optional(),
+    inputId: inputId.optional(), grid: grid.optional(), audio: z.union([z.boolean(), stemMix]).optional(), target: target.optional(),
     edit: z.strictObject({ profile: editTier }).optional(),
+    clips: z.tuple([stitchClip, stitchClip]).optional(), crossfade: windowRef.nullable().optional(), profile: transitionProfile.optional(),
   }).superRefine((recipe, ctx) => {
     /**
      * Whether the recipe names a field.
@@ -137,10 +172,13 @@ const recipeUnion = z.discriminatedUnion("kind", [
      * @throws {never} Never.
      */
     const has = (key: string): boolean => Object.hasOwn(recipe, key);
-    const single = ["inputId", "grid", "audio", "target"].every(has) && !has("edit");
-    const edit = ["grid", "edit"].every(has) && !["inputId", "audio", "target"].some(has);
-    if (!(single || edit)) ctx.addIssue({ code: "custom", message: "A stitch is single-source or an edit file, completely" });
-    if (recipe.chunks.some((chunk) => chunk.inputId === recipe.inputId)) ctx.addIssue({ code: "custom", path: ["chunks"], message: "A chunk is never a source input" });
+    const transitionKeys = ["clips", "crossfade", "profile"];
+    const single = ["inputId", "grid", "audio", "target"].every(has) && !["edit", ...transitionKeys].some(has);
+    const edit = ["grid", "edit"].every(has) && !["inputId", "audio", "target", ...transitionKeys].some(has);
+    const transition = transitionKeys.every(has) && !["inputId", "grid", "audio", "target", "edit"].some(has);
+    if (!(single || edit || transition)) ctx.addIssue({ code: "custom", message: "A stitch is single-source, an edit file or a transition, completely" });
+    const sources = [recipe.inputId, ...(recipe.clips ?? []).map((clip) => clip.inputId), ...(typeof recipe.audio === "object" ? recipe.audio.inputs : [])];
+    if (recipe.chunks.some((chunk) => sources.includes(chunk.inputId))) ctx.addIssue({ code: "custom", path: ["chunks"], message: "A chunk is never a source input" });
     if (recipe.chunks.some((chunk, at) => chunk.frames.start !== (at === 0 ? recipe.chunks[0]!.frames.start : recipe.chunks[at - 1]!.frames.end))) {
       ctx.addIssue({ code: "custom", path: ["chunks"], message: "Chunks follow one another on the grid" });
     }
@@ -153,6 +191,13 @@ const recipeUnion = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("bria_mask"), inputId, fps: positiveRationalSchema, range: windowRef, model: modelGrid, target: frameSize }),
   z.strictObject({ kind: z.literal("model_window"), ...windowRecipe, model: windowGrid, frame: frameSize, sourceRoi: pixelRect, fill: z.tuple([channel, channel, channel]), span: interval }),
   z.strictObject({ kind: z.literal("model_window_mask"), model: windowGrid, frame: frameSize, sourceRoi: pixelRect, span: interval }),
+  // One chunk of a transition's overlap window: both clips on their own grids, the chunk's output frames inside the window;
+  // each clip is converted with its own plan's matrix and tone mapping before the blend.
+  z.strictObject({
+    kind: z.literal("transition_window"), clips: z.tuple([windowClip, windowClip]),
+    frames, window: windowRef, transition: z.enum(["fade", "wipeLeft", "wipeRight"]), profile: transitionProfile,
+  }).refine((recipe) => recipe.frames.start >= recipe.window.startFrame && recipe.frames.end <= recipe.window.startFrame + recipe.window.frameCount,
+    "The chunk's frames lie inside the window"),
   // The frame of a model result whose PTS is nearest `time` in presentation seconds, the earlier one on a tie (§10.5, §12.5).
   z.strictObject({ kind: z.literal("frame_at"), inputId, time, target: frameSize }),
   // The erase or expand composite over grid frames (execution design §8.1, §10.4, §10.5); one object holds both modes.
@@ -178,6 +223,25 @@ const recipeUnion = z.discriminatedUnion("kind", [
       const previous = backgrounds[at - 1];
       if (previous !== undefined && compare(background.window.start, previous.window.start) <= 0) ctx.addIssue({ code: "custom", path: ["backgrounds", at], message: "Windows run in order" });
     });
+  }),
+  // The lip-sync steps (frames-split §7.17 lipsync rows): every object is a bound input named by its inputId.
+  z.strictObject({ kind: z.literal("lipsync_faces"), inputId, track: inputId, profile }),
+  // The clip is encoded at the plan's frozen container encode, as the composite's target is.
+  z.strictObject({ kind: z.literal("lipsync_clip"), inputId, faces: inputId, track: inputId, cropSize, timeline: lipsyncTimeline, grid, encode: containerEncode }),
+  z.strictObject({ kind: z.literal("lipsync_stem"), rows: z.array(z.strictObject({ inputId, startTime: time })).min(1), duration: positiveRationalSchema }),
+  // Its frames are result frames, which may run past the source grid (silence, loop, bounce, remap), so no framesOnGrid.
+  z.strictObject({
+    kind: z.literal("lipsync_composite"), ...windowRecipe, timeline: lipsyncTimeline,
+    persons: z.array(z.strictObject({ result: inputId, faces: inputId, track: inputId, cropSize })).min(1),
+    // The prepared video's geometry (§5.3 model-input row): every track and face table is in its pixels, and its picture
+    // rectangle is what the output's picture shows.
+    prepared: z.strictObject({ width: side, height: side, displayRect: pixelRect.nullable() })
+      .refine((value) => value.displayRect === null || (value.displayRect.x + value.displayRect.width <= value.width && value.displayRect.y + value.displayRect.height <= value.height)),
+    // The plan's frozen raw disk budget: a chunk whose source goes back decodes its source window to a raw file within it
+    // (execution design §9.3).
+    rawDiskBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    // The plan's frozen face feather: each face's edge is feathered over this fraction of its shorter side.
+    feather: z.number().min(0).max(1),
   }),
 ]);
 /**

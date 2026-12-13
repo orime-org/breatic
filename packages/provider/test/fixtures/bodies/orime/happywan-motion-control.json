@@ -1,0 +1,26 @@
+{
+  "model": "happywan-motion-control",
+  "upstream": "orime",
+  "model_id": "happywan-motion-control",
+  "runs": [
+    {
+      "params": {
+        "generate_audio": true,
+        "prime": false,
+        "resolution": "720p",
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "happywan-motion-control",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "generate_audio": true,
+          "resolution": "720p",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

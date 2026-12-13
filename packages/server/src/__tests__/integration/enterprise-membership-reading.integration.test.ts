@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { db, initCore, getHonouredTierForUser, getEnterpriseMembershipProfile, getMembershipReadingForUser, getMembershipForUser, getLimitsForStudio, getStudioStorageQuota, getMembershipLimits, getMembershipConfig, lockLimitsForUser } from "@breatic/core";
+import { db, initCore, getHonouredTierForUser, getEnterpriseMembershipProfile, getMembershipReadingForUser, getMembershipForUser, getLimitsForStudio, getStudioStorageQuota, getMembershipLimits, getMembershipConfig, hasActiveAgreement, lockLimitsForUser } from "@breatic/core";
 import { tierLimitsSchema } from "@breatic/shared";
 import { waitUntilBlockedOn } from "./lock-probe.js";
 
@@ -138,6 +138,18 @@ describe("enterprise membership unified reads", () => {
     expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(agreed);
     expect(await getMembershipForUser(userId)).toEqual({ tier: "enterprise", limits: null, storageLimitBytes: limits.storage_bytes });
     expect(await getStudioStorageQuota(studioId)).toEqual({ adminUserId: userId, storageBytes: limits.storage_bytes, enterprise: true });
+  });
+  it("counts an agreement only while it is in force (inner#2376)", async () => {
+    const signed = await account("enterprise");
+    await enterprise(signed.userId, "2070-01-01T00:00:00Z");
+    const ended = await account("enterprise");
+    await enterprise(ended.userId, "2000-01-01T00:00:00Z");
+    const [unsigned, team] = [await account("enterprise"), await account("team")];
+    expect(await hasActiveAgreement(signed.studioId)).toBe(true);
+    for (const other of [ended, unsigned, team]) expect(await hasActiveAgreement(other.studioId)).toBe(false);
+    // The Studio's payer is whoever administers it now.
+    await sql`update studio_members set user_id=${team.userId} where studio_id=${signed.studioId}`;
+    expect(await hasActiveAgreement(signed.studioId)).toBe(false);
   });
   it.each(["base", "self_hosted"])("restores expired %s origin", async (fallback) => {
     const { userId, studioId } = await account("enterprise");

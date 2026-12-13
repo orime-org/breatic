@@ -8,7 +8,8 @@
         "duration": 5,
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
-        "resolution": "768p"
+        "resolution": "768p",
+        "relaxed_moderation": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -18,7 +19,8 @@
           "duration": 5,
           "image": "https://example.com/image.png",
           "end_image": "https://example.com/end_image.png",
-          "resolution": "768p"
+          "resolution": "768p",
+          "relaxed_moderation": false
         }
       }
     }

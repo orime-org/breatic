@@ -14,18 +14,19 @@
  * document to its start, a canvas by level of detail.
  */
 
-import type { QueryClient } from '@tanstack/react-query';
 import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
-import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
+import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
 
-import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
+import { readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
-import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
+import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
+import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 import type { FitInput } from '@web/pages/project/chat/canvas-fit';
 import { canvasGraphs } from '@web/stores/canvas-graph';
@@ -88,32 +89,37 @@ function selectedOn(spaceId: string, nodes: ReadonlyArray<{ id: string; parentId
   return ids;
 }
 
+/** A canvas read: what is fitted for the Agent, and every link on the canvas, for the read record. */
+export interface CanvasRead extends FitInput {
+  links: readonly CanvasEdge[];
+}
+
 /**
  * A synced canvas's nodes and the links between them, each node with the run
  * settings of the model it would run and whether the user selected it, as a
  * read of Spaces the Agent asked for gives it.
  * @param doc - The canvas document, synced.
  * @param spaceId - The canvas, whose render buffer says what is selected.
- * @param queryClient - Holds each model's first voice.
  * @param catalog - The model catalog.
+ * @param firstVoiceOf - Reads each model's first voice.
  * @param picked - Only these nodes, and a group's members with it; every node when absent.
- * @returns The canvas, empty when none of the nodes can be handed over.
+ * @returns The canvas and every link on it, empty when none of the nodes can be handed over.
  */
 export function readCanvas(
   doc: Y.Doc,
   spaceId: string,
-  queryClient: QueryClient,
   catalog: ModelCatalog,
+  firstVoiceOf: FirstVoiceOf,
   picked?: readonly string[],
-): FitInput {
+): CanvasRead {
   const nodes = readNodes(doc);
-  // A first voice that is not cached is left out: nothing is asked for here.
+  const links = readEdges(doc);
   const snapshot = snapshotOfPick(
-    { nodes, edges: readEdges(doc) },
+    { nodes, edges: links },
     picked ?? nodes.map((n) => n.id),
-    pickReaders(queryClient, catalog, doc),
+    pickReaders(catalog, doc, firstVoiceOf),
   );
-  if (snapshot === null) return { nodes: [], edges: [] };
+  if (snapshot === null) return { nodes: [], edges: [], links: [] };
   const selected = selectedOn(spaceId, nodes);
   return {
     nodes: snapshot.nodes.map((entry) => {
@@ -125,6 +131,7 @@ export function readCanvas(
       return fitNodeOf(entry, descriptors, selected.has(entry.id));
     }),
     edges: snapshot.edges,
+    links,
   };
 }
 
@@ -136,18 +143,31 @@ export interface FittedCanvas {
 }
 
 /**
- * A canvas fitted to the limit by level of detail.
+ * A canvas fitted to the limit by level of detail, and the read record the
+ * server keeps beside it (inner#2039): each node's fields whole, and how the
+ * fit handed it to the model.
  * @param canvas - The canvas.
  * @param max - The limit.
- * @returns What goes.
+ * @param space - The canvas's Space.
+ * @param space.id - Its id.
+ * @param space.name - Its name.
+ * @returns What goes, and the record.
  */
-export function fitCanvasContent(canvas: FitInput, max: number): FittedCanvas {
+export function fitCanvasContent(canvas: CanvasRead, max: number, space: { id: string; name: string }): FittedCanvas & { canvas: ReadCanvas } {
   const fitted = fitCanvas(canvas, max);
+  const record = {
+    canvas: readCanvasOf(
+      canvas.nodes.map((n) => n.whole as PickSnapshot['nodes'][number]),
+      canvas.links,
+      space,
+      (id) => fitted.fits.get(id) ?? { partial: true, cut: [] },
+    ),
+  };
   // A canvas with nothing on it goes as empty, as an empty document does.
-  if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail };
+  if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail, ...record };
   // Past the limit only once every node went unlisted, which the detail says:
   // the canvas goes as empty, saying how long it was.
-  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail };
+  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail, ...record };
 }
 
 /** Content kept, and how long it was before it was cut. */
@@ -196,14 +216,14 @@ export function clipDocument(blocks: readonly ReadBlock[], max: number, first = 
   let content = '';
   const shown: ChatDocumentBlock[] = [];
   for (const [i, piece] of pieces.entries()) {
-    const { id, type, text, lossy } = blocks[i]!;
+    const { id, type, text, lossy } = blocks[i];
     if (content.length + piece.length <= max) {
       content += piece;
       shown.push({ id, type, text, lossy, partial: false });
       continue;
     }
     const kept = clipSpaceContent(piece, max - content.length).text;
-    if (kept.length >= piece.length - blocks[i]!.markdown.length) {
+    if (kept.length >= piece.length - blocks[i].markdown.length) {
       content += kept;
       shown.push({ id, type, text: '', lossy, partial: true });
     }

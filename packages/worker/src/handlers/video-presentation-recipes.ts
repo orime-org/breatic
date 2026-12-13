@@ -212,6 +212,19 @@ export function frameRecipeOf(version: VideoPresentationVersion, input: ToolInpu
 }
 
 /**
+ * The people detector on the anchor's grid frame (§7.17 people anchor row).
+ * @param version - The frozen selected version.
+ * @param input - The tool input it reads.
+ * @param frameIndex - The anchor's grid frame.
+ * @param profile - The frozen detector profile.
+ * @returns The recipe.
+ * @throws {never} Never.
+ */
+export function peopleRecipeOf(version: VideoPresentationVersion, input: ToolInput, frameIndex: number, profile: MiniToolPlanDetectorProfile): MiniToolPlanRecipe {
+  return { kind: 'people', inputId: input.inputId, grid: input.grid, source: input.source, frameIndex, target: frameTarget(version), profile };
+}
+
+/**
  * The scene detector over a range of grid frames.
  * @param version - The frozen selected version.
  * @param input - The tool input it reads.

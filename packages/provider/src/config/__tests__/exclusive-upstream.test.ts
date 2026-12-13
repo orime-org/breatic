@@ -11,6 +11,7 @@ const pricing = { kind: "formula", base_price: 10_000, formula: "", discount_rat
 /** The settings shared's prompt builders write into a model's prompt (`PROMPT_BUILDERS` in `packages/shared/src/send-params.ts`). */
 const PROMPT_BORNE: Readonly<Record<string, readonly string[]>> = {
   "nano-banana-2": ["enable_camera", "camera", "lens", "focal_length", "aperture"],
+  "nano-banana-3-text-to-image": ["enable_camera", "camera", "lens", "focal_length", "aperture"],
   "nano-banana-2-relight": ["light_azimuth", "light_elevation", "light_color", "light_color_hex", "light_intensity", "light_quality", "light_reference", "aspect_ratio"],
 };
 

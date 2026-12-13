@@ -119,3 +119,37 @@ export async function restoreRealCatalog(): Promise<void> {
   const env = await import("./catalog-env.js");
   env.restoreProcessEnv();
 }
+
+/**
+ * The yaml lines of a fixture model's usage notes, which the loader requires of every model.
+ * @param slots - The model's slot names, each of which needs a note.
+ * @returns Lines indented to sit under a model entry.
+ */
+export function fixtureUsage(slots: readonly string[]): string[] {
+  const inputs = slots.length === 0 ? ["      inputs: {}"] : ["      inputs:", ...slots.map((slot) => `        ${slot}: "What ${slot} is to the fixture."`)];
+  return [
+    "    usage:",
+    '      strengths: "What the fixture does well."',
+    '      limits: "What the fixture cannot do."',
+    ...inputs,
+    '      prompt: "What the fixture prompt can point at."',
+    "      sources:",
+    '        - "https://example.com/fixture"',
+  ];
+}
+
+/**
+ * The slot names in yaml param lines indented under `params:`.
+ * @param params - The param lines.
+ * @returns Each param whose block declares a canvas or pool fill.
+ */
+export function slotsOf(params: readonly string[]): string[] {
+  const slots: string[] = [];
+  let current: string | undefined;
+  for (const line of params) {
+    const name = /^ {6}([A-Za-z_]+):\s*$/.exec(line);
+    if (name !== null) current = name[1];
+    else if (current !== undefined && /^ {8}fill:\s*"?(canvas|pool)"?\s*$/.test(line) && !slots.includes(current)) slots.push(current);
+  }
+  return slots;
+}

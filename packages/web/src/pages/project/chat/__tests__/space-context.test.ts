@@ -8,7 +8,6 @@
  * cut at a limit; and the Space list a message carries, cut to its limit.
  */
 
-import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { ModelCatalog } from '@breatic/shared';
@@ -29,10 +28,9 @@ vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => 
   peekDocumentEditor: (name: string) => editors.get(name),
 }));
 
-const { addEdge, addNode } = await import('@web/data/yjs/canvas-space');
+const { addEdge, addNode, setNodeMode } = await import('@web/data/yjs/canvas-space');
 const { canvasGraphs } = await import('@web/stores/canvas-graph');
 const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
-const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
 const { readTopBlocks } = await import('@web/spaces/document/document-blocks-read');
 const { anchoredMediaIds } = await import('@web/spaces/document/document-comment-media');
@@ -49,16 +47,6 @@ const canvas: ProjectSpace = { id: 'c1', name: 'Cast', type: 'canvas', createdAt
 const doc: ProjectSpace = { id: 'd1', name: 'Storyboard', type: 'document', createdAt: 2 };
 const timeline: ProjectSpace = { id: 't1', name: 'Edit', type: 'timeline', createdAt: 3 };
 const spaces = [canvas, doc, timeline];
-
-/**
- * A client with the catalog cached, as a canvas that has drawn once holds it.
- * @returns The client.
- */
-function warmClient(): QueryClient {
-  const client = new QueryClient();
-  client.setQueryData(modelCatalogQuery().queryKey, CATALOG);
-  return client;
-}
 
 /**
  * Mark a canvas Space open and synced in this tab.
@@ -95,14 +83,33 @@ type PackedCanvas = ReturnType<typeof fitCanvasContent> & { state: 'read' };
  * @returns What goes.
  */
 function packCanvas(max: number): PackedCanvas {
-  const read = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, warmClient(), CATALOG);
-  return { state: 'read', ...fitCanvasContent(read, max) };
+  const read = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, CATALOG, () => null);
+  return { state: 'read', ...fitCanvasContent(read, max, { id: canvas.id, name: canvas.name }) };
 }
 
 beforeEach(() => {
   _resetForTests();
   synced.clear();
   editors.clear();
+});
+
+describe('reading a canvas for the Agent with each first voice (implementation adversary round 1, G1)', () => {
+  it('names an audio node\'s first voice through the reader it is given, so the read and the press agree', () => {
+    const speech = {
+      name: 'speech', display_name: 'Speech', modality: 'audio', mode: ['tts'], description: '', guide: '', tier: 'optional',
+      generation_time: 10, takes_prompt: true, params: { voice_id: { description: '', default: null, remote_source: 'voices' } },
+      availability: { upstreams: [] },
+    };
+    const catalog = { ...CATALOG, audio: [speech], total: 1 } as unknown as ModelCatalog;
+    const name = openCanvas();
+    addNode(PID, canvas.id, { id: 'a1', type: 'audio', position: { x: 0, y: 0 }, data: { name: 'Voice', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] } });
+    setNodeMode(PID, canvas.id, 'a1', 'tts', 'speech', {});
+
+    const read = readCanvas(getDoc(name), canvas.id, catalog, () => ({ id: 'first' }));
+
+    const fitted = fitCanvasContent(read, 100_000, { id: canvas.id, name: canvas.name });
+    expect(fitted.canvas?.nodes[0]?.generation?.params).toMatchObject({ voice_id: 'first' });
+  });
 });
 
 afterEach(() => {

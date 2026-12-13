@@ -21,6 +21,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   useFixtureCatalog,
   restoreRealCatalog,
+  fixtureUsage,
 } from "@domain/model-catalog/__tests__/fixture-catalog.js";
 
 /** A video model serving `i2v` out of the reference pool. */
@@ -30,6 +31,7 @@ const VIDEO = [
   '    display_name: "Pool Fed Model"',
   '    mode: "i2v"',
   "    takes_prompt: true",
+  ...fixtureUsage(["images"]),
   "    cost_per_call: 1",
   "    generation_time: 10",
   "    params:",
@@ -95,6 +97,7 @@ const IMAGE = [
   '    display_name: "Style Model"',
   '    mode: "t2i"',
   "    takes_prompt: true",
+  ...fixtureUsage(["style_images"]),
   "    cost_per_call: 1",
   "    generation_time: 10",
   "    params:",
