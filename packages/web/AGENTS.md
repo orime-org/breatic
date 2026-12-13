@@ -121,18 +121,12 @@ Invoke `/ui-demo-fidelity` ([skill](../../.claude/skills/ui-demo-fidelity/SKILL.
 ## UI copy informs
 **Interface text tells the user the current situation, briefly, with a clear action; it does not explain why.** "Currently unavailable" is short enough; reasons go in code comments, never in locale files. Existing long strings do not comply, so never copy them as a template. Check: does this sentence state what is happening, or explain why? Explaining → delete.
 
-## Product terms are never translated
-**The product nouns, role names and `Slug` stay English in every locale, inline in other languages too.** One name per thing across the product.
+## Interface text reads in the interface language
+**Everything on screen reads in the interface language: product nouns, roles, `Slug`, mode names, value names, model descriptions and the default names of new things; only the brand `breatic`, model and vendor names, file formats, units and words with a digit stay as written.** English left in a Chinese screen reads as unfinished. One thing has one name per language: the glossary is the `glossary.*`, `spaces.kind.*` and `role.*` keys, and repo-lint `translated-catalog-reads-in-its-language` fails a translated catalog that leaves English in or gives a glossary term a second name (`GLOSSARY_SYNONYMS` in `repo-lint/src/product-noun-denylist.ts`). ICU placeholders (`{studio}`) and URLs never change. Invoke `/web-i18n` ([skill](../../.claude/skills/web-i18n/SKILL.md)) before writing copy.
 
-| Kind | Words |
-|---|---|
-| Entities / types | `Studio` `Project` `Space` `Work` `Canvas` `Document` `Timeline` `Motion` `Agent` |
-| Roles | `Owner` `Editor` `Viewer` `Admin` `Maintainer` `Guest` |
-| Field | `Slug` (capitalised as a label; slug values stay lowercase because they are URL parts) |
+**Mode names are `canvas.generatePanel.mode.<code>`; value names, model and voice descriptions, switch hints and model variants are written in English in the model yaml and translated in `locales/model-catalog/<code>.json`.** `src/spaces/canvas/generate/__tests__/model-values-follow-locale.test.ts` fails when a new one has no translation. Check: does a new yaml word reach the screen? Add it to the four model-catalog files.
 
-ICU placeholders (`{studio}`) and URLs never change. repo-lint `no-translated-product-noun` and `src/i18n/__tests__/frozen-product-terms.test.ts` enforce it. Plural form, common-word homonyms and other copy detail: invoke `/web-i18n` ([skill](../../.claude/skills/web-i18n/SKILL.md)) before writing copy.
-
-**Generation-panel control names (what is being set) are translated through locale keys; value names (what was chosen) are English only, in the model yaml's `value_labels` or `camera_commands[].name`.** Value names follow the model, and translating them would mean five translations per model. Check: does this word name the setting or the chosen value? Value → `value_labels`, English.
+**A new node, group, Space or file is named in its creator's interface language from a catalog key (`canvas.defaultName.*`, `canvas.nodeNamePrefix.*`, `spaces.kind.*`) and the name is stored; source never writes an English display word.** `src/spaces/canvas/__tests__/source-names-follow-locale.test.ts` fails on a name prefix that skips `nodeNamePrefix`, an English type word used as a name, or an English `label`, `title` or `placeholder`.
 
 ## Keyboard shortcuts on both platforms
 **Every shortcut works on macOS (`Cmd`) and Windows (`Ctrl`): match `event.metaKey || event.ctrlKey` and test both paths.** Platform habits differ: redo is `Cmd+Shift+Z` on macOS and `Ctrl+Y` plus `Ctrl+Shift+Z` on Windows. References: `spaces/canvas/format-shortcut.ts` for labels, `matchDuplicateShortcut` for matching.
