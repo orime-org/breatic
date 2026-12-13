@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
-import type { ModelEntry } from '@breatic/shared';
+import { act, screen, fireEvent } from '@testing-library/react';
+import { setLocale, setModelWords, type ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
@@ -76,6 +76,20 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     expect(screen.getByTestId('generate-model-option-kling')).not.toHaveTextContent('Text-to-Video');
   });
 
+
+  it('renames a variant when the interface language changes with the picker on screen (inner#2384)', () => {
+    const song = { ...model('m-song', 'Mureka V9.5'), variant: 'Song' };
+    const bgm = { ...model('m-bgm', 'Mureka V9.5'), variant: 'BGM' };
+    setModelWords('zh-CN', { values: { Song: '歌曲', BGM: '背景音乐' } });
+    render(<ModelPicker models={[song, bgm]} value='m-song' onChange={() => {}} />);
+    expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('Mureka V9.5 Song');
+    try {
+      act(() => setLocale('zh-CN'));
+      expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('Mureka V9.5 歌曲');
+    } finally {
+      act(() => setLocale('en'));
+    }
+  });
 
   it('keeps the chosen row’s description readable on its fill, the others muted until hovered (inner#2192)', () => {
     const described = [model('a', 'Alpha', 'first'), model('b', 'Beta', 'second')];

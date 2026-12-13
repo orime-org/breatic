@@ -35,9 +35,10 @@ describe('tier and period slots sit inside Chinese and Japanese sentences with n
 });
 
 describe('Korean names a camera shot one way', () => {
-  it('writes 샷 for a shot, leaving 숏드라마 (a short drama) as it is', () => {
+  it('writes 샷 for a shot, leaving 숏드라마 (a short drama) and 숏 라이팅 (short lighting) as they are', () => {
     const ko = LOCALE_CATALOGS.find(([tag]) => tag === 'ko')?.[1];
-    const words = (JSON.stringify(ko ?? {}) + ['model-catalog', 'template-styles', 'agent-roles'].map((dir) => readFileSync(resolve(process.cwd(), `../../locales/${dir}/ko.json`), 'utf8')).join('')).match(/[가-힣]*숏(?!드라마)[가-힣]*/g) ?? [];
+    const words = (JSON.stringify(ko ?? {}) + ['model-catalog', 'template-styles', 'agent-roles'].map((dir) => readFileSync(resolve(process.cwd(), `../../locales/${dir}/ko.json`), 'utf8')).join('')).match(/[가-힣]*숏(?!드라마| 라이팅)[가-힣]*/g) ?? [];
+    expect(readFileSync(resolve(process.cwd(), '../../locales/template-styles/ko.json'), 'utf8')).toContain('숏 라이팅');
     expect(words).toEqual([]);
   });
 });

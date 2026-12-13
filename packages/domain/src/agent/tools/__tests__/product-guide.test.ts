@@ -890,7 +890,7 @@ describe("in the user's language", () => {
 
   it("names value names and node name prefixes the way a Chinese screen shows them (inner#2384)", () => {
     const text = runWithLocale("zh-CN", renderProductGuide);
-    for (const english of ["1K · 1:1 · Medium", "Style & references", "and Melody shows", "left on Auto", "GRID-r1c1-", "SPLIT-1-"]) {
+    for (const english of ["1K · 1:1 · Medium", "Style & references", "and Melody shows", "left on Auto", "GRID-r1c1-", "SPLIT-1-", "text to video", "text to image only", "first-last frame", "speech and voice cloning"]) {
       expect(text, english).not.toContain(english);
     }
   });
