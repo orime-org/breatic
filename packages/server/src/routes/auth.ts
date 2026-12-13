@@ -103,6 +103,30 @@ function toPersonalStudioRef(
 }
 
 /**
+ * Hand the browser the session a sign-in just opened, ending the one it
+ * arrived with first.
+ *
+ * Every page of this browser, on every site that shares the cookie, was opened
+ * under the session the cookie names. Ending it makes collab close those
+ * pages' connections, so each finds out the account changed even where no
+ * message from this page reaches it (inner#2399). A session that is already
+ * gone ends without a word.
+ * @param c - Hono context the cookie is read from and set on.
+ * @param token - The new session's token.
+ * @param userId - Who signed in, for the log line when collab could not be told.
+ * @returns Once the previous session is ended and the cookie is set.
+ * @throws {Error} When Redis cannot delete the previous session.
+ */
+async function startSession(c: Context, token: string, userId: string): Promise<void> {
+  const previous = readSessionCookie(c);
+  if (previous && previous !== token) {
+    const { signalFailure } = await authService.logout(previous);
+    logRevocationSignalFailure(signalFailure, userId);
+  }
+  setSessionCookie(c, token);
+}
+
+/**
  * The last steps every sign-in shares: the session cookie, the audit line,
  * the login count and the user as the page shows it.
  * @param c - Hono context the cookie is set on.
@@ -120,7 +144,7 @@ async function finishSignIn(
   countLogin = true,
 ): Promise<UserEntity & { personalStudio: PersonalStudioRef | null }> {
   const { user, token } = signedIn;
-  setSessionCookie(c, token);
+  await startSession(c, token, user.id);
   const [shown, studio] = await Promise.all([
     authService.withTierInForce(user),
     studioService.getPersonalStudio(user.id),
@@ -245,7 +269,7 @@ auth.post("/register", rateLimitFor("register"), validate("json", registerSchema
   }
   const { user, recoveryCode } = registered;
   const { token } = await authService.loginEmail(email, password);
-  setSessionCookie(c, token);
+  await startSession(c, token, user.id);
   // Audit log moved here from auth.service.ts per
   // AGENTS.md#library-packages-do-not-log. The route handler is
   // the application boundary that owns request context.
@@ -313,7 +337,7 @@ auth.post(
     );
     clearSignupTicketCookie(c);
     if (user.emailVerified) await invitationService.claimEmailInvitations(user);
-    setSessionCookie(c, await authService.createSession(user.id));
+    await startSession(c, await authService.createSession(user.id), user.id);
     logger.info({ userId: user.id, email: user.email }, "user_registered");
     logger.info({ userId: user.id, method: "email" }, "user_logged_in");
     // Same shape as the created branch of `/register`: the personal studio
@@ -521,7 +545,7 @@ auth.get("/google/callback", async (c) => {
     throw err;
   }
   const { user, created, referral } = signedIn;
-  setSessionCookie(c, await authService.createSession(user.id));
+  await startSession(c, await authService.createSession(user.id), user.id);
   logger.info({ userId: user.id, method: "google" }, "user_logged_in");
   // A first Google sign-in is a sign-up, already counted as `signup_completed`.
   // The consent is the starting site's: this host never sees its cookie.
