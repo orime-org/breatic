@@ -3,8 +3,8 @@
 
 /**
  * inner#2047 the lip-sync panel as `CanvasSpace` mounts it (`MiniToolPanelContainer` with no `lipSync` prop), which wires
- * its limits, quote and people itself (restore DD lip-sync web rows on `use-video-tool-models` reading the limits and the
- * model catalog, restored as is, and on `CanvasLimits.lipSync` and this test file, moved to the frame grid; execution design
+ * its limits, quote and people itself (restore DD lip-sync web rows on `use-video-tool-models` reading the limits,
+ * restored as is, and on `CanvasLimits.lipSync` and this test file, moved to the frame grid; execution design
  * §13.3 release and duration range rows, §13.4 admission and quote and two-model payer key rows, §12.6 payer key price row;
  * tools design §2 acceptance item 3):
  * - the model and ranges come from `GET /canvas/limits` `lipSync` in the provider-sourced shape (`minSeconds`, `maxSeconds`,
@@ -95,7 +95,7 @@ function model(name: string, displayName: string): ModelEntry {
   return { name, display_name: displayName, modality: 'video', mode: 'talking_head', description: 'Lip sync.', guide: '', tier: 'optional', generation_time: 600, takes_prompt: false, params: {}, availability: { upstreams: [] } } as unknown as ModelEntry;
 }
 // The catalog the page holds; the lip-sync panel reads its model from the limits, never from here.
-const CATALOG = { image: [], video: [model('sync-lipsync-3', 'Sync Lipsync 3'), model('lipsync-configured-a', 'Configured A'), model('lipsync-configured-b', 'Configured B')], audio: [], tts: [], three_d: [], total: 3, credit_multiplier: 1 } as unknown as ModelCatalog;
+const CATALOG = { image: [], video: [model('sync-lipsync-3', 'Sync Lipsync 3'), model('lipsync-configured-a', 'Configured A')], audio: [], tts: [], three_d: [], total: 2, credit_multiplier: 1 } as unknown as ModelCatalog;
 let catalog: ModelCatalog = CATALOG;
 
 type Range = { minSeconds: number; maxSeconds: number | null };
@@ -251,7 +251,7 @@ beforeEach(() => {
 });
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); canvasApi.resetLimitsCache(); resetRunOnceForTests(); vi.restoreAllMocks(); });
 
-describe('the lip-sync panel reads its models and ranges from the canvas limits (§13.3; restore DD use-video-tool-models row)', () => {
+describe('the lip-sync panel reads its model and ranges from the canvas limits (§13.3; restore DD use-video-tool-models row)', () => {
   it('offers no model picker (inner#2403)', async () => {
     serve(WIDE);
     await mount();

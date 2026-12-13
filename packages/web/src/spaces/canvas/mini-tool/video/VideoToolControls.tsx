@@ -247,7 +247,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
     {/* Demo lip-sync-controls.tsx: the source's playback strip, on which people are identified, above the model row. */}
     <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height}
       presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} />
-    {/* Canvas design §4 lip-sync row: the bottom row holds the model on the left and the duration mode on the right. */}
+    {/* Canvas design §4 lip-sync row: the bottom row holds the duration mode. */}
     <div data-testid='video-lipsync-bottom-row' className='flex items-center gap-1.5'><ModeToggle value={draft.params.syncMode} options={SYNC_MODES} triggerTestId='video-sync-mode' disabled={props.disabled} onChange={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
   </section>;
 }
