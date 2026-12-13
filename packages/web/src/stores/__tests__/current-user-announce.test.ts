@@ -13,6 +13,7 @@ const channel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut
 vi.mock('@web/data/session/account-channel', () => channel);
 
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
+import { _resetAccountSwitchForTests, applyAccountEvent } from '@web/data/session/account-switch';
 
 const USER: CurrentUser = {
   id: 'u-b',
@@ -23,6 +24,7 @@ const USER: CurrentUser = {
 };
 
 beforeEach(() => {
+  _resetAccountSwitchForTests();
   useCurrentUserStore.getState().clear();
   channel.announceSignedIn.mockReset();
   channel.announceSignedOut.mockReset();
@@ -53,6 +55,16 @@ describe('writes that are not a sign-in or sign-out', () => {
     useCurrentUserStore.getState().setUser({ ...USER, name: 'Renamed' });
     useCurrentUserStore.getState().clear();
     expect(channel.announceSignedIn).not.toHaveBeenCalled();
+    expect(channel.announceSignedOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('a sign-out on a page that already left its account', () => {
+  it('keeps the store and tells nobody: the dialog already says what the browser is signed in as', () => {
+    useCurrentUserStore.getState().setUser(USER);
+    applyAccountEvent({ kind: 'other-signed-in', email: 'c@example.test' });
+    useCurrentUserStore.getState().signOut();
+    expect(useCurrentUserStore.getState().user).toEqual(USER);
     expect(channel.announceSignedOut).not.toHaveBeenCalled();
   });
 });

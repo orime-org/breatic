@@ -10,6 +10,7 @@ import { getLocale, type MembershipTier, type PersonalStudioRef } from '@breatic
 import { authApi, deriveDisplayName, type AuthUser } from '@web/data/api/auth';
 import { identifyUser, resetUser } from '@web/data/analytics';
 import { announceSignedIn, announceSignedOut } from '@web/data/session/account-channel';
+import { readAccountState } from '@web/data/session/account-switch';
 import { rememberSession } from '@web/lib/session-seen';
 
 /**
@@ -154,7 +155,7 @@ interface CurrentUserState {
    * the account (boot, refresh, settings) uses `setUser`, which tells nobody.
    */
   signIn: (user: CurrentUser) => void;
-  /** This page signed out: clear the user and tell the other pages. */
+  /** This page signed out: clear the user and tell the other pages; nothing once the page left its account. */
   signOut: () => void;
 }
 
@@ -203,6 +204,9 @@ export const useCurrentUserStore = create<CurrentUserState>()(
       announceSignedIn({ userId: user.id, email: user.email });
     },
     signOut: () => {
+      // A page that left its account had its sign-out refused before it was
+      // sent; the browser is still signed in, and the dialog already says as whom.
+      if (readAccountState().kind !== 'matching') return;
       get().clear();
       announceSignedOut();
     },
