@@ -241,7 +241,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
       props.onActiveDialogue?.(dialogueId);
     }} icon={<Plus className='size-3.5' />}>{t('canvas.miniTool.videoUI.addDialogue')}</Button>
     <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueTimingHint')}</p>
-    {/* Demo lip-sync-controls.tsx: the source's playback strip, on which people are identified, above the model row. */}
+    {/* Demo lip-sync-controls.tsx: the source's playback strip, on which people are identified, above the duration-mode row. */}
     <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height}
       presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} />
     {/* Canvas design §4 lip-sync row: the bottom row holds the duration mode. */}
