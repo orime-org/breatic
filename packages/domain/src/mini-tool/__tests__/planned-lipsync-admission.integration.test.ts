@@ -79,7 +79,7 @@ interface Body {
 interface Analysis { analysisRunId: string; inputFingerprint: string; people: string[] }
 interface Fixture { userId: string; studioId: string; projectId: string; body: Body; analysis: Analysis; audios: string[]; seedPeople: (count: number) => Promise<Analysis> }
 /** What the lip-sync execution block of `config/mini-tools.yaml` holds that these cases read (§13.4 配置 row). */
-interface LipSyncSettings { models: { name: string }[]; max_people: number; max_dialogues: number; tracking: { model: string } }
+interface LipSyncSettings { model: { name: string }; max_people: number; max_dialogues: number; tracking: { model: string } }
 /** A model's frozen payer key row and route (§13.4 两个模型的付款人 key row). */
 interface FrozenModelKeys { keyId: string | null; route: { mode: string; upstream?: string } }
 /** A reject of provider configuration, as config/provider/media/*.yaml writes it. */
