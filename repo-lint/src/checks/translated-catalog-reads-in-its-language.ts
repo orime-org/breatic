@@ -27,16 +27,19 @@ const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
  */
 const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
+/** Chinese writes these half-width marks full-width beside its script, a space between them or not. */
+const CHINESE_MARKS = { name: "Chinese", mark: /[\u4e00-\u9fff]\s*([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/ };
+
 /**
  * Per CJK language, its script and the half-width marks it writes full-width
  * when they sit beside that script, a space between them or not. Korean
  * writes Latin punctuation except the ellipsis.
  */
 const HALF_WIDTH_MARKS: Record<string, { name: string; mark: RegExp }> = {
-  "zh-CN": { name: "Chinese", mark: /[\u4e00-\u9fff]\s*([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/ },
-  "zh-TW": { name: "Chinese", mark: /[\u4e00-\u9fff]\s*([,?!:;()]|\.{3})|([,?!:;()])\s*[\u4e00-\u9fff]/ },
+  "zh-CN": CHINESE_MARKS,
+  "zh-TW": CHINESE_MARKS,
   ja: { name: "Japanese", mark: /[\u3040-\u30ff\u4e00-\u9fff]\s*([()]|\.{3})|([()])\s*[\u3040-\u30ff\u4e00-\u9fff]/ },
-  ko: { name: "Korean", mark: /[\uac00-\ud7a3]\s*(\.{3})()/ },
+  ko: { name: "Korean", mark: /[\uac00-\ud7a3]\s*(\.{3})/ },
 };
 
 /** A single em dash; Chinese and Japanese write the dash doubled (——). */
@@ -45,11 +48,14 @@ const SINGLE_EM_DASH = /(?<!—)—(?!—)/;
 /** A doubled dash with a space beside it in the message as written; Chinese and Japanese set it tight. */
 const SPACED_DOUBLE_DASH = /\s——|——\s/;
 
-/** An en dash between two numbers or values; Japanese and Korean write a range with a wave dash. */
-const RANGE_EN_DASH = /[\d}]\s*–\s*[\d{]/;
+/** A range mark between two numbers or values. */
+const RANGE = /[\d}]\s*([–~\uFF5E\u301C])\s*[\d{]/;
 
-/** The wave dash each language writes a range with: Japanese U+301C, the form its catalogs use. */
+/** The range mark each language writes: Japanese U+301C, the form its catalogs use, and Korean "~". */
 const RANGE_MARK: Record<string, string> = { ja: "\u301C", ko: "~" };
+
+/** A template prompt's note to the user, which canvas-proposal parses by its half-width parentheses. */
+const PROMPT_NOTE = /\(💡[^)]*\)/gu;
 
 /**
  * The keys that name a glossary term: a synonym inside one of these names is
@@ -112,8 +118,10 @@ function punctuation(file: string, language: string, key: string, value: string,
     if (SINGLE_EM_DASH.test(shown)) found.push({ file, message: `${key} reads a single "—": write it doubled as "——". Found: ${value}` });
     if (SPACED_DOUBLE_DASH.test(value)) found.push({ file, message: `${key} reads "——" with a space beside it: write it with no space. Found: ${value}` });
   }
+  if (language === "ko" && value.includes("——")) found.push({ file, message: `${key} reads "——": Korean writes one dash, " — ". Found: ${value}` });
   const wave = RANGE_MARK[language];
-  if (wave && RANGE_EN_DASH.test(value)) found.push({ file, message: `${key} reads "–" between two values: write "${wave}". Found: ${value}` });
+  const range = wave === undefined ? null : RANGE.exec(value);
+  if (range && range[1] !== wave) found.push({ file, message: `${key} reads "${range[1]}" between two values: write "${wave}". Found: ${value}` });
   return found;
 }
 
@@ -167,7 +175,7 @@ export const translatedCatalogReadsInItsLanguage = {
         for (const word of text.match(WORD) ?? []) {
           if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
         }
-        if (!modelRead) findings.push(...punctuation(catalog, language, key, value, shown));
+        findings.push(...(modelRead ? punctuation(catalog, language, key, value.replace(PROMPT_NOTE, " "), shown.replace(PROMPT_NOTE, " ")) : punctuation(catalog, language, key, value, shown)));
         const unnamed = glossaryNames.reduce((rest, name) => rest.split(name).join(" "), value);
         for (const [synonym, name] of synonyms) {
           if (unnamed.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });

@@ -29,10 +29,11 @@ The rule that everything on screen reads in the interface language, and the guar
 
 ## Naming things in a translated language
 
-1. **One term, one name per language.** The glossary keys (`glossary.*`, `spaces.kind.*`, `role.*`) give each product noun its name; every sentence uses that word, and `GLOSSARY_SYNONYMS` in `repo-lint/src/product-noun-denylist.ts` lists the second names the guard rejects. A word that names something else (storage space, a time axis) is ordinary language and is not a glossary term.
+1. **One term, one name per language.** The glossary keys (`glossary.*`, `spaces.kind.*`, `role.*`) give each product noun its name; every sentence uses that word, and `GLOSSARY_SYNONYMS` in `repo-lint/src/product-noun-denylist.ts` lists the second names the guard rejects. A word that names something else (storage space, a time axis) is ordinary language and is not a glossary term. A concept outside the glossary (transfer, audio, video) also keeps one word per catalog: count its variants, nouns and verbs both, and use the one most keys already use.
 2. **A sentence that quotes a mode, a slot or a tool uses its on-screen name.** `mode-names-follow-locale.test.ts` checks every catalog sentence that quotes a mode in English quotes the panel's name in each language.
-3. **A slot that now holds a translated word sits in a Chinese or Japanese sentence without spaces** (`{tier}`, `{period}`, `{role}`, `{mode}`; `tier-placeholders-sit-in-cjk.test.ts`).
-4. **What stays as written:** the brand `breatic`, model and vendor names, file formats, units, keys and words with a digit (`KEPT_ENGLISH_WORDS` and `KEPT_ENGLISH_PHRASES` list them for the guard). ICU placeholders and URL paths such as `/studio/{slug}` are never touched.
+3. **A slot that now holds a translated word sits in a Chinese or Japanese sentence without spaces** (`{tier}`, `{period}`, `{role}`, `{mode}`, `{plan}`, `{toolName}`; `tier-placeholders-sit-in-cjk.test.ts`).
+4. **Each CJK catalog writes its own punctuation, and the guard reads it in every value, template prompts included (only a prompt's `(💡 …)` note keeps its half-width parentheses, which the proposal parser reads).** Chinese writes the comma, question and exclamation marks, colon, semicolon and parentheses full-width beside its text, the ellipsis as U+2026 and the dash as a tight doubled U+2014; Japanese writes full-width parentheses, U+2026, the tight doubled dash and ranges with U+301C; Korean keeps Latin punctuation but writes U+2026, a single spaced U+2014 and ranges with `~`.
+5. **What stays as written:** the brand `breatic`, model and vendor names, file formats, units, keys and words with a digit (`KEPT_ENGLISH_WORDS` and `KEPT_ENGLISH_PHRASES` list them for the guard). ICU placeholders and URL paths such as `/studio/{slug}` are never touched.
 
 ## Generation panel text
 

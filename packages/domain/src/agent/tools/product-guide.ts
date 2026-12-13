@@ -208,7 +208,7 @@ function opensGenerationPanel(): string {
  */
 function splitLimit(): string {
   const split = getMiniToolsConfig().executions["video.split"];
-  return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and the arrow button says it instead of running`;
+  return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and the upward-arrow button says it instead of running`;
 }
 
 /**
@@ -1750,7 +1750,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}, both without ${quoted(t("canvas.task.action.retry"))}.`,
     `In ${quoted(t("canvas.miniTool.video.extract-frames.label"))}, ${quoted(t("canvas.miniTool.videoUI.first"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.last"))} and ${quoted(t("canvas.miniTool.videoUI.current"))} sit side by side in one row, ` +
-      `and, once the tool has settings for this video, stay choosable while it is being prepared; only the arrow button waits for it. ` +
+      `and, once the tool has settings for this video, stay choosable while it is being prepared; only the upward-arrow button waits for it. ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))} requires an actually displayed frame. Until one is available, ` +
       `${quoted(t("canvas.miniTool.videoUI.currentFrameUnavailable"))} explains why ${quoted(t("canvas.miniTool.videoUI.current"))} cannot run; ` +
       `the other modes can still run. ` +
@@ -1786,7 +1786,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
       "says why on the video node's task row, and the same sentence under that row in the panel, with " +
       `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
-      `range; ${quoted(t("canvas.miniTool.videoUI.trackObject"))} and the arrow button stay unavailable, with a toast saying why, until both hold. A failed erase or ` +
+      `range; ${quoted(t("canvas.miniTool.videoUI.trackObject"))} and the upward-arrow button stay unavailable, with a toast saying why, until both hold. A failed erase or ` +
       `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
       "run the tool again from its panel. Video expansion uses the frame around the " +
       "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
@@ -1808,8 +1808,8 @@ export function renderProductGuide(): string {
       `A filled slot shows the audio node's name (${quoted(t("canvas.connection.kindAudio"))} once that node is deleted); hover it to listen in the preview. ` +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds the arrow button back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
-      `${syncModes.join(", ")} for matching the result length. The arrow button stays unavailable, with a toast giving the range, while the result is ` +
+      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds the upward-arrow button back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
+      `${syncModes.join(", ")} for matching the result length. The upward-arrow button stays unavailable, with a toast giving the range, while the result is ` +
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
       "A failed run says why in one sentence on its output node's task row, saying which person, by their number, and quoting any reason the model gave, " +
       `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,

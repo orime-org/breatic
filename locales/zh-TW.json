@@ -5533,7 +5533,7 @@
       "memberRemoved": "{actor} 移除了一名成員",
       "memberLeft": "{actor} 退出了專案",
       "memberRoleChanged": "{actor} 將一名成員的角色改為{role, select, owner {擁有者} editor {編輯者} commenter {評論者} viewer {檢視者} other {{role}}}",
-      "ownershipTransferred": "{actor} 轉移了專案擁有權",
+      "ownershipTransferred": "{actor} 轉讓了專案擁有權",
       "spaceCreated": "{actor} 建立了空間 {spaceName}",
       "spaceDeleted": "{actor} 刪除了空間 {spaceName}",
       "spaceLocked": "{actor} 鎖定了空間 {spaceName}",
