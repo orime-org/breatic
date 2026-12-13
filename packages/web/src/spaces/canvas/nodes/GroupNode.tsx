@@ -4,9 +4,10 @@
 import * as React from 'react';
 import { Lock } from 'lucide-react';
 
-import { MAX_NODE_NAME_LEN, t } from '@breatic/shared';
+import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
 import { cn } from '@web/lib/utils';
+import { useTranslation } from '@web/i18n/use-translation';
 import {
   groupBackgroundStyle,
   groupBorderStyle,
@@ -51,6 +52,8 @@ export const GroupNode = React.memo(function GroupNode({
   onRename,
 }: GroupNodeProps): React.JSX.Element {
   const occupants = React.useContext(NodeOccupantsContext);
+  // Subscribes to a language switch, so an unnamed group's name follows it.
+  const t = useTranslation();
   const display =
     data.name && data.name.length > 0 ? data.name : t('canvas.defaultName.group');
   const background = groupBackgroundStyle(data.backgroundColor);

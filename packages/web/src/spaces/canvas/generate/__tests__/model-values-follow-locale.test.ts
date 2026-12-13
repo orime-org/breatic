@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { modelDescriptionText, modelValueName, setLocale, setLocaleMessages, setModelWords, valueKeepsItsName } from '@breatic/shared';
+import { modelDescriptionText, modelValueName, setLocale, setLocaleMessages, setModelWords } from '@breatic/shared';
 import type { ParamDescriptor } from '@breatic/shared';
 
 import { optionLabel } from '@web/spaces/canvas/generate/model-controls';
@@ -16,6 +16,24 @@ const TRANSLATED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
 
 interface YamlModel { name: string; description?: string; params?: Record<string, ParamDescriptor & { fill?: string; value_locales?: unknown }>; camera_commands?: { name: string }[]; voices?: { id: string; description?: string }[] }
 
+
+/** Params whose values are product names: cameras, lenses and f-stops read the same everywhere. */
+const NAMED_AS_WRITTEN_PARAMS: ReadonlySet<string> = new Set(['camera', 'lens', 'aperture']);
+
+/** Value names that read the same in every language: dynamic ranges and codecs. */
+const KEPT_VALUE_NAMES: ReadonlySet<string> = new Set(['HDR', 'SDR', 'Webm_vp9']);
+
+/**
+ * Whether a value name is shown as written in every language: a name with a
+ * digit in it (4K, 1080p, v3.0), a camera, lens or f-stop, or a dynamic range
+ * or codec name.
+ * @param param - The param the value belongs to.
+ * @param name - The value's English name on screen.
+ * @returns True when it is shown as written.
+ */
+function valueKeepsItsName(param: string, name: string): boolean {
+  return /\d/.test(name) || NAMED_AS_WRITTEN_PARAMS.has(param) || KEPT_VALUE_NAMES.has(name);
+}
 /**
  * Every model in the yaml, as written.
  * @returns The models.

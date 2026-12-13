@@ -239,8 +239,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   const slider = durationSlider(durations.map((d) => d.value as number), durationFloor);
   const audioSupported = offers(model, 'generate_audio');
   // Shots (inner#2037): one shot from the prompt, or the shots written out one
-  // by one. Its values are English like every value name; only the section
-  // title is translated.
+  // by one.
   const shotsSingle = t('canvas.generatePanel.storyboard.single');
   const shotsMulti = t('canvas.generatePanel.storyboard.multi');
   const shotOptions: ParamOption[] = shots === undefined

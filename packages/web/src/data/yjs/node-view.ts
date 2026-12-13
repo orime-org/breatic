@@ -273,7 +273,7 @@ export interface AnnotationNodeView extends NodeViewCommon {
  * dedicated group slice. This view carries what the container renders.
  */
 export interface GroupNodeView extends NodeViewCommon {
-  /** Group display name shown in the group header (default "Group"). */
+  /** Group display name shown in the group header; an unnamed group shows `canvas.defaultName.group`. */
   name?: string;
   /**
    * Authoritative group width/height (group redesign 2026-06-23 — the group is

@@ -1298,7 +1298,7 @@ export function renderProductGuide(): string {
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
     `The bottom row, left to right: the mode (for example ${modeName("t2i")}); the ` +
-      "model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · Medium, or " +
+      `model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · ${modelValueName("Medium")}, or ` +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
       "when there is nothing to list yet; when the model's name or the pill is cut short, hovering it shows the " +
       "whole name or every setting); then at the right end the credit " +
@@ -1494,9 +1494,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.sourceVideo"))}, ${quoted(t("canvas.generatePanel.moodImage"))}, ` +
       `${quoted(t("canvas.generatePanel.musicSong"))}, ${quoted(t("canvas.generatePanel.musicMelody"))} and ` +
       `${quoted(t("canvas.generatePanel.musicVocal"))}. A melody does not mix with the other references: for a model that ` +
-      `takes one, the sound panel's settings hold ${quoted(t("canvas.generatePanel.param.compose_from"))}, where Style & ` +
-      `references shows ${quoted(t("canvas.generatePanel.musicSong"))}, ${quoted(t("canvas.generatePanel.musicVocal"))} and ` +
-      `the ${quoted(t("canvas.generatePanel.musicStyleLabel"))} box, and Melody shows only ` +
+      `takes one, the sound panel's settings hold ${quoted(t("canvas.generatePanel.param.compose_from"))}, where ` +
+      `${modelValueName("Style & references")} shows ${quoted(t("canvas.generatePanel.musicSong"))}, ${quoted(t("canvas.generatePanel.musicVocal"))} and ` +
+      `the ${quoted(t("canvas.generatePanel.musicStyleLabel"))} box, and ${modelValueName("Melody")} shows only ` +
       `${quoted(t("canvas.generatePanel.musicMelody"))} and the lyrics. The picture panel's only one is its style area, which ` +
       "holds up to three pictures and works its own way (see the picture panel in the Inside the generation panel section), and the video panel shows " +
       "the same area for a model that takes style images: each click adds one, " +
@@ -1699,7 +1699,7 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.generatePanel.param.resolution"))}. With a reference picked, it shows large on the left in ` +
       `place of the sphere, the ${quoted(t("canvas.miniTool.relight.lightTitle"))} heading keeps its name with ` +
       `${quoted(t("canvas.miniTool.relight.sourceFromReference"))} beside it, and the ` +
-      "light comes from it; colour, intensity and quality left on Auto follow it too, and " +
+      `light comes from it; colour, intensity and quality left on ${modelValueName("Auto")} follow it too, and ` +
       `setting one overrides it. ${quoted(t("canvas.miniTool.image.restyle.label"))} needs one to three pictures under ` +
       `${quoted(t("canvas.miniTool.image.restyle.slotTitle"))}, picked from the canvas, and has ` +
       `${quoted(t("canvas.generatePanel.param.resolution"))} and ` +
@@ -1735,7 +1735,7 @@ export function renderProductGuide(): string {
       `the right of the source, joined to it by a line and named after it (such as ${t("canvas.nodeNamePrefix.CROP")}- followed by its name); ` +
       `${quoted(t("canvas.miniTool.image.grid.label"))} cuts only the picked tiles and lays each out at the row and ` +
       `column it was cut from, inside a new group named ${t("canvas.nodeNamePrefix.GRID")}- followed by the source's name (even when one tile is ` +
-      "picked), each tile named by its place (GRID-r1c1- and so on, then the source's name), and selects the group. " +
+      `picked), each tile named by its place (${t("canvas.nodeNamePrefix.GRID")}-r1c1- and so on, then the source's name), and selects the group. ` +
       "When the new nodes are not already in view, the canvas slides to show them, with the source too when both " +
       "fit at the current zoom, and zooms out only when the new nodes alone do not fit. " +
       "One undo takes them all away, and the source " +

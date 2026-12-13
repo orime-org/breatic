@@ -116,7 +116,7 @@ type TimelineSelectedPropertiesProps = Omit<React.ComponentProps<typeof Timeline
 };
 
 /**
- * The selected clip's properties: named by kind (a text is named "Text") or by its source's name, with whether its file
+ * The selected clip's properties: named by kind (a text by its first line) or by its source's name, with whether its file
  * could be read.
  * @param props - The properties and the media facts.
  * @param props.elementFailed - Whether its element or picture failed to load.

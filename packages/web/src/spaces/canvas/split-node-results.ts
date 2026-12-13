@@ -14,6 +14,7 @@
  */
 
 import * as Y from 'yjs';
+import { nodeNamePrefix } from '@breatic/shared/mini-tools';
 import { CANVAS_NODES_KEY, newId, nodeMediaEntries, t, type NodeTaskResult } from '@breatic/shared';
 import { canvasApi } from '@web/data/api/canvas';
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -31,7 +32,7 @@ import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
 
-/** The prefix of the group's name and of each new node's, as a grid tool's prefix names its tiles and their group. */
+/** The prefix of the group's name and of each new node's, named in the interface language as a grid tool's prefix is (inner#2384). */
 const SPLIT_PREFIX = 'SPLIT';
 
 /**
@@ -83,7 +84,7 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
       data: {
         ...empty.data,
         // Prefix, cell number, then the source's name, as a mini tool names its tiles (`output-placement.ts`).
-        name: `${SPLIT_PREFIX}-${index + 1}-${name}`,
+        name: `${nodeNamePrefix(SPLIT_PREFIX)}-${index + 1}-${name}`,
         content: result.content,
         // The fields a settle puts on a node, through the same keys; only a video carries a cover.
         ...Object.fromEntries(
@@ -105,7 +106,7 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
       newId(),
     );
     if (plan !== null) {
-      writeGroup(projectId, spaceId, plan, userId, groupBackgroundFor(Math.random()), `${SPLIT_PREFIX}-${name}`);
+      writeGroup(projectId, spaceId, plan, userId, groupBackgroundFor(Math.random()), `${nodeNamePrefix(SPLIT_PREFIX)}-${name}`);
       group = { id: plan.groupId, position: plan.position, width: plan.width, height: plan.height };
     }
   });

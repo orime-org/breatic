@@ -238,7 +238,7 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
 
   const scale = handleScale(zoom);
   const grown = isExpanded(frame, sourceSize);
-  // A video expansion's label names the ratio in use, value names in English, then the size (demo outpaint-controls.tsx).
+  // A video expansion's label names the ratio in use, then the size (demo outpaint-controls.tsx).
   const target = spec?.id === 'video.expand' ? videoExpandLayout(frame, sourceSize, Infinity) : null;
   const sourceLeft = -frame.x * box.width - scale; const sourceTop = -frame.y * box.height - scale;
   const innerWidth = frame.width * box.width - 2 * scale; const innerHeight = frame.height * box.height - 2 * scale;

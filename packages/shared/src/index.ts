@@ -502,7 +502,7 @@ export {
   resetLocales,
 } from "@shared/i18n/index.js";
 export type { Locale } from "@shared/i18n/index.js";
-export { modelDescriptionText, modelValueName, setModelWords, switchHintText, valueKeepsItsName, voiceDescriptionText } from "@shared/i18n/value-names.js";
+export { modelDescriptionText, modelValueName, setModelWords, switchHintText, voiceDescriptionText } from "@shared/i18n/value-names.js";
 export type { ModelWords } from "@shared/i18n/value-names.js";
 
 export {

@@ -21,6 +21,7 @@ import { assetsApi } from '@web/data/api/assets';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
 import type { ClipboardNode } from '@web/spaces/canvas/node-clipboard';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { bodyText } from '@web/spaces/canvas/paste-addresses';
 
 /** One file a download hands over, before it has its final name. */
@@ -31,9 +32,6 @@ export interface DownloadEntry {
   extension: string;
   source: { kind: 'url'; url: string } | { kind: 'text'; text: string };
 }
-
-/** The name a node takes when it has none of its own. */
-const TYPE_NAME: Readonly<Record<string, string>> = { image: 'Image', video: 'Video', audio: 'Audio', text: 'Text' };
 
 /** Extensions by the media type a file came back as. */
 const TYPE_EXTENSION: Readonly<Record<string, string>> = {
@@ -132,8 +130,10 @@ export function planDownload(nodes: readonly ClipboardNode[]): DownloadEntry[] {
   const entries: DownloadEntry[] = [];
   // Groups and notes hold no file, and a Group's height would make one row of all its members.
   for (const node of readingOrder(nodes.filter((n) => n.type !== 'group' && n.type !== 'annotation'))) {
+    if (node.type === 'group' || node.type === 'annotation') continue;
     const name = typeof node.data['name'] === 'string' ? node.data['name'] : '';
-    const base = safeFileName(name, TYPE_NAME[node.type] ?? 'File');
+    // A node with no name of its own is named by its type, in the interface language (inner#2384).
+    const base = safeFileName(name, modalityName(node.type));
     if (node.type === 'text') {
       const text = bodyText(node.data['body']);
       if (text.replace(/\n/g, '') !== '') entries.push({ base, extension: '.txt', source: { kind: 'text', text } });

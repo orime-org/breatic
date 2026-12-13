@@ -20,12 +20,6 @@ export interface ModelWords {
 
 const words = new Map<Locale, ModelWords>();
 
-/** Params whose values are product names: cameras, lenses and f-stops read the same everywhere. */
-const NAMED_AS_WRITTEN_PARAMS: ReadonlySet<string> = new Set(["camera", "lens", "aperture"]);
-
-/** Value names that read the same in every language. */
-const KEPT_VALUE_NAMES: ReadonlySet<string> = new Set(["HDR", "SDR", "Webm_vp9"]);
-
 /**
  * Set one language's model catalog words.
  * @param locale - The language.
@@ -41,18 +35,6 @@ export function setModelWords(locale: Locale, table: ModelWords): void {
  */
 function active(): ModelWords {
   return words.get(getActiveLocale()) ?? {};
-}
-
-/**
- * Whether a value name reads the same in every language: a name with a digit
- * in it (4K, 1080p, v3.0), a camera, lens or f-stop, or a dynamic range or
- * codec name.
- * @param param - The param the value belongs to.
- * @param name - The value's English name on screen.
- * @returns True when it is shown as written.
- */
-export function valueKeepsItsName(param: string, name: string): boolean {
-  return /\d/.test(name) || NAMED_AS_WRITTEN_PARAMS.has(param) || KEPT_VALUE_NAMES.has(name);
 }
 
 /**
