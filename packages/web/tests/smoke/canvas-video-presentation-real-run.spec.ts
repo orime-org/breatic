@@ -298,6 +298,28 @@ test('join: a transparent clip and an opaque clip join into a transparent video,
   }
 });
 
+test('speed: a sped-up transparent source keeps its transparency at its own rate @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'alpha-speed');
+  try {
+    await upload(c, 'alpha.webm');
+    await presented(c, 'alpha.webm');
+    await openTool(c, 'alpha.webm', 'video.speed');
+    // 1x to 2x in steps of 0.25.
+    const thumb = c.page.getByTestId('mini-tool-param-rate-slider').getByRole('slider');
+    for (let i = 0; i < 4; i += 1) await thumb.press('ArrowRight');
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [fast] = await stored(c, made);
+    keepsAlpha(fast!.content);
+    // 4 s at 25 fps sped up twice is written at the frozen 25 fps: 2 s, 50 frames.
+    const frames = Number(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames',
+      '-of', 'csv=p=0', fast!.content]).toString().trim());
+    expect(Math.abs(frames - 50)).toBeLessThanOrEqual(1);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
 test('a node paused on its original switches to the prepared file at the same time, still paused @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
   const c = await openCanvas(page, 'paused');
   try {
