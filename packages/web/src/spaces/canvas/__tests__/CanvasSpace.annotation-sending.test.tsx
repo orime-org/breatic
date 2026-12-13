@@ -60,7 +60,9 @@ vi.mock('@web/features/annotation-mentions/use-annotation-notices', async (impor
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast, muteToasts: vi.fn(), _unmuteToastsForTests: vi.fn() }));
 
+import type { ModelCatalog } from '@breatic/shared';
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
+import { modelsApi } from '@web/data/api';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
@@ -208,7 +210,30 @@ function takesThePointer(element: HTMLElement): boolean {
   return true;
 }
 
+/**
+ * The catalog the generation panel waits for before it draws: one image model. Stubbed so the panel never depends on a
+ * server answering the request.
+ */
+const CATALOG = {
+  image: [{
+    name: 'nano-banana',
+    display_name: 'Nano Banana',
+    modality: 'image',
+    mode: 't2i',
+    description: '',
+    guide: '',
+    tier: 'recommended',
+    generation_time: 10,
+    takes_prompt: false,
+    params: { aspect_ratio: { description: '', values: ['1:1'], default: '1:1' } },
+    availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: false, envVar: 'WAVESPEED_API_KEY' }] },
+    pricing_rules: undefined,
+  }],
+  video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1,
+} satisfies ModelCatalog;
+
 beforeEach(() => {
+  vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG);
   provider = new FakeRpcProvider();
   connection.provider = provider;
   mockUseCanvasSpace.mockReset();
