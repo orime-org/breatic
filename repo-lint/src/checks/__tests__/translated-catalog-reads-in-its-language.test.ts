@@ -111,6 +111,35 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(":")[0])).toEqual(['spaces.kind.canvasSub reads "工作面" where the glossary says "空间"']);
   });
 
+  it("reports a single em dash in Chinese and Japanese, which write it doubled", () => {
+    const context = fakeContext({
+      "locales/zh-CN.json": JSON.stringify({ one: "已锁定 — 解锁后才能修改", two: "已锁定——解锁后才能修改" }),
+      "locales/ja.json": JSON.stringify({ one: "ロック中 — 解除してください", two: "ロック中——解除してください" }),
+      "locales/ko.json": JSON.stringify({ one: "잠김 — 잠금을 해제하세요" }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/zh-CN.json one reads a single "—"',
+      'locales/ja.json one reads a single "—"',
+    ]);
+  });
+
+  it("reports an en dash between two numbers in Japanese and Korean, which write a wave dash", () => {
+    const context = fakeContext({
+      "locales/ja.json": JSON.stringify({ one: "{min}–{max} 文字", two: "{min}～{max} 文字" }),
+      "locales/ko.json": JSON.stringify({ one: "{min}–{max}자", two: "{min}~{max}자" }),
+      "locales/zh-CN.json": JSON.stringify({ one: "需 {min}–{max} 个字符" }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/ja.json one reads "–" between two values',
+      'locales/ko.json one reads "–" between two values',
+    ]);
+  });
+
+  it("reports half-width parentheses beside Japanese text", () => {
+    const context = fakeContext({ "locales/ja.json": JSON.stringify({ one: "メッセージ(任意)", two: "メッセージ（任意）" }) });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(" beside")[0])).toEqual(['one reads "("']);
+  });
+
   it("reports a half-width ellipsis after Chinese text", () => {
     const context = fakeContext({ "locales/zh-CN.json": JSON.stringify({ loading: "加载中...", ok: "加载中…" }) });
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => one.message.split(" beside")[0])).toEqual(['loading reads "..."']);

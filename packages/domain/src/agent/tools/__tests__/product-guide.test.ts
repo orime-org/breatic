@@ -1443,3 +1443,15 @@ describe("the lip-sync and transition tools in the guide (inner#2384)", () => {
   });
 });
 
+
+describe("controls the guide names, in the user's language (inner#2384)", () => {
+  it("writes no control the screen labels from the catalog as a literal English name", () => {
+    const guide = runWithLocale("zh-CN", () => renderProductGuide());
+    const english = [
+      "Erase takes", "from History", "Film styles", "Static shot", "- Shots,", "the Shots row", "Start and End", "Retry",
+      "Current requires", "why Current", "Track selection", "(Audio once", "generations Run", "After Run", "by Run",
+      "press of Run", "New Space", "New Project", "reopen Properties",
+    ];
+    expect(english.filter((name) => guide.includes(name))).toEqual([]);
+  });
+});
