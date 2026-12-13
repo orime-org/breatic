@@ -35,8 +35,9 @@ export function StaleReleaseDialog(): React.JSX.Element | null {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('app.staleRelease.title')}</AlertDialogTitle>
-          {/* Balanced so the closing instruction is not left as one word on a line. */}
-          <AlertDialogDescription className='text-balance'>
+          {/* Balanced so the closing instruction is not left as one word on a line;
+              Japanese and Korean break between phrases. */}
+          <AlertDialogDescription className='text-balance [word-break:auto-phrase] [&:lang(ko)]:break-keep'>
             {t('app.staleRelease.description')}
           </AlertDialogDescription>
         </AlertDialogHeader>
