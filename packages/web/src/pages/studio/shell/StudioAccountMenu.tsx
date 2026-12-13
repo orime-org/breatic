@@ -180,8 +180,8 @@ export function StudioAccountMenu(): React.JSX.Element {
   /**
    * Sign out: invalidate the server session, then `signOut()`, which clears the
    * local user so `ProtectedRoute` redirects to `/login`. A failed logout still
-   * clears locally — the user asked to leave, and a stale server session is
-   * recreated on next login — except on a page that already left its account,
+   * clears locally — the user asked to leave, and the next sign-in in this
+   * browser ends the stale server session — except on a page that already left its account,
    * where the account dialog takes over.
    * @returns a promise that resolves once the sign-out is handed on.
    */

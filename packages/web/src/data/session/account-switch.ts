@@ -43,7 +43,7 @@ export type AccountEvent =
 export interface AccountCheck {
   /** The account this page opened with. */
   userId: string;
-  /** Whether collab said this page's session ended, read when the answer arrives. */
+  /** Whether collab said this page's session ended; read when asking and again when each answer arrives. */
   sessionEnded: () => boolean;
   /** Ask `/auth/me`, past the hold this recheck puts on other requests. */
   ask: () => Promise<{ id: string; email: string }>;

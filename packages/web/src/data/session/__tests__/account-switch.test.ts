@@ -305,6 +305,26 @@ describe('what the answer means (design §6.3 E4–E8)', () => {
     expect(readAccountState()).toEqual(ENDED);
   });
 
+  it('holds requests through the second ask, and an event applied during it beats the second answer', async () => {
+    const second = deferred<{ id: string; email: string }>();
+    let ended = false;
+    const ask = vi.fn()
+      .mockImplementationOnce(async () => {
+        ended = true;
+        return { id: 'u-a', email: 'a@example.test' };
+      })
+      .mockImplementationOnce(() => second.promise);
+    const done = recheckAccount({ userId: 'u-a', sessionEnded: () => ended, ask });
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
+    const wait = waitForAccountCheck();
+    expect(await settled(wait)).toBe(false);
+    applyAccountEvent({ kind: 'other-signed-in', email: 'b@example.test' });
+    second.reject(new ApiException({ status: 401, message: 'Unauthorized', fromServer: true }));
+    await done;
+    expect(await settled(wait)).toBe(true);
+    expect(readAccountState()).toEqual({ kind: 'switched', email: 'b@example.test' });
+  });
+
   it('takes the same account as signed in again when the session had already ended before asking', async () => {
     const ask = vi.fn(async () => ({ id: 'u-a', email: 'a@example.test' }));
     await recheckAccount({ userId: 'u-a', sessionEnded: () => true, ask });
