@@ -55,17 +55,16 @@ const removeBackgroundSchema = z.strictObject({
   preparation: preparationSchema.default(preparationDefaults),
 });
 
-// Lip-sync (execution design §9.3, §13.3): the selectable single-person models, the tracking model and the run caps; each
-// model's seconds are its vendor's, written once as provider rejects (§11.5), or the limit we offer where the vendor's
-// depends on the plan. No default: a deployment without the block
-// offers no lip-sync.
+// Lip-sync (execution design §9.3, §13.3, §13.10): the one single-person model (inner#2403), the tracking model and the
+// run caps; the model's seconds are its vendor's, written once as provider rejects (§11.5), or the limit we offer where
+// the vendor's depends on the plan. No default: a deployment without the block offers no lip-sync.
 const lipSyncSchema = containerExecutionSchema.extend({
-  models: z.array(z.strictObject({
+  model: z.strictObject({
     name: z.string().min(1),
     // The side of the square crop each person's video is cut to for the model (§9.3).
     crop_size: z.number().int().positive(),
     async_rejection: z.strictObject({ path: z.string().min(1), equals: z.json() }).optional(),
-  })).min(1),
+  }),
   tracking: z.strictObject({ model: z.string().min(1) }),
   max_people: z.number().int().positive(),
   max_dialogues: z.number().int().positive(),

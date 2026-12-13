@@ -136,7 +136,7 @@ describe('lip-sync people section (demo lip-sync-controls.tsx)', () => {
     expect(within(screen.getByTestId(`video-dialogue-${ROW_A}`)).getByText(ui('dialogueStartInvalid'))).toBeInTheDocument();
   });
 
-  it('E5 puts the playback strip after the timing hint and before the model row, seeking the source', () => {
+  it('E5 puts the playback strip after the timing hint and before the duration mode row, seeking the source', () => {
     const { onSeek } = mount();
     const strip = screen.getByTestId('video-playback-strip');
     const hint = screen.getByText(ui('dialogueTimingHint'));

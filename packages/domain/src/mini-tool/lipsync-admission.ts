@@ -3,7 +3,7 @@
 
 /**
  * The lip-sync facts a fresh admission checks and freezes (inner#2047 execution design §13.4; §9.2, §9.3; frames-split
- * §7.11 fresh row): the selected model, the run caps, the referenced people analysis, the registered audio durations, the
+ * §7.11 fresh row): the configured model, the run caps, the referenced people analysis, the registered audio durations, the
  * timeline and the used source range on the grid. Each refusal is a 400 whose message tells the user why.
  */
 import { z } from "zod";
@@ -39,16 +39,16 @@ export interface LipSyncPerson {
 }
 
 /**
- * The selected model and the run caps, checked before anything is read.
+ * The configured model and the run caps, checked before anything is read. The run always uses the configured model; a
+ * draft's `params.modelId`, left by the model picker the panel once had, is ignored (execution design §13.10).
  * @param request - The request.
  * @param settings - The configured lip-sync execution, absent where the deployment offers none.
- * @returns The configuration and the selected model.
- * @throws {AppError} When the model is not selectable or the rows exceed a cap.
+ * @returns The configuration and its model.
+ * @throws {AppError} When the deployment offers no lip-sync or the rows exceed a cap.
  */
-export function lipSyncModel(request: LipSyncRequest, settings: LipSyncSettings | undefined): { settings: LipSyncSettings; model: LipSyncSettings["models"][number] } {
-  const modelId = request.draft.params.modelId ?? settings?.models[0]?.name;
-  const model = settings?.models.find((candidate) => candidate.name === modelId);
-  if (settings === undefined || model === undefined) throw new AppError(400, t("server.mini_tool.lipSyncModelUnavailable"));
+export function lipSyncModel(request: LipSyncRequest, settings: LipSyncSettings | undefined): { settings: LipSyncSettings; model: LipSyncSettings["model"] } {
+  if (settings === undefined) throw new AppError(400, t("server.mini_tool.lipSyncModelUnavailable"));
+  const { model } = settings;
   const { dialogues } = request.draft.params;
   if (dialogues.length > settings.max_dialogues) throw new AppError(400, t("server.mini_tool.lipSyncTooManyDialogues", { max: settings.max_dialogues }));
   if (new Set(dialogues.map((row) => row.personId)).size > settings.max_people) throw new AppError(400, t("server.mini_tool.lipSyncTooManyPeople", { max: settings.max_people }));
@@ -112,13 +112,13 @@ export async function lipSyncDialogues(request: LipSyncRequest): Promise<VideoEx
  * @param display - The selected version's display grid.
  * @param dialogues - The rows with registered durations.
  * @param settings - The configured lip-sync execution.
- * @param model - The selected model.
+ * @param model - The configured model.
  * @returns The timeline and the used range in grid frames.
  * @throws {AppError} 400 when either lies outside its model's range.
  * @throws {ValidationError} When the rows or the anchor do not fit the video.
  */
 export function lipSyncTimeline(request: LipSyncRequest, display: VideoPresentationDisplay, dialogues: VideoExecutionDialogue[], settings: LipSyncSettings,
-  model: LipSyncSettings["models"][number]): { timeline: LipsyncTimeline; usedRange: { start: 0; end: number } } {
+  model: LipSyncSettings["model"]): { timeline: LipsyncTimeline; usedRange: { start: 0; end: number } } {
   const grid = { fps: display.fps, frameCount: display.frameCount, realFrameCount: display.realFrameCount };
   const generator = modelSecondsRange(model.name);
   const tracker = modelSecondsRange(settings.tracking.model);
