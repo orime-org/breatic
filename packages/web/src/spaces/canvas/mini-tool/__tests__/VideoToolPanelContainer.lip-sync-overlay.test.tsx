@@ -97,7 +97,7 @@ async function mount(failedLater: boolean, options: { persons?: readonly (string
   const frame = { sourceKey: 'canonical-key', sourceEpoch: 1, seekEpoch: 1, mediaTime: 0, surface };
   const binding: MediaSurfaceBinding = { sourceKey: frame.sourceKey, sourceEpoch: 1, element, surface, container: target, original: mediaInfo, getSeekEpoch: () => 1, getPresentedFrame: () => frame, seek: vi.fn(), play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
-  const proposed: object = { nodes: [node], lipSync: { models: [], tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: options.maxPeople ?? 2, maxDialogues: 8 } };
+  const proposed: object = { nodes: [node], lipSync: { model: { minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: options.maxPeople ?? 2, maxDialogues: 8 } };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId='video.lip-sync' node={node} overlayTarget={target} binding={binding} presentation={{ grid, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 1, presentedTime: 0, presentationRef }} {...proposed} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
   await waitFor(() => expect(screen.getByTestId('video-identify-people')).toBeInTheDocument());
 }

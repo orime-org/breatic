@@ -7,11 +7,11 @@
  * transitions again, through `/product-guide-sync`.
  *
  * Lip-sync keeps the old paragraph's operating sentences (dialogue rows, person dropdown, identify again, outlines on the
- * node, audio slot, start time, the model on the bottom row with the five length modes, the range toasts and the caps), with
- * three changes (restore DD row product-guide.ts lip-sync paragraph): a failed run is one sentence on its output node's task row, which
+ * node, audio slot, start time, the five length modes on the bottom row, the range toasts and the caps), with
+ * three changes: a failed run is one sentence on its output node's task row, which
  * may name the person, with Clear only, and is run again from the panel, never one line per person or a retry of the failed
  * people; a failed identification shows its task row's reason with that row's Retry, not the identify button offering a
- * retry.
+ * retry. inner#2403: the run uses one model, so the guide offers no model choice.
  *
  * Transitions keeps what still holds (two clips, swap, at most half the shorter clip, only Cut when too short, a shorter
  * picked video turns it into Cut, one new video node from the timeline) and quotes none of the removed timeline controls.
@@ -89,9 +89,9 @@ describe("lip-sync in the guide (§13.4, §13.6)", () => {
     ]) expect(paragraph, key).toContain(quote(key));
   });
 
-  it("PG03 says the bottom row picks the model and the five length modes, and states the run's people and dialogue caps", () => {
+  it("PG03 says the bottom row picks the five length modes and no model, and states the run's people and dialogue caps", () => {
     const paragraph = toolParagraph(LIP_SYNC);
-    expect(paragraph).toMatch(/lip-sync model/);
+    expect(paragraph).not.toMatch(/lip-sync model|or the model|another model/);
     for (const mode of ["Cut off", "Silence", "Loop", "Bounce", "Remap"]) expect(paragraph, mode).toContain(mode);
     expect(paragraph).toMatch(/A run takes up to \d+ people and \d+ dialogue rows/);
   });

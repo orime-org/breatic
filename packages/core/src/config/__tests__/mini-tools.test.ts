@@ -78,21 +78,25 @@ describe("getMiniToolsConfig", () => {
     expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });
 
-  // inner#2047 design §13.3: sync-lipsync-3 stays first, the default, followed by the nine more models; Kling's page
-  // requires each side of the video to be 720-1920 px, so its crop is 720 while the others keep 512.
-  it("offers the ten lip-sync models, sync-lipsync-3 first, each with its crop size", () => {
+  // inner#2403: lip-sync runs on sync-lipsync-3 alone, like every other video mini-tool's single model.
+  it("runs lip-sync on the one configured model, sync-lipsync-3, with its crop size", () => {
     const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
-    expect(lipSync?.models.map(({ name, crop_size }) => ({ name, crop_size }))).toEqual([
-      { name: "sync-lipsync-3", crop_size: 512 },
-      { name: "sync-lipsync-2-pro", crop_size: 512 },
-      { name: "sync-lipsync-2", crop_size: 512 },
-      { name: "bytedance-latentsync", crop_size: 512 },
-      { name: "veed-lipsync", crop_size: 512 },
-      { name: "veed-lipsync-v2", crop_size: 512 },
-      { name: "pixverse-lipsync", crop_size: 512 },
-      { name: "kling-lipsync", crop_size: 720 },
-      { name: "bytedance-lipsync", crop_size: 512 },
-    ]);
+    expect(lipSync?.model).toEqual({ name: "sync-lipsync-3", crop_size: 512 });
+    expect(lipSync).not.toHaveProperty("models");
+  });
+
+  it("refuses a lip-sync block that still lists models instead of one model", () => {
+    const config = structuredClone(getMiniToolsConfig()) as unknown as { executions: Record<string, Record<string, unknown>> };
+    const lipSync = config.executions["video.lip-sync"]!;
+    lipSync["models"] = [lipSync["model"]];
+    delete lipSync["model"];
+    expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
+  });
+
+  it("refuses an async rejection on the lip-sync model, which no lip-sync step reads", () => {
+    const config = structuredClone(getMiniToolsConfig()) as unknown as { executions: Record<string, Record<string, unknown>> };
+    config.executions["video.lip-sync"]!["model"] = { name: "sync-lipsync-3", crop_size: 512, async_rejection: { path: "code", equals: 1 } };
+    expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });
 
   it("loads every container operation from config/mini-tools.yaml", () => {

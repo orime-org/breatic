@@ -6,7 +6,7 @@ import { useVideoFrameThumbnails } from '@web/spaces/canvas/mini-tool/video/use-
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
-import { newId, type ModelEntry } from '@breatic/shared';
+import { newId } from '@breatic/shared';
 import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
@@ -28,17 +28,11 @@ import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { SlotTool } from '@web/spaces/canvas/generate/generate-tools';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
-import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
-import type { CanvasSecondsRange } from '@web/data/api/canvas';
+import type { CanvasLipSyncLimits } from '@web/data/api/canvas';
 
 /** Lip-sync duration modes, named in English like every generation-panel value (web AGENTS "Product terms"). */
 const SYNC_MODES = (['cut_off', 'silence', 'loop', 'bounce', 'remap'] as const).map((value) => ({ value, label: { cut_off: 'Cut off', silence: 'Silence', loop: 'Loop', bounce: 'Bounce', remap: 'Remap' }[value], testId: `video-sync-${value}` }));
-
-/** A lip-sync model as the panel offers it: its catalog entry and the seconds its call takes, the maximum null where none. */
-export type LipSyncModel = ModelEntry & CanvasSecondsRange;
-/** The offered lip-sync models in order, the first the default, the tracking model's seconds and the run caps. */
-export interface LipSyncChoices { models: LipSyncModel[]; tracking: CanvasSecondsRange; maxPeople?: number; maxDialogues?: number }
 
 /** The erase panel's tracking line for each tracking status. */
 const TRACKING_STATUS_KEY = {
@@ -111,8 +105,8 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   onEndPick?: () => void;
   /** Makes a lip-sync dialogue row the active one, which a person box pressed on the node fills. */
   onActiveDialogue?: (dialogueId: string) => void;
-  /** The lip-sync models to choose from, the tracking range and the caps. */
-  lipSync?: LipSyncChoices;
+  /** The lip-sync model's range, the tracking range and the caps. */
+  lipSync?: CanvasLipSyncLimits;
   /** Where the source's real picture ends, in seconds, which a cut-off lip-sync dialogue starts before; absent while unknown. */
   videoEnd?: number;
   /** Each transitions input's selected version grid, by input id, which the clip lengths are read on. */
@@ -247,11 +241,11 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
       props.onActiveDialogue?.(dialogueId);
     }} icon={<Plus className='size-3.5' />}>{t('canvas.miniTool.videoUI.addDialogue')}</Button>
     <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueTimingHint')}</p>
-    {/* Demo lip-sync-controls.tsx: the source's playback strip, on which people are identified, above the model row. */}
+    {/* Demo lip-sync-controls.tsx: the source's playback strip, on which people are identified, above the duration-mode row. */}
     <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height}
       presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} />
-    {/* Canvas design §4 lip-sync row: the bottom row holds the model on the left and the duration mode on the right. */}
-    <div data-testid='video-lipsync-bottom-row' className='flex items-center gap-1.5'>{props.lipSync === undefined || props.lipSync.models.length === 0 ? null : <ModelPicker models={props.lipSync.models} value={draft.params.modelId ?? props.lipSync.models[0]!.name} disabled={props.disabled} onChange={(modelId) => props.onChange({ ...draft, params: { ...draft.params, modelId } })} />}<ModeToggle value={draft.params.syncMode} options={SYNC_MODES} triggerTestId='video-sync-mode' disabled={props.disabled} onChange={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
+    {/* The lip-sync bottom row holds the duration mode. */}
+    <div data-testid='video-lipsync-bottom-row'><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.syncModeLabel')}</p><ModeToggle value={draft.params.syncMode} options={SYNC_MODES} triggerTestId='video-sync-mode' disabled={props.disabled} onChange={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
   </section>;
 }
 
