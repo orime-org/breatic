@@ -91,6 +91,8 @@ test.describe('sign out of other devices', () => {
 
     // Device two: its canvas is refused at once and offers to sign in again.
     await expect(otherPage.getByTestId('connection-banner-relogin')).toBeVisible({ timeout: 5_000 });
+    // Rechecking its account finds no session, so the page covers itself until it reloads (inner#2399).
+    await expect(otherPage.getByRole('alertdialog')).toContainText('Signed out', { timeout: 10_000 });
     // Its next page load has no session left.
     await otherPage.reload();
     await otherPage.waitForURL(/\/login/, { timeout: 20_000 });
