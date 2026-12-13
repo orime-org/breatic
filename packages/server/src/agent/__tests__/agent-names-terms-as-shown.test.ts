@@ -15,7 +15,7 @@ beforeAll(() => {
 describe("the Agent's words for Breatic's things", () => {
   it("lists the terms in the user's interface language, read from the catalog", () => {
     const prompt = runWithLocale("zh-CN", () => buildSystemPrompt());
-    for (const key of ["spaces.kind.canvas", "spaces.kind.document", "spaces.kind.timeline", "spaces.kind.webAnimation"]) {
+    for (const key of ["spaces.kind.canvas", "spaces.kind.document", "spaces.kind.timeline", "spaces.kind.webAnimation", "glossary.member", "glossary.creator"]) {
       expect(prompt).toContain(runWithLocale("zh-CN", () => t(key)));
     }
     expect(prompt).not.toMatch(/stay in English/i);

@@ -33,3 +33,13 @@ describe('default names in the creator\'s language', () => {
     expect(createGroupNode('g', { x: 0, y: 0 }, 10, 10, 'u').data.name).not.toMatch(/[A-Za-z]/);
   });
 });
+
+/** A new note or group is named as the canvas names its kind (inner#2384). */
+describe('default names match the kind names on screen', () => {
+  it.each(['zh-CN', 'zh-TW', 'ja', 'ko'])('%s', (lang) => {
+    const canvas = (JSON.parse(readFileSync(resolve(process.cwd(), `../../locales/${lang}.json`), 'utf8')) as { canvas: { defaultName: Record<string, string>; connection: Record<string, string> } }).canvas;
+    expect(canvas.defaultName['note']).toBe(canvas.connection['kindAnnotation']);
+    expect(canvas.defaultName['group']).toBe(canvas.connection['kindGroup']);
+  });
+});
+

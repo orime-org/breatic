@@ -8,7 +8,7 @@
  * screen, so any other name is reported.
  */
 export const GLOSSARY_SYNONYMS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
-  ["zh-CN", new Map([["拥有者", "所有者"], ["观察者", "查看者"], ["工作面", "空间"], ["网址标识", "网址名"]])],
+  ["zh-CN", new Map([["拥有者", "所有者"], ["观察者", "查看者"], ["工作面", "空间"], ["网址标识", "网址名"], ["分组", "编组"]])],
   ["zh-TW", new Map([["觀察者", "檢視者"], ["工作面", "空間"], ["網址標識", "網址名稱"], ["創建者", "建立者"]])],
   ["ja", new Map([["ビューア", "閲覧者"], ["ビューワー", "閲覧者"], ["作業面", "スペース"], ["ハンドル", "スラッグ"], ["終了フレーム", "最後のフレーム"]])],
   ["ko", new Map([["핸들", "슬러그"], ["작성자", "생성자"], ["끝 프레임", "마지막 프레임"]])],
@@ -36,5 +36,5 @@ export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
   "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
   "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",
   "Ctrl", "Cmd", "Shift", "Alt", "Option", "Enter", "Esc", "Tab", "Delete", "Backspace",
-  "logo", "Logo", "vlog", "App", "Web", "Cookie", "cookie", "Podcast", "um",
+  "logo", "Logo", "vlog", "App", "Cookie", "cookie", "Podcast", "um",
 ]);
