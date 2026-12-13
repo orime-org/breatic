@@ -695,7 +695,7 @@ export {
   EQ_BANDS_HZ,
   EQ_GAIN_RANGE,
   EQ_PRESETS,
-  EQ_PRESET_LABELS,
+  eqPresetKey,
   PEAK_LIMITER,
   buildEqFilter,
   defaultEqValue,
@@ -704,7 +704,7 @@ export {
 export type { EqPreset, EqValue } from "@shared/audio-eq.js";
 export {
   DYNAMICS_PRESETS,
-  DYNAMICS_PRESET_LABELS,
+  dynamicsPresetKey,
   DYNAMICS_RANGES,
   buildCompressorFilter,
   defaultDynamicsValue,

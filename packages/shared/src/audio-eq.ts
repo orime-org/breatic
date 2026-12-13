@@ -27,17 +27,14 @@ export const EQ_PRESETS = {
 /** One of {@link EQ_PRESETS}. */
 export type EqPreset = keyof typeof EQ_PRESETS;
 
-/** Each preset's name on screen, the same in every language. */
-export const EQ_PRESET_LABELS: Readonly<Record<EqPreset | "custom", string>> = {
-  flat: "Flat",
-  bass_boost: "Bass boost",
-  bass_cut: "Bass cut",
-  treble_boost: "Treble boost",
-  treble_cut: "Treble cut",
-  voice: "Voice",
-  telephone: "Telephone",
-  custom: "Custom",
-};
+/**
+ * The catalog key of a preset's name on screen (inner#2384).
+ * @param preset - A preset of {@link EQ_PRESETS}, or "custom".
+ * @returns The key.
+ */
+export function eqPresetKey(preset: string): string {
+  return `canvas.miniTool.audio.eq.preset.${preset}`;
+}
 
 /** What the equaliser panel holds and sends: the curve, and the preset it came from. */
 export interface EqValue {

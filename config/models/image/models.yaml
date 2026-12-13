@@ -412,7 +412,7 @@ models:
         min: -30
         max: 90
         step: 30
-        value_labels: {"-30": "Below", "0": "Level", "30": "Above", "60": "High", "90": "Top"}
+        value_labels: {"-30": "Below", "0": "Level", "30": "Above", "60": "High above", "90": "Top"}
         fill: "tool"
       light_intensity:
         description: "Strength of the light; auto follows the reference, or the picture"

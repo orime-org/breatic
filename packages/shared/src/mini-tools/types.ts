@@ -107,8 +107,8 @@ export type MiniToolIcon =
   | "Languages";
 
 /**
- * One choice of an enum param. It reads as its `label` when it has one — the
- * same word in every language — and as its value otherwise.
+ * One choice of an enum param, named by its catalog key when it has a `label`
+ * and by its value otherwise.
  */
 export interface MiniToolOption {
   readonly value: string;
@@ -252,7 +252,7 @@ export interface MiniToolModelParam {
 /** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
 export interface MiniToolVariantOption {
   readonly value: string;
-  /** The option's English name; the panel shows `canvas.miniTool.<tool>.variant.<index>` in the interface language (inner#2384). */
+  /** The option's English name; the panel shows `canvas.miniTool.<tool>.variant.<value>` in the interface language (inner#2384). */
   readonly label: string;
   readonly model: string;
   readonly outputs: readonly MiniToolOutput[];

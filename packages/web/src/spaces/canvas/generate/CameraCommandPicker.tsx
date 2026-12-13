@@ -9,9 +9,9 @@ import {
   CAMERA_COMMANDS_PER_BRACKET,
   cameraCommandBracket,
   type CameraCommandEntry,
+  modelValueName,
 } from '@breatic/shared';
 
-import { cameraCommandLabel } from '@web/spaces/canvas/generate/model-controls';
 
 import { Button } from '@web/components/ui/button';
 import {
@@ -159,7 +159,7 @@ export const CameraCommandPicker = React.memo(function CameraCommandPicker({
                 className='absolute inset-0 h-full w-full object-cover'
               />
               <span className='absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-4 text-xs text-white'>
-                {cameraCommandLabel(previewed.name)}
+                {modelValueName(previewed.name)}
               </span>
             </>
           ) : (
@@ -199,7 +199,7 @@ export const CameraCommandPicker = React.memo(function CameraCommandPicker({
                         <span aria-hidden='true' className='invisible mr-1.5 tabular-nums'>
                           {CAMERA_COMMANDS_PER_BRACKET}
                         </span>
-                        {cameraCommandLabel(command.name)}
+                        {modelValueName(command.name)}
                         <span
                           data-testid={`generate-video-camera-order-${slug(command.name)}`}
                           className={`ml-1.5 tabular-nums text-muted-foreground ${order >= 0 ? '' : 'invisible'}`}>

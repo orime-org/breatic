@@ -1415,7 +1415,7 @@
           "option": {
             "aspect": {
               "free": "自由",
-              "original": "原图比例"
+              "original": "原始比例"
             }
           }
         },
@@ -1466,8 +1466,8 @@
         "separate": {
           "label": "音轨分离",
           "variant": {
-            "0": "人声 / 伴奏",
-            "1": "语音 / 音效 / 音乐"
+            "vocals": "人声 / 伴奏",
+            "stems": "语音 / 音效 / 音乐"
           }
         },
         "denoise": {
@@ -1498,10 +1498,26 @@
           }
         },
         "eq": {
-          "label": "均衡"
+          "label": "均衡",
+          "preset": {
+            "flat": "平直",
+            "bass_boost": "增强低音",
+            "bass_cut": "削减低音",
+            "treble_boost": "增强高音",
+            "treble_cut": "削减高音",
+            "voice": "人声",
+            "telephone": "电话音",
+            "custom": "自定义"
+          }
         },
         "compress": {
-          "label": "压缩"
+          "label": "压缩",
+          "preset": {
+            "light": "轻度",
+            "medium": "中度",
+            "heavy": "重度",
+            "custom": "自定义"
+          }
         },
         "pan": {
           "label": "声像"
@@ -5485,7 +5501,7 @@
       "projectsPerStudio": "每个工作室可建项目",
       "studioMembers": "每个工作室成员上限",
       "projectMembers": "每个项目成员上限",
-      "concurrentEditors": "每个文档同时可编辑",
+      "concurrentEditors": "每个空间同时可编辑",
       "runningTasksPerUser": "同时运行的任务数"
     },
     "quotaValue": "{used} / {limit}",
@@ -5541,7 +5557,7 @@
     "card": {
       "storage": "{value} 存储",
       "teamStudios": "{count, plural, =0 {不含团队工作室} other {# 个团队工作室}}",
-      "connections": "{count, plural, other {每个文档 # 条连接}}",
+      "connections": "{count, plural, other {每个空间 # 条连接}}",
       "enterpriseScale": "容量按协议约定",
       "enterpriseGovernance": "SSO、审计、知识产权保障"
     },
@@ -5915,8 +5931,8 @@
       "local": "本地上传",
       "duration": "{seconds} 秒",
       "durationPending": "时长待获取",
-      "loading": "正在加载项目 {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}…",
-      "listError": "无法加载项目 {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
+      "loading": "正在加载项目{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}…",
+      "listError": "无法加载项目{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
       "empty": "此项目暂无{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
       "more": "加载更多",
       "chooseFile": "选择{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}",

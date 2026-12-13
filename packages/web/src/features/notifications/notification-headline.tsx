@@ -262,16 +262,19 @@ function actorNode(
   );
 }
 
+/** The paid tiers a membership notice names. */
+const PAID_TIERS: ReadonlySet<string> = new Set(['pro', 'team']);
+
 /**
- * How the product writes each paid tier's name.
- *
- * Not translated: `PRO` and `Team` are the names on the price list, and the
- * same words appear in the comparison table beside this notice.
+ * A paid tier's name as the membership page shows it, in the interface
+ * language (inner#2384).
+ * @param t - The translator.
+ * @param code - The tier code the notice carries.
+ * @returns Its name, or empty for a code that is not a paid tier.
  */
-const TIER_LABEL: Record<string, string> = {
-  pro: 'PRO',
-  team: 'Team',
-};
+function tierName(t: (key: string) => string, code: string): string {
+  return PAID_TIERS.has(code) ? t(`membership.tier.${code}`) : '';
+}
 
 /**
  * Build the localized, link-bearing headline for a bell notification: the actor
@@ -311,11 +314,11 @@ export function notificationHeadline(
   // localized sentence, so it skips the frame below entirely.
   if (n.type === 'membership.ended') {
     return t('notifications.headline.membershipEnded', {
-      tier: TIER_LABEL[str(n.payload, 'fromTier')] ?? '',
+      tier: tierName(t, str(n.payload, 'fromTier')),
     });
   }
   if (n.type === 'membership.upgrade_incomplete') {
-    const tier = TIER_LABEL[str(n.payload, 'toTier')] ?? '';
+    const tier = tierName(t, str(n.payload, 'toTier'));
     const period = str(n.payload, 'toPeriod');
     // Rows written before we recorded a period carry none. Composing the key
     // from an empty string gives `membership.period.`, which resolves to

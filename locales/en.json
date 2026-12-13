@@ -1466,8 +1466,8 @@
         "separate": {
           "label": "Separate tracks",
           "variant": {
-            "0": "Vocals / Instrumental",
-            "1": "Speech / Effects / Music"
+            "vocals": "Vocals / Instrumental",
+            "stems": "Speech / Effects / Music"
           }
         },
         "denoise": {
@@ -1498,10 +1498,26 @@
           }
         },
         "eq": {
-          "label": "Equalizer"
+          "label": "Equalizer",
+          "preset": {
+            "flat": "Flat",
+            "bass_boost": "Bass boost",
+            "bass_cut": "Bass cut",
+            "treble_boost": "Treble boost",
+            "treble_cut": "Treble cut",
+            "voice": "Voice",
+            "telephone": "Telephone",
+            "custom": "Custom"
+          }
         },
         "compress": {
-          "label": "Compressor"
+          "label": "Compressor",
+          "preset": {
+            "light": "Light",
+            "medium": "Medium",
+            "heavy": "Heavy",
+            "custom": "Custom"
+          }
         },
         "pan": {
           "label": "Stereo"

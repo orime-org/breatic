@@ -54,7 +54,6 @@ const CATALOG_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
   ko: () => import('@locales/ko.json'),
 };
 
-/** How a {@link changeLocale} call ended. */
 /**
  * The model catalog's words per non-English locale (inner#2384): value names,
  * model and voice descriptions and switch hints, loaded with the locale's
@@ -67,6 +66,7 @@ const MODEL_WORDS_LOADERS: Record<string, () => Promise<{ default: unknown }>> =
   ko: () => import('@locales/model-catalog/ko.json'),
 };
 
+/** How a {@link changeLocale} call ended. */
 export type LocaleSwitch = 'switched' | 'superseded' | 'failed';
 
 /** The locale the most recent {@link changeLocale} call asked for. */

@@ -119,11 +119,14 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   inline = false,
 }: ModelParamControlsProps): React.JSX.Element | null {
   const t = useTranslation();
+  // Value names and switch hints read the active locale, so the list is rebuilt when it changes.
+  const locale = getLocale();
   const controls = React.useMemo(() => {
     const shown = (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true);
     // Whether relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
     return [...shown.filter((control) => control.name !== RELAXED_MODERATION), ...shown.filter((control) => control.name === RELAXED_MODERATION)];
-  }, [given, model, mode, include]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  }, [given, model, mode, include, locale]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;
   const tint = React.useMemo(
     () => lightTintOf({ light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity }),

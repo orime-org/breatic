@@ -4,7 +4,7 @@
 import * as React from 'react';
 import {
   DYNAMICS_PRESETS,
-  DYNAMICS_PRESET_LABELS,
+  dynamicsPresetKey,
   DYNAMICS_RANGES,
   dynamicsValueOfPreset,
   type DynamicsField,
@@ -51,16 +51,11 @@ export const AudioDynamicsControl = React.memo(function AudioDynamicsControl({
 }: AudioDynamicsControlProps): React.JSX.Element {
   const t = useTranslation();
   const held = React.useMemo(() => value ?? dynamicsValueOfPreset('medium'), [value]);
-  const presets = React.useMemo(
-    () => [
-      ...(Object.keys(DYNAMICS_PRESETS) as DynamicsPreset[]).map((preset) => ({
-        value: preset,
-        label: DYNAMICS_PRESET_LABELS[preset],
-      })),
-      ...(held.preset === 'custom' ? [{ value: 'custom', label: DYNAMICS_PRESET_LABELS.custom }] : []),
-    ],
-    [held.preset],
-  );
+  // Named in the interface language, so rebuilt on each render (inner#2384).
+  const presets = [
+    ...(Object.keys(DYNAMICS_PRESETS) as DynamicsPreset[]).map((preset) => ({ value: preset, label: t(dynamicsPresetKey(preset)) })),
+    ...(held.preset === 'custom' ? [{ value: 'custom', label: t(dynamicsPresetKey('custom')) }] : []),
+  ];
   const onField = React.useCallback(
     (partial: Record<string, number>) => onChange({ ...held, ...partial, preset: 'custom' }),
     [held, onChange],

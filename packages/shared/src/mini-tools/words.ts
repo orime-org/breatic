@@ -31,11 +31,11 @@ export function miniToolOptionKey(tool: string, param: string, value: string): s
 /**
  * The catalog key of a mini-tool variant's name.
  * @param tool - The tool's id.
- * @param index - The variant's place in the list.
+ * @param value - The variant's value.
  * @returns The key.
  */
-export function miniToolVariantKey(tool: string, index: number): string {
-  return `canvas.miniTool.${tool}.variant.${String(index)}`;
+export function miniToolVariantKey(tool: string, value: string): string {
+  return `canvas.miniTool.${tool}.variant.${value}`;
 }
 
 /**

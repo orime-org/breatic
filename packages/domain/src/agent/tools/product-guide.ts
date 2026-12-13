@@ -1707,7 +1707,7 @@ export function renderProductGuide(): string {
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
       `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
-      `${quoted(t("canvas.miniTool.audio.separate.variant.0"))} makes two new nodes and ${quoted(t("canvas.miniTool.audio.separate.variant.1"))} three, a line under the choice naming them; ` +
+      `${quoted(t("canvas.miniTool.audio.separate.variant.vocals"))} makes two new nodes and ${quoted(t("canvas.miniTool.audio.separate.variant.stems"))} three, a line under the choice naming them; ` +
       "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +

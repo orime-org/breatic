@@ -5,10 +5,10 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { setLocale, setLocaleMessages, setModelWords, valueKeepsItsName } from '@breatic/shared';
+import { modelDescriptionText, modelValueName, setLocale, setLocaleMessages, setModelWords, valueKeepsItsName } from '@breatic/shared';
 import type { ParamDescriptor } from '@breatic/shared';
 
-import { cameraCommandLabel, modelDescription, optionLabel } from '@web/spaces/canvas/generate/model-controls';
+import { optionLabel } from '@web/spaces/canvas/generate/model-controls';
 
 const CONFIG = resolve(process.cwd(), '../../config/models');
 const LOCALES = resolve(process.cwd(), '../../locales');
@@ -90,7 +90,7 @@ describe('model value names and descriptions in every interface language (inner#
     it('names a value, a labelled step and a camera command in the interface language', () => {
       expect(optionLabel({}, 'high')).not.toMatch(/[A-Za-z]/);
       expect(optionLabel({ value_labels: { '1': 'Medium shot' } }, 1)).not.toMatch(/[A-Za-z]/);
-      expect(cameraCommandLabel('Pan left')).not.toMatch(/[A-Za-z]/);
+      expect(modelValueName('Pan left')).not.toMatch(/[A-Za-z]/);
     });
 
     it('keeps a name that reads the same everywhere', () => {
@@ -99,7 +99,7 @@ describe('model value names and descriptions in every interface language (inner#
 
     it('describes a model in the interface language', () => {
       const one = models().find((m) => m.description);
-      expect(modelDescription(one?.name ?? '', one?.description ?? '')).not.toBe(one?.description);
+      expect(modelDescriptionText(one?.name ?? '', one?.description ?? '')).not.toBe(one?.description);
     });
   });
 });

@@ -290,7 +290,7 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
           if (frame) patch({ frame });
         }}>
           <SelectTrigger aria-labelledby={`${ids}-frame`} className='h-[var(--btn-inline)] w-auto min-w-16 gap-2 px-2 text-xs'><SelectValue /></SelectTrigger>
-          <SelectContent>{VIEWFINDER_RATIOS.map((key) => <SelectItem key={key} value={key}>{key}</SelectItem>)}</SelectContent>
+          <SelectContent>{VIEWFINDER_RATIOS.map((key) => <SelectItem key={key} value={key}>{key === 'Free' ? t('common.freeRatio') : key}</SelectItem>)}</SelectContent>
         </Select>
       </Row>
       {lock}

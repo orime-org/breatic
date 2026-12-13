@@ -18,9 +18,8 @@
  * (`modelTakesReferences`), so a model that adds a reference pool reaches the
  * panel without an edit here.
  *
- * Labels are English only, never localized (user 2026-07-10 item 15): these
- * are product mode names in the do-not-translate spirit of the DNT glossary,
- * so they read identically across all locales.
+ * Each mode is named by `canvas.generatePanel.mode.<code>` in the interface
+ * language (inner#2384); the picker reads it through `generationModeKey`.
  */
 
 import type { ModeOption } from '@web/spaces/canvas/generate/ModeToggle';

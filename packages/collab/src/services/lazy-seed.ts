@@ -26,9 +26,9 @@
  * so the seeded Space is attributed to a `system` placeholder. Nothing
  * backfills a name for it and nothing needs to — since #1882 the meta doc
  * carries no identity at all, and anyone rendering an actor resolves the
- * name from the project roster. The Space is named by its type
- * (`defaultSpaceName` — "Canvas" / "Document" / "Timeline"); the user
- * renames it afterwards.
+ * name from the project roster. The Space takes the name the server stored in
+ * its creator's language (`projects.initial_space_name`, inner#2384); a
+ * Project created before that column is named by its type (`defaultSpaceName`).
  */
 
 import {

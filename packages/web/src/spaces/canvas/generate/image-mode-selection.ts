@@ -15,9 +15,8 @@ export type ImageGenMode = 't2i' | 'i2i';
 /**
  * The image modes, in display order (text-to-image first — the default).
  *
- * Labels are English only, never localized (user 2026-07-10 item 15): they are
- * product mode names in the do-not-translate spirit of the DNT glossary, so
- * they read identically across all locales.
+ * Each mode is named by `canvas.generatePanel.mode.<code>` in the interface
+ * language (inner#2384); the picker reads it through `generationModeKey`.
  *
  * Here rather than inside `ImageModeToggle` (#1951): the container has to
  * narrow this list to the modes the deployment can serve before the picker

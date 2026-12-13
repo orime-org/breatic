@@ -29,6 +29,7 @@ import {
   type MiniToolSpec,
   type NumberParam,
   miniToolOptionKey,
+  nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
 import { Button } from '@web/components/ui/button';
@@ -600,7 +601,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
             <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
               {t('canvas.miniTool.panel.outputsNote', {
                 count: outputsOf(spec, params).length,
-                names: outputsOf(spec, params).map((output) => output.namePrefix).join(', '),
+                names: outputsOf(spec, params).map((output) => nodeNamePrefix(output.namePrefix)).join(', '),
               })}
             </p>
           ) : null}

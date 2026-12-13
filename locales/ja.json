@@ -263,7 +263,7 @@
     },
     "three_d": {
       "model_not_offered": "{model} は {mode} 用の 3D モデルではありません。",
-      "prompt_required": "テキストから 3D にはプロンプトが必要です。",
+      "prompt_required": "テキストから3Dにはプロンプトが必要です。",
       "prompt_not_taken": "{model} は画像から生成するため、プロンプトを受け付けません。",
       "image_count": "{model} には{max, plural, =0 {画像は不要です} =1 {画像が 1 枚必要です} other {画像が {min}～{max} 枚必要です}}が、このリクエストには {actual} 枚あります。",
       "not_a_setting": "{model} には「{param}」という設定はありません。",
@@ -1466,8 +1466,8 @@
         "separate": {
           "label": "トラック分離",
           "variant": {
-            "0": "ボーカル / 伴奏",
-            "1": "音声 / 効果音 / 音楽"
+            "vocals": "ボーカル / 伴奏",
+            "stems": "音声 / 効果音 / 音楽"
           }
         },
         "denoise": {
@@ -1498,10 +1498,26 @@
           }
         },
         "eq": {
-          "label": "イコライザー"
+          "label": "イコライザー",
+          "preset": {
+            "flat": "フラット",
+            "bass_boost": "低音強調",
+            "bass_cut": "低音カット",
+            "treble_boost": "高音強調",
+            "treble_cut": "高音カット",
+            "voice": "ボイス",
+            "telephone": "電話風",
+            "custom": "カスタム"
+          }
         },
         "compress": {
-          "label": "コンプレッサー"
+          "label": "コンプレッサー",
+          "preset": {
+            "light": "弱め",
+            "medium": "標準",
+            "heavy": "強め",
+            "custom": "カスタム"
+          }
         },
         "pan": {
           "label": "ステレオ"
@@ -3600,7 +3616,7 @@
         "click": "クリック",
         "arrowKeys": "矢印キー",
         "scroll": "スクロール",
-        "spaceDrag": "スペース + ドラッグ",
+        "spaceDrag": "スペースキー + ドラッグ",
         "pinch": "ピンチ",
         "wheel": "ホイール"
       },
@@ -5485,7 +5501,7 @@
       "projectsPerStudio": "スタジオごとのプロジェクト上限",
       "studioMembers": "スタジオごとのメンバー上限",
       "projectMembers": "プロジェクトごとのメンバー上限",
-      "concurrentEditors": "1 ドキュメントの同時編集数",
+      "concurrentEditors": "1 スペースの同時編集数",
       "runningTasksPerUser": "同時に実行できるタスク数"
     },
     "quotaValue": "{used} / {limit}",
@@ -5541,7 +5557,7 @@
     "card": {
       "storage": "ストレージ {value}",
       "teamStudios": "{count, plural, =0 {チームスタジオなし} other {チームスタジオ # 個}}",
-      "connections": "{count, plural, other {1 ドキュメントあたり # 接続}}",
+      "connections": "{count, plural, other {1 スペースあたり # 接続}}",
       "enterpriseScale": "容量は個別契約",
       "enterpriseGovernance": "SSO・監査・知的財産補償"
     },

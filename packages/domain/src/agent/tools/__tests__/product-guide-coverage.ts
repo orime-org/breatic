@@ -10,7 +10,7 @@
  * screens fails the coverage test until someone decides where it belongs.
  */
 
-import { GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateGoalsFor, templateStyleKey } from "@breatic/shared";
+import { DYNAMICS_PRESETS, EQ_PRESETS, GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, dynamicsPresetKey, eqPresetKey, templateGoalsFor, templateStyleKey } from "@breatic/shared";
 import { NODE_NAME_PREFIXES, nodeNamePrefixKey } from "@breatic/shared/mini-tools";
 
 /** Why a message is not in the guide. */
@@ -116,8 +116,15 @@ const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntri
 );
 
 /** Every message the guide does not quote, and what the guide does with it. */
+/** The equalizer's and compressor's preset names: each one fills a value, like the reverb's rooms (inner#2384). */
+const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
+  ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => [eqPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
+  ...[...Object.keys(DYNAMICS_PRESETS), "custom"].map((preset) => [dynamicsPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
+]);
+
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   ...TOOL_NAME_PREFIXES,
+  ...AUDIO_PRESETS,
   // The names of Breatic's things the Agent's system prompt lists (inner#2384 design 6); the Studio roles show on the Studio page.
   "glossary.project": { excluded: REASONS.AGENT_TERMS },
   "glossary.space": { excluded: REASONS.AGENT_TERMS },

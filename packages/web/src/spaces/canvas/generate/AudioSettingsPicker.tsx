@@ -144,10 +144,13 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
   // the panel it sits in (a ReactFlow NodeToolbar that tracks its node).
   useFollowCanvasViewport(open);
 
-  const layout = React.useMemo(() => settingsLayout(model, mode, value), [model, mode, value]);
+  // Value names read the active locale, so the layout is rebuilt when it changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  const layout = React.useMemo(() => settingsLayout(model, mode, value), [model, mode, value, locale]);
   const standIn = layout.standIn;
   const dialogue = standIn !== null && isStandInOn(value);
-  const shared = React.useMemo(() => audioParamControls(model), [model]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  const shared = React.useMemo(() => audioParamControls(model), [model, locale]);
 
   // The voice list is fetched while a panel that reads it is showing: the
   // voice list itself, and the speakers, whose voices play their samples.
