@@ -46,7 +46,8 @@ test.describe('a new account and its trial credits', () => {
     ).toBe(true);
 
     // Registration and the studio through the real endpoints.
-    const api = await request.newContext({ baseURL });
+    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
+    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     const made = freshCredentials();
     await registerAccount(api, made);
 

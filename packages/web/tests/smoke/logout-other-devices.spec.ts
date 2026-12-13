@@ -59,7 +59,8 @@ test.describe('sign out of other devices', () => {
       'this case registers an account, so it runs against the local stack only',
     ).toBe(true);
 
-    const api = await request.newContext({ baseURL });
+    // No inherited session: signing in ends the session the browser carries (inner#2399), and the slot's stored one is shared.
+    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     const made = freshCredentials();
     const projectId = await accountWithProject(api, made);
 
