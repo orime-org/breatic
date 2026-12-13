@@ -69,7 +69,7 @@ function mount(draft: Draft, analyses: MiniToolAnalysisRecord[] = [people(RUN_OL
   const onChange = vi.fn();
   const props: object = {
     toolId: 'video.lip-sync', draft, analyses, grid, presentedTime: 0, disabled: false, pickingSlot: null, inputNames: new Map(), onPick: vi.fn(), onAnalyse: vi.fn(),
-    analysing: false, onChange, lipSync: { model: { name: 'sync-lipsync-3', minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 }, ...extra,
+    analysing: false, onChange, lipSync: { model: { minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 }, ...extra,
   };
   render(<VideoToolControls {...(props as React.ComponentProps<typeof VideoToolControls>)} />);
   return onChange;

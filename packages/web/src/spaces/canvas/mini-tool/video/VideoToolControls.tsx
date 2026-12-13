@@ -29,13 +29,10 @@ import { PreviewImg } from '@web/components/PreviewImg';
 import { SlotTool } from '@web/spaces/canvas/generate/generate-tools';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
-import type { CanvasSecondsRange } from '@web/data/api/canvas';
+import type { CanvasLipSyncLimits } from '@web/data/api/canvas';
 
 /** Lip-sync duration modes, named in English like every generation-panel value (web AGENTS "Product terms"). */
 const SYNC_MODES = (['cut_off', 'silence', 'loop', 'bounce', 'remap'] as const).map((value) => ({ value, label: { cut_off: 'Cut off', silence: 'Silence', loop: 'Loop', bounce: 'Bounce', remap: 'Remap' }[value], testId: `video-sync-${value}` }));
-
-/** The one lip-sync model's seconds (inner#2403: the user picks no model), the tracking model's seconds and the run caps. */
-export interface LipSyncChoices { model: CanvasSecondsRange & { name: string }; tracking: CanvasSecondsRange; maxPeople?: number; maxDialogues?: number }
 
 /** The erase panel's tracking line for each tracking status. */
 const TRACKING_STATUS_KEY = {
@@ -109,7 +106,7 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   /** Makes a lip-sync dialogue row the active one, which a person box pressed on the node fills. */
   onActiveDialogue?: (dialogueId: string) => void;
   /** The lip-sync model's range, the tracking range and the caps. */
-  lipSync?: LipSyncChoices;
+  lipSync?: CanvasLipSyncLimits;
   /** Where the source's real picture ends, in seconds, which a cut-off lip-sync dialogue starts before; absent while unknown. */
   videoEnd?: number;
   /** Each transitions input's selected version grid, by input id, which the clip lengths are read on. */

@@ -29,7 +29,7 @@ const draft: VideoToolDraftById['video.lip-sync'] = {
 const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 125 };
 const base = { toolId: 'video.lip-sync' as const, draft, analyses: [], grid, presentedTime: 0, pickingSlot: null, inputNames: new Map<string, string>(), onPick: vi.fn(), onAnalyse: vi.fn(), analysing: false };
 
-const lipSync = { model: { name: 'sync-lipsync-3', minSeconds: 1, maxSeconds: 300 }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 };
+const lipSync = { model: { minSeconds: 1, maxSeconds: 300 }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 };
 
 /**
  * Mounts the lip-sync controls.

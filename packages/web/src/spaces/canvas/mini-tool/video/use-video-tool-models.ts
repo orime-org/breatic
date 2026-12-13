@@ -8,8 +8,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import type { VideoToolId } from '@breatic/shared/mini-tools';
-import { canvasLimitsQuery, type CanvasEraseLimits, type CanvasExpandLimits } from '@web/data/api/canvas';
-import type { LipSyncChoices } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
+import { canvasLimitsQuery, type CanvasEraseLimits, type CanvasExpandLimits, type CanvasLipSyncLimits } from '@web/data/api/canvas';
 
 /** What the panel reads of its tool's limits. */
 export interface VideoToolModels {
@@ -22,7 +21,7 @@ export interface VideoToolModels {
   /** The expand limits, absent while unknown or where none is offered. */
   expand?: CanvasExpandLimits;
   /** The lip-sync model's and the tracking ranges and the caps; absent while unknown or where none is offered. */
-  lipSync?: LipSyncChoices;
+  lipSync?: CanvasLipSyncLimits;
 }
 
 /**
@@ -36,7 +35,7 @@ export function useVideoToolModels(args: { toolId: VideoToolId }): VideoToolMode
   const { toolId } = args;
   const lipSyncTool = toolId === 'video.lip-sync';
   const limits = useQuery({ ...canvasLimitsQuery(), enabled: lipSyncTool || toolId === 'video.split' || toolId === 'video.erase' || toolId === 'video.expand' }).data;
-  const lipSync: LipSyncChoices | undefined = lipSyncTool && limits?.lipSync != null ? limits.lipSync : undefined;
+  const lipSync: CanvasLipSyncLimits | undefined = lipSyncTool && limits?.lipSync != null ? limits.lipSync : undefined;
   return { quoteDebounceMs: limits?.quoteDebounceMs ?? 0, ...(limits?.maxOutputs?.[toolId] === undefined ? {} : { maxOutputs: limits.maxOutputs[toolId] }),
     ...(toolId === 'video.erase' && limits?.erase != null ? { erase: limits.erase } : {}), ...(toolId === 'video.expand' && limits?.expand != null ? { expand: limits.expand } : {}),
     ...(lipSync === undefined ? {} : { lipSync }) };

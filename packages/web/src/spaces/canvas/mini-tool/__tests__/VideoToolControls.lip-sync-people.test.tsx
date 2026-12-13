@@ -68,7 +68,7 @@ function mount(extra: Record<string, unknown> = {}): { onChange: ReturnType<type
   const props: object = {
     toolId: 'video.lip-sync', draft: draftWith([row(ROW_A)]), analyses: [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z')], grid, presentedTime: 0, disabled: false,
     pickingSlot: null, inputNames: new Map(), onPick: vi.fn(), onAnalyse, analysing: false, onChange, onActiveDialogue, onSeek,
-    lipSync: { model: { name: 'sync-lipsync-3', minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 1, maxDialogues: 8 }, ...extra,
+    lipSync: { model: { minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 1, maxDialogues: 8 }, ...extra,
   };
   render(<VideoToolControls {...(props as React.ComponentProps<typeof VideoToolControls>)} />);
   return { onChange, onActiveDialogue, onSeek, onAnalyse };
@@ -170,7 +170,7 @@ describe('lip-sync people section (demo lip-sync-controls.tsx)', () => {
   });
 
   it('greys out Add dialogue at the dialogue cap, and a press toasts the limit and adds no row', () => {
-    const { onChange } = mount({ lipSync: { model: { name: 'sync-lipsync-3', minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 2 }, draft: draftWith([row(ROW_A), row(ROW_B)]) });
+    const { onChange } = mount({ lipSync: { model: { minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 2 }, draft: draftWith([row(ROW_A), row(ROW_B)]) });
     const add = screen.getByRole('button', { name: ui('addDialogue') });
     expect(add).toHaveAttribute('aria-disabled', 'true');
     expect(add).not.toBeDisabled();

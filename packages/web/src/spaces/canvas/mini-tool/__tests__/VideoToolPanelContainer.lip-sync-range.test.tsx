@@ -45,6 +45,7 @@ import { miniToolAnalysesApi } from '@web/data/api/mini-tool-analyses';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { toast } from '@web/lib/toast';
+import type { CanvasLipSyncLimits } from '@web/data/api/canvas';
 
 const projectId = 'lipsync-project'; const spaceId = 'lipsync-space'; const nodeId = '10000000-0000-4000-8000-000000000001';
 const sourceURL = 'https://assets.example.test/canonical.mp4';
@@ -59,17 +60,14 @@ const presentation: VideoToolPresentation = { grid, status: 'ready', sourceURL, 
 const profile = { id: 'people', version: '1', weightsHash: null, params: {} };
 
 type Range = { minSeconds: number; maxSeconds: number | null };
-/** The lip-sync limits the panel receives (`/canvas/limits` `lipSync`). */
-interface LipSyncLimits { model: Range & { name: string }; tracking: Range; maxPeople: number; maxDialogues: number }
-
 /**
  * The lip-sync limits: one model and the tracking model, each with its seconds range.
  * @param model - The model's range.
  * @param tracking - The tracking model's range.
  * @returns The `lipSync` prop.
  */
-function lipSyncConfig(model: Range, tracking: Range): LipSyncLimits {
-  return { model: { name: 'sync-lipsync-3', ...model }, tracking, maxPeople: 2, maxDialogues: 8 };
+function lipSyncConfig(model: Range, tracking: Range): CanvasLipSyncLimits {
+  return { model, tracking, maxPeople: 2, maxDialogues: 8 };
 }
 const WIDE = lipSyncConfig({ minSeconds: 1, maxSeconds: 10 }, { minSeconds: 0.5, maxSeconds: 10 });
 
@@ -115,7 +113,7 @@ async function seed(modelId?: string, over: { startTime?: number; syncMode?: 'cu
  * @param over - The dialogue's start and the duration mode.
  * @returns The Run button.
  */
-async function mount(lipSync: LipSyncLimits, onRunVideo: () => Promise<unknown>, modelId?: string, over?: Parameters<typeof seed>[1]): Promise<HTMLElement> {
+async function mount(lipSync: CanvasLipSyncLimits, onRunVideo: () => Promise<unknown>, modelId?: string, over?: Parameters<typeof seed>[1]): Promise<HTMLElement> {
   await seed(modelId, over);
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   const proposed: object = { lipSync, nodes: [node] };

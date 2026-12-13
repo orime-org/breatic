@@ -59,7 +59,7 @@ const SOURCE = '31000000-0000-4000-8000-000000000003';
 const URL = 'https://assets.example.test/canonical.webm';
 /** `lipSync` as `/canvas/limits` answers it when lip-sync is offered (provider-sourced seconds, no maximum reject). */
 const CONFIGURED = {
-  model: { name: 'sync-lipsync-3', minSeconds: 1, maxSeconds: null },
+  model: { minSeconds: 1, maxSeconds: null },
   tracking: { minSeconds: 0.5, maxSeconds: 600 }, maxPeople: 2, maxDialogues: 8,
 };
 let client: QueryClient;

@@ -6,7 +6,7 @@
  * gate anything (#1782, #2175): config yaml → GET /canvas/limits.
  *
  * inner#2047 (execution design §13.3 duration bounds row, §13.4 admission and quote row; restore DD server rows `/canvas/limits` lipSync
- * and lipSyncChoices): the panel reads the lip-sync choices from `lipSync`, null where the deployment offers none. Each
+ * and lipSyncLimits): the panel reads the lip-sync limits from `lipSync`, null where the deployment offers none. Each
  * the model's seconds and the tracker's come only from provider rejects through domain `modelSecondsRange`, in the
  * names `eraseLimits` uses (`minSeconds`, `maxSeconds`); `config/mini-tools.yaml` gives the one model (inner#2403), the
  * tracker's name and the two caps. A model whose vendor states no longest call keeps `maxSeconds: null` (the panel then
@@ -188,7 +188,7 @@ describe("GET /canvas/limits", () => {
     it("serves the configured model with its seconds from its vendor, the tracker's seconds and the caps, and nothing else", async () => {
       optional.lipSync = execution("lipsync-first");
       expect(await served()).toEqual({
-        model: { name: "lipsync-first", minSeconds: 1.5, maxSeconds: 300 },
+        model: { minSeconds: 1.5, maxSeconds: 300 },
         tracking: { minSeconds: 0.5, maxSeconds: 600 },
         maxPeople: 3,
         maxDialogues: 7,
@@ -200,7 +200,7 @@ describe("GET /canvas/limits", () => {
     it("keeps a model whose vendor states no longest call, with no maximum", async () => {
       optional.lipSync = execution("lipsync-unbounded");
       const lipSync = (await served()) as { model: unknown };
-      expect(lipSync.model).toEqual({ name: "lipsync-unbounded", minSeconds: 1, maxSeconds: null });
+      expect(lipSync.model).toEqual({ minSeconds: 1, maxSeconds: null });
     });
 
     it("does not offer lip-sync when the tracker's vendor states no longest clip", async () => {

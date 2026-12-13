@@ -111,7 +111,7 @@ function limits(first: Range, tracking: Range, caps: { maxPeople: number; maxDia
     referencePoolCap: 10, nodeHistoryPageSize: 20, understandMaxBytes: 20_971_520, understandLongMediaMaxBytes: 2_147_483_648,
     waveformMaxSeconds: 600, waveformMaxBytes: 200_000_000, quoteDebounceMs: 0,
     lipSync: {
-      model: { name: 'lipsync-configured-a', ...first },
+      model: first,
       tracking, ...caps,
     },
   };

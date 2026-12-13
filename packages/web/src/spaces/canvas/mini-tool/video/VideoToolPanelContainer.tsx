@@ -31,10 +31,10 @@ import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
-import type { CanvasEraseLimits, CanvasExpandLimits } from '@web/data/api/canvas';
+import type { CanvasEraseLimits, CanvasExpandLimits, CanvasLipSyncLimits } from '@web/data/api/canvas';
 import { useTrackedBox } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
 import { useTrackingCost } from '@web/spaces/canvas/mini-tool/video/use-tracking-cost';
-import { cutsOutsideGrid, splitCuts, VideoToolControls, type LipSyncChoices } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
+import { cutsOutsideGrid, splitCuts, VideoToolControls } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
 import { useVideoToolModels } from '@web/spaces/canvas/mini-tool/video/use-video-tool-models';
 import { usePlannedVideoQuote } from '@web/spaces/canvas/mini-tool/video/use-planned-video-quote';
 import type { PlannedVideoFacts, PlannedVideoPress } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
@@ -131,7 +131,7 @@ export interface VideoToolPanelContainerProps {
   /** The most outputs one run of this tool creates (config `executions[tool].max_outputs`). */
   maxOutputs?: number;
   /** The lip-sync model's range, the tracking range and the caps (`GET /canvas/limits` `lipSync`). */
-  lipSync?: LipSyncChoices;
+  lipSync?: CanvasLipSyncLimits;
 }
 
 /**
@@ -200,7 +200,7 @@ function eraseOutsideGrid(draft: VideoToolDraftById['video.erase'], frameCount: 
  * @returns The message naming the range, or undefined when the run fits or cannot be measured yet.
  * @throws {never} Never.
  */
-function lipSyncRangeBlock(draft: VideoToolDraftById['video.lip-sync'], grid: VideoPlanGrid, realFrameCount: number, lipSync: LipSyncChoices,
+function lipSyncRangeBlock(draft: VideoToolDraftById['video.lip-sync'], grid: VideoPlanGrid, realFrameCount: number, lipSync: CanvasLipSyncLimits,
   t: (key: string, params?: Record<string, string | number>) => string): string | undefined {
   const { model } = lipSync;
   const dialogues = draft.params.dialogues.flatMap((row) => {

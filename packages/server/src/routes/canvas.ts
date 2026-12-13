@@ -121,7 +121,7 @@ canvas.get("/limits", (c) => {
       quoteDebounceMs: getMiniToolsConfig().quote_debounce_ms,
       erase: eraseLimits(),
       expand: expandLimits(),
-      lipSync: lipSyncChoices(),
+      lipSync: lipSyncLimits(),
       maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
     },
@@ -159,7 +159,7 @@ function expandLimits(): { maxDurationSeconds: number; maxTargetSide: number } |
  * @returns The facts.
  * @throws {never} Never.
  */
-function lipSyncChoices(): { model: { name: string; minSeconds: number; maxSeconds: number | null };
+function lipSyncLimits(): { model: { minSeconds: number; maxSeconds: number | null };
   tracking: { minSeconds: number; maxSeconds: number }; maxPeople: number; maxDialogues: number } | null {
   const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
   if (lipSync === undefined) return null;
@@ -168,7 +168,7 @@ function lipSyncChoices(): { model: { name: string; minSeconds: number; maxSecon
   const tracker = modelSecondsRange(lipSync.tracking.model);
   if (tracker.maxSeconds === null) return null;
   return {
-    model: { name: lipSync.model.name, ...modelSecondsRange(lipSync.model.name) },
+    model: modelSecondsRange(lipSync.model.name),
     tracking: { minSeconds: tracker.minSeconds, maxSeconds: tracker.maxSeconds },
     maxPeople: lipSync.max_people, maxDialogues: lipSync.max_dialogues,
   };
