@@ -359,6 +359,8 @@ function rightsOver(caller: AnnotationRpcCaller, authorId: unknown): { canEdit: 
  * @param sticky - What the page sent.
  * @param sticky.name - Its name, in its creator's interface language.
  * @param sticky.position - Where on the canvas.
+ * @param sticky.position.x - Canvas x.
+ * @param sticky.position.y - Canvas y.
  * @param sticky.body - What it says.
  * @returns The new node's id.
  */
