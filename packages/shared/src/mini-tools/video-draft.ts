@@ -32,7 +32,9 @@ export const videoToolInputSchema = z.strictObject({
 });
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
-const toolInputRef = z.strictObject({ toolInputId: hash, planSha256: hash });
+/** One selected presentation version's tool input (§7.11): its toolInputId and plan. */
+export const toolInputRefSchema = z.strictObject({ toolInputId: hash, planSha256: hash });
+const toolInputRef = toolInputRefSchema;
 /** The tool input each request input was planned against (§7.11, §7.13); the single-input tools name theirs `source`. */
 export const miniToolPresentationRefSchema = z.strictObject({ source: toolInputRef });
 /** A single-input tool's ref. */
