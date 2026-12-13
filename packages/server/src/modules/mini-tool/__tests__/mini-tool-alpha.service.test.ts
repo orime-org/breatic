@@ -44,7 +44,7 @@ const CONFIG = {
     join: { container_class: "MiniToolContainerStd4", precheck_seconds: 600 },
   },
   join_max_clips: 20,
-  presentation: { policy_version: 1, max_fps: 120 },
+  presentation: { policy_version: 1, max_fps: 120, crf: 18 },
   encoding: {
     chunk_share: 0.5,
     encoder: {
@@ -200,7 +200,7 @@ describe("prepareRun — a container video tool on a transparent source", () => 
   it("writes WebM on the encoder class and holds the larger of the precheck and the estimate", async () => {
     const src = stored("v/a.webm", { presented: version(true, 10) });
     const run = await prepareRun(tool("video.cut"), request("video.cut", src, { range: { start: 0, end: 5 } }));
-    expect(run.params).toMatchObject({ output_format: "webm", container_class: "MiniToolContainerStd4" });
+    expect(run.params).toMatchObject({ output_format: "webm", container_class: "MiniToolContainerStd4", output_crf: 18 });
     expect(run.credits).toBe(held(300, "MiniToolContainerStd4"));
   });
 
