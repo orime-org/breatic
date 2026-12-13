@@ -7,7 +7,7 @@
  * - Run is `aria-disabled` and a press explains the allowed range with a toast when the result duration (shared
  *   `lipsyncTimeline`) lies outside the selected model's seconds, or the source range the run uses (shared
  *   `lipsyncUsedSourceRange`) lies outside the tracking model's (`sam3-video-rle`) seconds; a model without a maximum
- *   reject is judged on its minimum only; a draft whose model is no longer served asks for another;
+ *   reject is judged on its minimum only; an old draft naming another model runs on the configured one (inner#2403);
  * - people identification is platform funded (`PLATFORM_FUNDED` holds `people`), so its button says Free and asks for no
  *   analysis quote.
  *
@@ -60,7 +60,7 @@ const profile = { id: 'people', version: '1', weightsHash: null, params: {} };
 
 type Range = { minSeconds: number; maxSeconds: number | null };
 /** The lip-sync limits the panel receives (`/canvas/limits` `lipSync`). */
-interface LipSyncLimits { models: (Range & { name: string; display_name: string })[]; tracking: Range; maxPeople: number; maxDialogues: number }
+interface LipSyncLimits { model: Range & { name: string }; tracking: Range; maxPeople: number; maxDialogues: number }
 
 /**
  * The lip-sync limits: one model and the tracking model, each with its seconds range.
@@ -69,13 +69,13 @@ interface LipSyncLimits { models: (Range & { name: string; display_name: string 
  * @returns The `lipSync` prop.
  */
 function lipSyncConfig(model: Range, tracking: Range): LipSyncLimits {
-  return { models: [{ name: 'sync-lipsync-3', display_name: 'Sync Lipsync 3', ...model }], tracking, maxPeople: 2, maxDialogues: 8 };
+  return { model: { name: 'sync-lipsync-3', ...model }, tracking, maxPeople: 2, maxDialogues: 8 };
 }
 const WIDE = lipSyncConfig({ minSeconds: 1, maxSeconds: 10 }, { minSeconds: 0.5, maxSeconds: 10 });
 
 /**
  * Commits a lip-sync draft whose one dialogue is bound to an identified person and a 3 s audio, with its people analysis.
- * @param modelId - The draft's chosen model, absent for the first served one.
+ * @param modelId - The model an old draft names, absent for a draft that names none.
  * @param over - The dialogue's start and the duration mode, when not 0 s cut off.
  * @param over.startTime - The start.
  * @param over.syncMode - The mode.
@@ -111,7 +111,7 @@ async function seed(modelId?: string, over: { startTime?: number; syncMode?: 'cu
  * Mounts the lip-sync panel and waits until the identified person is bound on its row.
  * @param lipSync - The limits prop.
  * @param onRunVideo - The execution entry.
- * @param modelId - The draft's chosen model, absent for the first served one.
+ * @param modelId - The model an old draft names, absent for a draft that names none.
  * @param over - The dialogue's start and the duration mode.
  * @returns The Run button.
  */
@@ -191,11 +191,14 @@ describe('lip-sync Run follows the model and tracking seconds (§13.3, §13.4)',
     expectRefused(run, onRunVideo, expect.stringContaining('3.5'));
   });
 
-  // Canvas design line 98: a model no longer served asks for another, as the generate panel does.
-  it('refuses a draft whose model is no longer served and asks for another', async () => {
+  // inner#2403: an old draft that named another model is judged on, and runs on, the configured model.
+  it('runs an old draft naming another model on the configured model\'s range', async () => {
     const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
-    const run = await mount(WIDE, onRunVideo, 'dropped-model');
-    expectRefused(run, onRunVideo, t('canvas.generatePanel.modelUnavailable'));
+    const run = await mount(WIDE, onRunVideo, 'veed-lipsync');
+    expect(run).not.toHaveAttribute('aria-disabled', 'true');
+    act(() => run.click());
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(onRunVideo).toHaveBeenCalledOnce();
   });
 });
 

@@ -42,6 +42,14 @@ describe('the retired model table', () => {
     expect(currentModelName(retired)).toBe(replacement);
   });
 
+  // inner#2403: lip-sync runs on sync-lipsync-3 alone; a generation node saved on another lip-sync model opens on it.
+  it.each([
+    'sync-lipsync-2-pro', 'sync-lipsync-2', 'bytedance-latentsync', 'veed-lipsync', 'veed-lipsync-v2', 'pixverse-lipsync',
+    'kling-lipsync', 'bytedance-lipsync',
+  ])('reads the retired lip-sync model %s as sync-lipsync-3', (retired) => {
+    expect(RETIRED_MODELS[retired]).toBe('sync-lipsync-3');
+  });
+
   it('names only catalog models as replacements, and no retired name is in the catalog', () => {
     const catalog = new Set(['audio', 'image', 'three_d', 'tts', 'video'].flatMap((kind) => {
       const file = resolve(import.meta.dirname, `../../../../../config/models/${kind}/models.yaml`);

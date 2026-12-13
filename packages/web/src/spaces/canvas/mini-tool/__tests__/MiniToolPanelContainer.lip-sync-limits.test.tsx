@@ -7,10 +7,9 @@
  * model catalog, restored as is, and on `CanvasLimits.lipSync` and this test file, moved to the frame grid; execution design
  * §13.3 release and duration range rows, §13.4 admission and quote and two-model payer key rows, §12.6 payer key price row;
  * tools design §2 acceptance item 3):
- * - the models and ranges come from `GET /canvas/limits` `lipSync` in the provider-sourced shape (`minSeconds`, `maxSeconds`,
- *   null where the binding has no maximum reject), joined to their catalog entries: the picker lists exactly the offered
- *   models that the catalog serves, in the limits' order, the first chosen; Run's range toast names the chosen model's
- *   range and the tracking range;
+ * - the model and ranges come from `GET /canvas/limits` `lipSync` in the provider-sourced shape (`minSeconds`, `maxSeconds`,
+ *   null where the binding has no maximum reject); the run uses the one configured model and the panel offers no model
+ *   picker (inner#2403); Run's range toast names that model's range and the tracking range;
  * - the people and dialogue caps come from the same answer's `maxPeople` / `maxDialogues` (fixtures use 1 and 3, so the
  *   configured 2 and 8 written into code fail): at the cap the person beyond it and "Add dialogue" are `aria-disabled`, and
  *   a press says why with the server's refusal copy;
@@ -95,15 +94,14 @@ const ROW_A = '41000000-0000-4000-8000-000000000001'; const ROW_B = '41000000-00
 function model(name: string, displayName: string): ModelEntry {
   return { name, display_name: displayName, modality: 'video', mode: 'talking_head', description: 'Lip sync.', guide: '', tier: 'optional', generation_time: 600, takes_prompt: false, params: {}, availability: { upstreams: [] } } as unknown as ModelEntry;
 }
-// The shipped default is served too, so a list written into code shows it and fails the exact-list assertion.
+// The catalog the page holds; the lip-sync panel reads its model from the limits, never from here.
 const CATALOG = { image: [], video: [model('sync-lipsync-3', 'Sync Lipsync 3'), model('lipsync-configured-a', 'Configured A'), model('lipsync-configured-b', 'Configured B')], audio: [], tts: [], three_d: [], total: 3, credit_multiplier: 1 } as unknown as ModelCatalog;
 let catalog: ModelCatalog = CATALOG;
 
 type Range = { minSeconds: number; maxSeconds: number | null };
 /**
- * `GET /canvas/limits` with the given lip-sync ranges: model A, model B, a model the catalog does not serve, and the
- * tracking model's range.
- * @param first - Model A's range.
+ * `GET /canvas/limits` with the given lip-sync ranges: the configured model's and the tracking model's.
+ * @param first - The configured model's range.
  * @param tracking - The tracking model's range.
  * @param caps - The people and dialogue caps.
  * @returns The answer.
@@ -113,7 +111,7 @@ function limits(first: Range, tracking: Range, caps: { maxPeople: number; maxDia
     referencePoolCap: 10, nodeHistoryPageSize: 20, understandMaxBytes: 20_971_520, understandLongMediaMaxBytes: 2_147_483_648,
     waveformMaxSeconds: 600, waveformMaxBytes: 200_000_000, quoteDebounceMs: 0,
     lipSync: {
-      models: [{ name: 'lipsync-configured-a', ...first }, { name: 'lipsync-configured-b', minSeconds: 1, maxSeconds: null }, { name: 'lipsync-not-served', minSeconds: 1, maxSeconds: 60 }],
+      model: { name: 'lipsync-configured-a', ...first },
       tracking, ...caps,
     },
   };
@@ -254,20 +252,14 @@ beforeEach(() => {
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); canvasApi.resetLimitsCache(); resetRunOnceForTests(); vi.restoreAllMocks(); });
 
 describe('the lip-sync panel reads its models and ranges from the canvas limits (§13.3; restore DD use-video-tool-models row)', () => {
-  it('lists exactly the offered models the catalog serves, in the limits order, the first chosen', async () => {
+  it('offers no model picker (inner#2403)', async () => {
     serve(WIDE);
     await mount();
-    const trigger = await waitFor(() => {
-      const found = screen.getByTestId('video-lip-sync-controls').querySelector<HTMLElement>('[data-testid="generate-model-trigger"]');
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    expect(trigger).toHaveTextContent('Configured A');
-    fireEvent.click(trigger);
-    expect(screen.getAllByTestId(/^generate-model-option-/).map((option) => option.getAttribute('data-testid'))).toEqual(['generate-model-option-lipsync-configured-a', 'generate-model-option-lipsync-configured-b']);
+    await waitFor(() => expect(screen.getByTestId('video-sync-mode')).toBeInTheDocument());
+    expect(screen.getByTestId('video-lip-sync-controls').querySelector('[data-testid="generate-model-trigger"]')).toBeNull();
   });
 
-  it('refuses a 3 s result outside the first offered model range and names that range', async () => {
+  it('refuses a 3 s result outside the configured model range and names that range', async () => {
     serve(limits({ minSeconds: 1.5, maxSeconds: 2.5 }, { minSeconds: 0.5, maxSeconds: 10 }));
     await mount();
     const run = screen.getByTestId('mini-tool-run');
@@ -318,17 +310,17 @@ describe('the lip-sync footer shows the server quote of the current draft (§13.
   // The catalog prices the models, so a number the panel worked out itself would show; only the quote may reach the footer.
   const pricing = { base_price: 400_000, formula: '{"total_price": get_duration(video) * base_price}', discount_rate: 100 };
   const PRICED = { ...CATALOG, video: CATALOG.video.map((entry) => ({ ...entry, pricing })) } as unknown as ModelCatalog;
-  const QUOTES: Readonly<Record<string, number>> = { 'lipsync-configured-a': 137.5, 'lipsync-configured-b': 260.25 };
+  const QUOTES: Readonly<Record<string, number>> = { cut_off: 137.5, loop: 260.25 };
 
   /**
-   * Answers each quote with the credits of the model its draft selects (the first offered one by default).
+   * Answers each quote with the credits of the duration mode its draft selects.
    * @param ownKey - Whether an account key pays a model step.
    * @returns Nothing.
    */
   function answerQuotes(ownKey = false): void {
     http.post.mockImplementation(async (path: string, body: { draft: Draft }): Promise<unknown> => {
       if (path !== '/mini-tools/quote') throw new Error(`Unexpected POST ${path}`);
-      return { credits: QUOTES[body.draft.params.modelId ?? 'lipsync-configured-a'], ownKey };
+      return { credits: QUOTES[body.draft.params.syncMode], ownKey };
     });
   }
 
@@ -356,11 +348,12 @@ describe('the lip-sync footer shows the server quote of the current draft (§13.
     serve(WIDE);
     await mount();
     await waitFor(() => expect(sequence(footer())).toEqual(['icon:credits', formatCreditAmount(137.5)]));
-    fireEvent.click(screen.getByTestId('generate-model-trigger'));
-    fireEvent.click(screen.getByTestId('generate-model-option-lipsync-configured-b'));
+    fireEvent.click(screen.getByTestId('video-sync-mode'));
+    fireEvent.click(screen.getByTestId('video-sync-loop'));
     await waitFor(() => expect(sequence(footer())).toEqual(['icon:credits', formatCreditAmount(260.25)]));
     const latest = quoteBodies().at(-1)!;
-    expect((latest.draft as Draft).params.modelId).toBe('lipsync-configured-b');
+    expect((latest.draft as Draft).params.syncMode).toBe('loop');
+    expect((latest.draft as Draft).params).not.toHaveProperty('modelId');
     expect(latest.draft).toEqual(draftNow());
     expect(latest.outputs).toEqual(quoteBodies()[0]!.outputs);
   });

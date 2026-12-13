@@ -51,11 +51,11 @@ vi.mock("@breatic/shared", async (original) => ({
 
 const SECRET = crypto.randomBytes(32);
 const RING = { current: "t1", keys: { t1: SECRET } };
-/** The default offered lip-sync model (§13.3 放行 row) and the tracker the run calls per person and segment (§13.4). */
+/** The one lip-sync model (inner#2403) and the tracker the run calls per person and segment (§13.4). */
 const SYNC = "sync-lipsync-3";
 const SAM3 = "sam3-video-rle";
-/** A served talking-head catalog model that §13.3 does not offer for lip-sync. */
-const NOT_OFFERED = "infinitetalk-video-to-video";
+/** A lip-sync model the panel once offered (inner#2403); an old draft may still name it. */
+const RETIRED_PICK = "veed-lipsync";
 /** The presented source (presentation-fixtures): 1011 frames at 200 fps, 960×540, display duration 5.055 s. */
 const MEDIA = { width: 960, height: 540, duration: 5.055, mimeType: "video/mp4" };
 /** The people detector profile config/mini-tools.yaml freezes for a people analysis (restore DD config row). */
@@ -323,14 +323,17 @@ function frozenModelKeys(plan: unknown): Record<string, FrozenModelKeys> | undef
 }
 
 describe("lip-sync admission checks (§13.4 受理与报价 row)", () => {
-  it("LS01 admits a valid two-person run and refuses the same run with a model the deployment does not offer", async () => {
+  it("LS01 admits a valid two-person run on the configured model, also when an old draft names another model", async () => {
     const f = await seed();
     speak(f, [[0, 0, 0], [1, 1, 0]]);
     await admit(f, fresh(f.body));
-    expect(lipSyncSettings().models.map((model) => model.name)).toContain(SYNC);
-    expect(lipSyncSettings().models.map((model) => model.name)).not.toContain(NOT_OFFERED);
-    f.body.draft.params.modelId = NOT_OFFERED;
-    expect(await refusal(f)).toMatchObject({ statusCode: 400, message: t("server.mini_tool.lipSyncModelUnavailable") });
+    expect(lipSyncSettings().model.name).toBe(SYNC);
+    // inner#2403: a draft saved while the panel offered a model picker still runs, on sync-lipsync-3.
+    f.body.draft.params.modelId = RETIRED_PICK;
+    const { accepted } = await admit(f, fresh(f.body));
+    const pairs = frozenModelKeys(accepted);
+    expect(pairs?.[SYNC]).toBeDefined();
+    expect(pairs?.[RETIRED_PICK]).toBeUndefined();
   });
 
   it("LS02 refuses more dialogue rows than max_dialogues and admits exactly max_dialogues", async () => {
