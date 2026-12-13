@@ -46,7 +46,7 @@ function flatten(value: unknown, prefix = "", out: Record<string, string> = {}):
 }
 
 /**
- * The text a reader sees in parsed ICU: literals and the branches of select
+ * The text the user sees in parsed ICU: literals and the branches of select
  * and plural, without argument names, case names or tag names.
  * @param elements - The parsed message.
  * @returns The visible text pieces, in order.
@@ -63,7 +63,7 @@ function visibleText(elements: readonly MessageFormatElement[]): string[] {
 }
 
 /**
- * The text of a message a reader sees. A message that is not valid ICU (a
+ * The text of a message the user sees. A message that is not valid ICU (a
  * template prompt with `{✏️ …}` blanks) is read as plain text, less its
  * simple placeholders and tags.
  * @param message - The catalog value.
