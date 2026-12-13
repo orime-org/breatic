@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The notes a box has sent and collab has not written yet (inner#2291 design 7.1, demo
- * `2026-12-10-2291-annotation-sending`): at the end of their list or thread, faded and marked sending; failed ones
+ * The notes a box has sent and collab has not written yet (inner#2291 design 7.1): at the end of their list or thread, faded and marked sending; failed ones
  * marked so, with Retry and Discard. Everything the send queue serves draws them here, in its own surface's look.
  */
 

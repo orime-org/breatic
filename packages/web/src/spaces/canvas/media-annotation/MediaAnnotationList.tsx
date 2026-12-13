@@ -144,7 +144,7 @@ interface MediaAnnotationListProps {
  * @returns The side.
  */
 export const MediaAnnotationList = React.memo(function MediaAnnotationList(props: MediaAnnotationListProps): React.JSX.Element {
-  // A sent note reads like the written row it becomes: its author on the line under the words (demo 2026-12-10).
+  // A sent note reads like the written row it becomes: its author on the line under the words (inner#2291 design 7.1).
   const myName = useCurrentUserStore((s) => s.user?.name);
   const { listed, shown, labels, hideResolved, onHideResolved, selectedId, onSelect, store, myRole, viewerId, canWrite, timed, draft } = props;
   const t = useTranslation();
