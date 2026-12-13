@@ -521,7 +521,7 @@ function ModalMemberRow({
           onValueChange={(v) => onSetRole(v as Exclude<MemberRole, 'owner'>)}
         >
           <SelectTrigger
-            className='h-8 w-28 text-sm'
+            className='h-8 w-32 text-sm'
             data-testid={`members-modal-role-${member.id}`}
             aria-label={t('members.modal.roleSelectAria', { name: member.name })}
           >
