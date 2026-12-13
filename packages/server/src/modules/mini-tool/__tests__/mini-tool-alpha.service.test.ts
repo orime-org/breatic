@@ -39,6 +39,7 @@ const CONFIG = {
     crop: { container_class: "MiniToolContainerStd1", precheck_seconds: 300 },
     speed: { container_class: "MiniToolContainerStd1", precheck_seconds: 300 },
     adjust: { container_class: "MiniToolContainerStd1", precheck_seconds: 300 },
+    stabilize: { container_class: "MiniToolContainerStd1", precheck_seconds: 300 },
     audio_denoise: { container_class: "MiniToolContainerStd1", precheck_seconds: 300 },
     hdr: { container_class: "MiniToolContainerStd4", precheck_seconds: 600 },
     join: { container_class: "MiniToolContainerStd4", precheck_seconds: 600 },
@@ -328,6 +329,29 @@ describe("prepareRun — the estimate counts the original's own frames", () => {
     const clip = stored("v/b.webm", { seconds: 600, presented: version(true, 600) });
     const err = await refusal(prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }])));
     expect(err.message).toBe(t("server.mini_tool.alphaRunTooLong"));
+  });
+
+  it("freezes a transparent join's written rate as the higher of the first clip's grid rate and its own", async () => {
+    // A first clip of 80 frames over 4 s on a 30 fps grid, 20 fps on average: the container writes it at 30.
+    const vfr = { ...version(true, 4), toolSource: { sourceDecodeKey: "sdr_8bit", videoFrames: 80 } };
+    const src = stored("v/a.webm", { seconds: 4, presented: vfr });
+    const clip = stored("v/b.webm", { presented: version(true, 10) });
+    const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, true, [{ url: clip, ref: true }]));
+    expect(run.params).toMatchObject({ output_format: "webm", join_fps: 30 });
+  });
+
+  it("freezes the presentation's rate cap for a transparent join led by a clip with no version", async () => {
+    const src = stored("v/a.mp4", { mimeType: "video/mp4", seconds: 4, failure: "too_long" });
+    const clip = stored("v/b.webm", { presented: version(true, 10) });
+    const run = await prepareRun(tool("video.join"), request("video.join", src, { crossfade: 0 }, false, [{ url: clip, ref: true }]));
+    expect(run.params).toMatchObject({ output_format: "webm", join_fps: 120 });
+  });
+
+  it("counts stabilize's two reads of its source", async () => {
+    const src = stored("v/a.webm", { seconds: 120, presented: version(true, 120) });
+    const run = await prepareRun(tool("video.stabilize"), request("video.stabilize", src, {}));
+    const seconds = 3 + 3600 * (2 * 2_073_600 / 910_000_000 + 2_073_600 / 9_000_000);
+    expect(run.credits).toBeCloseTo(held(seconds, "MiniToolContainerStd4"), 9);
   });
 
   it("refuses a transparent join with a clip whose length was never measured", async () => {

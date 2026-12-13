@@ -34,6 +34,8 @@ export interface ContainerVideoAdmission {
   containerClass: string;
   /** The estimated seconds of the job; zero when it is held to its precheck alone. */
   plannedSeconds: number;
+  /** A transparent join's frozen written rate cap: the container writes at its first clip's probed rate up to this. */
+  joinFps?: number;
 }
 
 /** What the estimate reads of one input. */
@@ -48,6 +50,8 @@ interface InputFacts {
   height: number;
   /** Its own frames a second. */
   fps: number;
+  /** Its grid's rate, or the presentation's frame rate cap without a version. */
+  gridFps: number;
   decodeRate: number;
   /** False for an unpresented input whose registered length or size is unknown. */
   measured: boolean;
@@ -66,7 +70,8 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
   const rates = config.encoding.encoder.decode_convert_pixels_per_second;
   if (input.ref !== undefined) {
     const version = await selectedToolInput(input.ref, { contentHash: input.asset.contentHash }, input.key, config);
-    return { transparent: presentsTransparent(version), ...originalVideoTiming(version.display, version.toolSource.videoFrames), width: version.display.width,
+    return { transparent: presentsTransparent(version), ...originalVideoTiming(version.display, version.toolSource.videoFrames),
+      gridFps: version.display.fps.numerator / version.display.fps.denominator, width: version.display.width,
       height: version.display.height, decodeRate: rates[version.toolSource.sourceDecodeKey], measured: true };
   }
   // Only a transparent source is packed for playback, so this failure says the source is transparent and unpresented.
@@ -75,7 +80,7 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
   }
   const { durationSeconds, width, height } = input.asset;
   return { transparent: false, seconds: durationSeconds ?? 0, pictureStart: 0, pictureEnd: durationSeconds ?? 0, width: width ?? 1, height: height ?? 1,
-    fps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)), measured: durationSeconds !== null && width !== null && height !== null };
+    fps: config.presentation.max_fps, gridFps: config.presentation.max_fps, decodeRate: Math.min(...Object.values(rates)), measured: durationSeconds !== null && width !== null && height !== null };
 }
 
 /**
@@ -89,6 +94,18 @@ async function factsOf(input: ContainerVideoInput, config: MiniToolsConfig): Pro
  */
 function pictureSeconds(fact: InputFacts, window?: { start: number; end: number }): number {
   return Math.max(0, Math.min(window?.end ?? fact.pictureEnd, fact.pictureEnd) - Math.max(window?.start ?? fact.pictureStart, fact.pictureStart));
+}
+
+/**
+ * The rate a transparent join writes every clip at, at most (`op-args.ts` `joinVideoSteps`): the first clip's grid rate or
+ * its own, whichever is higher, so a probed rate the clip does not have (a variable-rate or millisecond-stamped WebM)
+ * never sets it; the presentation's frame rate cap for a first clip with no version.
+ * @param first - The first clip.
+ * @returns The frames a second.
+ * @throws {never} Never.
+ */
+function joinFps(first: InputFacts): number {
+  return Math.max(first.gridFps, first.fps);
 }
 
 /**
@@ -127,14 +144,16 @@ function encodeSeconds(op: ContainerOp, params: Record<string, unknown>, facts: 
    */
   const decode = (fact: InputFacts, seconds: number): number => Math.ceil(seconds * fact.fps) * (fact.width * fact.height) / fact.decodeRate;
   if (op === "join") {
-    return facts.reduce((total, fact) => total + decode(fact, pictureSeconds(fact)) + Math.ceil(fact.seconds * source.fps) * output / encodeRate, startSeconds);
+    const fps = joinFps(source);
+    return facts.reduce((total, fact) => total + decode(fact, pictureSeconds(fact)) + Math.ceil(fact.seconds * fps) * output / encodeRate, startSeconds);
   }
   const range = op === "cut" ? params.range as { start: number; end: number } : undefined;
   const read = pictureSeconds(source, range);
   const decoded = Math.ceil(read * source.fps);
   // Slowing down retimes the frames it reads and adds none; speeding up drops some.
   const written = op === "speed" ? Math.min(decoded, Math.ceil(read / (params.rate as number) * source.fps)) : decoded;
-  return startSeconds + decode(source, read) + written * output / encodeRate;
+  // Stabilize reads its source twice: the motion analysis, then the transform it encodes.
+  return startSeconds + decode(source, read) * (op === "stabilize" ? 2 : 1) + written * output / encodeRate;
 }
 
 /**
@@ -165,5 +184,5 @@ export async function admitContainerVideo(op: ContainerOp, params: Record<string
   const encodeRate = format === "mov" ? encoder.prores_4444_encode_pixels_per_second : encoder.vp9_alpha_encode_pixels_per_second;
   const plannedSeconds = encodeSeconds(op, params, facts, encodeRate, encoder.start_seconds);
   if (plannedSeconds > shareSeconds(config)) throw new AppError(400, t("server.mini_tool.alphaRunTooLong"));
-  return { format, containerClass: encoder.container_class, plannedSeconds };
+  return { format, containerClass: encoder.container_class, plannedSeconds, ...(op === "join" && { joinFps: joinFps(source) }) };
 }

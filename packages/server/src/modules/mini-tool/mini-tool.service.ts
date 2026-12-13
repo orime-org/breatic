@@ -256,6 +256,7 @@ async function prepareContainerRun(spec: MiniToolSpec, op: string, body: MiniToo
       ...body.params, output_format: video.format, container_class: video.containerClass,
       // A WebM is encoded at the presentation's quality, as every other transparent result is.
       ...(video.format === "webm" && { output_crf: config.presentation.crf }),
+      ...(video.joinFps !== undefined && { join_fps: video.joinFps }),
     },
     sourceKey: source.key,
     inputKeys,

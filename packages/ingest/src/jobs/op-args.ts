@@ -822,7 +822,11 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
   const w = even(first.width);
   const h = even(first.height);
   // ponytail: a first clip whose rate ffprobe could not read is written at 30.
-  const fps = Math.round((realVideoStream(clips[0]!.probe)?.frameRate ?? 30) * 1_000_000) / 1_000_000;
+  const probed = realVideoStream(clips[0]!.probe)?.frameRate ?? 30;
+  // A transparent join is held to the rate admission estimated it at (inner#2261), which a probed rate the clip does not
+  // have (a variable-rate or millisecond-stamped WebM) would pass.
+  const cap = typeof params.join_fps === "number" ? params.join_fps : Infinity;
+  const fps = Math.round(Math.min(probed, cap) * 1_000_000) / 1_000_000;
   const crossfade = numberOf(params, "crossfade");
   const out = transparentOf(params);
   // A transparent join pads with transparency and gives an opaque clip a full alpha (inner#2261).
