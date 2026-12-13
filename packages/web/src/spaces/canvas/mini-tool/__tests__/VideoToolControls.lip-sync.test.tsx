@@ -12,6 +12,7 @@
 
 import * as React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { t } from '@breatic/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 
@@ -70,6 +71,14 @@ describe('lip-sync bottom row (restore DD web rows 12, 26, 27)', () => {
     expect(mode).toHaveTextContent('Cut off');
     fireEvent.click(mode);
     expect(['cut_off', 'silence', 'loop', 'bounce', 'remap'].map((value) => screen.getByTestId(`video-sync-${value}`).textContent)).toEqual(['Cut off', 'Silence', 'Loop', 'Bounce', 'Remap']);
+  });
+
+  it('titles the mode pill with what it decides, above the pill', () => {
+    mount();
+    const row = screen.getByTestId('video-lipsync-bottom-row');
+    const title = within(row).getByText(t('canvas.miniTool.videoUI.syncModeLabel'));
+    const mode = within(row).getByTestId('video-sync-mode');
+    expect(title.compareDocumentPosition(mode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('locks the mode while the panel is disabled', () => {
