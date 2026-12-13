@@ -1217,3 +1217,24 @@ describe('text and position drafts when the right to edit is lost (inner#2291 de
     });
   });
 });
+
+// inner#2291 design 7.2: the properties drop their drafts on a loss by remounting, and a list open in them still
+// answers that loss before it goes, so the user is told why it went.
+describe('the track list open in a clip\'s properties when the right to edit goes', () => {
+  it('is put away with one notice', async () => {
+    seed([VIDEO, IMAGE]);
+    const client = newClient();
+    const view = render(<EditRightProvider value>{body(client)}</EditRightProvider>);
+    const user = userEvent.setup();
+    fireEvent.click(await screen.findByTestId('timeline-clip-' + IMAGE.id));
+    await user.click(screen.getByTestId('timeline-clip-track'));
+    expect(await screen.findByRole('option', { name: '新建轨道' })).toBeInTheDocument();
+    vi.mocked(toast.warning).mockClear();
+
+    view.rerender(<EditRightProvider value={false}>{body(client)}</EditRightProvider>);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+
+    expect(screen.queryByRole('option', { name: '新建轨道' })).toBeNull();
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledTimes(1);
+  });
+});

@@ -29,7 +29,8 @@ import { screen, act, waitFor, fireEvent } from '@testing-library/react';
 
 import * as Y from 'yjs';
 
-import { documentBodyFragment } from '@breatic/shared';
+import { documentBodyFragment, t } from '@breatic/shared';
+import { toast } from '@web/lib/toast';
 import { domElementOf, viewOf } from '@web/spaces/document/document-editor-view';
 import {
   expectHoverableSiblingFill,
@@ -37,6 +38,7 @@ import {
 
 import {
   mountDocumentEditor,
+  mountDocumentEditorWithRight,
   focusBody,
   selectTextRange,
   hoverOpenSlot,
@@ -616,6 +618,24 @@ describe('the bubble bar shell', () => {
       await waitFor(() => {
         expect(screen.queryByTestId('doc-bubble-block-type-menu')).toBeNull();
       });
+    });
+
+    // inner#2291 design 7.2: the bar drops its drafts on a loss by remounting, and a menu open in it still answers
+    // that loss before it goes, so the user is told why it went.
+    it('puts an open menu away with one notice when the right to edit goes', async () => {
+      const editor = openSharedBody('<p>the quick brown fox</p>');
+      const setRight = mountDocumentEditorWithRight(editor);
+      await selectWithFocus(editor, 0, 9);
+      await hoverOpenSlot('doc-bubble-block-type');
+      const warning = vi.spyOn(toast, 'warning').mockReturnValue('');
+
+      act(() => {
+        setRight(false);
+      });
+
+      expect(screen.queryByTestId('doc-bubble-block-type-menu')).toBeNull();
+      expect(warning).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledWith(t('project.editRightLost'));
     });
   });
 
