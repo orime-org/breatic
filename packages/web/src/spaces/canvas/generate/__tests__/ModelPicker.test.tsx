@@ -61,7 +61,7 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     render(<ModelPicker models={[happyWan]} value={happyWan.name} onChange={() => {}} />);
     const trigger = screen.getByTestId('generate-model-trigger');
     expect(trigger).toHaveTextContent(/^HappyWan$/);
-    expect(trigger).toHaveClass('max-w-[8rem]');
+    expect(trigger).toHaveClass('max-w-[12rem]');
   });
 
   it('joins a variant onto a name only where the list holds two models of that name', () => {
@@ -101,7 +101,7 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
 
   it('keeps its width when the row runs short, so the model name stays readable (inner#2192)', () => {
     render(<ModelPicker models={MODELS} value='nano_banana_pro' onChange={() => {}} />);
-    expect(screen.getByTestId('generate-model-trigger')).toHaveClass('shrink-0', 'max-w-[8rem]');
+    expect(screen.getByTestId('generate-model-trigger')).toHaveClass('shrink-0', 'max-w-[12rem]');
   });
 
   it('shows the current model’s display name on the trigger', () => {

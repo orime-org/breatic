@@ -50,9 +50,9 @@
       "desktop_exchange_invalid": "这个登录链接已失效，请重新登录。",
       "google_email_unverified": "你的 Google 账号邮箱未验证",
       "google_link_requires_email_login": "请使用邮箱登录此账号，Google 无法安全关联此邮箱。",
-      "reset_link_sent": "如果该邮箱已注册,重置链接已发送。",
-      "reset_success": "密码重置成功,请登录。",
-      "reset_recovery_success": "密码重置成功,请保存新的恢复码。",
+      "reset_link_sent": "如果该邮箱已注册，重置链接已发送。",
+      "reset_success": "密码重置成功，请登录。",
+      "reset_recovery_success": "密码重置成功，请保存新的恢复码。",
       "invalid_reset_token": "这个密码重置链接无效或已过期",
       "invalid_recovery_code": "邮箱或恢复码不正确",
       "signup_code_invalid": "验证码不正确。",
@@ -733,7 +733,7 @@
     },
     "emptyState": {
       "title": "画布是空的",
-      "hint": "拖入素材到画布,或从左侧菜单选择节点类型创建"
+      "hint": "拖入素材到画布，或从左侧菜单选择节点类型创建"
     },
     "nodePlaceholder": {
       "text": "双击书写",
@@ -871,7 +871,7 @@
       "referencePoolFull": "参考池已满(上限 {cap})——请先移除一些参考。",
       "modelUnavailable": "该模型已不可用——请另选一个。",
       "voiceModelChanged": "模型已变更，请重新选择音色。",
-      "catalogUnavailable": "模型列表加载失败,请稍后再试",
+      "catalogUnavailable": "模型列表加载失败，请稍后再试",
       "catalogOffline": "你现在离线，取不到模型列表。连上网络再试。",
       "catalogNoModels": "没有可用模型，请配置服务商的 API 密钥",
       "insertReferenceNamed": "插入到提示词:{name}",
@@ -1338,7 +1338,7 @@
           }
         },
         "rotate": {
-          "label": "旋转/翻转",
+          "label": "旋转 / 翻转",
           "flipX": "水平翻转",
           "flipY": "垂直翻转"
         },
@@ -3743,7 +3743,7 @@
       "signUp": "注册",
       "noAccount": "还没有账号?",
       "forgotPassword": "忘记密码?",
-      "failed": "登录失败,请重试。"
+      "failed": "登录失败，请重试。"
     },
     "register": {
       "title": "创建账号",
@@ -3753,7 +3753,7 @@
       "haveAccount": "已有账号?",
       "signIn": "登录",
       "passwordHint": "至少 8 个字符。",
-      "failed": "注册失败,请重试。",
+      "failed": "注册失败，请重试。",
       "code": {
         "title": "验证邮箱",
         "sentTo": "验证码已发送至 {email}",
@@ -3775,11 +3775,11 @@
       "helper": "你的主页将位于 /studio/…。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符；必须唯一。",
       "submit": "继续",
       "submitting": "设置中...",
-      "failed": "无法设置你的工作室,请重试。"
+      "failed": "无法设置你的工作室，请重试。"
     },
     "recovery": {
       "title": "保存你的恢复码",
-      "subtitle": "如果你收不到邮件,这是唯一能重置密码的方式。请妥善保存 — 我们不会再次显示。",
+      "subtitle": "如果你收不到邮件，这是唯一能重置密码的方式。请妥善保存 — 我们不会再次显示。",
       "copy": "复制",
       "copied": "恢复码已复制到剪贴板。",
       "copyFailed": "复制到剪贴板失败。",
@@ -3793,10 +3793,10 @@
       "sending": "发送中...",
       "useRecoveryCode": "使用恢复码",
       "sentTitle": "请查收邮件",
-      "sentSubtitle": "如果该邮箱已注册账号,重置链接已在路上。",
+      "sentSubtitle": "如果该邮箱已注册账号，重置链接已在路上。",
       "sentBody": "重置链接已发送至 {email}。几分钟后仍未收到，请检查垃圾邮件。",
       "backToSignIn": "返回登录",
-      "failed": "重置链接发送失败,请重试。",
+      "failed": "重置链接发送失败，请重试。",
       "subtitleEmail": "我们会给你发一封重置密码的邮件。",
       "subtitleRecovery": "使用你注册时保存的恢复码。",
       "optionsFailed": "页面加载失败，请刷新后重试。"
@@ -3805,14 +3805,14 @@
       "titleToken": "设置新密码",
       "subtitleToken": "请使用一个强密码 — 至少 8 个字符。",
       "titleRecovery": "用恢复码重置",
-      "subtitleRecovery": "输入注册时保存的恢复码,然后设置新密码。",
+      "subtitleRecovery": "输入注册时保存的恢复码，然后设置新密码。",
       "recoveryCode": "恢复码",
       "recoveryCodeRequired": "请填写恢复码。",
       "newPassword": "新密码",
       "save": "保存密码",
       "saving": "保存中...",
-      "success": "密码已更新,请登录。",
-      "failed": "密码重置失败,请重试。",
+      "success": "密码已更新，请登录。",
+      "failed": "密码重置失败，请重试。",
       "backToSignIn": "返回登录"
     },
     "terms": {
@@ -3853,13 +3853,13 @@
     "upgradeRequest": {
       "ariaLabel": "申请编辑者权限",
       "title": "申请编辑者权限",
-      "description": "你当前是该项目的查看者。给项目所有者发送一条消息,申请编辑者权限。",
+      "description": "你当前是该项目的查看者。给项目所有者发送一条消息，申请编辑者权限。",
       "placeholder": "给项目所有者的留言(可选)…",
       "submit": "发送申请",
       "sending": "发送中…",
       "toast": {
         "sent": "申请已发送 — 项目所有者会在通知中看到。",
-        "failed": "申请发送失败,请重试。",
+        "failed": "申请发送失败，请重试。",
         "withdrawn": "申请已撤回。",
         "withdrawFailed": "撤回失败，请重试。"
       },
@@ -3872,7 +3872,7 @@
   },
   "project": {
     "leaveGuard": {
-      "title": "有未完成的操作,确定离开?",
+      "title": "有未完成的操作，确定离开?",
       "description": "上传、编辑或运行还没完成，现在离开可能丢失。",
       "stay": "留下",
       "leave": "仍然离开",
@@ -3892,8 +3892,8 @@
       "error": {
         "create": "空间创建失败",
         "restore": "空间恢复失败",
-        "unreachable": "服务器没有响应,请检查网络后重试",
-        "notSynced": "项目正在同步,请稍后再试",
+        "unreachable": "服务器没有响应，请检查网络后重试",
+        "notSynced": "项目正在同步，请稍后再试",
         "limit": "已达 {max} 个空间上限",
         "busy": "其他成员正在操作，请稍后再试",
         "alreadyRestored": "这个空间已经恢复了",
@@ -3902,7 +3902,7 @@
       "loading": {
         "create": "正在创建空间…"
       },
-      "noActive": "没有打开的空间 — 点抽屉里的空间打开,或点 + 新建。"
+      "noActive": "没有打开的空间 — 点抽屉里的空间打开，或点 + 新建。"
     },
     "update": {
       "available": "有新版本",
@@ -3970,21 +3970,21 @@
       "ownerNote": "所有者固定为项目创建者",
       "roleSelectAria": "修改 {name} 的角色",
       "roleChanged": "角色已更新。",
-      "roleChangeFailed": "角色更新失败,请重试。",
+      "roleChangeFailed": "角色更新失败，请重试。",
       "removeSuccess": "已移除成员。",
-      "removeFailed": "成员移除失败,请重试。",
+      "removeFailed": "成员移除失败，请重试。",
       "isMe": "(你)",
       "remove": "移除",
       "removeConfirmTitle": "移除协作者？",
       "removeConfirmBody": "{name} 将失去对这个项目的访问权限。此操作不可撤销。",
       "transferTitle": "转让所有权",
-      "transferHint": "把这个项目转让给本工作室的另一位成员。对方接受后成为所有者,你会变成编辑者。",
+      "transferHint": "把这个项目转让给本工作室的另一位成员。对方接受后成为所有者，你会变成编辑者。",
       "transferButton": "转让所有权…",
       "transferSelectPlaceholder": "选择一位成员",
       "transferSend": "发送请求",
       "transferNoCandidates": "暂无合适的成员。请先添加一位同属本工作室的编辑者或查看者。",
       "transferSuccess": "已向 {name} 发送转让请求。",
-      "transferFailed": "转让请求发送失败,请重试。",
+      "transferFailed": "转让请求发送失败，请重试。",
       "transferPending": "等待 {name} 接受。",
       "transferWithdraw": "撤回",
       "transferWithdrawn": "转让申请已撤回。",
@@ -4066,7 +4066,7 @@
       "inputAriaLabel": "重命名空间",
       "locked": "已锁定 — 解锁后才能修改名称。",
       "error": {
-        "failed": "重命名失败,请重试。"
+        "failed": "重命名失败，请重试。"
       }
     },
     "readOnlyNotice": "这个空间现在只能查看 —— 你做的改动不会被保存。",
@@ -4340,7 +4340,7 @@
           "outfit": "服装",
           "personality": "性格",
           "place": "地点",
-          "interiorExterior": "内/外景",
+          "interiorExterior": "内 / 外景",
           "time": "时间",
           "lightWeather": "光线天气",
           "mood": "氛围",
@@ -4884,7 +4884,7 @@
     "inviteButton": "发送邀请",
     "inviteSending": "发送中…",
     "inviteSent": "邀请已发送。",
-    "inviteFailed": "邀请发送失败,请重试。",
+    "inviteFailed": "邀请发送失败，请重试。",
     "invalidEmail": "请输入有效的邮箱地址。",
     "role": {
       "view": "查看者",
@@ -4979,7 +4979,7 @@
   "connection": {
     "banner": {
       "authFailed": {
-        "text": "登录已失效 — 项目内容无法加载,请重新登录。",
+        "text": "登录已失效 — 项目内容无法加载，请重新登录。",
         "action": "重新登录"
       },
       "disconnected": {
@@ -5004,9 +5004,9 @@
         "viewer": "查看者"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的项目 —— 跨你所有的工作室,按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的项目 —— 跨你所有的工作室，按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
-      "emptyHint": "你还没有创建或参与任何项目。创建第一个项目,或进入一个工作室开始创作 —— 之后你最近编辑的内容会显示在这里。",
+      "emptyHint": "你还没有创建或参与任何项目。创建第一个项目，或进入一个工作室开始创作 —— 之后你最近编辑的内容会显示在这里。",
       "loadError": "无法加载最近的项目，请刷新页面重试。",
       "openedAt": "打开于 {time}"
     },
@@ -5043,7 +5043,7 @@
         "archived": "已归档"
       },
       "works": {
-        "emptyHint": "作品是从项目发布出来的独立成品(完整视频 / 小游戏…),是工作室对外的门面。功能上线后,已发布的成品会在这里展示。",
+        "emptyHint": "作品是从项目发布出来的独立成品(完整视频 / 小游戏…),是工作室对外的门面。功能上线后，已发布的成品会在这里展示。",
         "emptyTitle": "还没有作品"
       },
       "nonMember": {
@@ -5095,7 +5095,7 @@
         "new": "新建项目",
         "createError": "创建项目失败",
         "emptyTitle": "还没有项目",
-        "emptyHint": "项目是你在无限画布上创作的地方。创建第一个项目,开始你的创作。"
+        "emptyHint": "项目是你在无限画布上创作的地方。创建第一个项目，开始你的创作。"
       },
       "credits": {
         "spendableLabel": "这个工作室可用",
@@ -5209,7 +5209,7 @@
         "dangerHint": "转让会把工作室（含项目）交给另一位成员，发起前需先取消指定给它的积分包。修改网址名会让所有现有链接失效。仅管理员可操作。",
         "dangerHintPersonal": "你的网址名就是你的 @ 用户名，也是这个工作室的网址。修改不可撤销。",
         "transferTitle": "转让工作室所有权",
-        "transferBody": "选择一位维护者成为新的管理员。对方接受后转让才生效,你会变成维护者。",
+        "transferBody": "选择一位维护者成为新的管理员。对方接受后转让才生效，你会变成维护者。",
         "transferSelectPlaceholder": "选择一位维护者",
         "transferNoCandidates": "没有可转让的维护者。请先把一位成员提升为维护者。",
         "dangerHintMember": "退出后你将失去这个工作室内所有内容的访问权限。",
@@ -5510,7 +5510,7 @@
       "projectsPerStudio": "每个工作室可建项目",
       "studioMembers": "每个工作室成员上限",
       "projectMembers": "每个项目成员上限",
-      "concurrentEditors": "每个空间同时可编辑",
+      "concurrentEditors": "每个空间同时连接数",
       "runningTasksPerUser": "同时运行的任务数"
     },
     "quotaValue": "{used} / {limit}",

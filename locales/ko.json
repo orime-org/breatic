@@ -634,7 +634,7 @@
       "listAria": "에이전트가 읽기를 기다리는 메시지"
     },
     "agent": {
-      "untitled": "이름 없는 에이전트",
+      "untitled": "제목 없는 에이전트",
       "new": "새 에이전트",
       "edit": "에이전트 편집",
       "dialog": {
@@ -1090,7 +1090,7 @@
       "selectStyleFromCanvas": "캔버스에서 스타일 참조 선택",
       "removeStyle": "스타일 참조 제거",
       "errorNoStyleImage": "먼저 스타일 이미지를 선택하세요",
-      "cameraCommands": "카메라 무빙",
+      "cameraCommands": "카메라",
       "cameraCommandsInsert": "삽입",
       "cameraCommandGroup": {
         "truck": "트럭",
@@ -5510,7 +5510,7 @@
       "projectsPerStudio": "스튜디오당 프로젝트 한도",
       "studioMembers": "스튜디오당 멤버 한도",
       "projectMembers": "프로젝트당 멤버 한도",
-      "concurrentEditors": "스페이스당 동시 편집 수",
+      "concurrentEditors": "스페이스당 동시 연결 수",
       "runningTasksPerUser": "동시에 실행되는 작업 수"
     },
     "quotaValue": "{used} / {limit}",

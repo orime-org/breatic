@@ -12,8 +12,8 @@ import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 
 /**
  * The generate footer in a long locale (inner#2384 visual review): the settings
- * summary and the camera pill keep their text, and the mode and model pills,
- * whose full names their lists show, give way first.
+ * summary and the camera pill keep their text, and the mode pill, whose full
+ * name its list shows, gives way first.
  */
 describe('the generate footer in a long locale', () => {
   it('keeps the settings and camera pills at their own width', () => {
@@ -21,19 +21,18 @@ describe('the generate footer in a long locale', () => {
   });
 
   it('lets the mode pill shrink and cut its name', () => {
-    render(<ModePill value='t2v' options={[{ value: 't2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
+    render(<ModePill value='t2v' options={[{ value: 't2v', testId: 'mode-t2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
     const classes = screen.getByTestId('mode').className.split(' ');
     expect(classes).toContain('min-w-0');
     expect(classes).not.toContain('shrink-0');
   });
 
-  it('lets the model pill grow to show a variant name and shrink when the row is full', () => {
+  it('lets the model pill grow to show a variant name and keeps it at that width (inner#2192)', () => {
     const model = { id: 'm', name: 'Mureka V9.5', icon: 'mureka', modes: ['t2m'] } as unknown as ModelEntry;
     renderWithTooltips(<ModelPicker models={[model]} value='m' onChange={vi.fn()} />);
     const classes = screen.getByTestId('generate-model-trigger').className.split(' ');
-    expect(classes).toContain('min-w-0');
+    expect(classes).toContain('shrink-0');
     expect(classes).toContain('max-w-[12rem]');
-    expect(classes).not.toContain('shrink-0');
   });
 
   it('breaks a switch hint between phrases, so a Japanese loanword stays whole', () => {

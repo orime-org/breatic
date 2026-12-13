@@ -45,9 +45,9 @@
       "desktop_exchange_invalid": "這個登入連結已失效，請重新登入。",
       "google_email_unverified": "你的 Google 帳號電子郵件未驗證",
       "google_link_requires_email_login": "請使用電子郵件登入此帳號，Google 無法安全關聯此信箱。",
-      "reset_link_sent": "若該電子郵件已註冊,重設連結已寄送。",
-      "reset_success": "密碼重設成功,請登入。",
-      "reset_recovery_success": "密碼重設成功,請保存新的復原碼。",
+      "reset_link_sent": "若該電子郵件已註冊，重設連結已寄送。",
+      "reset_success": "密碼重設成功，請登入。",
+      "reset_recovery_success": "密碼重設成功，請保存新的復原碼。",
       "invalid_reset_token": "這個密碼重設連結無效或已過期",
       "invalid_recovery_code": "電子郵件或復原碼不正確",
       "signup_code_invalid": "驗證碼不正確。",
@@ -733,7 +733,7 @@
     },
     "emptyState": {
       "title": "畫布是空的",
-      "hint": "拖入素材到畫布,或從左側選單選擇節點類型建立"
+      "hint": "拖入素材到畫布，或從左側選單選擇節點類型建立"
     },
     "nodePlaceholder": {
       "text": "雙擊書寫",
@@ -871,7 +871,7 @@
       "referencePoolFull": "參考池已滿(上限 {cap})——請先移除一些參考。",
       "modelUnavailable": "該模型已無法使用——請另選一個。",
       "voiceModelChanged": "模型已變更，請重新選擇音色。",
-      "catalogUnavailable": "模型清單載入失敗,請稍後再試",
+      "catalogUnavailable": "模型清單載入失敗，請稍後再試",
       "catalogOffline": "你現在離線，取不到模型清單。連上網路再試。",
       "catalogNoModels": "沒有可用模型，請設定供應商的 API 金鑰",
       "insertReferenceNamed": "插入到提示詞:{name}",
@@ -1338,7 +1338,7 @@
           }
         },
         "rotate": {
-          "label": "旋轉/翻轉",
+          "label": "旋轉 / 翻轉",
           "flipX": "水平翻轉",
           "flipY": "垂直翻轉"
         },
@@ -3743,7 +3743,7 @@
       "signUp": "註冊",
       "noAccount": "還沒有帳號?",
       "forgotPassword": "忘記密碼?",
-      "failed": "登入失敗,請重試。"
+      "failed": "登入失敗，請重試。"
     },
     "register": {
       "title": "建立帳號",
@@ -3753,7 +3753,7 @@
       "haveAccount": "已有帳號?",
       "signIn": "登入",
       "passwordHint": "至少 8 個字元。",
-      "failed": "註冊失敗,請重試。",
+      "failed": "註冊失敗，請重試。",
       "code": {
         "title": "驗證電子郵件",
         "sentTo": "驗證碼已傳送至 {email}",
@@ -3775,11 +3775,11 @@
       "helper": "你的首頁將位於 /studio/…。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號；必須唯一。",
       "submit": "繼續",
       "submitting": "設定中...",
-      "failed": "無法設定你的工作室,請重試。"
+      "failed": "無法設定你的工作室，請重試。"
     },
     "recovery": {
       "title": "保存你的復原碼",
-      "subtitle": "若你無法收到電子郵件,這是唯一能重設密碼的方式。請妥善保存 — 我們不會再次顯示。",
+      "subtitle": "若你無法收到電子郵件，這是唯一能重設密碼的方式。請妥善保存 — 我們不會再次顯示。",
       "copy": "複製",
       "copied": "復原碼已複製到剪貼簿。",
       "copyFailed": "複製到剪貼簿失敗。",
@@ -3793,10 +3793,10 @@
       "sending": "寄送中...",
       "useRecoveryCode": "使用復原碼",
       "sentTitle": "請查收郵件",
-      "sentSubtitle": "若該電子郵件已註冊帳號,重設連結已在送出中。",
+      "sentSubtitle": "若該電子郵件已註冊帳號，重設連結已在送出中。",
       "sentBody": "重設連結已寄至 {email}。幾分鐘後仍未收到，請檢查垃圾郵件。",
       "backToSignIn": "返回登入",
-      "failed": "重設連結寄送失敗,請重試。",
+      "failed": "重設連結寄送失敗，請重試。",
       "subtitleEmail": "我們會寄一封重設密碼的郵件給你。",
       "subtitleRecovery": "使用你註冊時儲存的復原碼。",
       "optionsFailed": "頁面載入失敗，請重新整理後再試。"
@@ -3805,14 +3805,14 @@
       "titleToken": "設定新密碼",
       "subtitleToken": "請使用一個強密碼 — 至少 8 個字元。",
       "titleRecovery": "使用復原碼重設",
-      "subtitleRecovery": "輸入註冊時保存的復原碼,然後設定新密碼。",
+      "subtitleRecovery": "輸入註冊時保存的復原碼，然後設定新密碼。",
       "recoveryCode": "復原碼",
       "recoveryCodeRequired": "請填寫復原碼。",
       "newPassword": "新密碼",
       "save": "儲存密碼",
       "saving": "儲存中...",
-      "success": "密碼已更新,請登入。",
-      "failed": "密碼重設失敗,請重試。",
+      "success": "密碼已更新，請登入。",
+      "failed": "密碼重設失敗，請重試。",
       "backToSignIn": "返回登入"
     },
     "terms": {
@@ -3853,13 +3853,13 @@
     "upgradeRequest": {
       "ariaLabel": "申請編輯者權限",
       "title": "申請編輯者權限",
-      "description": "你目前是該專案的檢視者。給專案擁有者發送訊息,申請編輯者權限。",
+      "description": "你目前是該專案的檢視者。給專案擁有者發送訊息，申請編輯者權限。",
       "placeholder": "給專案擁有者的留言(可選)…",
       "submit": "發送申請",
       "sending": "發送中…",
       "toast": {
         "sent": "申請已發送 — 專案擁有者會在通知中看到。",
-        "failed": "申請發送失敗,請重試。",
+        "failed": "申請發送失敗，請重試。",
         "withdrawn": "申請已撤回。",
         "withdrawFailed": "撤回失敗，請重試。"
       },
@@ -3872,7 +3872,7 @@
   },
   "project": {
     "leaveGuard": {
-      "title": "有未完成的操作,確定離開?",
+      "title": "有未完成的操作，確定離開?",
       "description": "上傳、編輯或執行還沒完成，現在離開可能遺失。",
       "stay": "留下",
       "leave": "仍然離開",
@@ -3892,8 +3892,8 @@
       "error": {
         "create": "空間建立失敗",
         "restore": "空間還原失敗",
-        "unreachable": "伺服器沒有回應,請檢查網路後重試",
-        "notSynced": "專案正在同步,請稍後再試",
+        "unreachable": "伺服器沒有回應，請檢查網路後重試",
+        "notSynced": "專案正在同步，請稍後再試",
         "limit": "已達 {max} 個空間上限",
         "busy": "其他成員正在操作，請稍後再試",
         "alreadyRestored": "這個空間已經還原了",
@@ -3902,7 +3902,7 @@
       "loading": {
         "create": "正在建立空間…"
       },
-      "noActive": "沒有開啟的空間 — 點抽屜裡的空間開啟,或點 + 新增。"
+      "noActive": "沒有開啟的空間 — 點抽屜裡的空間開啟，或點 + 新增。"
     },
     "update": {
       "available": "有新版本",
@@ -3970,21 +3970,21 @@
       "ownerNote": "擁有者永久綁定專案建立者",
       "roleSelectAria": "修改 {name} 的角色",
       "roleChanged": "角色已更新。",
-      "roleChangeFailed": "角色更新失敗,請重試。",
+      "roleChangeFailed": "角色更新失敗，請重試。",
       "removeSuccess": "已移除成員。",
-      "removeFailed": "成員移除失敗,請重試。",
+      "removeFailed": "成員移除失敗，請重試。",
       "isMe": "(你)",
       "remove": "移除",
       "removeConfirmTitle": "移除協作者？",
       "removeConfirmBody": "{name} 將失去這個專案的存取權限。此操作無法復原。",
       "transferTitle": "轉讓所有權",
-      "transferHint": "將這個專案轉讓給本工作室的另一位成員。對方接受後成為擁有者,你會變成編輯者。",
+      "transferHint": "將這個專案轉讓給本工作室的另一位成員。對方接受後成為擁有者，你會變成編輯者。",
       "transferButton": "轉讓所有權…",
       "transferSelectPlaceholder": "選擇一位成員",
       "transferSend": "傳送請求",
       "transferNoCandidates": "暫無合適的成員。請先新增一位同屬本工作室的編輯者或檢視者。",
       "transferSuccess": "已向 {name} 傳送轉讓請求。",
-      "transferFailed": "轉讓請求傳送失敗,請重試。",
+      "transferFailed": "轉讓請求傳送失敗，請重試。",
       "transferPending": "等待 {name} 接受。",
       "transferWithdraw": "撤回",
       "transferWithdrawn": "轉讓申請已撤回。",
@@ -4066,7 +4066,7 @@
       "inputAriaLabel": "重新命名空間",
       "locked": "已鎖定 — 解鎖後才能修改名稱。",
       "error": {
-        "failed": "重新命名失敗,請再試一次。"
+        "failed": "重新命名失敗，請再試一次。"
       }
     },
     "readOnlyNotice": "這個空間現在只能檢視 —— 你做的變更不會被儲存。",
@@ -4340,7 +4340,7 @@
           "outfit": "服裝",
           "personality": "性格",
           "place": "地點",
-          "interiorExterior": "內/外景",
+          "interiorExterior": "內 / 外景",
           "time": "時間",
           "lightWeather": "光線天氣",
           "mood": "氛圍",
@@ -4884,7 +4884,7 @@
     "inviteButton": "傳送邀請",
     "inviteSending": "傳送中…",
     "inviteSent": "邀請已傳送。",
-    "inviteFailed": "邀請傳送失敗,請重試。",
+    "inviteFailed": "邀請傳送失敗，請重試。",
     "invalidEmail": "請輸入有效的電子郵件地址。",
     "role": {
       "view": "檢視者",
@@ -4979,7 +4979,7 @@
   "connection": {
     "banner": {
       "authFailed": {
-        "text": "登入已失效 — 專案內容無法載入,請重新登入。",
+        "text": "登入已失效 — 專案內容無法載入，請重新登入。",
         "action": "重新登入"
       },
       "disconnected": {
@@ -5004,9 +5004,9 @@
         "viewer": "檢視者"
       },
       "title": "最近",
-      "subtitle": "你最近編輯、參與過的專案 —— 跨你所有的工作室,按最近時間排序。",
+      "subtitle": "你最近編輯、參與過的專案 —— 跨你所有的工作室，按最近時間排序。",
       "emptyTitle": "還沒有最近的內容",
-      "emptyHint": "你還沒有建立或參與任何專案。建立第一個專案,或進入一個工作室開始創作 —— 之後你最近編輯的內容會顯示在這裡。",
+      "emptyHint": "你還沒有建立或參與任何專案。建立第一個專案，或進入一個工作室開始創作 —— 之後你最近編輯的內容會顯示在這裡。",
       "loadError": "無法載入最近的專案，請重新整理頁面再試。",
       "openedAt": "開啟於 {time}"
     },
@@ -5043,7 +5043,7 @@
         "archived": "已封存"
       },
       "works": {
-        "emptyHint": "作品是從專案發布出來的獨立成品(完整影片 / 小遊戲…),是工作室對外的門面。功能上線後,已發布的成品會在這裡展示。",
+        "emptyHint": "作品是從專案發布出來的獨立成品(完整影片 / 小遊戲…),是工作室對外的門面。功能上線後，已發布的成品會在這裡展示。",
         "emptyTitle": "還沒有作品"
       },
       "nonMember": {
@@ -5095,7 +5095,7 @@
         "new": "新增專案",
         "createError": "建立專案失敗",
         "emptyTitle": "還沒有專案",
-        "emptyHint": "專案是你在無限畫布上創作的地方。建立第一個專案,開始你的創作。"
+        "emptyHint": "專案是你在無限畫布上創作的地方。建立第一個專案，開始你的創作。"
       },
       "credits": {
         "spendableLabel": "這個工作室可用",
@@ -5209,7 +5209,7 @@
         "dangerHint": "轉讓會把工作室（含專案）交給另一位成員，發起前需先取消指定給它的點數包。修改網址名稱會讓所有現有連結失效。僅管理員可操作。",
         "dangerHintPersonal": "你的網址名稱就是你的 @帳號，也是這個工作室的網址。修改無法復原。",
         "transferTitle": "轉讓工作室所有權",
-        "transferBody": "選擇一位維護者成為新的管理員。對方接受後轉讓才生效,你會變成維護者。",
+        "transferBody": "選擇一位維護者成為新的管理員。對方接受後轉讓才生效，你會變成維護者。",
         "transferSelectPlaceholder": "選擇一位維護者",
         "transferNoCandidates": "沒有可轉讓的維護者。請先將一位成員提升為維護者。",
         "dangerHintMember": "退出後你將失去這個工作室內所有內容的存取權限。",
@@ -5510,7 +5510,7 @@
       "projectsPerStudio": "每個工作室可建專案",
       "studioMembers": "每個工作室成員上限",
       "projectMembers": "每個專案成員上限",
-      "concurrentEditors": "每個空間同時可編輯",
+      "concurrentEditors": "每個空間同時連線數",
       "runningTasksPerUser": "同時執行的任務數"
     },
     "quotaValue": "{used} / {limit}",

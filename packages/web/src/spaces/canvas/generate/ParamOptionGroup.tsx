@@ -36,6 +36,8 @@ interface ParamOptionGroupProps {
   even?: boolean;
   /** Whether the options list one to a row, for long labels of equal weight. */
   stack?: boolean;
+  /** A fixed number of equal columns, for a group whose option count never changes. */
+  columns?: keyof typeof GRID_COLUMNS;
   /**
    * Set while a rule holds the value: the options stay pressable but marked
    * `aria-disabled`, and a press calls this to say why instead of picking.
@@ -50,6 +52,9 @@ interface ParamOptionGroupProps {
  * max-w + truncate: catalog values carry no length cap at the sanitize
  * boundary — a verbose value must clip inside the popover, not overflow it.
  */
+/** Tailwind needs each grid class written out whole to generate it. */
+const GRID_COLUMNS = { 3: 'grid-cols-3', 4: 'grid-cols-4' } as const;
+
 export const PARAM_OPTION_CLASS =
   // Each row takes as many options as fit at their own text width (never
   // under 3rem) and then stretches them to span the width, the last row
@@ -95,6 +100,7 @@ export const PARAM_OPTION_CLASS =
  * @param root0.className - Extra classes on the wrapper.
  * @param root0.even - Whether every option takes the same width.
  * @param root0.stack - Whether the options list one to a row.
+ * @param root0.columns - A fixed number of equal columns, for a group whose option count never changes.
  * @param root0.onLocked - Says why the value is held, while a rule holds it.
  * @returns The option group, or null when there is nothing to offer.
  */
@@ -107,6 +113,7 @@ export function ParamOptionGroup({
   className,
   even = false,
   stack = false,
+  columns,
   onLocked,
 }: ParamOptionGroupProps): React.JSX.Element | null {
   if (options.length === 0) return null;
@@ -119,7 +126,7 @@ export function ParamOptionGroup({
         dead space on the right — 75px in the ten-preset duration group, against
         the 12px padding on the left, and a different amount per row.
       */}
-      <div className={stack ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-1.5'} data-layout={stack ? 'stack' : undefined}>
+      <div className={stack ? 'flex flex-col gap-1.5' : columns === undefined ? 'flex flex-wrap gap-1.5' : cn('grid gap-1.5', GRID_COLUMNS[columns])} data-layout={stack ? 'stack' : undefined}>
         {options.map((option) => (
           <Button
             key={String(option.value)}

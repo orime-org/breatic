@@ -28,6 +28,9 @@ const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
 const ADDRESS = /(?:^|(?<=[\s(\uFF08]))\/[a-z][\w\-./{}…]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?:\/\/)?[\w-]+(?:\.[\w-]+)*\.(?:com|ai|io|net|org)(?:\/[\w\-./{}]*)?/g;
 
 /** A run of Latin letters and digits, joined by the marks that keep a technical word whole (v3.0, Es-MX). */
+/** A half-width comma between two Chinese characters; Chinese punctuation is full-width. */
+const HALF_WIDTH_COMMA_IN_CHINESE = /[\u4e00-\u9fff],[\u4e00-\u9fff]/;
+
 const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;
 
 /**
@@ -107,6 +110,9 @@ export const translatedCatalogReadsInItsLanguage = {
         if (MODEL_READ_KEY.test(key)) text = text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ");
         for (const word of text.match(WORD) ?? []) {
           if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
+        }
+        if (language.startsWith("zh") && HALF_WIDTH_COMMA_IN_CHINESE.test(value)) {
+          findings.push({ file: catalog, message: `${key} reads "," between Chinese characters: write the full-width comma (U+FF0C). Found: ${value}` });
         }
         for (const [synonym, name] of synonyms) {
           if (value.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });

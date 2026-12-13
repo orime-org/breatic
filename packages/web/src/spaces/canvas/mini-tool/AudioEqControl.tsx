@@ -143,7 +143,7 @@ export const AudioEqControl = React.memo(function AudioEqControl({
         value={held.preset}
         onSelect={onPreset}
         testIdPrefix='mini-tool-eq-preset'
-        even
+        columns={4}
       />
       <div className='relative grid grid-cols-10 gap-0.5'>
         {/* The 0 dB line through the middle of every band's track: the reading

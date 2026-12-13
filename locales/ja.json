@@ -634,7 +634,7 @@
       "listAria": "エージェントの読み取りを待っているメッセージ"
     },
     "agent": {
-      "untitled": "名前のないエージェント",
+      "untitled": "無題のエージェント",
       "new": "新しいエージェント",
       "edit": "エージェントを編集",
       "dialog": {
@@ -1069,7 +1069,7 @@
       "selectStyleFromCanvas": "キャンバスからスタイル参照を選択",
       "removeStyle": "スタイル参照を削除",
       "errorNoStyleImage": "先にスタイル画像を選んでください",
-      "cameraCommands": "カメラワーク",
+      "cameraCommands": "カメラ",
       "cameraCommandsInsert": "挿入",
       "cameraCommandGroup": {
         "truck": "トラック",
@@ -5510,7 +5510,7 @@
       "projectsPerStudio": "スタジオごとのプロジェクト上限",
       "studioMembers": "スタジオごとのメンバー上限",
       "projectMembers": "プロジェクトごとのメンバー上限",
-      "concurrentEditors": "1 スペースの同時編集数",
+      "concurrentEditors": "1 スペースの同時接続数",
       "runningTasksPerUser": "同時に実行できるタスク数"
     },
     "quotaValue": "{used} / {limit}",

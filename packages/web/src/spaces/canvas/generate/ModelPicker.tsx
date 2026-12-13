@@ -60,9 +60,9 @@ export const ModelPicker = React.memo(function ModelPicker({
   const label = current ? modelLabel(current, models) : value;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {/* The trigger is capped at 8rem and cuts a long name ("Seedance 2.0
-          Fast" reads "Seedanc…", the same as Seedance 2.5), so hovering it
-          names the whole model. */}
+      {/* The trigger is wide enough for a model and its variant ("Mureka
+          V9.5 Background music") and keeps that width in a full footer, where
+          the mode pill gives way; a longer name is cut and hovering names it. */}
       <ToolTip tip={label}>
         <PopoverTrigger asChild>
           <Button
@@ -70,7 +70,7 @@ export const ModelPicker = React.memo(function ModelPicker({
             variant={null}
             size={null}
             data-testid='generate-model-trigger'
-            className='flex h-8 max-w-[8rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+            className='flex h-8 max-w-[12rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           >
             <ModelIcon name={current?.icon} className='h-4 w-4 shrink-0' />
             <span className='truncate'>{label}</span>
