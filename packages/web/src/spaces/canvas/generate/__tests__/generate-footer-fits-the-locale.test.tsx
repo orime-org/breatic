@@ -49,5 +49,8 @@ describe('a preset group with a fixed column count', () => {
     );
     const row = screen.getByTestId('p-1').parentElement;
     expect(row?.className).toContain('grid-cols-4');
+    // A quarter of a mini-tool panel is 73px: the tighter inset of the even
+    // layout leaves "Treble boost" its 72px of text.
+    expect(screen.getByTestId('p-1').className.split(' ')).toContain('px-1');
   });
 });
