@@ -41,7 +41,7 @@ import type {
   OutputCount,
 } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
-import { withCurrentModelNames } from '@breatic/shared';
+import { withCurrentModelNames, type DraftInfo } from '@breatic/shared';
 
 /** The 6 content modalities that own a renderable payload. */
 export type Modality = 'text' | 'image' | 'audio' | 'video' | '3d' | 'web';
@@ -207,6 +207,8 @@ export interface RunResultsView {
   results?: NodeResultCell[];
   /** The cell the node shows. */
   selectedResult?: number;
+  /** The Seedance 2.5 draft the shown result is (inner#2410). */
+  draft?: DraftInfo;
 }
 
 export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
@@ -373,6 +375,22 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
 }
 
 /**
+ * A stored draft info the canvas can read: every field of a Seedance 2.5 draft result (inner#2410). The node, a
+ * history row's metadata and a clipboard all read it through this one guard.
+ * @param value - The stored value.
+ * @returns The draft, or undefined when the value is no draft.
+ */
+export function validDraft(value: unknown): DraftInfo | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const d = value as Partial<Record<keyof DraftInfo, unknown>>;
+  const instant = typeof d.createdAt === 'string' || typeof d.createdAt === 'number';
+  const ratio = d.aspectRatio === null || typeof d.aspectRatio === 'string';
+  return typeof d.taskId === 'string' && typeof d.resultIndex === 'number' && instant && typeof d.duration === 'number' && ratio && typeof d.videoSeconds === 'number'
+    ? (value as DraftInfo)
+    : undefined;
+}
+
+/**
  * The run fields a picture, video or sound node carries to its strip and its panel (inner#2037).
  * @param data - The node's wire data.
  * @returns The fields it holds.
@@ -380,10 +398,12 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
 function runResultsOf(data: CanvasNodeFields['data']): RunResultsView {
   // A stored run the canvas cannot draw cell by cell is no run of results at all, and nothing points into it.
   const results = validResultCells(data.results);
+  const draft = validDraft(data.draft);
   return {
     ...(data.outputCount !== undefined && { outputCount: data.outputCount }),
     ...(results !== undefined && { results }),
     ...(results !== undefined && data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
+    ...(draft !== undefined && { draft }),
   };
 }
 

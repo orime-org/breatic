@@ -380,6 +380,8 @@ export interface CanvasNodeFields {
     results?: NodeResultCell[];
     /** The cell of `results` the node shows. */
     selectedResult?: number;
+    /** The Seedance 2.5 draft the shown result is, written beside its content (inner#2410); absent for any other result. */
+    draft?: DraftInfo;
     /** Source node id when this data node was produced by a mini-tool from a parent node. */
     sourceNodeId?: string;
     /** Tool name when produced by mini-tool (e.g., 'image.crop'). */
