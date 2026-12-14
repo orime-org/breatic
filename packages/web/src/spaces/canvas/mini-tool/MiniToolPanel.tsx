@@ -379,6 +379,11 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const t = useTranslation();
   const TitleIcon = MINI_TOOL_ICONS[spec.icon];
   const blocked = BLOCKING_REFUSALS.has(refusal);
+  // Fields showing what cannot be stored (a span's Start or End) hold Run back, as the video tools do.
+  const [invalidFields, setInvalidFields] = React.useState<ReadonlySet<string>>(new Set());
+  const invalidChange = React.useCallback((key: string, invalid: boolean): void => {
+    setInvalidFields((before) => { const next = new Set(before); if (invalid) next.add(key); else next.delete(key); return next.size === before.size && [...next].every((value) => before.has(value)) ? before : next; });
+  }, []);
   // A prompt that may stay empty is an addition, drawn last across the panel;
   // one that holds Run back is the tool's main input, drawn before the params.
   const promptFirst = spec.prompt?.defaultText === undefined;
@@ -591,8 +596,10 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
                   source={props.source}
                   slots={slots}
                   timeline={props.timeline}
+                  onInvalidChange={invalidChange}
                 />
               ))}
+              {invalidFields.size === 0 ? null : <p data-testid='mini-tool-invalid' className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.invalidNumber')}</p>}
               {joinSlot !== undefined && joinClips.length < 2 ? (
                 <p data-testid='join-needs-clip' className='text-xs text-muted-foreground'>
                   {t('canvas.miniTool.panel.joinNeedsClip')}
@@ -629,7 +636,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         creditAlso={creditAlso}
         runLabel={t('canvas.miniTool.panel.run')}
         disabled={blocked}
-        blockedReason={blocked ? undefined : runBlockedReason}
+        blockedReason={blocked ? undefined : invalidFields.size > 0 ? t('canvas.miniTool.videoUI.invalidNumber') : runBlockedReason}
         loading={refusal === 'exporting'}
         onRun={onRun}
         creditTestId='mini-tool-credit'
@@ -672,6 +679,8 @@ interface LocalParamControlProps {
   slots: Readonly<Record<string, HeldSlot>>;
   /** The source player a span is picked against. */
   timeline: MiniToolTimeline | undefined;
+  /** Told when a field starts or stops showing a value that cannot be stored. */
+  onInvalidChange: (key: string, invalid: boolean) => void;
 }
 
 interface RectSideInputProps {
@@ -742,9 +751,10 @@ function numberReading(value: number, param: NumberParam): string {
  * @param root0.source - What the source is showing.
  * @param root0.slots - The draft's slots.
  * @param root0.timeline - The source player a span is picked against.
+ * @param root0.onInvalidChange - Told when a field shows a value that cannot be stored.
  * @returns The control, or null when it waits on the source's size or length.
  */
-function LocalParamControl({ param, spec, params, onParams, source, slots, timeline }: LocalParamControlProps): React.JSX.Element | null {
+function LocalParamControl({ param, spec, params, onParams, source, slots, timeline, onInvalidChange }: LocalParamControlProps): React.JSX.Element | null {
   const t = useTranslation();
   const label = t(localParamLabelKey(param.key));
   const size =
@@ -880,7 +890,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
       return (
         <PlaybackStrip background={background} duration={duration} presentedTime={timeline?.presentedTime ?? null} liveClock={timeline?.liveClock}
           onSeek={timeline?.onSeek} range={range} rangeLabel={label} rangeStep={timeline?.rangeStep ?? (spec.source === 'audio' ? 0.01 : 0.1)}
-          onRangeChange={write} onDragRange={write} />
+          onRangeChange={write} onRangeInvalidChange={onInvalidChange} />
       );
     }
     case 'adjust': {

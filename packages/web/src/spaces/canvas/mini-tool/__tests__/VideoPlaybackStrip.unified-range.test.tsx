@@ -29,13 +29,21 @@ function layOutTrack(): HTMLElement {
  * @param over - Props to override.
  * @returns The takers.
  */
-function mountStrip(over: Partial<React.ComponentProps<typeof PlaybackStrip>> = {}): { onSeek: ReturnType<typeof vi.fn>; onRangeChange: ReturnType<typeof vi.fn>; onDragRange: ReturnType<typeof vi.fn> } {
+function mountStrip(over: Partial<React.ComponentProps<typeof PlaybackStrip>> = {}): { onSeek: ReturnType<typeof vi.fn>; onRangeChange: ReturnType<typeof vi.fn>; unmount: () => void } {
   const onSeek = vi.fn();
   const onRangeChange = vi.fn();
-  const onDragRange = vi.fn();
-  render(<PlaybackStrip background={null} duration={10} presentedTime={0} range={{ start: 2, end: 6 }} rangeStep={0.04} rangeLabel='Time range'
-    onSeek={onSeek} onRangeChange={onRangeChange} onDragRange={onDragRange} {...over} />);
-  return { onSeek, onRangeChange, onDragRange };
+  const { unmount } = render(<PlaybackStrip background={null} duration={10} presentedTime={0} range={{ start: 2, end: 6 }} rangeStep={0.04} rangeLabel='Time range'
+    onSeek={onSeek} onRangeChange={onRangeChange} {...over} />);
+  return { onSeek, onRangeChange, unmount };
+}
+
+/**
+ * Moves pointer 1 on the window.
+ * @param type - The event.
+ * @param clientX - Where it is.
+ */
+function pointer(type: 'pointermove' | 'pointerup' | 'pointercancel', clientX: number): void {
+  act(() => { window.dispatchEvent(new PointerEvent(type, { clientX, pointerId: 1 })); });
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -57,42 +65,40 @@ describe('PlaybackStrip range thumbs', () => {
   });
 
   it('seeks nowhere when a press starts on a thumb', () => {
-    const { onSeek, onDragRange } = mountStrip();
+    const { onSeek, onRangeChange } = mountStrip();
     layOutTrack();
     const thumb = screen.getAllByRole('slider')[0]!;
     fireEvent.pointerDown(thumb, { button: 0, clientX: 40, pointerId: 1 });
     fireEvent.pointerUp(window, { clientX: 40, pointerId: 1 });
     expect(onSeek).not.toHaveBeenCalled();
-    expect(onDragRange).not.toHaveBeenCalled();
+    expect(onRangeChange).not.toHaveBeenCalled();
   });
 });
 
 describe('PlaybackStrip track gestures', () => {
   it('seeks once to a press on the bare track that does not move', () => {
-    const { onSeek, onDragRange } = mountStrip();
+    const { onSeek, onRangeChange } = mountStrip();
     const track = layOutTrack();
     fireEvent.pointerDown(track, { button: 0, clientX: 150, pointerId: 1 });
     fireEvent.pointerUp(window, { clientX: 150, pointerId: 1 });
     expect(onSeek).toHaveBeenCalledOnce();
     expect(onSeek).toHaveBeenCalledWith(7.5);
-    expect(onDragRange).not.toHaveBeenCalled();
+    expect(onRangeChange).not.toHaveBeenCalled();
   });
 
   it('shows a range dragged along the track while it moves and reports it once, on release', () => {
-    const { onSeek, onDragRange } = mountStrip();
+    const { onSeek, onRangeChange } = mountStrip();
     const track = layOutTrack();
     fireEvent.pointerDown(track, { button: 0, clientX: 20, pointerId: 1 });
-    act(() => {
-      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 60 }));
-      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 100 }));
-    });
-    expect(onDragRange).not.toHaveBeenCalled();
+    pointer('pointermove', 60);
+    pointer('pointermove', 100);
+    expect(onRangeChange).not.toHaveBeenCalled();
     // The dragged span is drawn from the press to the pointer before anything is written.
     expect(screen.getByTestId('video-playback-range').style.left).toBe('10%');
     expect(screen.getByTestId('video-playback-range').style.width).toBe('40%');
-    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { clientX: 100 })); });
-    expect(onDragRange).toHaveBeenCalledOnce();
-    expect(onDragRange).toHaveBeenCalledWith({ start: 1, end: 5 });
+    pointer('pointerup', 100);
+    expect(onRangeChange).toHaveBeenCalledOnce();
+    expect(onRangeChange).toHaveBeenCalledWith({ start: 1, end: 5 });
     expect(onSeek).not.toHaveBeenCalled();
   });
 });
@@ -141,11 +147,75 @@ describe('PlaybackStrip kept spans', () => {
   });
 
   it('commits no dragged-out span shorter than a step', () => {
-    const { onDragRange } = mountStrip({ rangeStep: 1 });
+    const { onRangeChange } = mountStrip({ rangeStep: 1 });
     const track = layOutTrack();
     fireEvent.pointerDown(track, { button: 0, clientX: 100, pointerId: 1 });
-    act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 106 })); });
-    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { clientX: 106 })); });
-    expect(onDragRange).not.toHaveBeenCalled();
+    pointer('pointermove', 106);
+    pointer('pointerup', 106);
+    expect(onRangeChange).not.toHaveBeenCalled();
+  });
+});
+
+// Design §5.4.2: the media's end is a valid end; only the end the user sets snaps to the step.
+describe('PlaybackStrip media end', () => {
+  it('keeps the media\'s end when only the start is set', () => {
+    const { onRangeChange } = mountStrip({ duration: 12.34, range: { start: 0, end: 12.34 }, rangeStep: 0.1 });
+    fireEvent.change(screen.getByTestId('video-range-start'), { target: { value: '2' } });
+    expect(onRangeChange).toHaveBeenLastCalledWith({ start: 2, end: 12.34 });
+  });
+
+  it('takes the media\'s end for an end typed at it', () => {
+    const { onRangeChange } = mountStrip({ duration: 12.34, range: { start: 0, end: 5 }, rangeStep: 0.1 });
+    fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '12.34' } });
+    expect(onRangeChange).toHaveBeenLastCalledWith({ start: 0, end: 12.34 });
+  });
+});
+
+// Design §5.4.1: a drag-out ends with its own pointer; a cancelled pointer, Escape or leaving the window drops the span,
+// and an unmount counts as a release.
+describe('PlaybackStrip drag-out ends', () => {
+  it.each([
+    ['a cancelled pointer', () => pointer('pointercancel', 100)],
+    ['leaving the window', () => act(() => { window.dispatchEvent(new Event('blur')); })],
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+  ])('drops the span on %s and follows the pointer no more', (_name, stop) => {
+    const { onRangeChange } = mountStrip();
+    fireEvent.pointerDown(layOutTrack(), { button: 0, clientX: 20, pointerId: 1 });
+    pointer('pointermove', 100);
+    stop();
+    expect(screen.getByTestId('video-playback-range').style.left).toBe('20%');
+    pointer('pointermove', 160);
+    pointer('pointerup', 160);
+    expect(onRangeChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('video-playback-range').style.left).toBe('20%');
+  });
+
+  it('keeps every key from the page while the drag runs', () => {
+    mountStrip();
+    fireEvent.pointerDown(layOutTrack(), { button: 0, clientX: 20, pointerId: 1 });
+    const reached = vi.fn();
+    document.addEventListener('keydown', reached);
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    document.removeEventListener('keydown', reached);
+    expect(reached).not.toHaveBeenCalled();
+  });
+
+  it('follows only the pointer that pressed', () => {
+    const { onRangeChange } = mountStrip();
+    fireEvent.pointerDown(layOutTrack(), { button: 0, clientX: 20, pointerId: 1 });
+    act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 100, pointerId: 2 })); });
+    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { clientX: 100, pointerId: 2 })); });
+    expect(onRangeChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the span dragged out when the strip unmounts mid-drag', () => {
+    const { onRangeChange, onSeek, unmount } = mountStrip();
+    fireEvent.pointerDown(layOutTrack(), { button: 0, clientX: 20, pointerId: 1 });
+    pointer('pointermove', 100);
+    unmount();
+    expect(onRangeChange).toHaveBeenCalledExactlyOnceWith({ start: 1, end: 5 });
+    pointer('pointerup', 100);
+    expect(onSeek).not.toHaveBeenCalled();
+    expect(onRangeChange).toHaveBeenCalledOnce();
   });
 });

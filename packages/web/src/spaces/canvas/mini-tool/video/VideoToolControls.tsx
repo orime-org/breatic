@@ -383,7 +383,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       return <>
         <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
           aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}
-          {...(shownRange === null || grid === null ? {} : { range: shownRange, onRangeChange: setRange, onDragRange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange'), rangeStep: gridSeconds(grid, 1), rangeEndMax: gridDuration(grid) })}
+          {...(shownRange === null || grid === null ? {} : { range: shownRange, onRangeChange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange'), rangeStep: gridSeconds(grid, 1), rangeEndMax: gridDuration(grid) })}
           rangeMarked={props.outsideMarked} onRangeInvalidChange={props.onInvalidChange} disabled={props.disabled} />
         <div className='flex items-center gap-2 text-xs text-muted-foreground'>
           <span aria-hidden='true' className={`size-2 shrink-0 rounded-full ${props.trackingStatus === 'tracked' ? 'bg-status-success' : 'bg-muted-foreground'}`} />

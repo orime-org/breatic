@@ -751,6 +751,18 @@ describe('the batch-five panels', () => {
       waveform.peaks = { kind: 'missing' };
     });
 
+    // A field showing what cannot be stored holds Run back, as the video tools do (inner#2263 round 2).
+    it('holds Run back while Start or End shows a time that cannot be stored', () => {
+      cut(AUDIO);
+      expect(screen.getByTestId('mini-tool-run')).not.toHaveAttribute('aria-disabled');
+      fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '99999' } });
+      expect(screen.getByTestId('mini-tool-run')).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByTestId('mini-tool-invalid')).toBeInTheDocument();
+      fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '5' } });
+      expect(screen.getByTestId('mini-tool-run')).not.toHaveAttribute('aria-disabled');
+      expect(screen.queryByTestId('mini-tool-invalid')).toBeNull();
+    });
+
     it('draws from the peaks file at any length, without decoding', () => {
       waveform.peaks = { kind: 'ready', peaks: [1, 2, 3] };
       cut(LONG);

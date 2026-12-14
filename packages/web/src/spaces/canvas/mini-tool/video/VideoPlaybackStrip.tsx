@@ -56,12 +56,10 @@ export interface PlaybackStripProps {
    * mark at either end of this row is drawn whole. Placed by the same share of the duration as the head.
    */
   marks?: React.ReactNode;
-  /**
-   * Reports a range dragged out along the track, from the press to where the pointer was released; the span is shown
-   * locally while the drag goes on, and a press that does not move seeks.
-   */
-  onDragRange?: (range: { start: number; end: number }) => void;
 }
+
+/** A span being dragged out along the track, released with whether a press that did not move seeks. */
+interface DragOut { release: (seek: boolean) => void }
 
 /** A video's playback strip: the filmstrip under the head. */
 export interface VideoPlaybackStripProps extends Omit<PlaybackStripProps, 'background'> {
@@ -164,7 +162,7 @@ export function VideoPlaybackStrip({ src, source, aspect, ...strip }: VideoPlayb
  * @throws {never} Never.
  */
 export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
-  const { background, duration, onSeek, onRangeChange, onDragRange, rangeLabel, children } = props;
+  const { background, duration, onSeek, onRangeChange, rangeLabel, children } = props;
   const t = useTranslation();
   const presentedTime = useShownTime(props.liveClock, props.presentedTime);
   const track = React.useRef<HTMLDivElement>(null);
@@ -186,12 +184,12 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   const snap = (time: number): number => (step === undefined || step <= 0 ? time : Number((Math.round(time / step) * step).toFixed(6)));
   const endMax = props.rangeEndMax ?? duration;
   /**
-   * A span as it may be kept (design §5.4.2): both ends on the step, inside the media, and at least one step apart. A typed
-   * end that comes too close stops one step from the other, so the field shows what is stored; a dragged span that is too
-   * short is null and not committed.
-   * @param start - The start the user gave.
-   * @param end - The end the user gave.
-   * @param moved - Which end the user set; both for a span dragged out or read off the bars.
+   * A span as it may be kept (design §5.4.2): the end the user set on the step, the media's end kept as it is, both inside
+   * the media and at least one step apart. A typed end that comes too close stops one step from the other, so the field
+   * shows what is stored; a dragged span that is too short is null and not committed.
+   * @param start - The start.
+   * @param end - The end.
+   * @param moved - Which end the user set; both for a span dragged out.
    * @returns The span, or null.
    * @throws {never} Never.
    */
@@ -205,12 +203,18 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
      * @throws {never} Never.
      */
     const short = (a: number, b: number): boolean => b - a < gap - 1e-6;
-    let a = Math.max(0, snap(start));
-    let b = Math.min(endMax, snap(end));
+    let a = Math.max(0, moved === 'end' ? start : snap(start));
+    let b = Math.min(endMax, moved === 'start' || end >= endMax - 1e-6 ? end : snap(end));
     if (moved === 'start' && short(a, b)) a = Number((b - gap).toFixed(6));
     if (moved === 'end' && short(a, b)) b = Math.min(endMax, Number((a + gap).toFixed(6)));
     return a >= 0 && b > a && !short(a, b) ? { start: a, end: b } : null;
   };
+  // The span being dragged out along the track: a release or an unmount keeps it, a cancelled pointer, Escape or
+  // leaving the window drops it (design §5.4.1).
+  const drag = React.useRef<DragOut | null>(null);
+  const latest = React.useRef(props);
+  latest.current = props;
+  React.useEffect(() => () => drag.current?.release(false), []);
   /**
    * The time under a pointer on the track as it is laid out on screen.
    * @param clientX - The pointer's x.
@@ -234,30 +238,49 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     if (event.target instanceof Element && event.target.closest('[role="slider"]') !== null) return;
     const from = timeAt(event.clientX);
     if (from === null) return;
-    if (onDragRange === undefined) {
+    if (onRangeChange === undefined || drag.current !== null) {
       onSeek?.(from);
       return;
     }
+    const { pointerId } = event;
     const startX = event.clientX;
     let dragging = false;
     let last: { start: number; end: number } | null = null;
-    const listeners = new AbortController();
+    const ends = new AbortController();
+    /**
+     * Ends the drag; a release keeps the span dragged out, or seeks for a press that did not move.
+     * @param keep - Whether the span is kept.
+     * @param seek - Whether a press that did not move seeks.
+     * @throws {never} Never.
+     */
+    const end = (keep: boolean, seek: boolean): void => {
+      ends.abort();
+      drag.current = null;
+      setDragged(null);
+      if (!keep) return;
+      if (!dragging) { if (seek) onSeek?.(from); return; }
+      const span = last === null ? null : spanOf(last.start, last.end, 'both');
+      if (span !== null) latest.current.onRangeChange?.(span);
+    };
+    drag.current = { release: (seek) => end(true, seek) };
     window.addEventListener('pointermove', (move) => {
+      if (move.pointerId !== pointerId) return;
       if (!dragging && Math.abs(move.clientX - startX) < DRAG_RANGE_MIN_PX) return;
       dragging = true;
       const to = timeAt(move.clientX);
       if (to === null) return;
       last = { start: snap(Math.min(from, to)), end: snap(Math.max(from, to)) };
       setDragged(last);
-    }, { signal: listeners.signal });
-    window.addEventListener('pointerup', () => {
-      listeners.abort();
-      if (!dragging) { onSeek?.(from); return; }
-      // A drag that never reached a time leaves the range as it was; one that did is a single edit.
-      setDragged(null);
-      const span = last === null ? null : spanOf(last.start, last.end, 'both');
-      if (span !== null) onDragRange(span);
-    }, { signal: listeners.signal });
+    }, { signal: ends.signal });
+    window.addEventListener('pointerup', (up) => { if (up.pointerId === pointerId) end(true, true); }, { signal: ends.signal });
+    window.addEventListener('pointercancel', (up) => { if (up.pointerId === pointerId) end(false, false); }, { signal: ends.signal });
+    window.addEventListener('blur', () => end(false, false), { signal: ends.signal });
+    // While the drag runs only Escape counts, and it drops the span; no other key reaches the canvas or the panel.
+    window.addEventListener('keydown', (key) => {
+      key.stopPropagation();
+      key.preventDefault();
+      if (key.key === 'Escape') end(false, false);
+    }, { signal: ends.signal, capture: true });
   };
   return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
     {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-6'>{props.marks}</div>}
@@ -285,7 +308,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           committed.current = `${start}:${end}`;
           queueMicrotask(() => { committed.current = null; });
           setDragged(null);
-          const span = spanOf(start!, end!, 'both');
+          const span = spanOf(start!, end!, start === props.range?.start ? 'end' : end === props.range?.end ? 'start' : 'both');
           if (span !== null) onRangeChange(span);
         }} />}
     </div>
