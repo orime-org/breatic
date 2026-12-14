@@ -445,12 +445,15 @@
     ],
     "approved": {
       "zh-CN": "恢复",
-      "zh-TW": "找回",
+      "zh-TW": "還原",
       "ja": "復元",
       "ko": "복원"
     },
     "forbidden": {
       "zh-CN": [
+        "找回"
+      ],
+      "zh-TW": [
         "找回"
       ]
     },
@@ -531,9 +534,8 @@
   },
   {
     "id": "asked",
-    "sense": "access request: a member's application to join a Project, get a higher role or a refund, decided by an approver / request: an application someone sends for approval (join a Project, a bigger role, a refund)",
+    "sense": "access request: a member's application to join a Project, get a higher role, decided by an approver / request: an application someone sends for approval (join a Project, a bigger role)",
     "keys": [
-      "credits.confirmRefund.body",
       "decision.body",
       "decision.title",
       "notifications.headline.projectJoinRejected",
@@ -577,8 +579,8 @@
     "except": [
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "chat.error.turnTooLong",
+      "credits.confirmRefund.body",
       "membership.priceOnRequest",
-      "notifications.headline.creditRefundRejected",
       "server.auth.signup_code_exhausted",
       "server.auth.signup_resend_cooldown",
       "server.mail.password_reset.footer",
@@ -739,6 +741,7 @@
       "canvas.template.vehicle-speed-cutlist.description",
       "chat.agent.roleDesc.storyboard_artist",
       "chat.empty.role.storyboard_artist.intro",
+      "model-catalog:descriptions.qwen-image-edit-multiple-angles",
       "model-catalog:values.High angle",
       "model-catalog:values.Low angle",
       "spaces.document.settings.field.angle"
@@ -767,8 +770,7 @@
       "canvas.miniTool.image.angle.label",
       "canvas.nodeNamePrefix.ANGLE",
       "canvas.template.expression-sheet.description",
-      "canvas.template.product-turntable-360.description",
-      "model-catalog:descriptions.qwen-image-edit-multiple-angles"
+      "canvas.template.product-turntable-360.description"
     ],
     "approved": {
       "zh-CN": "角度",
@@ -792,7 +794,7 @@
     "sense": "clear: empty a field, the drawing or the Project instructions",
     "en": "\\binstructions cleared\\b|\\bclear it to continue\\b|^clear$",
     "approved": {
-      "zh-CN": "清空",
+      "zh-CN": "清除",
       "zh-TW": "清除",
       "ja": "クリア",
       "ko": "지우"
@@ -806,6 +808,9 @@
       ],
       "ko": [
         "비운"
+      ],
+      "zh-CN": [
+        "清空"
       ]
     },
     "family": "clear"
@@ -1371,9 +1376,6 @@
       "ko": "복사"
     },
     "forbidden": {},
-    "except": [
-      "canvas.nodeNamePrefix.COPY"
-    ],
     "family": "copy"
   },
   {
@@ -1965,6 +1967,7 @@
       "project.update.busy",
       "project.update.description",
       "server.credit.refund_state_changed",
+      "server.idempotency.missing",
       "spaces.document.extract.stylesFailed",
       "spaces.document.media.failure.hashUnavailable",
       "spaces.document.schemaOutdated.action",
@@ -1999,11 +2002,15 @@
     },
     "except": [
       "byok.refresh",
-      "chat.load.retry",
-      "server.idempotency.missing"
+      "chat.load.retry"
     ],
     "family": "refresh",
-    "en": "\\brefresh(es|ed|ing)?\\b|\\breload(s|ed|ing)?\\b"
+    "en": "\\brefresh(es|ed|ing)?\\b|\\breload(s|ed|ing)?\\b",
+    "compounds": {
+      "ja": [
+        "更新されました"
+      ]
+    }
   },
   {
     "id": "unassign",
@@ -2159,7 +2166,7 @@
   {
     "id": "transfer",
     "sense": "transfer: hand ownership of a Studio or Project to another member",
-    "en": "^(?!transfer$).*?(?<!motion )\\btransfer(s|red|ring)?\\b",
+    "en": "^(?!transfer$).*?(?<!motion )\\btransfer(s|red|ring)?\\b|\\btake over\\b|\\bwants to make you\\b|\\bbeing handed to you\\b",
     "approved": {
       "zh-CN": "转让",
       "zh-TW": "轉讓",
@@ -2708,23 +2715,13 @@
       ],
       "zh-TW": [
         "主圖",
-        "全景圖",
         "分鏡圖",
         "原圖",
         "參考圖",
         "圖形",
-        "圖案",
-        "圖示",
-        "地圖",
-        "定妝圖",
-        "截圖",
-        "插圖",
-        "構圖",
-        "渲染圖",
         "草圖",
         "視圖",
-        "角色圖",
-        "設計圖"
+        "角色圖"
       ],
       "ko": [
         "그림자"
@@ -3233,13 +3230,21 @@
     "sense": "slot: an input slot of a tool or generation",
     "en": "\\bslots?\\b",
     "approved": {
-      "zh-CN": "槽位",
+      "zh-CN": "槽",
       "zh-TW": "槽",
       "ja": "スロット",
       "ko": "슬롯"
     },
     "forbidden": {},
-    "family": "slot"
+    "family": "slot",
+    "accepted": {
+      "zh-CN": [
+        "槽位"
+      ],
+      "zh-TW": [
+        "槽位"
+      ]
+    }
   },
   {
     "id": "contact",
@@ -3312,10 +3317,7 @@
       "ko": "신청"
     },
     "forbidden": {},
-    "family": "ask",
-    "except": [
-      "notifications.headline.creditRefundRejected"
-    ]
+    "family": "ask"
   },
   {
     "id": "pack",
@@ -3772,13 +3774,8 @@
         "运镜"
       ],
       "zh-TW": [
-        "一鏡到底",
         "分鏡",
-        "切鏡",
-        "搶鏡",
-        "眼鏡",
-        "運鏡",
-        "鏡像"
+        "運鏡"
       ]
     },
     "family": "shot"
@@ -5568,23 +5565,6 @@
     "family": "review"
   },
   {
-    "id": "mark",
-    "sense": "mark read: clear a task notice or notification as seen / mark read: mark a notification or task as read",
-    "en": "\\bmark (all )?read\\b",
-    "approved": {
-      "zh-CN": "标记为已读",
-      "zh-TW": "已讀",
-      "ja": "既読",
-      "ko": "읽은 상태로 표시"
-    },
-    "forbidden": {
-      "ko": [
-        "읽음으로 표시"
-      ]
-    },
-    "family": "mark"
-  },
-  {
     "id": "voice",
     "sense": "voice: a named voice in a model's voice list (the Voice parameter)",
     "keys": [
@@ -5677,12 +5657,7 @@
     "en": "(?:\\bvoice-?overs?\\b)|(?:\\bvoices?\\b)|(?:^voice( enhance)?$)",
     "except": [
       "canvas.template.two-voice-dialogue.name"
-    ],
-    "compounds": {
-      "ja": [
-        "ボイスクローン"
-      ]
-    }
+    ]
   },
   {
     "id": "voice-3",
@@ -7313,6 +7288,7 @@
       "canvas.miniTool.videoUI.transparentOutput",
       "canvas.miniTool.videoUI.useCurrentSource",
       "canvas.nodeMenu.openSourceAnimation",
+      "canvas.task.failure.missing_source",
       "server.canvas.model_requires_source",
       "spaces.webAnimation.sourceLabel",
       "spaces.webAnimation.sourceSpaceGone",
@@ -7338,7 +7314,6 @@
     "except": [
       "canvas.connection.rejected",
       "canvas.miniTool.relight.lightTitle",
-      "canvas.task.failure.missing_source",
       "chat.sources.count",
       "model-catalog:descriptions.bria-fibo-video-background-remover",
       "model-catalog:descriptions.seedvr2-video",
@@ -7351,7 +7326,6 @@
     "compounds": {
       "zh-CN": [
         "源动画",
-        "源包",
         "源图片",
         "源视频",
         "源输入"
@@ -7988,7 +7962,7 @@
       ]
     },
     "family": "read",
-    "en": "(?:\\bmark (all )?read\\b)|(?:\\bread(ing|s)?\\b(?!-only))",
+    "en": "\\bread(ing|s)?\\b(?!-only)",
     "except": [
       "byok.balanceForbidden",
       "canvas.generatePanel.paramField.pronunciation",
@@ -8689,15 +8663,6 @@
         "檔"
       ]
     },
-    "compounds": {
-      "zh-CN": [
-        "归档",
-        "文档"
-      ],
-      "zh-TW": [
-        "檔案"
-      ]
-    },
     "family": "mode"
   },
   {
@@ -8869,7 +8834,7 @@
     "approved": {
       "zh-CN": "绑定",
       "zh-TW": "綁定",
-      "ja": "登録",
+      "ja": "入力",
       "ko": "등록"
     },
     "forbidden": {
@@ -8880,6 +8845,7 @@
       ],
       "zh-TW": [
         "填上",
+        "填寫",
         "補填"
       ]
     }
@@ -8943,7 +8909,6 @@
     "keys": [
       "canvas.generatePanel.cameraAngle.title",
       "canvas.template.vehicle-speed-cutlist.description",
-      "model-catalog:descriptions.qwen-image-edit-multiple-angles",
       "spaces.document.settings.field.angle"
     ],
     "approved": {
@@ -9066,7 +9031,7 @@
     ],
     "approved": {
       "zh-CN": "标记为已读",
-      "zh-TW": "已讀",
+      "zh-TW": "標為已讀",
       "ja": "既読",
       "ko": "읽은 상태로 표시"
     },
