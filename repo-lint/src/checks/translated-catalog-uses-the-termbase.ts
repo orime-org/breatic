@@ -225,8 +225,9 @@ class TermbaseRun {
 
 /**
  * A prompt's notes to the user name nodes by their screen names: for each
- * node or input of the template whose English name the English note gives,
- * the translated note gives its translated name.
+ * node or input of the template whose English name the English note gives
+ * (a name given only inside a longer name does not count), the translated
+ * note gives its translated name.
  * @param catalog - The catalog.
  * @param id - The prompt key.
  * @param englishNote - The English notes.
@@ -235,8 +236,15 @@ class TermbaseRun {
  * @returns One finding per name the note no longer gives.
  */
 function noteNames(catalog: string, id: string, englishNote: string, note: string, names: ReadonlyMap<string, string>): Finding[] {
-  return [...names]
-    .filter(([english, translated]) => englishNote.includes(english) && !note.includes(translated))
+  let rest = englishNote;
+  const given: [string, string][] = [];
+  for (const [english, translated] of [...names].sort(([a], [b]) => b.length - a.length)) {
+    if (!rest.includes(english)) continue;
+    rest = rest.split(english).join("\u0000");
+    given.push([english, translated]);
+  }
+  return given
+    .filter(([, translated]) => !note.includes(translated))
     .map(([english, translated]) => ({ file: catalog, message: `${id}#note does not name "${translated}", the screen name of "${english}": write the name the screen shows. Found: ${note}` }));
 }
 
