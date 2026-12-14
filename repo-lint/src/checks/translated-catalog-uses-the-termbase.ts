@@ -30,9 +30,10 @@ type Words<T> = Partial<Record<string, T>>;
  * a listing sense's `en` must be listed somewhere in the family. A key the
  * concept applies to uses the approved word, one of its `accepted` forms
  * (inflections) or one of its `compounds`; another concept's approved word
- * that contains it does not count. `except` holds keys whose English is
- * another sense; `exceptIn` holds, per language, keys that language renders
- * without the word.
+ * that contains it does not count, unless the key names that concept too. `except` holds keys whose English is
+ * another sense; `exceptIn` holds, per language, keys of this sense that
+ * language renders without the word, which lifts only the missing-word
+ * requirement there.
  */
 interface Entry {
   readonly id: string;
@@ -162,11 +163,9 @@ class TermbaseRun {
    * @param concept - The concept.
    * @param id - The key with its family prefix.
    * @param english - The key's English.
-   * @param language - The catalog language, or none to ask whether the key is the concept's at all.
    * @returns True when it applies.
    */
-  private applies(concept: Concept, id: string, english: string, language?: string): boolean {
-    if (language !== undefined && concept.exceptIn[language]?.has(id) === true) return false;
+  private applies(concept: Concept, id: string, english: string): boolean {
     if (concept.keys) return concept.keys.has(id);
     if (this.claimed.get(concept.family)?.has(id) === true) return false;
     return concept.pattern?.test(english) === true;
@@ -213,12 +212,12 @@ class TermbaseRun {
    */
   read(catalog: string, language: string, id: string, source: string, value: string): void {
     this.seen.add(id);
-    const named = this.concepts.filter((concept) => this.applies(concept, id, source, language));
+    const named = this.concepts.filter((concept) => this.applies(concept, id, source));
     for (const concept of named) this.matched.add(concept.entry.id);
     this.unclassified(id, source);
     const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
     const shown = readable(value);
-    for (const { entry } of named) {
+    for (const { entry, exceptIn } of named) {
       const compounds = entry.compounds?.[language] ?? [];
       for (const compound of compounds) if (shown.includes(compound)) this.usedCompounds.add(`${entry.id}|${language}|${compound}`);
       const word = (entry.forbidden[language] ?? []).find((one) => {
@@ -228,7 +227,7 @@ class TermbaseRun {
       const own = entry.approved[language];
       if (word !== undefined) {
         this.findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${own ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
-      } else if (own && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds], approved)) {
+      } else if (own && exceptIn[language]?.has(id) !== true && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds], approved)) {
         this.findings.push({ file: catalog, message: `${id} names ${entry.id} without "${own}": write the termbase's word, list the inflected form in accepted, or except the key. Found: ${value}` });
       }
     }
@@ -253,13 +252,19 @@ class TermbaseRun {
   }
 
   /**
-   * Reports listed keys that are no screen text, patterns that match none
-   * and compounds no text uses.
+   * Reports listed keys that are no screen text, patterns that match none,
+   * compounds no text uses and per-language exceptions of keys the entry
+   * does not list.
    */
   finish(): void {
     for (const { entry, keys, except, exceptIn } of this.concepts) {
       for (const id of [...(keys ?? []), ...except, ...Object.values(exceptIn).flatMap((ids) => [...(ids ?? [])])]) {
         if (!this.seen.has(id)) this.findings.push({ file: TERMBASE, message: `${entry.id} lists "${id}", which is no screen text key: fix or drop it.` });
+      }
+      for (const [language, ids] of Object.entries(exceptIn)) {
+        for (const id of ids ?? []) {
+          if (except.has(id) || (keys && !keys.has(id))) this.findings.push({ file: TERMBASE, message: `${entry.id} excepts "${id}" in ${language}, which it does not list: drop it.` });
+        }
       }
       if (!keys && !this.matched.has(entry.id)) this.findings.push({ file: TERMBASE, message: `${entry.id} matches no screen text: fix its English pattern.` });
       for (const [language, words] of Object.entries(entry.compounds ?? {})) {
