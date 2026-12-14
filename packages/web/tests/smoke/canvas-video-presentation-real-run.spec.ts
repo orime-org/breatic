@@ -64,6 +64,7 @@ function prepareMedia(): string {
   // 30 fps: a frame's midpoint such as 1/60 s is not a whole microsecond, which Chromium truncates a seek target to.
   ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-an', ...mark('frames30.mp4'), join(dir, 'frames30.mp4'));
   playable('parked.mp4', '640x360', 6, 370);
+  playable('join-opaque.mp4', '320x240', 2, 380);
   // MPEG-2 in QuickTime with no audio: the browser cannot play any track of it, so the original fails in the player.
   for (const name of ['unplayable.mov', 'doc.mov', 'timeline.mov', 'hover.mov']) {
     ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25:duration=20', '-c:v', 'mpeg2video', '-q:v', '5', '-an', ...mark(name), join(dir, name));
@@ -174,6 +175,30 @@ function alphaAt(url: string, width: number, height: number): { corner: number; 
 }
 
 /**
+ * A stored frame's alpha at the top-left corner at a time, decoded by libvpx.
+ * @param url - The stored WebM.
+ * @param at - The seconds.
+ * @returns The alpha.
+ */
+function cornerAlphaAt(url: string, at: number): number {
+  const rgba = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(at), '-c:v', 'libvpx-vp9', '-i', url, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 64 * 1024 * 1024 });
+  return rgba[3]!;
+}
+
+/**
+ * Check that a stored result is a VP9 WebM with alpha, transparent around the pattern and opaque on it.
+ * @param url - The stored result.
+ */
+function keepsAlpha(url: string): void {
+  const read = probe(url);
+  const video = read.streams.find((s) => s.codec_type === 'video')!;
+  expect(read.format.format_name).toContain('webm');
+  expect(video.codec_name).toBe('vp9');
+  expect(Object.entries(video.tags ?? {}).find(([key]) => key.toLowerCase() === 'alpha_mode')?.[1]).toBe('1');
+  expect(alphaAt(url, video.width!, video.height!)).toEqual({ corner: 0, centre: 255 });
+}
+
+/**
  * The toasts on a page.
  * @param page - The page.
  * @returns Their locator.
@@ -224,6 +249,72 @@ test('split: every part of a transparent source keeps its transparency @needs-in
       // The frame around the pattern stays transparent and the pattern stays opaque.
       expect(alphaAt(part.content, video.width!, video.height!)).toEqual({ corner: 0, centre: 255 });
     }
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// inner#2261: the container video tools keep a transparent source's transparency.
+test('cut: a cut of a transparent source keeps its transparency @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'alpha-cut');
+  try {
+    await upload(c, 'alpha.webm');
+    await presented(c, 'alpha.webm');
+    await openTool(c, 'alpha.webm', 'video.cut');
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [part] = await stored(c, made);
+    keepsAlpha(part!.content);
+    // The result is presented like any upload, after it is registered, and presents with its transparency.
+    await playbackOf(page, c.projectId, part!.content);
+    const presentation = (await presentationOf(page, c.projectId, part!.content)).presentation;
+    expect(presentation?.playback.kind).toBe('alpha-packed');
+    // The version keeps the original's counted frames, which the container tools' estimate reads.
+    expect(presentation?.toolSource.videoFrames).toBe(presentation?.display.realFrameCount);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('join: a transparent clip and an opaque clip join into a transparent video, each part as it was @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'alpha-join');
+  try {
+    await upload(c, 'alpha.webm', 'join-opaque.mp4');
+    await presented(c, 'alpha.webm');
+    await openTool(c, 'alpha.webm', 'video.join');
+    await c.page.getByTestId('join-add').click();
+    await nodeOf(c, 'join-opaque.mp4').click();
+    const exit = c.page.getByTestId('reference-pick-exit');
+    await exit.click();
+    await expect(exit).toBeHidden();
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [joined] = await stored(c, made);
+    keepsAlpha(joined!.content);
+    // The opaque clip follows the 4 s transparent one and stays opaque, its corner included.
+    expect(cornerAlphaAt(joined!.content, 5)).toBe(255);
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+test('speed: a sped-up transparent source keeps its transparency at its own rate @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'alpha-speed');
+  try {
+    await upload(c, 'alpha.webm');
+    await presented(c, 'alpha.webm');
+    await openTool(c, 'alpha.webm', 'video.speed');
+    // 1x to 2x in steps of 0.25.
+    const thumb = c.page.getByTestId('mini-tool-param-rate-slider').getByRole('slider');
+    for (let i = 0; i < 4; i += 1) await thumb.press('ArrowRight');
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [fast] = await stored(c, made);
+    keepsAlpha(fast!.content);
+    // 4 s at 25 fps sped up twice is written at the frozen 25 fps: 2 s, 50 frames.
+    const frames = Number(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames',
+      '-of', 'csv=p=0', fast!.content]).toString().trim());
+    expect(Math.abs(frames - 50)).toBeLessThanOrEqual(1);
   } finally {
     await deleteSpace(page, c.spaceId);
   }
@@ -385,7 +476,10 @@ test('a Timeline clip shows the cover and Preparing video… and then plays the 
     const clipId = await addProjectTimelineVideo(page, assetId);
     const video = timelineVideoOf(page, clipId);
     await expect(outlet.getByTestId(`timeline-preview-note-${clipId}`)).toContainText('Preparing video…', { timeout: 60_000 });
-    await expect(video).toHaveAttribute('src', original);
+    // The lane reads the original in CORS mode, which Web Audio needs for its samples (`corsUrl` in the web lib).
+    const cors = new URL(original);
+    cors.searchParams.set('cors', '1');
+    await expect(video).toHaveAttribute('src', cors.href);
     await stillPreparing(c, original);
     await expect(video).toHaveAttribute('poster', /^https?:\/\//);
     const carrier = await playbackOf(page, c.projectId, original);

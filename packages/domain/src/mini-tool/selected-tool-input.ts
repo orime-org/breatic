@@ -19,11 +19,8 @@ import type { MiniToolSourceBinding } from "@breatic/shared/mini-tools";
  * @throws {ValidationError} When the tool input is not the selected one.
  * @throws {Error} When ingest fails.
  */
-export async function selectedToolInput(ref: { toolInputId: string; planSha256: string }, binding: MiniToolSourceBinding, sourceKey: string, config: MiniToolsConfig): Promise<VideoPresentationVersion> {
-  const snapshot = await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
-    action: "read", storageKey: sourceKey, sourceFingerprint: binding.contentHash, targetPolicyVersion: config.presentation.policy_version,
-  });
-  const selected = snapshot.presentation;
+export async function selectedToolInput(ref: { toolInputId: string; planSha256: string }, binding: Pick<MiniToolSourceBinding, "contentHash">, sourceKey: string, config: MiniToolsConfig): Promise<VideoPresentationVersion> {
+  const selected = (await readPresentation(sourceKey, binding.contentHash, config)).presentation;
   if (selected !== null && selected.sourceFingerprint !== binding.contentHash) throw new ValidationError(t("server.mini_tool.foreignSource"));
   if (selected === null || selected.toolInputId !== ref.toolInputId || selected.planSha256 !== ref.planSha256) throw new ValidationError(t("server.mini_tool.foreignSource"));
   return selected;
@@ -37,4 +34,18 @@ export async function selectedToolInput(ref: { toolInputId: string; planSha256: 
  */
 export function presentsTransparent(version: VideoPresentationVersion): boolean {
   return version.playback.kind === "alpha-packed";
+}
+
+/**
+ * A source's presentation as ingest holds it at the snapshot's target policy: its selected version and its preparation.
+ * @param sourceKey - The source's storage key.
+ * @param contentHash - Its registered content hash.
+ * @param config - The acceptance snapshot.
+ * @returns The snapshot.
+ * @throws {Error} When ingest fails.
+ */
+export async function readPresentation(sourceKey: string, contentHash: string, config: MiniToolsConfig): Promise<Awaited<ReturnType<typeof videoPresentationAtIngest>>> {
+  return videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
+    action: "read", storageKey: sourceKey, sourceFingerprint: contentHash, targetPolicyVersion: config.presentation.policy_version,
+  });
 }

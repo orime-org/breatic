@@ -17,6 +17,7 @@ import { EQ_BANDS_HZ, EQ_GAIN_RANGE, EQ_PRESETS, type EqPreset } from "@shared/a
 import { isModelTool } from "@shared/mini-tools/derive.js";
 import { mostOutputsOf, outputsOf } from "@shared/mini-tools/outputs.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
+import { toolInputRefSchema } from "@shared/mini-tools/video-draft.js";
 import type { MiniToolParam, MiniToolSpec } from "@shared/mini-tools/types.js";
 import { routeSchema, type RunRoute } from "@shared/schemas/route.js";
 
@@ -25,6 +26,8 @@ const URL_SCHEMA = z.string().url().max(2048);
 const SLOT_VALUE = z.object({
   url: URL_SCHEMA,
   duration: z.number().nonnegative().optional(),
+  /** A picked video's selected presentation version, which says whether it is transparent (inner#2261). */
+  presentation_ref: toolInputRefSchema.optional(),
 });
 
 /**
@@ -143,6 +146,7 @@ function memberObject(spec: MiniToolSpec): z.ZodObject {
       width: z.number().positive().optional(),
       height: z.number().positive().optional(),
       duration: z.number().nonnegative().optional(),
+      presentation_ref: toolInputRefSchema.optional(),
     }),
     prompt: z.string().optional(),
     params: paramsSchema(spec),
@@ -159,6 +163,13 @@ function memberObject(spec: MiniToolSpec): z.ZodObject {
 export interface MiniToolRequestSlot {
   url: string;
   duration?: number | undefined;
+  presentation_ref?: MiniToolToolInputRef | undefined;
+}
+
+/** A video input's selected presentation version, as a container video tool's request names it (inner#2261). */
+export interface MiniToolToolInputRef {
+  toolInputId: string;
+  planSha256: string;
 }
 
 /** A validated `POST /mini-tools` body. */
@@ -173,6 +184,7 @@ export interface MiniToolRequest {
     width?: number | undefined;
     height?: number | undefined;
     duration?: number | undefined;
+    presentation_ref?: MiniToolToolInputRef | undefined;
   };
   prompt?: string | undefined;
   params: Record<string, unknown>;

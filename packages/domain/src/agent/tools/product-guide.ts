@@ -1664,7 +1664,20 @@ export function renderProductGuide(): string {
       "Once every clip's length is known, the bottom line starts with how long the joined result runs, which follows the crossfade. " +
       `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the arrow stays greyed out. ` +
       `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the arrow, until clips are taken out. The result is ` +
-      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
+      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. " +
+      `On a video with transparency, such as a background removal result, ${quoted(t("canvas.miniTool.video.cut.label"))}, ` +
+      `${quoted(t("canvas.miniTool.video.join.label"))}, ${quoted(t("canvas.miniTool.video.crop.label"))}, ` +
+      `${quoted(t("canvas.miniTool.video.speed.label"))}, ${quoted(t("canvas.miniTool.video.adjust.label"))}, ` +
+      `${quoted(t("canvas.miniTool.video.audio-denoise.label"))}, ${quoted(t("canvas.miniTool.video.stabilize.label"))} and ` +
+      `${quoted(t("canvas.miniTool.video.hdr.label"))} keep the transparency, and a join with one transparent clip comes out transparent; ` +
+      "the transparent HDR result is a ProRes file, previewed on the canvas like any HDR result. These eight tools wait for the video to be prepared: " +
+      `the arrow is greyed out and a line above the bottom line says ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}, or ` +
+      `${quoted(t("canvas.miniTool.videoUI.preparationFailed"))} with ${quoted(t("canvas.task.action.retry"))} beside it; ` +
+      `a transparent video too large to be prepared says ${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}. On a transparent video, ` +
+      `${quoted(t("canvas.miniTool.video.hdr.label"))} greys out the arrow when the result would be longer than it may be at that size, and pressing it says so, such as ` +
+      `${quoted(t("canvas.miniTool.panel.hdrAlphaTooLong", { seconds: 34 }))} A run too long to finish at once is refused with ` +
+      `${quoted(t("server.mini_tool.alphaRunTooLong"))} ` +
+      "The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
       `grid split are free, ${quoted(t("canvas.miniTool.video.extract-frames.label"))} uses no credits and its bottom line shows ` +
       `${quoted(t("canvas.miniTool.panel.free"))}, the tools marked (${BILLED_BY_RUN_TIME}) in this section's list are billed that way, ` +
       "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel. " +

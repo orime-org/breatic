@@ -29,13 +29,15 @@ export interface MiniToolSlotValue {
    */
   readonly nodeId?: string;
   readonly name?: string;
+  /** A picked video's selected presentation version, which says whether it is transparent (inner#2261). */
+  readonly presentationRef?: { readonly toolInputId: string; readonly planSha256: string };
 }
 
 /** What a run was started with: the panel's draft at the moment Execute was pressed. */
 export interface MiniToolSnapshot {
   readonly params: Readonly<Record<string, unknown>>;
   readonly prompt: string;
-  readonly source: { readonly url: string; readonly duration?: number };
+  readonly source: { readonly url: string; readonly duration?: number; readonly presentationRef?: { readonly toolInputId: string; readonly planSha256: string } };
   readonly slots: Readonly<Record<string, MiniToolSlotValue | readonly MiniToolSlotValue[] | undefined>>;
   /**
    * Where what the user drew was uploaded: a mask tool's mask, sent beside

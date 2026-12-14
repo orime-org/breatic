@@ -241,6 +241,9 @@
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
       "runTooLong": "這個影片太長，一次執行處理不了（需要超過 {max} 個編碼作業）。請減少或縮短輸出。",
+      "alphaRunTooLong": "這段透明影片太長，一次處理不完，請先剪短再試。",
+      "hdrAlphaTooLong": "這段透明影片太長：這個尺寸的 HDR 結果最長約 {seconds} 秒，請先剪短再試。",
+      "sourceUnsupported": "這個工具暫不支援此影片。",
       "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
       "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
       "anchorOutsideRange": "框選所在的影格不在擦除區間內。請在區間內的影格上框選。",
@@ -1640,6 +1643,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再加一段才能執行。",
         "joinTooMany": "最多 {n} 段",
+        "hdrAlphaTooLong": "這段透明影片太長：這個尺寸的 HDR 結果最長約 {seconds} 秒，請先剪短再試。",
         "outputsNote": "結果放進 {count} 個新節點：{names}"
       },
       "adjust": {
@@ -1718,7 +1722,7 @@
         "expandPrompt": "寫下要補畫什麼，留空就依影片內容自然外擴",
         "first": "首影格",
         "last": "末影格",
-        "ledgerUnsupported": "此影片暫不支援此工具",
+        "ledgerUnsupported": "此工具暫不支援此影片",
         "mediaError": "媒體無法使用",
         "rangeEnd": "結束",
         "rangeStart": "開始",
