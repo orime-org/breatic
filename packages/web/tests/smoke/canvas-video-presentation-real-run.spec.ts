@@ -476,7 +476,10 @@ test('a Timeline clip shows the cover and Preparing video… and then plays the 
     const clipId = await addProjectTimelineVideo(page, assetId);
     const video = timelineVideoOf(page, clipId);
     await expect(outlet.getByTestId(`timeline-preview-note-${clipId}`)).toContainText('Preparing video…', { timeout: 60_000 });
-    await expect(video).toHaveAttribute('src', original);
+    // The lane reads the original in CORS mode, which Web Audio needs for its samples (`corsUrl` in the web lib).
+    const cors = new URL(original);
+    cors.searchParams.set('cors', '1');
+    await expect(video).toHaveAttribute('src', cors.href);
     await stillPreparing(c, original);
     await expect(video).toHaveAttribute('poster', /^https?:\/\//);
     const carrier = await playbackOf(page, c.projectId, original);
