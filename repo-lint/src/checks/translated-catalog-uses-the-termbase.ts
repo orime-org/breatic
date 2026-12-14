@@ -132,6 +132,7 @@ class TermbaseRun {
   private readonly matched = new Set<string>();
   private readonly reported = new Set<string>();
   private readonly usedCompounds = new Set<string>();
+  private readonly usedExceptions = new Set<string>();
 
   /**
    * Indexes what each word's senses claim and records the termbase's own contradictions: a key two senses of one word both list, and a word an entry both forbids and keeps.
@@ -218,6 +219,7 @@ class TermbaseRun {
     const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
     const shown = readable(value);
     for (const { entry, exceptIn } of named) {
+      if (exceptIn[language]?.has(id) === true) this.usedExceptions.add(`${entry.id}|${language}|${id}`);
       const compounds = entry.compounds?.[language] ?? [];
       for (const compound of compounds) if (shown.includes(compound)) this.usedCompounds.add(`${entry.id}|${language}|${compound}`);
       const word = (entry.forbidden[language] ?? []).find((one) => {
@@ -263,7 +265,7 @@ class TermbaseRun {
       }
       for (const [language, ids] of Object.entries(exceptIn)) {
         for (const id of ids ?? []) {
-          if (except.has(id) || (keys && !keys.has(id))) this.findings.push({ file: TERMBASE, message: `${entry.id} excepts "${id}" in ${language}, which it does not list: drop it.` });
+          if (!this.usedExceptions.has(`${entry.id}|${language}|${id}`)) this.findings.push({ file: TERMBASE, message: `${entry.id} excepts "${id}" in ${language}, which it does not list: drop it.` });
         }
       }
       if (!keys && !this.matched.has(entry.id)) this.findings.push({ file: TERMBASE, message: `${entry.id} matches no screen text: fix its English pattern.` });
