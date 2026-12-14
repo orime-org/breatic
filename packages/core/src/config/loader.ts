@@ -8,12 +8,9 @@
  * and model catalogs. Returns frozen readonly objects.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { CONVERSATION_TITLE_MAX_CHARS, MAX_TIMER_MS } from "@breatic/shared";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /**
  * Code units per code point, at worst.
@@ -513,11 +510,7 @@ let _cachedConfig: Readonly<AgentConfig> | null = null;
 export function getAgentConfig(configDir?: string): Readonly<AgentConfig> {
   if (_cachedConfig) return _cachedConfig;
 
-  const dir = configDir ?? resolve(MONOREPO_ROOT, "config");
-  const filePath = resolve(dir, "agent.yaml");
-  const raw = readFileSync(filePath, "utf-8");
-  const parsed = parse(raw) as unknown;
-  const config = agentConfigSchema.parse(parsed);
+  const config = agentConfigSchema.parse(readConfigYaml("agent", configDir));
 
   _cachedConfig = Object.freeze(config);
   return _cachedConfig;

@@ -64,6 +64,8 @@ export { env, MONOREPO_ROOT } from "@core/config/env.js";
 // validated config. Library code reads it via the `env` Proxy above.
 export { initCore, getConfig, getRawEnvVar } from "@core/config/runtime.js";
 export type { CoreConfig } from "@core/config/schema.js";
+export { installedCloud } from "@core/config/schema.js";
+export type { CloudProvider, CoreCloud } from "@core/cloud/types.js";
 export { errorMonitoringOptions, type ErrorMonitoringStart } from "@core/config/error-monitoring.js";
 export { assertKnownQueues, getWorkerConfig } from "@core/config/worker.js";
 export type { WorkerConfig } from "@core/config/worker.js";
@@ -361,8 +363,8 @@ export {
 
 export * from "@core/maintenance/types.js";
 export * as maintenanceRepo from "@core/maintenance/maintenance.repo.js";
-export { createR2MaintenanceStorage, MaintenanceDeleteError, type MaintenanceStorage } from "@core/maintenance/storage.js";
-export type { S3CompatibleConfig } from "@core/infra/storage/s3.js";
+export { createMaintenanceStorage, MaintenanceDeleteError, type MaintenanceStorage } from "@core/maintenance/storage.js";
+export { storageConfigFromEnv, type S3CompatibleConfig } from "@core/infra/storage/s3.js";
 
 export * from "@core/credit/credit-grant-contract.js";
 export * from "@core/credit/credit-lot-invalidation-contract.js";

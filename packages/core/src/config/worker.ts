@@ -8,11 +8,8 @@
  * two questions to an upstream about a task.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 export const workerConfigSchema = z.object({
   /** Jobs one worker process runs at once: per queue, with a default for the rest. */
@@ -106,10 +103,7 @@ let _cached: Readonly<WorkerConfig> | null = null;
 export function getWorkerConfig(): Readonly<WorkerConfig> {
   if (_cached) return _cached;
 
-  const configPath = resolve(MONOREPO_ROOT, "config/worker.yaml");
-  const raw = readFileSync(configPath, "utf-8");
-  const parsed = parse(raw) as unknown;
-  const config = workerConfigSchema.parse(parsed);
+  const config = workerConfigSchema.parse(readConfigYaml("worker"));
 
   _cached = Object.freeze(config);
   return _cached;

@@ -13,11 +13,8 @@
  * for one press producing one task.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const understandConfigSchema = z.object({
   max_media_bytes: z.number().int().positive().default(20_971_520),
@@ -76,11 +73,7 @@ let _cached: Readonly<UnderstandConfig> | null = null;
 export function getUnderstandConfig(): Readonly<UnderstandConfig> {
   if (_cached) return _cached;
 
-  const raw = readFileSync(
-    resolve(MONOREPO_ROOT, "config/understand.yaml"),
-    "utf-8",
-  );
-  const parsed = understandConfigSchema.parse(parse(raw) as unknown);
+  const parsed = understandConfigSchema.parse(readConfigYaml("understand"));
   _cached = Object.freeze({ ...parsed, long_media: Object.freeze(parsed.long_media) });
   return _cached;
 }

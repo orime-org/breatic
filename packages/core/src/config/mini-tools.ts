@@ -9,14 +9,11 @@
  * published prices a run's seconds are charged at.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { MINI_TOOL_JOB_MAX_EXTRA_INPUTS } from "@breatic/shared";
 import { CONTAINER_OPS, type ContainerOp } from "@breatic/shared/mini-tools";
 import { MINI_TOOL_JOB_MAX_OUTPUTS, SOURCE_DECODE_KEYS, miniToolPlanLimitsSchema, type SourceDecodeKey } from "@breatic/shared";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const classSchema = z.object({
   instance_type: z.string().min(1),
@@ -338,8 +335,7 @@ let _cached: Readonly<MiniToolsConfig> | null = null;
 export function getMiniToolsConfig(): Readonly<MiniToolsConfig> {
   if (_cached) return _cached;
 
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/mini-tools.yaml"), "utf-8");
-  _cached = Object.freeze(miniToolsConfigSchema.parse(parse(raw) as unknown));
+  _cached = Object.freeze(miniToolsConfigSchema.parse(readConfigYaml("mini-tools")));
   return _cached;
 }
 

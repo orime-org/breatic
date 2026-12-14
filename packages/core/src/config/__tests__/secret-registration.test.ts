@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { clearRegisteredSecrets, redactText } from "@breatic/shared";
 import { isSecretEnvName, registerConfiguredSecrets } from "@core/config/secret-registration.js";
+import { installedClouds } from "@core/cloud/editions.js";
 import { coreConfigSchema } from "@core/config/schema.js";
 import { initCore } from "@core/config/runtime.js";
 import { MONOREPO_ROOT } from "@core/config/env.js";
@@ -90,6 +91,7 @@ const NOT_SECRET: Record<string, string> = {
   ALLOWED_ORIGINS: "browser origins",
   BYOK_ENABLED: "a switch",
   CHARGING_ENABLED: "a switch",
+  CLOUD_PROVIDER: "a provider name",
   COLLAB_HEALTH_PORT: "a port",
   COLLAB_PORT: "a port",
   COOKIE_DOMAIN: "a domain",
@@ -129,8 +131,10 @@ const NOT_SECRET: Record<string, string> = {
 
 describe("every deployment setting", () => {
   it("is a credential by its name, an address whose password is registered, or listed as not secret", () => {
+    // An installed cloud's own settings are classified beside that cloud.
+    const cloudSettings = new Set(Object.values(installedClouds).flatMap((cloud) => Object.keys(cloud.envShape)));
     const unclassified = Object.keys(coreConfigSchema.in.shape).filter(
-      (name) => !isSecretEnvName(name) && !name.endsWith("_URL") && NOT_SECRET[name] === undefined,
+      (name) => !cloudSettings.has(name) && !isSecretEnvName(name) && !name.endsWith("_URL") && NOT_SECRET[name] === undefined,
     );
     expect(unclassified).toEqual([]);
   });

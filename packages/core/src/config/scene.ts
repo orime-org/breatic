@@ -1,12 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /** Runtime parameters for the versioned 3D scene controls adapter, the model import budgets, the viewfinder capture and the director console. */
 export const sceneConfigSchema = z.object({
@@ -55,7 +52,6 @@ let cached: Readonly<SceneConfig> | null = null;
  */
 export function getSceneConfig(): Readonly<SceneConfig> {
   if (cached) return cached;
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/scene.yaml"), "utf-8");
-  cached = Object.freeze(sceneConfigSchema.parse(parse(raw) as unknown));
+  cached = Object.freeze(sceneConfigSchema.parse(readConfigYaml("scene")));
   return cached;
 }

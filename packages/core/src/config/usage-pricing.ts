@@ -8,11 +8,8 @@
  * when the service answering them reports no cost of its own, per request.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const price = z.number().nonnegative();
 
@@ -47,7 +44,6 @@ export function parseUsagePricing(raw: unknown): Readonly<UsagePricing> {
  */
 export function getUsagePricing(): Readonly<UsagePricing> {
   if (_cached) return _cached;
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/usage-pricing.yaml"), "utf-8");
-  _cached = parseUsagePricing(parse(raw) as unknown);
+  _cached = parseUsagePricing(readConfigYaml("usage-pricing"));
   return _cached;
 }

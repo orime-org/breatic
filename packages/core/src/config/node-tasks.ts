@@ -8,11 +8,8 @@
  * is given, whatever kind of work it is and however large.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const nodeTaskConfigSchema = z.object({
   default_budget_ms: z.number().int().positive().default(7_200_000),
@@ -41,11 +38,7 @@ let _cached: Readonly<NodeTaskConfig> | null = null;
 export function getNodeTaskConfig(): Readonly<NodeTaskConfig> {
   if (_cached) return _cached;
 
-  const raw = readFileSync(
-    resolve(MONOREPO_ROOT, "config/node-tasks.yaml"),
-    "utf-8",
-  );
-  _cached = Object.freeze(nodeTaskConfigSchema.parse(parse(raw) as unknown));
+  _cached = Object.freeze(nodeTaskConfigSchema.parse(readConfigYaml("node-tasks")));
   return _cached;
 }
 

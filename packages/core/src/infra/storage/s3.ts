@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Cloudflare R2, reached over its S3-compatible API.
+ * The deployment's bucket, reached over its S3-compatible API: which bucket
+ * and how is the deployment's cloud's to say (`@core/cloud/`, inner#2181);
+ * on Cloudflare it is R2.
  *
  * The configuration carries a pair of addresses that must not be confused: the
  * API endpoint, which answers only to SigV4-signed requests, and the public
@@ -11,8 +13,9 @@
  * node_history.
  */
 
-import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
 import { env } from "@core/config/env.js";
+import { installedCloud } from "@core/config/schema.js";
 import { ObjectMissing, ObjectTooLarge } from "@core/infra/storage/errors.js";
 import type { StorageAdapter } from "@core/infra/storage/index.js";
 
@@ -29,35 +32,41 @@ export interface S3CompatibleConfig {
   endpoint?: string;
   /** Where a stored object is read back from. Never the API endpoint. */
   publicBaseUrl: string;
+  /**
+   * Compute and validate checksums only where an operation requires them, for
+   * a store that refuses the SDK's default trailing checksums (inner#2181).
+   */
+  checksumsWhenRequired?: true;
 }
 
 /**
- * Read the Cloudflare R2 configuration out of the environment.
+ * Read the deployment's storage configuration out of the environment, as the
+ * deployment's cloud reads it (`R2_*` on Cloudflare).
  * @returns The bucket's configuration.
- * @throws {Error} When a required R2 variable is missing.
+ * @throws {Error} When a required storage variable is missing, or the cloud is not installed.
  */
-export function r2ConfigFromEnv(): S3CompatibleConfig {
-  const missing: string[] = [];
-  if (!env.R2_BUCKET) missing.push("R2_BUCKET");
-  if (!env.R2_ACCESS_KEY) missing.push("R2_ACCESS_KEY");
-  if (!env.R2_SECRET_KEY) missing.push("R2_SECRET_KEY");
-  if (!env.R2_S3_ENDPOINT) missing.push("R2_S3_ENDPOINT");
-  // R2 has no regional hostname to fall back on, and the API endpoint needs a
-  // signature on every request — so without this every stored object would be
-  // pinned to a URL no browser can fetch.
-  if (!env.UPLOAD_BASE_URL) missing.push("UPLOAD_BASE_URL");
-  if (missing.length > 0) {
-    throw new Error(`R2 storage requires ${missing.join(", ")}`);
-  }
+export function storageConfigFromEnv(): S3CompatibleConfig {
+  return installedCloud(env.CLOUD_PROVIDER).storageConfig(env);
+}
+
+/**
+ * The S3 client settings every caller of one bucket shares: where it is, the
+ * keys, and the checksum mode its store accepts.
+ * @param config - The bucket's configuration.
+ * @returns Settings for `new S3Client`, before the caller's retry policy.
+ */
+export function s3ClientBase(config: S3CompatibleConfig): S3ClientConfig {
   return {
-    bucket: env.R2_BUCKET,
-    // R2 is a single region and the SDK still demands the field; "auto" is what
-    // Cloudflare's own S3 API documentation uses.
-    region: "auto",
-    accessKeyId: env.R2_ACCESS_KEY,
-    secretAccessKey: env.R2_SECRET_KEY,
-    endpoint: env.R2_S3_ENDPOINT,
-    publicBaseUrl: env.UPLOAD_BASE_URL,
+    region: config.region,
+    ...(config.endpoint !== undefined && { endpoint: config.endpoint }),
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+    ...(config.checksumsWhenRequired && {
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
+    }),
   };
 }
 
@@ -76,12 +85,7 @@ export class S3StorageAdapter implements StorageAdapter {
     this.publicBaseUrl = config.publicBaseUrl;
 
     this.client = new S3Client({
-      region: config.region,
-      ...(config.endpoint !== undefined && { endpoint: config.endpoint }),
-      credentials: {
-        accessKeyId: config.accessKeyId,
-        secretAccessKey: config.secretAccessKey,
-      },
+      ...s3ClientBase(config),
       // Pin the retry policy explicitly (#1625 Slice 3) — these are the aws-sdk
       // v3 defaults, made visible instead of implicit. "standard" mode retries
       // transient failures with exponential backoff + full jitter internally.

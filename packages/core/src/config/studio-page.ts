@@ -1,13 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { STUDIO_PAGE_POLL_DEFAULT_MS } from "@breatic/shared";
 
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /** Runtime parameters of the Studio page's one poll (#1580). */
 export const studioPageConfigSchema = z.object({
@@ -28,7 +25,6 @@ let cached: Readonly<StudioPageConfig> | null = null;
  */
 export function getStudioPageConfig(): Readonly<StudioPageConfig> {
   if (cached) return cached;
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/studio-page.yaml"), "utf-8");
-  cached = Object.freeze(studioPageConfigSchema.parse((parse(raw) as unknown) ?? {}));
+  cached = Object.freeze(studioPageConfigSchema.parse(readConfigYaml("studio-page") ?? {}));
   return cached;
 }
