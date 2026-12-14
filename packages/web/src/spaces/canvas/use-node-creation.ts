@@ -629,7 +629,8 @@ export function useNodeCreation(
                 setNodeModel(projectId, spaceId, id, node.mode, node.model, params);
               }
               // The count a picture, video, music or sound-effect generation asks for, in the same step (inner#2037); a
-              // count the panel does not offer lands as one, and a speech model makes one result. The model's own
+              // count the panel does not offer lands as the model's first count (inner#2370), and a speech model makes
+              // one result. The model's own
               // modality decides, the node's type while the catalog has not loaded.
               const entry = catalog && node.model ? catalogEntryOf(catalog, node.model) : undefined;
               const modality = entry?.modality ?? node.type;

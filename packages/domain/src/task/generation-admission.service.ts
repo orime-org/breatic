@@ -210,7 +210,8 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
     return refusal;
   }
   // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-  // The count rides to the worker, which sends one request per result (inner#2037).
+  // The count rides to the worker, which sends one request per result, or per `outputs_per_run` results on a model
+  // that makes several a request (inner#2037, inner#2370).
   const counted = outputCount === undefined && counts === 1 ? params : { ...params, output_count: counts };
   return { runParams: route === undefined ? counted : { ...counted, route }, keys, credits };
 }

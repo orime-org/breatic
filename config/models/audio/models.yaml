@@ -154,11 +154,11 @@ models:
     takes_prompt: true
     prompt_when: { equals: { mode: "description" } }
     tier: "recommended"
-    description: "Two songs a run, from words or lyrics"
-    guide: "Writes two songs a run, either from a description of the music or by singing lyrics the user writes with a title and style, or instrumental only."
+    description: "Two songs a request, words or lyrics"
+    guide: "Writes two songs a request (a run makes 2 or 4), either from a description of the music or by singing lyrics the user writes with a title and style, or instrumental only."
     usage:
-      strengths: "Suno writes complete songs: from a description of the music in inspiration mode, or by singing the user's own lyrics in custom mode, where a title, style tags, styles to avoid, a vocal gender and Max quality can be set. Every request returns two candidate songs. v6 is Suno's most advanced model, expressive across a wide range of styles and genres; v6-wild takes ideas in less predictable directions; v6-mini is a lighter, faster variant. Instrumental-only songs leave out the vocals."
-      limits: "Lyrics at most 5000 characters (about 3000 recommended); style tags at most 1000 characters; the description's limit varies by version, about 500-3000 characters. Max quality needs custom mode and costs twice as much. Up to 8 minutes of music per song."
+      strengths: "Suno writes complete songs: from a description of the music (Compose from: Description), or by singing the user's own lyrics (Compose from: Own lyrics), where a title, style tags, styles to avoid, a vocal gender and Max quality can be set. Every request returns two candidate songs. v6 is Suno's most advanced model, expressive across a wide range of styles and genres; v6-wild takes ideas in less predictable directions; v6-mini is a lighter, faster variant. Instrumental-only songs leave out the vocals."
+      limits: "Lyrics at most 5000 characters (about 3000 recommended); style tags at most 1000 characters; the description's limit varies by version, about 500-3000 characters. Max quality needs Compose from set to Own lyrics and costs twice as much. Up to 8 minutes of music per song."
       inputs: {}
       prompt: "In description mode, the prompt describes the music: genre, mood, instruments, vocals. Own lyrics go in the lyrics box instead, with section tags such as [Intro], [Verse], [Pre-Chorus], [Chorus], [Bridge], [Outro]; style tags such as dreamy synthwave, female vocal go in the style field."
       sources:
@@ -296,10 +296,10 @@ models:
     prompt_when: { equals: { mode: "description" } }
     tier: "optional"
     description: "Recreates a song in a new style"
-    guide: "Starts from an existing recording and recreates it with a different style or feel, two takes a run, from a description or from lyrics the user writes."
+    guide: "Starts from an existing recording and recreates it with a different style or feel, two takes a request, from a description or from lyrics the user writes."
     usage:
-      strengths: "Suno Cover recreates a song with a different style or feel. The style comes from a description of the music, or, in custom mode, from the user's lyrics with a title, style tags and styles to avoid; Max quality and instrumental covers are available. Every request returns two candidate songs. v6 is Suno's most advanced model, v6-wild less predictable, v6-mini lighter and faster."
-      limits: "Source audio at most 8 minutes. Lyrics at most 5000 characters; style tags at most 1000 characters. Max quality needs custom mode and costs twice as much. Suno does not allow commercial use of remixes of another creator's songs, public-domain songs excepted."
+      strengths: "Suno Cover recreates a song with a different style or feel. The style comes from a description of the music, or, with Compose from set to Own lyrics, from the user's lyrics with a title, style tags and styles to avoid; Max quality and instrumental covers are available. Every request returns two candidate songs. v6 is Suno's most advanced model, v6-wild less predictable, v6-mini lighter and faster."
+      limits: "Source audio at most 8 minutes. Lyrics at most 5000 characters; style tags at most 1000 characters. Max quality needs Compose from set to Own lyrics and costs twice as much. Suno does not allow commercial use of remixes of another creator's songs, public-domain songs excepted."
       inputs:
         audio: "The song to recreate, at most 8 minutes."
       prompt: "In description mode, the prompt describes the new style: genre, mood, instruments, vocals. Own lyrics go in the lyrics box instead, with section tags such as [Verse] and [Chorus]; style tags go in the style field."

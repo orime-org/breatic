@@ -1144,9 +1144,9 @@ export function renderProductGuide(): string {
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
     "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
-      "1, 2 and 4, how many results the run makes as one task; speech and voice cloning make one result each run, with " +
-      "no such pill. The price is " +
-      "that many times one result's; a failed result is not charged. After a run of more than one, the node shows the " +
+      "1, 2 and 4, how many results the run makes as one task (Suno, two songs a request, starts at 2 and offers " +
+      "2 and 4); speech and voice cloning make one result each run, with no such pill. The price is one request's " +
+      "price per request the count needs; a failed result is not charged. After a run of more than one, the node shows the " +
       "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
       "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +
       "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
@@ -1300,11 +1300,12 @@ export function renderProductGuide(): string {
       "connection from the canvas. Then the prompt box. On a picture or video model that takes no " +
       `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
       "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
-      `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))} (${quoted(t("canvas.generatePanel.promptLabel.songDescription"))} on a ` +
-      "model that composes from a description of the song), and some music models add a second box " +
+      `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
-      "and folds the open one. The style box is the open one when the panel opens.",
+      "and folds the open one. The style box is the open one when the panel opens. Suno shows one box: " +
+      `${quoted(t("canvas.generatePanel.promptLabel.songDescription"))} while ${quoted(t("canvas.generatePanel.param.mode"))} ` +
+      `is Description, ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} while it is Own lyrics.`,
     "The bottom row, left to right: the mode, named in English on every screen (for example Text to Image); the " +
       "model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · Medium, or " +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
@@ -1640,8 +1641,9 @@ export function renderProductGuide(): string {
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
       `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
       "Vocals / Instrumental makes two new nodes, Speech / Effects / Music three, Vocals / Instrumental (Suno) two and " +
-      "Instruments (Suno) twelve, one for each instrument group whether or not the song uses it, a line under the choice naming them; " +
-      "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
+      "Instruments (Suno) twelve, one for each instrument group, a group the song does not use arriving as a near-silent " +
+      "track, a line under the choice naming them; on the other splits a node whose kind of sound the clip does not have " +
+      "says so and the others still get theirs. " +
       `${quoted(t("canvas.miniTool.audio.extend.label"))} continues a song: a line on its waveform marks ` +
       `${quoted(t("canvas.generatePanel.param.continue_at"))}, ten seconds before the end (halfway on a song shorter than twenty seconds) ` +
       "until dragged, with that time and " +

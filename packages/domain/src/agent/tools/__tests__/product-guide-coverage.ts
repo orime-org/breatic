@@ -474,7 +474,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.param.transparency": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.complexity": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.background_mode": { excluded: REASONS.MODEL_SETTING_NAME },
-  "canvas.generatePanel.param.mode": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.instrumental": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.version": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.title": { excluded: REASONS.MODEL_SETTING_NAME },

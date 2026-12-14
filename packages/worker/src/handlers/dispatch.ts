@@ -133,7 +133,8 @@ export interface RunProduce {
   credits: number;
   /**
    * Costs no upstream has billed yet; the task waits on them before it is billed. On a run of several results each
-   * names the result whose call it is (inner#2037).
+   * names the results its request landed (`cells`), whose history rows share it evenly (inner#2037, inner#2370);
+   * `cell`, one result, is read only on costs recorded before that.
    */
   pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number; cells?: number[] }>;
   /** The upstream that served a model run, which the charge names. */

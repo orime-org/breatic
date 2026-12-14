@@ -322,7 +322,7 @@ export interface ProviderConfig {
    * media model, kept apart from `models`, which lists what an account's own keys can be chosen for.
    */
   exclusive?: { upstream: string; priceRefreshMs: number; bindings: Record<string, MediaBinding> };
-  /** The models only the exclusive gateway serves (inner#2370), each with its own steps; they have no entry in `models`' bindings. */
+  /** The models only the exclusive gateway serves (inner#2370), each with its own steps; their entry in `models` is an empty binding list. */
   gatewayOnly: Record<string, GatewayStep[]>;
 }
 
