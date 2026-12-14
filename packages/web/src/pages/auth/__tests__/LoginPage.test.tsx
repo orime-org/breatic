@@ -30,6 +30,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
 
 // Mock only the network call; the projection into the store stays real.
+// inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
+const accountChannel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut: vi.fn() }));
+vi.mock('@web/data/session/account-channel', () => accountChannel);
 vi.mock('@web/data/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@web/data/api/auth')>(
     '@web/data/api/auth',
@@ -99,6 +102,7 @@ describe('LoginPage', () => {
     const stored = useCurrentUserStore.getState().user;
     expect(stored?.avatarUrl).toBe('https://cdn.example/ada.png');
     expect(stored?.personalStudio?.slug).toBe('ada-l');
+    expect(accountChannel.announceSignedIn).toHaveBeenCalledWith({ userId: 'u-ada', email: 'ada@example.com' });
   });
 
   it('falls back to the email prefix only when there is no studio yet', async () => {

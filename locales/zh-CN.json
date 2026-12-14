@@ -248,7 +248,7 @@
       "transparentSource": "这个工具不支持带透明背景的视频。",
       "expandTooLong": "外扩支持最长 {max} 秒的视频。",
       "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。",
-      "lipSyncModelUnavailable": "这个对口型模型不可用，请换一个模型。",
+      "lipSyncModelUnavailable": "这个部署没有提供对口型。",
       "lipSyncDurationOutOfRange": "{max, select, none {这个模型的结果时长需在 {min} 秒以上。} other {这个模型的结果时长需在 {min}–{max} 秒之间。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物跟踪只能处理 {min} 秒以上的视频。} other {人物跟踪只能处理 {min}–{max} 秒的视频。}}",
       "lipSyncTooManyPeople": "对口型一次最多支持 {max} 个人物。",
@@ -1327,8 +1327,8 @@
         "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
-        "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频、调整区间，或换一个模型，然后再运行。}}",
-        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次，或换一个模型。}}",
+        "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频或调整区间，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频或调整区间，然后再运行。}}",
+        "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。}}",
         "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
@@ -1839,6 +1839,7 @@
         "dialogueStartInvalid": "请输入大于或等于 0 秒的时间。",
         "dialogueStartPastEnd": "请输入 {last} 秒或更早的时间，不能晚于视频结尾。",
         "dialogueTimingHint": "时间以视频起点为准，保留每段音频内部的静音。",
+        "syncModeLabel": "音频和视频时长不一致时",
         "identifyingPeople": "正在识别人物…",
         "peopleEmpty": "未找到合适人物，可重新识别或更换源视频。",
         "peopleIdle": "识别人物后选择目标。",
@@ -6026,6 +6027,23 @@
       "title": "页面版本已过期",
       "description": "当前页面是旧版本，这次操作没有完成。刷新后即可继续。",
       "refresh": "更新"
+    },
+    "accountSwitch": {
+      "switched": {
+        "title": "已切换到另一个账号",
+        "description": "你在另一个窗口登录了 {email}。刷新后以这个账号继续。",
+        "action": "刷新"
+      },
+      "reSignedIn": {
+        "title": "已重新登录",
+        "description": "你在另一个窗口重新登录了。刷新后即可继续。",
+        "action": "刷新"
+      },
+      "ended": {
+        "title": "登录已失效",
+        "description": "这个窗口的登录已失效，请重新登录。",
+        "action": "重新登录"
+      }
     }
   },
   "timeline": {

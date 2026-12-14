@@ -23,6 +23,9 @@ import { DesktopGoogleSignIn } from '@web/pages/auth/DesktopGoogleSignIn';
 import { useCurrentUserStore } from '@web/stores';
 import { toast } from '@web/lib/toast';
 
+// inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
+const accountChannel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut: vi.fn() }));
+vi.mock('@web/data/session/account-channel', () => accountChannel);
 vi.mock('@web/data/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@web/data/api/auth')>('@web/data/api/auth');
   return { ...actual, authApi: { desktopExchange: vi.fn() } };
@@ -126,6 +129,7 @@ describe('DesktopGoogleSignIn', () => {
     expect(await screen.findByTestId('destination')).toBeInTheDocument();
     expect(authApi.desktopExchange).toHaveBeenCalledWith({ code: 'c'.repeat(43), verifier: 'v'.repeat(43) });
     expect(useCurrentUserStore.getState().user?.id).toBe('u1');
+    expect(accountChannel.announceSignedIn).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u1' }));
   });
 
   it('takes a result that arrived before the page mounted', async () => {

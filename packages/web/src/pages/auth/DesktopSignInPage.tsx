@@ -48,7 +48,7 @@ export function DesktopSignInView({ openLink = navigateTo }: DesktopSignInPagePr
   const challenge = params.get('challenge') ?? '';
   const valid = BASE64URL_32_BYTES.test(challenge);
   const email = useCurrentUserStore((s) => s.user?.email ?? '');
-  const clear = useCurrentUserStore((s) => s.clear);
+  const signOut = useCurrentUserStore((s) => s.signOut);
   const [stage, setStage] = React.useState<Stage>(valid ? 'confirm' : 'error');
   const [link, setLink] = React.useState<string | null>(null);
   const options = useQuery({ queryKey: AUTH_OPTIONS_QUERY_KEY, queryFn: () => authApi.options(), retry: false });
@@ -75,7 +75,7 @@ export function DesktopSignInView({ openLink = navigateTo }: DesktopSignInPagePr
     try {
       await authApi.logout();
     } finally {
-      clear();
+      signOut();
     }
   }
 

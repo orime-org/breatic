@@ -422,6 +422,8 @@ export function renderProductGuide(): string {
   const sampleNode = "Hero";
   const sampleSource = "Sketch";
   const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
+  // The sample address the box shown after another window signs in names (inner#2399).
+  const sampleAddress = "name@example.com";
   return [
     "## The top bar",
     `Left to right: the brand mark, which opens our website in a new tab; an arrow with the word ${quoted(t("glossary.studio"))}, which ` +
@@ -542,7 +544,19 @@ export function renderProductGuide(): string {
       "same version does not open by itself a second time in that tab. When something the user did fails because " +
       `the page is older than the site, ${quoted(t("app.staleRelease.title"))} opens; it cannot be closed, its ` +
       `only button is ${quoted(t("app.staleRelease.refresh"))}, and it says ` +
-      `${quoted(t("app.staleRelease.description"))}`,
+      `${quoted(t("app.staleRelease.description"))} ` +
+      "Every window of a browser shares one sign-in, so when another window signs in or out, each open page " +
+      "covers itself with a box that cannot be closed and sends nothing more until the user presses its only " +
+      "button. When another window signed in as a different account, the box is " +
+      `${quoted(t("app.accountSwitch.switched.title"))} and names that account's address: ` +
+      `${quoted(t("app.accountSwitch.switched.description", { email: sampleAddress }))} ` +
+      `Its ${quoted(t("app.accountSwitch.switched.action"))} reloads the page as that account. When the same ` +
+      `account signed in again, the box is ${quoted(t("app.accountSwitch.reSignedIn.title"))}: ` +
+      `${quoted(t("app.accountSwitch.reSignedIn.description"))} Its ` +
+      `${quoted(t("app.accountSwitch.reSignedIn.action"))} reloads the page and keeps a message not yet sent to the ` +
+      "Agent. When the browser signed out, or the sign-in ended on another device, the box is " +
+      `${quoted(t("app.accountSwitch.ended.title"))}: ${quoted(t("app.accountSwitch.ended.description"))} Its ` +
+      `${quoted(t("app.accountSwitch.ended.action"))} goes to the sign-in page and comes back to this page after.`,
     "",
     "## Spaces",
     "A project holds spaces; the ones open right now are tabs along the top. The first time a project is " +
@@ -1808,11 +1822,12 @@ export function renderProductGuide(): string {
       `A filled slot shows the audio node's name (${quoted(t("canvas.connection.kindAudio"))} once that node is deleted); hover it to listen in the preview. ` +
       `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
       "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
-      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds the upward-arrow button back. The bottom row holds the lip-sync model on the left and, on the right, a pill offering ` +
-      `${syncModes.join(", ")} for matching the result length. The upward-arrow button stays unavailable, with a toast giving the range, while the result is ` +
+      `inside each audio. With ${syncModes[0]}, a start time at or past the video's end is marked red and holds the upward-arrow button back. ` +
+      `The bottom row, titled ${quoted(t("canvas.miniTool.videoUI.syncModeLabel"))}, holds a pill offering ${syncModes.join(", ")} for matching the result length; ` +
+      "the tool always runs on one model, with nothing to choose. The upward-arrow button stays unavailable, with a toast giving the range, while the result is " +
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
       "A failed run says why in one sentence on its output node's task row, saying which person, by their number, and quoting any reason the model gave, " +
-      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows or the model and run the tool again from its panel.`,
+      `and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows and run the tool again from its panel.`,
     `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
       "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
       `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; ` +

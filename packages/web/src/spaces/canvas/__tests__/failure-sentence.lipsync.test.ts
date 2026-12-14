@@ -116,13 +116,19 @@ describe('a lip-sync model\'s own failure says the vendor\'s words', () => {
   });
 
   // The model refuses the person's clip and dialogue audio together, and does not say which one it would not take.
-  it('a refusal blames neither input alone and offers another model as a next step', () => {
+  it('a refusal blames neither input alone and names the next step', () => {
     expect(failureSentence(stored('lipsync_rejected', 2), translator('en'), 'video'))
-      .toBe('The model would not take Person 2\'s video or dialogue audio. Change the dialogue audio or the range, or choose another model, then run again.');
+      .toBe('The model would not take Person 2\'s video or dialogue audio. Change the dialogue audio or the range, then run again.');
+  });
+
+  // inner#2403: lip-sync runs on one configured model, so no next step asks the user to choose another.
+  it('offers no other model as a next step, in any language', () => {
     for (const locale of LOCALES) {
       const t = translator(locale);
-      const next = { en: 'choose another model', 'zh-CN': '换一个模型', 'zh-TW': '換一個模型', ja: '別のモデル', ko: '다른 모델' }[locale];
-      for (const person of [undefined, 2]) expect(failureSentence(stored('lipsync_rejected', person), t, 'video'), locale).toContain(next);
+      const other = { en: 'another model', 'zh-CN': '换一个模型', 'zh-TW': '換一個模型', ja: '別のモデル', ko: '다른 모델' }[locale];
+      for (const code of MODEL_CODES) {
+        for (const person of [undefined, 2]) expect(failureSentence(stored(code, person), t, 'video'), locale).not.toContain(other);
+      }
     }
   });
 });

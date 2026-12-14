@@ -20,6 +20,8 @@ import {
   clearAllDocSizes, clearDocSize, docSizeSynced, isSpaceContentDoc, readDocSize, receiveDocSizePayload, startDocResync,
 } from '@web/data/yjs/doc-size';
 import { toast } from '@web/lib/toast';
+import { onAccountLeft, readAccountState } from '@web/data/session/account-switch';
+import { clearSessionEnded, markSessionEnded, readSessionEnded } from '@web/data/session/session-ended';
 
 /**
  * Placeholder token the Hocuspocus client must send purely to trip the
@@ -193,7 +195,6 @@ let sharedSocket: HocuspocusProviderWebsocket | null = null;
 const docEntries = new Map<string, DocEntry>();
 const providerObservers = new Map<string, Set<() => void>>();
 const projectSyncObservers = new Map<string, Set<() => void>>();
-let sessionEnded = false;
 /** A definite native refusal inherited by documents opened before the next accepted handshake. */
 let transportAuthFailure: string | null = null;
 let boundAccount: string | undefined;
@@ -343,7 +344,7 @@ function destroyAccountTransport(): void {
   docEntries.clear();
   entries.forEach(([name, entry]) => destroyDocEntry(name, entry));
   clearAllDocSizes();
-  sessionEnded = false;
+  clearSessionEnded();
   transportAuthFailure = null;
   if (sharedSocket) {
     sharedSocket.destroy();
@@ -364,10 +365,17 @@ function destroyAccountTransport(): void {
  * @throws {never} Never.
  */
 export function createCollabSocket(url: string): HocuspocusProviderWebsocket {
-  return new HocuspocusProviderWebsocket({
+  const socket = new HocuspocusProviderWebsocket({
     url: toAbsoluteWsUrl(url),
     WebSocketPolyfill: ChunkingWebSocket,
+    // Never dial under another account once the page left its own (inner#2399).
+    ...(readAccountState().kind === 'matching' ? {} : { autoConnect: false }),
   });
+  // A page that left its account closes every socket for good, so nothing is
+  // written or read under the account the cookie names now. The documents
+  // stay, so the page keeps showing what it showed.
+  socket.on('destroy', onAccountLeft(() => socket.disconnect()));
+  return socket;
 }
 
 /**
@@ -395,7 +403,7 @@ function ensureSharedSocket(url: string): HocuspocusProviderWebsocket {
       const code = data?.event?.code;
       if (code === 4401 || code === 4403) {
         transportAuthFailure = data?.event?.reason || 'unknown';
-        if (code === 4401) sessionEnded = true;
+        if (code === 4401) markSessionEnded();
         for (const [name, entry] of docEntries) rememberNativeRefusal(name, entry, transportAuthFailure);
       }
       if (!opened) return;
@@ -404,6 +412,8 @@ function ensureSharedSocket(url: string): HocuspocusProviderWebsocket {
       // sent any more and the provider drops the idle connection every 30 s.
       // That drop is the expected end state, not a failure.
       if ([...docEntries.values()].every((e) => e.facts.authFailure !== null)) return;
+      // A page that left its account closed it on purpose: also an expected end.
+      if (readAccountState().kind !== 'matching') return;
       reportCollabFailure({
         kind: 'disconnect',
         code: data?.event?.code,
@@ -591,7 +601,7 @@ export function acquireDocProvider(
   provider.on('authenticated', () => {
     if (docEntries.get(name) !== entry) return;
     entry.facts.authFailure = null;
-    sessionEnded = false;
+    clearSessionEnded();
     transportAuthFailure = null;
     notifyDocProvider(name);
   });
@@ -610,7 +620,7 @@ export function acquireDocProvider(
       resetDocument(name);
       return;
     }
-    if (data?.event?.reason === COLLAB_REAUTH_REASONS.sessionEnded) sessionEnded = true;
+    if (data?.event?.reason === COLLAB_REAUTH_REASONS.sessionEnded) markSessionEnded();
     if (data?.event?.code === 4401 || data?.event?.code === 4403) rememberNativeRefusal(name, entry, data.event.reason || 'unknown');
     const opened = websocketProvider.receivedOnOpenPayload;
     if (!isReauthCloseReason(data?.event?.reason) || opened === undefined) return;
@@ -655,7 +665,7 @@ function resetDocument(name: string): void {
  */
 export function readDocFacts(name: string): DocFacts {
   const facts = docEntries.get(name)?.facts ?? { hasEverSynced: false, authFailure: null };
-  return { ...facts, sessionEnded };
+  return { ...facts, sessionEnded: readSessionEnded() };
 }
 
 /**

@@ -68,7 +68,7 @@ export default function RegisterPage(): React.JSX.Element {
   const carriesNext = decisionPath !== null || params.has('next');
   const slugPath = carriesNext ? `/choose-slug?next=${encodeURIComponent(next)}` : '/choose-slug';
   const loginPath = carriesNext ? `/login?next=${encodeURIComponent(next)}` : '/login';
-  const setUser = useCurrentUserStore((s) => s.setUser);
+  const signIn = useCurrentUserStore((s) => s.signIn);
   const arrival = useGoogleArrival();
   const referral = useSignupReferral(arrival.saved?.referral?.code);
   const googleShown = useGoogleSignInShown();
@@ -159,7 +159,7 @@ export default function RegisterPage(): React.JSX.Element {
         // Step one creates the account with no personal studio yet — the
         // store mirrors that null so the onboarding gate is consistent
         // even before the recovery dialog is dismissed.
-        setUser(toCurrentUser(answer.user));
+        signIn(toCurrentUser(answer.user));
         reportConversion('signup', `signup:${answer.user.id}`);
         navigate('/recovery-code', {
           state: { code: answer.recoveryCode, next: slugPath },
@@ -174,7 +174,7 @@ export default function RegisterPage(): React.JSX.Element {
         return null;
       }
     },
-    [password, setUser, navigate, slugPath, t, referral],
+    [password, signIn, navigate, slugPath, t, referral],
   );
 
   const restart = React.useCallback(
@@ -184,14 +184,14 @@ export default function RegisterPage(): React.JSX.Element {
 
   const handleVerified = React.useCallback(
     (user: AuthUser, outcome?: SignupReferralOutcome): void => {
-      setUser(toCurrentUser(user));
+      signIn(toCurrentUser(user));
       reportConversion('signup', `signup:${user.id}`);
       referral.used();
       // Before navigating: the Toaster sits outside the router and keeps it (inner#1868 §10).
       if (outcome === 'not_applied') toast.warning(t('auth.referral.notApplied'));
       navigate(slugPath, { replace: true });
     },
-    [setUser, navigate, slugPath, referral, t],
+    [signIn, navigate, slugPath, referral, t],
   );
 
   /** Keep the referral code for the return from Google and report the start. */

@@ -105,7 +105,7 @@ canvas.use("*", requireAuth);
  * it asks for a quote.
  * `joinMaxClips`: the most clips one join takes, its source included; the
  * join panel's add tile and slot pick stop there (inner#1825 §6.3).
- * `lipSync`: the lip-sync models, tracking range and caps, null where none is offered (inner#2047).
+ * `lipSync`: the lip-sync model, tracking range and caps, null where none is offered (inner#2047).
  * @param c - Hono context (auth required, no params)
  * @returns `200` with the canvas knobs the frontend reads.
  */
@@ -121,7 +121,7 @@ canvas.get("/limits", (c) => {
       quoteDebounceMs: getMiniToolsConfig().quote_debounce_ms,
       erase: eraseLimits(),
       expand: expandLimits(),
-      lipSync: lipSyncChoices(),
+      lipSync: lipSyncLimits(),
       maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
     },
@@ -153,21 +153,21 @@ function expandLimits(): { maxDurationSeconds: number; maxTargetSide: number } |
 }
 
 /**
- * The lip-sync choices the video panel offers, or null where the deployment offers none: each selectable model's seconds,
- * the tracker's seconds and the caps; nothing else of the execution reaches the browser (inner#2047).
- * @returns The choices.
+ * The lip-sync facts the video panel reads, or null where the deployment offers none: the configured model's seconds
+ * (inner#2403: the user picks no model), the tracker's seconds and the caps; nothing else of the execution reaches the
+ * browser (inner#2047).
+ * @returns The facts.
  * @throws {never} Never.
  */
-function lipSyncChoices(): { models: { name: string; minSeconds: number; maxSeconds: number | null }[];
+function lipSyncLimits(): { model: { minSeconds: number; maxSeconds: number | null };
   tracking: { minSeconds: number; maxSeconds: number }; maxPeople: number; maxDialogues: number } | null {
   const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
-  if (lipSync === undefined || lipSync.models.length === 0) return null;
-  // Every model's and the tracker's seconds are their vendors', from provider rejects (inner#1306 execution design §11.5,
-  // §13.3). A model with no longest call keeps a null maximum; a tracker with none cannot run, so nothing is offered.
+  if (lipSync === undefined) return null;
+  // The model's and the tracker's seconds are their vendors', from provider rejects (inner#1306). A model with no longest call keeps a null maximum; a tracker with none cannot run, so nothing is offered.
   const tracker = modelSecondsRange(lipSync.tracking.model);
   if (tracker.maxSeconds === null) return null;
   return {
-    models: lipSync.models.map((model) => ({ name: model.name, ...modelSecondsRange(model.name) })),
+    model: modelSecondsRange(lipSync.model.name),
     tracking: { minSeconds: tracker.minSeconds, maxSeconds: tracker.maxSeconds },
     maxPeople: lipSync.max_people, maxDialogues: lipSync.max_dialogues,
   };

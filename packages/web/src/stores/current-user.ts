@@ -10,6 +10,8 @@ import { getLocale, type MembershipTier, type PersonalStudioRef } from '@breatic
 
 import { authApi, deriveDisplayName, type AuthUser } from '@web/data/api/auth';
 import { identifyUser, resetUser } from '@web/data/analytics';
+import { announceSignedIn, announceSignedOut } from '@web/data/session/account-channel';
+import { readAccountState } from '@web/data/session/account-switch';
 import { rememberSession } from '@web/lib/session-seen';
 
 /**
@@ -148,10 +150,18 @@ interface CurrentUserState {
   setLoading: (loading: boolean) => void;
   setBootstrapped: (bootstrapped: boolean) => void;
   clear: () => void;
+  /**
+   * This page signed in: set the user and tell the other pages of the site,
+   * whose own account changed with the shared cookie (inner#2399). Reading
+   * the account (boot, refresh, settings) uses `setUser`, which tells nobody.
+   */
+  signIn: (user: CurrentUser) => void;
+  /** This page signed out: clear the user and tell the other pages; nothing once the page left its account. */
+  signOut: () => void;
 }
 
 export const useCurrentUserStore = create<CurrentUserState>()(
-  immer((set) => ({
+  immer((set, get) => ({
     user: null,
     role: null,
     loading: false,
@@ -190,5 +200,17 @@ export const useCurrentUserStore = create<CurrentUserState>()(
         resetUser();
         // bootstrapped intentionally preserved — see store docstring.
       }),
+    signIn: (user) => {
+      get().setUser(user);
+      announceSignedIn({ userId: user.id, email: user.email });
+    },
+    signOut: () => {
+      // A page that left its account, before or while its logout was out,
+      // leaves the store to the account dialog, which says what the browser is
+      // signed in as now.
+      if (readAccountState().kind !== 'matching') return;
+      get().clear();
+      announceSignedOut();
+    },
   })),
 );

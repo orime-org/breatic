@@ -76,7 +76,7 @@ export function useGoogleReturn(arrival: GoogleArrival, handling: GoogleReturnHa
   const t = useTranslation();
   const navigate = useNavigate();
   const [, setParams] = useSearchParams();
-  const setUser = useCurrentUserStore((s) => s.setUser);
+  const signIn = useCurrentUserStore((s) => s.signIn);
   const [error, setError] = React.useState<string | null>(null);
   const handled = React.useRef(false);
   const latest = React.useRef(handling);
@@ -103,7 +103,7 @@ export function useGoogleReturn(arrival: GoogleArrival, handling: GoogleReturnHa
       return;
     }
     authApi.me().then((user) => {
-      setUser(toCurrentUser(user));
+      signIn(toCurrentUser(user));
       // An existing account keeps the carried code: the warning points to the panel, which fills from it.
       if (answer.created) {
         reportConversion('signup', `signup:${user.id}`);
@@ -116,7 +116,7 @@ export function useGoogleReturn(arrival: GoogleArrival, handling: GoogleReturnHa
     }).catch((err: unknown) => {
       setError(err instanceof ApiException ? err.message : t('auth.login.failed'));
     });
-  }, [arrival, navigate, setParams, setUser, t]);
+  }, [arrival, navigate, setParams, signIn, t]);
 
   return error;
 }

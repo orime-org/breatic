@@ -654,7 +654,7 @@ export function lipSyncLayout(version: VideoPresentationVersion,
 }
 
 /**
- * Admit a lip-sync run (execution design §9.2, §9.3, §13.4): the selected model, the caps, the referenced people, the
+ * Admit a lip-sync run (inner#2047): the configured model, the caps, the referenced people, the
  * registered audio durations, the timeline and the used grid frames are checked and frozen. Each of the two models goes
  * out on its own keys, resolved once here: the plan freezes per model the key row and the route those keys give, and the
  * quote is each person's one lip-sync call and one SAM3 call per tracking clip, each only when our keys pay it, plus the

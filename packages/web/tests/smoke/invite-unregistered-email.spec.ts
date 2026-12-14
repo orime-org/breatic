@@ -7,6 +7,7 @@ import { dataOf } from '../helpers/api';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { emailVerification, readSignupCode, readSignupInvitationLink } from '../helpers/signup';
 import { liveModuleUrl } from '../helpers/live-module';
+import { NO_SESSION } from '../helpers/session';
 
 /** An invitation recipient created for one smoke case. */
 function recipient(): { email: string; password: string; slug: string } {
@@ -58,7 +59,7 @@ test('an unregistered invitation follows the deployment mail mode and joins afte
   const token = new URL(invitationLink).searchParams.get('invite');
   expect(token).toMatch(/^[a-zA-Z0-9_-]+$/);
 
-  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const context = await browser.newContext({ baseURL, storageState: NO_SESSION });
   let joinedUserId: string | null = null;
   try {
     const recipientPage = await context.newPage();
@@ -153,7 +154,7 @@ test('a submitted registration email survives invitation revocation and reconnec
     return;
   }
   expect(answer.status()).toBe(201);
-  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const context = await browser.newContext({ baseURL, storageState: NO_SESSION });
   try {
     const pending = await dataOf<{ invitationId: string; email: string }[]>(
       await page.request.get(`/api/v1/projects/${projectId}/invitations`), 'pending invitations');

@@ -248,7 +248,7 @@
       "transparentSource": "このツールは透明部分のある動画には使えません。",
       "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
       "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。",
-      "lipSyncModelUnavailable": "このリップシンクモデルは利用できません。別のモデルを選んでください。",
+      "lipSyncModelUnavailable": "このデプロイではリップシンクを利用できません。",
       "lipSyncDurationOutOfRange": "{max, select, none {このモデルの結果は {min} 秒以上である必要があります。} other {このモデルの結果は {min}〜{max} 秒である必要があります。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物トラッキングで処理できる動画は {min} 秒以上です。} other {人物トラッキングで処理できる動画は {min}〜{max} 秒です。}}",
       "lipSyncTooManyPeople": "リップシンクは一度に最大 {max} 人まで対応します。",
@@ -1327,8 +1327,8 @@
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
         "tracking_empty": "選択した対象が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
         "lipsync_no_face": "{person, select, none {使用する範囲で顔が見つからない人物がいます。その人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。} other {使用する範囲で人物 {person} の顔が見つかりません。この人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。}}",
-        "lipsync_rejected": "{person, select, none {モデルがある人物の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。} other {モデルが人物 {person} の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。}}",
-        "lipsync_model_failed": "{person, select, none {モデルがある人物のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。} other {モデルが人物 {person} のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。}}",
+        "lipsync_rejected": "{person, select, none {モデルがある人物の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えてから、もう一度実行してください。} other {モデルが人物 {person} の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えてから、もう一度実行してください。}}",
+        "lipsync_model_failed": "{person, select, none {モデルがある人物のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行してください。} other {モデルが人物 {person} のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行してください。}}",
         "tracking_rejected": "モデルがこの選択範囲を受け付けませんでした。選択範囲か説明を変えて、もう一度追跡してください。"
       },
       "kind": {
@@ -1839,6 +1839,7 @@
         "dialogueStartInvalid": "0 秒以上の時間を入力してください。",
         "dialogueStartPastEnd": "{last} 秒以前の時間を入力してください。動画の終わりより後には設定できません。",
         "dialogueTimingHint": "動画の先頭からの時間です。各音声内の無音は保持されます。",
+        "syncModeLabel": "音声と動画の長さが違うとき",
         "identifyingPeople": "人物を検出中…",
         "peopleEmpty": "対象人物が見つかりません。再検出するか、別の動画を選択してください。",
         "peopleIdle": "人物を検出して対象を選択します。",
@@ -6026,6 +6027,23 @@
       "title": "ページのバージョンが古くなっています",
       "description": "このページは古いバージョンのため、今回の操作は完了していません。再読み込みすると続行できます。",
       "refresh": "更新"
+    },
+    "accountSwitch": {
+      "switched": {
+        "title": "別のアカウントに切り替わりました",
+        "description": "別のウィンドウで {email} としてログインしました。再読み込みするとこのアカウントで続行します。",
+        "action": "再読み込み"
+      },
+      "reSignedIn": {
+        "title": "再ログインしました",
+        "description": "別のウィンドウで再ログインしました。再読み込みすると続行できます。",
+        "action": "再読み込み"
+      },
+      "ended": {
+        "title": "ログインが無効になりました",
+        "description": "このウィンドウのログインは無効になりました。もう一度ログインしてください。",
+        "action": "再ログイン"
+      }
     }
   },
   "timeline": {

@@ -72,9 +72,9 @@ export interface CanvasExpandLimits { maxDurationSeconds: number; maxTargetSide:
  * null where the binding has no maximum reject.
  */
 export interface CanvasSecondsRange { minSeconds: number; maxSeconds: number | null }
-/** The lip-sync models with their result ranges, the tracking model's range and the run caps (inner#2047 §13.3, §13.4). */
+/** The lip-sync model with its result range, the tracking model's range and the run caps (inner#2047, inner#2403). */
 export interface CanvasLipSyncLimits {
-  models: (CanvasSecondsRange & { name: string })[];
+  model: CanvasSecondsRange;
   tracking: CanvasSecondsRange;
   maxPeople: number;
   maxDialogues: number;

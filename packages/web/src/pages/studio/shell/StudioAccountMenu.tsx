@@ -113,7 +113,7 @@ export function StudioAccountMenu(): React.JSX.Element {
   const t = useTranslation();
   const navigate = useNavigate();
   const user = useCurrentUserStore((s) => s.user);
-  const clear = useCurrentUserStore((s) => s.clear);
+  const signOut = useCurrentUserStore((s) => s.signOut);
   const personalStudio = user?.personalStudio ?? null;
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [membershipOpen, setMembershipOpen] = React.useState(false);
@@ -178,20 +178,21 @@ export function StudioAccountMenu(): React.JSX.Element {
   );
 
   /**
-   * Sign out: invalidate the server session, then clear the local user so
-   * `ProtectedRoute` redirects to `/login`. A failed logout still clears locally
-   * — the user asked to leave, and a stale server session is recreated on next
-   * login.
-   * @returns a promise that resolves once the local session is cleared.
+   * Sign out: invalidate the server session, then `signOut()`, which clears the
+   * local user so `ProtectedRoute` redirects to `/login`. A failed logout still
+   * clears locally — the user asked to leave, and the next sign-in in this
+   * browser ends the stale server session — except on a page that already left its account,
+   * where the account dialog takes over.
+   * @returns a promise that resolves once the sign-out is handed on.
    */
   const handleSignOut = async (): Promise<void> => {
     try {
       await authApi.logout();
     } catch {
-      // Logout API failed; still clear the local session below (user intent =
-      // leave). A stale server session, if any, is replaced on next login.
+      // Logout failed or was refused; `signOut()` below still ends this page's
+      // sign-in, unless the page already left its account.
     } finally {
-      clear();
+      signOut();
     }
   };
 

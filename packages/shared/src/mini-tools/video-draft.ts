@@ -116,7 +116,8 @@ const draftSchemas = {
       anchor: miniToolAnchorSchema,
       dialogues: z.array(videoToolDialogueRowSchema).refine((rows) => new Set(rows.map((row) => row.dialogueId)).size === rows.length),
       syncMode: videoToolSyncModeSchema,
-      // The selected lip-sync model (execution design §13.3); a draft without one runs the default.
+      // The lip-sync model the panel's picker once stored; kept so old drafts still parse, ignored everywhere and no longer
+      // written: a run always uses the configured model (inner#2403).
       modelId: z.string().min(1).optional(),
     }),
   }),

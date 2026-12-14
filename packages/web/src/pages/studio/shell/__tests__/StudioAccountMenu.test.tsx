@@ -7,6 +7,9 @@ import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // These cases cover the program's entry points as they behave once shown again (inner#2155).
+// inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
+const accountChannel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut: vi.fn() }));
+vi.mock('@web/data/session/account-channel', () => accountChannel);
 vi.mock('@web/features/referral/referral-ui', () => ({ REFERRAL_UI_SHOWN: true }));
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -483,6 +486,7 @@ describe('StudioAccountMenu', () => {
     await waitFor(() =>
       expect(useCurrentUserStore.getState().user).toBeNull(),
     );
+    expect(accountChannel.announceSignedOut).toHaveBeenCalled();
   });
 
   it('会员条目直接显示当前档位，而不只是「会员」两个字', async () => {
