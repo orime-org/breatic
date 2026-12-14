@@ -29,7 +29,10 @@ type Words<T> = Partial<Record<string, T>>;
  * by one sense belongs to that sense alone, and a key whose English matches
  * a listing sense's `en` must be listed somewhere in the family. A key the
  * concept applies to uses the approved word, one of its `accepted` forms
- * (inflections) or one of its `compounds`.
+ * (inflections) or one of its `compounds`; another concept's approved word
+ * that contains it does not count. `except` holds keys whose English is
+ * another sense; `exceptIn` holds, per language, keys that language renders
+ * without the word.
  */
 interface Entry {
   readonly id: string;
@@ -37,6 +40,7 @@ interface Entry {
   readonly en?: string | null;
   readonly keys?: readonly string[] | null;
   readonly except?: readonly string[];
+  readonly exceptIn?: Words<readonly string[]>;
   readonly approved: Words<string>;
   readonly accepted?: Words<readonly string[]>;
   readonly forbidden: Words<readonly string[]>;
@@ -50,13 +54,14 @@ interface Concept {
   readonly pattern: RegExp | null;
   readonly keys: ReadonlySet<string> | null;
   readonly except: ReadonlySet<string>;
+  readonly exceptIn: Words<ReadonlySet<string>>;
 }
 
 /** A template prompt's note to the user, shown on screen and never sent to the model. */
 const PROMPT_NOTE = /\(\u{1F4A1}[^)]*\)/gu;
 
 /** The generation panel slots a template text tells the user to pick into, by their label keys. */
-const SLOT_LABELS = ["firstFrame", "endFrame", "characterImage", "sourceVideo", "leftAudio", "rightAudio", "drivingAudio", "refAudio", "moodImage"].map((key) => `canvas.generatePanel.${key}`);
+const SLOT_LABELS = ["firstFrame", "endFrame", "characterImage", "sourceVideo", "drivingVideo", "leftAudio", "rightAudio", "drivingAudio", "refAudio", "moodImage", "musicSong"].map((key) => `canvas.generatePanel.${key}`);
 
 /** A template's on-screen name key: the template, a node or an input. */
 const TEMPLATE_NAME = /^canvas\.template\.([^.]+)\..*\.name$/;
@@ -157,12 +162,43 @@ class TermbaseRun {
    * @param concept - The concept.
    * @param id - The key with its family prefix.
    * @param english - The key's English.
+   * @param language - The catalog language, or none to ask whether the key is the concept's at all.
    * @returns True when it applies.
    */
-  private applies(concept: Concept, id: string, english: string): boolean {
-    if (concept.keys) return concept.keys.has(id) && !concept.except.has(id);
+  private applies(concept: Concept, id: string, english: string, language?: string): boolean {
+    if (language !== undefined && concept.exceptIn[language]?.has(id) === true) return false;
+    if (concept.keys) return concept.keys.has(id);
     if (this.claimed.get(concept.family)?.has(id) === true) return false;
     return concept.pattern?.test(english) === true;
+  }
+
+  /**
+   * Whether a text uses a concept's word: an accepted form or compound, or
+   * the approved word outside any other concept's longer approved word.
+   * @param shown - The translation as shown.
+   * @param language - Its language.
+   * @param own - The approved word.
+   * @param forms - The accepted forms and compounds.
+   * @returns True when the word is there.
+   */
+  private usesWord(shown: string, language: string, own: string, forms: readonly string[]): boolean {
+    return forms.some((form) => shown.includes(form)) || this.withoutLongerWords(shown, language, own, forms).includes(own);
+  }
+
+  /**
+   * The text with every other concept's approved word that contains this
+   * one blanked out, so that word does not pass for this one.
+   * @param shown - The translation as shown.
+   * @param language - Its language.
+   * @param own - This concept's approved word.
+   * @param keep - This concept's accepted forms and compounds, which stay.
+   * @returns The text to look for the word in.
+   */
+  private withoutLongerWords(shown: string, language: string, own: string, keep: readonly string[]): string {
+    const longer = [...new Set(this.concepts.map((concept) => concept.entry.approved[language] ?? ""))]
+      .filter((word) => word !== own && word.includes(own) && !keep.includes(word))
+      .sort((a, b) => b.length - a.length);
+    return longer.reduce((text, word) => text.split(word).join("\u0000"), shown);
   }
 
   /**
@@ -175,7 +211,7 @@ class TermbaseRun {
    */
   read(catalog: string, language: string, id: string, source: string, value: string): void {
     this.seen.add(id);
-    const named = this.concepts.filter((concept) => this.applies(concept, id, source));
+    const named = this.concepts.filter((concept) => this.applies(concept, id, source, language));
     for (const concept of named) this.matched.add(concept.entry.id);
     this.unclassified(id, source);
     const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
@@ -190,7 +226,7 @@ class TermbaseRun {
       const own = entry.approved[language];
       if (word !== undefined) {
         this.findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${own ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
-      } else if (own && ![own, ...(entry.accepted?.[language] ?? []), ...compounds].some((form) => shown.includes(form))) {
+      } else if (own && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds])) {
         this.findings.push({ file: catalog, message: `${id} names ${entry.id} without "${own}": write the termbase's word, list the inflected form in accepted, or except the key. Found: ${value}` });
       }
     }
@@ -219,8 +255,8 @@ class TermbaseRun {
    * and compounds no text uses.
    */
   finish(): void {
-    for (const { entry, keys, except } of this.concepts) {
-      for (const id of [...(keys ?? []), ...except]) {
+    for (const { entry, keys, except, exceptIn } of this.concepts) {
+      for (const id of [...(keys ?? []), ...except, ...Object.values(exceptIn).flatMap((ids) => [...(ids ?? [])])]) {
         if (!this.seen.has(id)) this.findings.push({ file: TERMBASE, message: `${entry.id} lists "${id}", which is no screen text key: fix or drop it.` });
       }
       if (!keys && !this.matched.has(entry.id)) this.findings.push({ file: TERMBASE, message: `${entry.id} matches no screen text: fix its English pattern.` });
@@ -298,6 +334,7 @@ export const translatedCatalogUsesTheTermbase = {
       pattern: entry.en ? new RegExp(entry.en, "i") : null,
       keys: entry.keys ? new Set(entry.keys) : null,
       except: new Set(entry.except ?? []),
+      exceptIn: Object.fromEntries(Object.entries(entry.exceptIn ?? {}).map(([language, ids]) => [language, new Set(ids ?? [])])),
     }));
     const run = new TermbaseRun(concepts);
     const englishByFamily = new Map<string, Record<string, string>>();
