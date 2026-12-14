@@ -9,7 +9,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { handleProps, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { handleProps, pointerGesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { VideoToolNodeOverlay } from '@web/spaces/canvas/mini-tool/video/VideoToolNodeOverlay';
 
 vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
@@ -37,5 +37,15 @@ describe('the erase selection uses the shared frame', () => {
   it('tints in the success colour while the box follows the tracked object', () => {
     render(<VideoToolNodeOverlay {...props} trackedBoxAt={() => ({ x: 0.5, y: 0.25, width: 0.25, height: 0.5 })} />);
     expect(screen.getByTestId('video-tool-region-tint')).toHaveClass('bg-status-success/10');
+  });
+  // The shared frame hands every release to the tool; erase keeps no box without an area, as its overlay always did.
+  it('keeps no box resized to no width', () => {
+    const onRegion = vi.fn();
+    render(<VideoToolNodeOverlay {...props} onRegion={onRegion} />);
+    vi.spyOn(screen.getByTestId('video-tool-node-overlay'), 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
+    pointerGesture.resizeStart([1, 0], [30, 20]);
+    pointerGesture.resize([1, 0], [10, 20]);
+    pointerGesture.resizeEnd();
+    expect(onRegion).not.toHaveBeenCalled();
   });
 });

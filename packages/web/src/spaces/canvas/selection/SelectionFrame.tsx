@@ -161,7 +161,8 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     latest.current.onPreview(next);
   }, []);
   /**
-   * Ends a gesture, committing its value when it spans an area; a content move reports its last distance, done.
+   * Ends a gesture, handing its value to the tool, which judges what it can keep (crop clears an unusable box, erase
+   * keeps none without an area); a content move reports its last distance, done.
    * @throws {never} Never.
    */
   const finish = React.useCallback((): void => {
@@ -174,7 +175,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       if (held.moved !== null) latest.current.onMoveBy?.(held.moved.dx, held.moved.dy, true);
       return;
     }
-    if (held.last !== null && held.last.width > 0 && held.last.height > 0) latest.current.onCommit(held.last);
+    if (held.last !== null) latest.current.onCommit(held.last);
   }, []);
   /**
    * Ends a gesture without committing it; Escape shows again the selection it began from, while a write made elsewhere
@@ -194,11 +195,11 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     else if (restore) onPreview(held.before);
   }, []);
   /**
-   * Starts a gesture from the stored selection and takes the keyboard. The gesture ends on the window: its pointer's
-   * release commits it and a cancelled pointer cancels it, whatever Moveable reports (Gesto stops without an end event
-   * on a second button, gesto 1.19.4 `onDragStart`).
+   * Starts a gesture from the stored selection and takes the keyboard. A gesture that follows its own pointer (a draw,
+   * a content move) ends on the window: that pointer's release commits it and its cancel cancels it. Moveable's
+   * gestures end with Moveable's own end events.
    * @param next - What the gesture is.
-   * @param pointerId - The pressing pointer, or null for any (Moveable's gestures, which it reads from mouse events).
+   * @param pointerId - The pressing pointer, or null for Moveable's gestures.
    * @returns The signal the gesture's other window listeners are dropped with.
    * @throws {never} Never.
    */
@@ -206,15 +207,10 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     const ends = new AbortController();
     gesture.current = { ...next, ends };
     frame.current?.focus({ preventScroll: true });
-    /**
-     * Whether an event is the gesture's own pointer.
-     * @param event - The pointer event.
-     * @returns Whether it is.
-     * @throws {never} Never.
-     */
-    const own = (event: PointerEvent): boolean => pointerId === null || event.pointerId === pointerId;
-    window.addEventListener('pointerup', (event) => { if (own(event)) finish(); }, { signal: ends.signal });
-    window.addEventListener('pointercancel', (event) => { if (own(event)) cancel(true); }, { signal: ends.signal });
+    if (pointerId !== null) {
+      window.addEventListener('pointerup', (event) => { if (event.pointerId === pointerId) finish(); }, { signal: ends.signal });
+      window.addEventListener('pointercancel', (event) => { if (event.pointerId === pointerId) cancel(true); }, { signal: ends.signal });
+    }
     return ends.signal;
   }, [cancel, finish]);
 

@@ -131,6 +131,8 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
     const { region: held, onRegion } = latest.current;
     if (held === undefined || onRegion === undefined || rootSize === null) return;
     if (rect === null) { onRegion({ box: null, points: [] }); return; }
+    // A box without an area marks nothing to erase and is not kept.
+    if (rect.width <= 0 || rect.height <= 0) return;
     const x = unit(rect.x / rootSize.width); const y = unit(rect.y / rootSize.height);
     onRegion({ ...held, box: { x, y, width: Math.min(1 - x, rect.width / rootSize.width), height: Math.min(1 - y, rect.height / rootSize.height) } });
   }, [rootSize]);

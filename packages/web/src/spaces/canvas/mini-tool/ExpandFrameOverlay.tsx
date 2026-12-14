@@ -67,9 +67,9 @@ export interface ExpandFrameOverlayProps {
  * the frame's fill so the card's clip does not cut it. Every gesture is the
  * shared selection frame's (inner#2263): it ends on release, on Escape or
  * leaving the window, or when the frame is written by anyone else (a ratio
- * preset, a reset). Pointers are read in canvas pixels from the node's own
- * picture, without the grid nodes snap to, so a pan or zoom mid-drag keeps the
- * grabbed point under the pointer. A right-click opens the host's menu, as it
+ * preset, a reset). Pointers are read in the frame's own space, canvas pixels
+ * from the picture as it stood when the gesture began, without the grid nodes
+ * snap to, so a pan or zoom mid-drag keeps the grabbed point under the pointer. A right-click opens the host's menu, as it
  * does on the node. Rendered inside a `ViewportPortal`.
  *
  * A video expansion keeps the node's own video and controls live (canvas design §4 expand row): the source and its place

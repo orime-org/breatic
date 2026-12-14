@@ -296,12 +296,13 @@ describe('SelectionFrame keyboard', () => {
 // inner#2263 implementation adversary round 2: every gesture owns its end on the window, and a selection always spans an
 // area.
 describe('SelectionFrame gesture ends', () => {
-  it('commits no resize that ends with no width', () => {
+  // The tool judges what it can keep: crop clears an unusable box, erase keeps none without an area.
+  it('hands a resize that ends with no width to the tool', () => {
     const { onCommit } = showFrame({ rect: { x: 0, y: 10, width: 4, height: 40 } });
     pointerGesture.resizeStart([1, 0], [4, 30]);
     pointerGesture.resize([1, 0], [-20, 30]);
     pointerGesture.resizeEnd();
-    expect(onCommit).not.toHaveBeenCalled();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith({ x: 0, y: 10, width: 0, height: 40 });
   });
 
   it('stops a key resize before the edge reaches the opposite one', () => {
@@ -319,22 +320,6 @@ describe('SelectionFrame gesture ends', () => {
     expect(onPreview).toHaveBeenLastCalledWith(RECT);
     fireEvent.pointerUp(layer, { clientX: 60, clientY: 50, pointerId: 1 });
     expect(onCommit).not.toHaveBeenCalled();
-  });
-
-  // Gesto stops on a second button without an end event; the release on the window still ends the gesture.
-  it('ends a move on the release even when Moveable sends no end', () => {
-    const { onCommit } = showFrame();
-    pointerGesture.dragStart([30, 20]);
-    pointerGesture.drag([40, 20]);
-    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); });
-    expect(onCommit).toHaveBeenCalledExactlyOnceWith({ x: 30, y: 10, width: 80, height: 40 });
-    const reached = vi.fn();
-    document.addEventListener('keydown', reached);
-    fireEvent.keyDown(document.body, { key: 'a' });
-    document.removeEventListener('keydown', reached);
-    expect(reached).toHaveBeenCalled();
-    pointerGesture.dragEnd();
-    expect(onCommit).toHaveBeenCalledOnce();
   });
 
   it('cancels a gesture when the window loses focus', () => {

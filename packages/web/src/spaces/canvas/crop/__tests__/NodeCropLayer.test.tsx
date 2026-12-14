@@ -110,6 +110,17 @@ describe('NodeCropLayer for a crop tool', () => {
     expect(store().miniTool?.params.rect).toBeNull();
   });
 
+  // Design §5.4.1: a box that cannot crop is cleared on release, a line with no height included.
+  it('drops a drawn line with no height back to the whole picture', () => {
+    mount();
+    open('image.crop', { aspect: 'free', rect: { x: 0, y: 0, w: 400, h: 300 } });
+    const layer = screen.getByTestId('mini-tool-crop-layer');
+    fireEvent.pointerDown(layer, { clientX: 150, clientY: 100, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(layer, { clientX: 250, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(layer, { pointerId: 1 });
+    expect(store().miniTool?.params.rect).toBeNull();
+  });
+
   it('keeps the crop when the bare picture is pressed without a drag', () => {
     mount();
     open('image.crop', { aspect: 'free', rect: { x: 0, y: 0, w: 400, h: 300 } });
