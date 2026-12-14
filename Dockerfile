@@ -102,6 +102,10 @@ COPY TRADEMARKS.md /usr/share/doc/breatic/TRADEMARKS.md
 
 ENV NODE_ENV=production
 
+# Exercise the annotation imports against the production-only Collab dependency tree.
+RUN cd /app/packages/collab && node --input-type=module -e \
+    "import { ThreadStoreAuth } from '@blocknote/core/comments'; import { YjsThreadStore } from '@blocknote/core/yjs';"
+
 EXPOSE 3000 1234
 
 # Default: API server. Override with docker-compose `command`.
