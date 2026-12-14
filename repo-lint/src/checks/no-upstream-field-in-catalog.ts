@@ -29,6 +29,7 @@ const EXCUSED: ReadonlyMap<string, string> = new Map([
   ["reference_images", "Wan video edit's reference images as WaveSpeed names them, the blueprint the catalog keeps (inner#1743)"],
   ["reference_audios", "Wan video edit's reference audio as WaveSpeed names it, the blueprint the catalog keeps (inner#1743)"],
   ["seed", "the seed a video expansion freezes at admission (inner#2048); Tripo sends its model_seed as its own `seed` field"],
+  ["style", "Suno's style tags, as our gateway names them (inner#2370); Ideogram v3 on WaveSpeed is sent our `rendering` as its `style`"],
 ]);
 
 /**
