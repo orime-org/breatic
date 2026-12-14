@@ -14,22 +14,22 @@
       "project_copying": "這個專案正在複製，暫時不能複製。"
     },
     "credit": {
-      "not_studio_admin": "只能指定給你管理的工作室。",
-      "designation_locked": "這筆點數在退款流程中，不能改指定。",
+      "not_studio_admin": "只能把點數指定給你管理的工作室。",
+      "designation_locked": "這個點數包正在退款，不能改指定。",
       "designation_not_purchased": "這筆點數是贈送的，只能用在你的個人工作室裡，不能改指定。",
       "in_debt": "這個工作室欠著 {owed} 點數，指定新的點數會先抵掉它。",
       "unassigned": "你有 {available} 點數未指定，指定給工作室後才能使用。",
       "none": "點數不足，請先儲值。",
       "held_by_running": "{held} 點數正被執行中的任務凍結，目前可用 {available}。",
       "granted_elsewhere": "你的點數是贈送的，只能用在你的個人工作室裡。",
-      "refund_already_asked": "這筆已經提交過退款。",
-      "refund_restored": "這筆退款失敗後已恢復為點數，不能再申請退款。",
+      "refund_already_asked": "這個點數包已經提交過退款申請。",
+      "refund_restored": "這個點數包退款失敗後點數已恢復，不能再申請退款。",
       "refund_not_purchased": "這筆點數是贈送的，沒有付過款，所以不能退款。",
-      "refund_still_designated": "這筆已指定給某個工作室，請先解除指定。",
-      "refund_already_spent": "這筆的點數已經用過，不能退款。",
-      "refund_window_closed": "這筆的退款期限已過。",
-      "refund_state_changed": "這筆的退款狀態已經變了，請重新整理後再試。",
-      "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 金鑰} other {工作室管理員的 OpenRouter 金鑰}}只支付智能體的模型；聯網搜尋、圖片搜尋和網頁讀取走我們的服務，要用點數支付。",
+      "refund_still_designated": "這個點數包已指定給某個工作室，請先解除指定。",
+      "refund_already_spent": "這個點數包的點數已經消耗過，不能退款。",
+      "refund_window_closed": "這個點數包的退款期限已過。",
+      "refund_state_changed": "這個點數包的退款狀態已經變了，請重新整理後再試。",
+      "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 金鑰} other {工作室管理員的 OpenRouter 金鑰}}只支付智能體的模型；聯網搜尋、圖片搜尋和網頁讀取在我們的服務上執行，要用點數支付。",
       "refund_offline_contract": "企業點數退款請聯絡合約負責人。"
     },
     "auth": {
@@ -59,15 +59,15 @@
     "studio": {
       "slug_taken": "該網址名稱已被使用，請換一個。",
       "team_limit_reached": "{limit, plural, =0 {你目前的會員等級不支援建立團隊工作室，升級後即可建立。} other {你目前的會員等級最多可建立 # 個團隊工作室，升級可建立更多。}}",
-      "email_not_registered": "該電子郵件尚未註冊。",
+      "email_not_registered": "沒有以這個電子郵件註冊的帳號。",
       "already_member": "該使用者已是成員。",
       "already_invited": "該使用者已有一個待確認的邀請。",
       "cannot_modify_personal": "個人工作室無法管理成員。",
-      "remove_last_admin": "移除前請先轉讓管理員。",
+      "remove_last_admin": "移除前請先轉讓管理員角色。",
       "cannot_change_admin_role": "管理員角色只能透過轉讓變更。",
       "member_limit_reached": "{limit, plural, =0 {這個工作室的會員等級不支援新增成員，升級後即可新增。} other {這個工作室的會員等級最多可有 # 位成員，升級可新增更多。}}",
       "member_limit_reached_for_invitee": "這個工作室的成員名額已滿，請聯絡它的管理員騰出名額。",
-      "leave_last_admin": "退出這個工作室前請先轉讓管理員。",
+      "leave_last_admin": "退出這個工作室前請先轉讓管理員角色。",
       "transfer_credits_designated": "還有點數包指定給這個工作室。請先在頭像選單 →「點數」→「指定」裡解除指定，再發起轉讓。",
       "designation_during_transfer": "這個工作室有待確認的轉讓，撤回或轉讓結束後才能再為它指定點數包。",
       "email_not_registered_no_mail": "此電子郵件尚未註冊。這個部署未啟用電子郵件，無法邀請尚未註冊的電子郵件地址。",
@@ -76,7 +76,7 @@
     "project": {
       "join_already_member": "你已經是這個專案的成員。",
       "join_already_pending": "你已經申請加入這個專案，正在等擁有者答覆。",
-      "email_not_registered": "該電子郵件尚未註冊。",
+      "email_not_registered": "沒有以這個電子郵件註冊的帳號。",
       "already_member": "該使用者已有存取權限。",
       "already_invited": "該使用者已有一個待確認的邀請。",
       "limit_reached": "{limit, plural, =0 {這個工作室的會員等級不支援建立專案，升級後即可建立。} other {這個工作室的會員等級最多可建立 # 個專案，升級可建立更多。}}",
@@ -104,9 +104,9 @@
     },
     "conversation": {
       "not_found": "找不到這個對話",
-      "attachment_not_found": "找不到這個附件",
-      "attachment_not_yours": "這個附件不屬於你",
-      "attachment_limit_reached": "這個對話的附件已達上限 {limit} 個，請先刪除一些再上傳。"
+      "attachment_not_found": "找不到這項附加內容",
+      "attachment_not_yours": "這項附加內容不屬於你",
+      "attachment_limit_reached": "這個對話的附加檔案已達上限 {limit} 個，請先刪除一些再上傳。"
     },
     "canvas": {
       "prompt_not_taken": "這個模型在目前設定下不接受風格。移除風格後再生成。",
@@ -127,11 +127,11 @@
     "chat": {
       "message_too_long": "這則訊息太長了。最多 {limit, number} 個字元，這則有 {actual, number} 個。",
       "attachments_too_long": "附加的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
-      "attachments_too_many": "附加的內容太多了。最多 {limit, number} 項，這則有 {actual, number} 項。",
+      "attachments_too_many": "附加的內容太多了。最多 {limit, number} 項，這則訊息有 {actual, number} 項。",
       "shared_spaces_too_long": "從空間讀到的內容太長了。合計最多 {limit, number} 個字元，現在有 {actual, number} 個。",
-      "selected_nodes_too_many": "列出的選取節點太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
-      "spaces_too_many": "列出的空間太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
-      "references_too_many": "引用附件的次數太多。一則訊息最多 {limit, number} 次，這則有 {actual, number} 次。",
+      "selected_nodes_too_many": "列出的選取節點太多了。最多 {limit, number} 個，這則訊息列出 {actual, number} 個。",
+      "spaces_too_many": "列出的空間太多了。最多 {limit, number} 個，這則訊息列出 {actual, number} 個。",
+      "references_too_many": "引用附加內容的次數太多。一則訊息最多 {limit, number} 次，這則有 {actual, number} 次。",
       "ask_not_found": "這段對話裡沒有這張問題卡片。",
       "ask_already_answered": "這張問題卡片已經回答過了。",
       "model_unavailable": "所選模型已無法使用。",
@@ -153,7 +153,7 @@
       },
       "studio_transfer": {
         "subject": "{initiator} 想把 {studio} 轉讓給你",
-        "lead": "<b>{initiator}</b> 想讓你成為工作室 <b>{studio}</b> 的<code>管理員</code>。",
+        "lead": "<b>{initiator}</b> 想把工作室 <b>{studio}</b> 的<code>管理員</code>轉讓給你。",
         "action": "查看這次轉讓"
       },
       "project_transfer": {
@@ -193,14 +193,14 @@
         "footer_enterprise": "你的儲存空間由協議約定，聯絡我們調整。"
       },
       "credit_arrival": {
-        "subject": "{credits} 點數已到帳",
+        "subject": "{credits} 點數已存入你的帳號",
         "lead_trial": "註冊贈送的 <b>{credits}</b> 點數已到帳。",
         "lead_compensation": "我們給你的帳號補償了 <b>{credits}</b> 點數。",
         "lead_gift": "我們給你的帳號贈送了 <b>{credits}</b> 點數。",
-        "lead_enterprise": "企業購買的 <b>{credits}</b> 點數已到帳。",
+        "lead_enterprise": "企業購買的 <b>{credits}</b> 點數已存入你的帳號。",
         "repaid": "其中 <b>{repaid}</b> 點數已抵扣欠款，可用 <b>{available}</b> 點數。",
         "studio": "這些點數可以在工作室 <b>{studio}</b> 裡使用。",
-        "unassigned": "這些點數還沒有指定給工作室。請在頭像選單 →「點數」→「指定」裡指定後再使用。"
+        "unassigned": "這些點數還沒有指定給工作室。請在頭像選單 →「點數」→「指定」裡指定，指定後才能消耗。"
       },
       "password_reset": {
         "subject": "重設密碼",
@@ -218,7 +218,7 @@
       "signup_code": {
         "subject": "你的驗證碼",
         "lead": "在註冊頁面輸入下方的驗證碼，完成建立帳號。",
-        "footer": "驗證碼將在 {minutes, plural, other {# 分鐘}}後過期。如果不是你本人操作，可以忽略這封郵件。"
+        "footer": "驗證碼將在 {minutes, plural, other {# 分鐘}}後過期。如果你沒有嘗試註冊，可以忽略這封郵件。"
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀請你加入 {project}",
@@ -238,11 +238,11 @@
       "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
       "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
-      "joinClipCount": "拼接需要 2 到 {max} 段。",
+      "joinClipCount": "拼接需要 2 到 {max} 個片段。",
       "runTooLong": "這個影片太長，一次執行處理不了（需要超過 {max} 個編碼作業）。請選擇較少或較短的輸出。",
       "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
       "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
-      "anchorOutsideRange": "框選所在的影格不在擦除區間內。請在區間內的影格上框選。",
+      "anchorOutsideRange": "你選取時所在的影格不在擦除區間內。請在區間內的影格上選取。",
       "trackingRunning": "追蹤仍在執行中，完成後再試。",
       "trackingStale": "追蹤結果與目前的選取範圍不再一致。請重新追蹤選取範圍。",
       "transparentSource": "這個工具不支援含透明背景的影片。",
@@ -252,11 +252,11 @@
       "lipSyncDurationOutOfRange": "{max, select, none {這個模型的結果時長需在 {min} 秒以上。} other {這個模型的結果時長需在 {min}–{max} 秒之間。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物追蹤只能處理 {min} 秒以上的影片。} other {人物追蹤只能處理 {min}–{max} 秒的影片。}}",
       "lipSyncTooManyPeople": "對口型一次最多支援 {max} 個人物。",
-      "lipSyncTooManyDialogues": "對口型最多支援 {max} 行對白。",
+      "lipSyncTooManyDialogues": "對口型最多支援 {max} 句台詞。",
       "lipSyncPeopleRunning": "人物偵測仍在執行，完成後再試。",
       "lipSyncPeopleStale": "偵測出的人物已和這個影片對不上，請重新偵測人物。",
-      "lipSyncStepTooLong": "這次對口型太長，單一處理步驟無法完成。請縮短對白或影片。",
-      "lipSyncAnchorTooLate": "偵測人物的影格離影片開頭太遠，一次追蹤不回去。請在更前面的影格上偵測人物，或換一段更短、解析度更低的影片。"
+      "lipSyncStepTooLong": "這次執行的對口型太長，單一處理步驟無法完成。請縮短對白或影片。",
+      "lipSyncAnchorTooLate": "偵測人物的影格離影片開頭太遠，無法在一次執行中追蹤回去。請在更前面的影格上偵測人物，或換一段更短、解析度更低的影片。"
     },
     "idempotency": {
       "missing": "頁面已更新，請重新整理後再試。",
@@ -297,10 +297,10 @@
         "item_characters_max": "{model} 的{field}每條最多 {max, number} 個字元。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 個漢字。",
-        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓文字算 3 位元組，一個英文字母算 1 位元組）。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
         "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
         "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 無法使用目前的設定，請修改設定或換個模型。"
+        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。"
       },
       "input_field": {
         "prompt": "文字",
@@ -320,7 +320,7 @@
       "disabled": "這個部署沒有開啟自帶金鑰。",
       "upstream_not_offered": "這裡不接受這家的金鑰。",
       "key_malformed": "金鑰格式不對，請檢查是否多了字元後重新貼上。",
-      "key_not_connected": "這把金鑰連不上，請檢查後再試。",
+      "key_not_connected": "這把金鑰無法連線，請檢查後再試。",
       "model_choice_refused": "這家供應商無法用你已儲存的金鑰執行這個模型。"
     },
     "spend_cap": {
@@ -335,7 +335,7 @@
       "saveFailed": "選擇的模型沒有儲存，已恢復原來的選擇"
     },
     "composer": {
-      "chipsAria": "已選的引用",
+      "chipsAria": "已選取的引用",
       "placeholder": "問點什麼，或者把畫布上的東西交給我…",
       "inputAria": "對話輸入框",
       "send": "傳送",
@@ -353,7 +353,7 @@
       "attachTooLarge": "{filename} 太大，無法附加",
       "attachUnavailable": "暫時無法附加，請重試。",
       "sendUnavailable": "暫時無法傳送，請重試。",
-      "atEmpty": "沒有可引用的附件"
+      "atEmpty": "沒有可引用的附加內容"
     },
     "empty": {
       "greetingWithName": "嗨，{name}！",
@@ -386,7 +386,7 @@
           }
         },
         "art_director": {
-          "intro": "我來定視覺：畫風、色彩、場景和服化道",
+          "intro": "我來定視覺風格：畫面風格、色彩、場景、服裝和道具",
           "quick": {
             "q1": "幫我給這個故事出幾個視覺方向",
             "q2": "幫我做一份風格表：色板、光線、材質",
@@ -517,7 +517,7 @@
         "proposeScene": "擬 3D 生成建議"
       },
       "proposingSceneGeneration": "正在擬一份 3D 生成建議",
-      "readGaveUp": "沒能讀取空間。傳一則訊息即可繼續。"
+      "readGaveUp": "沒能讀取空間。傳送一則訊息即可繼續。"
     },
     "loadEarlier": "載入更早的訊息",
     "conversation": {
@@ -654,7 +654,7 @@
     "instructions": {
       "open": "專案指令",
       "title": "專案指令",
-      "description": "這裡寫的內容會在這個專案的每次對話中傳給智能體，所有成員共用。",
+      "description": "這裡寫的內容會在這個專案的每次對話中傳送給智能體，所有成員共用。",
       "placeholder": "例如：回覆用英文；配色只用藍和白。",
       "atLimit": "已達到 {max, number} 字元上限",
       "lastEdited": "最後由 {name} 編輯於 {time}",
@@ -696,9 +696,9 @@
         "general": "什麼都能幫，照常規出片流程推進",
         "screenwriter": "故事、結構、角色、對白、劇本格式",
         "director": "整體風格、節奏、表演、鏡頭意圖",
-        "art_director": "視覺風格、色彩、場景、服化道",
+        "art_director": "視覺風格、色彩、場景、服裝、道具",
         "storyboard_artist": "分鏡表、景別、機位、運鏡、時長",
-        "character": "故事裡的一個角色：形象、出場鏡頭、表演"
+        "character": "你作品裡的一個角色：形象、出場鏡頭、表演"
       },
       "roleEditor": {
         "content": "角色內容",
@@ -772,7 +772,7 @@
     },
     "emptyState": {
       "title": "畫布是空的",
-      "hint": "拖入素材到畫布，或從左側選單選擇節點類型建立"
+      "hint": "把素材拖曳到畫布上，或從左側選單選一種節點類型來建立"
     },
     "nodePlaceholder": {
       "text": "雙擊書寫",
@@ -781,7 +781,7 @@
       "audio": "雙擊上傳",
       "3d": "雙擊上傳 3D 模型",
       "web": "雙擊嵌入網址",
-      "rightClickHint": "右鍵可生成等更多",
+      "rightClickHint": "按右鍵可生成等更多",
       "peer": {
         "upload": "{name} 正在上傳",
         "readText": "{name} 正在讀取檔案",
@@ -809,7 +809,7 @@
       "remote": "這項內容正被他人移動。"
     },
     "annotation": {
-      "placeholder": "寫點什麼 · Enter 確認",
+      "placeholder": "寫下註解 · Enter 確認",
       "replyPlaceholder": "回覆",
       "edited": "已編輯",
       "edit": "編輯",
@@ -836,9 +836,9 @@
     "generatePanel": {
       "relaxedModeration": {
         "title": "申請寬鬆審核",
-        "hint": "放寬模型的內容審核，僅限企業版",
-        "bodySelf": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用，把下面這封郵件寄給我們，簽約後就能開啟。",
-        "bodyAdmin": "開啟後，模型對內容的審核會放寬。只有與我們簽約的企業版能使用。這個專案由工作室管理員付費，需要工作室管理員的帳號開通企業版。",
+        "hint": "放寬模型的內容審核，僅限企業版帳號",
+        "bodySelf": "開啟後，模型對內容的審核會放寬。只有已與我們簽署協議的企業版帳號能使用，把下面這封郵件寄給我們，簽署協議後就能開啟。",
+        "bodyAdmin": "開啟後，模型對內容的審核會放寬。只有已與我們簽署協議的企業版能使用。這個專案由工作室管理員付費，需要工作室管理員的帳號開通企業版。",
         "to": "收件人",
         "subject": "主旨",
         "copy": "複製郵件",
@@ -861,8 +861,8 @@
       "refuseExecuteTooLong": "文字超過 {max, number} 字元上限",
       "refuseInsertTypeUnused": "這個模型的參考不收{kind, select, image {圖片} audio {音訊} video {影片} other {這類素材}}",
       "exit": "退出",
-      "promptPlaceholder": "描述你想要生成的圖片內容，@ 引用參考",
-      "mentionEmpty": "沒有可引用的內容",
+      "promptPlaceholder": "描述你想要生成的圖片內容，@ 新增參考",
+      "mentionEmpty": "沒有可引用的參考內容",
       "voicePlaceholder": "未選音色",
       "voiceSearchPlaceholder": "搜尋音色…",
       "voiceSampleLanguage": "試聽",
@@ -872,8 +872,8 @@
       "voiceMoreError": "載入更多音色失敗",
       "voiceRetry": "重試",
       "voiceSample": "播放 {name}",
-      "audioPromptPlaceholder": "寫下要唸的台詞，@ 引用參考",
-      "sfxPromptPlaceholder": "描述想要的聲音，@ 引用參考",
+      "audioPromptPlaceholder": "寫下要朗讀的台詞，@ 新增參考",
+      "sfxPromptPlaceholder": "描述想要的聲音，@ 新增參考",
       "audioLegacyNoPrompt": "此節點過舊。請建立新的音訊節點。",
       "audioParams": "參數",
       "voiceStability": "穩定性",
@@ -886,7 +886,7 @@
       "selectFirstFrameFromCanvas": "在畫布上選一張圖片作為首幀",
       "selectEndFrameFromCanvas": "在畫布上選一張圖片作為尾幀",
       "selectCharacterImageFromCanvas": "在畫布上選一張圖片作為角色",
-      "selectDrivingVideoFromCanvas": "在畫布上選一段影片來驅動動作",
+      "selectDrivingVideoFromCanvas": "在畫布上選一段驅動影片，用它帶出動作",
       "selectDrivingAudioFromCanvas": "在畫布上選一段音訊，口型跟著它動",
       "exitSelect": "退出",
       "locateSource": "定位到來源節點",
@@ -922,7 +922,7 @@
       "generateAudio": "生成音訊",
       "imageParams": "參數",
       "videoParams": "參數",
-      "videoPromptPlaceholder": "描述你想生成的影片，@ 引用參考",
+      "videoPromptPlaceholder": "描述你想生成的影片，@ 新增參考",
       "errorNoReferenceMention": "還缺{kind, select, video {一段參考影片} audio {一段參考音訊} image {一張參考圖片} imageOrVideo {一張參考圖片或一段參考影片} other {參考素材}}——先把它連到這個節點，再在提示詞裡輸入 @ 引用它。",
       "firstFrame": "首幀",
       "firstFrameTip": "選一張圖片作為影片的第一幀",
@@ -943,15 +943,15 @@
       "errorNoSourceVideo": "先選一段影片",
       "selectSourceVideoFromCanvas": "在畫布上選一段影片",
       "leftAudio": "左側音訊",
-      "leftAudioTip": "選左邊那個人的音訊",
+      "leftAudioTip": "選左邊說話人的音訊",
       "removeLeftAudio": "移除左側音訊",
       "errorNoLeftAudio": "先選左側音訊",
-      "selectLeftAudioFromCanvas": "在畫布上選左邊那個人的音訊",
+      "selectLeftAudioFromCanvas": "在畫布上選左邊說話人的音訊",
       "rightAudio": "右側音訊",
-      "rightAudioTip": "選右邊那個人的音訊",
+      "rightAudioTip": "選右邊說話人的音訊",
       "removeRightAudio": "移除右側音訊",
       "errorNoRightAudio": "先選右側音訊",
-      "selectRightAudioFromCanvas": "在畫布上選右邊那個人的音訊",
+      "selectRightAudioFromCanvas": "在畫布上選右邊說話人的音訊",
       "drivingAudio": "驅動音訊",
       "drivingVideoTip": "選一段影片，它的動作會被套到角色上",
       "drivingAudioTip": "選一段音訊，口型會跟著它動",
@@ -969,13 +969,13 @@
       "errorNoRefAudio": "先選一段聲音樣本",
       "selectRefAudioFromCanvas": "選一段音訊，用它的聲音來說話",
       "musicSong": "整曲",
-      "musicSongTip": "選一個音訊節點，照它寫一首新的",
+      "musicSongTip": "選一個音訊節點，照它寫一首新的歌",
       "removeMusicSong": "移除整曲",
       "musicVocal": "人聲",
       "musicVocalTip": "選一個音訊節點，用它的聲音唱",
       "removeMusicVocal": "移除人聲",
-      "selectMusicVocalFromCanvas": "選一段歌聲",
-      "selectSoundVideoFromCanvas": "選一段要配音的影片",
+      "selectMusicVocalFromCanvas": "選一段歌唱的聲音",
+      "selectSoundVideoFromCanvas": "選一段要配樂或配上聲音的影片",
       "musicMelody": "旋律",
       "musicMelodyTip": "選一個音訊節點，跟著它的旋律寫",
       "removeMusicMelody": "移除旋律",
@@ -1002,8 +1002,8 @@
       "refuseExecuteNoSpeakers": "請填好說話人",
       "refuseExecuteNoLines": "至少寫一句台詞",
       "refuseExecuteParamEmpty": "先填寫{name}",
-      "dialogueAddLine": "新增一句",
-      "dialogueLinePlaceholder": "{name} 說的話",
+      "dialogueAddLine": "新增台詞",
+      "dialogueLinePlaceholder": "{name} 的台詞",
       "audioSettings": "音色與設定",
       "audioVoice": "音色",
       "audioReadingMode": "朗讀方式",
@@ -1044,7 +1044,7 @@
         "duration": "時長",
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
-        "keep_original_sound": "保留原聲",
+        "keep_original_sound": "保留原始聲音",
         "relaxed_moderation": "寬鬆審核",
         "prime": "Prime",
         "dynamic_range": "動態範圍",
@@ -1064,7 +1064,7 @@
         "delight": "去除光照",
         "geometry_quality": "幾何品質",
         "smart_low_poly": "智慧低面數",
-        "generate_parts": "拆分部件",
+        "generate_parts": "拆分部位",
         "face_limit": "面數上限",
         "auto_size": "自動尺寸",
         "export_uv": "匯出 UV",
@@ -1093,7 +1093,7 @@
         "shot": "鏡頭 {n, number}",
         "removeShot": "移除",
         "addShot": "新增鏡頭",
-        "shotPlaceholder": "描述這個鏡頭，@ 引用參考",
+        "shotPlaceholder": "描述這個鏡頭，@ 新增參考",
         "shotCapReached": "最多 {max, number} 個鏡頭",
         "noSecondToSpare": "延長影片總時長才能再新增鏡頭",
         "single": "單鏡頭",
@@ -1125,7 +1125,7 @@
         "reset": "重設",
         "loadFailed": "3D 視圖載入失敗，重新整理頁面後可用"
       },
-      "editProposalMarks": "請以你的內容取代大括號內的文字。橘色的注意事項不會傳給模型。",
+      "editProposalMarks": "請以你的內容取代大括號內的文字。橘色的注意事項不會傳送給模型。",
       "notePrefix": "注意事項：",
       "integerBlank": "留空為自動",
       "ownKeyLabel": "你的金鑰",
@@ -1269,8 +1269,8 @@
       "countTip": "{status} · {count}",
       "action": {
         "retry": "重試",
-        "finish": "已讀",
-        "clear": "已讀",
+        "finish": "標為已讀",
+        "clear": "標為已讀",
         "view": "查看"
       },
       "elapsed": "已執行 {duration}",
@@ -1291,7 +1291,7 @@
         "expired": "它逾時了。",
         "no_result": "這次執行沒有產出內容。",
         "source_unreachable": "這個網址打不開。",
-        "source_cut_off": "這個網址的內容沒傳完就斷了。",
+        "source_cut_off": "這個網址在檔案傳送完成前就中斷了。",
         "unsupported_type": "{kind, select, image {不是支援的格式，圖片只收 {formats}。} video {不是支援的格式，影片只收 {formats}。} audio {不是支援的格式，音訊只收 {formats}。} other {不是支援的格式。}}",
         "empty": "沒有拿到任何內容。",
         "internal": "伺服器內部錯誤。",
@@ -1300,7 +1300,7 @@
         "declined": "模型拒絕了這次請求。",
         "media_refused": "模型不接受這個檔案。",
         "tool_failed": "工具沒能處理這個檔案。",
-        "no_audio_track": "{kind, select, audio {這段音訊讀不出聲音。} other {這個影片沒有音軌。}}",
+        "no_audio_track": "{kind, select, audio {這段音訊沒有可讀取的聲音。} other {這個影片沒有音軌。}}",
         "cut_short": "內容太長，沒能轉寫完。",
         "upstream_failed": "上一步沒有生成出來，這一步沒有執行。",
         "missing_source": "這個模型需要一個來源，這一步沒有給，所以沒有執行。",
@@ -1312,10 +1312,10 @@
         "account_inactive": "輪到這一步時，執行它的帳號無法開始執行，沒有執行。",
         "no_access": "輪到這一步時，執行它的人已不能編輯這個專案，沒有執行。",
         "cancelled": "已取消。",
-        "input_refused": "{model} 無法使用目前的設定，請修改設定或換個模型。",
+        "input_refused": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
-        "relaxed_moderation_not_allowed": "寬鬆審核只提供給簽約的企業版，沒有執行。",
-        "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的金鑰：金鑰無效。到自帶金鑰設定換金鑰。} no_balance {你的 {upstream} 金鑰餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用你的金鑰跑不了這個模型。到自帶金鑰設定換一家上游。} rate_limited {{upstream} 在限制你這把金鑰的請求，稍後再試。} other {你的 {upstream} 金鑰出錯了。到自帶金鑰設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了工作室管理員的金鑰：金鑰無效。請工作室管理員換金鑰。} no_balance {工作室管理員的 {upstream} 金鑰餘額不足。請工作室管理員去 {upstream} 儲值。} model_not_found {{upstream} 用工作室管理員的金鑰跑不了這個模型。請工作室管理員換一家上游。} rate_limited {{upstream} 在限制工作室管理員這把金鑰的請求，稍後再試。} other {工作室管理員的 {upstream} 金鑰出錯了。請工作室管理員檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把金鑰：金鑰無效。到自帶金鑰設定換金鑰。} no_balance {{upstream} 的金鑰餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用這把金鑰跑不了這個模型。到自帶金鑰設定換一家上游。} rate_limited {{upstream} 在限制這把金鑰的請求，稍後再試。} other {{upstream} 的金鑰出錯了。到自帶金鑰設定檢查。}}}}",
+        "relaxed_moderation_not_allowed": "寬鬆審核只提供給已簽署協議的企業版帳號，因此沒有執行。",
+        "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的金鑰：金鑰無效。到自帶金鑰設定換金鑰。} no_balance {你的 {upstream} 金鑰餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 不為你的金鑰提供這個模型。到自帶金鑰設定選另一家上游。} rate_limited {{upstream} 在限制你這把金鑰的請求，稍後再試。} other {你的 {upstream} 金鑰呼叫失敗。到自帶金鑰設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了工作室管理員的金鑰：金鑰無效。請工作室管理員換金鑰。} no_balance {工作室管理員的 {upstream} 金鑰餘額不足。請工作室管理員去 {upstream} 儲值。} model_not_found {{upstream} 不為工作室管理員的金鑰提供這個模型。請工作室管理員選另一家上游。} rate_limited {{upstream} 在限制工作室管理員這把金鑰的請求，稍後再試。} other {工作室管理員的 {upstream} 金鑰呼叫失敗。請工作室管理員檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把金鑰：金鑰無效。到自帶金鑰設定換金鑰。} no_balance {{upstream} 的金鑰餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 不為這把金鑰提供這個模型。到自帶金鑰設定選另一家上游。} rate_limited {{upstream} 在限制這把金鑰的請求，稍後再試。} other {{upstream} 的金鑰呼叫失敗。到自帶金鑰設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的金鑰已被取代或刪除，請重新執行。} other {你這次執行用的 {upstream} 金鑰已被取代或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的工作室管理員的金鑰已被取代或刪除，請重新執行。} other {這次執行用的工作室管理員的 {upstream} 金鑰已被取代或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的金鑰已被取代或刪除，請重新執行。} other {這次執行用的 {upstream} 金鑰已被取代或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
         "upstream_not_offered": "這次執行用的上游在這裡已不再提供 {model}，請重新執行。",
@@ -1354,7 +1354,7 @@
     "miniTool": {
       "image": {
         "remove-bg": {
-          "label": "去背景"
+          "label": "去除背景"
         },
         "upscale": {
           "label": "放大"
@@ -1375,7 +1375,7 @@
           "option": {
             "aspect": {
               "free": "自由",
-              "original": "原圖比例"
+              "original": "原始比例"
             }
           }
         },
@@ -1494,7 +1494,7 @@
           "label": "擦除"
         },
         "remove-bg": {
-          "label": "去背景"
+          "label": "去除背景"
         },
         "extract-frames": {
           "label": "擷取影格"
@@ -1695,14 +1695,14 @@
         "reset": "重設",
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
-        "ratioTooLarge": "超出外擴能做的最大尺寸",
+        "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
         "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
         "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再新增一個片段才能執行。",
-        "joinTooMany": "最多 {n} 段",
+        "joinTooMany": "最多 {n} 個片段",
         "outputsNote": "結果放進 {count} 個新節點：{names}"
       },
       "adjust": {
@@ -1801,7 +1801,7 @@
         "trackingEstimate": "預計 {credits}",
         "trackingActual": "已用 {credits}",
         "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
-        "anchorOutsideRange": "請在區間內的影格上框選。",
+        "anchorOutsideRange": "請在區間內的影格上框出選取範圍。",
         "expandTooLong": "外擴支援最長 {max} 秒的影片。",
         "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。",
         "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
@@ -1811,7 +1811,7 @@
         "trackingReview": "檢查追蹤結果",
         "noCuts": "新增切點或執行場景偵測。",
         "detectAgain": "重新偵測",
-        "preserveAudio": "保留音軌",
+        "preserveAudio": "保留音訊",
         "resultsReady": "輸出已就緒",
         "cutSummary": "{cuts} 個切點 · {segments} 段",
         "segmentPreview": "預覽 · {start} – {end}",
@@ -1843,12 +1843,12 @@
         "identifyingPeople": "正在偵測人物…",
         "peopleEmpty": "找不到合適人物，可重新偵測或更換來源影片。",
         "peopleIdle": "偵測人物後選擇目標。",
-        "personCapReached": "最多 {count} 個人物",
+        "personCapReached": "人物上限：{count}",
         "personNumber": "人物 {number}",
         "pickAudio": "在畫布上選擇一個音訊節點。",
         "removeDialogue": "移除對白",
         "lipSyncDurationRange": "{max, select, none {這個模型支援 {min} 秒以上，目前結果為 {duration} 秒。} other {這個模型支援 {min}–{max} 秒，目前結果為 {duration} 秒。}}",
-        "lipSyncTrackingRange": "{max, select, none {人物追蹤支援 {min} 秒以上的影片，這次用到 {length} 秒。} other {人物追蹤支援 {min}–{max} 秒的影片，這次用到 {length} 秒。}}",
+        "lipSyncTrackingRange": "{max, select, none {人物追蹤支援 {min} 秒以上的影片，這次執行用到 {length} 秒。} other {人物追蹤支援 {min}–{max} 秒的影片，這次執行用到 {length} 秒。}}",
         "choosePerson": "選擇人物",
         "chooseDialogueAudio": "選擇",
         "redetectPeople": "重新偵測",
@@ -1867,16 +1867,16 @@
         "timelineComposition": "合成時間線",
         "timelineEmpty": "時間線為空",
         "timelineProperties": "片段設定",
-        "timelineExportHint": "依目前時間線匯出為一個新影片節點。",
+        "timelineExportHint": "匯出會依目前時間線建立一個新影片節點。",
         "transitionTooShort": "片段太短，無法加入轉場",
         "timelineSlotHint": "選擇一部影片，與目前影片組成轉場。",
         "clipDuration": "片段時長",
         "overlapLimit": "最長 {limit}，即較短片段時長的一半。",
         "transitionDurationInvalid": "請輸入 {min} 到 {max} 秒。",
-        "selectedClip": "目前片段",
+        "selectedClip": "選取的片段",
         "selectedClipEmpty": "選取片段以編輯設定。",
         "transitionBetween": "中間轉場",
-        "timelineInstructions": "拖曳片段兩端調整入出點，用「交換順序」調換兩段順序，設定兩段之間的轉場，播放預覽後匯出。",
+        "timelineInstructions": "拖曳片段兩端調整入點和出點，用「交換順序」調換兩段順序，設定兩段之間的轉場，播放預覽後匯出。",
         "videoInputs": "影片輸入",
         "addVideoSlot": "新增影片",
         "pickVideo": "按一下影片節點填入槽位，按 Esc 結束選擇。",
@@ -1905,7 +1905,7 @@
         "music-video": "音樂 MV",
         "ecommerce": "電商廣告",
         "product-showcase": "產品展示",
-        "promo": "宣傳片與品牌故事",
+        "promo": "宣傳影片與品牌故事",
         "food": "美食",
         "spaces": "空間、改造與房產",
         "fashion": "時裝型錄",
@@ -1915,18 +1915,18 @@
         "film-styles": "名作畫風",
         "cinematic": "電影感短片與預告",
         "speed": "運動與速度",
-        "sound": "配樂、音效與配音",
+        "sound": "聲音、配樂與配音",
         "video-remix": "改編既有影片",
         "comic-drama": "漫劇"
       },
       "storyboard-grid-25": {
         "name": "25 宮格分鏡",
-        "description": "一張 5×5 的連續畫面，用來生成影片",
+        "description": "同一個故事的 5×5 連續畫面，用來生成影片",
         "prompt": "以 [📎 角色或場景] 為參考，生成一張圖：正好 5 行 5 列、共 25 格的時序分鏡圖，格子之間用細白線隔開，從左到右、從上到下按時間順序連續發生。故事：{✏️ 故事內容}。每一格的人物、服裝、場景和光線都與參考圖一致。景別和機位逐格變化，像電影分鏡。不出現文字和編號。",
         "input": {
           "reference": {
             "name": "角色或場景",
-            "note": "先放入角色或場景參考圖，再生成"
+            "note": "先新增角色或場景參考圖，再生成"
           }
         }
       },
@@ -1937,11 +1937,11 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           },
           "setting": {
             "name": "場景",
-            "note": "可選：放入一張地點的圖片；不放的話，格子裡會編一個符合故事的地點"
+            "note": "可選：新增一張地點的圖片；不新增的話，格子裡會編一個符合故事的地點"
           }
         }
       },
@@ -1958,18 +1958,18 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成分鏡表"
+            "note": "先新增一張你的角色圖片，再生成分鏡表"
           }
         }
       },
       "comic-page": {
         "name": "漫畫頁",
-        "description": "用你的角色畫一頁漫畫，對白框留空",
+        "description": "用你的角色畫一張漫畫頁，對白框留空",
         "prompt": "一頁直式漫畫，五到六格。主角是 [📎 角色]：臉、髮型和衣服都和圖裡一樣，用這頁的畫風來畫，每一格裡都一樣。閱讀順序：{✏️ 閱讀順序，例如從左到右、從上到下}。畫風：{✏️ 畫風，例如帶網點的黑白漫畫}。每一格發生什麼：{✏️ 每格內容，例如 1 雨中街道的遠景，2 她發現一只濕透的小貓，3 小貓眼睛的特寫，4 她把小貓藏進外套，5 她在家裡抱著小貓笑}。格子大小跟著節奏：關鍵時刻用大格，快節拍用小格。全頁線條粗細和網點統一。有人說話的地方畫對白框，對白框留空，尾巴指向說話的人。整頁不出現任何文字。",
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
@@ -1980,7 +1980,7 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
@@ -1991,7 +1991,7 @@
         "input": {
           "page": {
             "name": "漫畫頁",
-            "note": "先放入你的漫畫頁、條漫或分鏡圖，再生成"
+            "note": "先新增你的漫畫頁、條漫或分鏡圖，再生成"
           }
         }
       },
@@ -2007,7 +2007,7 @@
         "input": {
           "page": {
             "name": "漫畫頁",
-            "note": "先放入你的漫畫頁，再生成"
+            "note": "先新增你的漫畫頁，再生成"
           }
         }
       },
@@ -2017,7 +2017,7 @@
         "prompt": "一張 16:9 橫式的劇集場景全景圖，畫面裡沒有人：{✏️ 地點，例如夜裡狹小的醫院休息室}。看得清人會站在哪裡、怎麼走動：地面、牆和關鍵的家具、道具，{✏️ 關鍵道具，例如一台自動販賣機、一張舊沙發和一扇對著走廊的窗}。一個光源：{✏️ 光源，例如沙發上方一根閃爍的日光燈管}，看得出光落在哪裡、影子在哪裡。平視角度，廣角鏡頭，從近到遠全部清晰。有生活痕跡的真實細節，像一張電影劇照。沒有人，沒有文字。"
       },
       "drama-single-scene": {
-        "name": "雙人對手戲",
+        "name": "單場雙人對手戲",
         "description": "兩個角色在一個場景裡演一場帶台詞的戲",
         "prompt": "(💡 先生成場景)一段 15 秒、橫式、有聲音的劇情戲，一鏡到底，畫面裡恰好兩個人：第一個是 [📎 角色甲] 裡的人，第二個是 [📎 角色乙] 裡的人。每張圖只取那個人：臉、髮型、體型和衣服。地點是 [📎 場景] 裡的地方：只取它的房間、家具和光線，不拿它當第一格畫面。情境：{✏️ 兩人的關係和這場戲的利害，例如一對姊妹，姊姊瞞著妹妹母親生病的事}。第一格畫面兩人已經站好位置：{✏️ 兩人各站在哪裡，例如姊姊在窗邊，妹妹在門口}。0–4 秒：{✏️ 第一拍，例如妹妹舉起一封醫院的信}。4–9 秒：{✏️ 第二拍，例如姊姊轉身看見，愣住}。9–15 秒：{✏️ 最後一拍，例如姊姊開口回答，然後移開視線}。兩人說{✏️ 語言，例如中文}，每句台詞都短，不超過八個詞：{✏️ 台詞，例如妹妹：「你知道多久了？」姊姊：「從春天開始。」}。每個反應都接著對方剛做的事：先看，停一下，再動。鏡頭：中景，誰說話就緩緩推向誰。一個光源：{✏️ 光源，例如窗外灰白的天光}。聲音：房間裡的安靜、兩人的說話聲、衣料和呼吸聲。沒有音樂，畫面裡不出現文字。",
         "node": {
@@ -2029,11 +2029,11 @@
         "input": {
           "character-a": {
             "name": "角色甲",
-            "note": "先放入第一個角色的圖片"
+            "note": "先新增第一個角色的圖片"
           },
           "character-b": {
             "name": "角色乙",
-            "note": "先放入第二個角色的圖片"
+            "note": "先新增第二個角色的圖片"
           }
         }
       },
@@ -2044,11 +2044,11 @@
         "input": {
           "character-a": {
             "name": "角色甲",
-            "note": "先放入第一個角色的圖片"
+            "note": "先新增第一個角色的圖片"
           },
           "character-b": {
             "name": "角色乙",
-            "note": "先放入第二個角色的圖片"
+            "note": "先新增第二個角色的圖片"
           }
         }
       },
@@ -2065,7 +2065,7 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張清楚的角色圖片，臉要看得見"
+            "note": "先新增一張清楚的角色圖片，臉要看得見"
           }
         }
       },
@@ -2076,13 +2076,13 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入角色的圖片"
+            "note": "先新增角色的圖片"
           }
         }
       },
       "short-drama-episode": {
         "name": "短劇一集",
-        "description": "一份劇本拍三場，再拼起來",
+        "description": "一份劇本拍三場，再拼接起來",
         "prompt": "[📎 劇本] 裡這部短劇三場中的第 1 場：只演劇本裡寫的第 1 場，15 秒，直式，有聲音，一鏡到底。主角是 [📎 主角] 裡的人：只取這個人的臉、髮型、體型和衣服。人物、地點和光都照劇本寫的來。中景，臉在畫面裡佔得大，誰說話鏡頭就緩緩推向誰。只說劇本「第 1 場」下面寫的台詞，每句只說一次，照劇本寫的說，用劇本的語言；第 2、3 場的台詞一句都不說。結尾停在一個眼神上，引出下一場。沒有音樂，畫面裡不出現文字。",
         "node": {
           "script": {
@@ -2101,11 +2101,11 @@
         "input": {
           "character": {
             "name": "主角",
-            "note": "先放入主角的圖片"
+            "note": "先新增主角的圖片"
           }
         },
         "step": {
-          "more": "想要更多場？先在劇本裡寫上下一場，再複製第 3 場節點，改掉裡面的場次，把上一場連進來後生成。",
+          "more": "想要更多場？先在劇本裡新增下一場，再複製第 3 場節點，改掉裡面的場次，把上一場連進來後生成。",
           "join": "按順序選取各場，按右鍵選「拼接」。"
         }
       },
@@ -2116,7 +2116,7 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
@@ -2138,7 +2138,7 @@
         "input": {
           "subject": {
             "name": "主體",
-            "note": "先放入一張物件或角色的照片，再生成"
+            "note": "先新增一張物件或角色的照片，再生成"
           }
         }
       },
@@ -2155,12 +2155,12 @@
       },
       "anime-action-climax": {
         "name": "動漫戰鬥高潮",
-        "description": "你的角色的熱血戰鬥高潮，帶衝擊幀",
+        "description": "你的角色的熱血動漫戰鬥高潮，帶衝擊幀",
         "prompt": "一段 10 秒、橫式、有聲音的動漫戰鬥高潮，賽璐璐上色，平塗和硬陰影，有限動畫。主角是 [📎 主角]：臉、髮型、衣服和配色都和圖裡一樣，畫成這種動漫風格。場景：{✏️ 場景，例如夜裡殘破的屋頂}。招式：{✏️ 招式，例如一記燃燒的劍斬}。0–3 秒：主角蓄力，周身光環爆開，姿勢停一拍。3–6 秒：向前衝刺，背景布滿速度線，沒有動態模糊。6–7 秒：衝擊幀，一道十字形高光閃過，畫面停半秒。7–10 秒：落地，塵土落下時擺出最後的姿勢。關鍵姿勢停半秒到一秒。聲音：蓄力聲越來越強，一聲呼嘯，一記重擊，然後只剩風聲。畫面裡不出現文字。",
         "input": {
           "hero": {
             "name": "主角",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
@@ -2177,26 +2177,26 @@
         "input": {
           "lead": {
             "name": "主角",
-            "note": "先放入一張主角的圖片，再生成"
+            "note": "先新增一張主角的圖片，再生成"
           },
           "second": {
             "name": "角色二",
-            "note": "先放入一張第二個角色的圖片，再生成"
+            "note": "先新增一張第二個角色的圖片，再生成"
           },
           "third": {
             "name": "角色三",
-            "note": "先放入一張第三個角色的圖片，再生成"
+            "note": "先新增一張第三個角色的圖片，再生成"
           }
         }
       },
       "mv-style-sheet": {
         "name": "MV 風格板",
-        "description": "整支 MV 每一段共用的畫面風格",
+        "description": "整支 MV 影片每一段共用的畫面風格",
         "prompt": "一張 16:9 的 MV 風格板，整張板是同一種畫面風格，歌曲的感覺是{✏️ 歌曲的情緒，例如苦樂參半、躁動不安的深夜城市流行}。視覺方向：{✏️ 方向，例如雨裡的霓虹、濕漉漉的柏油路、1980 年代的東京}。排成一張乾淨的情緒板，中性灰背景：最上面一排五個色塊；下面六張攝影畫面，分別展示光線、材質與質感、服裝和地點，色調和光線全部一致。電影感，帶底片顆粒。不要文字、不要標註、不要標誌。"
       },
       "mv-performer-sheet": {
         "name": "MV 表演者設定板",
-        "description": "按 MV 的畫面風格畫出你的歌手",
+        "description": "按 MV 影片的畫面風格畫出你的歌手",
         "prompt": "(💡 先生成風格板)一張 16:9 橫式設定圖，畫的是 [📎 表演者] 裡的這個人，畫面風格照 [📎 風格板]：左邊一排是同一個人的正面、側面、背面全身像，站直，大小一致；右邊是正面的頭肩特寫。臉、髮型、膚色和體型和 [📎 表演者] 完全一樣。穿著{✏️ 服裝，例如白襯衫外罩一件黑色漆皮長大衣，戴銀戒指}，色調、光線和質感照 [📎 風格板]；板上別的東西一概不要，不要它的排版和色塊。純淺灰背景，均勻柔光。不要文字、不要標註。",
         "node": {
           "style": {
@@ -2207,27 +2207,27 @@
         "input": {
           "performer": {
             "name": "表演者",
-            "note": "先放入歌手或角色的圖片，臉要拍到，再生成設定板。"
+            "note": "先新增歌手或角色的圖片，臉要拍到，再生成設定板。"
           }
         }
       },
       "beat-synced-music-clip": {
-        "name": "卡點 MV 片段",
+        "name": "踩拍子的 MV 片段",
         "description": "按你自己的歌卡點的 15 秒片段",
         "prompt": "一段 15 秒的橫式 MV 片段，主角是 [📎 表演者] 裡的這個人，按 [📎 歌曲片段] 剪接。[📎 歌曲片段] 就是配樂，也是時鐘：原樣使用，不改它的節奏，不加別的音樂或聲音。場景：{✏️ 場景，例如黃昏的天台，城市的燈正一盞盞亮起}。表演者：{✏️ 在做什麼，例如獨自跳舞，副歌一來就轉身看向鏡頭}。臉、髮型和體型和 [📎 表演者] 完全一樣。能量跟著歌走，安靜處收著，起勢處放開。剪接落在強拍上，不要每拍都剪；最大的鏡頭變化留給高潮段落。畫面在最後一個音上俐落停住。畫面裡不出現文字。",
         "input": {
           "song": {
             "name": "歌曲片段",
-            "note": "先放入你的歌，最長 15 秒；歌更長的話，用 工具 → 剪切 截出一段，用截好的片段。片段更短的話，把時長設成它的長度。"
+            "note": "先新增你的歌，最長 15 秒；歌更長的話，用 工具 → 剪切 截出一段，用截好的片段。片段更短的話，把時長設成它的長度。"
           },
           "performer": {
             "name": "表演者",
-            "note": "先放入歌手或舞者的圖片，臉要拍到。"
+            "note": "先新增歌手或舞者的圖片，臉要拍到。"
           }
         }
       },
       "music-first-mv": {
-        "name": "先做音樂再出畫面",
+        "name": "先做音樂再做影片",
         "description": "先生成音樂，再按它剪一段 MV",
         "prompt": "一段 15 秒的橫式 MV 片段，主角是 [📎 表演者] 裡的這個人。配樂是{✏️ 在這裡 @ 你從音樂裡截出的 15 秒}：原樣使用並按它剪接，剪接落在強拍上，不要每拍都剪，最大的鏡頭變化放在它最重的那一下。場景：{✏️ 場景，例如空蕩蕩的保齡球館，粉藍兩色燈光}。表演者：{✏️ 在做什麼，例如沿著球道跳舞，在重拍上定住}。臉、髮型和體型和 [📎 表演者] 完全一樣。畫面裡不出現文字。",
         "node": {
@@ -2239,7 +2239,7 @@
         "input": {
           "performer": {
             "name": "表演者",
-            "note": "先放入歌手或舞者的圖片，臉要拍到。"
+            "note": "先新增歌手或舞者的圖片，臉要拍到。"
           }
         },
         "step": {
@@ -2260,7 +2260,7 @@
       "mv-chorus-performance": {
         "name": "副歌對口型",
         "description": "你的歌手對著鏡頭唱副歌",
-        "prompt": "(💡 先生成演唱定妝，再把它選進角色圖)人物對著鏡頭唱副歌，口型對上人聲的每一個字，{✏️ 演唱的狀態，例如長音時閉上眼，輕輕搖擺，一隻手扶著麥克風}。鏡頭不動。",
+        "prompt": "(💡 先生成演唱定妝，再把它選進角色圖槽)人物對著鏡頭唱副歌，口型對上人聲的每一個字，{✏️ 演唱的狀態，例如長音時閉上眼，輕輕搖擺，一隻手扶著麥克風}。鏡頭不動。",
         "node": {
           "look": {
             "name": "演唱定妝",
@@ -2270,11 +2270,11 @@
         "input": {
           "performer": {
             "name": "表演者",
-            "note": "先放入歌手的圖片，臉要拍到，再生成演唱定妝。"
+            "note": "先新增歌手的圖片，臉要拍到，再生成演唱定妝。"
           },
           "chorus": {
             "name": "副歌",
-            "note": "先放入你的歌，用 工具 → 剪切 截出副歌，再把截好的片段選進驅動音訊。"
+            "note": "先新增你的歌，用 工具 → 剪切 截出副歌，再把截好的片段選進驅動音訊槽。"
           }
         }
       },
@@ -2307,11 +2307,11 @@
         "input": {
           "performer": {
             "name": "表演者",
-            "note": "先放入歌手或角色的圖片，臉要拍到，再生成這張設定板。"
+            "note": "先新增歌手或角色的圖片，臉要拍到，再生成這張設定板。"
           }
         },
         "step": {
-          "trim": "把你的歌放到畫布上。這張設定板生成後，在歌上用 工具 → 剪切，在音樂真正變化的地方（主歌、副歌、橋段、高潮段落、尾聲）截開，每段最長 15 秒，一段對應一節；把每一段的時長設成對應片段的長度，按順序把截好的片段（名字以「剪切-」開頭）連到對應的那一段，在那一段提示詞要求的位置 @ 它。",
+          "trim": "把你的歌新增到畫布上。這張設定板生成後，在歌上用 工具 → 剪切，在音樂真正變化的地方（主歌、副歌、橋段、高潮段落、尾聲）截開，每段最長 15 秒，一段對應一節；把每一段的時長設成對應片段的長度，按順序把截好的片段（名字以「剪切-」開頭）連到對應的那一段，在那一段提示詞要求的位置 @ 它。",
           "more": "想要更多段？複製第 4 段，改掉裡面的段號和畫面內容，把風格板、這張設定板和歌的下一個片段連上去，在提示詞要求的位置分別 @ 它們，然後生成。",
           "join": "按順序選取各段，按右鍵選「拼接」，然後從頭播放一遍，檢查每個接縫處是不是卡在拍子上。"
         }
@@ -2329,11 +2329,11 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 都看得到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 都看得到，再生成"
           },
           "person": {
             "name": "人物",
-            "note": "可選：放入要出鏡人物的照片；空著的話，影片會自己找一個合適的人物"
+            "note": "可選：新增要出鏡人物的照片；空著的話，影片會自己找一個合適的人物"
           }
         }
       },
@@ -2344,11 +2344,11 @@
         "input": {
           "creator": {
             "name": "達人",
-            "note": "先放入一張清楚的達人照片，臉和上半身都在畫面裡，再生成"
+            "note": "先新增一張清楚的達人照片，臉和上半身都在畫面裡，再生成"
           },
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 都看得到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 都看得到，再生成"
           }
         }
       },
@@ -2359,11 +2359,11 @@
         "input": {
           "host": {
             "name": "主播",
-            "note": "先放入一張清楚的主播照片，臉和上半身都在畫面裡，再生成"
+            "note": "先新增一張清楚的主播照片，臉和上半身都在畫面裡，再生成"
           },
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 都看得到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 都看得到，再生成"
           }
         }
       },
@@ -2374,18 +2374,18 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 都看得到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 都看得到，再生成"
           }
         }
       },
       "product-commercial-shotlist": {
-        "name": "高級感產品片",
-        "description": "橫式高端產品片，一個鏡頭一個鏡頭寫好",
+        "name": "高級感產品影片",
+        "description": "橫式高端產品影片，一個鏡頭一個鏡頭寫好",
         "prompt": "{✏️ 質感，例如冷調極簡、柔和的灰色和金屬}。一段 12 秒的橫式高端產品廣告，主角是 [📎 產品]：形狀、顏色、材質、標籤和 logo 在每個鏡頭裡都跟照片一模一樣，上面的字不改也不加，照片裡的其他東西都不要。攝影棚，左上方一盞柔光，深色無縫背景。\n0–3s：微距，鏡頭沿著產品的一條邊滑過，一道光從上面掠過。\n3–5s：俯拍，產品在台座上慢慢轉，停下時標籤正對鏡頭。\n5–8s：低機位，慢慢推近，{✏️ 一個慢動作細節，例如瓶蓋抬起}。\n8–12s：主畫面：產品置中，平視，鏡頭穩住不動。\n聲音：低沉的合成器鋪底，每次切鏡一聲清脆的聲音，沒有人聲。畫面裡不出現文字。關鍵詞：高級、精準、乾淨的反光、淺景深、慢動作。",
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 都看得到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 都看得到，再生成"
           }
         }
       },
@@ -2396,7 +2396,7 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 都看得到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 都看得到，再生成"
           }
         }
       },
@@ -2407,26 +2407,26 @@
         "input": {
           "variant-1": {
             "name": "款式 1",
-            "note": "先放入一張清楚的產品照片，第一種顏色或款式，再生成"
+            "note": "先新增一張清楚的產品照片，第一種顏色或款式，再生成"
           },
           "variant-2": {
             "name": "款式 2",
-            "note": "先放入一張清楚的產品照片，第二種顏色或款式，再生成"
+            "note": "先新增一張清楚的產品照片，第二種顏色或款式，再生成"
           },
           "variant-3": {
             "name": "款式 3",
-            "note": "先放入一張清楚的產品照片，第三種顏色或款式，再生成"
+            "note": "先新增一張清楚的產品照片，第三種顏色或款式，再生成"
           }
         }
       },
       "product-hero-still": {
         "name": "產品主圖",
-        "description": "把你的產品照做成棚拍主圖",
+        "description": "把你的產品照片做成棚拍主圖",
         "prompt": "用 [📎 產品] 做一張方形的棚拍產品照：形狀、比例、顏色、材質、標籤和 logo 都和圖裡完全一樣，上面的字不改、不重畫、不新增，圖裡別的東西都不要。產品放在{✏️ 台面，例如一塊淺色洞石}上。一側一盞柔和的主光，一道細細的輪廓光把它和背景分開；前景有幾樣虛化的小道具，產品在中景清楚銳利，背景乾淨、柔和地打亮。產品約佔畫面的一半，上方四分之一留空，留給之後加的文案。寫實的商業攝影。畫面裡不出現文字。",
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，標籤和 logo 要拍到，再生成"
+            "note": "先新增一張清楚的產品照片，標籤和 logo 要拍到，再生成"
           }
         }
       },
@@ -2443,7 +2443,7 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，再生成主圖"
+            "note": "先新增一張清楚的產品照片，再生成主圖"
           }
         }
       },
@@ -2454,15 +2454,15 @@
         "input": {
           "front": {
             "name": "正面",
-            "note": "先放入一張產品正面的照片，再生成"
+            "note": "先新增一張產品正面的照片，再生成"
           },
           "side": {
             "name": "側面",
-            "note": "先放入一張產品側面的照片，再生成"
+            "note": "先新增一張產品側面的照片，再生成"
           },
           "back": {
             "name": "背面",
-            "note": "先放入一張產品背面的照片，再生成"
+            "note": "先新增一張產品背面的照片，再生成"
           }
         }
       },
@@ -2479,7 +2479,7 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，再生成 3D 渲染圖"
+            "note": "先新增一張清楚的產品照片，再生成 3D 渲染圖"
           }
         }
       },
@@ -2490,7 +2490,7 @@
         "input": {
           "picture": {
             "name": "產品圖片",
-            "note": "先放入你滿意的產品圖片，再把它選進首幀"
+            "note": "先新增你滿意的產品圖片，再把它選進首幀"
           }
         }
       },
@@ -2511,18 +2511,18 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張清楚的產品照片，生成變化前，再生成變化後"
+            "note": "先新增一張清楚的產品照片，生成變化前，再生成變化後"
           }
         }
       },
       "costume-sheet": {
-        "name": "三視圖定妝照",
-        "description": "正面、側面、背面三視圖，加局部特寫",
+        "name": "角色三視圖",
+        "description": "正面、側面、背面三視圖，另附一張細節特寫",
         "prompt": "以 [📎 角色] 為角色參考，生成一張圖：淺灰純色背景的角色定妝照。左邊約三分之二寬：正好 3 個等寬的全身像並排，從左到右是同一角色的正面、側面、背面，同一比例；右邊約三分之一寬：2×2 正好 4 個等大的{✏️ 手部或身體某個部位}局部特寫格。與參考圖同樣的寫實攝影風格，不是插畫。每一個視圖裡，臉、髮型、服裝、顏色和身材比例都與參考圖一致。均勻的棚拍光線。不出現文字。",
         "input": {
           "reference": {
             "name": "角色",
-            "note": "先放入角色參考圖，再生成"
+            "note": "先新增角色參考圖，再生成"
           }
         }
       },
@@ -2533,7 +2533,7 @@
         "input": {
           "reference": {
             "name": "角色",
-            "note": "先放入角色參考圖，再生成"
+            "note": "先新增角色參考圖，再生成"
           }
         }
       },
@@ -2544,7 +2544,7 @@
         "input": {
           "reference": {
             "name": "角色",
-            "note": "先放入角色參考圖，再生成"
+            "note": "先新增角色參考圖，再生成"
           }
         }
       },
@@ -2561,12 +2561,12 @@
       },
       "single-view-refs-scene": {
         "name": "角色入場景影片",
-        "description": "用正面、側面、背面三張圖讓同一個人演完一段影片",
+        "description": "用正面、側面、背面三張視圖，讓同一個人物在整段影片裡保持一致",
         "prompt": "(💡 先生成正面)(💡 先生成側面)(💡 先生成背面)影片裡的人是 [📎 角色]；[📎 正面]、[📎 側面]、[📎 背面] 是同一個人的正面、側面和背面。從這些圖裡只取這個人：身分、五官、臉型、膚色、年齡感、髮型和髮色、身高、體型和身體比例、每一件衣服、鞋子和每一件飾品（{✏️ 逐件寫出衣服、鞋子和飾品}）、整體氣質；不取背景、構圖、取景、姿勢、光線和任何文字。地點：{✏️ 發生在哪裡}。一個連續鏡頭裡，{✏️ 這個人做的一件事}。運鏡：{✏️ 一個有起點、方向和終點的運鏡，例如從人物背後的遠景推到臉部特寫}。轉身、低頭、手靠近臉時都是同一張臉；不出現分身，不把五官混在一起。第一格就是成品畫面，而且已經在動。全程一個光源。聲音：現場環境音和人物的腳步聲，沒有音樂，沒有說話。畫面裡不出現文字。",
         "input": {
           "reference": {
             "name": "角色",
-            "note": "先放入角色照片，再生成正面、側面、背面"
+            "note": "先新增角色照片，再生成正面、側面、背面"
           }
         },
         "node": {
@@ -2591,7 +2591,7 @@
         "input": {
           "reference": {
             "name": "角色",
-            "note": "先放入一張清晰的角色正面圖片：光線中性、不模糊，臉不要被手機、墨鏡或濃重的陰影擋住。再生成。"
+            "note": "先新增一張清晰的角色正面圖片：光線中性、不模糊，臉不要被手機、墨鏡或濃重的陰影擋住。再生成。"
           }
         }
       },
@@ -2602,7 +2602,7 @@
         "input": {
           "reference": {
             "name": "角色",
-            "note": "先放入角色參考圖，再生成"
+            "note": "先新增角色參考圖，再生成"
           }
         }
       },
@@ -2613,7 +2613,7 @@
         "input": {
           "dish": {
             "name": "菜品",
-            "note": "先放入一張清楚的菜品或飲品照片，再生成"
+            "note": "先新增一張清楚的菜品或飲品照片，再生成"
           }
         }
       },
@@ -2624,7 +2624,7 @@
         "input": {
           "dish": {
             "name": "菜品",
-            "note": "先放入一張做好的菜品照片，再生成"
+            "note": "先新增一張做好的菜品照片，再生成"
           }
         }
       },
@@ -2635,7 +2635,7 @@
         "input": {
           "dish": {
             "name": "菜品",
-            "note": "先放入一張清楚的菜品照片，再生成"
+            "note": "先新增一張清楚的菜品照片，再生成"
           }
         }
       },
@@ -2646,11 +2646,11 @@
         "input": {
           "pet": {
             "name": "寵物",
-            "note": "先放入一張清楚的寵物照片，整隻動物都在畫面裡，再生成"
+            "note": "先新增一張清楚的寵物照片，整隻動物都在畫面裡，再生成"
           },
           "person": {
             "name": "人物",
-            "note": "可選：放入拿手機拍攝的那位人物的照片；空著的話，影片會自己找一位合適的人物"
+            "note": "可選：新增拿手機拍攝的那位人物的照片；空著的話，影片會自己找一位合適的人物"
           }
         }
       },
@@ -2661,7 +2661,7 @@
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張清楚的正面人物照片，再生成"
+            "note": "先新增一張清楚的正面人物照片，再生成"
           }
         }
       },
@@ -2672,12 +2672,12 @@
       },
       "time-freeze-rewind": {
         "name": "時間靜止再倒流",
-        "description": "一切靜止再倒回去，只有一個人不受影響",
+        "description": "一切靜止再倒回去，只有一個人物不受影響",
         "prompt": "[📎 人物] 是唯一不受時間影響的人：臉、髮型和服裝都跟照片一樣。地點：{✏️ 一個熱鬧的地方，例如咖啡館露台}。0–4 秒：一切正常，周圍的人來來往往。4–8 秒：{✏️ 一次碰撞，例如服務生絆倒，一托盤飲料飛上半空}。8–12 秒：一切在半空中靜止，水滴懸著不動，行人停在半步上；只有 [📎 人物] 還能動，四處張望。12–16 秒：鏡頭在同樣的高度和距離上，慢慢繞著這個人和靜止的場面轉。16–20 秒：一切倒回到碰撞之前，[📎 人物] 留在原地不動。第一格就已經在動。只有一個光源。聲音：咖啡館的環境聲，靜止的那一刻變成寂靜，倒流時聲音倒放。畫面裡不出現文字。",
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張不受影響那位人物的清楚照片，再生成"
+            "note": "先新增一張不受影響那位人物的清楚照片，再生成"
           }
         }
       },
@@ -2687,19 +2687,19 @@
         "prompt": "{✏️ 誰出了什麼糗，例如一隻貓把滿滿一杯牛奶從餐桌上碰下去}。0–1 秒：已經在發生，糗事剛開始。1–6 秒：在最糟的那一刻時間完全停住，像一張定格的照片：主體、濺出來的東西和正在掉落的東西都紋絲不動地懸在半空，畫面裡什麼都不動；只有鏡頭在動，在同樣的高度和距離上繞著這個定格的瞬間轉一整圈，先從側面、再從背後、再從另一側看，最後回到正面。6–8 秒：時間恢復，糗事做完。只有一個光源。聲音：凍住時突然安靜，鏡頭環繞時一聲低沉的呼嘯，最後是摔碎的聲音。畫面裡不出現文字。"
       },
       "beat-sync-outfit-change": {
-        "name": "卡點轉身換裝",
-        "description": "每次卡點轉身，服裝和背景都換一套",
+        "name": "踩著拍子轉身換服裝",
+        "description": "每次踩著拍子轉身，服裝和背景都換一套",
         "prompt": "[📎 人物] 做轉身換裝挑戰：每一套造型裡，臉、髮型和身形都跟照片一樣。主題依序是：{✏️ 4 個主題，例如街頭、紅毯、太空人、騎士}。0–3 秒：穿著第一個主題的服裝、站在它的背景前，面對鏡頭，已經跟著節拍在動。3–6 秒、6–9 秒、9–12 秒：每個節拍轉一圈，再面對鏡頭時服裝和背景都換成下一個主題。鏡頭固定在胸口高度，全身在畫面裡。光線均勻，顏色跟著每個背景變。聲音：一首節奏清楚的輕快音樂，每次轉身有一聲呼嘯。畫面裡不出現文字。",
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張清楚的人物全身照，再生成"
+            "note": "先新增一張清楚的人物全身照片，再生成"
           }
         }
       },
       "pov-continuous-shot": {
         "name": "第一人稱一鏡到底",
-        "description": "第一人稱視角走一段，一個鏡頭拍到底",
+        "description": "第一人稱視角走一段，鏡頭一鏡到底",
         "prompt": "第一人稱視角，一鏡到底，攝影機裝在走路的人頭上、眼睛的高度，他的手不時進入畫面。地點和目的地：{✏️ 從哪裡走到哪裡，例如穿過夜市走到掛滿燈籠的廟門口}。0–3 秒：第一格畫面裡已經滿是這個地方，已經在往前走。3–9 秒：{✏️ 路上經過什麼、做了什麼}。9–12 秒：走到了，視線停在{✏️ 最後看到的東西}上。沒有剪接，沒有變焦；鏡頭只是走、轉頭和停下。光來自這個地方本身。聲音：腳步聲、呼吸聲和這個地方的聲音，沒有音樂。畫面裡不出現文字。"
       },
       "carried-object-transition": {
@@ -2709,7 +2709,7 @@
         "input": {
           "object": {
             "name": "物件",
-            "note": "先放入一張清楚的物件照片，再生成場景 A 和場景 B"
+            "note": "先新增一張清楚的物件照片，再生成場景 A 和場景 B"
           }
         },
         "node": {
@@ -2725,34 +2725,34 @@
       },
       "fisheye-clone-pov": {
         "name": "魚眼分身",
-        "description": "0.5x 魚眼俯拍，畫面裡擺滿同一個人的分身",
+        "description": "0.5x 魚眼俯拍鏡頭，畫面裡擺滿同一個主體的分身",
         "prompt": "一張用手機 0.5x 超廣角鏡頭從上往下拍的照片，畫面邊緣有明顯的魚眼彎曲。地點：{✏️ 在哪裡，例如籃球場}。這個地方擺滿了 [📎 主體] 的分身，大約 12 個，每個姿勢不同、在做不同的事，近處的大且被鏡頭拉變形，遠處的小。每個分身的臉、髮型和服裝都跟照片一樣。日光。真實照片，不是插畫。不出現文字。",
         "input": {
           "subject": {
             "name": "主體",
-            "note": "先放入一張清楚的主體照片，再生成"
+            "note": "先新增一張清楚的主體照片，再生成"
           }
         }
       },
       "flash-photo-dump-grid": {
         "name": "閃光燈隨拍合集",
-        "description": "同一個人的六張閃光燈隨拍，排成 3×2",
+        "description": "同一個人物的六張閃光燈隨拍，排成 3×2",
         "prompt": "一張圖，由剛好 6 張照片組成，3 欄 2 列，照片之間有細白縫。6 張拍的都是 [📎 人物]，照片只用來認出是誰：每張的臉、髮型和皮膚都一樣。每張都是小型隨身相機直閃拍的隨拍：臉上是很亮的閃光，身後有硬陰影，略微過曝，有一點顆粒。六種不同的表情，每張一種：大笑、嘟嘴、驚訝、眨眼、嚴肅、正要打噴嚏。場合：{✏️ 在哪裡，例如晚上的居家派對}。近景，胸部以上。不出現文字。",
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張清楚的正面人物照片，再生成"
+            "note": "先新增一張清楚的正面人物照片，再生成"
           }
         }
       },
       "game-ui-livestream": {
-        "name": "遊戲直播風",
+        "name": "遊戲直播風格",
         "description": "像遊戲直播畫面的一段遊戲實況",
         "prompt": "一段像遊戲直播的遊戲實況畫面，玩家角色是 [📎 角色]：臉、髮型和服裝都跟照片一樣，算繪成{✏️ 一種遊戲畫風，例如風格化的 3D 動作遊戲}。畫面上的介面只畫成形狀和顏色，沒有能讀的字母或數字：左上角一條血條，右上角一個圓形小地圖，底部一排技能圖示，一角有一個小的攝影機畫框。0–4 秒：已經在戰鬥，鏡頭在角色身後。4–9 秒：{✏️ 遊戲裡發生什麼，例如在城堡廢墟裡打頭目}。9–12 秒：{✏️ 怎麼結束，例如一記決勝招式，一陣強光}。遊戲鏡頭跟著角色。聲音：遊戲音效和音樂，沒有人聲。畫面裡不出現文字。",
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張清楚的角色照片，再生成"
+            "note": "先新增一張清楚的角色照片，再生成"
           }
         }
       },
@@ -2763,7 +2763,7 @@
         "input": {
           "traveler": {
             "name": "旅人",
-            "note": "先放入一張清楚的旅人全身照，再生成"
+            "note": "先新增一張清楚的旅人全身照片，再生成"
           }
         }
       },
@@ -2774,7 +2774,7 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張清楚的角色照片，再生成"
+            "note": "先新增一張清楚的角色照片，再生成"
           }
         }
       },
@@ -2791,14 +2791,14 @@
         "input": {
           "subject": {
             "name": "主體",
-            "note": "先放入一張小技巧涉及的人或東西的照片，再生成"
+            "note": "先新增一張小技巧涉及的人物或東西的照片，再生成"
           }
         }
       },
       "talking-presenter": {
         "name": "數位人口播",
         "description": "讓你的照片在鏡頭前朗讀你的講稿",
-        "prompt": "(💡 先生成口播肖像，再把它選進角色圖)(💡 先生成配音，再把它選進驅動音訊)人物正對鏡頭說出配音的內容，口型對上每一個字。頭部動作和表情幅度小而平穩，跟著說的內容走；{✏️ 說話的狀態，例如親切自信，結尾微微一笑}。鏡頭不動。",
+        "prompt": "(💡 先生成口播肖像，再把它選進角色圖槽)(💡 先生成配音，再把它選進驅動音訊槽)人物正對鏡頭說出配音的內容，口型對上每一個字。頭部動作和表情幅度小而平穩，跟著說的內容走；{✏️ 說話的狀態，例如親切自信，結尾微微一笑}。鏡頭不動。",
         "node": {
           "portrait": {
             "name": "口播肖像",
@@ -2812,25 +2812,25 @@
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張清楚的人物照片，臉要拍到，再生成口播肖像"
+            "note": "先新增一張清楚的人物照片，臉要拍到，再生成口播肖像"
           }
         }
       },
       "talking-head-pitch": {
-        "name": "一句話口播",
+        "name": "一句台詞的口播",
         "description": "對著鏡頭說幾句短台詞",
         "prompt": "一段 10 秒、直式、有聲音的影片，說的是{✏️ 語言，例如中文}。人物是 [📎 人物]：臉、髮型、膚色和衣服都和圖裡一樣，圖裡別的東西都不要。中近景，機位固定；人物在{✏️ 場景，例如陽光充足的咖啡館}裡看著鏡頭，先說「{✏️ 第一句，不超過 15 個字}」，再說「{✏️ 第二句，不超過 15 個字}」。口型對上每一個字。聲音：只有人物的說話聲和周圍安靜的環境聲，沒有音樂。畫面裡不出現文字、字幕或說明文字。",
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張清楚的人物照片，臉要拍到，再生成"
+            "note": "先新增一張清楚的人物照片，臉要拍到，再生成"
           }
         }
       },
       "two-speaker-talk": {
         "name": "兩人對談",
-        "description": "兩個人同框對話，各說各的聲音",
-        "prompt": "(💡 先生成同框畫面，再把它選進角色圖)(💡 先生成左側聲音，再把它選進左側音訊)(💡 先生成右側聲音，再把它選進右側音訊)左邊的人先說，右邊的人後說。每個人只在自己的聲音響起時動嘴；另一個人在聽，點頭、有反應。放鬆自然的對談；鏡頭不動。",
+        "description": "兩個人物在同一個鏡頭裡對話，各用自己的聲音",
+        "prompt": "(💡 先生成同框畫面，再把它選進角色圖槽)(💡 先生成左側聲音，再把它選進左側音訊槽)(💡 先生成右側聲音，再把它選進右側音訊槽)左邊的人先說，右邊的人後說。每個人只在自己的聲音響起時動嘴；另一個人在聽，點頭、有反應。放鬆自然的對談；鏡頭不動。",
         "node": {
           "scene": {
             "name": "同框畫面",
@@ -2848,11 +2848,11 @@
         "input": {
           "left-person": {
             "name": "左側人物",
-            "note": "先放入一張左邊那位人物的清楚照片，再生成同框畫面"
+            "note": "先新增一張左邊那位人物的清楚照片，再生成同框畫面"
           },
           "right-person": {
             "name": "右側人物",
-            "note": "先放入一張右邊那位人物的清楚照片，再生成同框畫面"
+            "note": "先新增一張右邊那位人物的清楚照片，再生成同框畫面"
           }
         }
       },
@@ -2863,11 +2863,11 @@
         "input": {
           "portrait": {
             "name": "肖像",
-            "note": "先放入你的照片，臉要拍到，再把它選進角色圖"
+            "note": "先新增你的照片，臉要拍到，再把它選進角色圖槽"
           },
           "recording": {
             "name": "錄音",
-            "note": "先放入你的錄音，再把它選進驅動音訊"
+            "note": "先新增你的錄音，再把它選進驅動音訊槽"
           }
         }
       },
@@ -2880,7 +2880,7 @@
       },
       "destination-festival-poster": {
         "name": "節日旅行海報",
-        "description": "一張某地在節日或季節裡的手繪旅行海報",
+        "description": "一張某個地點在節日或季節裡的手繪旅行海報",
         "prompt": "一張手繪旅行海報，畫的是{✏️ 地點，例如 京都}的{✏️ 節日或季節，例如 秋季紅葉季}。絹印和孔版印刷的質感：4 到 6 種平塗油墨色，套色略有錯位，看得見顆粒和網點。這個地方的地標建築或景色佔滿海報，中景裡有人在過節。畫面裡唯一的文字是標題{✏️ 標題，例如 京都·紅葉}，大號手寫字放在頂部，寫法跟給的完全一致。不出現其他文字、標誌或小字。"
       },
       "photo-paper-diorama": {
@@ -2890,13 +2890,13 @@
         "input": {
           "photo": {
             "name": "照片",
-            "note": "先放入這張照片，再生成"
+            "note": "先新增這張照片，再生成"
           }
         }
       },
       "film-style-still": {
         "name": "名作畫風定幀",
-        "description": "按你寫的內容畫一幕經典畫風的畫面",
+        "description": "按你寫的內容，畫出一個經典畫風的場景",
         "prompt": "用下面這種畫風畫一幅橫幅畫面：{✏️ 主體和場景，例如黃昏時站在起風港口的守燈人}。不加水印；只有下面的畫風本身要求時才出現文字。"
       },
       "era-walkthrough-montage": {
@@ -2924,7 +2924,7 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成四個年代"
+            "note": "先新增一張你的角色圖片，再生成四個年代"
           }
         }
       },
@@ -2935,7 +2935,7 @@
         "input": {
           "vehicle": {
             "name": "車輛",
-            "note": "先放入一張整台汽車或機車的清楚照片，再生成"
+            "note": "先新增一張整台汽車或機車的清楚照片，再生成"
           }
         }
       },
@@ -2946,34 +2946,34 @@
         "input": {
           "athlete": {
             "name": "選手",
-            "note": "先放入一張清楚的選手全身照，再生成"
+            "note": "先新增一張清楚的選手全身照片，再生成"
           }
         }
       },
       "extreme-sports-run": {
         "name": "極限運動一鏡到底",
-        "description": "從助跑到落地的一個動作，一鏡拍完",
+        "description": "從助跑到落地的一個動作，一鏡到底",
         "prompt": "一段 10 秒的直式動作影片，一鏡到底。人物是 [📎 人物]：臉、身材和服裝都跟照片一樣，照片裡的其他東西都不要；人、裝備、地點和光從頭到尾不變。運動和地點：{✏️ 例如陽光下的雪山坡，單板滑雪衝上跳台}。攝影師跟著人移動：不切鏡，不跳到別的角度。0–3 秒助跑：已經在高速衝向起跳點，{✏️ 例如板刃切進雪裡，每次轉彎揚起雪霧}。3–5 秒起跳：膝蓋先壓下，再在起跳點蹬起離地。5–7 秒空中：{✏️ 動作，例如抓一次板}，身體自然連貫地完成動作，有轉體也不限定圈數。7–10 秒落地：著地時膝蓋和髖部深深折下去吃住重量，{✏️ 例如雪從板邊炸開}，然後順勢衝出去。只有一個光源：這個地點本身的光（開闊雪坡上就是太陽）。聲音：雪板、輪子或鞋底摩擦地面的聲音和風聲，跳到最高點時幾乎無聲，落地一聲悶響。不飛，不懸停，不瞬移，落地有重量、不是輕飄飄地直著站住，不受傷。畫面裡不出現文字。",
         "input": {
           "person": {
             "name": "人物",
-            "note": "先放入一張清楚的人物全身照，再生成"
+            "note": "先新增一張清楚的人物全身照片，再生成"
           }
         }
       },
       "ambience-sfx-bed": {
         "name": "環境聲床加擬音",
-        "description": "持續的環境聲，加幾個擬音點",
+        "description": "一個地點持續的環境聲音，再配上幾個擬音點",
         "prompt": "一段環境聲床，地點是{✏️ 地點，例如老城區下雨的夜晚街道}。持續的那一層：{✏️ 持續的聲音，例如雨打在石板路上、遠處的車流}。裡面有兩三個擬音點：{✏️ 點狀的聲音，例如遠處一扇門關上、近處有人走過}。每個聲音都有遠近，擬音點隔一陣出現一次，不踩節拍。沒有音樂，沒有人聲。"
       },
       "voice-line": {
         "name": "配音台詞",
-        "description": "一句台詞，照寫的原樣讀",
+        "description": "一句台詞，照寫的原樣朗讀",
         "prompt": "{✏️ 要讀的原話，需要停頓的地方加逗號或句號}"
       },
       "two-voice-dialogue": {
         "name": "雙人對話",
-        "description": "兩個具名的人對話，一次生成",
+        "description": "兩個具名人物的對話，一次生成",
         "line": {
           "1": "{✏️ 怡君的第一句}",
           "2": "{✏️ 家豪的回答}",
@@ -3004,18 +3004,18 @@
         "input": {
           "song": {
             "name": "歌曲",
-            "note": "先放入你的歌，再把它選進整曲槽"
+            "note": "先新增你的歌，再把它選進整曲槽"
           }
         }
       },
       "voice-clone-line": {
         "name": "用你的聲音讀台詞",
-        "description": "用你錄音裡的聲音讀一段新台詞",
+        "description": "用你錄音裡的聲音朗讀一段新台詞",
         "prompt": "{✏️ 要用這個聲音說的原話}",
         "input": {
           "sample": {
             "name": "聲音樣本",
-            "note": "先放入一段乾淨的錄音（只有一個人說話、沒有音樂、10 秒以上），再把它選進聲音樣本槽"
+            "note": "先新增一段乾淨的錄音（只有一位說話人、沒有音樂、10 秒以上），再把它選進聲音樣本槽"
           }
         }
       },
@@ -3026,7 +3026,7 @@
         "input": {
           "video": {
             "name": "你的影片",
-            "note": "先放入你的影片，再把它選進影片槽"
+            "note": "先新增你的影片，再把它選進影片槽"
           }
         }
       },
@@ -3037,7 +3037,7 @@
         "input": {
           "image": {
             "name": "圖片",
-            "note": "先放入圖片，再把它選進參考圖片槽"
+            "note": "先新增圖片，再把它選進參考圖片槽"
           }
         }
       },
@@ -3072,7 +3072,7 @@
         },
         "step": {
           "trim": "每段生成出來通常比需要的長。生成後，在它上面用 工具 → 剪切，截到它提示詞裡寫的長度。",
-          "join": "選取剪切後的四段（名字以「剪切-」開頭），按右鍵選「拼接」；確認順序是片頭、正文、揭示、片尾，交叉淡化設為 1 秒左右。"
+          "join": "選取剪切後的四個片段（名字以「剪切-」開頭），按右鍵選「拼接」；確認順序是片頭、正文、揭示、片尾，交叉淡化設為 1 秒左右。"
         }
       },
       "fight-duel-one-take": {
@@ -3082,11 +3082,11 @@
         "input": {
           "fighter-a": {
             "name": "角色甲",
-            "note": "先放入第一個角色的圖片，再生成"
+            "note": "先新增第一個角色的圖片，再生成"
           },
           "fighter-b": {
             "name": "角色乙",
-            "note": "先放入第二個角色的圖片，再生成"
+            "note": "先新增第二個角色的圖片，再生成"
           }
         }
       },
@@ -3097,11 +3097,11 @@
         "input": {
           "fighter-a": {
             "name": "角色甲",
-            "note": "先放入第一個角色的圖片，再生成"
+            "note": "先新增第一個角色的圖片，再生成"
           },
           "fighter-b": {
             "name": "角色乙",
-            "note": "先放入第二個角色的圖片，再生成"
+            "note": "先新增第二個角色的圖片，再生成"
           }
         }
       },
@@ -3122,11 +3122,11 @@
         "input": {
           "fighter-a": {
             "name": "角色甲",
-            "note": "先放入第一個角色的圖片，再生成角色甲設定板"
+            "note": "先新增第一個角色的圖片，再生成角色甲設定板"
           },
           "fighter-b": {
             "name": "角色乙",
-            "note": "先放入第二個角色的圖片，再生成角色乙設定板"
+            "note": "先新增第二個角色的圖片，再生成角色乙設定板"
           }
         }
       },
@@ -3143,7 +3143,7 @@
         "input": {
           "hero": {
             "name": "主角",
-            "note": "先放入一張你的角色圖片，再生成低機位關鍵影格"
+            "note": "先新增一張你的角色圖片，再生成低機位關鍵影格"
           }
         }
       },
@@ -3154,7 +3154,7 @@
         "input": {
           "hero": {
             "name": "主角",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
@@ -3165,26 +3165,26 @@
         "input": {
           "fighter-a": {
             "name": "角色甲",
-            "note": "先放入第一個角色的圖片，再生成"
+            "note": "先新增第一個角色的圖片，再生成"
           },
           "fighter-b": {
             "name": "角色乙",
-            "note": "先放入第二個角色的圖片，再生成"
+            "note": "先新增第二個角色的圖片，再生成"
           }
         }
       },
       "reference-video-remix": {
         "name": "參考影片改編",
-        "description": "借它的運鏡和節奏，換成你的主體",
+        "description": "借它的運鏡和節奏，換成你的主體，做成新影片",
         "prompt": "一段 10 秒、直式、有聲音的影片，靈感來自 [📎 參考影片]：只借它的運鏡、鏡頭順序和每個鏡頭的長短、節奏，一刀對一刀；不取它的表演者、臉、服裝、地點、logo、畫面文字和聲音。主體是 [📎 主體]：臉、外形和服裝都和圖裡一樣，圖裡別的東西一概不取。發生什麼：{✏️ 新的想法，例如主體在日落時的樓頂做同樣的動作}。創意變化：{✏️ 讓它與眾不同的一點，例如最後一個動作定格，彩紙落下}。用自己的音樂和聲音。畫面裡不出現文字。",
         "input": {
           "reference": {
             "name": "參考影片",
-            "note": "先放入你想借運鏡和節奏的影片，再生成"
+            "note": "先新增你想借運鏡和節奏的影片，再生成"
           },
           "subject": {
             "name": "主體",
-            "note": "先放入一張你的主體圖片，再生成"
+            "note": "先新增一張你的主體圖片，再生成"
           }
         }
       },
@@ -3195,11 +3195,11 @@
         "input": {
           "clip-a": {
             "name": "片段 A",
-            "note": "先放入排在前面的片段，再生成"
+            "note": "先新增排在前面的片段，再生成"
           },
           "clip-b": {
             "name": "片段 B",
-            "note": "先放入排在後面的片段，再生成"
+            "note": "先新增排在後面的片段，再生成"
           }
         },
         "step": {
@@ -3208,22 +3208,22 @@
       },
       "comic-drama-cast-sheet": {
         "name": "漫劇群像設定板",
-        "description": "把主角們按這部劇的畫風畫成一張設定",
+        "description": "把主要角色按這部劇的畫風畫成一張設定",
         "prompt": "一張 16:9 橫版的漫劇角色群像設定板，畫風是{✏️ 畫風，例如國漫 2D，乾淨的墨線，柔和的賽璐璐上色，偏淡的低飽和色}，純淺灰背景。\n第一個角色是 [📎 主角] 裡的人，{✏️ 角色是誰，例如林夏，19 歲，倔強的劍宗女弟子，穿白青相間的長袍}：臉、髮型、身材和衣服照圖裡，按這個畫風重畫，不要圖裡的背景。\n第二個角色是 [📎 搭檔] 裡的人，{✏️ 角色是誰，例如沈墨，22 歲，冷面少宗主，一身黑衣}：臉、髮型、身材和衣服照圖裡，按這個畫風重畫，不要圖裡的背景。\n每個角色佔一行：正面、側面、背面全身，大小一致，再加三個頭部特寫，分別是平靜、生氣、震驚。所有圖的線條粗細、上色和光線一致。不要文字、不要標註、圖外不加邊框。",
         "input": {
           "lead": {
             "name": "主角",
-            "note": "先放入主角的圖片（照片、草圖或之前的畫都可以），再生成。"
+            "note": "先新增主角的圖片（照片、草圖或之前的畫都可以），再生成。"
           },
           "partner": {
             "name": "搭檔",
-            "note": "可選：放入第二個主角的圖片；不放就只畫主角一個人。"
+            "note": "可選：新增第二個主要角色的圖片；不新增就只畫第一個主要角色的設定板。"
           }
         }
       },
       "comic-drama-episode": {
         "name": "漫劇一集",
-        "description": "按這部劇的畫風，三場帶配音的戲拼成一集",
+        "description": "按這部劇的畫風，三場帶配音的戲拼接成一集",
         "prompt": "[📎 劇本] 裡這集漫劇共 3 場，這是第 1 場：只演劇本裡第 1 場的內容，15 秒，直式，帶聲音。畫風和動畫照 [📎 群像設定板] 的畫風，人物就是設定板上的角色：取他們的臉、髮型、身材、衣服、線條粗細和上色，不取灰色背景和版式。前三秒就給出劇本寫的鉤子，鏡頭貼近人臉。最多切兩三次，人臉在畫面裡佔得大，只有一個光源。只說劇本「第 1 場」下面寫的台詞，每句只說一次，由劇本標的那個角色用自己的聲音、按劇本的語言說，嘴隨台詞動；第 2、3 場的台詞一句都不說。結尾停在一個定住的眼神上，接到下一場。不要音樂，畫面裡不出字，不要對白氣泡。",
         "node": {
           "script": {
@@ -3242,11 +3242,11 @@
         "input": {
           "cast": {
             "name": "群像設定板",
-            "note": "先放入這部劇的群像設定板（可以用「漫劇群像設定板」範本做），再按順序生成各場。"
+            "note": "先新增這部劇的群像設定板（可以用「漫劇群像設定板」範本做），再按順序生成各場。"
           }
         },
         "step": {
-          "more": "想要更多場？先在劇本裡寫上下一場，再複製第 3 場節點，改掉裡面的場次，把上一場和群像設定板連進來後生成。",
+          "more": "想要更多場？先在劇本裡新增下一場，再複製第 3 場節點，改掉裡面的場次，把上一場和群像設定板連進來後生成。",
           "join": "按順序選取各場，按右鍵選「拼接」。拼好的影片就是一集；做下一集時，用同一張群像設定板再套用一次這個範本。"
         }
       },
@@ -3267,7 +3267,7 @@
         "input": {
           "cast": {
             "name": "群像設定板",
-            "note": "先放入這部劇的群像設定板（可以用「漫劇群像設定板」範本做），再生成分格。"
+            "note": "先新增這部劇的群像設定板（可以用「漫劇群像設定板」範本做），再生成分格。"
           }
         },
         "step": {
@@ -3278,7 +3278,7 @@
       "comic-drama-voice-line": {
         "name": "角色固定聲音的台詞",
         "description": "角色每一集都用同一個聲音說台詞",
-        "prompt": "(💡 先生成台詞，再把它選進驅動音訊)",
+        "prompt": "(💡 先生成台詞，再把它選進驅動音訊槽)",
         "node": {
           "line": {
             "name": "台詞",
@@ -3292,24 +3292,24 @@
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入這個角色的圖片（可以從群像設定板上截一張特寫），再把它選進角色圖。"
+            "note": "先新增這個角色的圖片（可以從群像設定板上截一張特寫），再把它選進角色圖槽。"
           }
         }
       },
       "cinematic-15s-arc": {
         "name": "15 秒電影感場景",
-        "description": "先抓眼球，再在 15 秒裡走完一段起伏",
+        "description": "先用開場鉤子抓住目光，再在 15 秒裡走完一段起伏",
         "prompt": "一段 15 秒、橫屏、有聲音的電影感場景。角色是 [📎 角色]：臉、髮型、體型和服裝都照圖裡，圖裡別的東西一概不取；從頭到尾是同一個人、同樣的服裝、地點和光線。地點：{✏️ 地點，例如夜裡被雨打濕的車站月台}。角色想要的：{✏️ 例如趕上開走前的末班車}。0–2 秒鉤子：一開場就在動，一個抓人的近景，取自後面的高潮。2–5 秒：遠景交代地點和時間。5–7 秒：角色的臉部特寫，看得出這份渴望。7–10 秒：壓力上升，鏡頭跟著角色走。10–13 秒：高潮：{✏️ 高潮，例如在車門合上的一刻擠了進去}。13–15 秒：釋放，鏡頭緩緩後拉，這一刻沉靜下來。一個光源，就是這個地點本身的光。調色：{✏️ 一種有名字的風格，例如青橙色大片調}。聲音：地點的環境聲，音樂向高潮推上去，高潮之後靜一拍。畫面裡不出現文字。",
         "input": {
           "character": {
             "name": "角色",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
       "landscape-3-shot": {
         "name": "三鏡頭風景片",
-        "description": "地點本身是主角，不出人",
+        "description": "地點本身是主角，不出現人物",
         "shot": {
           "1": "{✏️ 地點和時間，例如黎明時起霧的峽灣}的大遠景：鏡頭緩慢向前飄，看得出這片土地的尺度，畫面裡沒有任何人。這個地方本來的聲音。畫面裡不出現文字。",
           "2": "近看同一個地方的一個細節：{✏️ 細節，例如水流過深色的石頭}，光線和第一鏡一樣，沒有人。畫面裡不出現文字。",
@@ -3323,7 +3323,7 @@
         "input": {
           "hero": {
             "name": "主角",
-            "note": "先放入一張你的角色圖片，再生成"
+            "note": "先新增一張你的角色圖片，再生成"
           }
         }
       },
@@ -3338,7 +3338,7 @@
         "input": {
           "hero": {
             "name": "主角",
-            "note": "先放入一張主角的圖片，再生成"
+            "note": "先新增一張主角的圖片，再生成"
           }
         }
       },
@@ -3356,13 +3356,13 @@
         "input": {
           "subject": {
             "name": "主體",
-            "note": "先放入一張你的主體圖片，再生成"
+            "note": "先新增一張你的主體圖片，再生成"
           }
         }
       },
       "long-form-acts": {
         "name": "分幕長影片",
-        "description": "一分鐘以上，一幕一幕生成再接成一條",
+        "description": "一分鐘以上，一幕一幕生成再拼接成一條",
         "prompt": "一段長影片的第 1 幕（共 3 幕），30 秒，有聲音。三幕共用：{✏️ 地點、光線和畫面風格，例如雨天窗邊的小咖啡館，暖色燈光，柔和的底片顆粒}，同樣的聲音是{✏️ 聲音，例如雨打玻璃和輕柔的爵士樂}。這一幕：{✏️ 發生什麼，例如咖啡館開門，第一杯咖啡冒出熱氣}。它是整段影片的開頭。一個緩慢的運鏡，不切鏡頭。畫面裡不出現文字。",
         "node": {
           "act-2": {
@@ -3386,11 +3386,11 @@
         "input": {
           "model": {
             "name": "模特",
-            "note": "先放入一張模特的全身照，再生成"
+            "note": "先新增一張模特的全身照片，再生成"
           },
           "outfit": {
             "name": "服裝",
-            "note": "先放入一張服裝的圖片，再生成"
+            "note": "先新增一張服裝的圖片，再生成"
           }
         }
       },
@@ -3401,11 +3401,11 @@
         "input": {
           "model": {
             "name": "模特",
-            "note": "先放入一張模特的全身照，再生成"
+            "note": "先新增一張模特的全身照片，再生成"
           },
           "garment": {
             "name": "衣服",
-            "note": "先放入一張衣服的圖片，再生成"
+            "note": "先新增一張衣服的圖片，再生成"
           }
         }
       },
@@ -3430,19 +3430,19 @@
         "input": {
           "model": {
             "name": "模特",
-            "note": "先放入一張模特的全身照，再生成三套造型"
+            "note": "先新增一張模特的全身照片，再生成三套造型"
           },
           "outfit-1": {
             "name": "服裝 1",
-            "note": "先放入第一套服裝的圖片，再生成造型 1"
+            "note": "先新增第一套服裝的圖片，再生成造型 1"
           },
           "outfit-2": {
             "name": "服裝 2",
-            "note": "先放入第二套服裝的圖片，再生成造型 2"
+            "note": "先新增第二套服裝的圖片，再生成造型 2"
           },
           "outfit-3": {
             "name": "服裝 3",
-            "note": "先放入第三套服裝的圖片，再生成造型 3"
+            "note": "先新增第三套服裝的圖片，再生成造型 3"
           }
         },
         "step": {
@@ -3456,20 +3456,20 @@
         "input": {
           "screen-1": {
             "name": "截圖 1",
-            "note": "先放入一張你 App 的截圖，再生成"
+            "note": "先新增一張你 App 的截圖，再生成"
           },
           "screen-2": {
             "name": "截圖 2",
-            "note": "先放入第二張截圖，再生成"
+            "note": "先新增第二張截圖，再生成"
           },
           "logo": {
             "name": "Logo",
-            "note": "先放入你的 logo，再生成"
+            "note": "先新增你的 logo，再生成"
           }
         }
       },
       "brand-origin-film": {
-        "name": "品牌起源短片",
+        "name": "品牌起源影片",
         "description": "匠人、靈感、製作、顧客",
         "shot": {
           "1": "匠人在工作的手：[📎 匠人] 雙手的特寫，{✏️ 在做的手藝，例如在拉坯機上捏塑濕泥}，緩慢而篤定，臉剛好在畫外。溫暖的自然光。聲音：輕柔的原聲音樂響起。畫面裡不出現文字。",
@@ -3481,11 +3481,11 @@
         "input": {
           "maker": {
             "name": "匠人",
-            "note": "先放入一張匠人的照片，再生成"
+            "note": "先新增一張匠人的照片，再生成"
           },
           "product": {
             "name": "產品",
-            "note": "先放入一張你的產品圖片，再生成"
+            "note": "先新增一張你的產品圖片，再生成"
           }
         }
       },
@@ -3506,7 +3506,7 @@
         "input": {
           "product": {
             "name": "產品",
-            "note": "先放入一張你的產品圖片，再生成"
+            "note": "先新增一張你的產品圖片，再生成"
           }
         },
         "step": {
@@ -3514,7 +3514,7 @@
         }
       },
       "promo-film-assembled": {
-        "name": "一分鐘宣傳片",
+        "name": "一分鐘宣傳影片",
         "description": "按同一條配樂做 4 段 15 秒，再拼接",
         "prompt": "一支 60 秒宣傳片的第 1 段（共 4 段），品牌是{✏️ 品牌，例如挪威戶外服裝品牌「北境」}，15 秒。四段共用一種畫面風格：{✏️ 畫面風格，例如北地清冷的光，低飽和的綠和灰，手持紀錄片式攝影}，[📎 品牌] 是品牌的產品或標誌，和它的圖一模一樣。配樂是{✏️ 在這裡 @ 你從配樂裡截出的第一段 15 秒}，剪切落在它的節拍上。這一段是鉤子：{✏️ 發生什麼，例如風聲呼嘯中，一隻攀登者的手抓住結冰的岩沿}。畫面裡不出現文字。",
         "node": {
@@ -3538,7 +3538,7 @@
         "input": {
           "brand": {
             "name": "品牌",
-            "note": "先放入一張你的產品圖片或 logo，再生成各段"
+            "note": "先新增一張你的產品圖片或 logo，再生成各段"
           }
         },
         "step": {
@@ -3548,12 +3548,12 @@
       },
       "space-tour-single-take": {
         "name": "空間一鏡到底",
-        "description": "平穩走過你的空間，只有環境聲",
+        "description": "平穩走過你的空間，只有環境聲音",
         "prompt": "一段 15 秒、橫式的一鏡到底，穿過 [📎 空間]，每個表面、顏色和家具都和照片裡一樣。鏡頭以步行高度平穩向前滑行，不切鏡。開始：{✏️ 從哪裡開始，例如在大門口，望向走廊}。接著：穿過門口，在門檻處揭示下一個區域：{✏️ 路線，例如左邊打開客廳，再到窗邊的餐桌}。最後：{✏️ 在哪裡結束，例如停在窗前，窗外是花園}。光線隨區域變化，室內溫暖，靠窗更亮。聲音：只有房間自己的環境聲，腳步踩在地板上，窗外隱約的鳥叫。沒有音樂，沒有人，畫面裡不出現文字。",
         "input": {
           "space": {
             "name": "空間",
-            "note": "先放入一張空間的照片，再生成"
+            "note": "先新增一張空間的照片，再生成"
           }
         }
       },
@@ -3564,13 +3564,13 @@
         "input": {
           "room": {
             "name": "房間",
-            "note": "先放入一張空房間的照片，再生成"
+            "note": "先新增一張空房間的照片，再生成"
           }
         }
       },
       "renovation-before-after": {
         "name": "裝修前後",
-        "description": "你的房間現在的樣子、裝修後的樣子，一鏡變過去",
+        "description": "你的房間原本的樣子、裝修後的樣子，一鏡到底呈現變化",
         "prompt": "(💡 先生成改造前，再把它選進首幀)(💡 先生成改造後，再把它選進尾幀)一段 8 秒、橫式、有聲音的影片。從首幀開始，到尾幀結束：同一個房間、同一個機位，只有房間在變，一鏡到底，鏡頭不動。怎麼變：{✏️ 變化的方式，例如舊的牆面地面一層層剝落，新的從左到右掃過整個房間}。聲音：快轉的施工聲，工具和腳步，最後落在安靜的房間裡。畫面裡不出現文字。",
         "node": {
           "before": {
@@ -3585,7 +3585,7 @@
         "input": {
           "room": {
             "name": "房間",
-            "note": "先放入一張房間的照片，再生成改造前"
+            "note": "先新增一張房間的照片，再生成改造前"
           }
         }
       },
@@ -3606,7 +3606,7 @@
         "input": {
           "exterior": {
             "name": "外景",
-            "note": "先放入一張房子外觀的照片，再生成白天"
+            "note": "先新增一張房子外觀的照片，再生成白天"
           }
         }
       },
@@ -3617,11 +3617,11 @@
         "input": {
           "before": {
             "name": "改造前",
-            "note": "先放入你改造前的照片，再把它選進首幀槽"
+            "note": "先新增你改造前的照片，再把它選進首幀槽"
           },
           "after": {
             "name": "改造後",
-            "note": "先放入你改造後的照片，再把它選進尾幀槽"
+            "note": "先新增你改造後的照片，再把它選進尾幀槽"
           }
         }
       },
@@ -3638,19 +3638,19 @@
         "input": {
           "exterior": {
             "name": "外景",
-            "note": "先放入一張外觀照片，再生成"
+            "note": "先新增一張外觀照片，再生成"
           },
           "living": {
             "name": "客廳",
-            "note": "先放入一張客廳照片，再生成"
+            "note": "先新增一張客廳照片，再生成"
           },
           "kitchen": {
             "name": "廚房",
-            "note": "先放入一張廚房照片，再生成"
+            "note": "先新增一張廚房照片，再生成"
           },
           "bedroom": {
             "name": "臥室",
-            "note": "先放入一張臥室照片，再生成"
+            "note": "先新增一張臥室照片，再生成"
           }
         }
       },
@@ -3679,19 +3679,19 @@
         "input": {
           "photo-1": {
             "name": "照片 1",
-            "note": "先放入第一個房間的照片，再生成"
+            "note": "先新增第一個房間的照片，再生成"
           },
           "photo-2": {
             "name": "照片 2",
-            "note": "先放入第二個房間的照片，再生成"
+            "note": "先新增第二個房間的照片，再生成"
           },
           "photo-3": {
             "name": "照片 3",
-            "note": "先放入第三個房間的照片，再生成"
+            "note": "先新增第三個房間的照片，再生成"
           },
           "photo-4": {
             "name": "照片 4",
-            "note": "先放入第四個房間的照片，再生成"
+            "note": "先新增第四個房間的照片，再生成"
           }
         },
         "step": {
@@ -3716,8 +3716,8 @@
       },
       "row": {
         "delete": "刪除",
-        "marquee": "框選",
-        "toggleSelect": "加選或減選",
+        "marquee": "拉框選取",
+        "toggleSelect": "加入或移出選取範圍",
         "nudge": "微移選取內容",
         "nudgeFar": "移得更遠",
         "pan": "平移",
@@ -3898,7 +3898,7 @@
     },
     "forgot": {
       "title": "忘記密碼？",
-      "sendResetLink": "寄送重設連結",
+      "sendResetLink": "用郵件寄給我重設連結",
       "sending": "寄送中…",
       "useRecoveryCode": "使用復原碼",
       "sentTitle": "請查收郵件",
@@ -3935,7 +3935,7 @@
       "placeholder": "沒有可以不填",
       "notApplied": "推廣碼已失效，沒有使用。可以在會員面板綁定推廣碼。",
       "existingAccount": "這個帳號已存在，推廣碼沒有使用。還沒開過會員的話，可以在會員面板綁定。",
-      "carried": "用 Google 新註冊時會使用推廣碼 {code}",
+      "carried": "用 Google 新註冊的帳號會使用推廣碼 {code}",
       "carriedInvalid": "推廣碼 {code} 已失效",
       "remove": "不使用這個推廣碼",
       "haveCode": "有推廣碼？",
@@ -3970,7 +3970,7 @@
         "sent": "申請已傳送，專案擁有者會在通知中看到。",
         "failed": "申請傳送失敗，請重試。",
         "withdrawn": "申請已撤回。",
-        "withdrawFailed": "撤回失敗，請重試。"
+        "withdrawFailed": "撤回申請失敗，請重試。"
       },
       "pendingAriaLabel": "已申請編輯者權限",
       "pendingTitle": "申請已傳送",
@@ -4002,7 +4002,7 @@
       "error": {
         "create": "空間建立失敗",
         "restore": "空間還原失敗",
-        "unreachable": "伺服器沒有回應，請檢查網路後重試",
+        "unreachable": "伺服器沒有回應，請檢查網路連線後重試",
         "notSynced": "專案正在同步，請稍後再試",
         "limit": "已達 {max} 個空間上限",
         "busy": "其他成員正在操作，請稍後再試",
@@ -4107,7 +4107,7 @@
     "follow": {
       "bar": "正在跟隨 {name}",
       "stop": "停止",
-      "stoppedViewport": "你動了視口，已停止跟隨",
+      "stoppedViewport": "你移動了視口，已停止跟隨",
       "stoppedSpace": "你切換了空間，已停止跟隨",
       "stoppedOffline": "{name} 離線，已停止跟隨",
       "stoppedLeaderFollows": "{name} 開始跟隨 {other}，已停止跟隨",
@@ -4179,7 +4179,7 @@
         "failed": "重新命名失敗，請再試一次。"
       }
     },
-    "annotatedReadOnlyNotice": "這個空間現在無法儲存變更，你寫的註解和批註照常儲存。",
+    "annotatedReadOnlyNotice": "這個空間的編輯現在無法儲存，你寫的註解和批註照常儲存。",
     "readOnlyNotice": "這個空間現在只能檢視——你做的變更不會被儲存。",
     "lockedAria": "已鎖定",
     "document": {
@@ -4272,7 +4272,7 @@
         "writeFailed": "這次改動沒能儲存。",
         "unknownAuthor": "未知",
         "fromAgent": "來自智能體",
-        "folded": "還有 {count} 則",
+        "folded": "還有 {count} 則批註",
         "reply": "回覆…",
         "save": "儲存",
         "cancel": "取消",
@@ -4373,8 +4373,8 @@
           "empty": "檔案是空的",
           "unreachable": "這個網址打不開"
         },
-        "readOnlyWaiting": "這個標籤現在唯讀，恢復可寫後寫入正文",
-        "notWrittenYet": "已上傳，還沒寫進正文",
+        "readOnlyWaiting": "這個標籤現在唯讀，恢復可編輯後新增到正文",
+        "notWrittenYet": "已上傳，還沒新增到正文",
         "notPasted": "{count} 項沒有貼上。",
         "stillUploading": "{count} 個圖片、影片或音訊還在上傳，沒有貼上。上傳完成後重新複製。"
       },
@@ -4443,7 +4443,7 @@
           "shot": "鏡頭"
         },
         "field": {
-          "name": "名字",
+          "name": "名稱",
           "age": "年齡",
           "gender": "性別",
           "identity": "身分",
@@ -4572,7 +4572,7 @@
         "added": "風格設定裡已經有這個風格",
         "picker": {
           "title": "名作畫風",
-          "count": "{count} 個，和畫布範本裡的是同一套",
+          "count": "{count} 種畫風，和畫布範本裡的是同一套",
           "all": "全部",
           "added": "已新增",
           "write": "自己寫一個",
@@ -4729,7 +4729,7 @@
           "files": "共 {actual} 個檔案，上限 {allowed} 個。",
           "expanded": "解壓縮後 {actual} MiB，上限 {allowed} MiB。",
           "entryJson": "模型描述檔 {actual} MiB，上限 {allowed} MiB。",
-          "artifact": "打包後 {actual} MiB，上限 {allowed} MiB。",
+          "artifact": "打包後的模型 {actual} MiB，上限 {allowed} MiB。",
           "textureEdge": "貼圖邊長 {actual} px，上限 {allowed} px。",
           "textureBytes": "貼圖記憶體 {actual} MiB，上限 {allowed} MiB。"
         }
@@ -4778,8 +4778,8 @@
       "proposalBusy": "正在提交另一次生成。",
       "readOnlyCreate": "檢視者和評論者不能新增、匯入或生成模型。",
       "force": {
-        "low_poly_skips_parts": "智慧低面數不拆分部件。",
-        "parts_geometry_only": "拆分部件只生成幾何。",
+        "low_poly_skips_parts": "智慧低面數不拆分部位。",
+        "parts_geometry_only": "拆分部位只生成幾何。",
         "pbr_needs_texture": "PBR 需要貼圖。",
         "fast_uses_v35": "「快速」貼圖只有 v3.5。"
       },
@@ -4791,7 +4791,7 @@
         "prompt": "提示詞",
         "promptPlaceholder": "描述你想生成的 3D 模型",
         "views": "參考圖片",
-        "viewsHint": "視圖按正、左、後、右依次填寫。只有正面時按單張圖片生成，有其他視圖時按多視圖生成。",
+        "viewsHint": "視圖按正、左、後、右的順序填寫。只有正面視圖時用單張圖片生成模型，有其他視圖時用多視圖生成模型。",
         "view": {
           "front": "正面",
           "left": "左",
@@ -4865,7 +4865,7 @@
         "lightSpot": "聚光",
         "lightName": "{type} {n}",
         "lightsEmpty": "還沒有放燈，場景使用預設照明。",
-        "lightLimit": "最多放 {max} 盞燈。",
+        "lightLimit": "一個場景最多放 {max} 盞燈。",
         "lightOverLimit": "超出上限，未啟用",
         "shadowBudget": "顯示卡無法再顯示更多投影",
         "ambient": "環境光",
@@ -4887,7 +4887,7 @@
       "resync": "你剛才的變更超出了這個空間的大小上限，沒有儲存。",
       "proposal": "這個空間已滿，因此沒有放置提議。",
       "reason": "這個空間已滿。",
-      "text": "文字沒有寫入：這個空間已滿。",
+      "text": "文字沒有新增：這個空間已滿。",
       "wait": "這個空間已滿，刪除一些內容後會自動完成。"
     },
     "webAnimation": {
@@ -4909,7 +4909,7 @@
         "instruction": "要改的地方",
         "instructionPlaceholder": "例如：標題慢一點，背景再暗一些",
         "modifyDescription": "修改自「{base}」",
-        "modifyKeepsOriginal": "原結果保持不變。",
+        "modifyKeepsOriginal": "原始結果保持不變。",
         "modifyTitle": "修改網頁動畫",
         "relayout": "畫面會按新尺寸重新排版。"
       },
@@ -4922,7 +4922,7 @@
       "emptyFailed": "沒有失敗的",
       "executions": "執行列表",
       "export": "匯出影片",
-      "hasPoint": "有位置",
+      "hasPoint": "已在影格上標記",
       "inProgress": "進行中",
       "failed": "失敗",
       "limitsUnavailable": "設定載入失敗，請再試一次。",
@@ -4935,7 +4935,7 @@
       "noCanvas": "本專案還沒有畫布",
       "noOpenAnnotations": "沒有未解決的註解",
       "notFound": "找不到這筆網頁動畫。",
-      "pickPoint": "按一下畫面標出位置，或直接在下方寫",
+      "pickPoint": "按一下影格標出位置，或直接在下方寫",
       "placeOnCanvas": "放到畫布",
       "placed": "已放到「{name}」",
       "viewPlaced": "查看",
@@ -5005,7 +5005,7 @@
     },
     "inviteSentPendingSignup": "{email} 尚未註冊，已寄出郵件邀請對方註冊。",
     "awaitingSignup": "等待註冊",
-    "pendingTitle": "邀請中",
+    "pendingTitle": "待確認的邀請",
     "pendingBadge": "{role} · 待確認",
     "revoke": "撤銷",
     "revokeSuccess": "邀請已撤銷。",
@@ -5023,7 +5023,7 @@
     "empty": "沒有待處理通知",
     "loading": "載入中…",
     "markRead": "標為已讀",
-    "markAllRead": "全部已讀",
+    "markAllRead": "全部標為已讀",
     "subscriptionSettled": {
       "title": "訂閱相關會員狀態已更新",
       "effective": "截至 {asOf}，實際會員為{tier}。",
@@ -5049,9 +5049,9 @@
       "roleUpgradeRequest": "{actor} 申請 {project} 的編輯者權限",
       "roleUpgradeApproved": "{actor} 核准了你在 {project} 的編輯者權限申請",
       "roleUpgradeRejected": "{actor} 拒絕了你在 {project} 的編輯者權限申請",
-      "studioTransferRequest": "{actor} 想把 {studio} 轉讓給你",
+      "studioTransferRequest": "{actor} 請求把 {studio} 轉讓給你",
       "studioTransferApproved": "{actor} 接受了你對 {studio} 的管理員轉讓",
-      "projectTransferRequest": "{actor} 想把 {project} 轉讓給你",
+      "projectTransferRequest": "{actor} 請求把 {project} 轉讓給你",
       "projectTransferApproved": "{actor} 接受了你對 {project} 的所有權轉讓",
       "projectJoinRequest": "{actor} 申請加入 {project}",
       "projectJoinApproved": "{actor} 同意你加入 {project}",
@@ -5135,7 +5135,7 @@
       "noticesThirdParty": "第三方聲明",
       "logoutOthers": "登出其他裝置",
       "logoutOthersTitle": "登出其他裝置？",
-      "logoutOthersBody": "這台裝置保持登入。其他裝置上的登入都會失效，那裡開著的畫布和文件會立即中斷。",
+      "logoutOthersBody": "這台裝置保持登入。其他裝置都會登出，那裡開著的畫布和文件會立即中斷連線。",
       "logoutOthersDone": "已登出其他裝置",
       "logoutOthersFailed": "登出其他裝置失敗，請重試。",
       "credits": "點數",
@@ -5218,14 +5218,14 @@
         "unit": "點數",
         "spendableHint": "在這個工作室的專案裡生成，花的都是這裡的點數。",
         "noneHint": "還沒有點數指定給這個工作室。",
-        "nonePrompt": "買來的點數需要先指定給一個工作室才能使用。到帳號點數裡指定。",
+        "nonePrompt": "買來的點數需要先指定給一個工作室才能消耗。到帳號點數裡指定。",
         "lotsTitle": "點數包明細",
         "lotsDebt": "欠帳",
         "lotsTotal": "合計",
         "lotsHeld": "執行中任務凍結",
         "lotsHeldNote": "任務結束後按實際花費扣除，多出的部分會退回",
         "heldHint": "點數都被執行中的任務凍結，直到任務結束。",
-        "depletedHint": "這個工作室的點數已經用完。",
+        "depletedHint": "這個工作室的點數已經消耗完畢。",
         "debtHint": "新指定進來的點數會先抵掉欠帳。",
         "depletedPrompt": "到帳號點數裡指定新的點數。",
         "debtPrompt": "到帳號點數裡指定新的點數，會先抵掉欠帳。",
@@ -5249,7 +5249,7 @@
           "studioMonthly": "工作室每月總額上限",
           "studioMonthlyHint": "所有人合計，獨立於每人上限",
           "memberDefault": "每人每月上限預設值",
-          "memberDefaultHint": "對沒有單獨設定的人生效",
+          "memberDefaultHint": "對沒有單獨設定上限的人生效",
           "notSet": "不設",
           "perMonth": "每月",
           "studioSpent": "本月工作室已消耗",
@@ -5274,9 +5274,9 @@
           "sourceOverride": "單獨設定",
           "sourceDefault": "預設",
           "atCap": "已達上限",
-          "override": "單獨設定…",
+          "override": "單獨設定上限…",
           "useDefault": "使用預設（{fallback}）",
-          "overrideTitle": "單獨設定 · {name}",
+          "overrideTitle": "單獨上限 · {name}",
           "overrideHint": "只對這個人生效，覆蓋預設值（目前預設 {fallback}）。"
         }
       },
@@ -5413,10 +5413,10 @@
         }
       },
       "imageError": {
-        "too_large": "這個檔案超過 20 MB，請換一張小一點的圖片。",
+        "too_large": "這個檔案超過 20 MB，請選一張小一點的圖片。",
         "empty": "這個檔案是空的。",
         "too_many_pixels": "這張圖片太大了，請換一張每邊都小於 8000 像素的。",
-        "not_an_image": "無法把這個檔案讀成圖片。",
+        "not_an_image": "無法把這個檔案讀取為圖片。",
         "encode_failed": "無法處理這張圖片，請換一張試試。",
         "unsupported_type": "不是支援的格式，請用 PNG 或 JPEG。",
         "hash_unavailable": "無法驗證此檔案，請重新整理頁面後再試。",
@@ -5511,7 +5511,7 @@
     "pendingBody": "你在 {date} 申請加入「{project}」，擁有者還沒有答覆。",
     "withdraw": "撤回申請",
     "requestFailed": "申請傳送失敗，請重試。",
-    "withdrawFailed": "撤回沒有成功，請重試。",
+    "withdrawFailed": "沒能撤回申請，請重試。",
     "loadFailed": "沒能打開這個專案，請重試。",
     "archived": "這個專案已封存"
   },
@@ -5538,7 +5538,7 @@
       "spaceCreated": "{actor} 建立了空間 {spaceName}",
       "spaceDeleted": "{actor} 刪除了空間 {spaceName}",
       "spaceLocked": "{actor} 鎖定了空間 {spaceName}",
-      "spaceUnlocked": "{actor} 解除了空間 {spaceName} 的鎖定",
+      "spaceUnlocked": "{actor} 已將空間 {spaceName} 解除鎖定",
       "spaceRestored": "{actor} 還原了空間 {spaceName}",
       "spaceRenamed": "{actor} 把空間 {oldSpaceName} 重新命名為 {spaceName}",
       "assetUploadedModel": "{actor} 上傳了模型 {name}"
@@ -5574,7 +5574,7 @@
       "requester": "申請人",
       "project": "專案",
       "message": "留言",
-      "expires": "有效期"
+      "expires": "過期時間"
     },
     "expiresBefore": "{date} 截止",
     "actorWithHandle": "{name}（@{handle}）",
@@ -5641,9 +5641,9 @@
     },
     "enterpriseQuota": "你的其他額度由單獨協議約定，不在這裡顯示。",
     "compare": "各檔比較",
-    "contactEnterprise": "需要更大規模或單獨的商用條款？寄信跟我們談：",
-    "contactSelfHosted": "把 Breatic 作為商業平台提供、啟用收費功能或需要單獨的支援條款，須另簽書面授權。寄信跟我們談：",
-    "contactEnterpriseAccount": "額度有疑問或需要調整？寄信跟我們談：",
+    "contactEnterprise": "需要更大規模或單獨的商用條款？寄郵件跟我們談：",
+    "contactSelfHosted": "把 Breatic 作為商業平台提供、啟用收費功能或需要單獨的支援條款，須另簽書面授權。寄郵件跟我們談：",
+    "contactEnterpriseAccount": "額度有疑問或需要調整？寄郵件跟我們談：",
     "loadFailed": "沒能讀到你的會員資訊，可能是網路問題。稍後再試一次。",
     "action": {
       "choose": "選擇{tier}",
@@ -5670,7 +5670,7 @@
       "month": "月付",
       "year": "年付"
     },
-    "saveTwoMonths": "省兩個月",
+    "saveTwoMonths": "免費兩個月",
     "yearSaving": "年付約省 {percent}%",
     "tierWithPeriod": "{tier} · {period}",
     "priceSuffix": {
@@ -5723,9 +5723,9 @@
     "disabled": "已停用",
     "removed": "已移除",
     "disabledDetail": "這個推廣碼已停用，現在不能再綁定。已經綁定它的人照常享受首期折扣。",
-    "removedDetail": "你已不在推廣計畫中，這個推廣碼永久停用。已經用了它的人照常享受首期折扣。",
+    "removedDetail": "你已不在推廣計畫中，這個推廣碼永久停用。已經綁定它的人照常享受首期折扣。",
     "dialogTitle": "申請成為推廣者",
-    "dialogDescription": "我們審核後會在這裡告訴你結果。",
+    "dialogDescription": "我們會審核每一份申請，並在這裡告訴你結果。",
     "country": "國家或地區",
     "countryPlaceholder": "選擇",
     "channels": "推廣管道",
@@ -5737,9 +5737,9 @@
     "planPlaceholder": "你的受眾是誰、打算怎麼介紹 breatic",
     "agreeLead": "我已閱讀並同意",
     "termsLink": "推廣條款",
-    "agreeRequired": "需要同意推廣條款才能提交。",
+    "agreeRequired": "需要同意推廣條款才能提交申請。",
     "countryRequired": "請選擇國家或地區。",
-    "channelsRequired": "至少寫一個推廣管道。",
+    "channelsRequired": "至少新增一個推廣管道。",
     "planRequired": "請寫一下你打算怎麼推廣。",
     "termsChanged": "推廣條款已更新，請重新閱讀後再勾選。",
     "cancel": "取消",
@@ -5786,14 +5786,14 @@
     "deleteBody": "刪除後，正在用這把金鑰的任務可能會中斷或失敗，設為用它的模型改回平台的金鑰。金鑰若已洩露，請同時到 {upstream} 撤銷它。",
     "deleteBodyOpenRouter": "刪除後，正在用這把金鑰的任務可能會中斷或失敗，語言模型呼叫和設為用它的模型改回平台的金鑰。金鑰若已洩露，請同時到 {upstream} 撤銷它。",
     "platformKey": "平台的金鑰（扣點數）",
-    "modelsIntro": "沒選的模型用平台的金鑰，扣點數。只列出你已填金鑰的上游能執行的模型。",
+    "modelsIntro": "沒選的模型用平台的金鑰，扣點數。只列出你已新增的上游能執行的模型。",
     "modelsEmpty": "新增上游的金鑰後，在這裡選模型用哪家；沒選的都用平台的金鑰。",
     "goAddKey": "去新增金鑰",
     "searchModels": "搜尋模型",
     "noModelMatch": "沒有符合的模型",
-    "noModelsInModality": "你填的上游都無法執行這類模型。",
+    "noModelsInModality": "你新增的上游都無法執行這類模型。",
     "modelSaved": "{model} 改用 {upstream}",
-    "modelSaveFailed": "沒能變更，請重試。",
+    "modelSaveFailed": "沒能變更這個模型的金鑰，請重試。",
     "disabled": "這個部署沒有開啟自帶金鑰。",
     "loadFailed": "無法載入自帶金鑰設定。",
     "retry": "重試",
@@ -5829,7 +5829,7 @@
     },
     "section": {
       "overview": "總覽",
-      "lots": "取得紀錄",
+      "lots": "點數取得紀錄",
       "ledger": "消耗明細",
       "studios": "各工作室",
       "buy": "購買點數",
@@ -5859,17 +5859,17 @@
     "notSoldHere": {
       "title": "這個部署不出售點數",
       "body": "生成照常扣點數，但這裡不能儲值。",
-      "refundsBody": "這裡不能退款。"
+      "refundsBody": "點數包不能在這裡退款。"
     },
     "total": "帳號總額",
     "unassigned": "未指定",
     "unassignedWithNextStep": "未指定，到左側「指定」分給要用的工作室",
     "assigned": "已指定",
     "pricingHint": "1 點數 = 1 美分，永不過期。",
-    "unassignedHint": "需要指定給某個工作室才能使用。",
+    "unassignedHint": "需要指定給某個工作室才能消耗。",
     "distributionTitle": "分給了哪些工作室",
     "overviewEmpty": {
-      "title": "買了點數之後，還要指定給某個工作室才能用",
+      "title": "買了點數之後，還要指定給某個工作室才能消耗",
       "body": "左側「購買點數」可以儲值；儲值後在「指定」裡把每個點數包分給要用它的工作室。"
     },
     "lotsEmpty": "還沒有點數。",
@@ -5892,7 +5892,7 @@
     "colAmount": "點數",
     "eventRepayment": "指定點數，抵扣欠帳",
     "eventUnbilled": "未計費",
-    "studiosEmpty": "還沒有工作室用過這個帳號的點數。",
+    "studiosEmpty": "還沒有工作室消耗過這個帳號的點數。",
     "studiosNote": "可用額不扣欠帳，兩個數分開顯示。已刪除的工作室留在這裡，因為點數確實在那裡消耗過。",
     "deletedStudio": "已刪除的工作室",
     "deletedBadge": "已刪除",
@@ -5903,7 +5903,7 @@
     "spentOnly": "已消耗 {spent}",
     "assignEmpty": "沒有可以指定的點數。",
     "assignEmptyNotice": {
-      "title": "買了點數之後在這裡分給工作室",
+      "title": "在這裡把點數包分給工作室",
       "body": "每個點數包整個指定給一個工作室，隨時可以改。"
     },
     "assignNote": "下拉裡只有你是管理員的工作室。改了之後原本那個工作室立刻失去這個點數包。",
@@ -5914,13 +5914,13 @@
     "refundTitle": "退款規則",
     "onlinePurchaseRefundTitle": "線上購買點數退款規則",
     "buy": {
-      "taxNotice": "標價不含稅，實付金額為標價加上當地稅額，結帳頁會顯示最終金額。",
-      "assignNotice": "點數需要指定給某個工作室才能使用。",
+      "taxNotice": "標價不含稅，實付金額為標價加上當地稅額，結帳頁面會顯示最終金額。",
+      "assignNotice": "點數需要指定給某個工作室才能消耗。",
       "action": "購買",
       "confirmTitle": "確認購買",
       "confirmPack": "點數包",
       "confirmCredits": "入帳點數",
-      "confirmTax": "標價不含稅。結帳頁會顯示加上當地稅額後的最終金額。",
+      "confirmTax": "標價不含稅。結帳頁面會顯示加上當地稅額後的最終金額。",
       "cancel": "取消",
       "pay": "前往付款",
       "failed": "這筆購買沒能發起，請再試一次。"
@@ -5947,7 +5947,7 @@
     "underRefundHint": "在有結果之前哪裡都花不出去",
     "confirmRefund": {
       "title": "申請退款？",
-      "body": "這一筆將進入退款審核，期間不能指定給工作室，申請提交後也無法撤回。",
+      "body": "這個點數包將進入退款審核，期間不能指定給工作室，申請提交後也無法撤回。",
       "cancel": "取消",
       "confirm": "申請退款"
     },
@@ -5982,8 +5982,8 @@
   },
   "applicationError": {
     "title": "頁面發生了問題",
-    "message": "目前頁面無法繼續執行。請重新整理或返回首頁。如果開啟了瀏覽器翻譯，請關閉它並使用產品的語言切換。",
-    "reload": "重新整理",
+    "message": "目前頁面無法繼續執行。請重新整理或返回首頁。如果開啟了瀏覽器翻譯，請關閉它並使用產品的語言設定。",
+    "reload": "重新整理頁面",
     "home": "返回首頁",
     "reference": "錯誤編號：{id}"
   },
@@ -6040,7 +6040,7 @@
         "action": "重新整理"
       },
       "ended": {
-        "title": "登入已失效",
+        "title": "已登出",
         "description": "這個視窗的登入已失效，請重新登入。",
         "action": "重新登入"
       }
@@ -6089,7 +6089,7 @@
       "readonly": "目前角色無法編輯。",
       "source_unavailable": "此{kind, select, video {影片} image {圖片} audio {音訊} text {文字} other {影片}}無法使用。請選擇其他{kind, select, video {影片} image {圖片} audio {音訊} text {文字} other {影片}}或重試。",
       "metadata_unavailable": "無法取得{kind, select, video {影片} image {圖片} audio {音訊} text {文字} other {影片}}長度。請重試或選擇其他{kind, select, video {影片} image {圖片} audio {音訊} text {文字} other {影片}}。",
-      "invalid_range": "請輸入素材範圍內的影格。",
+      "invalid_range": "請輸入素材範圍內的影格區間。",
       "notNumber": "請輸入數字。",
       "scaleRange": "請輸入 {min} 到 {max}。",
       "target_missing": "目標已變更。請檢查位置後重試。",
@@ -6128,9 +6128,9 @@
       "ghostOverwrite": "覆蓋下方片段",
       "selectFirst": "請先選取一個片段。",
       "magnetStartHint": "主軌磁吸已開啟，拖曳調整順序。",
-      "splitOutside": "請將播放頭移到選取片段內再分割。",
+      "splitOutside": "請將播放頭移動到選取片段內再分割。",
       "lowestTrack": "此片段已在最下方的軌道。",
-      "bumped": "{count, plural, other {# 個連動片段}}已移到上方軌道。",
+      "bumped": "{count, plural, other {# 個連動片段}}已移動到上方軌道。",
       "transform": "位置與尺寸",
       "positionX": "X（px）",
       "positionY": "Y（px）",
@@ -6172,7 +6172,7 @@
       },
       "phase": {
         "writing": "編寫網頁",
-        "validating": "檢查畫面",
+        "validating": "檢查影格",
         "saving": "儲存源包",
         "rendering": "算繪影片"
       },
@@ -6220,7 +6220,7 @@
       "removeAndReadd": "刪除後重新新增。"
     },
     "preview": {
-      "playBlocked": "瀏覽器阻止了有聲播放，請按播放開始。",
+      "playBlocked": "瀏覽器阻止了有聲音的播放，請按播放開始。",
       "fontFailed": "{track}：文字字型載入失敗",
       "media": "{track}：{text}"
     },
