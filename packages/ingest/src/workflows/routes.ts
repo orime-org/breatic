@@ -22,103 +22,52 @@ import {
   verifyUploadTicket,
   workflowInstanceId,
   type MediaLimits,
-  type WorkflowInstancePrefix,
 } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
-import { createInstance, ENDED, notFound } from "@ingest/workflows/steps.js";
+import { TaskNotEndedError } from "@ingest/workflows/steps.js";
+import type { BackgroundTasks } from "@ingest/platform/types.js";
 
 /** `/workflows/{id}`. */
 export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})$/;
 /** `/workflows/{id}/terminate`. */
 export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})\/terminate$/;
 
-/** An instance as the routes use it. */
-interface InstanceHandle {
-  status(): Promise<{ status: string; output?: unknown }>;
-  terminate(): Promise<void>;
-}
-
-/** A Workflow binding as the routes use it. */
-interface WorkflowHandle {
-  get(id: string): Promise<InstanceHandle>;
-  createBatch(batch: { id: string; params: unknown }[]): Promise<unknown>;
-}
-
-/**
- * The Workflow an instance id names.
- * @param env - The bindings.
- * @param id - The instance id.
- * @returns Its binding.
- */
-function workflowFor(env: Env, id: string): WorkflowHandle {
-  const prefix = id.slice(0, 2) as WorkflowInstancePrefix;
-  const bindings: Record<WorkflowInstancePrefix, unknown> = {
-    up: env.UPLOAD_FINISH_WORKFLOW,
-    ft: env.FETCH_WORKFLOW,
-    pk: env.PEAKS_WORKFLOW,
-  };
-  return bindings[prefix] as WorkflowHandle;
-}
-
-/**
- * Look an instance up, or null when it does not exist. Any other failure of
- * the lookup is thrown, so the route fails and the caller, once the
- * transport's sends are spent, settles the work as failed (design 4.4).
- * @param env - The bindings.
- * @param id - The instance id.
- * @returns The instance, or null.
- * @throws {Error} When the platform could not answer the lookup.
- */
-async function instanceOrNull(env: Env, id: string): Promise<InstanceHandle | null> {
-  try {
-    return await workflowFor(env, id).get(id);
-  } catch (err) {
-    if (notFound(err)) return null;
-    throw err;
-  }
-}
-
-
 /**
  * `GET /workflows/{id}`.
  * @param request - Our service's request.
  * @param env - The bindings.
+ * @param tasks - The background tasks.
  * @param id - The instance id.
  * @returns 200 with `{status, output?}`, 404, or 401.
+ * @throws {Error} When the platform could not answer the lookup.
  */
-export async function readWorkflowInstance(request: Request, env: Env, id: string): Promise<Response> {
+export async function readWorkflowInstance(request: Request, env: Env, tasks: BackgroundTasks, id: string): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
-  const instance = await instanceOrNull(env, id);
-  if (instance === null) return new Response("Not found", { status: 404 });
-  const { status, output } = await instance.status();
-  return Response.json(status === "complete" ? { status, output } : { status });
+  const read = await tasks.status(id);
+  if (read === null) return new Response("Not found", { status: 404 });
+  return Response.json(read);
 }
 
 /**
  * `POST /workflows/{id}/terminate`.
  * @param request - Our service's request.
  * @param env - The bindings.
+ * @param tasks - The background tasks.
  * @param id - The instance id.
  * @returns 200 once the instance has ended, including one that already had
  *   or never existed; 503 when the platform could not terminate it; 401.
  * @throws {Error} When the platform could not answer the lookup.
  */
-export async function terminateWorkflowInstance(request: Request, env: Env, id: string): Promise<Response> {
+export async function terminateWorkflowInstance(request: Request, env: Env, tasks: BackgroundTasks, id: string): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
-  const instance = await instanceOrNull(env, id);
-  if (instance === null) return Response.json({ ok: true });
   try {
-    await instance.terminate();
+    await tasks.terminate(id);
   } catch (err) {
-    // The platform refuses to terminate an instance that already ended; for
-    // the caller that is the outcome it asked for.
-    const { status } = await instance.status();
-    if (!ENDED.has(status)) {
-      noteFailure("ingest_workflow_terminate_failed", { id, status }, err);
-      return new Response("Could not terminate", { status: 503 });
-    }
+    // Written down by the tasks, with the status the instance was left in.
+    if (err instanceof TaskNotEndedError) return new Response("Could not terminate", { status: 503 });
+    throw err;
   }
   return Response.json({ ok: true });
 }
@@ -165,6 +114,7 @@ interface FetchStartBody {
  * `POST /workflows/ft`: create the ft_ instance for a link.
  * @param request - Our service's request, with the ticket in `x-upload-ticket`.
  * @param env - The bindings.
+ * @param tasks - The background tasks.
  * @param limitsOf - Reads the upright limits the body names.
  * @returns 202 `{instanceId}`, 400 for a bad body, 401, or 429/503 when the
  *   platform refused the create.
@@ -172,6 +122,7 @@ interface FetchStartBody {
 export async function startFetchInstance(
   request: Request,
   env: Env,
+  tasks: BackgroundTasks,
   limitsOf: (sent: unknown) => MediaLimits | null,
 ): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
@@ -207,7 +158,7 @@ export async function startFetchInstance(
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
   };
   try {
-    await createInstance(env.FETCH_WORKFLOW, instanceId, params);
+    await tasks.create(instanceId, "ft", params);
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
   }

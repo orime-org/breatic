@@ -13,6 +13,7 @@
 
 import { decodePreviewToken } from "@breatic/shared/space-content";
 import { readSignedPayload } from "@breatic/shared";
+import type { ObjectStore } from "@ingest/platform/types.js";
 
 /** `/web-animation/<token>/index.html`. */
 export const WEB_ANIMATION_PREVIEW_PATH = /^\/web-animation\/([^/]+)\/index\.html$/;
@@ -30,13 +31,13 @@ interface PreviewPayload {
 /**
  * Answer one preview page.
  * @param request - The request; its origin is the one fonts may load from.
- * @param bucket - The R2 binding.
+ * @param store - The platform's object store.
  * @param secret - The shared secret the token is signed with.
  * @param segment - The token's path segment.
  * @returns 200 with the package; 401 for a token that is malformed, forged or expired; 404 when the package is not stored.
- * @throws {Error} When R2 cannot be read.
+ * @throws {Error} When the store cannot be read.
  */
-export async function serveWebAnimationPreview(request: Request, bucket: R2Bucket, secret: string, segment: string): Promise<Response> {
+export async function serveWebAnimationPreview(request: Request, store: Pick<ObjectStore, "get">, secret: string, segment: string): Promise<Response> {
   const unauthorized = new Response("Unauthorized", { status: 401 });
   const signed = decodePreviewToken(segment);
   if (signed === null) return unauthorized;
@@ -46,7 +47,7 @@ export async function serveWebAnimationPreview(request: Request, bucket: R2Bucke
   const now = Date.now();
   if (typeof packageKey !== "string" || !packageKey.startsWith(PACKAGE_PREFIX) || typeof exp !== "number" || exp <= now) return unauthorized;
 
-  const object = await bucket.get(packageKey);
+  const object = await store.get(packageKey);
   if (object === null) return new Response("No such package", { status: 404 });
   const origin = new URL(request.url).origin;
   return new Response(object.body, {

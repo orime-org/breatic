@@ -4,7 +4,7 @@
 /**
  * Explicit executor dependencies; the HTTP service and loop share one runtime.
  */
-import { env, createR2MaintenanceStorage, type MaintenanceConfig, type MaintenanceStorage, type MaintenanceAvailability } from "@breatic/core";
+import { createMaintenanceStorage, storageConfigFromEnv, type MaintenanceConfig, type MaintenanceStorage, type MaintenanceAvailability } from "@breatic/core";
 import { getMaintenanceConfig } from "@server/config/maintenance.js";
 export interface MaintenanceDependencies {
   storage: MaintenanceStorage;
@@ -15,12 +15,25 @@ let override: MaintenanceDependencies | null = null;
 let physical: MaintenanceStorage | null = null;
 
 /**
+ * Whether the deployment's storage settings are complete, as its cloud reads them (R2 on Cloudflare).
+ * @returns True when a storage client can be built.
+ */
+function storageConfigured(): boolean {
+  try {
+    storageConfigFromEnv();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Whether actual credentials and execution configuration permit physical work.
  * @returns Distinct configured/enabled/available flags.
  */
 export function maintenanceAvailability(): MaintenanceAvailability {
   const enabled = (override?.config ?? getMaintenanceConfig()).enabled;
-  const configured = override !== null || Boolean(env.R2_BUCKET && env.R2_ACCESS_KEY && env.R2_SECRET_KEY && env.R2_S3_ENDPOINT && env.UPLOAD_BASE_URL);
+  const configured = override !== null || storageConfigured();
   return {
     enabled, configured, available: enabled && configured
   };
@@ -29,13 +42,13 @@ export function maintenanceAvailability(): MaintenanceAvailability {
 /**
  * Read production dependencies lazily, never exposing credential values.
  * @returns Runtime executor dependencies.
- * @throws {Error} When direct R2 operations are not configured.
+ * @throws {Error} When direct storage operations are not configured.
  */
 export function getMaintenanceDependencies(): MaintenanceDependencies {
   if (override)
     return override;
   const config = getMaintenanceConfig();
-  physical ??= createR2MaintenanceStorage(config.storageTimeoutMs);
+  physical ??= createMaintenanceStorage(config.storageTimeoutMs);
   return {
     storage: physical, config, now: () => new Date()
   };

@@ -53,6 +53,7 @@
   "dependencies": {
     "file-type": "^22",
     "intl-messageformat": "^11.2.13",
+    "ipaddr.js": "catalog:",
     "jose": "6.2.14",
     "jsonata": "catalog:",
     "re2js": "2.10.0",

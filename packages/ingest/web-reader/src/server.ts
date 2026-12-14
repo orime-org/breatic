@@ -13,7 +13,7 @@
  * to the real site is the Worker's own.
  */
 import { readFileSync, statSync } from "node:fs";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { chromium, errors, type Browser, type Download, type Page, type Request, type Response } from "playwright-core";
 import { READER_SERVICE_PORT, READER_UNREACHABLE_HEADER, readPagesRequestSchema } from "@shared/agent/read-pages.js";
@@ -21,8 +21,10 @@ import type { ReadPageResult, ReadPagesRequest, ReaderServiceAnswer } from "@sha
 
 import { articleOf } from "./article.js";
 import { isMediaType, mediaTypeOf, recoverUtf8, textOfDownload } from "./body-text.js";
+import { browserLaunchArgs, egressThroughProxy } from "./browser-launch.js";
 import { statusOfResponse } from "./classify.js";
 import { cpuUsecOf } from "./cpu-usage.js";
+import { editionEgressProxyPort, editionListener } from "./editions.js";
 import { isPdf, readPdf } from "./pdf-page.js";
 import { readAll } from "./read-all.js";
 import { capPageText, perPageTextUnits } from "./text-cap.js";
@@ -38,14 +40,22 @@ const READABILITY = readFileSync(createRequire(import.meta.url).resolve("@mozill
 /** Where the container's cgroup reports its CPU time. */
 const CPU_STAT = "/sys/fs/cgroup/cpu.stat";
 
+/**
+ * The local egress proxy reads go through, started on first use: where the
+ * platform does not handle egress and this edition has one (`editions.ts`);
+ * null otherwise.
+ */
+const EGRESS_PROXY = egressThroughProxy(process.env) ? editionEgressProxyPort : null;
+
+/** The browser this container runs, started on first use. */
 let browser: Promise<Browser> | undefined;
 
 /**
- * The one browser this container runs, started on first use.
+ * The browser this container runs, started on first use.
  * @returns The browser.
  */
 function theBrowser(): Promise<Browser> {
-  browser ??= chromium.launch({ args: ["--no-sandbox"] }).catch((err: unknown) => {
+  browser ??= (async () => chromium.launch({ args: browserLaunchArgs(EGRESS_PROXY === null ? null : await EGRESS_PROXY()) }))().catch((err: unknown) => {
     browser = undefined;
     throw err;
   });
@@ -400,32 +410,20 @@ function cpuUsec(): number | null {
 }
 
 /**
- * The body of a request, as text.
- * @param req - The request.
- * @returns Its body.
+ * Read the pages of one request.
+ * @param body - The read-pages request.
+ * @returns 200 with the pages and the CPU time; 400 for a body that is not a read-pages request.
+ * @throws {Error} When the browser will not launch.
  */
-async function bodyOf(req: IncomingMessage): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-/**
- * Answer one request to the service.
- * @param req - The request.
- * @param res - The response.
- * @returns Nothing.
- */
-async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (req.method !== "POST" || req.url !== "/read") {
-    res.writeHead(404).end();
-    return;
+async function read(body: string): Promise<globalThis.Response> {
+  let sent: unknown;
+  try {
+    sent = JSON.parse(body);
+  } catch {
+    return new globalThis.Response("Not a read-pages request", { status: 400 });
   }
-  const parsed = readPagesRequestSchema.safeParse(JSON.parse(await bodyOf(req)) as unknown);
-  if (!parsed.success) {
-    res.writeHead(400).end("Not a read-pages request");
-    return;
-  }
+  const parsed = readPagesRequestSchema.safeParse(sent);
+  if (!parsed.success) return new globalThis.Response("Not a read-pages request", { status: 400 });
   const request = parsed.data;
   // Started before any page, so a browser that will not launch fails the call
   // (500) rather than reading as every page being unreachable.
@@ -438,12 +436,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   });
   const cap = perPageTextUnits(request.urls.length);
   const answer: ReaderServiceAnswer = { pages: pages.map((page) => capPageText(page, cap)), cpuUsec: cpuUsec() };
-  res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(answer));
+  return globalThis.Response.json(answer);
 }
 
-createServer((req, res) => {
-  handle(req, res).catch((err: unknown) => {
-    console.error("web_reader_request_failed", err);
-    if (!res.headersSent) res.writeHead(500).end(err instanceof Error ? err.message : String(err));
-  });
-}).listen(READER_SERVICE_PORT);
+createServer(editionListener(read)).listen(READER_SERVICE_PORT);

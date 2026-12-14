@@ -4,10 +4,11 @@
 /**
  * Storage adapter — unified interface for file persistence.
  *
- * One provider: Cloudflare R2, reached over the S3 API (#173, #174).
+ * One S3-compatible bucket, the deployment's cloud's: Cloudflare R2 on
+ * Cloudflare (#173, #174, inner#2181).
  *
  * Assets no longer arrive through here: an upload's bytes go to the ingest
- * Worker, which writes them to R2 and hashes what landed. The worker's voice
+ * Worker, which writes them to the bucket and hashes what landed. The worker's voice
  * samples are the one thing whose bytes still pass through us into `upload`.
  * The other two callers never hand it bytes: the ingest report turns a storage
  * key into the URL a node gets pinned to, and the worker's dispatch asks
@@ -56,18 +57,17 @@ let _adapter: StorageAdapter | null = null;
  *
  * Built lazily so importing this module never reads configuration: the client
  * is constructed the first time something stores or reads an object.
- * @returns the R2 adapter.
- * @throws {Error} When an R2 setting is missing.
+ * @returns the deployment's bucket adapter.
+ * @throws {Error} When a storage setting is missing.
  */
 export async function getStorageAdapter(): Promise<StorageAdapter> {
   if (_adapter) return _adapter;
 
-  // R2 speaks the S3 API, so the S3 client reaches it; what it needs is the
-  // account-scoped endpoint the SDK cannot derive.
-  const { S3StorageAdapter, r2ConfigFromEnv } = await import(
+  // Every installed cloud's store speaks the S3 API, so the S3 client reaches it.
+  const { S3StorageAdapter, storageConfigFromEnv } = await import(
     "@core/infra/storage/s3.js"
   );
-  _adapter = new S3StorageAdapter(r2ConfigFromEnv());
+  _adapter = new S3StorageAdapter(storageConfigFromEnv());
 
   return _adapter;
 }

@@ -9,11 +9,8 @@
  * does, and both server and collab send through it.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const timeoutMs = z.number().int().positive();
 const httpsUrl = z.url({ protocol: /^https$/ });
@@ -66,8 +63,7 @@ let cached: MailConfig | null = null;
  */
 function loadMailConfig(): MailConfig {
   if (cached) return cached;
-  const configPath = resolve(MONOREPO_ROOT, "config/mail.yaml");
-  cached = mailConfigSchema.parse(parse(readFileSync(configPath, "utf-8")));
+  cached = mailConfigSchema.parse(readConfigYaml("mail"));
   return cached;
 }
 

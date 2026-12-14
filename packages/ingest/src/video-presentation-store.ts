@@ -32,6 +32,8 @@ import {
 import type { PresentationProbeAnswerParsed } from '@ingest/presentation-run-contract.js';
 import type { PresentationGridInput, PresentationSourceFacts } from '@ingest/presentation-run-types.js';
 import { noteFailure } from '@ingest/error-monitoring.js';
+import type { DescriptorWriter, ObjectStore } from '@ingest/platform/types.js';
+import { measureStoredObject, type StoredMeasure } from '@ingest/stored-measure.js';
 
 /** Backend-authorized admission of one canonical source's presentation work, frozen at the first accept. */
 export interface VideoPresentationAdmission {
@@ -158,9 +160,6 @@ type FoundJob = { kind: 'current' | 'archived'; job: JobRecord };
 // v3: the frame-grid shape replaced the unpublished ledger shape in place; older state reads as absent and is readmitted (§3.4).
 const STATE_KEY = 'video-presentation-v3';
 
-/** A stored object as R2 holds it: its etag, size and SHA-256. */
-interface StoredMeasure { etag: string; size: number; sha256: string }
-
 /**
  * Lowercase hex of a digest.
  * @param bytes - The digest.
@@ -268,14 +267,16 @@ export function presentationSnapshot(view: Partial<PresentationView>, storageKey
 /** One canonical key's presentation state machine over durable storage and R2. */
 export class VideoPresentationStore {
   /**
-   * Bind real durable state and R2 to one request serialization gate.
+   * Bind real durable state and the object store to one request serialization gate.
    * @param storage - This canonical key's Durable Object storage.
-   * @param bucket - The canonical source and its derived objects.
+   * @param bucket - The store holding the canonical source and its derived objects.
+   * @param descriptors - Writes the descriptor under the platform's condition, inside the gate (inner#2181 design 4.3 row 6).
    * @param gate - Serializes every transition.
    */
   constructor(
     private readonly storage: DurableObjectStorage,
-    private readonly bucket: R2Bucket,
+    private readonly bucket: ObjectStore,
+    private readonly descriptors: DescriptorWriter,
     private readonly gate: PresentationStorageGate,
   ) {}
 
@@ -494,14 +495,7 @@ export class VideoPresentationStore {
    * @throws {Error} When R2 fails.
    */
   private async measureOutside(storageKey: string): Promise<StoredMeasure | null> {
-    const head = await this.bucket.head(storageKey);
-    if (head === null) return null;
-    if (head.checksums.sha256 !== undefined) return { etag: head.etag, size: head.size, sha256: hex(head.checksums.sha256) };
-    const object = await this.bucket.get(storageKey);
-    if (object === null) return null;
-    const digest = new crypto.DigestStream('SHA-256');
-    await object.body.pipeTo(digest);
-    return { etag: object.etag, size: object.size, sha256: hex(await digest.digest) };
+    return measureStoredObject(this.bucket, storageKey);
   }
 
   /**
@@ -518,8 +512,8 @@ export class VideoPresentationStore {
    */
   private async measure(receipt: { storageKey: string; sizeBytes: number; contentType: string; sha256: string }, outside: StoredMeasure | null): Promise<StoredMeasure | null> {
     const head = await this.bucket.head(receipt.storageKey);
-    if (head === null || head.size !== receipt.sizeBytes || head.httpMetadata?.contentType !== receipt.contentType) return null;
-    const sha256 = head.checksums.sha256 !== undefined ? hex(head.checksums.sha256)
+    if (head === null || head.size !== receipt.sizeBytes || head.contentType !== receipt.contentType) return null;
+    const sha256 = head.checksums.sha256 !== undefined ? head.checksums.sha256
       : outside !== null && outside.etag === head.etag && outside.size === head.size ? outside.sha256 : null;
     return sha256 === receipt.sha256 ? { etag: head.etag, size: head.size, sha256 } : null;
   }
@@ -615,7 +609,7 @@ export class VideoPresentationStore {
     const contentType = 'application/json';
     const bytes = new TextEncoder().encode(JSON.stringify(parsed.data));
     const sha256 = hex(await crypto.subtle.digest('SHA-256', bytes));
-    const object = await this.bucket.put(storageKey, bytes, { httpMetadata: { contentType }, sha256 });
+    const object = await this.bucket.put(storageKey, bytes, { contentType, sha256 });
     return { storageKey, url: this.objectURL(admission, storageKey), etag: object.etag, size: bytes.byteLength, sha256, contentType };
   }
 
@@ -997,9 +991,7 @@ export class VideoPresentationStore {
     const current = state.current === job && !job.candidate.archived;
     const step = advanceSelectedPresentation(state.selected, { kind: 'Pub', candidate: { versionId: bundle.versionId, toolInputId: bundle.toolInputId }, complete, current });
     if (!step.published) return;
-    const written = await this.bucket.put(videoPresentationKeyFor(job.admission.storageKey), JSON.stringify(bundle), {
-      onlyIf: state.descriptorETag === null ? { etagDoesNotMatch: '*' } : { etagMatches: state.descriptorETag }, httpMetadata: { contentType: 'application/json' },
-    });
+    const written = await this.descriptors.replace(videoPresentationKeyFor(job.admission.storageKey), JSON.stringify(bundle), state.descriptorETag);
     if (written === null) return;
     state.descriptorETag = written.etag;
     state.selected = step.next;
@@ -1026,7 +1018,7 @@ export class VideoPresentationStore {
   private async stored(objects: readonly { storageKey: string; etag: string; size: number; contentType: string }[]): Promise<boolean> {
     const heads = await Promise.all(objects.map((object) => this.bucket.head(object.storageKey)));
     return objects.every((object, index) => heads[index] !== null && heads[index]!.etag === object.etag && heads[index]!.size === object.size &&
-      heads[index]!.httpMetadata?.contentType === object.contentType);
+      heads[index]!.contentType === object.contentType);
   }
 
   /**

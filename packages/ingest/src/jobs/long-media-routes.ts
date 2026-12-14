@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { completionWaiterSchema, verifyLongMediaJobRequest, type LongMediaJobRequest } from "@breatic/shared";
-import type { OutboundHandlerContext } from "@cloudflare/containers";
+import type { OutboundHandlerContext } from "@ingest/platform/cloudflare/runtime-types.js";
 
 import { callbackStubNamed, callbackStubWithId, stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
@@ -12,6 +12,8 @@ import { parseMeasuredStreamWindows, type MeasuredStreamWindow } from "@ingest/l
 import { askedKey } from "@ingest/object-url.js";
 import { serveOneObject } from "@ingest/media-object-route.js";
 import { hashStoredObject, sniffStoredObject, SourceReadError, writeStreamedObject } from "@ingest/stored-object.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
+import type { ObjectStore } from "@ingest/platform/types.js";
 import type {
   LongMediaContainer,
   LongMediaEnv,
@@ -330,6 +332,12 @@ export async function acknowledgeLongMediaSegmentRegistration(
     : Response.json(result, { status: 409 });
 }
 
+/** What a probe report is applied to: the job's object. */
+export type LongMediaProbeTarget = Pick<LongMediaContainer, "applyProbeReport" | "applyProbeFailure">;
+
+/** What a segment report is applied to: the job's object. */
+export type LongMediaSegmentReportTarget = Pick<LongMediaContainer, "applyCurrentSegmentEvent">;
+
 /**
  * Validate and persist one Container probe callback against its fenced attempt.
  * @param request - The raw ffprobe report from the intercepted Container host.
@@ -341,6 +349,24 @@ export async function acceptLongMediaProbeReport(
   request: Request,
   env: Pick<LongMediaEnv, "LONG_MEDIA">,
   context: OutboundHandlerContext<LongMediaProbeCallbackContext>,
+): Promise<Response> {
+  return applyLongMediaProbeReport(request, callbackStubWithId(env.LONG_MEDIA, context.containerId), context.params, { containerId: context.containerId });
+}
+
+/**
+ * Validate one probe report and apply it to the job its attempt belongs to, on either branch.
+ * @param request - The raw ffprobe report.
+ * @param job - The job's object.
+ * @param params - The attempt's trusted identity.
+ * @param where - What a failure is written down under.
+ * @returns 200 when accepted or replayed, 409 when the attempt is stale, and 400 for invalid output.
+ * @throws {Error} When the report cannot be persisted.
+ */
+export async function applyLongMediaProbeReport(
+  request: Request,
+  job: LongMediaProbeTarget,
+  params: LongMediaProbeCallbackContext,
+  where: Record<string, string>,
 ): Promise<Response> {
   let stdout: string | null = null;
   let measured: MeasuredStreamWindow[] = [];
@@ -361,34 +387,33 @@ export async function acceptLongMediaProbeReport(
   } catch {
     return new Response("Invalid probe report", { status: 400 });
   }
-  const stub = callbackStubWithId(env.LONG_MEDIA, context.containerId);
   if (failed) {
-    noteFailure("ingest_long_media_probe_failed", { containerId: context.containerId });
+    noteFailure("ingest_long_media_probe_failed", where);
     try {
-      const result = await stub.applyProbeFailure(context.params.attemptId, context.params.epoch, Date.now());
+      const result = await job.applyProbeFailure(params.attemptId, params.epoch, Date.now());
       return result.kind === "accepted"
         ? new Response(null, { status: 200 })
         : new Response("Stale probe failure", { status: 409 });
     } catch (err) {
-      noteFailure("ingest_long_media_probe_failure_persist_failed", { containerId: context.containerId }, err);
+      noteFailure("ingest_long_media_probe_failure_persist_failed", where, err);
       throw err;
     }
   }
   if (stdout === null) return new Response("Invalid probe report", { status: 400 });
   let report;
   try {
-    report = buildLongMediaProbeReport(stdout, context.params.sourceFingerprint, context.params.profileVersion, measured);
+    report = buildLongMediaProbeReport(stdout, params.sourceFingerprint, params.profileVersion, measured);
   } catch (err) {
-    noteFailure("ingest_long_media_probe_report_invalid", { containerId: context.containerId }, err);
+    noteFailure("ingest_long_media_probe_report_invalid", where, err);
     return new Response("Invalid probe report", { status: 400 });
   }
   try {
-    const result = await stub.applyProbeReport(context.params.attemptId, context.params.epoch, report, Date.now());
+    const result = await job.applyProbeReport(params.attemptId, params.epoch, report, Date.now());
     return result.kind === "accepted" || result.kind === "replayed"
       ? new Response(null, { status: 200 })
       : new Response("Stale probe report", { status: 409 });
   } catch (err) {
-    noteFailure("ingest_long_media_probe_report_persist_failed", { containerId: context.containerId }, err);
+    noteFailure("ingest_long_media_probe_report_persist_failed", where, err);
     throw err;
   }
 }
@@ -416,7 +441,7 @@ export async function serveLongMediaSource(
   const head = await env.BUCKET.head(context.params.key);
   if (head === null) return new Response("No such object", { status: 404 });
   if (head.size !== context.params.sizeBytes) return new Response("Source size changed", { status: 409 });
-  return serveOneObject(request, env.BUCKET, context.params.key);
+  return serveOneObject(request, cloudflareObjectStore(env.BUCKET), context.params.key);
 }
 
 /**
@@ -442,7 +467,7 @@ export async function writeLongMediaSegment(
   const stub = callbackStubNamed(env.LONG_MEDIA, context.params.jobId);
   const permit = await stub.claimSegmentWritePermit(storageKey);
   if (permit === null) return new Response("Not this output", { status: 403 });
-  return storeAuthorizedLongMediaSegment(request, env.BUCKET, stub, permit, context.params.jobId);
+  return storeAuthorizedLongMediaSegment(request, cloudflareObjectStore(env.BUCKET), stub, permit, context.params.jobId);
 }
 
 /**
@@ -458,8 +483,20 @@ export async function acceptLongMediaSegmentReport(
   env: Pick<LongMediaEnv, "LONG_MEDIA">,
   context: OutboundHandlerContext<LongMediaSegmentOutputContext>,
 ): Promise<Response> {
+  return applyLongMediaSegmentReport(request, callbackStubNamed(env.LONG_MEDIA, context.params.jobId), context.params.jobId);
+}
+
+/**
+ * Apply one Container encoding result to the job, on either branch; the path ends in `/segment-report/<segmentId>`.
+ * @param request - The segment result callback.
+ * @param job - The job's object.
+ * @param jobId - The job, for the log.
+ * @returns 200 when the current segment was updated, 409 for stale state, or
+ *   400 for an invalid callback.
+ */
+export async function applyLongMediaSegmentReport(request: Request, job: LongMediaSegmentReportTarget, jobId: string): Promise<Response> {
   if (request.method !== "POST") return new Response("Not allowed", { status: 405 });
-  const segmentMatch = /^\/segment-report\/([^/]+)$/u.exec(new URL(request.url).pathname);
+  const segmentMatch = /\/segment-report\/([^/]+)$/u.exec(new URL(request.url).pathname);
   if (segmentMatch === null) return new Response("Invalid segment report path", { status: 400 });
   let segmentId: string;
   let outcome: "oversize" | "failed";
@@ -475,15 +512,11 @@ export async function acceptLongMediaSegmentReport(
   } catch {
     return new Response("Invalid segment report", { status: 400 });
   }
-  const stub = callbackStubNamed(env.LONG_MEDIA, context.params.jobId);
   if (outcome === "failed") {
-    noteFailure("ingest_long_media_segment_encode_failed", {
-      jobId: context.params.jobId,
-      segmentId,
-    });
+    noteFailure("ingest_long_media_segment_encode_failed", { jobId, segmentId });
   }
   const event = outcome === "oversize" ? { type: "oversize" as const } : { type: "fatal" as const };
-  const result = await stub.applyCurrentSegmentEvent(segmentId, event);
+  const result = await job.applyCurrentSegmentEvent(segmentId, event);
   return result.kind === "accepted"
     ? new Response(null, { status: 200 })
     : new Response("Stale segment report", { status: 409 });
@@ -492,7 +525,7 @@ export async function acceptLongMediaSegmentReport(
 /**
  * Persist one bounded segment and its measurement under the exact current grant.
  * @param request - The Container's complete output stream.
- * @param bucket - R2 storage.
+ * @param bucket - The object store.
  * @param stub - The Durable Object holding the segment lifecycle.
  * @param permit - The current exact-key output authority.
  * @param jobId - The durable job identity for failure records.
@@ -500,7 +533,7 @@ export async function acceptLongMediaSegmentReport(
  */
 async function storeAuthorizedLongMediaSegment(
   request: Request,
-  bucket: R2Bucket,
+  bucket: ObjectStore,
   stub: DurableObjectStub<LongMediaContainer>,
   permit: LongMediaSegmentWritePermit,
   jobId: string,

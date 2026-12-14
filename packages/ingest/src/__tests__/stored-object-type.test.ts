@@ -13,15 +13,16 @@ import { describe, expect, it } from "vitest";
 
 import { sniffStoredObject } from "@ingest/stored-object.js";
 import { head } from "./helpers/encoder-heads.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 describe("sniffStoredObject", () => {
   it("names an m4a by the registry's spelling", async () => {
     await env.BUCKET.put("audio/out.m4a", head("m4a"));
-    expect(await sniffStoredObject(env.BUCKET, "audio/out.m4a")).toBe("audio/mp4");
+    expect(await sniffStoredObject(cloudflareObjectStore(env.BUCKET), "audio/out.m4a")).toBe("audio/mp4");
   });
 
   it("leaves a type with one name as the bytes say", async () => {
     await env.BUCKET.put("video/out.mp4", head("mp4"));
-    expect(await sniffStoredObject(env.BUCKET, "video/out.mp4")).toBe("video/mp4");
+    expect(await sniffStoredObject(cloudflareObjectStore(env.BUCKET), "video/out.mp4")).toBe("video/mp4");
   });
 });

@@ -22,6 +22,8 @@ export interface StoredMiniToolJob {
   state: JobState;
   request: MiniToolJobRequest | MiniToolPlanJobRequest;
   reported?: ContainerReportBody | PlanContainerReportBody;
+  /** Set where the platform reports that the job ended because its container never started (design 5.2.3 #25, #26); it then reports no usage. */
+  neverStarted?: true;
   written: Record<string, JobWritten>;
   media: Record<string, MediaOfOutput>;
   cpuUsec: number | null;

@@ -22,9 +22,10 @@ import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
-import { JOB_REPORT_HOST } from "@ingest/jobs/mini-tool-container.js";
+import { JOB_REPORT_HOST } from "@ingest/jobs/mini-tool-classes.js";
 import { HeldKeys } from "@ingest/jobs/web-animation-held-keys.js";
 import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
 import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement, type AnnounceStorage } from "@ingest/completions/source-announcer.js";
 import { MODEL_HOST, relayModelCall } from "@ingest/jobs/web-animation-model-relay.js";
 import {
@@ -43,6 +44,7 @@ import {
   type WebAnimationTransition,
 } from "@ingest/jobs/web-animation-transition.js";
 import { hashStoredObject, writeStreamedObject } from "@ingest/stored-object.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 /**
  * What this class needs bound; the binding and the private key are optional, and the absence of either turns the
@@ -126,13 +128,14 @@ export async function storeWebAnimationOutput(
     return { response: new Response("Not this object", { status: 403 }), written: null };
   }
   if (request.body === null) return { response: new Response("No body", { status: 400 }), written: null };
-  const stored = await writeStreamedObject(bucket, key, request.body, {
+  const store = cloudflareObjectStore(bucket);
+  const stored = await writeStreamedObject(store, key, request.body, {
     contentType: "application/octet-stream",
     partSize: PART_SIZE,
     maxBytes: key === job.packageKey ? job.maxPackageBytes : WEB_ANIMATION_MANIFEST_MAX_BYTES,
   });
   if (stored === "over_cap") return { response: new Response("Too large", { status: 413 }), written: null };
-  const written = { key, sha256: await hashStoredObject(bucket, key), bytes: stored.sizeBytes };
+  const written = { key, sha256: await hashStoredObject(store, key), bytes: stored.sizeBytes };
   return { response: new Response(null, { status: 200 }), written };
 }
 
@@ -180,7 +183,7 @@ export function announceWebAnimationJob(
   const status = state === "done" || state === "failed" || state === "cancelled" || state === "expired" ? state : "progress";
   return announceChange(
     storage,
-    env,
+    cloudflareOutbox(env),
     { source, scope: "" },
     {
       body: {
@@ -498,7 +501,7 @@ export class WebAnimationContainer extends Container<WebAnimationEnv> {
    * @returns Nothing.
    */
   async retryAnnounce(): Promise<void> {
-    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    const settled = await retryAnnouncement(this.ctx.storage, cloudflareOutbox(this.env), { source: this.ctx.id.toString(), scope: "" });
     if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 

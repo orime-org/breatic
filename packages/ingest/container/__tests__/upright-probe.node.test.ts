@@ -11,7 +11,7 @@
 import { describe, expect, it } from "vitest";
 
 import { runUpright, type UprightDeps } from "../upright-probe.js";
-import type { UprightOrder } from "@ingest/upright-run.js";
+import type { UprightOrder, UprightWriteTarget } from "@ingest/upright-run.js";
 
 const ORDER: UprightOrder = {
   writeUrl: "http://upright.local/image/2026-10-10/1_x_upright.jpg",
@@ -30,11 +30,11 @@ const PROBED = JSON.stringify({
 /** Deps that record every step and answer as told. */
 function deps(over: Partial<{ turned: Buffer | null; writeStatus: number }> = {}): UprightDeps & {
   steps: string[];
-  written: { url: string; headers: Record<string, string>; body: Uint8Array } | null;
+  written: { url: UprightWriteTarget; headers: Record<string, string>; body: Uint8Array } | null;
 } {
   const record = {
     steps: [] as string[],
-    written: null as { url: string; headers: Record<string, string>; body: Uint8Array } | null,
+    written: null as { url: UprightWriteTarget; headers: Record<string, string>; body: Uint8Array } | null,
   };
   const turned = "turned" in over ? over.turned! : Buffer.from("upright-bytes");
   return Object.assign(record, {
@@ -58,7 +58,7 @@ function deps(over: Partial<{ turned: Buffer | null; writeStatus: number }> = {}
       record.steps.push("temp");
       return { path: "/tmp/upright/picture", remove: async () => { record.steps.push("cleanup"); } };
     },
-    put: async (url: string, headers: Record<string, string>, body: Uint8Array) => {
+    put: async (url: UprightWriteTarget, headers: Record<string, string>, body: Uint8Array) => {
       record.steps.push("write");
       record.written = { url, headers, body: new Uint8Array(body) };
       return over.writeStatus ?? 200;

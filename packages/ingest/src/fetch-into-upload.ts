@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Pull a link straight into R2 (#181, lane ③; inner#2072 design 4.6).
+ * Pull a link straight into storage (#181, lane ③; inner#2072 design 4.6).
  *
  * An AIGC provider hands back a link that expires, and a user can hand us one
  * of their own; the bytes behind either never need to touch our servers.
@@ -18,14 +18,18 @@ import {
   type IngestFailureCode,
   type UploadTicketPayload,
 } from "@breatic/shared";
-import type { Env } from "@ingest/index.js";
+import type { PlatformEnv } from "@ingest/platform/types.js";
 import { noted, noteFailure } from "@ingest/error-monitoring.js";
 import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
-import { SourceReadError, writeStreamAsParts, type RecordedPart } from "@ingest/stored-object.js";
+import { SourceReadError, unlessEmpty, writeStreamAsParts, type RecordedPart } from "@ingest/stored-object.js";
 
-/** What pulling a link ended as: the multipart upload it wrote, or why it did not. */
+/**
+ * What pulling a link ended as: the multipart upload it wrote, or for an empty
+ * source the whole empty object it wrote (`uploadId` null, no parts), or why
+ * it did not.
+ */
 export type PullOutcome =
-  | { ok: true; uploadId: string; contentType: string; parts: RecordedPart[] }
+  | { ok: true; uploadId: string | null; contentType: string; parts: RecordedPart[] }
   | { ok: false; code: IngestFailureCode; message: string; status: number; refused: boolean };
 
 /**
@@ -63,13 +67,14 @@ function pullFailed(code: IngestFailureCode, message: string, status: number, re
 
 /**
  * Pull a link into a multipart upload under the ticket's key.
- * @param env - The Worker's bindings.
+ * @param env - The bindings and the platform's store; on a platform that
+ *   checks addresses itself also the dispatcher every connection of the pull goes through (design 4.6).
  * @param ticket - The verified upload ticket, which names the key, the part
  *   layout and the type.
  * @param source - The https link.
  * @returns The written upload, or why it was not written.
  */
-export async function pullIntoUpload(env: Env, ticket: UploadTicketPayload, source: string): Promise<PullOutcome> {
+export async function pullIntoUpload(env: PlatformEnv, ticket: UploadTicketPayload, source: string): Promise<PullOutcome> {
   const { storageKey, partSize, totalParts } = ticket;
   // A link the user handed us rather than one a provider answered with. Its
   // failures are the user's to act on and are logged without being reported.
@@ -77,7 +82,11 @@ export async function pullIntoUpload(env: Env, ticket: UploadTicketPayload, sour
 
   // The transport's three sends are this read's one retry layer; the ft_ step
   // around it is not retried.
-  const upstream = await httpRequest(source, { headers: { "user-agent": SOURCE_USER_AGENT } }, { replaySafe: true }).catch(
+  const init: RequestInit & { dispatcher?: object } = {
+    headers: { "user-agent": SOURCE_USER_AGENT },
+    ...(env.sourceDispatcher !== undefined && { dispatcher: env.sourceDispatcher }),
+  };
+  const upstream = await httpRequest(source, init, { replaySafe: true }).catch(
     noted("ingest_source_unreachable", { storageKey }, fromUser),
   );
   if (upstream === null || !upstream.ok || upstream.body === null) {
@@ -98,16 +107,28 @@ export async function pullIntoUpload(env: Env, ticket: UploadTicketPayload, sour
     return pullFailed("unsupported_type", "The source is not an uploadable kind", 415, true);
   }
 
-  const created = await env.BUCKET.createMultipartUpload(storageKey, {
-    httpMetadata: { contentType: storedType },
-  }).catch(noted("ingest_source_open_failed", { storageKey }));
+  // An empty source is one whole empty object, never an upload of an empty
+  // part (inner#2181 design 4.3 row 9); the finish then measures it as it stands.
+  const body = await unlessEmpty(upstream.body).catch((err: unknown) => {
+    noteFailure("ingest_source_read_failed", { storageKey }, err, fromUser);
+    return "source_failed" as const;
+  });
+  if (body === "source_failed") return pullFailed("source_unreachable", "Could not read the source", 502, true);
+  if (body === null) {
+    const empty = await env.store.put(storageKey, new Uint8Array(0), { contentType: storedType })
+      .catch(noted("ingest_source_write_failed", { storageKey }));
+    if (empty === null) return pullFailed("store_failed", "Could not store the source", 502, false);
+    return { ok: true, uploadId: null, contentType: storedType, parts: [] };
+  }
+
+  const created = await env.store.createMultipart(storageKey, { contentType: storedType }).catch(noted("ingest_source_open_failed", { storageKey }));
   if (created === null) return pullFailed("store_failed", "Could not store the source", 502, false);
 
   const written = await writeStreamAsParts(
-    env.BUCKET,
+    env.store,
     storageKey,
     created.uploadId,
-    upstream.body,
+    body,
     partSize,
     totalParts,
   ).catch((err: unknown) => {

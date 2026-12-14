@@ -32,7 +32,7 @@ import {
   CLASS_BINDINGS,
   type MiniToolClass,
   type MiniToolEnv,
-} from "@ingest/jobs/mini-tool-container.js";
+} from "@ingest/jobs/mini-tool-classes.js";
 import type { WebAnimationContainer, WebAnimationEnv } from "@ingest/jobs/web-animation-container.js";
 import type { WebAnimationRenderContainer, WebAnimationRenderEnv } from "@ingest/jobs/web-animation-render-container.js";
 

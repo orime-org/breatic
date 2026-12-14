@@ -189,10 +189,10 @@ presentation:
   preset: "medium"
   # The edit file tools read when the original cannot be read frame-accurately: all-intra H.264 or ProRes 4444.
   # bytes_per_pixel estimates its size before it is written; it is provisional until measured.
-  # max_edit_bytes comes from the standard-4 disk (classes.MiniToolContainerStd4.disk_gb, 20 GB, decimal) less a
-  # 4 GB working margin. The edit stitch downloads every edit chunk, so the encoder class holds this cap plus the margin;
-  # the margin holds the container image, which shares the instance disk, and the stitch's records. Video executions and
-  # analyses read the tool source in place through the loopback reader and hold one output at a time.
+  # max_edit_bytes caps the edit file at 16 GB. The edit file is uploaded in chunks as it is written, and the edit stitch
+  # reads its chunks from storage through the loopback reader, so the instance disk holds only the stitch's list and
+  # progress files, not the chunks. Video executions and analyses read the tool source in place through the loopback
+  # reader and hold one output at a time.
   max_edit_bytes: 16000000000
   edit:
     crf: 15

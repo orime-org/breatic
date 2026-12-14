@@ -16,6 +16,7 @@ const runtime = vi.hoisted(() => ({
   outboundError: null as Error | null,
   destroyError: null as Error | null,
   deletedSchedules: [] as string[],
+  destroys: 0,
   fetchStatus: 202,
   runningAfterStart: true,
 }));
@@ -40,7 +41,7 @@ vi.mock("@cloudflare/containers", () => ({
       (this.ctx as { container: { running: boolean } }).container.running = runtime.runningAfterStart;
       if (runtime.startError !== null) throw runtime.startError;
     }
-    async destroy(): Promise<void> { if (runtime.destroyError !== null) throw runtime.destroyError; (this.ctx as { container: { running: boolean } }).container.running = false; }
+    async destroy(): Promise<void> { runtime.destroys += 1; if (runtime.destroyError !== null) throw runtime.destroyError; (this.ctx as { container: { running: boolean } }).container.running = false; }
     async setOutboundByHosts(value: Record<string, unknown>): Promise<void> { runtime.outbound.push(value); if (runtime.outboundError !== null) throw runtime.outboundError; }
     async schedule(at: Date, _name: string, payload: unknown): Promise<void> { runtime.schedules.push({ at, payload }); }
     deleteSchedules(name: string): void { runtime.deletedSchedules.push(name); }
@@ -96,6 +97,7 @@ beforeEach(() => {
   runtime.outboundError = null;
   runtime.destroyError = null;
   runtime.deletedSchedules.length = 0;
+  runtime.destroys = 0;
   runtime.fetchStatus = 202;
   runtime.runningAfterStart = true;
   announced.bodies.length = 0;
@@ -403,5 +405,85 @@ describe("a planned job's completion message", () => {
     expect(announced.bodies).toEqual([expect.objectContaining({
       body: expect.objectContaining({ kind: "mini_tool", waiter: WAITER, objectId: PLAN.jobId, status: "failed" }),
     })]);
+  });
+});
+
+describe("ACF-06: the Cloudflare mini tool container's own ends (inner#2181 design 5.2.2: unchanged)", () => {
+  it.each(["onStop", "onError"] as const)("ACF-06: %s on a running job applies stopped: the job fails as tool_failed", async (end) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { object } = owner();
+    await object.submit(PLAN);
+    if (end === "onStop") await object.onStop({ exitCode: 137, reason: "exit" });
+    else await object.onError(new Error("the container broke"));
+    expect(await object.report()).toMatchObject({ schemaVersion: 2, state: "failed", reason: "tool_failed" });
+  });
+
+  it("ACF-06: onError reports the container's failure before applying stopped", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { object } = owner();
+    await object.submit(PLAN);
+    await object.onError(new Error("the container broke"));
+    expect(logged).toHaveBeenCalledWith("ingest_mini_tool_container_error", expect.objectContaining({ containerId: "unit-only-object" }));
+  });
+
+  it("ACF-06: expireJob applies expired for its attempt and destroys the container once", async () => {
+    const { object, storage } = owner();
+    await object.submit(PLAN);
+    const attemptId = (storage.get("job") as { state: { attemptId: string } }).state.attemptId;
+    await object.expireJob({ attemptId });
+    expect(await object.report()).toMatchObject({ schemaVersion: 2, state: "failed", reason: "expired" });
+    expect(runtime.destroys).toBe(1);
+  });
+
+  it("ACF-06: expireJob for another attempt changes nothing and destroys nothing", async () => {
+    const { object } = owner();
+    await object.submit(PLAN);
+    await object.expireJob({ attemptId: "another-attempt" });
+    expect(await object.report()).toMatchObject({ schemaVersion: 2, state: "running" });
+    expect(runtime.destroys).toBe(0);
+  });
+});
+
+describe("USG-05: the Cloudflare legacy mini tool's usage is unchanged", () => {
+  const LEGACY = { jobId: "task:t1", containerClass: "MiniToolContainerStd1", deadlineAt: NOW + 7200000, op: "trim", params: {},
+    input: { storageKey: "fixtures/source-a.mp4" }, outputs: [{ storageKey: "results/T/out.mp4", contentType: "video/mp4" }],
+    waiter: { queue: "tasks", jobId: "t1" } } as never;
+
+  it("USG-05: a container report of success carries usage with the report's cpuUsec", async () => {
+    const { object } = owner();
+    await object.submit(LEGACY);
+    await object.noteWritten("results/T/out.mp4", { sha256: "a".repeat(64), sizeBytes: 64, contentType: "video/mp4" });
+    await object.noteReported({ ok: true, cpuUsec: 123, media: {} });
+    expect(await object.report()).toMatchObject({ state: "done", usage: { wallMs: 0, cpuUsec: 123 } });
+  });
+
+  it("USG-05: a container report of failure carries usage with the report's cpuUsec", async () => {
+    const { object } = owner();
+    await object.submit(LEGACY);
+    await object.noteReported({ ok: false, reason: "internal", cpuUsec: 123, media: {} });
+    expect(await object.report()).toEqual({ state: "failed", reason: "internal", usage: { wallMs: 0, cpuUsec: 123 } });
+  });
+
+  it.each(["onStop", "onError"] as const)("USG-05: %s on the running job (stopped) carries usage without cpuUsec", async (end) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { object } = owner();
+    await object.submit(LEGACY);
+    if (end === "onStop") await object.onStop({ exitCode: 137, reason: "exit" });
+    else await object.onError(new Error("the container broke"));
+    expect(await object.report()).toEqual({ state: "failed", reason: "tool_failed", usage: { wallMs: 0, cpuUsec: null } });
+  });
+
+  it("USG-05: expireJob (expired) carries usage without cpuUsec", async () => {
+    const { object, storage } = owner();
+    await object.submit(LEGACY);
+    await object.expireJob({ attemptId: (storage.get("job") as { state: { attemptId: string } }).state.attemptId });
+    expect(await object.report()).toEqual({ state: "failed", reason: "expired", usage: { wallMs: 0, cpuUsec: null } });
+  });
+
+  it("USG-05: start() throwing answers start_failed and clears the job, leaving no report", async () => {
+    runtime.startError = new Error("no container");
+    const { object } = owner();
+    expect(await object.submit(LEGACY)).toMatchObject({ kind: "start_failed" });
+    expect(await object.report()).toBeNull();
   });
 });

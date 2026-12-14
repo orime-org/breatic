@@ -4,9 +4,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { SourceReadError, writeStreamedObject } from "@ingest/stored-object.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 describe("writeStreamedObject", () => {
-  it("aborts the R2 multipart upload when the input stream fails", async () => {
+  // inner#2181 design 4.3 row 9: the first chunk is read before an upload is
+  // opened, so a stream that fails before its first byte opens none.
+  it("opens no multipart upload when the input stream fails before its first byte", async () => {
     const abort = vi.fn(async () => undefined);
     const bucket = {
       createMultipartUpload: vi.fn(async () => ({ uploadId: "upload-1", abort })),
@@ -18,13 +21,14 @@ describe("writeStreamedObject", () => {
       },
     });
 
-    await expect(writeStreamedObject(bucket, "segment.mp4", body, {
+    await expect(writeStreamedObject(cloudflareObjectStore(bucket), "segment.mp4", body, {
       contentType: "video/mp4",
       partSize: 5,
       maxBytes: 10,
     })).rejects.toBeInstanceOf(SourceReadError);
 
-    expect(abort).toHaveBeenCalledOnce();
+    expect(bucket.createMultipartUpload).not.toHaveBeenCalled();
+    expect(abort).not.toHaveBeenCalled();
   });
 
   it("aborts the multipart upload when completion fails before an object exists", async () => {
@@ -47,7 +51,7 @@ describe("writeStreamedObject", () => {
       },
     });
 
-    await expect(writeStreamedObject(bucket, "segment.mp4", body, {
+    await expect(writeStreamedObject(cloudflareObjectStore(bucket), "segment.mp4", body, {
       contentType: "video/mp4",
       partSize: 5,
       maxBytes: 10,

@@ -4,6 +4,15 @@
 // Test setup — load env vars
 
 import { afterAll, vi } from "vitest";
+import { initCore } from "@breatic/core";
+
+// The server's entry runs initCore first; here this file stands in for it, as
+// core's, domain's and worker's setups do. Library code the routes reach reads
+// the deployment's configuration (the mini-tool loader answers the
+// CLOUD_PROVIDER's prices and classes, inner#2181). A test that needs a
+// specific env var calls initCore again; the later call replaces this one.
+process.env.DATABASE_URL ??= "postgres://localhost:5432/breatic_test";
+initCore(process.env);
 
 // Stub the rate-limits loader globally with permissive windows —
 // WHETHER a request is throttled is governed by the mocked

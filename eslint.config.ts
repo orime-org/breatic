@@ -14,19 +14,35 @@ import {
   upstreamLiteralOptions,
 } from "@breatic/eslint-rules";
 import ts from "typescript";
+import { readdirSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Where the media container's tsconfig sits, from the repository root. */
 const MEDIA_CONTAINER_DIR = "packages/ingest/container";
 
-/** What the media container's tsconfig includes, less its tests. */
-const MEDIA_CONTAINER_INCLUDE: string[] = (
-  ts.readConfigFile(
-    fileURLToPath(new URL(`./${MEDIA_CONTAINER_DIR}/tsconfig.json`, import.meta.url)),
-    ts.sys.readFile,
-  ).config as { include: string[] }
-).include.filter((entry) => !entry.startsWith("__tests__"));
+/** The media container directory's own top-level `.ts` files, as tsconfig entries. */
+const MEDIA_CONTAINER_TOP_LEVEL: string[] = readdirSync(fileURLToPath(new URL(`./${MEDIA_CONTAINER_DIR}/`, import.meta.url)))
+  .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith(".d.ts"))
+  .map((file) => `./${file}`);
+
+/**
+ * What the media container's tsconfig includes, less its tests, with its
+ * `*.ts` entry named file by file: every file in the container's directory is
+ * the container's own code, whichever build put it there (design 4.15.7 #16).
+ */
+const MEDIA_CONTAINER_INCLUDE: string[] = [
+  ...new Set(
+    (
+      ts.readConfigFile(
+        fileURLToPath(new URL(`./${MEDIA_CONTAINER_DIR}/tsconfig.json`, import.meta.url)),
+        ts.sys.readFile,
+      ).config as { include: string[] }
+    ).include
+      .filter((entry) => !entry.startsWith("__tests__"))
+      .flatMap((entry) => (entry === "*.ts" ? MEDIA_CONTAINER_TOP_LEVEL : [entry])),
+  ),
+];
 
 /** The media container service's own sources, from the repository root. */
 const MEDIA_CONTAINER_FILES: string[] = MEDIA_CONTAINER_INCLUDE.map((entry) =>

@@ -8,12 +8,9 @@
  * the ingest Worker runs on, and the storage-full notice window (`quota`).
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { MIN_PART_SIZE_BYTES } from "@breatic/shared";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /**
  * The shape `config/storage.yaml` is parsed against.
@@ -152,10 +149,7 @@ let _cached: Readonly<StorageConfig> | null = null;
 export function getStorageConfig(): Readonly<StorageConfig> {
   if (_cached) return _cached;
 
-  const configPath = resolve(MONOREPO_ROOT, "config/storage.yaml");
-  const raw = readFileSync(configPath, "utf-8");
-  const parsed = parse(raw) as unknown;
-  const config = storageConfigSchema.parse(parsed);
+  const config = storageConfigSchema.parse(readConfigYaml("storage"));
 
   _cached = Object.freeze(config);
   return _cached;

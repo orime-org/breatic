@@ -47,7 +47,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
         classes: { ...real.classes, WebReaderContainer: { instance_type: "standard-2", vcpu: 1, memory_gib: 6, disk_gb: 12 } },
       };
     },
-    env: new Proxy({}, { get: (_t, prop: string) => (prop === "BRAVE_SEARCH_API_KEY" ? apiKey : undefined) }),
+    env: new Proxy({}, { get: (_t, prop: string) => (prop === "BRAVE_SEARCH_API_KEY" ? apiKey : prop === "CLOUD_PROVIDER" ? "cloudflare" : undefined) }),
   };
 });
 
