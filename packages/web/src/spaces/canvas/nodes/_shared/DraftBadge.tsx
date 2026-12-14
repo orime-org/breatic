@@ -3,7 +3,8 @@
 
 /**
  * The badge a video node showing a Seedance 2.5 draft carries beside its size (inner#2410): how many days its final can
- * still be made, or that it can no longer be. Pressed, it opens the node's generation panel, where the final is made.
+ * still be made, or that it can no longer be. Pressed, it opens the node's generation panel, where the final is made;
+ * for someone who may only view or comment it is text alone.
  */
 
 import * as React from 'react';
@@ -14,7 +15,7 @@ import { Button } from '@web/components/ui/button';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
+import { useCanvasContext, useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { draftDaysLeft } from '@web/spaces/canvas/draft-days';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
 
@@ -28,6 +29,7 @@ import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context'
 export const DraftBadge = React.memo(function DraftBadge({ draft, selected = false }: { draft: DraftInfo; selected?: boolean }): React.JSX.Element | null {
   const t = useTranslation();
   const nodeId = React.useContext(NodeIdContext);
+  const { readOnly } = useCanvasContext();
   const openGeneratePanel = useCanvasSession((s) => s.openGeneratePanel);
   const validDays = useQuery(modelCatalogQuery()).data?.draft_valid_days;
   const onOpen = React.useCallback(() => {
@@ -35,6 +37,14 @@ export const DraftBadge = React.memo(function DraftBadge({ draft, selected = fal
   }, [nodeId, openGeneratePanel]);
   if (validDays === undefined) return null;
   const left = draftDaysLeft(draft, validDays, Date.now());
+  const text = left === 0 ? t('canvas.generatePanel.draft.badgeExpired') : t('canvas.generatePanel.draft.badge', { days: left });
+  if (readOnly) {
+    return (
+      <span data-testid='draft-badge' className={cn('whitespace-nowrap px-1 text-xs', selected ? 'text-foreground' : 'text-muted-foreground')}>
+        {text}
+      </span>
+    );
+  }
   return (
     <Button
       type='button'
@@ -47,7 +57,7 @@ export const DraftBadge = React.memo(function DraftBadge({ draft, selected = fal
         selected ? 'text-foreground' : 'text-muted-foreground',
       )}
     >
-      {left === 0 ? t('canvas.generatePanel.draft.badgeExpired') : t('canvas.generatePanel.draft.badge', { days: left })}
+      {text}
     </Button>
   );
 });

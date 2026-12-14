@@ -21,6 +21,7 @@ import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context'
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { modelsApi } from '@web/data/api';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { CanvasContext, type CanvasContextValue } from '@web/spaces/canvas/canvas-context';
 import type { VideoNodeView } from '@web/data/yjs/node-view';
 
 const DAY = 86_400_000;
@@ -44,8 +45,11 @@ afterEach(() => {
   canvasSessions.of('').setState({ pickSession: null, panelKind: null, panelHostId: null, miniTool: null });
 });
 
+/** A canvas its user can edit, whose session is the one these cases read. */
+const EDITABLE: CanvasContextValue = { projectId: '', spaceId: '', readOnly: false, myRole: 'editor', caretProvider: null };
+
 /**
- * Renders a video node holding a medium and, when given, a draft made at `createdAt`.
+ * Renders a video node holding a medium and, when given, a draft made at `createdAt`, on a canvas its user can edit.
  * @param createdAt - When the draft's result finished; undefined for a node that holds no draft.
  */
 function renderNode(createdAt: number | undefined): void {
@@ -60,9 +64,11 @@ function renderNode(createdAt: number | undefined): void {
   } as unknown as VideoNodeView;
   renderWithTooltips(
     <QueryClientProvider client={client}>
-      <NodeIdContext.Provider value='n1'>
-        <VideoNode data={data} />
-      </NodeIdContext.Provider>
+      <CanvasContext.Provider value={EDITABLE}>
+        <NodeIdContext.Provider value='n1'>
+          <VideoNode data={data} />
+        </NodeIdContext.Provider>
+      </CanvasContext.Provider>
     </QueryClientProvider>,
   );
 }
