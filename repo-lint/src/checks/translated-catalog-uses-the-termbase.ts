@@ -95,6 +95,17 @@ function englishOf(context: CheckContext, family: string): Record<string, string
 }
 
 /**
+ * Whether a concept's English pattern matches a key's English, as written
+ * (placeholders kept) or as shown.
+ * @param concept - The concept.
+ * @param english - The key's English in both forms.
+ * @returns True when either form matches.
+ */
+function matches(concept: Concept, english: readonly string[]): boolean {
+  return english.some((text) => concept.pattern?.test(text) === true);
+}
+
+/**
  * The termbase's own faults that need no catalog: a word an entry both
  * forbids and keeps as a compound.
  * @param concepts - The termbase.
@@ -146,11 +157,11 @@ class TermbaseRun {
    * @param english - The key's English, as written and as shown.
    * @returns True when it applies.
    */
-  private applies(concept: Concept, id: string, english: string): boolean {
+  private applies(concept: Concept, id: string, english: readonly string[]): boolean {
     if (concept.except.has(id)) return false;
     if (concept.keys) return concept.keys.has(id);
     if (this.claimed.get(concept.family)?.has(id) === true) return false;
-    return concept.pattern?.test(english) === true;
+    return matches(concept, english);
   }
 
   /**
@@ -164,7 +175,7 @@ class TermbaseRun {
    */
   read(catalog: string, language: string, id: string, source: string, value: string, screen: boolean): void {
     if (screen) this.seen.add(id);
-    const english = `${source}\n${readable(source)}`;
+    const english = [source, readable(source)];
     const named = this.concepts.filter((concept) => this.applies(concept, id, english));
     for (const concept of named) this.matched.add(concept.entry.id);
     if (screen) this.unclassified(id, english);
@@ -187,9 +198,9 @@ class TermbaseRun {
    * @param id - The key.
    * @param english - Its English.
    */
-  private unclassified(id: string, english: string): void {
+  private unclassified(id: string, english: readonly string[]): void {
     for (const concept of this.concepts) {
-      if (!concept.keys || !concept.pattern?.test(english) || this.claimed.get(concept.family)?.has(id) === true) continue;
+      if (!concept.keys || !matches(concept, english) || this.claimed.get(concept.family)?.has(id) === true) continue;
       const claimedByPattern = this.concepts.some((other) => other.family === concept.family && !other.keys && this.applies(other, id, english));
       const key = `${id}|${concept.family}`;
       if (!claimedByPattern && !this.reported.has(key)) {
