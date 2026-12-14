@@ -9,7 +9,11 @@ import { GLOSSARY_SYNONYMS, KEPT_ENGLISH_PHRASES, KEPT_ENGLISH_WORDS } from "#re
 /** A non-English catalog of any family; the capture is its language. */
 const TRANSLATED_CATALOG = /^locales\/(?:(?:agent-roles|model-catalog|template-styles)\/)?(zh-CN|zh-TW|ja|ko)\.json$/;
 
-/** The style catalogs, where only what a menu shows is read: a style's name and a category's name. */
+/**
+ * The style catalogs. Only what a menu shows (a style's name, a category's
+ * name) is read for English; every part is read for punctuation, because
+ * picking a style writes its parts into the prompt box.
+ */
 const STYLE_CATALOG = /^locales\/template-styles\//;
 const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
 
@@ -49,7 +53,7 @@ const SINGLE_EM_DASH = /(?<!—)—(?!—)/;
 const SPACED_DOUBLE_DASH = /\s——|——\s/;
 
 /** A range mark between two numbers or values. */
-const RANGE = /[\d}]\s*([–~\uFF5E\u301C])\s*[\d{]/;
+const RANGE = /[\d}]\s*([–~\uFF5E\u301C])\s*[\d{]/g;
 
 /** The range mark each language writes: Japanese U+301C, the form its catalogs use, and Korean "~". */
 const RANGE_MARK: Record<string, string> = { ja: "\u301C", ko: "~" };
@@ -119,9 +123,10 @@ function punctuation(file: string, language: string, key: string, value: string,
     if (SPACED_DOUBLE_DASH.test(value)) found.push({ file, message: `${key} reads "——" with a space beside it: write it with no space. Found: ${value}` });
   }
   if (language === "ko" && value.includes("——")) found.push({ file, message: `${key} reads "——": Korean writes one dash, " — ". Found: ${value}` });
+  if (language === "ko" && /\S—|—\S/.test(value.replaceAll("——", " "))) found.push({ file, message: `${key} reads "—" with no space beside it: Korean writes " — ". Found: ${value}` });
   const wave = RANGE_MARK[language];
-  const range = wave === undefined ? null : RANGE.exec(value);
-  if (range && range[1] !== wave) found.push({ file, message: `${key} reads "${range[1]}" between two values: write "${wave}". Found: ${value}` });
+  const range = wave === undefined ? undefined : [...value.matchAll(RANGE)].find((match) => match[1] !== wave);
+  if (range) found.push({ file, message: `${key} reads "${range[1]}" between two values: write "${wave}". Found: ${value}` });
   return found;
 }
 
@@ -166,8 +171,9 @@ export const translatedCatalogReadsInItsLanguage = {
       const strings = Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown));
       const glossaryNames = strings.filter(([key]) => GLOSSARY_KEY.test(key)).map(([, name]) => name);
       for (const [key, value] of strings) {
-        if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
         const shown = readable(value);
+        findings.push(...punctuation(catalog, language, key, value.replace(PROMPT_NOTE, " "), shown.replace(PROMPT_NOTE, " ")));
+        if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
         const modelRead = MODEL_READ_KEY.test(key);
         let text = shown.replace(ADDRESS, " ");
         for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
@@ -175,7 +181,6 @@ export const translatedCatalogReadsInItsLanguage = {
         for (const word of text.match(WORD) ?? []) {
           if (/[A-Za-z]/.test(word) && !kept(word)) findings.push({ file: catalog, message: `${key} reads "${word}": write it in the catalog's language. Found: ${value}` });
         }
-        findings.push(...(modelRead ? punctuation(catalog, language, key, value.replace(PROMPT_NOTE, " "), shown.replace(PROMPT_NOTE, " ")) : punctuation(catalog, language, key, value, shown)));
         const unnamed = glossaryNames.reduce((rest, name) => rest.split(name).join(" "), value);
         for (const [synonym, name] of synonyms) {
           if (unnamed.includes(synonym)) findings.push({ file: catalog, message: `${key} reads "${synonym}" where the glossary says "${name}": one term has one name. Found: ${value}` });

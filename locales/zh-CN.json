@@ -152,13 +152,13 @@
         "action": "打开邀请"
       },
       "studio_transfer": {
-        "subject": "{initiator} 想把 {studio} 交给你",
+        "subject": "{initiator} 想把 {studio} 转让给你",
         "lead": "<b>{initiator}</b> 想让你成为工作室 <b>{studio}</b> 的 <code>管理员</code>。",
         "action": "查看这次转让"
       },
       "project_transfer": {
-        "subject": "{initiator} 想把 {project} 交给你",
-        "lead": "<b>{initiator}</b> 想把项目 <b>{project}</b> 的所有权交给你。",
+        "subject": "{initiator} 想把 {project} 转让给你",
+        "lead": "<b>{initiator}</b> 想把项目 <b>{project}</b> 的所有权转让给你。",
         "action": "查看这次转让"
       },
       "role_upgrade": {
@@ -5049,9 +5049,9 @@
       "roleUpgradeRequest": "{actor} 申请 {project} 的编辑者权限",
       "roleUpgradeApproved": "{actor} 批准了你在 {project} 的编辑者权限申请",
       "roleUpgradeRejected": "{actor} 拒绝了你在 {project} 的编辑者权限申请",
-      "studioTransferRequest": "{actor} 邀请你接管 {studio}",
+      "studioTransferRequest": "{actor} 想把 {studio} 转让给你",
       "studioTransferApproved": "{actor} 接受了你对 {studio} 的管理员转让",
-      "projectTransferRequest": "{actor} 邀请你接管 {project}",
+      "projectTransferRequest": "{actor} 想把 {project} 转让给你",
       "projectTransferApproved": "{actor} 接受了你对 {project} 的所有权转让",
       "projectJoinRequest": "{actor} 申请加入 {project}",
       "projectJoinApproved": "{actor} 同意你加入 {project}",
@@ -5300,7 +5300,7 @@
         "inviteFailed": "无法邀请该成员，请重试。",
         "roleUpdated": "角色已更新。",
         "removeConfirmTitle": "移除成员？",
-        "removeConfirmBody": "{name} 将失去对本工作室所有项目的访问权限，其拥有的项目会转移给你。此操作不可撤销。",
+        "removeConfirmBody": "{name} 将失去对本工作室所有项目的访问权限，其拥有的项目会转交给你。此操作不可撤销。",
         "removeConfirmAction": "移除",
         "removeSuccess": "已移除成员。",
         "transferConfirmAction": "发送请求",
@@ -5564,8 +5564,8 @@
   "decision": {
     "loadingTitle": "正在打开这个请求…",
     "loadingBody": "稍等，正在查找。",
-    "title": "{kind, select, studio_invite {有人邀请你加入一个工作室} project_invite {有人邀请你加入一个项目} role_upgrade {有人申请更高的角色} project_join {加入申请} project_transfer {有人要把一个项目交给你} studio_transfer {有人要把一个工作室交给你} other {有件事等你答复}}",
-    "body": "{kind, select, studio_invite {{actor}邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入{entity}。} project_invite {{actor}邀请你以{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}身份参与{entity}。} role_upgrade {{actor}申请在{entity}中成为{role, select, editor {编辑者} commenter {评论者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor}申请加入{entity}。} project_transfer {{actor}想把{entity}的所有权交给你。} studio_transfer {{actor}想让你成为{entity}的管理员。} other {{actor}在等你对{entity}的答复。}}",
+    "title": "{kind, select, studio_invite {有人邀请你加入一个工作室} project_invite {有人邀请你加入一个项目} role_upgrade {有人申请更高的角色} project_join {加入申请} project_transfer {有人要把一个项目转让给你} studio_transfer {有人要把一个工作室转让给你} other {有件事等你答复}}",
+    "body": "{kind, select, studio_invite {{actor}邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入{entity}。} project_invite {{actor}邀请你以{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}身份参与{entity}。} role_upgrade {{actor}申请在{entity}中成为{role, select, editor {编辑者} commenter {评论者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor}申请加入{entity}。} project_transfer {{actor}想把{entity}的所有权转让给你。} studio_transfer {{actor}想让你成为{entity}的管理员。} other {{actor}在等你对{entity}的答复。}}",
     "reason": "附言：{message}",
     "confirm": "{kind, select, role_upgrade {批准} project_join {通过} other {接受}}",
     "decline": "{kind, select, role_upgrade {拒绝} project_join {拒绝} other {拒绝}}",

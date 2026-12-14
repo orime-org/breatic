@@ -72,7 +72,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
       ["Source slots", "filling a model's source slots on screen"],
       ["Connections", "wiring nodes together"],
-      ["Mini-tools", "the tools on a picture, video or sound node, such as Upscale"],
+      ["Mini-tools", "the tools on a picture, video or sound node"],
       ["Video mini-tools", "the panels of the video tools (extracting frames, splitting, erasing, expanding, removing the background, lip sync and transitions), their saved settings and waiting for a video to be prepared"],
       ["Mentions", "mentioning nodes in a prompt"],
       ["Groups and undo", "groups, locking and undo"],
@@ -1030,7 +1030,7 @@ export function renderProductGuide(): string {
       `with one switch, ${quoted(t("canvas.transcribe.keepFillers"))}, on at first. Its hint is ` +
       `${quoted(t("canvas.transcribe.keepFillersOn"))} when on, or ${quoted(t("canvas.transcribe.keepFillersOff"))} ` +
       "when off. The choice stays across Spaces and Projects until the page reloads. The bottom row shows " +
-      `${quoted(t("canvas.miniTool.panel.usage"))} and a round upward-arrow button that starts the ` +
+      `${quoted(t("canvas.miniTool.panel.usage"))} and a round button with an upward arrow that starts the ` +
       "transcription; X or Esc closes the panel. It writes the spoken words in their original language, " +
       "with a new line per speaker and no speaker names or timestamps, into a connected text node to the right, " +
       "selects that node and slides the canvas to it when needed, closing the panel. Chinese uses Traditional " +
@@ -1305,7 +1305,7 @@ export function renderProductGuide(): string {
       "the settings or pick another model",
     "When the run finishes, its result replaces what the node held. A run makes one result unless the panel's " +
       "count pill asks for more. " +
-      "To get another, open the panel again and press the arrow: it can start while an earlier task is still " +
+      "To get another, open the panel again and press the upward-arrow button: it can start while an earlier task is still " +
       "running, each finished result replaces what the node holds in turn, and the earlier ones stay in its " +
       `${quoted(t("canvas.nodeMenu.history"))}.`,
     "The node itself shows no task state; a small column of icons appears just past the node's right edge, " +
@@ -1571,7 +1571,7 @@ export function renderProductGuide(): string {
       `(${quoted(t("canvas.generatePanel.pickEndedByPeer"))} when someone else changed it). Pressing the slot again ` +
       `while picking, Esc, or ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top stops picking ` +
       "without a change. The X on a filled slot empties it. A required slot left empty stops the run with a " +
-      `message naming it, such as ${quoted(t("canvas.generatePanel.errorNoFirstFrame"))}, while the arrow button ` +
+      `message naming it, such as ${quoted(t("canvas.generatePanel.errorNoFirstFrame"))}, while the upward-arrow button ` +
       "stays active. A slot holds a copy and needs no connection or mention. A node never takes its own " +
       "content: it stays unlit while its own panel is picking, and it cannot connect to itself. To work from a " +
       "node's picture, make a new node from it (drag from its right dot to empty canvas and pick the type), then " +
@@ -1616,7 +1616,7 @@ export function renderProductGuide(): string {
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +
-      "required one must be filled before the arrow works; a small X on a filled box empties it), and for some " +
+      "required one must be filled before the upward-arrow button works; a small X on a filled box empties it), and for some " +
       "tools a text box. A crop shows a box with " +
       "eight handles on the node and takes a ratio and a size in pixels in the panel; the size is the box's, " +
       "inside the picture, so a crop never makes the picture larger. Rotating turns and flips the " +
@@ -1625,7 +1625,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.adjustGroup.detail"))} and ${quoted(t("canvas.miniTool.adjustGroup.effects"))}, and ` +
       "opening it on a picture zooms the canvas in until the node and its panel fill the view (no closer than shows the " +
       "picture at its own pixels, and never out); " +
-      `${quoted(t("canvas.miniTool.panel.reset"))} on the bottom line beside the cost puts every one back to zero, and the arrow stays ` +
+      `${quoted(t("canvas.miniTool.panel.reset"))} on the bottom line beside the cost puts every one back to zero, and the upward-arrow button stays ` +
       `greyed out while they are all at zero. ${quoted(t("canvas.miniTool.image.inpaint.label"))}, ` +
       `${quoted(t("canvas.miniTool.image.erase.label"))} and ${quoted(t("canvas.miniTool.image.sketch.label"))} ` +
       "take the drawing straight on the node: drag " +
@@ -1639,14 +1639,14 @@ export function renderProductGuide(): string {
       `mask looks on screen, or ${quoted(t("canvas.miniTool.draw.color"))} on the sketch, which is painted into ` +
       "the picture. A rectangle or ellipse fills on a mask and is an outline on a sketch; the eraser removes only " +
       "what was drawn. While the panel is open, Cmd+Z or Ctrl+Z and the undo and redo in the view bar step through " +
-      "the drawing, and the arrow stays greyed out until something is drawn. " +
+      "the drawing, and the upward-arrow button stays greyed out until something is drawn. " +
       `${quoted(t("canvas.miniTool.image.expand.label"))} puts a frame with eight handles over the ` +
       "picture: drag them out past its edges, and once the frame is larger the picture can be dragged inside it. " +
       `The panel's ${quoted(t("canvas.miniTool.param.aspect.label"))} offers ${quoted(t("common.freeRatio"))}, 1:1, 2:3, 3:2, 3:4, 4:3, ` +
       "9:16 and 16:9; picking a ratio reshapes the frame around the picture and puts the picture back where it " +
       `sits on the node, while ${quoted(t("common.freeRatio"))} only unlocks the ratio and leaves the frame and the picture where they are; a ` +
       `ratio the model cannot make that large is greyed out and says ${quoted(t("canvas.miniTool.panel.ratioTooLarge"))} ` +
-      "on hover. Below is a box for what to fill in, which can be left empty. The arrow stays greyed out until " +
+      "on hover. Below is a box for what to fill in, which can be left empty. The upward-arrow button stays greyed out until " +
       "the frame reaches past the picture, and the node's task icons are hidden while the frame shows. " +
       `${quoted(t("canvas.miniTool.image.grid.label"))} draws the cut lines on the picture and has two sliders, ` +
       `${quoted(t("canvas.miniTool.param.rows.label"))} and ${quoted(t("canvas.miniTool.param.cols.label"))}, ` +
@@ -1655,11 +1655,11 @@ export function renderProductGuide(): string {
       "picture, or its check mark, leaves it out and darkens it, and clicking again picks it back. A line under the sliders counts the tiles picked out of all of them, with a button that reads " +
       `${quoted(t("canvas.miniTool.grid.pickNone"))} while every tile is picked and ` +
       `${quoted(t("canvas.miniTool.grid.pickAll"))} otherwise. Changing the rows or columns, or the picture ` +
-      "changing, picks every tile again. The arrow stays greyed out at 1 by 1 and while no tile is picked. " +
+      "changing, picks every tile again. The upward-arrow button stays greyed out at 1 by 1 and while no tile is picked. " +
       `${quoted(t("canvas.miniTool.image.upscale.label"))} for a picture offers ` +
       `three output sizes, 2K, 4K and 8K, each showing the pixel size it comes to on that picture (its long edge ` +
       "becomes 2048, 4096 or 8192); a size no larger than the picture, or past what the model makes, is greyed out, " +
-      `and when none can be used pressing the arrow says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
+      `and when none can be used pressing the upward-arrow button says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
       "detail of its own. " +
       `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
@@ -1705,8 +1705,8 @@ export function renderProductGuide(): string {
       `row is full. ${quoted(t("canvas.miniTool.param.crossfade.label"))} blends each clip into the next over that ` +
       "many seconds, at most half the shorter of the two; when a short clip holds the slider below its usual top, a line under it says how far it goes and why. " +
       "Once every clip's length is known, the bottom line starts with how long the joined result runs, which follows the crossfade. " +
-      `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the arrow stays greyed out. ` +
-      `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the arrow, until clips are taken out. The result is ` +
+      `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the upward-arrow button stays greyed out. ` +
+      `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the upward-arrow button, until clips are taken out. The result is ` +
       "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
       `grid split are free, ${quoted(t("canvas.miniTool.video.extract-frames.label"))} uses no credits and its bottom line shows ` +
       `${quoted(t("canvas.miniTool.panel.free"))}, the tools marked (${BILLED_BY_RUN_TIME}) in this section's list are billed that way, ` +
@@ -1715,7 +1715,7 @@ export function renderProductGuide(): string {
       "(a crop box, an expand frame, the grid's lines and tiles or a drawing), the " +
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
       "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
-      "Pressing the arrow puts the result in new nodes to " +
+      "Pressing the upward-arrow button puts the result in new nodes to " +
       `the right of the source, joined to it by a line and named after it (such as ${t("canvas.nodeNamePrefix.CROP")}- followed by its name); ` +
       `${quoted(t("canvas.miniTool.image.grid.label"))} cuts only the picked tiles and lays each out at the row and ` +
       `column it was cut from, inside a new group named ${t("canvas.nodeNamePrefix.GRID")}- followed by the source's name (even when one tile is ` +
