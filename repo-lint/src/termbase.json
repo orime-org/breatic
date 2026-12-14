@@ -257,10 +257,7 @@
         "台詞"
       ]
     },
-    "family": "dialogue",
-    "except": [
-      "server.mini_tool.lipSyncTooManyDialogues"
-    ]
+    "family": "dialogue"
   },
   {
     "id": "dialogue-2",
@@ -337,6 +334,7 @@
     "keys": [
       "canvas.miniTool.video.animate.prompt",
       "canvas.template.character-showcase-orbit.description",
+      "canvas.template.fight-duel-locked.description",
       "chat.agent.roleDesc.character",
       "chat.empty.role.character.intro",
       "chat.empty.role.character.quick.q2",
@@ -369,10 +367,17 @@
     "family": "look",
     "en": "(?:\\blook\\b)|(?:\\blooks?\\b(?= \\d)|\\bmulti-look\\b|\\b(the|more) looks\\b|\\blook node\\b)",
     "except": [
-      "canvas.template.fight-duel-locked.description",
       "decision.loadingBody",
       "spaces.threeD.director.look"
-    ]
+    ],
+    "exceptIn": {
+      "zh-CN": [
+        "canvas.template.fight-duel-locked.description"
+      ],
+      "zh-TW": [
+        "canvas.template.fight-duel-locked.description"
+      ]
+    }
   },
   {
     "id": "change",
@@ -396,10 +401,14 @@
     },
     "family": "change",
     "except": [
-      "activity.description",
-      "activity.empty",
       "spaces.sizeCap.compound"
-    ]
+    ],
+    "exceptIn": {
+      "zh-CN": [
+        "activity.description",
+        "activity.empty"
+      ]
+    }
   },
   {
     "id": "restore",
@@ -755,6 +764,8 @@
       "chat.agent.roleDesc.storyboard_artist",
       "chat.empty.role.storyboard_artist.intro",
       "model-catalog:descriptions.qwen-image-edit-multiple-angles",
+      "model-catalog:values.High angle",
+      "model-catalog:values.Low angle",
       "spaces.document.settings.field.angle"
     ],
     "approved": {
@@ -770,10 +781,16 @@
     },
     "family": "angle",
     "en": "(?:\\bangles?\\b)|(?:\\bcamera angles?\\b)",
-    "except": [
-      "model-catalog:values.High angle",
-      "model-catalog:values.Low angle"
-    ]
+    "exceptIn": {
+      "zh-CN": [
+        "model-catalog:values.High angle",
+        "model-catalog:values.Low angle"
+      ],
+      "zh-TW": [
+        "model-catalog:values.High angle",
+        "model-catalog:values.Low angle"
+      ]
+    }
   },
   {
     "id": "angle-2",
@@ -2131,9 +2148,11 @@
       ]
     },
     "family": "stopped",
-    "except": [
-      "canvas.shortcuts.row.exitPick"
-    ]
+    "exceptIn": {
+      "ja": [
+        "canvas.shortcuts.row.exitPick"
+      ]
+    }
   },
   {
     "id": "range",
@@ -2236,9 +2255,11 @@
       ]
     },
     "family": "transfer",
-    "except": [
-      "decision.body"
-    ]
+    "exceptIn": {
+      "ko": [
+        "decision.body"
+      ]
+    }
   },
   {
     "id": "insert",
@@ -2659,7 +2680,9 @@
     "sense": "name: the name of a thing (node, Agent, Space, snapshot, style, 3D model, Studio, Project)",
     "keys": [
       "chat.agent.dialog.name",
+      "chat.agent.dialog.namePlaceholder",
       "chat.proposal.field.name",
+      "spaces.create.description",
       "spaces.create.nameLabel",
       "spaces.document.settings.field.name",
       "spaces.document.styles.name",
@@ -2690,11 +2713,19 @@
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "canvas.template.name-as-world-typography.description",
       "canvas.template.name-as-world-typography.name",
-      "chat.agent.dialog.namePlaceholder",
       "server.chat.selected_nodes_too_many",
-      "spaces.create.description",
       "studio.container.members.inviteEmailPlaceholder"
-    ]
+    ],
+    "exceptIn": {
+      "zh-CN": [
+        "chat.agent.dialog.namePlaceholder",
+        "spaces.create.description"
+      ],
+      "zh-TW": [
+        "chat.agent.dialog.namePlaceholder",
+        "spaces.create.description"
+      ]
+    }
   },
   {
     "id": "name-2",
@@ -3590,9 +3621,13 @@
       ]
     },
     "except": [
-      "auth.reset.subtitleToken",
-      "canvas.miniTool.grid.picked"
-    ]
+      "auth.reset.subtitleToken"
+    ],
+    "exceptIn": {
+      "ja": [
+        "canvas.miniTool.grid.picked"
+      ]
+    }
   },
   {
     "id": "sheet",
@@ -4854,10 +4889,13 @@
     "sense": "join: become a member of a Studio or Project",
     "keys": [
       "activity.type.memberJoined",
+      "auth.register.invitedBanner",
       "decision.body",
       "decision.title",
+      "notifications.headline.projectInviteRequest",
       "notifications.headline.projectJoinRejected",
       "notifications.headline.projectJoinRequest",
+      "notifications.headline.studioInviteRequest",
       "notifications.subtitle.invitedAsCommenter",
       "notifications.subtitle.invitedAsEditor",
       "notifications.subtitle.invitedAsGuest",
@@ -4872,7 +4910,11 @@
       "server.mail.project_join.subject",
       "server.mail.project_signup_invite.action",
       "server.mail.project_signup_invite.lead",
+      "server.mail.project_signup_invite.subject",
+      "server.mail.studio_invite.lead",
       "server.mail.studio_signup_invite.action",
+      "server.mail.studio_signup_invite.lead",
+      "server.mail.studio_signup_invite.subject",
       "server.project.join_already_pending",
       "studio.container.members.colJoined",
       "studio.rail.joinedEmpty",
@@ -4896,15 +4938,24 @@
     },
     "family": "join",
     "en": "\\bjoin(s|ed|ing)?\\b",
-    "except": [
-      "auth.register.invitedBanner",
-      "notifications.headline.projectInviteRequest",
-      "notifications.headline.studioInviteRequest",
-      "server.mail.project_signup_invite.subject",
-      "server.mail.studio_invite.lead",
-      "server.mail.studio_signup_invite.lead",
-      "server.mail.studio_signup_invite.subject"
-    ]
+    "exceptIn": {
+      "ja": [
+        "auth.register.invitedBanner",
+        "server.mail.project_signup_invite.subject",
+        "server.mail.studio_invite.lead",
+        "server.mail.studio_signup_invite.lead",
+        "server.mail.studio_signup_invite.subject"
+      ],
+      "ko": [
+        "auth.register.invitedBanner",
+        "notifications.headline.projectInviteRequest",
+        "notifications.headline.studioInviteRequest",
+        "server.mail.project_signup_invite.subject",
+        "server.mail.studio_invite.lead",
+        "server.mail.studio_signup_invite.lead",
+        "server.mail.studio_signup_invite.subject"
+      ]
+    }
   },
   {
     "id": "join-2",
@@ -5209,9 +5260,11 @@
       "credits.section.ledger",
       "credits.spentOnly",
       "credits.studiosEmpty",
+      "credits.studiosNote",
       "credits.unassignedHint",
       "credits.underRefundHint",
       "server.credit.refund_already_spent",
+      "server.mail.credit_arrival.unassigned",
       "studio.container.credits.activityEmpty",
       "studio.container.credits.activityTitle",
       "studio.container.credits.depletedHint",
@@ -5243,10 +5296,13 @@
     "family": "spend",
     "en": "(?:(?<!no )\\bspend(ing)? limits?\\b)|(?:\\b(spending|spent)\\b)|(?:\\bspend(ing)? limits?\\b)|(?:\\bspent\\b|\\bspending\\b)",
     "except": [
-      "credits.studiosNote",
-      "server.mail.credit_arrival.unassigned",
       "studio.container.credits.spendCap.spentOfLimit"
-    ]
+    ],
+    "exceptIn": {
+      "ja": [
+        "credits.studiosNote"
+      ]
+    }
   },
   {
     "id": "sound",
@@ -5259,6 +5315,7 @@
       "canvas.template.ambience-sfx-bed.description",
       "canvas.template.goal.sound",
       "canvas.template.space-tour-single-take.description",
+      "model-catalog:descriptions.kling-v4.0-text-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
@@ -5280,12 +5337,18 @@
     "en": "(?:\\bsound effects?\\b)|(?:\\bsounds?\\b(?! effects?))",
     "except": [
       "canvas.generatePanel.referenceTipAudioMedia",
-      "canvas.generatePanel.referenceTipAudioSound",
-      "model-catalog:descriptions.kling-v4.0-text-to-video"
+      "canvas.generatePanel.referenceTipAudioSound"
     ],
     "exceptIn": {
       "zh-CN": [
-        "canvas.generatePanel.param.keep_original_sound"
+        "canvas.generatePanel.param.keep_original_sound",
+        "model-catalog:descriptions.kling-v4.0-text-to-video"
+      ],
+      "zh-TW": [
+        "model-catalog:descriptions.kling-v4.0-text-to-video"
+      ],
+      "ja": [
+        "model-catalog:descriptions.kling-v4.0-text-to-video"
       ]
     }
   },
@@ -5659,9 +5722,11 @@
       ]
     },
     "family": "default",
-    "except": [
-      "timeline.text.default"
-    ]
+    "exceptIn": {
+      "ja": [
+        "timeline.text.default"
+      ]
+    }
   },
   {
     "id": "cartoon",
@@ -5929,7 +5994,8 @@
     "keys": [
       "canvas.miniTool.audio.eq.preset.voice",
       "canvas.miniTool.audio.voice.label",
-      "canvas.nodeNamePrefix.VOICE"
+      "canvas.nodeNamePrefix.VOICE",
+      "model-catalog:descriptions.vocal-remover"
     ],
     "approved": {
       "zh-CN": "人声",
@@ -5945,9 +6011,16 @@
     "family": "voice",
     "en": "(?:\\bvoice-?overs?\\b)|(?:\\bvoices?\\b)|(?:^voice( enhance)?$)",
     "except": [
-      "canvas.template.goal.sound",
-      "model-catalog:descriptions.vocal-remover"
-    ]
+      "canvas.template.goal.sound"
+    ],
+    "exceptIn": {
+      "ja": [
+        "model-catalog:descriptions.vocal-remover"
+      ],
+      "ko": [
+        "model-catalog:descriptions.vocal-remover"
+      ]
+    }
   },
   {
     "id": "scene",
@@ -7193,6 +7266,7 @@
       "server.model.input_limit.bytes_max",
       "server.model.input_limit.characters_max",
       "server.model.input_limit.characters_min",
+      "server.model.input_limit.chinese_characters_max",
       "server.model.input_limit.item_characters_max",
       "server.model.input_limit.line_characters_max",
       "server.text_tool.document_too_long",
@@ -7220,13 +7294,13 @@
       "zh-CN": [
         "字母",
         "字节",
-        "数字"
+        "数字",
+        "汉字"
       ]
     },
     "family": "character",
     "en": "\\bcharacters?\\b",
     "except": [
-      "server.model.input_limit.chinese_characters_max",
       "template-styles:canvas.template.styleSet.film-styles.style.typewriter-art.name"
     ],
     "exceptIn": {
@@ -7242,6 +7316,7 @@
         "server.chat.shared_spaces_too_long",
         "server.model.input_limit.characters_max",
         "server.model.input_limit.characters_min",
+        "server.model.input_limit.chinese_characters_max",
         "server.model.input_limit.item_characters_max",
         "server.model.input_limit.line_characters_max",
         "server.text_tool.document_too_long",
@@ -7251,6 +7326,12 @@
         "spaces.document.extract.tooLong",
         "spaces.threeD.generateDialog.rule.length",
         "studio.container.dialog.slugLength"
+      ],
+      "zh-CN": [
+        "server.model.input_limit.chinese_characters_max"
+      ],
+      "zh-TW": [
+        "server.model.input_limit.chinese_characters_max"
       ]
     }
   },
@@ -7610,6 +7691,9 @@
       "canvas.miniTool.videoUI.useCurrentSource",
       "canvas.nodeMenu.openSourceAnimation",
       "canvas.task.failure.missing_source",
+      "model-catalog:descriptions.bria-fibo-video-background-remover",
+      "model-catalog:descriptions.seedvr2-video",
+      "model-catalog:values.Closer to source",
       "server.canvas.model_requires_source",
       "spaces.webAnimation.sourceLabel",
       "spaces.webAnimation.sourceSpaceGone",
@@ -7636,9 +7720,6 @@
       "canvas.connection.rejected",
       "canvas.miniTool.relight.lightTitle",
       "chat.sources.count",
-      "model-catalog:descriptions.bria-fibo-video-background-remover",
-      "model-catalog:descriptions.seedvr2-video",
-      "model-catalog:values.Closer to source",
       "spaces.webAnimation.titleVideo",
       "timeline.webAnimation.phase.saving"
     ],
@@ -7650,6 +7731,18 @@
         "源图片",
         "源视频",
         "源输入"
+      ]
+    },
+    "exceptIn": {
+      "zh-CN": [
+        "model-catalog:descriptions.bria-fibo-video-background-remover",
+        "model-catalog:descriptions.seedvr2-video",
+        "model-catalog:values.Closer to source"
+      ],
+      "zh-TW": [
+        "model-catalog:descriptions.bria-fibo-video-background-remover",
+        "model-catalog:descriptions.seedvr2-video",
+        "model-catalog:values.Closer to source"
       ]
     }
   },
@@ -7816,19 +7909,19 @@
     "forbidden": {},
     "family": "audio",
     "except": [
-      "canvas.generatePanel.drivingAudio",
-      "canvas.generatePanel.errorNoDrivingAudio",
-      "canvas.generatePanel.removeDrivingAudio",
       "canvas.template.comic-drama-voice-line.node.line.prompt#note",
       "canvas.template.comic-drama-voice-line.prompt#note",
-      "canvas.template.mv-chorus-performance.input.chorus.note",
-      "canvas.template.talking-own-voice.input.recording.note",
       "canvas.template.talking-presenter.prompt#note"
     ],
     "exceptIn": {
       "ko": [
+        "canvas.generatePanel.drivingAudio",
         "canvas.generatePanel.drivingAudioTip",
-        "canvas.generatePanel.selectDrivingAudioFromCanvas"
+        "canvas.generatePanel.errorNoDrivingAudio",
+        "canvas.generatePanel.removeDrivingAudio",
+        "canvas.generatePanel.selectDrivingAudioFromCanvas",
+        "canvas.template.mv-chorus-performance.input.chorus.note",
+        "canvas.template.talking-own-voice.input.recording.note"
       ]
     }
   },
@@ -8365,7 +8458,10 @@
       "canvas.generatePanel.drivingVideoTip",
       "canvas.generatePanel.param.motion_prompt",
       "canvas.generatePanel.selectDrivingVideoFromCanvas",
-      "canvas.miniTool.video.motion.prompt"
+      "canvas.miniTool.video.motion.label",
+      "canvas.miniTool.video.motion.prompt",
+      "canvas.nodeNamePrefix.MOTION",
+      "model-catalog:values.Motion Control"
     ],
     "approved": {
       "zh-CN": "动作",
@@ -8377,14 +8473,23 @@
     "family": "motion",
     "en": "(?:\\bmotion\\b)|(?:\\bmotion\\b(?= ?(&|$)))",
     "except": [
-      "canvas.miniTool.video.motion.label",
-      "canvas.nodeNamePrefix.MOTION",
       "canvas.template.comic-page-to-motion.name",
       "canvas.template.narrated-motion-comic.name",
       "canvas.template.product-hero-motion.name",
-      "canvas.template.stop-motion-short.name",
-      "model-catalog:values.Motion Control"
-    ]
+      "canvas.template.stop-motion-short.name"
+    ],
+    "exceptIn": {
+      "ja": [
+        "canvas.miniTool.video.motion.label",
+        "canvas.nodeNamePrefix.MOTION",
+        "model-catalog:values.Motion Control"
+      ],
+      "ko": [
+        "canvas.miniTool.video.motion.label",
+        "canvas.nodeNamePrefix.MOTION",
+        "model-catalog:values.Motion Control"
+      ]
+    }
   },
   {
     "id": "motion-2",
