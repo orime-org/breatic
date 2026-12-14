@@ -104,12 +104,17 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     expect(
       findings(
         [
-          { id: "ghost", keys: ["nowhere.key"], approved: { "zh-CN": "幽灵" }, forbidden: {} },
+          { id: "ghost", keys: ["nowhere.key"], exceptIn: { ja: ["nowhere.ja"] }, approved: { "zh-CN": "幽灵" }, forbidden: {} },
           { id: "never", en: "\\bnever-said\\b", approved: { "zh-CN": "从未" }, forbidden: {} },
         ],
         catalogs,
       ),
-    ).toEqual([`${TERMBASE} ghost lists "nowhere.key", which is no screen text key`, `${TERMBASE} never matches no screen text`]);
+    ).toEqual([
+      `${TERMBASE} ghost lists "nowhere.key", which is no screen text key`,
+      `${TERMBASE} ghost lists "nowhere.ja", which is no screen text key`,
+      `${TERMBASE} ghost excepts "nowhere.ja" in ja, which it does not list`,
+      `${TERMBASE} never matches no screen text`,
+    ]);
   });
 
   it("matches the English with its placeholders kept", () => {
@@ -337,14 +342,30 @@ describe("the termbase word is the concept's own and exceptions are per language
     ).toEqual(['locales/zh-TW.json b names frame without "影格"']);
   });
 
-  it("skips a key excepted for one language only in that language", () => {
+  it("lifts only the missing-word requirement for a key excepted in one language", () => {
     expect(
-      findings([{ id: "spend", en: "\\bspent\\b", exceptIn: { "zh-CN": ["a"] }, approved: { "zh-CN": "消耗", "zh-TW": "消耗" }, forbidden: { "zh-CN": ["花"], "zh-TW": ["花"] } }], {
-        "locales/en.json": JSON.stringify({ a: "It was spent there" }),
-        "locales/zh-CN.json": JSON.stringify({ a: "那笔钱真的花过" }),
-        "locales/zh-TW.json": JSON.stringify({ a: "那筆錢真的花過" }),
+      findings([{ id: "spend", en: "\\bspent\\b", exceptIn: { "zh-CN": ["a", "b"] }, approved: { "zh-CN": "消耗", "zh-TW": "消耗" }, forbidden: { "zh-CN": ["花"], "zh-TW": ["花"] } }], {
+        "locales/en.json": JSON.stringify({ a: "It was spent there", b: "Nothing spent" }),
+        "locales/zh-CN.json": JSON.stringify({ a: "那笔钱真的花过", b: "还没有用掉" }),
+        "locales/zh-TW.json": JSON.stringify({ a: "那筆錢真的花過", b: "還沒有用掉" }),
       }),
-    ).toEqual(['locales/zh-TW.json a reads "花" where the termbase says "消耗" (spend)']);
+    ).toEqual([
+      'locales/zh-CN.json a reads "花" where the termbase says "消耗" (spend)',
+      'locales/zh-TW.json a reads "花" where the termbase says "消耗" (spend)',
+      'locales/zh-TW.json b names spend without "消耗"',
+    ]);
+  });
+
+  it("reports a per-language exception on a key the listing sense does not list or already excepts", () => {
+    expect(
+      findings([{ id: "pay", keys: ["a"], except: ["b"], exceptIn: { "zh-CN": ["b", "c"] }, approved: { "zh-CN": "支付" }, forbidden: {} }], {
+        "locales/en.json": JSON.stringify({ a: "Pay", b: "Payday", c: "Paid" }),
+        "locales/zh-CN.json": JSON.stringify({ a: "支付", b: "发薪日", c: "已付" }),
+      }),
+    ).toEqual([
+      `${TERMBASE} pay excepts "b" in zh-CN, which it does not list`,
+      `${TERMBASE} pay excepts "c" in zh-CN, which it does not list`,
+    ]);
   });
 
   it("reports a note a listing sense's pattern matches that no sense lists", () => {
