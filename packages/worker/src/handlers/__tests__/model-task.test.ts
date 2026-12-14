@@ -58,6 +58,12 @@ const MODELS: Record<string, { name: string; takes_prompt: boolean; params: Reco
     takes_prompt: true,
     params: { resolution: { fill: "panel" }, enable_camera: { fill: "panel" }, camera: { fill: "panel" } },
   },
+  // The final of a Seedance 2.5 draft (inner#2410): the reference, the target resolution and the three estimate params.
+  "seedance-2.5-draft-final": {
+    name: "seedance-2.5-draft-final",
+    takes_prompt: false,
+    params: { draft: { fill: "tool" }, resolution: { fill: "panel" }, duration: { fill: "tool" }, aspect_ratio: { fill: "tool" }, video_seconds: { fill: "tool" } },
+  },
 };
 
 import type { MediaRunDeps } from "@worker/handlers/media-run.js";
@@ -208,5 +214,46 @@ describe("abandonedCosts", () => {
     expect(await fresh.abandonedCosts("task-1")).toEqual([{ state: "pending", lookup: { upstream: "wavespeed" } }]);
     expect(abandon).toHaveBeenCalledWith({ version: 3 });
     expect(await fresh.abandonedCosts("task-2")).toEqual([]);
+  });
+});
+
+describe("the final of a Seedance 2.5 draft (inner#2410 design 5.3)", () => {
+  const DRAFT_TASK = "33333333-3333-4333-8333-333333333333";
+  const REF = "orf_0123456789abcdef0123456789abcdef";
+  const ESTIMATED = { duration: 8, aspect_ratio: "9:16", video_seconds: 0 };
+  /**
+   * A final run of the draft's result `resultIndex`.
+   * @param resultIndex - The draft's result.
+   * @returns The task.
+   */
+  const final = (resultIndex: number): ModelTask => ({
+    ...TASK,
+    model: "seedance-2.5-draft-final",
+    params: { draft_of: { taskId: DRAFT_TASK, resultIndex }, resolution: "1080p", ...ESTIMATED },
+  });
+
+  it("sends the reference of a single-result draft as the draft param, and never the draft it names", async () => {
+    h.getByIdInternal.mockImplementation(async (id: string) => (id === DRAFT_TASK ? { id, status: "completed", providerTaskId: null, result: { draftRef: REF } } : { id, providerTaskId: null, result: null }));
+    h.listSteps.mockResolvedValue([]);
+
+    const { input } = await handed(final(0));
+
+    expect(input).toEqual({ prompt: "", params: { draft: REF, resolution: "1080p", ...ESTIMATED } });
+  });
+
+  it("sends the reference kept on the result step of the result it names, for a draft of several results", async () => {
+    const OTHER = "orf_fedcba9876543210fedcba9876543210";
+    h.getByIdInternal.mockImplementation(async (id: string) => ({ id, status: "completed", providerTaskId: null, result: { cells: [] } }));
+    h.listSteps.mockImplementation(async (taskId: string) => (taskId === DRAFT_TASK
+      ? [
+          { id: "s0", taskId, position: 0, kind: "generate", itemIndex: null, status: "done", predictionId: null, output: { type: "generationResult", draftRef: OTHER } },
+          { id: "s1", taskId, position: 1, kind: "generate", itemIndex: null, status: "done", predictionId: null, output: { type: "generationResult", draftRef: REF } },
+        ]
+      : []));
+
+    const { input } = await handed(final(1));
+
+    expect(input.params).toEqual({ draft: REF, resolution: "1080p", ...ESTIMATED });
+    expect(JSON.stringify(input)).not.toContain("draft_of");
   });
 });
