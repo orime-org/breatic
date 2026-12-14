@@ -34,9 +34,11 @@ describe("the shipped provider configuration", () => {
     const unserved = catalog().models.flatMap((model) => {
       const upstreams = provider.pricingRules(model.name).upstreams;
       if (upstreams.length === 0) return [];
-      // Only our gateway runs with looser moderation (inner#2376); the panel shows the switch only where it serves the model.
+      // Only our gateway runs with looser moderation (inner#2376) or makes a Seedance 2.5 draft (inner#2410); the panel
+      // shows each switch only where the gateway serves the model, so a draft (true) needs no direct upstream, while an
+      // ordinary run (false) still does.
       return Object.entries(model.params as Record<string, { values?: unknown[] }>).filter(([param]) => param !== "relaxed_moderation").flatMap(([param, spec]) =>
-        (spec.values ?? []).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
+        (spec.values ?? []).filter((value) => !(param === "draft" && value === true)).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
           const limit = u.limits?.[param];
           const voices = u.voices?.[param];
           return (limit === undefined || (limit as unknown[]).includes(value)) && (voices === undefined || voices.includes(String(value)));
