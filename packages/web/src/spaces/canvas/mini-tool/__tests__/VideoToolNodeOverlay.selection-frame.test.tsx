@@ -13,6 +13,8 @@ import { handleProps, resetMoveableMock } from '@web/spaces/timeline/__tests__/h
 import { VideoToolNodeOverlay } from '@web/spaces/canvas/mini-tool/video/VideoToolNodeOverlay';
 
 vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
+// The overlay lays the selection out in its own pixels, which jsdom does not measure.
+vi.mock('@web/lib/use-box-size', () => ({ useBoxSize: () => ({ width: 100, height: 100 }) }));
 
 const selected = { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] };
 const props = { region: selected, revision: 'revision-a', sourceEpoch: 1, seekEpoch: 1, disabled: false, onRegion: vi.fn() };

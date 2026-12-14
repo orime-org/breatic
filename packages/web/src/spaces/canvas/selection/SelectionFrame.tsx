@@ -40,8 +40,12 @@ export interface SelectionFrameProps {
   onPreview: (rect: CropRect | null) => void;
   /** Takes a finished gesture or key once; null clears the selection. */
   onCommit: (rect: CropRect | null) => void;
-  /** Counts writes made elsewhere; a change ends a running gesture without committing it. */
-  writtenElsewhere: number;
+  /** Changes when the selection is written elsewhere (a count, or a key of the revision it edits); a change ends a running gesture without committing it. */
+  writtenElsewhere: number | string;
+  /** Takes no gesture and no key while set. */
+  disabled?: boolean;
+  /** A press on the bare picture where nothing is drawn, such as erase's point mode adding a point. */
+  onBarePress?: (point: BoxPoint, event: React.PointerEvent) => void;
 }
 
 /** The eight handles, corners and edge midpoints. */
@@ -108,6 +112,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
   const [live, setLive] = React.useState<CropRect | null>(null);
   const rect = live ?? props.rect;
   const [proxy, setProxy] = React.useState<HTMLDivElement | null>(null);
+  const frame = React.useRef<HTMLDivElement>(null);
   const moveable = React.useRef<Moveable>(null);
   // The running gesture: the stored selection at its press and its value now; cancelled stops it committing.
   const gesture = React.useRef<{ before: CropRect | null; last: CropRect | null; cancelled: boolean } | null>(null);
@@ -225,7 +230,13 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
    * @throws {never} Never.
    */
   const onLayerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (!props.drawable || event.button !== 0 || event.target !== event.currentTarget) return;
+    if (props.disabled === true || event.button !== 0 || event.target !== event.currentTarget) return;
+    event.stopPropagation();
+    frame.current?.focus({ preventScroll: true });
+    if (!props.drawable) {
+      props.onBarePress?.(pointAt(event), event);
+      return;
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId);
     draw.current = { pointerId: event.pointerId, from: pointAt(event) };
     begin();
@@ -261,15 +272,13 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
    * @throws {never} Never.
    */
   const onFrameKey = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (gesture.current !== null || props.rect === null) return;
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault();
-      onCommit(null);
-      return;
-    }
-    if (!event.key.startsWith('Arrow')) return;
+    if (props.disabled === true || gesture.current !== null || props.rect === null) return;
+    const clear = event.key === 'Delete' || event.key === 'Backspace';
+    if (!clear && !event.key.startsWith('Arrow')) return;
+    // Handled here, so the canvas does not also delete or move the node.
     event.preventDefault();
-    onCommit(nudgeSelection(props.rect, event.key, event.metaKey || event.ctrlKey, event.shiftKey, box, ratio));
+    event.stopPropagation();
+    onCommit(clear ? null : nudgeSelection(props.rect, event.key, event.metaKey || event.ctrlKey, event.shiftKey, box, ratio));
   };
 
   const place = { left: at.x, top: at.y, width: box.width, height: box.height };
@@ -278,7 +287,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     <div
       data-testid={`${prefix}-layer`}
       role='presentation'
-      className={`${TOOL_LAYER_CLASS} absolute touch-none ${props.drawable ? 'cursor-crosshair' : ''}`}
+      className={`${TOOL_LAYER_CLASS} pointer-events-auto absolute touch-none ${props.disabled !== true && (props.drawable || props.onBarePress !== undefined) ? 'cursor-crosshair' : ''}`}
       style={place}
       onPointerDown={onLayerDown}
       onPointerMove={onLayerMove}
@@ -294,20 +303,20 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
         <div data-testid={`${prefix}-checker`} className='pointer-events-none absolute' style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, ...checkerboardStyle(scale, { x: -rect.x, y: -rect.y }) }} />
       ) : null}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- The selection group owns the keyboard commands of its geometry (design §5.1); Moveable's handles take no focus. */}
-      <div data-testid={`${prefix}-frame`} role='group' tabIndex={0} className='absolute inset-0 outline-none' style={{ pointerEvents: 'none' }} onKeyDown={onFrameKey}>
+      <div ref={frame} data-testid={`${prefix}-frame`} role='group' tabIndex={props.disabled === true ? undefined : 0} className='absolute inset-0 outline-none' style={{ pointerEvents: 'none' }} onKeyDown={onFrameKey}>
         {rect === null ? null : (
           <div
             ref={setProxy}
             data-testid={`${prefix}-rect`}
             className={'pointer-events-auto absolute cursor-move border-solid border-background outline outline-foreground'}
             style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, borderWidth: scale, outlineWidth: scale }}
-            onPointerDown={(event) => event.currentTarget.closest<HTMLElement>(`[data-testid="${prefix}-frame"]`)?.focus({ preventScroll: true })}
+            onPointerDown={() => frame.current?.focus({ preventScroll: true })}
           >
             {props.outside === 'tint' ? <div data-testid={`${prefix}-tint`} className={`absolute inset-0 ${tint}`} /> : null}
           </div>
         )}
       </div>
-      {proxy !== null && rect !== null ? (
+      {proxy !== null && rect !== null && props.disabled !== true ? (
         <Moveable
           ref={moveable}
           target={proxy}

@@ -300,6 +300,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const pick = useCanvasSession((state) => state.pickSession);
   const close = useCanvasSession((state) => state.closeActivePanel);
   const expandFrame = session?.expand;
+  const canvasZoom = useStore((state) => (toolId === 'video.erase' ? state.transform[2] : 1));
   const drop = useStore((state) => toolId === 'video.expand' && expandFrame != null ? expandDrop(expandFrame, state.nodeLookup.get(nodeId)?.measured.height ?? 0, state.transform[2]) : 0);
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const data = node.data as Record<string, unknown>;
@@ -833,8 +834,10 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     }}
     disabled={disabled || stale} revision={lipSyncDraft.revision} sourceEpoch={binding.sourceEpoch} seekEpoch={binding.getSeekEpoch()}
   />, overlayTarget) : null;
-  // The erase selection is drawn over the node's own video, in the player's overlay host (execution design §10.3).
+  // The erase selection is drawn over the node's own video, in the player's overlay host (execution design §10.3); the zoom
+  // keeps its handles one screen size.
   const overlay = overlayTarget && binding && eraseDraft !== null ? createPortal(<VideoToolNodeOverlay
+    zoom={canvasZoom}
     region={eraseDraft.params.region}
     selection={session?.params.videoRegionMode === 'point' ? 'point' : 'rectangle'}
     onRegion={(region) => { change({ ...eraseDraft, params: { ...eraseDraft.params, region } }); }}
