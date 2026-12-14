@@ -1301,7 +1301,7 @@ export function renderProductGuide(): string {
       `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
       "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
       `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))} (${quoted(t("canvas.generatePanel.promptLabel.songDescription"))} on a ` +
-      "model that writes the whole song from a description), and some music models add a second box " +
+      "model that composes from a description of the song), and some music models add a second box " +
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
@@ -1643,7 +1643,8 @@ export function renderProductGuide(): string {
       "Instruments (Suno) twelve, one for each instrument group whether or not the song uses it, a line under the choice naming them; " +
       "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
       `${quoted(t("canvas.miniTool.audio.extend.label"))} continues a song: a line on its waveform marks ` +
-      `${quoted(t("canvas.generatePanel.param.continue_at"))}, ten seconds before the end until dragged, with that time and ` +
+      `${quoted(t("canvas.generatePanel.param.continue_at"))}, ten seconds before the end (halfway on a song shorter than twenty seconds) ` +
+      "until dragged, with that time and " +
       "the whole length under it, and the part after the line dimmed; the box under it takes the lyrics the continuation sings " +
       "and must be filled, followed by the style, title, styles to leave out, version and Max mode. It makes two new nodes. " +
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +

@@ -110,6 +110,11 @@ describe.each(served())("a $type node on $model in $mode", (one) => {
     expect(await refusalOf(await canvasOf(one, { outputCount: 4 }), one.type, { outputCount: first })).toBeUndefined();
   });
 
+  // A count another model left that this one does not offer runs as the panel shows it: the model's first (inner#2370).
+  it("runs again holding a count of one another model of its type left on it", async () => {
+    expect(await refusalOf(await canvasOf(one, { outputCount: 1 }), one.type, { rerun: true })).toBeUndefined();
+  });
+
   it("runs again holding what another model or mode of its type left on it", async () => {
     const left: Partial<ReadGeneration> = { outputCount: 4 };
     const entry = proposalModelEntry({ model: one.model });
