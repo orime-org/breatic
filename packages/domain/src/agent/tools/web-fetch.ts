@@ -14,7 +14,7 @@
  */
 import { tool, type Tool } from "ai";
 import { z } from "zod";
-import { getAgentConfig, getMiniToolsConfig } from "@breatic/core";
+import { installedCloud, env, getAgentConfig, getMiniToolsConfig } from "@breatic/core";
 import { FAILURE_LINES, UploadHttpError, pageLinkKey, webPageUrlSchema } from "@breatic/shared";
 import type {
   ContainerUsage,
@@ -295,10 +295,11 @@ function recordRun(usage: UsageRecorder, run: ContainerUsage): void {
   const config = getMiniToolsConfig();
   const size = config.classes[READER_CLASS];
   if (size === undefined) throw new Error(`container class ${READER_CLASS} is not in config/mini-tools.yaml`);
+  const cloud = env.CLOUD_PROVIDER;
   usage.recordServiceCall({
     source: "tool:web_fetch",
-    service: "cloudflare-container:web_read",
-    provider: "cloudflare",
+    service: `${installedCloud(cloud).containerServicePrefix}:web_read`,
+    provider: cloud,
     requests: 1,
     costUsd: containerCostUsd(run, size, config.prices),
     costSource: "computed",

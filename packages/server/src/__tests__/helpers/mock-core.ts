@@ -67,7 +67,6 @@ import {
   projectAgentRequest as REAL_PROJECT_AGENT_REQUEST,
 } from "../../../../domain/src/agent/project-agent-request.js";
 import { pictureMiddleware as REAL_PICTURE_MIDDLEWARE } from "../../../../domain/src/agent/picture-middleware.js";
-import { containerCostUsd as REAL_CONTAINER_COST_USD } from "../../../../domain/src/credit/container-cost.js";
 import { fakeProvider } from "./fake-provider.js";
 
 const mockPipeline = {
@@ -550,7 +549,7 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     hostOnlySessionCookieName: () => "breatic_session",
     cookieDomainHost: () => "",
     // Config
-    env: { ENV: "dev", PORT: 3000, CREDIT_MULTIPLIER: 2.5, BRAVE_SEARCH_API_KEY: "test-search-key", ALLOWED_ORIGINS: MOCK_FRONTEND_ORIGIN, COOKIE_DOMAIN: "", STORAGE_PROVIDER: "r2", GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com", PAYMENT_ENABLED: true, CHARGING_ENABLED: true, SELLING: true, EMAIL_BACKEND: "disabled", INGEST_SHARED_SECRET: "test-ingest-secret", INGEST_BASE_URL: "https://ingest.test.example" },
+    env: { ENV: "dev", PORT: 3000, CREDIT_MULTIPLIER: 2.5, BRAVE_SEARCH_API_KEY: "test-search-key", ALLOWED_ORIGINS: MOCK_FRONTEND_ORIGIN, COOKIE_DOMAIN: "", GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com", PAYMENT_ENABLED: true, CHARGING_ENABLED: true, SELLING: true, EMAIL_BACKEND: "disabled", INGEST_SHARED_SECRET: "test-ingest-secret", INGEST_BASE_URL: "https://ingest.test.example" },
     // The real repository root, so a config loader the app runs on every
     // request (the request body limit reads config/limits.yaml) finds the
     // shipped yaml instead of ENOENT. Suites that need other values mock the
@@ -829,7 +828,9 @@ export const domainMock = async () => ({
   MIN_TASK_CREDIT_COST: 5,
   // Arithmetic, so the real one: a double would be a second copy of the rate.
   creditsForUsd: REAL_CREDITS_FOR_USD,
-  containerCostUsd: REAL_CONTAINER_COST_USD,
+  // Imported here, not at the top: the billing rule reads the deployment's
+  // cloud from `@breatic/core`, which this file's `coreMock` stands in for.
+  containerCostUsd: (await import("../../../../domain/src/credit/container-cost.js")).containerCostUsd,
   estimateTaskCredits: vi.fn().mockResolvedValue(5),
   // Every model here is servable; the refusal of one that is not is tested on its own (model-servable.test.ts).
   servability: vi.fn(() => ({ servable: true })),
