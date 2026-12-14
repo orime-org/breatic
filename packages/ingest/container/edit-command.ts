@@ -64,7 +64,8 @@ export function editPicture(color: MiniToolPlanColorInputs, toneMap: 'none' | 's
   if (toneMap === 'sdr-bt709') {
     const inputs = `min=${named(ZSCALE_MATRICES, color.matrix)}:${color.transfer === null ? '' : `tin=${color.transfer}:`}pin=${color.primaries ?? 'bt709'}:` +
       `rin=${color.range === 'pc' ? 'full' : 'limited'}:cin=${color.chromaLocation}`;
-    const chain = `zscale=${inputs}:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv`;
+    // The linear format carries the alpha of a transparent original (inner#2261); without it every pixel turns opaque.
+    const chain = `zscale=${inputs}:t=linear:npl=100,format=${alpha ? 'gbrapf32le' : 'gbrpf32le'},zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv`;
     // Odd sides: zimg cannot read subsampled planes there, so the frames reach it in 4:4:4.
     const head = oddSubsampled ? `format=${alpha ? 'yuva444p16le' : 'yuv444p16le'},` : '';
     const full = alpha ? 'yuva444p16le' : 'yuv444p16le';

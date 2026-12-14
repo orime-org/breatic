@@ -230,7 +230,7 @@ export async function runJob(job: RunBody): Promise<void> {
       extra.push({ path, probe: await fetched(url, path, false) });
     }
     for (const output of job.outputs) {
-      const file = join(dir, outputFileName(job.op));
+      const file = join(dir, outputFileName(job.op, job.params));
       // An operation runs as long as its job's deadline allows; the Durable
       // Object destroys the container when that passes.
       await runSteps(opSteps(job.op, job.params, input, file, dir, source, extra));

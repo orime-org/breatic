@@ -149,10 +149,11 @@ export interface MiniToolRun {
 /**
  * One picked item as the request carries it.
  * @param value - The pick.
- * @returns Its address and length.
+ * @returns Its address, length and selected presentation version.
  */
 function slotOf(value: MiniToolSlotValue): MiniToolRequestSlot {
-  return { url: value.url, ...(value.duration !== undefined && { duration: value.duration }) };
+  return { url: value.url, ...(value.duration !== undefined && { duration: value.duration }),
+    ...(value.presentationRef !== undefined && { presentation_ref: { ...value.presentationRef } }) };
 }
 
 /**
@@ -183,6 +184,7 @@ function requestOf(run: MiniToolRun, nodeIds: string[], uploads: PressUploads): 
       ...(source.width !== undefined && { width: source.width }),
       ...(source.height !== undefined && { height: source.height }),
       ...(snapshot.source.duration !== undefined && { duration: snapshot.source.duration }),
+      ...(snapshot.source.presentationRef !== undefined && { presentation_ref: { ...snapshot.source.presentationRef } }),
     },
     ...(spec.prompt !== undefined && { prompt: snapshot.prompt }),
     params: { ...snapshot.params },

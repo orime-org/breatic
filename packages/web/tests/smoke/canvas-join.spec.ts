@@ -180,6 +180,22 @@ test.beforeEach(async ({ browser }) => {
       headers: { 'access-control-allow-origin': '*', 'content-type': MEDIA[medium].mime },
     });
   });
+  // A container video tool waits on its clips' presentations (inner#2261). These clips are served from a stand-in host
+  // our storage never registered, so their read answers as a video that cannot be presented, which runs as opaque.
+  await page.route('**/assets/video-presentation?**', (route) => {
+    const url = new URL(route.request().url()).searchParams.get('url') ?? '';
+    if (!url.startsWith(MEDIA_HOST)) return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: {
+        sourceBinding: { assetId: randomUUID(), contentHash: 'c'.repeat(64), canonicalURL: url, kind: 'video', mediaInfo: { width: null, height: null, duration: null, mimeType: 'video/mp4' } },
+        presentation: null,
+        preparation: { targetPolicyVersion: 1, jobId: 'stand-in', stage: null, failure: 'classification_unknown' },
+        coverURL: null,
+      } }),
+    });
+  });
   await openSmokeProject(page);
   projectId = smokeProjectId();
   spaceId = await createSpace(page, 'canvas', `join-e2e-${Date.now()}`);

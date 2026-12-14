@@ -43,7 +43,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getMiniToolsConfig: () => ({
     report_grace_ms: 2000,
     prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
-    classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
+    classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 }, Std4: { instance_type: "standard-4", vcpu: 4, memory_gib: 12, disk_gb: 20 } },
     ops: {
       cut: { container_class: "Std1", precheck_seconds: 300 },
       join: { container_class: "Std1", precheck_seconds: 600 },
@@ -390,5 +390,38 @@ describe("runContainerJob", () => {
 
     const err = await runContainerJob(CUT, "cut", INPUT).catch((e: unknown) => e);
     expect(err).toEqual(new ContainerJobFailed("internal"));
+  });
+});
+
+describe("runContainerJob — a transparent run (inner#2261)", () => {
+  it("opens a WebM output and submits to the class admission froze", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+    const params = { range: { start: 0, end: 2 }, output_format: "webm", container_class: "Std4" };
+
+    await expect(runContainerJob(CUT, "cut", { ...INPUT, params })).rejects.toBeInstanceOf(StillRunning);
+
+    expect(h.openContainerOutputs.mock.calls[0]![0].outputs).toEqual([{ modality: "video", namePrefix: CUT.outputs![0]!.namePrefix, container: "webm" }]);
+    expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ containerClass: "Std4", params });
+  });
+
+  it("opens a MOV output for a transparent HDR result", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+    const hdr = miniToolById("video.hdr") as MiniToolSpec;
+
+    await expect(runContainerJob(hdr, "hdr", { ...INPUT, params: { transfer: "pq", output_format: "mov", container_class: "Std4" } })).rejects.toBeInstanceOf(StillRunning);
+
+    expect(h.openContainerOutputs.mock.calls[0]![0].outputs).toEqual([{ modality: "video", namePrefix: hdr.outputs![0]!.namePrefix, container: "mov" }]);
+  });
+
+  it("keeps a run queued before the change on its op's class and MP4", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(h.openContainerOutputs.mock.calls[0]![0].outputs).toEqual([{ modality: "video", namePrefix: CUT.outputs![0]!.namePrefix }]);
+    expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ containerClass: "Std1" });
   });
 });

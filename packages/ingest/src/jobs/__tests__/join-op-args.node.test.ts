@@ -69,9 +69,10 @@ function audio(sampleRate: number, channels: number, duration: number): ProbeRep
  * @param crossfade - The crossfade in seconds.
  * @param first - The first clip's probe.
  * @param rest - The other clips' probes, in order.
+ * @param frozen - Params admission froze into the run.
  * @returns The steps.
  */
-function joinSteps(op: "join" | "audio_join", crossfade: number, first: ProbeReport, rest: ProbeReport[]): RunStep[] {
+function joinSteps(op: "join" | "audio_join", crossfade: number, first: ProbeReport, rest: ProbeReport[], frozen: Record<string, unknown> = {}): RunStep[] {
   const extra: ExtraInput[] = rest.map((probe, i) => ({ path: `${WORK}/source-${i + 1}`, probe }));
   const output = op === "join" ? OUT_VIDEO : OUT_AUDIO;
   const steps = opSteps as unknown as (
@@ -83,7 +84,7 @@ function joinSteps(op: "join" | "audio_join", crossfade: number, first: ProbeRep
     source: ProbeReport,
     extra: ExtraInput[],
   ) => RunStep[];
-  return steps(op, { crossfade }, IN, output, WORK, first, extra);
+  return steps(op, { crossfade, ...frozen }, IN, output, WORK, first, extra);
 }
 
 /**
@@ -150,6 +151,17 @@ describe("join", () => {
     expect(graph).toMatch(/fps=(fps=)?25(?![\d.])/);
     expect(graph).not.toMatch(/pad=(w=)?1920:(h=)?1080/);
     expect(graph).not.toMatch(/fps=(fps=)?(30|24)(?![\d.])/);
+  });
+
+  it("writes a transparent join at the first clip's probed rate, held to the rate admission froze", () => {
+    const transparent = { output_format: "webm", output_crf: 18, output_fps: 30 };
+    // A millisecond-stamped WebM can probe at 1000 fps; the join writes at the frozen 30.
+    const capped = graphOf(finalRun(joinSteps("join", 0, video(1280, 720, 1000, 5), [video(640, 480, 30, 4)], transparent), OUT_VIDEO));
+    expect(capped).toMatch(/fps=(fps=)?30(?![\d.])/);
+    expect(capped).not.toMatch(/fps=(fps=)?1000(?![\d.])/);
+    // A first clip probed below the cap keeps its own rate.
+    const own = graphOf(finalRun(joinSteps("join", 0, video(1280, 720, 25, 5), [video(640, 480, 30, 4)], transparent), OUT_VIDEO));
+    expect(own).toMatch(/fps=(fps=)?25(?![\d.])/);
   });
 
   it("gives a clip without sound a silent track, so the output always has one", () => {

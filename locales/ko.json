@@ -240,6 +240,9 @@
       "clipsTooLarge": "이 클립들은 합친 크기가 너무 커서 이어 붙일 수 없습니다.",
       "joinClipCount": "이어 붙이기는 클립 2~{max}개까지 할 수 있습니다.",
       "runTooLong": "이 동영상은 한 번에 처리하기에 너무 깁니다(인코딩 작업이 {max}개를 넘습니다). 출력 수를 줄이거나 더 짧게 해 주세요.",
+      "alphaRunTooLong": "이 투명 동영상은 너무 길어서 한 번에 처리할 수 없습니다. 짧게 자른 뒤 다시 시도하세요.",
+      "hdrAlphaTooLong": "이 투명 동영상은 이 크기의 HDR로 처리하기에 너무 깁니다. 결과는 최대 약 {seconds}초입니다. 짧게 자른 뒤 다시 시도하세요.",
+      "sourceUnsupported": "이 도구는 아직 이 동영상을 지원하지 않습니다.",
       "tooManyOutputs": "한 번 실행에 결과를 최대 {max}개까지 만들 수 있습니다.",
       "eraseRange": "지우기 구간은 {min}~{max}초여야 합니다.",
       "anchorOutsideRange": "선택한 프레임이 지우기 구간 밖에 있습니다. 구간 안의 프레임에서 선택하세요.",
@@ -1622,6 +1625,7 @@
         "joinTotal": "≈ {seconds}초",
         "joinNeedsClip": "클립을 하나 더 추가하면 실행할 수 있습니다.",
         "joinTooMany": "최대 {n}개까지",
+        "hdrAlphaTooLong": "이 투명 동영상은 이 크기의 HDR로 처리하기에 너무 깁니다. 결과는 최대 약 {seconds}초입니다. 짧게 자른 뒤 다시 시도하세요.",
         "outputsNote": "결과는 새 노드 {count}개에 들어갑니다: {names}"
       },
       "adjust": {

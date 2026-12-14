@@ -6,6 +6,7 @@ export * from "@shared/mini-tools/tools.js";
 export * from "@shared/mini-tools/platform-funded.js";
 export * from "@shared/mini-tools/derive.js";
 export * from "@shared/mini-tools/outputs.js";
+export * from "@shared/mini-tools/container-video-output.js";
 export * from "@shared/mini-tools/request-schema.js";
 export * from "@shared/mini-tools/planned-request-schema.js";
 export * from "@shared/mini-tools/analysis-input.js";

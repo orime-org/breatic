@@ -46,6 +46,11 @@ export interface PresentationSourceFacts {
   seekable: boolean;
   /** The explicit colour inputs an edit chunk reads (§4.3 colour/HDR row). */
   color: MiniToolPlanColorInputs;
+  /**
+   * The original's presented video frames, which a tool reading the original decodes whatever the grid's rate: the probe's
+   * count until the decode-only count makes it exact (inner#2261); absent on facts recorded before it.
+   */
+  videoFrames?: number;
 }
 /** The probe's answer: the plan, its digest and versions, the tool-source facts and the grid inputs, or a stable failure code. */
 export type PresentationProbeAnswer =

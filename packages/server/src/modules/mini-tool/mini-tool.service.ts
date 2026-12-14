@@ -12,6 +12,7 @@ import { AppError, env, getMiniToolsConfig, getStorageAdapter, logger } from "@b
 import { assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
 import { mediaRunKeys } from "@breatic/domain";
 import { accountKeys, runRoute, type RunKeys } from "@server/modules/task/run-keys.js";
+import { admitContainerVideo, type ContainerVideoInput } from "@server/modules/mini-tool/container-video-admission.js";
 import {
   assetRepo,
   containerCostUsd,
@@ -33,6 +34,7 @@ import {
   miniToolPrompt,
   modelOf,
   variantKeyOf,
+  type ContainerOp,
   type MiniToolRequest,
   type MiniToolSnapshot,
   type MiniToolSpec,
@@ -191,7 +193,7 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
  * @returns Its storage key and the size the ledger holds for it.
  * @throws {AppError} 400 when the input is not one of our addresses, or not the tool's medium.
  */
-async function checkedInput(spec: MiniToolSpec, op: string, url: string): Promise<{ key: string; sizeBytes: number }> {
+async function checkedInput(spec: MiniToolSpec, op: string, url: string): Promise<{ key: string; sizeBytes: number; asset: ContainerVideoInput["asset"] }> {
   const key = (await getStorageAdapter()).keyFromUrl(url);
   if (key === null) throw new AppError(400, t("server.mini_tool.foreignSource"));
   // A container operation reads the medium its tool declares; the panel only
@@ -202,7 +204,7 @@ async function checkedInput(spec: MiniToolSpec, op: string, url: string): Promis
     logger.warn({ op, sourceKey: key, kind: row?.kind ?? null, expected: spec.source }, "mini_tool_source_wrong_kind");
     throw new AppError(400, t("server.mini_tool.foreignSource"));
   }
-  return { key, sizeBytes: row.sizeBytes };
+  return { key, sizeBytes: row.sizeBytes, asset: row };
 }
 
 /**
@@ -222,8 +224,8 @@ async function prepareContainerRun(spec: MiniToolSpec, op: string, body: MiniToo
   const config = getMiniToolsConfig();
   const source = await checkedInput(spec, op, body.source.url);
   const inputKeys = [source.key];
+  const videoInputs: ContainerVideoInput[] = [{ key: source.key, ref: body.source.presentation_ref, asset: source.asset }];
   const plan = config.ops[op as keyof typeof config.ops];
-  const size = config.classes[plan.container_class]!;
   // ponytail: the joins are the only container tools with slots, so slots mean a join.
   if (spec.slots.length > 0) {
     const clips = spec.slots.flatMap((slot) => body.slots[slot.key] ?? []);
@@ -235,17 +237,27 @@ async function prepareContainerRun(spec: MiniToolSpec, op: string, body: MiniToo
     for (const clip of clips) {
       const input = await checkedInput(spec, op, clip.url);
       inputKeys.push(input.key);
+      videoInputs.push({ key: input.key, ref: clip.presentation_ref, asset: input.asset });
       bytes += input.sizeBytes;
     }
-    if (bytes * 2 > size.disk_gb * 1_000_000_000) {
+    if (bytes * 2 > config.classes[plan.container_class]!.disk_gb * 1_000_000_000) {
       throw new AppError(400, t("server.mini_tool.clipsTooLarge"));
     }
   }
+  // A video tool's output follows its inputs' transparency (inner#2261); its format and class are frozen into the params.
+  const video = spec.source === "video" ? await admitContainerVideo(op as ContainerOp, body.params, videoInputs, config) : null;
+  const containerClass = video?.containerClass ?? plan.container_class;
   // The expected run billed as the charge bills it, with the full vCPU for its time.
-  const usd = containerCostUsd({ wallMs: plan.precheck_seconds * 1000, cpuUsec: null }, size, config.prices);
+  const usd = containerCostUsd({ wallMs: Math.max(plan.precheck_seconds, video?.plannedSeconds ?? 0) * 1000, cpuUsec: null },
+    config.classes[containerClass]!, config.prices);
   return {
     model: undefined,
-    params: body.params,
+    params: video === null || video.format === "mp4" ? body.params : {
+      ...body.params, output_format: video.format, container_class: video.containerClass,
+      // A WebM is encoded at the presentation's quality, as every other transparent result is.
+      ...(video.format === "webm" && { output_crf: config.presentation.crf }),
+      ...(video.outputFps !== undefined && { output_fps: video.outputFps }),
+    },
     sourceKey: source.key,
     inputKeys,
     credits: Math.max(creditsForUsd(usd, env.CREDIT_MULTIPLIER), MIN_TASK_CREDIT_COST),

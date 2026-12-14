@@ -568,7 +568,8 @@ export class VideoPresentationStore {
       return false;
     }
     const carrier = { storageKey: receipt.storageKey, url: this.objectURL(admission, receipt.storageKey), ...measured, contentType: receipt.contentType };
-    const toolSource = { edit, keyframes: facts.source.keyframes, sourceDecodeKey: facts.source.sourceDecodeKey };
+    const toolSource = { edit, keyframes: facts.source.keyframes, sourceDecodeKey: facts.source.sourceDecodeKey,
+      ...(facts.source.videoFrames !== undefined && { videoFrames: facts.source.videoFrames }) };
     let playback: VideoPresentationVersion['playback'];
     const maxShortSide = admission.encoding?.carrier.maxShortSide ?? Number.MAX_SAFE_INTEGER;
     if (receipt.geometry === undefined) {
@@ -1183,7 +1184,7 @@ function routeWork(route: VideoCarrierRoute, frameCount: number, chunking: Prese
 function exactGrid(facts: PresentationPlanFacts, count: { lastVideoTime: { numerator: number; denominator: number }; sourceFrames: number }): PresentationPlanFacts {
   const grid = planFrameGrid({ ...facts.gridInput, lastVideoTime: count.lastVideoTime, sourceFrames: count.sourceFrames, singleFrameMs: facts.plan.grid.singleFrameDurationMs });
   const display = { ...facts.display, gridStart: grid.gridStart, leadFrames: grid.leadFrames, frameCount: grid.frameCount, realFrameCount: grid.realFrameCount, holdFrames: grid.holdFrames };
-  return { ...facts, display, work: routeWork(facts.route, grid.frameCount, facts.chunking, facts.source.seekable) };
+  return { ...facts, source: { ...facts.source, videoFrames: count.sourceFrames }, display, work: routeWork(facts.route, grid.frameCount, facts.chunking, facts.source.seekable) };
 }
 
 /**
@@ -1276,7 +1277,10 @@ async function planAndProduce(store: VideoPresentationStore, capability: Present
         maxEditBytes: encoding.edit.maxEditBytes, measuredBytes: null });
     }
   }
-  const facts: PresentationPlanFacts = { route, toolInputId, planSha256, versions, plan, source, gridInput: probe.gridInput, display, work, chunking };
+  // A reuse route keeps V's counted frames; otherwise the probe's count until the decode-only count (inner#2261).
+  const videoFrames = route === 'reuse' || route === 'reuse_edit' ? reused!.toolSource.videoFrames : probe.estimate.sourceFrames;
+  const facts: PresentationPlanFacts = { route, toolInputId, planSha256, versions, plan, source: { ...source, ...(videoFrames !== undefined && { videoFrames }) },
+    gridInput: probe.gridInput, display, work, chunking };
   const { view } = await store.planPresentation(capability, { route, toolInputId, planSha256 }, facts);
   if (view.candidate.state !== 'building') return;
   if (failure !== null) { await store.fail(capability, failure); return; }

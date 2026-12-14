@@ -46,6 +46,8 @@ vi.mock("@breatic/core", async (importOriginal) => {
       },
       // Not the shipped 20, so the case proves the route reads the accessor.
       join_max_clips: 17,
+      // Not the shipped 8, for the same reason (inner#2261).
+      encoding: { encoder: { prores_alpha_bits_per_pixel: 7 } },
     })),
   };
 });
@@ -102,6 +104,7 @@ describe("GET /canvas/limits", () => {
         waveformMaxSeconds: number;
         waveformMaxBytes: number;
         joinMaxClips: number;
+        proresAlpha: { bitsPerPixel: number; maxBytes: number };
       };
     };
     expect(body.data.referencePoolCap).toBe(42);
@@ -119,6 +122,8 @@ describe("GET /canvas/limits", () => {
     expect(body.data).not.toHaveProperty("waveformPeaksRetryMaxMs");
     // inner#1825 §6.3: the join panel's add tile and slot pick stop at this many clips.
     expect(body.data.joinMaxClips).toBe(17);
+    // inner#2261: the HDR panel holds a transparent result to the single-video cap at the configured ProRes density.
+    expect(body.data.proresAlpha).toEqual({ bitsPerPixel: 7, maxBytes: 1024 });
   });
 
   // inner#2048 restore DD row CanvasLimits.erase/expand: the panel checks the erase range and the expand size before Run.

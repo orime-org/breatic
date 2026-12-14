@@ -86,7 +86,9 @@ export {
   type TransitionsExecution,
   type MiniToolModelKeys,
   type MiniToolGlContainerPolicy,
+  shareSeconds,
 } from "@domain/mini-tool/execution-admission.service.js";
+export { presentsTransparent, readPresentation, selectedToolInput } from "@domain/mini-tool/selected-tool-input.js";
 export * as miniToolSceneAnalysis from "@domain/mini-tool/scene-analysis.js";
 export * as miniToolPeopleAnalysis from "@domain/mini-tool/people-analysis.js";
 export type { MiniToolDisplayPeople, MiniToolPeopleAnalysisResult, MiniToolRegisteredAnalysisJob } from "@domain/mini-tool/people-analysis.js";
