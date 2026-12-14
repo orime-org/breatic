@@ -49,14 +49,17 @@ function runAs(status: string, commitPoint?: string): void {
     record: { status, resultVersion: 0, outputs, ...(commitPoint === undefined ? {} : { commitPoint }) } });
 }
 
+// Loaded once after the mocks, while the file is collected: the first load pulls in @breatic/domain and takes seconds,
+// which counted against the first case's timeout.
+const recoveryModule = await import("@worker/handlers/mini-tool/recover-planned-run.js") as { recoverPlannedRun?: (taskId: string) => Promise<boolean> };
+
 /**
- * The recovery under test, loaded after the mocks.
+ * The recovery under test.
  * @returns It.
  */
 async function recovery(): Promise<(taskId: string) => Promise<boolean>> {
-  const module = await import("@worker/handlers/mini-tool/recover-planned-run.js") as { recoverPlannedRun?: (taskId: string) => Promise<boolean> };
-  expect(module.recoverPlannedRun, "recoverPlannedRun is exported").toBeTypeOf("function");
-  return module.recoverPlannedRun!;
+  expect(recoveryModule.recoverPlannedRun, "recoverPlannedRun is exported").toBeTypeOf("function");
+  return recoveryModule.recoverPlannedRun!;
 }
 
 beforeEach(() => {
