@@ -793,3 +793,29 @@ describe('the batch-five panels', () => {
     });
   });
 });
+
+// inner#2370: Extend's point sits on the waveform as one line, the part after it dimmed, with where it stands of the whole.
+describe('the point on the waveform', () => {
+  const AUDIO = { duration: 100, url: 'https://cdn/a.m4a', sizeBytes: 4_000_000 };
+
+  it('draws the point as a line on the waveform, the part after it dimmed', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const band = screen.getByTestId('mini-tool-point-band');
+    expect(band.querySelector<HTMLElement>('[data-part="after"]')!.style.left).toBe('80%');
+    expect(band.querySelector<HTMLElement>('[data-part="mark"]')!.style.left).toBe('80%');
+    expect(within(band).getByTestId('mini-tool-waveform')).toBeInTheDocument();
+    expect(screen.getByTestId('mini-tool-point-reading')).toHaveTextContent('01:20.0 / 01:40.0');
+    expect(screen.getByText('Continue from')).toBeInTheDocument();
+  });
+
+  it('moves the point with its handle', () => {
+    const props = mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    fireEvent.keyDown(within(screen.getByTestId('mini-tool-point')).getByRole('slider'), { key: 'ArrowRight' });
+    expect(props.onParams).toHaveBeenLastCalledWith({ continue_at: 80.1 });
+  });
+
+  it('draws nothing until the source length is known', () => {
+    mount({ spec: tool('audio.extend'), params: {}, source: { url: 'https://cdn/a.m4a' } });
+    expect(screen.queryByTestId('mini-tool-point-band')).toBeNull();
+  });
+});

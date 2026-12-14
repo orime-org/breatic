@@ -246,9 +246,10 @@ export interface MiniToolModelParam {
    * row of colours; `swatchCustom` the colour picked by hand, drawn as the
    * last cell of that row; `lightAngle` the light sphere, which takes the two
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
-   * whole percentage.
+   * whole percentage; `point` one time on the source's waveform, in seconds, null until the panel reads the source's
+   * length.
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point";
 }
 
 /** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */

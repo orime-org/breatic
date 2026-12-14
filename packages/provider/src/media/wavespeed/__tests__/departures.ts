@@ -6,7 +6,7 @@ import { isPresent } from "../../../pricing/estimate.js";
 /** Where the WaveSpeed bindings depart from what the code before provider sent, for the fixture tests that compare the two. */
 
 /** Suno's models, which only our gateway serves (inner#2370). */
-const SUNO = ["suno-generate-song", "suno-cover"];
+const SUNO = ["suno-generate-song", "suno-cover", "suno-extend", "suno-stems", "suno-stems-all"];
 
 /**
  * Models WaveSpeed does not serve (absent from `/api/v3/models`, rechecked on 2026-11-02; Seed Audio 1.5's stem

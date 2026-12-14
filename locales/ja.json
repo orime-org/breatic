@@ -992,6 +992,9 @@
       "musicLyricsPlaceholder": "歌詞を書く",
       "musicStyleLabel": "スタイル",
       "musicLyricsLabel": "歌詞",
+      "promptLabel": {
+        "songDescription": "曲の説明"
+      },
       "lyricsMissing": "歌詞を書いてください",
       "refuseExecuteNoStyle": "スタイルを書いてください",
       "refuseExecuteNoReference": "先に楽曲かボーカルを選んでください",
@@ -1085,7 +1088,8 @@
         "style": "スタイル",
         "negative_tags": "除外するスタイル",
         "vocal_gender": "ボーカルの性別",
-        "max_mode": "Max モード"
+        "max_mode": "Max モード",
+        "continue_at": "続きの開始位置"
       },
       "paramField": {
         "speaker": "名前",
@@ -1489,6 +1493,10 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "続きを作成",
+          "prompt": "続きで歌う歌詞（例：[Verse] …）"
+        },
         "separate": {
           "label": "トラック分離"
         },

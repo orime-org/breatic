@@ -136,6 +136,8 @@ export interface FullModelEntry {
   max_output_side?: number;
   /** How many results one request makes, when more than one (inner#2370). */
   outputs_per_run?: number;
+  /** The prompt box's own name, a key under `canvas.generatePanel.promptLabel` (inner#2370). */
+  prompt_label?: string;
   /**
    * The media type this model returns, when not its modality's usual one
    * (inner#1305); the worker stores the result under it.
@@ -301,6 +303,7 @@ function projectModelEntry(m: FullModelEntry, modality: Modality): ModelEntry {
     // The longest side the expand tool may grow a picture to (inner#1303).
     max_output_side: m.max_output_side,
     outputs_per_run: m.outputs_per_run,
+    prompt_label: m.prompt_label,
     output_type: m.output_type,
     camera_commands: shipCameraCommands(m.camera_commands),
     camera_angle: shipCameraAngle(m.camera_angle),

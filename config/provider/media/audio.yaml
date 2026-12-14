@@ -212,6 +212,44 @@ models:
         reason: "Suno uploadCover audio_url: model audio duration limit: max 8 minutes"
         source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
     upstreams: []
+  suno-extend:
+    gateway_only: true
+    rejects:
+      - when: continue_at <= 0
+        reason: "Suno uploadExtend continue_at: seconds into the audio, greater than 0"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+      - when: get_duration(audio) > 0 and continue_at >= get_duration(audio)
+        reason: "Suno uploadExtend continue_at: must fall within the audio's duration"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+      - when: get_duration(audio) > 480
+        limit: { field: audio, measure: seconds, max: 480 }
+        reason: "Suno uploadExtend audio_url: model audio duration limit: max 8 minutes"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+      - when: $length(prompt) > 5000
+        limit: { field: prompt, measure: characters, max: 5000 }
+        reason: "Suno uploadExtend prompt: lyrics, max 5,000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+      - when: $length(style) > 1000
+        limit: { field: style, measure: characters, max: 1000 }
+        reason: "Suno uploadExtend style: max 1,000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+    upstreams: []
+  # Suno splits a song it knows by task id: the source audio is registered first (`suno_task`, the gateway's
+  # suno-upload-task), and the split reads the task it returns.
+  suno-stems:
+    gateway_only: true
+    extra_steps:
+      - kind: suno_task
+        at: before
+        for_param: audio
+    upstreams: []
+  suno-stems-all:
+    gateway_only: true
+    extra_steps:
+      - kind: suno_task
+        at: before
+        for_param: audio
+    upstreams: []
   sonilo-video-to-music:
     rejects:
       - when: get_duration(video) > 360

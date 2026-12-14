@@ -1013,6 +1013,9 @@
       "musicLyricsPlaceholder": "Write the lyrics",
       "musicStyleLabel": "Style",
       "musicLyricsLabel": "Lyrics",
+      "promptLabel": {
+        "songDescription": "Song description"
+      },
       "lyricsMissing": "Write the lyrics first",
       "refuseExecuteNoStyle": "Write the style first",
       "refuseExecuteNoReference": "Pick a song or vocals first",
@@ -1106,7 +1109,8 @@
         "style": "Style",
         "negative_tags": "Exclude styles",
         "vocal_gender": "Vocal gender",
-        "max_mode": "Max mode"
+        "max_mode": "Max mode",
+        "continue_at": "Continue from"
       },
       "paramField": {
         "speaker": "Name",
@@ -1489,6 +1493,10 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "Extend",
+          "prompt": "Lyrics to continue with, e.g. [Verse] …"
+        },
         "separate": {
           "label": "Separate tracks"
         },

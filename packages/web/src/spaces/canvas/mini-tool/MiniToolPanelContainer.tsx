@@ -43,6 +43,7 @@ import {
   expandCapOf,
   readsShownSize,
   miniToolRefusal,
+  pointParamKeys,
   resolvedParams,
   sizeTierChoices,
   slotLengthCap,
@@ -289,7 +290,7 @@ function OpenMiniToolPanel({
     const all = defaultParamsOf(spec);
     const defaults = Object.fromEntries(
       isModelTool(spec)
-        ? []
+        ? pointParamKeys(spec).map((key) => [key, null])
         : spec.params.filter((param) => SOURCE_BOUND.has(param.kind)).map((param) => [param.key, all[param.key]]),
     );
     resetMiniToolSource(content, defaults);

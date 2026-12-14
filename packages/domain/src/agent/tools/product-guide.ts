@@ -1300,7 +1300,8 @@ export function renderProductGuide(): string {
       "connection from the canvas. Then the prompt box. On a picture or video model that takes no " +
       `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
       "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
-      `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
+      `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))} (${quoted(t("canvas.generatePanel.promptLabel.songDescription"))} on a ` +
+      "model that writes the whole song from a description), and some music models add a second box " +
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
       "and folds the open one. The style box is the open one when the panel opens.",
@@ -1638,8 +1639,13 @@ export function renderProductGuide(): string {
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
       `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
-      "Vocals / Instrumental makes two new nodes and Speech / Effects / Music three, a line under the choice naming them; " +
+      "Vocals / Instrumental makes two new nodes, Speech / Effects / Music three, Vocals / Instrumental (Suno) two and " +
+      "Instruments (Suno) twelve, one for each instrument group whether or not the song uses it, a line under the choice naming them; " +
       "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
+      `${quoted(t("canvas.miniTool.audio.extend.label"))} continues a song: a line on its waveform marks ` +
+      `${quoted(t("canvas.generatePanel.param.continue_at"))}, ten seconds before the end until dragged, with that time and ` +
+      "the whole length under it, and the part after the line dimmed; the box under it takes the lyrics the continuation sings " +
+      "and must be filled, followed by the style, title, styles to leave out, version and Max mode. It makes two new nodes. " +
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
       `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +

@@ -43,6 +43,37 @@ const STEMS_SPLIT = {
   ],
 } as const satisfies { model: string; outputs: readonly MiniToolOutput[] };
 
+/** The separate tool's split into the voice and the backing on Suno (inner#2370), matched to the tracks the gateway names. */
+const SUNO_VOCALS_SPLIT = {
+  model: "suno-stems",
+  outputs: [
+    { modality: "audio", namePrefix: "VOCALS", track: "vocals" },
+    { modality: "audio", namePrefix: "INSTRUMENTAL", track: "instrumental" },
+  ],
+} as const satisfies { model: string; outputs: readonly MiniToolOutput[] };
+
+/**
+ * The separate tool's split into Suno's twelve instrument tracks (inner#2370). Suno answers every track, an instrument
+ * the song lacks as a near-silent one, and each is a node; the gateway names them by position, as ToAPIs lists them.
+ */
+const SUNO_INSTRUMENTS_SPLIT = {
+  model: "suno-stems-all",
+  outputs: [
+    { modality: "audio", namePrefix: "VOCALS", track: "vocals" },
+    { modality: "audio", namePrefix: "BACKING-VOCALS", track: "backing_vocals" },
+    { modality: "audio", namePrefix: "DRUMS", track: "drums" },
+    { modality: "audio", namePrefix: "BASS", track: "bass" },
+    { modality: "audio", namePrefix: "GUITAR", track: "guitar" },
+    { modality: "audio", namePrefix: "KEYS", track: "keys" },
+    { modality: "audio", namePrefix: "STRINGS", track: "strings" },
+    { modality: "audio", namePrefix: "SYNTH", track: "synth" },
+    { modality: "audio", namePrefix: "PERCUSSION", track: "percussion" },
+    { modality: "audio", namePrefix: "BRASS", track: "brass" },
+    { modality: "audio", namePrefix: "WOODWINDS", track: "woodwinds" },
+    { modality: "audio", namePrefix: "FX", track: "fx" },
+  ],
+} as const satisfies { model: string; outputs: readonly MiniToolOutput[] };
+
 /**
  * A slot filled from the canvas.
  * @param id - The tool id, for the banner key.
@@ -832,11 +863,35 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     sourceMany: false,
   },
   {
+    id: "audio.extend",
+    source: "audio",
+    run: { kind: "model", model: "suno-extend" },
+    labelKey: key("audio.extend", "label"),
+    guide: "continues a song from a point picked on its waveform, singing lyrics you write, into two new takes",
+    icon: "StretchHorizontal",
+    params: [
+      { key: "continue_at", display: "point" },
+      { key: "style" },
+      { key: "title" },
+      { key: "negative_tags" },
+      { key: "version" },
+      { key: "max_mode" },
+    ],
+    slots: [],
+    outputs: [
+      { modality: "audio", namePrefix: "EXTEND" },
+      { modality: "audio", namePrefix: "EXTEND" },
+    ],
+    sourceParam: "audio",
+    sourceMany: false,
+    prompt: { placeholderKey: key("audio.extend", "prompt") },
+  },
+  {
     id: "audio.separate",
     source: "audio",
     run: { kind: "model", model: VOCALS_SPLIT.model },
     labelKey: key("audio.separate", "label"),
-    guide: "splits a track into the voice and the backing, or into speech, sound effects and music",
+    guide: "splits a track into the voice and the backing, into speech, sound effects and music, or into twelve instrument tracks",
     icon: "SplitSquareVertical",
     params: [],
     slots: [],
@@ -847,6 +902,8 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
       options: [
         { value: "vocals", label: "Vocals / Instrumental", ...VOCALS_SPLIT },
         { value: "stems", label: "Speech / Effects / Music", ...STEMS_SPLIT },
+        { value: "suno_vocals", label: "Vocals / Instrumental (Suno)", ...SUNO_VOCALS_SPLIT },
+        { value: "suno_instruments", label: "Instruments (Suno)", ...SUNO_INSTRUMENTS_SPLIT },
       ],
     },
     sourceParam: "audio",

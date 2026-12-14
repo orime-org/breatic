@@ -992,6 +992,9 @@
       "musicLyricsPlaceholder": "写下歌词",
       "musicStyleLabel": "风格",
       "musicLyricsLabel": "歌词",
+      "promptLabel": {
+        "songDescription": "歌曲描述"
+      },
       "lyricsMissing": "先写下歌词",
       "refuseExecuteNoStyle": "先写下风格",
       "refuseExecuteNoReference": "先挑一段整曲或人声",
@@ -1085,7 +1088,8 @@
         "style": "风格",
         "negative_tags": "排除风格",
         "vocal_gender": "人声性别",
-        "max_mode": "Max 模式"
+        "max_mode": "Max 模式",
+        "continue_at": "续写起点"
       },
       "paramField": {
         "speaker": "名字",
@@ -1489,6 +1493,10 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "续写",
+          "prompt": "接着唱的歌词，例如 [Verse] …"
+        },
         "separate": {
           "label": "音轨分离"
         },

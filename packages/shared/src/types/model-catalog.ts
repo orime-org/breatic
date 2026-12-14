@@ -323,6 +323,11 @@ export interface ModelEntry {
    */
   outputs_per_run?: number;
   /**
+   * The name of the prompt box under `canvas.generatePanel.promptLabel.<name>`, on a model whose prompt asks for
+   * something other than its mode's brief (inner#2370: Suno's song description); absent, the mode names it.
+   */
+  prompt_label?: string;
+  /**
    * The media type this model returns, when it is not the one its modality's
    * results are stored as (inner#1305): the result is stored under it.
    */
@@ -665,6 +670,7 @@ const modelEntrySchema = z.object({
   max_output_side: z.number().optional().catch(undefined),
   // A malformed one degrades to absent, one result a request, as the catalog states it nowhere else.
   outputs_per_run: z.number().int().positive().optional().catch(undefined),
+  prompt_label: z.string().optional().catch(undefined),
   output_type: z.string().optional().catch(undefined),
   // A malformed list degrades to absent: the panel then offers no picker,
   // where a half-parsed one would offer commands with no clip.

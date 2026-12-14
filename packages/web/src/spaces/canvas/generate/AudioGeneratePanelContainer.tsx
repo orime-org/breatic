@@ -59,6 +59,7 @@ import type { AudioSlot } from '@web/spaces/canvas/generate/audio-slots';
 import {
   AUDIO_MODE_OPTIONS,
   audioModeOption,
+  promptLabelKeyOf,
 } from '@web/spaces/canvas/generate/audio-mode-options';
 import {
   buildAudioPanelViewModel,
@@ -302,7 +303,7 @@ function AudioGeneratePanelBody({
     [vm.modelEntry, mode, params],
   );
   /** Whether this run shows a lyrics box, and so insists on what goes in it. */
-  const lyrics = modelTakesLyrics(vm.modelEntry, mode);
+  const lyrics = modelTakesLyrics(vm.modelEntry, mode, params);
   /** The lyrics box's words while the box is on the panel: asked for, and seeded on the node. */
   const shownLyricsFragment = lyrics ? lyricsFragment : null;
   /** The slot whose pick is running on this node, if any. */
@@ -648,8 +649,8 @@ function AudioGeneratePanelBody({
   // `mode` is only empty when no mode is available, and `CatalogGatedFrame`
   // holds the panel shut in that case (`generate-panel-frame.tsx`).
   const promptPlaceholder = t(modeOption.placeholderKey);
-  const promptLabel =
-    modeOption.promptLabelKey === undefined ? undefined : t(modeOption.promptLabelKey);
+  const promptLabelKey = promptLabelKeyOf(modeOption, vm.modelEntry);
+  const promptLabel = promptLabelKey === undefined ? undefined : t(promptLabelKey);
   // The prompt box open full screen (inner#2115): the box on show, the same
   // one the rail inserts into. Each box carries its name when there are two.
   const [promptFullscreen, setPromptFullscreen] = React.useState<'prompt' | 'lyrics' | null>(null);

@@ -42,7 +42,7 @@ import { CanvasPanel } from '@web/spaces/canvas/_shared/CanvasPanel';
 import { PanelRunFooter } from '@web/spaces/canvas/_shared/PanelRunFooter';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { SlotTool, type SlotPick } from '@web/spaces/canvas/generate/generate-tools';
-import { controlParams, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { controlParams, paramLabelKey, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { PARAM_OPTION_CLASS, ParamOptionGroup } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
@@ -64,6 +64,7 @@ import {
   setRectSide,
   hiddenParams,
   slotOptional,
+  pointParamKeys,
   type CropRect,
   type MiniToolRefusal,
   type MiniToolSourceInfo,
@@ -336,6 +337,62 @@ function joinSeconds(seconds: number): string {
 }
 
 /**
+ * One time on an audio source, picked on its waveform: a line where it stands, the part after it dimmed, and where it
+ * stands of the whole (inner#2370). Drawn once the source's length is known.
+ * @param root0 - Component props.
+ * @param root0.name - The param it writes.
+ * @param root0.label - The control's name.
+ * @param root0.value - The time it holds, in seconds.
+ * @param root0.source - The source as the panel knows it.
+ * @param root0.onParams - Writes the time picked.
+ * @returns The band, or null while the length is unknown.
+ */
+function PointBand({
+  name,
+  label,
+  value,
+  source,
+  onParams,
+}: {
+  name: string;
+  label: string;
+  value: unknown;
+  source: MiniToolSourceInfo;
+  onParams: (patch: Record<string, unknown>) => void;
+}): React.JSX.Element | null {
+  const duration = source.duration;
+  if (duration === undefined || duration <= 0) return null;
+  const at = typeof value === 'number' ? value : 0;
+  const left = `${(at / duration) * 100}%`;
+  return (
+    <div className='flex flex-col gap-1.5'>
+      <span className='text-xs font-medium text-muted-foreground'>{label}</span>
+      <div data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
+        {source.url !== undefined ? <AudioBandWaveform url={source.url} duration={duration} sizeBytes={source.sizeBytes} /> : null}
+        <div data-part='after' className='absolute inset-y-0 right-0 bg-background/70' style={{ left }} />
+        <div data-part='mark' className='absolute inset-y-0 w-px bg-foreground' style={{ left }} />
+        <Slider
+          data-testid='mini-tool-point'
+          aria-label={label}
+          min={0}
+          max={duration}
+          step={0.1}
+          value={[at]}
+          onValueChange={([next]) => {
+            if (next !== undefined) onParams({ [name]: next });
+          }}
+          className='absolute inset-0 h-full py-0 text-foreground'
+          trackClassName='opacity-0'
+        />
+      </div>
+      <div data-testid='mini-tool-point-reading' className='text-xs tabular-nums text-muted-foreground'>
+        {clock(at)} / {clock(duration)}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The parameter panel of one mini-tool (inner#888 §7.6): the tool's controls,
  * its slots and prompt, and a footer with the cost and Run.
  * @param props - Component props.
@@ -507,8 +564,12 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     );
   // A model tool's slots, main prompt, sizes and controls: the whole panel, or
   // its right column; without columns every control is on the right.
+  const pointBands = pointParamKeys(spec).map((key) => (
+    <PointBand key={key} name={key} label={t(paramLabelKey(key))} value={params[key]} source={props.source} onParams={onParams} />
+  ));
   const modelBody = (
     <>
+      {pointBands}
       {slotTiles}
       {promptFirst ? promptBox : null}
       {sizeTierGroups}

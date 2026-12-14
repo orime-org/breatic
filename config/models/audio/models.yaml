@@ -169,6 +169,7 @@ models:
     generation_time: 300
     icon: "suno"
     outputs_per_run: 2
+    prompt_label: "songDescription"
     params:
       mode:
         description: "Compose from a description of the music, or from lyrics the user writes"
@@ -570,6 +571,111 @@ models:
         - "https://wavespeed.ai/models/wavespeed-ai/audio-vocal-isolator"
     generation_time: 300
     icon: "seedream"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "tool"
+
+  # Suno's continuation and stem splits (inner#2370) run only inside mini-tools: Extend and Separate.
+  - name: "suno-extend"
+    display_name: "Suno"
+    variant: "Extend"
+    mode: "extend"
+    takes_prompt: true
+    tier: "internal"
+    description: "Continues a song from a set point"
+    guide: "Continues an existing recording from a point the user picks, singing the lyrics the user writes, two takes a run."
+    usage:
+      strengths: "Suno Extend continues a song from a chosen second of the recording, keeping its sound while the new part sings the lyrics given, with a title, style tags and styles to avoid. Every request returns two candidate songs. v6 is Suno's most advanced model, v6-wild less predictable, v6-mini lighter and faster."
+      limits: "Source audio at most 8 minutes. The continuation point must fall inside the audio. Lyrics at most 5000 characters; style tags at most 1000 characters. Max quality costs twice as much."
+      inputs: {}
+      prompt: "The lyrics the continuation sings, with section tags such as [Verse] and [Chorus]; style tags go in the style field."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend"
+        - "https://help.suno.com/en/articles/13924737"
+    generation_time: 300
+    icon: "suno"
+    params:
+      audio:
+        description: "Song to continue"
+        default: null
+        accepts: "audio"
+        fill: "tool"
+      continue_at:
+        description: "Second of the song the continuation starts from"
+        default: null
+        min: 0
+        fill: "tool"
+      version:
+        description: "Model version"
+        default: "v6"
+        values: ["v6", "v6-wild", "v6-mini"]
+        value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "tool"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
+        default: null
+        type: "text"
+        fill: "tool"
+      title:
+        description: "Song title"
+        default: null
+        type: "text"
+        fill: "tool"
+      negative_tags:
+        description: "Styles to leave out"
+        default: null
+        type: "text"
+        fill: "tool"
+      max_mode:
+        description: "Max quality, at twice the price"
+        default: false
+        values: [true, false]
+        fill: "tool"
+
+  - name: "suno-stems"
+    display_name: "Suno"
+    variant: "Stems"
+    mode: "separate"
+    takes_prompt: false
+    tier: "internal"
+    description: "Vocals and instrumental of a song"
+    guide: "Splits a song into two tracks, the vocals and the instrumental."
+    usage:
+      strengths: "Suno splits a song into its vocal track and its instrumental track in one request."
+      limits: "Two outputs only: the vocals and the instrumental."
+      inputs: {}
+      prompt: "Takes no prompt: the source audio is its only parameter."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/stems"
+    generation_time: 300
+    icon: "suno"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "tool"
+
+  - name: "suno-stems-all"
+    display_name: "Suno"
+    variant: "Instrument Stems"
+    mode: "separate"
+    takes_prompt: false
+    tier: "internal"
+    description: "Twelve instrument tracks of a song"
+    guide: "Splits a song into twelve tracks: vocals, backing vocals, drums, bass, guitar, keys, strings, synth, percussion, brass, woodwinds and effects."
+    usage:
+      strengths: "Suno splits a song into twelve stems in one request: vocals, backing vocals, drums, bass, guitar, keys, strings, synth, percussion, brass, woodwinds and FX."
+      limits: "Always twelve outputs, one per instrument group."
+      inputs: {}
+      prompt: "Takes no prompt: the source audio is its only parameter."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/stems"
+    generation_time: 300
+    icon: "suno"
     params:
       audio:
         description: "Source audio"

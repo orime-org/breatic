@@ -65,7 +65,7 @@ export interface LanguageOption extends ParamOption {
 }
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -197,7 +197,7 @@ export function modelControls(model: ModelEntry, mode: string): ModelControl[] {
  * The model's camera pose and the params the registry marks as the light
  * sphere are each one sphere, drawn where the first of its params is listed;
  * a param marked as swatches is a row of colours, whose last cell writes the
- * param marked as swatchCustom.
+ * param marked as swatchCustom; a param marked as a point is left to the panel.
  * @param model - The pinned model.
  * @param keys - The params the tool lists.
  * @param display - How the registry asks a listed param to be drawn.
@@ -227,7 +227,8 @@ export function controlsForKeys(
       }
       continue;
     }
-    if (name === custom) continue;
+    // A point is drawn on the source's waveform by the mini-tool panel itself.
+    if (name === custom || display[name] === 'point') continue;
     const control = controlFor(name, spec);
     if (control?.kind === 'choice' && display[name] === 'languages') {
       /**

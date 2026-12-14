@@ -992,6 +992,9 @@
       "musicLyricsPlaceholder": "가사를 적으세요",
       "musicStyleLabel": "스타일",
       "musicLyricsLabel": "가사",
+      "promptLabel": {
+        "songDescription": "노래 설명"
+      },
       "lyricsMissing": "먼저 가사를 적으세요",
       "refuseExecuteNoStyle": "먼저 스타일을 적으세요",
       "refuseExecuteNoReference": "전체 곡이나 보컬을 먼저 고르세요",
@@ -1085,7 +1088,8 @@
         "style": "스타일",
         "negative_tags": "제외할 스타일",
         "vocal_gender": "보컬 성별",
-        "max_mode": "Max 모드"
+        "max_mode": "Max 모드",
+        "continue_at": "이어서 시작할 위치"
       },
       "paramField": {
         "speaker": "이름",
@@ -1489,6 +1493,10 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "이어서 만들기",
+          "prompt": "이어서 부를 가사, 예: [Verse] …"
+        },
         "separate": {
           "label": "트랙 분리"
         },
