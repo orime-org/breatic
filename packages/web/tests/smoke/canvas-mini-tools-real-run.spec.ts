@@ -250,6 +250,8 @@ async function start(run: Run): Promise<void> {
     for (let i = 0; i < keys.times; i += 1) await thumb.press(keys.key);
   }
   const before = new Set((await documentNodes()).map((n) => n.id));
+  // A container video tool holds Run until its source's presentation is prepared (inner#2261).
+  await expect(page.getByTestId('mini-tool-run')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10 * 60_000 });
   await page.getByTestId('mini-tool-run').click();
   let made: string[] = [];
   await expect

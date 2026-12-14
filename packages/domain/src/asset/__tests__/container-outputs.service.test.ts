@@ -47,5 +47,11 @@ describe("openContainerOutputs", () => {
     expect(issueUploadGrant.mock.calls[0]?.[0]).toMatchObject({ taskType: "video", ext: ".webm" });
     expect(opened).toEqual([{ storageKey: "out/abc.webm", contentType: "video/webm", coverKey: "out/abc.webm.cover.png" }]);
   });
-});
 
+  // A transparent HDR result is ProRes 4444, which only a QuickTime file holds (inner#2261).
+  it("opens a MOV video result as a .mov with a cover key", async () => {
+    const opened = await openContainerOutputs({ ...RUN, outputs: [{ modality: "video", namePrefix: "HDR", container: "mov" }] });
+    expect(issueUploadGrant.mock.calls[0]?.[0]).toMatchObject({ taskType: "video", ext: ".mov" });
+    expect(opened).toEqual([{ storageKey: "out/abc.mov", contentType: "video/quicktime", coverKey: "out/abc.mov.cover.png" }]);
+  });
+});

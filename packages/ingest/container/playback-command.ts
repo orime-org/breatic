@@ -10,6 +10,7 @@
 import { PACKED_PLANE_GAP, packedPlaneWidth } from '@shared/mini-tools/video-encode-plan.js';
 import type { FrameRate } from '@shared/upload/frame-grid-rate.js';
 import type { MiniToolPlanPixelRect, MiniToolPlanTarget } from '@shared/upload/mini-tool-plan-types.js';
+import { vp9EncoderArgs } from '@ingest/probe-command.js';
 
 /** The BT.709 limited-range tags every SDR output carries. */
 export const BT709_TAGS = 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv';
@@ -112,9 +113,7 @@ export function videoOutput(target: Pick<MiniToolPlanTarget, 'format' | 'alpha' 
   const timing = clock === undefined ? ['-fps_mode', 'passthrough', '-enc_time_base:v', `${fps.denominator}/${fps.numerator}`, '-bsf:v', 'setts=duration=1']
     : ['-fps_mode', 'passthrough', '-enc_time_base:v', `1/${clock.ticks}`, '-bsf:v', `setts=duration=if(eq(NEXT_PTS\\,NOPTS)\\,${clock.end}-PTS\\,NEXT_PTS-PTS)`];
   if (target.format === 'webm-vp9') {
-    const alpha = target.alpha === 'straight';
-    return { video: ['-c:v', 'libvpx-vp9', '-pix_fmt', alpha ? 'yuva420p' : 'yuv420p', '-crf', String(target.crf), '-b:v', '0', '-deadline', 'good', '-row-mt', '1',
-      ...(alpha ? ['-auto-alt-ref', '0'] : []), ...timing], muxer: ['-f', 'webm'] };
+    return { video: [...vp9EncoderArgs(target.crf, target.alpha === 'straight'), ...timing], muxer: ['-f', 'webm'] };
   }
   const gop = Math.max(1, Math.round((PLAYBACK_GOP_SECONDS * fps.numerator) / fps.denominator));
   return { video: ['-c:v', 'libx264', '-preset', target.preset, '-crf', String(target.crf), '-bf', '0', '-g', String(gop), '-pix_fmt', 'yuv420p', ...timing],
