@@ -35,7 +35,6 @@ import {
 import type { Route } from "@breatic/provider";
 import {
   ConsentSnapshotSchema,
-  DRAFT_FINAL_MODEL,
   canEditContent,
   RELAXED_MODERATION,
   encodeTaskFailure,
@@ -69,7 +68,7 @@ import { admitGeneration } from "@domain/task/admit-generation.js";
 import { failOpenedRows, openGenerationRows, RowOpenFailed, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
-import { admitDraftFinal } from "@domain/task/seedance-draft.js";
+import { admitDraftParams } from "@domain/task/seedance-draft.js";
 import { failureLines, type LogLine } from "@domain/log-line.js";
 
 /** The line for node counts that did not reach the canvas. */
@@ -131,7 +130,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
   if (!canEditContent(role)) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
   // inner#2410: a Seedance 2.5 final runs only from a draft its user may finish, estimated with the draft's own fields.
-  const final = model === DRAFT_FINAL_MODEL ? await admitDraftFinal(userId, run.params) : { params: run.params };
+  const final = await admitDraftParams(model, userId, run.params);
   if ("refusal" in final) return final.refusal;
   const { params } = final;
   // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation.

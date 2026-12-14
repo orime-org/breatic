@@ -11,14 +11,15 @@
  * Each pickup reads the account keys the task runs on by the key row ids it holds (inner#1953), never storing a key.
  */
 
-import { getUnderstandConfig, getWorkerConfig, logger } from "@breatic/core";
-import { assetService, createUsageRecorder, keysById, provider, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls } from "@breatic/domain";
-import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
+import { getStorageAdapter, getUnderstandConfig, getWorkerConfig, logger } from "@breatic/core";
+import {
+  assetRepo, assetService, createUsageRecorder, draftRefOf, keysById, provider, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
+} from "@breatic/domain";
+import { DRAFT_FINAL_MODEL, draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
-import { sourceOf } from "@worker/handlers/source-of.js";
 import { cellStep, RESULT_STEP } from "@worker/handlers/result-step.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
@@ -125,10 +126,9 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const own = { ...task.params };
   for (const field of TASK_FIELDS) delete own[field];
   // A draft's final names the draft; its reference is read here, on each pickup, and goes to the gateway as `draft`.
-  if (own.draft_of !== undefined) {
-    own.draft = await draftRefOf(own.draft_of);
-    delete own.draft_of;
-  }
+  // No other model names a draft: the server refuses one that does, and nothing is read for it here.
+  if (task.model === DRAFT_FINAL_MODEL) own.draft = await finalDraftRef(own.draft_of);
+  delete own.draft_of;
   const [prompt, , validated] = takePromptAndValidate(own, task.model, (model, params) => validateModelParams(task.modality, model, params));
   const declared = entryOf(task.modality, task.model);
   const entry = declared as unknown as SendableModel;
@@ -202,21 +202,30 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
 }
 
 /**
- * The gateway's reference to the Seedance 2.5 draft a final names (inner#2410): on that result's step for a draft of
- * several results, on the task row for a draft of one. The server checked it exists when it admitted the final.
+ * The gateway's reference to the Seedance 2.5 draft a final names (inner#2410). The server checked it exists when it
+ * admitted the final.
  * @param of - The final's `draft_of` param.
  * @returns The reference.
  * @throws {z.ZodError} When `draft_of` is not a draft's task and result.
  * @throws {Error} When the draft holds no reference for that result.
  */
-async function draftRefOf(of: unknown): Promise<string> {
+async function finalDraftRef(of: unknown): Promise<string> {
   const { taskId, resultIndex } = draftOfSchema.parse(of);
-  const step = await cellStep(taskId, resultIndex);
-  const ref = step !== undefined
-    ? (step.output as { draftRef?: unknown }).draftRef
-    : resultIndex === 0 ? ((await taskService.getByIdInternal(taskId))?.result as { draftRef?: unknown } | null | undefined)?.draftRef : undefined;
-  if (typeof ref !== "string") throw new Error(`task ${taskId} holds no draft reference for result ${resultIndex}`);
+  const ref = await draftRefOf(taskId, resultIndex);
+  if (ref === undefined) throw new Error(`task ${taskId} holds no draft reference for result ${resultIndex}`);
   return ref;
+}
+
+/**
+ * The asset behind one of our storage urls, whichever studio registered it (a node pasted from another studio keeps
+ * the url): its sha256 and its length.
+ * @param url - A source url.
+ * @returns Its hash and length, or null for a url that is not ours or that no live asset is stored under.
+ */
+export async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
+  const key = (await getStorageAdapter()).keyFromUrl(url);
+  const asset = key === null ? null : await assetRepo.findLiveByStorageKey(key);
+  return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds };
 }
 
 /**

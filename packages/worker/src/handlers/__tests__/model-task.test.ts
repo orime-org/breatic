@@ -29,6 +29,14 @@ vi.mock("@breatic/core", () => ({
   getStorageAdapter: async () => ({ keyFromUrl: (url: string) => (url.startsWith("https://assets/") ? url.slice("https://assets/".length) : null) }),
 }));
 vi.mock("@breatic/domain", () => ({
+  RESULT_STEP: "generationResult",
+  // As domain's: the reference on the result's step, or on the task row for the first result.
+  draftRefOf: async (taskId: string, resultIndex: number): Promise<string | undefined> => {
+    const steps = (await h.listSteps(taskId)) as Array<{ position: number; output: { type?: string; draftRef?: unknown } }>;
+    const step = steps.find((s) => s.position === resultIndex && s.output.type === "generationResult");
+    const ref = step !== undefined ? step.output.draftRef : resultIndex === 0 ? ((await h.getByIdInternal(taskId)) as { result?: { draftRef?: unknown } } | null)?.result?.draftRef : undefined;
+    return typeof ref === "string" ? ref : undefined;
+  },
   provider: () => ({ name: "the-provider" }),
   taskRepo: { getProviderTicket: h.getProviderTicket },
   taskService: { getByIdInternal: h.getByIdInternal },

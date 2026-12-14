@@ -270,7 +270,7 @@ export function produced(
   const draftRef = done.values?.[0];
   const drafted = draftRef === undefined ? {} : { draftRef };
   const produce: RunProduce = {
-    result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing, ...drafted },
+    result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
     ...pricedCosts(taskId, done.costs),
     servedBy: done.servedBy,
     ...((keyId !== null || llmKeyId !== null) && {
@@ -2493,6 +2493,12 @@ export async function recordGenerationForNodes(
     /** The history row holding this result, which the task row points at. */
     let historyId: string | undefined;
     // A run of several results keeps one history row per result that succeeded, each under its place in the run.
+    /**
+     * A result with its draft info, when the run was a draft.
+     * @param each - The result.
+     * @param index - Its place.
+     * @returns The result.
+     */
     const drafted = (each: NodeTaskResult, index: number): NodeTaskResult => (draftBase === undefined ? each : { ...each, draft: draftInfoOf(draftBase, index) });
     const recorded = o.cells === undefined
       ? (result === null ? [] : [{ index: 0, result: drafted(result, 0), credits: undefined }])

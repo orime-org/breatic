@@ -15,8 +15,8 @@ import * as taskRepo from "@domain/task/task.repo.js";
 import * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
 
-/** The result steps of a run asking for several results, as the worker marks them. */
-const RESULT_STEP = "generationResult";
+/** The marker a result step of a generation asking for several results carries in its output (inner#2037). */
+export const RESULT_STEP = "generationResult";
 
 /** One day, in milliseconds. */
 const DAY_MS = 86_400_000;
@@ -93,36 +93,67 @@ function refusal(reason: Extract<TaskFailureReason, `draft_${string}`>, days?: n
 }
 
 /**
- * Admit the final of a Seedance 2.5 draft: the draft task exists and finished, its user can edit its Project, the
- * result it names holds a draft reference, and it finished less than `draft_valid_days` ago. The final's params then
- * carry the draft's length, ratio and input video seconds, which its estimate reads.
+ * The gateway's reference to a draft's result: on that result's step for a draft of several results, on the task row
+ * for a draft of one.
+ * @param taskId - The draft task.
+ * @param resultIndex - The result.
+ * @returns The reference; undefined when the task holds none for that result.
+ * @throws {Error} When a read fails.
+ */
+export async function draftRefOf(taskId: string, resultIndex: number): Promise<string | undefined> {
+  const step = (await upstreamStepRepo.listSteps(taskId)).find((s) => s.position === resultIndex && s.output.type === RESULT_STEP);
+  const ref = step !== undefined
+    ? (step.output as { draftRef?: unknown }).draftRef
+    : resultIndex === 0 ? ((await taskRepo.getTaskById(taskId))?.result as { draftRef?: unknown } | null | undefined)?.draftRef : undefined;
+  return typeof ref === "string" ? ref : undefined;
+}
+
+/**
+ * Admit a run's draft params: the final of a Seedance 2.5 draft is admitted by `admitDraftFinal`; any other model never
+ * names a draft.
+ * @param model - The model the run asks for.
+ * @param userId - Who asks.
+ * @param params - The run's params.
+ * @returns The params to judge and run with, or why the run is refused.
+ * @throws {Error} When a read fails.
+ */
+export async function admitDraftParams(
+  model: string | undefined, userId: string, params: Readonly<Record<string, unknown>>,
+): Promise<{ params: Record<string, unknown> } | { refusal: AdmissionRefusal }> {
+  if (model === DRAFT_FINAL_MODEL) return admitDraftFinal(userId, params);
+  return params.draft_of === undefined ? { params: { ...params } } : { refusal: refusal("draft_unusable") };
+}
+
+/**
+ * Admit the final of a Seedance 2.5 draft: the draft task exists, its user can edit its Project, it finished, the
+ * result it names holds a draft reference, and it finished less than `draft_valid_days` ago. The final's params are
+ * built here: the draft it names, the resolution asked for, and the draft's length, ratio (when the draft had one) and
+ * input video seconds, which its estimate reads.
  * @param userId - Who asks for the final.
  * @param params - The final's params, `draft_of` among them.
  * @returns The params to judge and run the final with, or why it is refused.
  * @throws {Error} When a read fails.
  */
-export async function admitDraftFinal(userId: string, params: Readonly<Record<string, unknown>>): Promise<{ params: Record<string, unknown> } | { refusal: AdmissionRefusal }> {
+async function admitDraftFinal(userId: string, params: Readonly<Record<string, unknown>>): Promise<{ params: Record<string, unknown> } | { refusal: AdmissionRefusal }> {
   const of = draftOfSchema.safeParse(params.draft_of);
   if (!of.success) return { refusal: refusal("draft_missing") };
   const { taskId, resultIndex } = of.data;
   const draft = await taskRepo.getTaskById(taskId);
   if (draft === null || draft.deletedAt !== null) return { refusal: refusal("draft_missing") };
-  if (draft.status !== "completed") return { refusal: refusal("draft_unusable") };
-  // No role and a role that cannot edit are told alike, so a final says nothing of a Project its user cannot open.
+  // No role and a role that cannot edit are told alike, before anything else about the task, so a final says nothing of
+  // a Project its user cannot open.
   const role = draft.projectId === null ? null : await projectAuthService.loadProjectRole(userId, draft.projectId);
   if (role === null || !canEditContent(role)) return { refusal: refusal("draft_no_access") };
-  const step = (await upstreamStepRepo.listSteps(taskId)).find((s) => s.position === resultIndex && s.output.type === RESULT_STEP);
-  const ref = step !== undefined
-    ? (step.output as { draftRef?: unknown }).draftRef
-    : resultIndex === 0 ? (draft.result as { draftRef?: unknown } | null)?.draftRef : undefined;
-  if (typeof ref !== "string") return { refusal: refusal("draft_unusable") };
+  if (draft.status !== "completed") return { refusal: refusal("draft_unusable") };
+  if ((await draftRefOf(taskId, resultIndex)) === undefined) return { refusal: refusal("draft_unusable") };
   const days = getNodeTaskConfig().draft_valid_days;
   const finishedAt = (draft.completedAt ?? draft.updatedAt).getTime();
   if (Date.now() - finishedAt >= days * DAY_MS) return { refusal: refusal("draft_expired", days) };
   const estimate = await draftEstimateOf(draft.model ?? "", draft.params ?? {});
   return {
     params: {
-      ...params,
+      draft_of: { taskId, resultIndex },
+      resolution: params.resolution,
       duration: estimate.duration,
       ...(estimate.aspectRatio === null ? {} : { aspect_ratio: estimate.aspectRatio }),
       video_seconds: estimate.videoSeconds,

@@ -3,17 +3,16 @@
 
 /**
  * What a Seedance 2.5 draft's results carry about it (inner#2410): the run's length, ratio and the seconds of video it
- * read, which its final is estimated with; each result adds its place and when it was delivered.
+ * read, which its final is estimated with, and when its results were written back, one time for all of them; each
+ * result adds its place.
  */
 
 import { logger } from "@breatic/core";
-import { draftEstimateOf } from "@breatic/domain";
+import { draftEstimateOf, storedClipSeconds } from "@breatic/domain";
 import type { DraftInfo } from "@breatic/shared";
 
-import { sourceOf } from "@worker/handlers/source-of.js";
-
-/** What every result of one draft run shares. */
-export type DraftBase = Omit<DraftInfo, "resultIndex" | "createdAt">;
+/** What every result of one draft run shares, the time its results were written back included. */
+export type DraftBase = Omit<DraftInfo, "resultIndex">;
 
 /**
  * The draft a run's results are, when the run was one.
@@ -25,7 +24,7 @@ export type DraftBase = Omit<DraftInfo, "resultIndex" | "createdAt">;
  */
 export async function draftBaseOf(taskId: string, model: string | undefined, params: Readonly<Record<string, unknown>> | undefined): Promise<DraftBase | undefined> {
   if (params?.draft !== true || model === undefined) return undefined;
-  return { taskId, ...(await draftEstimateOf(model, params, (url) => clipSeconds(taskId, url))) };
+  return { taskId, ...(await draftEstimateOf(model, params, (url) => clipSeconds(taskId, url))), createdAt: new Date().toISOString() };
 }
 
 /**
@@ -37,7 +36,7 @@ export async function draftBaseOf(taskId: string, model: string | undefined, par
  */
 async function clipSeconds(taskId: string, url: string): Promise<number | null> {
   try {
-    return (await sourceOf(url))?.durationSeconds ?? null;
+    return await storedClipSeconds(url);
   } catch (err) {
     logger.warn({ err, taskId }, "draft_clip_length_unread");
     return null;
@@ -48,8 +47,8 @@ async function clipSeconds(taskId: string, url: string): Promise<number | null> 
  * One result's draft info.
  * @param base - What the run's results share.
  * @param resultIndex - The result's place; 0 for a run of one.
- * @returns The info, delivered now.
+ * @returns The info.
  */
 export function draftInfoOf(base: DraftBase, resultIndex: number): DraftInfo {
-  return { ...base, resultIndex, createdAt: new Date().toISOString() };
+  return { ...base, resultIndex };
 }
