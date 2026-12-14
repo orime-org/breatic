@@ -1704,7 +1704,7 @@
         "expandPrompt": "寫下要補畫什麼，留空就依影片內容自然外擴",
         "first": "首影格",
         "last": "末影格",
-        "ledgerUnsupported": "此影片暫不支援此工具",
+        "ledgerUnsupported": "此工具暫不支援此影片",
         "mediaError": "媒體無法使用",
         "rangeEnd": "結束",
         "rangeStart": "開始",

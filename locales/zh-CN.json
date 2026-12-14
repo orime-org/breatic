@@ -1704,7 +1704,7 @@
         "expandPrompt": "写要补画什么，留空就按视频内容自然外扩",
         "first": "首帧",
         "last": "尾帧",
-        "ledgerUnsupported": "该视频暂不支持此工具",
+        "ledgerUnsupported": "此工具暂不支持该视频",
         "mediaError": "媒体不可用",
         "rangeEnd": "结束",
         "rangeStart": "开始",
