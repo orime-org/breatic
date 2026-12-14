@@ -5,12 +5,14 @@ import * as React from 'react';
 
 import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 import { ChevronDown, Plus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Textarea } from '@web/components/ui/textarea';
+import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useKeyPlan } from '@web/features/byok/byok-query';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
@@ -33,6 +35,7 @@ import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { useDraftBox } from '@web/spaces/canvas/generate/use-draft-box';
+import { DRAFT } from '@web/spaces/canvas/generate/relaxed-moderation';
 
 interface ModelParamControlsProps {
   /** The active model, whose own labelled params are drawn. */
@@ -205,7 +208,7 @@ const INLINE_KINDS: ReadonlySet<ModelControl['kind']> = new Set(['toggle', 'choi
  * @param reason - The rule's sentence.
  * @returns A press handler, or undefined when nothing holds the control.
  */
-function lockNotice(reason: string | undefined): (() => void) | undefined {
+export function lockNotice(reason: string | undefined): (() => void) | undefined {
   return reason === undefined ? undefined : () => { toast.warning(reason); };
 }
 
@@ -261,6 +264,29 @@ function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowPr
 }
 
 /**
+ * The Seedance 2.5 draft switch (inner#2410): it says a draft is 480p and for how many days its final can be made.
+ * @param root0 - Props.
+ * @param root0.label - Its name on screen.
+ * @param root0.shown - What it is set to.
+ * @param root0.onChange - Called with the changed param.
+ * @returns The switch row.
+ */
+function DraftToggleRow({ label, shown, onChange }: Pick<ModelControlRowProps, 'label' | 'shown' | 'onChange'>): React.JSX.Element {
+  const t = useTranslation();
+  const days = useQuery(modelCatalogQuery()).data?.draft_valid_days;
+  return (
+    <ParamToggleRow
+      id={`generate-param-${DRAFT}-toggle`}
+      label={label}
+      checked={shown === true}
+      onCheckedChange={(next) => onChange({ [DRAFT]: next })}
+      // The same for every model, so the panel says it in the user's language; the model's English description is for the catalog.
+      hint={days === undefined ? undefined : t('canvas.generatePanel.draft.hint', { days })}
+    />
+  );
+}
+
+/**
  * The control itself, in the shape its declaration calls for.
  * @param root0 - Props, as {@link ModelControlRow} takes them.
  * @param root0.control - The control this param calls for.
@@ -281,6 +307,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
   switch (control.kind) {
     case 'toggle':
       if (control.name === RELAXED_MODERATION) return <RelaxedModerationRow label={label} shown={shown} onChange={onChange} />;
+      if (control.name === DRAFT) return <DraftToggleRow label={label} shown={shown} onChange={onChange} />;
       return (
         <ParamToggleRow
           id={`${prefix}-toggle`}

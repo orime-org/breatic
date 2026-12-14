@@ -22,7 +22,7 @@ import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { paramValues } from '@breatic/shared';
 import { modelControls } from '@web/spaces/canvas/generate/model-controls';
-import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
+import { lockNotice, ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 
@@ -57,6 +57,8 @@ interface VideoParamsPickerProps {
   shots?: ShotsChoice;
   /** Called with a newly picked Shots choice. */
   onSelectShots?: (choice: ShotsChoice) => void;
+  /** The params a forced value of the model holds, with what a press says (a draft holds 480p, inner#2410). */
+  locked?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -197,6 +199,7 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
  * @param root0.durationFloor - The fewest seconds the duration may be set to.
  * @param root0.shots - The Shots choice, when the model takes shots in the mode.
  * @param root0.onSelectShots - Called with a newly picked Shots choice.
+ * @param root0.locked - The params a forced value holds, with what a press says.
  * @returns The video params picker.
  */
 export const VideoParamsPicker = React.memo(function VideoParamsPicker({
@@ -207,6 +210,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   durationFloor,
   shots,
   onSelectShots,
+  locked,
 }: VideoParamsPickerProps): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = React.useState(false);
@@ -341,6 +345,8 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           options={ratios}
           value={value.aspect_ratio}
           onSelect={onSelectRatio}
+          onLocked={lockNotice(locked?.aspect_ratio)}
+          note={locked?.aspect_ratio}
           testIdPrefix='generate-video-ratio-option'
           className={
             resolutions.length > 0 || durations.length > 0 || shotsShown || audioSupported
@@ -353,6 +359,8 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           options={resolutions}
           value={value.resolution}
           onSelect={onSelectResolution}
+          onLocked={lockNotice(locked?.resolution)}
+          note={locked?.resolution}
           testIdPrefix='generate-video-resolution-option'
           className={durations.length > 0 || shotsShown || audioSupported ? 'mb-3' : undefined}
         />
@@ -362,6 +370,8 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
             options={durations}
             value={value.duration}
             onSelect={onSelectDuration}
+            onLocked={lockNotice(locked?.duration)}
+            note={locked?.duration}
             testIdPrefix='generate-video-duration-option'
             className={shotsShown || audioSupported ? 'mb-3' : undefined}
           />
@@ -406,6 +416,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           mode={mode}
           value={params}
           onChange={onChange}
+          locked={locked}
           className={sharedShown ? 'mt-3 border-t border-border pt-3' : undefined}
         />
       </PopoverContent>

@@ -1079,7 +1079,8 @@
         "background_mode": "背景",
         "instructions": "話し方の指示",
         "glossaries": "用語集",
-        "split": "分け方"
+        "split": "分け方",
+        "draft": "ドラフト"
       },
       "paramField": {
         "speaker": "名前",
@@ -1134,7 +1135,22 @@
       "usesOwnKey": "あなたのキーを使用、クレジット消費なし",
       "usesStudioKey": "Studio のキーを使用、クレジット消費なし",
       "usesOwnKeyProcessing": "あなたのキーを使用、動画の処理はクレジットを消費",
-      "usesStudioKeyProcessing": "Studio のキーを使用、動画の処理はクレジットを消費"
+      "usesStudioKeyProcessing": "Studio のキーを使用、動画の処理はクレジットを消費",
+      "draft": {
+        "hint": "480p。{days} 日以内に本番を作成できます",
+        "badge": "ドラフト · 残り {days} 日",
+        "badgeExpired": "ドラフト · 期限切れ",
+        "toolNote": "ドラフトは新しいノードに作成されます。そのノードの生成パネルで本番を作成してください。"
+      },
+      "draftFinal": {
+        "title": "ドラフトから本番を作成",
+        "execute": "本番を作成",
+        "note": "ドラフトのプロンプト、素材、長さ、比率、音声をそのまま使います",
+        "expired": "ドラフトの期限が切れました。新しいドラフトを作成してください。"
+      },
+      "force": {
+        "draft_480p": "ドラフトは 480p に固定"
+      }
     },
     "nodeMenu": {
       "generate": "生成",

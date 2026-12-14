@@ -399,7 +399,7 @@ describe('the "make the final" strip (acceptance 3, 4; design 6.6)', () => {
   });
 
   it('shows the server\'s refusal as an error toast and lets the user press again', async () => {
-    const refusal = new ApiException({ status: 400, message: 'This draft can no longer make a final. Make a new draft.', fromServer: true });
+    const refusal = new ApiException({ status: 422, message: 'This draft can no longer make a final. Make a new draft.', fromServer: true });
     const create = vi.spyOn(canvasApi, 'createTask').mockRejectedValueOnce(refusal).mockResolvedValueOnce({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
     await openPanel({ ...seedanceNode({ draft: true }), draft: draftInfo(NOW - DAY) });
     fireEvent.click(await screen.findByTestId('draft-final-execute'));

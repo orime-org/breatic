@@ -37,6 +37,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import {
+  DRAFT_FINAL_MODEL,
   evaluateExecute,
   extractPromptText,
   storyboardSpec,
@@ -107,6 +108,8 @@ import {
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
+import { validDraft } from '@web/data/yjs/node-view';
+import { DraftFinalStrip } from '@web/spaces/canvas/generate/DraftFinalStrip';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { useGenerateSubmitState } from '@web/spaces/canvas/generate/use-generate-submit-state';
 import {
@@ -436,6 +439,25 @@ function VideoGeneratePanelBody({
   // re-render on every frame of a drag.
   const stableSlotThumbnails = useContentStable(vm.slotThumbnails);
   const stableStyleImages = useContentStable(vm.styleImages);
+  // What a press on a param a forced value holds says (a draft holds 480p, inner#2410). Its sentences are read by
+  // value here, so a locale switch rebuilds them.
+  const lockedSentences = Object.fromEntries(Object.entries(vm.lockedBy).map(([param, force]) => [param, t(`canvas.generatePanel.force.${force.id}`)]));
+  const stableLocked = useContentStable(lockedSentences);
+  // The draft the node shows, which the strip at the top makes a final of (inner#2410).
+  const nodeDraft = useContentStable(validDraft((nodes.find((n) => n.id === nodeId)?.data as { draft?: unknown } | undefined)?.draft));
+  const finalModel = catalog?.video.find((m) => m.name === DRAFT_FINAL_MODEL);
+  const validDays = catalog?.draft_valid_days;
+  const draftFinal = nodeDraft !== undefined && finalModel !== undefined && validDays !== undefined ? (
+    <DraftFinalStrip
+      projectId={projectId}
+      spaceId={spaceId}
+      nodeId={nodeId}
+      draft={nodeDraft}
+      finalModel={finalModel}
+      validDays={validDays}
+      creditMultiplier={catalog?.credit_multiplier ?? 1}
+    />
+  ) : null;
 
   const onSelectModel = React.useCallback(
     (modelId: string) => {
@@ -1076,6 +1098,8 @@ function VideoGeneratePanelBody({
         })?.refusal ?? null
       }
       promptSlot={promptSlot}
+      draftFinal={draftFinal}
+      lockedParams={stableLocked}
       durationFloor={spec ? shots?.length : undefined}
       shots={vm.storyboard ? vm.shots : undefined}
       onSelectShots={onSelectShots}

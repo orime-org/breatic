@@ -16,11 +16,13 @@
 import type { OutputCount } from '@breatic/shared';
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import {
+  applyForces,
   effectiveShots,
   referenceKinds,
   referencePool,
   storyboardSpec,
   VIDEO_GENERATION_MODES,
+  type ParamForce,
   type ReferencePool,
   type ShotsChoice,
   type StoryboardSpec,
@@ -83,8 +85,10 @@ export interface VideoPanelViewModel {
   outputCount: OutputCount;
   /** Effective model id (stored, else the first offered). Empty when the mode offers none. */
   model: string;
-  /** Effective params, reconciled against the current model. */
+  /** Effective params, reconciled against the current model, with the model's forced values applied (inner#2410). */
   params: Record<string, unknown>;
+  /** The params a locked forced value of the model holds, with the rule holding each; the panel takes no other value. */
+  lockedBy: Readonly<Record<string, ParamForce>>;
   /** Whether the target node is still on the board — gates execute. */
   nodeExists: boolean;
   /**
@@ -360,11 +364,15 @@ export function buildVideoPanelViewModel(input: {
   );
 
   const storyboard = current ? storyboardSpec(current.params, mode) : undefined;
+  // The gateway's params as the run can have them first, so a draft the run cannot have forces nothing; then the
+  // model's forced values, as the server and the worker apply them (a draft holds 480p).
+  const forced = applyForces(current?.forces ?? [], withRelaxedModeration(current, style.params, input.keyPlan));
 
   return {
     outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
     model,
-    params: withRelaxedModeration(current, style.params, input.keyPlan),
+    params: forced.params,
+    lockedBy: Object.fromEntries(Object.entries(forced.forcedBy).filter(([, force]) => force.lock)),
     nodeExists: content !== undefined,
     mode,
     slots,

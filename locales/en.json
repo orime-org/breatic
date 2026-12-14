@@ -1100,7 +1100,8 @@
         "background_mode": "Background",
         "instructions": "Instructions",
         "glossaries": "Glossary",
-        "split": "Split into"
+        "split": "Split into",
+        "draft": "Draft"
       },
       "paramField": {
         "speaker": "Name",
@@ -1155,7 +1156,22 @@
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
-      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
+      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits",
+      "draft": {
+        "hint": "480p; make its final within {days, plural, one {# day} other {# days}}",
+        "badge": "Draft · {days, plural, one {# day left} other {# days left}}",
+        "badgeExpired": "Draft · expired",
+        "toolNote": "The draft lands on a new node. Make its final in that node's generation panel."
+      },
+      "draftFinal": {
+        "title": "Final from draft",
+        "execute": "Make final",
+        "note": "Keeps the draft's prompt, references, duration, ratio and audio",
+        "expired": "Draft expired. Make a new draft."
+      },
+      "force": {
+        "draft_480p": "Draft fixes it at 480p"
+      }
     },
     "edge": {
       "delete": "Delete connection"

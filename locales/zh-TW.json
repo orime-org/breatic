@@ -1079,7 +1079,8 @@
         "background_mode": "背景",
         "instructions": "表達指示",
         "glossaries": "術語表",
-        "split": "拆成"
+        "split": "拆成",
+        "draft": "樣片"
       },
       "paramField": {
         "speaker": "名字",
@@ -1134,7 +1135,22 @@
       "usesOwnKey": "用你的 key，不扣點數",
       "usesStudioKey": "用 Studio 的 key，不扣點數",
       "usesOwnKeyProcessing": "用你的 key；處理影片用點數",
-      "usesStudioKeyProcessing": "用 Studio 的 key；處理影片用點數"
+      "usesStudioKeyProcessing": "用 Studio 的 key；處理影片用點數",
+      "draft": {
+        "hint": "480p，{days} 天內可出成片",
+        "badge": "樣片 · 剩 {days} 天",
+        "badgeExpired": "樣片 · 已過期",
+        "toolNote": "樣片落在新節點上，在那個節點的生成面板裡出成片。"
+      },
+      "draftFinal": {
+        "title": "由樣片出成片",
+        "execute": "出成片",
+        "note": "沿用樣片的提示詞、素材、時長、比例和音訊",
+        "expired": "樣片已過期，重新出樣片"
+      },
+      "force": {
+        "draft_480p": "樣片固定 480p"
+      }
     },
     "nodeMenu": {
       "generate": "生成",
