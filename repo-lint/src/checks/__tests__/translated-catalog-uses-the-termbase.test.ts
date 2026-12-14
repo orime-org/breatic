@@ -291,8 +291,8 @@ describe("the termbase word is used and the termbase is whole (inner#2384 round 
         }),
       }),
     ).toEqual([
-      'locales/zh-TW.json canvas.template.t.input.i.note does not name "參考圖片", the panel\'s name for "Reference image"',
       'locales/zh-TW.json canvas.template.t.prompt#note does not name "左側音訊", the panel\'s name for "Left audio"',
+      'locales/zh-TW.json canvas.template.t.input.i.note does not name "參考圖片", the panel\'s name for "Reference image"',
     ]);
   });
 });

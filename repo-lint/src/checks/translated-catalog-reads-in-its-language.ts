@@ -130,7 +130,7 @@ const NUMBER_ARGUMENT = new Set([
   "actual", "added", "amount", "available", "bytes", "cap", "cols", "consumed", "count", "credits", "cuts", "days", "debt", "duration",
   "fps", "frames", "height", "held", "hours", "index", "length", "limit", "m", "max", "min", "minutes", "n", "number", "owed", "percent",
   "received", "repaid", "required", "rows", "s", "scenes", "seconds", "segments", "shortest", "shot", "shots", "size", "spent", "total",
-  "used", "width", "before", "after", "when",
+  "used", "width", "before", "after",
 ]);
 
 /**
