@@ -121,14 +121,20 @@ class TermbaseRun {
   private readonly reported = new Set<string>();
 
   /**
-   * Indexes what each word's senses claim and records the termbase's own contradictions.
+   * Indexes what each word's senses claim and records the termbase's own contradictions: a key two senses of one word both list, and a word an entry both forbids and keeps.
    * @param concepts - The termbase.
    */
   constructor(private readonly concepts: readonly Concept[]) {
+    const listedBy = new Map<string, string>();
     for (const concept of concepts) {
       const ids = this.claimed.get(concept.family) ?? new Set<string>();
       for (const id of [...(concept.keys ?? []), ...concept.except]) ids.add(id);
       this.claimed.set(concept.family, ids);
+      for (const id of concept.keys ?? []) {
+        const other = listedBy.get(`${concept.family}|${id}`);
+        if (other !== undefined) this.findings.push({ file: TERMBASE, message: `${id} is listed by ${other} and ${concept.entry.id}, two senses of ${concept.family}: list it under one.` });
+        listedBy.set(`${concept.family}|${id}`, concept.entry.id);
+      }
     }
     this.findings.push(...selfContradictions(concepts));
   }
@@ -163,7 +169,6 @@ class TermbaseRun {
     for (const concept of named) this.matched.add(concept.entry.id);
     if (screen) this.unclassified(id, english);
     const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
-    this.conflicts(id, language, named);
     const shown = readable(value);
     for (const { entry } of named) {
       const word = (entry.forbidden[language] ?? []).find((one) => {
@@ -190,26 +195,6 @@ class TermbaseRun {
       if (!claimedByPattern && !this.reported.has(key)) {
         this.reported.add(key);
         this.findings.push({ file: TERMBASE, message: `${id} is unclassified for ${concept.family}: list it in one of its entries' keys or except.` });
-      }
-    }
-  }
-
-  /**
-   * Reports a key two words name where one forbids what the other approves.
-   * @param id - The key.
-   * @param language - The catalog language.
-   * @param named - The concepts that apply to the key.
-   */
-  private conflicts(id: string, language: string, named: readonly Concept[]): void {
-    for (const a of named) {
-      const word = a.entry.approved[language];
-      if (!word) continue;
-      for (const b of named) {
-        if (a.family === b.family || !(b.entry.forbidden[language] ?? []).includes(word)) continue;
-        const key = `${id}|${a.entry.id}|${b.entry.id}|${language}`;
-        if (this.reported.has(key)) continue;
-        this.reported.add(key);
-        this.findings.push({ file: TERMBASE, message: `${id} is named by ${a.entry.id} and ${b.entry.id}, and ${b.entry.id} forbids "${word}", which ${a.entry.id} approves in ${language}: give the key one sense.` });
       }
     }
   }
@@ -252,8 +237,8 @@ function noteNames(catalog: string, id: string, englishNote: string, note: strin
  * note to the user is read as screen text and gives the template's screen
  * names; the rest of the prompt text (template prompts, style paragraphs,
  * Agent role templates) is not read. The termbase is checked against the
- * catalogs: its listed keys exist, its patterns match, a key belongs to one
- * sense of a word and no two words on a key contradict each other.
+ * catalogs: its listed keys exist, its patterns match and a key belongs to one
+ * sense of a word.
  */
 export const translatedCatalogUsesTheTermbase = {
   name: "translated-catalog-uses-the-termbase",
