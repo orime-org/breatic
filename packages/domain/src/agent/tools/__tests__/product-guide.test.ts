@@ -1454,13 +1454,14 @@ describe("controls the guide names, in the user's language (inner#2384)", () => 
       "press of Run", "New Space", "New Project", "reopen Properties",
       "only Run waits", "and Run stay", "holds Run back", "Run stays unavailable", "and Run says", "called Part", "named Canvas",
       "the arrow button waits", "and the arrow button stay", "holds the arrow button back", "The arrow button stays", "and the arrow button says",
+      "Project instructions",
     ];
     expect(english.filter((name) => guide.includes(name))).toEqual([]);
   });
 
   it("calls the run button one way and gives the section index no English control name (inner#2384 round 11)", () => {
     const guide = runWithLocale("zh-CN", () => renderProductGuide());
-    expect(guide.match(/\bthe arrow\b(?! keys| in front)|\bthe arrow button\b|\bround upward-arrow button\b/gi) ?? []).toEqual([]);
+    expect(guide.match(/\bthe arrow\b(?! keys| in front)|\bthe arrow button\b|\bround upward-arrow button\b|\bits round button\b/gi) ?? []).toEqual([]);
     expect(productGuide.description).not.toMatch(/such as Upscale/);
   });
 });

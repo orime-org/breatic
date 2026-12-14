@@ -1367,7 +1367,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.backToLatest": { excluded: REASONS.SCREEN_READER, look: /a round button with a downward arrow at the bottom goes back to the latest/ },
   "chat.code.copy": { excluded: REASONS.SCREEN_READER, look: /A code block shows a copy icon when hovered/ },
   "chat.composer.atLimit": { described: /at the limit a short message at the top of the screen says so/ },
-  "chat.instructions.title": { described: /The scroll icon opens them full screen/ },
   "chat.instructions.description": { described: /receives with every message in every conversation of that Project, from every member/ },
   "chat.instructions.placeholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "chat.instructions.atLimit": { described: /at the limit no more can be typed/ },

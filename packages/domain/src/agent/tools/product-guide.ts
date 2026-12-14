@@ -659,8 +659,8 @@ export function renderProductGuide(): string {
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
       "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
       "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
-      `from; and a scroll icon (hovering it shows ${quoted(t("chat.instructions.open"))}), which opens the Project ` +
-      "instructions.",
+      `from; and a scroll icon (hovering it shows ${quoted(t("chat.instructions.open"))}), which opens ` +
+      `${quoted(t("chat.instructions.title"))}.`,
     "Drag an avatar up or down to change the order, which is kept the same on every device; when the order " +
       "cannot be saved it goes back, and a short message at the top of the screen says " +
       `${quoted(t("chat.agent.moveFailed"))}`,
@@ -682,7 +682,7 @@ export function renderProductGuide(): string {
       "and a spinner covers the avatar until the picture is in place. A default avatar shows the name's first " +
       "character, or a robot icon while the Agent has no name, on a colour of its own. When a picture cannot be " +
       `uploaded the avatar stays as it was and a short message says ${quoted(t("chat.agent.avatar.uploadFailed"))}`,
-    "The Project instructions are one plain text per Project that the Agent receives with every message in " +
+    `${quoted(t("chat.instructions.title"))} holds the Project's instructions: one plain text per Project that the Agent receives with every message in ` +
       "every conversation of that Project, from every member: standing requirements such as the language to " +
       "reply in, a style to keep or how prompts are written. The Owner and every Editor can change them. The " +
       "scroll icon opens them full screen; the counter at the top shows how many of the " +
@@ -2418,7 +2418,7 @@ export function renderProductGuide(): string {
     `A 3D generation you propose appears in this chat as a card headed ${quoted(t("chat.sceneProposal.title"))}: your short reason, the mode (${modeName("t23d")} or ${modeName("i23d")}), ` +
       `the model, the estimated credits, the prompt or the input pictures, the main settings (the switches that are on, each switch that is on by default but turned off as its name followed by ${quoted(t("canvas.generatePanel.switchOff"))}, and each choice after its setting's name), and ${quoted(t("chat.sceneProposal.open"))}. ` +
       "The card belongs to no particular Space: pressing it opens the generation dialog in the middle of the screen of the 3D Space in front, filled with the proposal and saying " +
-      `${quoted(t("spaces.threeD.generateDialog.descriptionAgent"))} The card itself generates nothing; the user checks the dialog and presses its round button. ` +
+      `${quoted(t("spaces.threeD.generateDialog.descriptionAgent"))} The card itself generates nothing; the user checks the dialog and presses its upward-arrow button. ` +
       `With no 3D Space in front it shows ${quoted(t("chat.sceneProposal.needScene"))} and opens nothing. ` +
       `While that Space is already submitting a generation, the card, like a generation row's ${quoted(t("spaces.threeD.taskList.retry"))}, shows ${quoted(t("spaces.threeD.proposalBusy"))} and changes nothing. ` +
       "The 3D Space only generates 3D models; images are generated on the Canvas. To start from a new picture, generate it on a Canvas first, " +
