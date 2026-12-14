@@ -79,12 +79,15 @@ describe('NodeCropLayer for a crop tool', () => {
     expect(store().miniTool?.params.rect).toEqual({ x: 100, y: 100, w: 200, h: 160 });
   });
 
+  // The shared selection frame's stylesheet rounds the handles under `selection-frame-free` and squares them under
+  // `selection-frame-locked` (inner#2263).
   it('rounds the handles while the box is free and squares them under a ratio', () => {
     mount();
     open('image.crop', { aspect: 'free', rect: null });
-    expect(screen.getByTestId('mini-tool-crop-handle-se').className).toContain('rounded-full');
+    expect(document.querySelector('.selection-frame-free')).not.toBeNull();
     act(() => store().setMiniToolParam('aspect', '1:1'));
-    expect(screen.getByTestId('mini-tool-crop-handle-se').className).not.toContain('rounded-full');
+    expect(document.querySelector('.selection-frame-free')).toBeNull();
+    expect(document.querySelector('.selection-frame-locked')).not.toBeNull();
   });
 
   it('holds a drawn box to the chosen ratio', () => {
@@ -102,8 +105,18 @@ describe('NodeCropLayer for a crop tool', () => {
     open('image.crop', { aspect: 'free', rect: { x: 0, y: 0, w: 400, h: 300 } });
     const layer = screen.getByTestId('mini-tool-crop-layer');
     fireEvent.pointerDown(layer, { clientX: 150, clientY: 100, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(layer, { clientX: 151, clientY: 101, pointerId: 1 });
     fireEvent.pointerUp(layer, { pointerId: 1 });
     expect(store().miniTool?.params.rect).toBeNull();
+  });
+
+  it('keeps the crop when the bare picture is pressed without a drag', () => {
+    mount();
+    open('image.crop', { aspect: 'free', rect: { x: 0, y: 0, w: 400, h: 300 } });
+    const layer = screen.getByTestId('mini-tool-crop-layer');
+    fireEvent.pointerDown(layer, { clientX: 450, clientY: 300, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(layer, { pointerId: 1 });
+    expect(store().miniTool?.params.rect).toEqual({ x: 0, y: 0, w: 400, h: 300 });
   });
 
   // The source changed under the panel and the draft was reset: a pointer

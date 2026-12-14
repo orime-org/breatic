@@ -7,7 +7,7 @@ import Moveable, { type OnDrag, type OnResize } from 'react-moveable';
 import type { CropRect } from '@web/lib/crop-math';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
 import { OUTSIDE_DIM, handleScale } from '@web/spaces/canvas/crop/crop-geometry';
-import { TOOL_LAYER_CLASS } from '@web/spaces/canvas/mini-tool/tool-layer-input';
+import { TOOL_LAYER_CLASS, stopNodeClick } from '@web/spaces/canvas/mini-tool/tool-layer-input';
 import '@web/spaces/canvas/selection/selection-frame.css';
 
 /** Where a point or a box sits, in the picture's layout pixels. */
@@ -150,17 +150,18 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     if (held !== null && !held.cancelled && held.last !== null) callbacks.current.onCommit(held.last);
   }, []);
   /**
-   * Stops a gesture without committing it and shows the selection it started from.
-   * @param shown - What to show again.
+   * Stops a gesture without committing it; Escape shows again the selection it started from, while a write made elsewhere
+   * already holds the selection to show.
+   * @param restore - Whether to preview the selection from the press.
    * @throws {never} Never.
    */
-  const cancel = React.useCallback((shown: CropRect | null): void => {
+  const cancel = React.useCallback((restore: boolean): void => {
     const held = gesture.current;
     if (held === null) return;
     held.cancelled = true;
     moveable.current?.stopDrag();
     setLive(null);
-    callbacks.current.onPreview(shown);
+    if (restore) callbacks.current.onPreview(held.before);
   }, []);
 
   // While a gesture runs only Escape counts, and it cancels; no other key reaches the canvas or the frame.
@@ -175,19 +176,19 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       if (held === null || held.cancelled) return;
       event.stopPropagation();
       event.preventDefault();
-      if (event.key === 'Escape') cancel(held.before);
+      if (event.key === 'Escape') cancel(true);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [cancel]);
 
-  // A write made elsewhere ends a running gesture; the new selection shows.
+  // A write made elsewhere ends a running gesture; the selection it wrote shows.
   const written = React.useRef(props.writtenElsewhere);
   React.useEffect(() => {
     if (written.current === props.writtenElsewhere) return;
     written.current = props.writtenElsewhere;
-    cancel(props.rect);
-  }, [props.writtenElsewhere, props.rect, cancel]);
+    cancel(false);
+  }, [props.writtenElsewhere, cancel]);
 
   // A layer unmounted mid-gesture (the node scrolled out and was culled) counts as a release.
   React.useEffect(() => () => {
@@ -289,6 +290,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       role='presentation'
       className={`${TOOL_LAYER_CLASS} pointer-events-auto absolute touch-none ${props.disabled !== true && (props.drawable || props.onBarePress !== undefined) ? 'cursor-crosshair' : ''}`}
       style={place}
+      onClick={stopNodeClick}
       onPointerDown={onLayerDown}
       onPointerMove={onLayerMove}
       onPointerUp={onLayerUp}
