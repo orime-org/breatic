@@ -88,7 +88,7 @@
       "only_viewer_can_request_upgrade": "ロールの昇格をリクエストできるのは閲覧者とコメント担当者だけです",
       "no_active_owner": "このプロジェクトには現任のオーナーがいません",
       "not_found": "プロジェクトが見つかりません",
-      "archived": "このプロジェクトはアーカイブ済みのため閲覧のみです。",
+      "archived": "このプロジェクトはアーカイブ済みのため閲覧のみ可能です。",
       "copy_name": "コピー - {name}",
       "leave_owner": "オーナーは所有権を譲渡してから退出してください。",
       "email_not_registered_no_mail": "このメールアドレスは未登録です。この環境ではメールが無効のため、未登録のメールアドレスを招待できません。",
@@ -147,8 +147,8 @@
         "action": "招待を開く"
       },
       "project_invite": {
-        "subject": "{inviter} さんから {project} への招待が届いています",
-        "lead": "<b>{inviter}</b>さんがプロジェクト<b>{project}</b>に<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}</code>として招待しています。",
+        "subject": "{inviter} さんから {project} への参加招待が届いています",
+        "lead": "<b>{inviter}</b>さんがプロジェクト<b>{project}</b>に<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}</code>として参加し、共同作業するよう招待しています。",
         "action": "招待を開く"
       },
       "studio_transfer": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} さんが {project} に招待しています",
-        "lead": "<b>{inviter}</b>さんがプロジェクト<b>{project}</b>に<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}</code>として招待しています。",
+        "lead": "<b>{inviter}</b>さんがプロジェクト<b>{project}</b>に<code>{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}</code>として参加し、共同作業するよう招待しています。",
         "action": "登録して参加"
       },
       "studio_signup_invite": {
@@ -615,7 +615,7 @@
       "view": "ドキュメントで表示",
       "changed": "この段落は提案のあとに変更されています。",
       "blockGone": "この段落は削除されています。",
-      "readOnly": "このドキュメントは現在閲覧のみです。",
+      "readOnly": "このドキュメントは現在閲覧のみ可能です。",
       "spaceGone": "このドキュメントは削除されています。",
       "failedComment": "コメントを追加できませんでした。もう一度お試しください。",
       "failedRewrite": "段落を置き換えられませんでした。もう一度お試しください。",
@@ -1703,7 +1703,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう 1 つクリップを追加すると実行できます。",
         "joinTooMany": "クリップは最大 {n} 本まで",
-        "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
+        "outputsNote": "結果は {count} 個の新しいノードに配置されます：{names}"
       },
       "adjust": {
         "exposure": "露出",
@@ -1799,7 +1799,7 @@
         "rectangle": "矩形",
         "point": "ポイント",
         "trackingEstimate": "見積 {credits}",
-        "trackingActual": "使用 {credits}",
+        "trackingActual": "消費 {credits}",
         "eraseRange": "消去する範囲は {min}〜{max} 秒にしてください。",
         "anchorOutsideRange": "範囲内のフレームで選択範囲を指定してください。",
         "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
@@ -3106,7 +3106,7 @@
         }
       },
       "fight-duel-locked": {
-        "name": "キャラ固定の決闘",
+        "name": "キャラクター固定の決闘",
         "description": "先にキャラクターシートを作り、戦っても同じ姿のまま",
         "prompt": "(💡 先にキャラクターシート A を生成してください)(💡 先にキャラクターシート B を生成してください)15秒、横長、音ありの格闘シーン。ワンカットで、カットは割らない。一人目は [📎 キャラクターシート A] の人物、二人目は [📎 キャラクターシート B] の人物。どちらの設定画も一人の人物を正面、横、背面から描き、顔のアップを添えたもの。それぞれの設定画からはその人物だけを取り込む：顔、髪型、体格、衣装の一つひとつ。白い背景、レイアウト、ポーズは取り込まない。最初から最後まで同じ二人、同じ衣装、場所、光。場所：{✏️ 場所、例：雨に濡れた夜の屋上}。戦い方：{✏️ 戦い方、例：カンフーの蹴りと掌打}。カメラは戦いに合わせて動く。攻めるときは寄り、受けるときは引き、組み合ったときは二人の周りを回る。0〜3秒：最初から動いていて、二人は間合いを測りながら回り、カメラも一緒に回る。3〜6秒：一人目がすばやい連撃を放ち、カメラが寄る。二人目は一撃ずつ受け止める。6〜9秒：二人目が鞭のように速い蹴りで反撃し、カメラは二人が画面に収まるよう引く。腕が絡み合い、カメラは二人の周りを回る。9〜12秒：決め手の一撃：{✏️ 決め手の一撃、例：一人目の回し蹴りが二人目のガードを破る}。当たった瞬間、画面がほんの一瞬止まり、カメラが短く揺れる。12〜15秒：二人目が吹き飛ばされ、後ろに残像が尾を引き、カメラが引く。二人が構えを解き、最後はミディアムクローズアップで、カメラがゆっくり引いて終わる。どの動きも見て取れる：攻防の間は二人の全身が画面に入り、ぶれて塊にならない。光源はひとつ：{✏️ 光源、例：二人の背後のネオン看板}。音：足音と衣擦れ、風を切る音、重い打撃音、決め手の直前に一拍の静寂、そのあと荒い息。血も傷も見せない。画面に文字は入れない。",
         "node": {
@@ -3974,7 +3974,7 @@
       },
       "pendingAriaLabel": "編集者権限をリクエスト済み",
       "pendingTitle": "リクエストを送信しました",
-      "pendingDescription": "オーナーはまだ回答していません。改めて依頼したい場合は取り消せます。",
+      "pendingDescription": "オーナーはまだ回答していません。改めてリクエストしたい場合は取り消せます。",
       "withdraw": "取り消す",
       "withdrawing": "取り消し中…"
     }
@@ -4019,12 +4019,12 @@
       "title": "新しいバージョンが利用できます",
       "description": "再読み込みすると新しいバージョンを利用できます。",
       "busy": "アップロードなどの操作が進行中です。再読み込みすると中断されるため、完了するまでお待ちください。",
-      "later": "後で更新",
-      "refresh": "更新",
+      "later": "後で",
+      "refresh": "再読み込み",
       "changelog": "更新履歴"
     },
     "archived": {
-      "banner": "このプロジェクトはアーカイブ済みのため閲覧のみです",
+      "banner": "このプロジェクトはアーカイブ済みのため閲覧のみ可能です",
       "restore": "復元"
     },
     "leave": {
@@ -4180,7 +4180,7 @@
       }
     },
     "annotatedReadOnlyNotice": "このスペースの編集内容は現在保存されません。書いた注釈とコメントは保存されます。",
-    "readOnlyNotice": "このスペースは現在閲覧のみです——変更を加えても保存されません。",
+    "readOnlyNotice": "このスペースは現在閲覧のみ可能です——変更を加えても保存されません。",
     "lockedAria": "ロック中",
     "document": {
       "loading": "エディターを読み込み中…",
@@ -4918,12 +4918,12 @@
       "keepWriting": "書き続ける",
       "download": "ダウンロード",
       "empty": "ウェブアニメーションはまだありません",
-      "emptyInProgress": "進行中のものはありません",
+      "emptyInProgress": "実行中のものはありません",
       "emptyFailed": "失敗したものはありません",
       "executions": "実行一覧",
       "export": "動画を書き出す",
       "hasPoint": "フレームに印あり",
-      "inProgress": "進行中",
+      "inProgress": "実行中",
       "failed": "失敗",
       "limitsUnavailable": "設定を読み込めませんでした。もう一度お試しください。",
       "listError": "一覧を読み込めませんでした。",
@@ -5194,7 +5194,7 @@
         "save": "保存",
         "cancel": "キャンセル",
         "archiveTitle": "「{name}」をアーカイブしますか？",
-        "archiveBody": "アーカイブすると全員が閲覧のみになり、編集中のユーザーは切断されます。スタジオ管理者は復元できます。",
+        "archiveBody": "アーカイブすると全員が閲覧のみ可能になり、編集中のユーザーは切断されます。スタジオ管理者は復元できます。",
         "duplicated": "「{name}」として複製しました",
         "duplicateFailed": "複製できませんでした",
         "archived": "アーカイブしました",
@@ -5268,7 +5268,7 @@
           "relationProjectCollaborator": "プロジェクト協力者",
           "relationFormer": "退出済み（読み取り専用）",
           "unlimited": "無制限",
-          "zero": "0（クレジット使用不可）",
+          "zero": "0（クレジット消費不可）",
           "amount": "{amount} クレジット",
           "spentOfLimit": "{spent} / {limit} クレジット",
           "sourceOverride": "個別",
@@ -5564,7 +5564,7 @@
   "decision": {
     "loadingTitle": "リクエストを開いています…",
     "loadingBody": "少々お待ちください。",
-    "title": "{kind, select, studio_invite {スタジオに招待されています} project_invite {プロジェクトに招待されています} role_upgrade {ロールの変更を求められています} project_join {参加リクエスト} project_transfer {プロジェクトの譲渡を依頼されています} studio_transfer {スタジオの譲渡を依頼されています} other {回答が必要です}}",
+    "title": "{kind, select, studio_invite {スタジオに招待されています} project_invite {プロジェクトに招待されています} role_upgrade {ロールの変更を求められています} project_join {参加リクエスト} project_transfer {プロジェクトの譲渡リクエストが届いています} studio_transfer {スタジオの譲渡リクエストが届いています} other {回答が必要です}}",
     "body": "{kind, select, studio_invite {{actor}さんが{entity}に{role, select, maintainer {メンテナー} guest {ゲスト} other {メンバー}}として招待しています。} project_invite {{actor}さんが{entity}に{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} other {メンバー}}として招待しています。} role_upgrade {{actor}さんが{entity}で{role, select, editor {編集者} commenter {コメント担当者} viewer {閲覧者} owner {オーナー} other {{role}}}になることをリクエストしています。} project_join {{actor}さんが{entity}への参加をリクエストしています。} project_transfer {{actor}さんが{entity}のオーナー権限をあなたに譲渡しようとしています。} studio_transfer {{actor}さんが{entity}の管理者権限をあなたに譲渡しようとしています。} other {{actor}さんが{entity}についてあなたの回答を待っています。}}",
     "reason": "コメント：{message}",
     "confirm": "{kind, select, role_upgrade {承認} project_join {承認} other {承諾する}}",
@@ -5643,7 +5643,7 @@
     "compare": "プラン比較",
     "contactEnterprise": "より大きな規模や個別の商用条件が必要ですか。メールでご相談ください:",
     "contactSelfHosted": "Breatic を商用プラットフォームとして提供する場合、有料機能を有効にする場合、個別のサポート条件が必要な場合は、書面での許諾が必要です。メールでご相談ください:",
-    "contactEnterpriseAccount": "利用上限についてのご質問や変更のご相談は、メールでお問い合わせください:",
+    "contactEnterpriseAccount": "利用上限についてのご質問や変更のご相談は、メールでご連絡ください:",
     "loadFailed": "メンバーシップ情報を読み込めませんでした。通信の問題かもしれません。少し時間をおいてお試しください。",
     "action": {
       "choose": "{tier}を選ぶ",
@@ -5854,7 +5854,7 @@
     },
     "billingOff": {
       "title": "セルフホスト環境ではクレジットを消費しません",
-      "body": "生成しても差し引かれず、購入も不要です。使用量は記録されます。"
+      "body": "生成しても差し引かれず、購入も不要です。消費量は記録されます。"
     },
     "notSoldHere": {
       "title": "この環境ではクレジットを販売していません",
@@ -5883,7 +5883,7 @@
     "allStudios": "すべてのスタジオ",
     "filterByStudio": "スタジオで絞り込む",
     "ledgerEmpty": "消費の記録はまだありません。",
-    "ledgerBillingOff": "セルフホスト環境ではクレジットを消費しません。以下は使用量の記録です。",
+    "ledgerBillingOff": "セルフホスト環境ではクレジットを消費しません。以下は消費量の記録です。",
     "colDay": "日付",
     "colWho": "使った人",
     "colStudio": "スタジオ",
@@ -5944,7 +5944,7 @@
     },
     "refundFailed": "返金を申請できませんでした。もう一度お試しください。",
     "underRefund": "返金手続き中",
-    "underRefundHint": "結果が出るまでどこでも使用できません",
+    "underRefundHint": "結果が出るまでどこでも消費できません",
     "confirmRefund": {
       "title": "返金を申請しますか？",
       "body": "この購入は返金審査に入ります。審査中はスタジオに割り当てられず、申請の取り消しもできません。",
@@ -5952,7 +5952,7 @@
       "confirm": "返金を申請"
     },
     "refundReason": {
-      "spent": "使用済み",
+      "spent": "消費済み",
       "expired": "30 日超過",
       "restored": "クレジットが戻りました",
       "offlineContract": "エンタープライズクレジットの返金は契約担当者にご連絡ください。"
@@ -6026,7 +6026,7 @@
     "staleRelease": {
       "title": "ページのバージョンが古くなっています",
       "description": "このページは古いバージョンのため、今回の操作は完了していません。再読み込みすると続行できます。",
-      "refresh": "更新"
+      "refresh": "再読み込み"
     },
     "accountSwitch": {
       "switched": {
@@ -6127,7 +6127,7 @@
       "ghostInsert": "挿入",
       "ghostOverwrite": "下のクリップを上書き",
       "selectFirst": "先にクリップを選択してください。",
-      "magnetStartHint": "メイントラックのマグネットがオンです。ドラッグで順序を変更します。",
+      "magnetStartHint": "メイントラックのマグネットがオンです。ドラッグで順番を変更します。",
       "splitOutside": "分割するには再生ヘッドを選択中のクリップ内に移動してください。",
       "lowestTrack": "このクリップはすでに一番下のトラックにあります。",
       "bumped": "連動クリップ {count, plural, other {# 件}}を上のトラックに移動しました。",
@@ -6176,7 +6176,7 @@
         "saving": "ソースを保存",
         "rendering": "動画をレンダリング"
       },
-      "usageLabel": "使用量",
+      "usageLabel": "消費量",
       "usage": "{credits} クレジット",
       "unavailable": "ウェブアニメーションを利用できません",
       "cancel": "キャンセル",

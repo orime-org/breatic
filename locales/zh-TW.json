@@ -30,7 +30,7 @@
       "refund_window_closed": "這個點數包的退款期限已過。",
       "refund_state_changed": "這個點數包的退款狀態已經變了，請重新整理後再試。",
       "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 金鑰} other {工作室管理員的 OpenRouter 金鑰}}只支付智能體的模型；聯網搜尋、圖片搜尋和網頁讀取在我們的服務上執行，要用點數支付。",
-      "refund_offline_contract": "企業點數退款請聯絡合約負責人。"
+      "refund_offline_contract": "企業點數退款請聯絡協議負責人。"
     },
     "auth": {
       "invalid_credentials": "電子郵件或密碼錯誤",
@@ -112,7 +112,7 @@
       "prompt_not_taken": "這個模型在目前設定下不接受風格。移除風格後再生成。",
       "model_requires_source": "這個模型需要來源輸入，請先連接一個圖片、影片或音訊節點",
       "too_many_inputs": "這個模型這類輸入最多接受 {limit} 個，實際給了 {actual, number} 個",
-      "param_too_short": "先填寫{name}",
+      "param_too_short": "先輸入{name}",
       "history_entry_not_found": "找不到這筆歷史記錄",
       "voices_model_not_found": "這個模型不可用",
       "voices_not_offered": "這個模型沒有音色清單"
@@ -147,8 +147,8 @@
         "action": "開啟邀請"
       },
       "project_invite": {
-        "subject": "{inviter} 邀請你參與 {project}",
-        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code>身分參與專案 <b>{project}</b>。",
+        "subject": "{inviter} 邀請你加入 {project}",
+        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code>身分加入專案 <b>{project}</b>，一起協作。",
         "action": "開啟邀請"
       },
       "studio_transfer": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀請你加入 {project}",
-        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code>身分參與專案 <b>{project}</b>。",
+        "lead": "<b>{inviter}</b> 邀請你以<code>{role, select, editor {編輯者} commenter {評論者} viewer {檢視者} other {成員}}</code>身分加入專案 <b>{project}</b>，一起協作。",
         "action": "註冊並加入"
       },
       "studio_signup_invite": {
@@ -247,7 +247,7 @@
       "trackingStale": "追蹤結果與目前的選取範圍不再一致。請重新追蹤選取範圍。",
       "transparentSource": "這個工具不支援含透明背景的影片。",
       "expandTooLong": "外擴支援最長 {max} 秒的影片。",
-      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴範圍。",
+      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴區域。",
       "lipSyncModelUnavailable": "這個部署沒有提供對口型。",
       "lipSyncDurationOutOfRange": "{max, select, none {這個模型的結果時長需在 {min} 秒以上。} other {這個模型的結果時長需在 {min}–{max} 秒之間。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物追蹤只能處理 {min} 秒以上的影片。} other {人物追蹤只能處理 {min}–{max} 秒的影片。}}",
@@ -272,7 +272,7 @@
     },
     "three_d": {
       "model_not_offered": "{model} 不是用於{mode}的 3D 模型。",
-      "prompt_required": "文字轉 3D 需要填寫提示詞。",
+      "prompt_required": "文字轉 3D 需要輸入提示詞。",
       "prompt_not_taken": "{model} 根據圖片生成，不接受提示詞。",
       "image_count": "{model} 需要{max, plural, =0 {不帶圖片} =1 {一張圖片} other {{min} 到 {max} 張圖片}}，這次請求給了 {actual} 張。",
       "not_a_setting": "{model} 沒有「{param}」這項設定。",
@@ -487,7 +487,7 @@
       "readingNodeHistory": "正在查節點的歷史記錄",
       "readingActivity": "正在查專案活動",
       "savingMemory": "正在儲存到記憶",
-      "deletingMemory": "正在刪掉這條記憶",
+      "deletingMemory": "正在刪除這條記憶",
       "readingMemory": "正在讀取記憶",
       "running": "正在呼叫 {tool}",
       "step": {
@@ -508,15 +508,15 @@
         "readNodeHistory": "查節點的歷史記錄",
         "readActivity": "查專案活動",
         "saveMemory": "儲存到記憶",
-        "deleteMemory": "刪掉記憶",
+        "deleteMemory": "刪除記憶",
         "readMemory": "讀取記憶",
         "other": "呼叫 {tool}",
         "readTemplate": "讀範本",
         "readSkill": "讀做法",
         "requestSpace": "讀取空間",
-        "proposeScene": "擬 3D 生成建議"
+        "proposeScene": "擬 3D 生成提議"
       },
-      "proposingSceneGeneration": "正在擬一份 3D 生成建議",
+      "proposingSceneGeneration": "正在擬一份 3D 生成提議",
       "readGaveUp": "沒能讀取空間。傳送一則訊息即可繼續。"
     },
     "loadEarlier": "載入更早的訊息",
@@ -1001,7 +1001,7 @@
       "itemsRemove": "移除",
       "refuseExecuteNoSpeakers": "請填好說話人",
       "refuseExecuteNoLines": "至少寫一句台詞",
-      "refuseExecuteParamEmpty": "先填寫{name}",
+      "refuseExecuteParamEmpty": "先輸入{name}",
       "dialogueAddLine": "新增台詞",
       "dialogueLinePlaceholder": "{name} 的台詞",
       "audioSettings": "音色與設定",
@@ -1703,7 +1703,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再新增一個片段才能執行。",
         "joinTooMany": "最多 {n} 個片段",
-        "outputsNote": "結果放進 {count} 個新節點：{names}"
+        "outputsNote": "結果將放置在 {count} 個新節點中：{names}"
       },
       "adjust": {
         "exposure": "曝光",
@@ -1799,7 +1799,7 @@
         "rectangle": "矩形",
         "point": "點選",
         "trackingEstimate": "預計 {credits}",
-        "trackingActual": "已用 {credits}",
+        "trackingActual": "已消耗 {credits}",
         "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
         "anchorOutsideRange": "請在區間內的影格上框出選取範圍。",
         "expandTooLong": "外擴支援最長 {max} 秒的影片。",
@@ -3396,7 +3396,7 @@
       },
       "try-on-still": {
         "name": "試穿靜幀",
-        "description": "你的模特穿上你的衣服，細節一樣不丟",
+        "description": "你的模特穿上你的服裝，細節一樣不丟",
         "prompt": "把 [📎 衣服] 裡的衣服穿到 [📎 模特] 身上。生成一張全身照：臉、髮型、膚色和身材和模特圖一樣；衣服保持原來的版型、長度、顏色、圖案、布料和每個細節，比如鈕扣、縫線和印花，穿在身上自然垂墜、起皺。搭配：{✏️ 搭配什麼，例如純黑長褲和白色運動鞋}。在純淺灰色的攝影棚裡自然站立，均勻柔和的光，照片級真實。不出現文字。",
         "input": {
           "model": {
@@ -3404,8 +3404,8 @@
             "note": "先新增一張模特的全身照片，再生成"
           },
           "garment": {
-            "name": "衣服",
-            "note": "先新增一張衣服的圖片，再生成"
+            "name": "服裝",
+            "note": "先新增一張服裝的圖片，再生成"
           }
         }
       },
@@ -3867,8 +3867,8 @@
         "title": "驗證電子郵件",
         "sentTo": "我們已將 6 位數驗證碼寄至 {email}",
         "codeLabel": "驗證碼",
-        "resend": "重新傳送",
-        "resendIn": "{seconds} 秒後可重新傳送",
+        "resend": "重新寄送",
+        "resendIn": "{seconds} 秒後可重新寄送",
         "changeEmail": "換一個電子郵件",
         "newCodeSent": "新驗證碼已寄出。"
       },
@@ -3974,7 +3974,7 @@
       },
       "pendingAriaLabel": "已申請編輯者權限",
       "pendingTitle": "申請已傳送",
-      "pendingDescription": "擁有者尚未答覆。想改天再問或換個說法，可以先撤回。",
+      "pendingDescription": "擁有者尚未答覆。想改天再問或換個說法，可以先撤回這項請求。",
       "withdraw": "撤回",
       "withdrawing": "撤回中…"
     }
@@ -4020,7 +4020,7 @@
       "description": "新版本已上線，重新整理後即可使用。",
       "busy": "有上傳或其他操作正在進行，重新整理會中斷操作。建議完成後再重新整理。",
       "later": "稍後更新",
-      "refresh": "更新",
+      "refresh": "重新整理",
       "changelog": "更新記錄"
     },
     "archived": {
@@ -4918,12 +4918,12 @@
       "keepWriting": "繼續寫",
       "download": "下載",
       "empty": "還沒有網頁動畫",
-      "emptyInProgress": "沒有進行中的",
+      "emptyInProgress": "沒有執行中的",
       "emptyFailed": "沒有失敗的",
-      "executions": "執行列表",
+      "executions": "執行清單",
       "export": "匯出影片",
       "hasPoint": "已在影格上標記",
-      "inProgress": "進行中",
+      "inProgress": "執行中",
       "failed": "失敗",
       "limitsUnavailable": "設定載入失敗，請再試一次。",
       "listError": "清單載入失敗。",
@@ -5268,7 +5268,7 @@
           "relationProjectCollaborator": "專案協作者",
           "relationFormer": "已退出（唯讀）",
           "unlimited": "不限",
-          "zero": "0（禁止花點數）",
+          "zero": "0（不可消耗點數）",
           "amount": "{amount} 點數",
           "spentOfLimit": "{spent} / {limit} 點數",
           "sourceOverride": "單獨設定",
@@ -5768,7 +5768,7 @@
     "keyLabel": "API 金鑰",
     "keyPlaceholder": "貼上金鑰",
     "keyEmpty": "請先貼上金鑰。",
-    "saveHint": "儲存前會先檢測這把金鑰能不能連通。",
+    "saveHint": "儲存前會先檢測這把金鑰能不能連線。",
     "saveFailed": "沒能儲存金鑰，請重試。",
     "saved": "{upstream} 的金鑰已儲存",
     "deleted": "已刪除 {upstream} 的金鑰",
@@ -5781,7 +5781,7 @@
     "runsSummaryOpenRouter": "語言模型和 {count} 個媒體模型",
     "openrouterNote": "所有語言模型呼叫（含網頁動畫）都用這把金鑰，不扣點數；網頁動畫的渲染仍扣點數。",
     "replaceTitle": "取代 {upstream} 的金鑰",
-    "replaceBody": "儲存前會先檢測新金鑰能不能連通。取代後，正在用舊金鑰的任務可能會中斷或失敗。舊金鑰若已洩露，請同時到 {upstream} 撤銷它。",
+    "replaceBody": "儲存前會先檢測新金鑰能不能連線。取代後，正在用舊金鑰的任務可能會中斷或失敗。舊金鑰若已洩露，請同時到 {upstream} 撤銷它。",
     "deleteTitle": "要刪除 {upstream} 的金鑰嗎？",
     "deleteBody": "刪除後，正在用這把金鑰的任務可能會中斷或失敗，設為用它的模型改回平台的金鑰。金鑰若已洩露，請同時到 {upstream} 撤銷它。",
     "deleteBodyOpenRouter": "刪除後，正在用這把金鑰的任務可能會中斷或失敗，語言模型呼叫和設為用它的模型改回平台的金鑰。金鑰若已洩露，請同時到 {upstream} 撤銷它。",
@@ -5854,11 +5854,11 @@
     },
     "billingOff": {
       "title": "自部署不計點數",
-      "body": "生成不扣點數，也不需要儲值。用量仍會記錄下來。"
+      "body": "生成不扣點數，也不需要購買。消耗仍會照常記錄。"
     },
     "notSoldHere": {
       "title": "這個部署不出售點數",
-      "body": "生成照常扣點數，但這裡不能儲值。",
+      "body": "生成照常扣點數，但這裡不能購買點數。",
       "refundsBody": "點數包不能在這裡退款。"
     },
     "total": "帳號總額",
@@ -5870,7 +5870,7 @@
     "distributionTitle": "分給了哪些工作室",
     "overviewEmpty": {
       "title": "買了點數之後，還要指定給某個工作室才能消耗",
-      "body": "左側「購買點數」可以儲值；儲值後在「指定」裡把每個點數包分給要用它的工作室。"
+      "body": "左側「購買點數」可以購買；購買後在「指定」裡把每個點數包分給要用它的工作室。"
     },
     "lotsEmpty": "還沒有點數。",
     "lotsEmptyNotice": {
@@ -5883,7 +5883,7 @@
     "allStudios": "全部工作室",
     "filterByStudio": "依工作室篩選",
     "ledgerEmpty": "還沒有消耗紀錄。",
-    "ledgerBillingOff": "自部署不計點數，以下是用量紀錄。",
+    "ledgerBillingOff": "自部署不計點數，以下是消耗紀錄。",
     "colDay": "日期",
     "colWho": "誰花的",
     "colStudio": "工作室",
@@ -5933,8 +5933,8 @@
       "notCharged": "未付款",
       "creditsOnArrival": "入帳後顯示",
       "resend": "重新寄送",
-      "resendSent": "確認信正在寄送。",
-      "resendFailed": "這封信仍然沒能寄出。",
+      "resendSent": "確認郵件正在寄送。",
+      "resendFailed": "這封郵件仍然沒能寄出。",
       "beforeTax": "{amount}（稅前）"
     },
     "checkoutWait": {
@@ -5944,7 +5944,7 @@
     },
     "refundFailed": "申請退款沒有成功，請再試一次。",
     "underRefund": "退款流程中",
-    "underRefundHint": "在有結果之前哪裡都花不出去",
+    "underRefundHint": "在有結果之前，哪裡都無法消耗",
     "confirmRefund": {
       "title": "申請退款？",
       "body": "這個點數包將進入退款審核，期間不能指定給工作室，申請提交後也無法撤回。",
@@ -5952,10 +5952,10 @@
       "confirm": "申請退款"
     },
     "refundReason": {
-      "spent": "已經用過",
+      "spent": "已消耗",
       "expired": "超過 30 天",
       "restored": "點數已恢復",
-      "offlineContract": "企業點數退款請聯絡合約負責人。"
+      "offlineContract": "企業點數退款請聯絡協議負責人。"
     },
     "refundHint": {
       "assigned": "解除指定後可以申請退款"
@@ -5966,7 +5966,7 @@
       "compensation": "補償",
       "enterprise": "企業購買"
     },
-    "contractReference": "合約 {contract}",
+    "contractReference": "協議 {contract}",
     "refusal": {
       "spendCap": "本月花費已達上限。請聯絡工作室管理員。"
     },
@@ -6026,7 +6026,7 @@
     "staleRelease": {
       "title": "頁面版本已過期",
       "description": "目前頁面是舊版本，這次操作沒有完成。重新整理後即可繼續。",
-      "refresh": "更新"
+      "refresh": "重新整理"
     },
     "accountSwitch": {
       "switched": {
@@ -6148,7 +6148,7 @@
       "dialog": {
         "title": "建立網頁動畫",
         "retryTitle": "重新執行網頁動畫",
-        "description": "填寫要求後點擊「執行」。",
+        "description": "輸入要求後按一下「執行」。",
         "prompt": "要求",
         "promptPlaceholder": "例如：藍色背景，標題從左側滑入",
         "engine": "引擎",
@@ -6176,7 +6176,7 @@
         "saving": "儲存源包",
         "rendering": "算繪影片"
       },
-      "usageLabel": "用量",
+      "usageLabel": "消耗",
       "usage": "{credits} 點數",
       "unavailable": "網頁動畫不可用",
       "cancel": "取消",

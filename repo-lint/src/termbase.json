@@ -611,6 +611,7 @@
       "members.modal.transferWithdrawn",
       "notifications.headline.projectTransferRequest",
       "notifications.headline.studioTransferRequest",
+      "roleTag.upgradeRequest.pendingDescription",
       "server.mail.expiry.transfer",
       "studio.container.members.transferConfirmAction",
       "studio.container.members.transferRequested",
@@ -1964,7 +1965,6 @@
       ]
     },
     "family": "load",
-    "except": [],
     "accepted": {
       "ja": [
         "読み込まれ",
@@ -1982,6 +1982,7 @@
       "app.accountSwitch.switched.action",
       "app.accountSwitch.switched.description",
       "app.staleRelease.description",
+      "app.staleRelease.refresh",
       "applicationError.message",
       "applicationError.reload",
       "auth.forgot.optionsFailed",
@@ -2000,6 +2001,7 @@
       "project.space.timeout.retry",
       "project.update.busy",
       "project.update.description",
+      "project.update.refresh",
       "server.credit.refund_state_changed",
       "server.idempotency.missing",
       "spaces.document.extract.stylesFailed",
@@ -4825,9 +4827,12 @@
       "projectJoin.messagePlaceholder",
       "projectJoin.pendingBody",
       "projectJoin.request",
+      "server.mail.project_invite.lead",
+      "server.mail.project_invite.subject",
       "server.mail.project_join.lead",
       "server.mail.project_join.subject",
       "server.mail.project_signup_invite.action",
+      "server.mail.project_signup_invite.lead",
       "server.mail.studio_signup_invite.action",
       "server.project.join_already_pending",
       "studio.container.members.colJoined",
@@ -4916,8 +4921,6 @@
       "annotation.mention.noticeFailed",
       "annotationSend.failed",
       "annotationSend.sending",
-      "auth.register.code.resend",
-      "auth.register.code.resendIn",
       "canvas.generatePanel.editProposalMarks",
       "canvas.generatePanel.optionalParagraphHint",
       "chat.composer.send",
@@ -4999,6 +5002,8 @@
       "byok.connected",
       "byok.failure.other",
       "byok.notConnected",
+      "byok.replaceBody",
+      "byok.saveHint",
       "canvas.miniTool.videoUI.connectionUnavailable",
       "connection.banner.disconnected.text",
       "membership.card.connections",
@@ -5052,10 +5057,12 @@
     "sense": "purchase: the act of buying credits or a membership",
     "keys": [
       "consent.settings.ads.description",
+      "credits.billingOff.body",
       "credits.buy.confirmTitle",
       "credits.buy.failed",
       "credits.checkoutWait.skip",
       "credits.checkoutWait.title",
+      "credits.notSoldHere.body",
       "credits.onlinePurchaseRefundTitle",
       "credits.source.payment",
       "credits.sourceDetail.enterprise",
@@ -5148,23 +5155,30 @@
     "id": "spend-2",
     "sense": "spending: credits consumed, as listed in the Spending ledger and the spent amounts / spending: credits used, as shown in the credit history and the spend-limit table",
     "keys": [
+      "canvas.miniTool.videoUI.trackingActual",
       "credits.allSpending",
+      "credits.billingOff.body",
       "credits.buy.assignNotice",
       "credits.debtAndSpent",
       "credits.deletedStudioHint",
+      "credits.ledgerBillingOff",
       "credits.ledgerEmpty",
       "credits.overviewEmpty.title",
+      "credits.refundReason.spent",
       "credits.section.ledger",
       "credits.spentOnly",
       "credits.studiosEmpty",
       "credits.unassignedHint",
+      "credits.underRefundHint",
       "server.credit.refund_already_spent",
       "studio.container.credits.activityEmpty",
       "studio.container.credits.activityTitle",
       "studio.container.credits.depletedHint",
       "studio.container.credits.nonePrompt",
       "studio.container.credits.spendCap.colSpent",
-      "studio.container.credits.spendCap.studioSpent"
+      "studio.container.credits.spendCap.studioSpent",
+      "studio.container.credits.spendCap.zero",
+      "timeline.webAnimation.usageLabel"
     ],
     "approved": {
       "zh-CN": "消耗",
@@ -5299,8 +5313,7 @@
       "ko": "추천 코드"
     },
     "forbidden": {},
-    "family": "code",
-    "except": []
+    "family": "code"
   },
   {
     "id": "code-2",
@@ -5510,6 +5523,7 @@
       "canvas.generatePanel.param.texture_quality",
       "canvas.generatePanel.param.texture_seed",
       "canvas.generatePanel.param.texture_version",
+      "model-catalog:descriptions.tripo-h3.1-t23d",
       "spaces.threeD.force.fast_uses_v35",
       "spaces.threeD.force.pbr_needs_texture",
       "spaces.threeD.importModel.limit.textureBytes",
@@ -6278,6 +6292,8 @@
       "canvas.generatePanel.relaxedModeration.copied",
       "canvas.generatePanel.relaxedModeration.copy",
       "canvas.generatePanel.relaxedModeration.write",
+      "credits.purchase.resendFailed",
+      "credits.purchase.resendSent",
       "decision.invalidBody",
       "membership.contactEnterprise",
       "membership.contactEnterpriseAccount",
@@ -6285,6 +6301,7 @@
       "server.mail.expiry.invitation",
       "server.mail.expiry.request",
       "server.mail.expiry.transfer",
+      "server.mail.footer",
       "server.mail.password_reset.footer",
       "server.mail.signup_code.footer",
       "server.project.invite_mail_failed",
@@ -6805,7 +6822,6 @@
       ]
     },
     "family": "original",
-    "except": [],
     "compounds": {
       "zh-CN": [
         "原图"
@@ -7023,6 +7039,7 @@
       "canvas.template.era-walkthrough-montage.input.character.note",
       "canvas.template.expression-sheet.input.reference.name",
       "canvas.template.expression-sheet.input.reference.note",
+      "canvas.template.fight-duel-locked.name",
       "canvas.template.game-ui-livestream.input.character.name",
       "canvas.template.game-ui-livestream.input.character.note",
       "canvas.template.goal.character",
@@ -7245,6 +7262,8 @@
       "auth.forgot.sending",
       "auth.forgot.sentBody",
       "auth.register.code.newCodeSent",
+      "auth.register.code.resend",
+      "auth.register.code.resendIn",
       "auth.register.code.sentTo",
       "canvas.generatePanel.relaxedModeration.bodySelf",
       "credits.purchase.resend",
@@ -7384,6 +7403,7 @@
     "keys": [
       "byok.balanceNoCap",
       "canvas.generatePanel.param.face_limit",
+      "canvas.generatePanel.referencePoolFull",
       "canvas.generatePanel.refuseExecuteTooLong",
       "canvas.miniTool.audio.normalize.note",
       "canvas.miniTool.videoUI.personCapReached",
@@ -8145,6 +8165,7 @@
       "canvas.template.reference-video-remix.description",
       "canvas.template.reference-video-remix.input.reference.note",
       "chat.agent.roleDesc.storyboard_artist",
+      "chat.empty.role.storyboard_artist.intro",
       "spaces.document.settings.field.movement"
     ],
     "approved": {
@@ -8374,6 +8395,7 @@
     "id": "place-3",
     "sense": "place (verb): put a result, proposal, note or copy at a position in a Space",
     "keys": [
+      "canvas.miniTool.panel.outputsNote",
       "canvas.shortcuts.row.cancelNote",
       "chat.proposal.place",
       "spaces.sizeCap.proposal",
@@ -8467,9 +8489,14 @@
       "server.mini_tool.tooManyOutputs",
       "server.model.input_limit.unsupported",
       "spaces.sizeCap.compound",
+      "spaces.webAnimation.executions",
+      "timeline.webAnimation.dialog.description",
+      "timeline.webAnimation.dialog.execute",
       "timeline.webAnimation.dialog.retryTitle",
       "timeline.webAnimation.failure.key_lost",
-      "timeline.webAnimation.retry"
+      "timeline.webAnimation.failure.unknown",
+      "timeline.webAnimation.retry",
+      "timeline.webAnimation.step.landing"
     ],
     "approved": {
       "zh-CN": "运行",
@@ -9205,6 +9232,7 @@
       "canvas.template.reference-video-remix.description",
       "canvas.template.reference-video-remix.input.reference.note",
       "chat.agent.roleDesc.storyboard_artist",
+      "chat.empty.role.storyboard_artist.intro",
       "spaces.document.settings.field.movement"
     ],
     "approved": {
@@ -9362,7 +9390,8 @@
     "sense": "camera move: how the camera moves in a shot (film camera movement)",
     "keys": [
       "canvas.template.property-full-tour.step.more",
-      "chat.agent.roleDesc.storyboard_artist"
+      "chat.agent.roleDesc.storyboard_artist",
+      "chat.empty.role.storyboard_artist.intro"
     ],
     "approved": {
       "zh-CN": "运镜",

@@ -143,7 +143,7 @@
     "bria-genfill": "只重繪遮罩區域",
     "bria-eraser": "去除遮罩內的物件",
     "seedream-v4.5-edit": "依照圖片上畫的筆觸修改",
-    "tripo-h3.1-t23d": "以文字生成帶材質、支援 PBR 的網格",
+    "tripo-h3.1-t23d": "以文字生成帶貼圖、支援 PBR 的網格",
     "tripo-h3.1-i23d": "以一張物件圖片生成網格",
     "tripo-h3.1-multiview": "同一物件的二至四個視圖",
     "realtime-tts-2": "這裡最自然的單人朗讀",

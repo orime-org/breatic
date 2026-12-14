@@ -30,7 +30,7 @@
       "refund_window_closed": "这个积分包的退款期限已过。",
       "refund_state_changed": "这个积分包的退款状态已经变了，请刷新后再试。",
       "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 密钥} other {工作室管理员的 OpenRouter 密钥}}只支付智能体的模型；联网搜索、图片搜索和网页读取在我们的服务上运行，要用积分支付。",
-      "refund_offline_contract": "企业积分退款请联系合同负责人。"
+      "refund_offline_contract": "企业积分退款请联系协议负责人。"
     },
     "text_tool": {
       "selection_too_long": "选中的内容太长，AI 处理不了：{actual} 个字符，上限是 {limit}。",
@@ -147,8 +147,8 @@
         "action": "打开邀请"
       },
       "project_invite": {
-        "subject": "{inviter} 邀请你参与 {project}",
-        "lead": "<b>{inviter}</b>邀请你以<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}</code>身份参与项目<b>{project}</b>。",
+        "subject": "{inviter} 邀请你加入 {project}",
+        "lead": "<b>{inviter}</b>邀请你以<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}</code>身份加入项目<b>{project}</b>。",
         "action": "打开邀请"
       },
       "studio_transfer": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} 邀请你加入 {project}",
-        "lead": "<b>{inviter}</b>邀请你以<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}</code>身份参与项目<b>{project}</b>。",
+        "lead": "<b>{inviter}</b>邀请你以<code>{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}</code>身份加入项目<b>{project}</b>。",
         "action": "注册并加入"
       },
       "studio_signup_invite": {
@@ -247,7 +247,7 @@
       "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
       "transparentSource": "这个工具不支持带透明背景的视频。",
       "expandTooLong": "外扩支持最长 {max} 秒的视频。",
-      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。",
+      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩区域。",
       "lipSyncModelUnavailable": "这个部署没有提供对口型。",
       "lipSyncDurationOutOfRange": "{max, select, none {这个模型的结果时长需在 {min} 秒以上。} other {这个模型的结果时长需在 {min}–{max} 秒之间。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物跟踪只能处理 {min} 秒以上的视频。} other {人物跟踪只能处理 {min}–{max} 秒的视频。}}",
@@ -272,7 +272,7 @@
     },
     "three_d": {
       "model_not_offered": "{model} 不是用于{mode}的 3D 模型。",
-      "prompt_required": "文生 3D 需要填写提示词。",
+      "prompt_required": "文生 3D 需要输入提示词。",
       "prompt_not_taken": "{model} 根据图片生成，不接受提示词。",
       "image_count": "{model} 需要{max, plural, =0 {不带图片} =1 {一张图片} other {{min} 到 {max} 张图片}}，这次请求给了 {actual} 张。",
       "not_a_setting": "{model} 没有「{param}」这项设置。",
@@ -487,7 +487,7 @@
       "readingNodeHistory": "正在查节点的历史记录",
       "readingActivity": "正在查项目活动",
       "savingMemory": "正在保存到记忆",
-      "deletingMemory": "正在删掉这条记忆",
+      "deletingMemory": "正在删除这条记忆",
       "readingMemory": "正在读记忆",
       "running": "正在调用 {tool}",
       "step": {
@@ -508,27 +508,27 @@
         "readNodeHistory": "查节点的历史记录",
         "readActivity": "查项目活动",
         "saveMemory": "保存到记忆",
-        "deleteMemory": "删掉记忆",
+        "deleteMemory": "删除记忆",
         "readMemory": "读记忆",
         "other": "调用 {tool}",
         "readTemplate": "读模板",
         "readSkill": "读做法",
         "requestSpace": "读取空间",
-        "proposeScene": "拟 3D 生成建议"
+        "proposeScene": "拟 3D 生成提议"
       },
-      "proposingSceneGeneration": "正在拟一份 3D 生成建议",
+      "proposingSceneGeneration": "正在拟一份 3D 生成提议",
       "readGaveUp": "没能读取空间。发送一条消息即可继续。"
     },
     "loadEarlier": "加载更早的消息",
     "conversation": {
-      "deleteBody": "对话里说过的内容会一起删掉，无法撤销。",
+      "deleteBody": "对话里说过的内容会一起删除，无法撤销。",
       "deleteConfirm": "删除",
       "deleteCancel": "取消",
       "gone": "这条对话已经不存在了"
     },
     "load": {
       "failedTitle": "网络错误",
-      "failedBody": "没能读到这个项目的对话。",
+      "failedBody": "没能加载这个项目的对话。",
       "retry": "重新加载",
       "refusedTitle": "打不开这个对话"
     },
@@ -603,7 +603,7 @@
       "insertAfter": "插在这一段之后",
       "headingBlock": "标题",
       "mediaLeftOut": "{count} 个图片、视频或音频是外部链接，不会添加。",
-      "gone": "这条改动已经不在这个文档里了。",
+      "gone": "这条修改已经不在这个文档里了。",
       "end": "文末",
       "addComment": "添加批注",
       "apply": "替换",
@@ -1703,7 +1703,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再添加一个片段才能运行。",
         "joinTooMany": "最多 {n} 个片段",
-        "outputsNote": "结果放进 {count} 个新节点：{names}"
+        "outputsNote": "结果放入 {count} 个新节点：{names}"
       },
       "adjust": {
         "exposure": "曝光",
@@ -1799,7 +1799,7 @@
         "rectangle": "矩形",
         "point": "点选",
         "trackingEstimate": "预计 {credits}",
-        "trackingActual": "已用 {credits}",
+        "trackingActual": "已消耗 {credits}",
         "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
         "anchorOutsideRange": "请在区间内的帧上框出选区。",
         "expandTooLong": "外扩支持最长 {max} 秒的视频。",
@@ -3396,7 +3396,7 @@
       },
       "try-on-still": {
         "name": "试穿静帧",
-        "description": "你的模特穿上你的衣服，细节一样不丢",
+        "description": "你的模特穿上你的服装，细节一样不丢",
         "prompt": "把 [📎 衣服] 里的衣服穿到 [📎 模特] 身上。生成一张全身照：脸、发型、肤色和身材和模特图一样；衣服保持原来的版型、长度、颜色、图案、面料和每个细节，比如纽扣、缝线和印花，穿在身上自然垂坠、起褶。搭配：{✏️ 搭配什么，例如纯黑长裤和白色运动鞋}。在纯浅灰色的影棚里自然站立，均匀柔和的光，照片级真实。不出现文字。",
         "input": {
           "model": {
@@ -3404,8 +3404,8 @@
             "note": "先添加一张模特的全身照片，再生成"
           },
           "garment": {
-            "name": "衣服",
-            "note": "先添加一张衣服的图片，再生成"
+            "name": "服装",
+            "note": "先添加一张服装的图片，再生成"
           }
         }
       },
@@ -3974,7 +3974,7 @@
       },
       "pendingAriaLabel": "已申请编辑者权限",
       "pendingTitle": "申请已发送",
-      "pendingDescription": "所有者还没有答复。想改天再问或换个说法，可以先撤回。",
+      "pendingDescription": "所有者还没有答复。想改天再问或换个说法，可以先撤回这条请求。",
       "withdraw": "撤回",
       "withdrawing": "撤回中…"
     }
@@ -4020,7 +4020,7 @@
       "description": "新版本已上线，刷新后即可使用。",
       "busy": "有上传或其他操作正在进行，刷新会中断操作。建议完成后再刷新。",
       "later": "稍后更新",
-      "refresh": "更新",
+      "refresh": "刷新",
       "changelog": "更新记录"
     },
     "archived": {
@@ -4180,7 +4180,7 @@
       }
     },
     "annotatedReadOnlyNotice": "这个空间现在无法保存编辑内容，你写的批注照常保存。",
-    "readOnlyNotice": "这个空间现在只能查看——你做的改动不会被保存。",
+    "readOnlyNotice": "这个空间现在只能查看——你做的修改不会被保存。",
     "lockedAria": "已锁定",
     "document": {
       "loading": "正在加载编辑器…",
@@ -4260,7 +4260,7 @@
       },
       "comment": {
         "placeholder": "写一条批注…",
-        "targetGone": "原文已被改动或删除。",
+        "targetGone": "原文已被修改或删除。",
         "mediaGone": "这个媒体已被删除。",
         "cannotWrite": "你已不能在这里写了。",
         "railTitle": "批注",
@@ -4269,7 +4269,7 @@
         "closeRail": "关闭批注栏",
         "empty": "这个文档还没有批注。选中正文里的文字，或者点行左边的抓手。",
         "nothingUnresolved": "没有未解决的批注。",
-        "writeFailed": "这次改动没能保存。",
+        "writeFailed": "这次修改没能保存。",
         "unknownAuthor": "未知",
         "fromAgent": "来自智能体",
         "folded": "还有 {count} 条批注",
@@ -4426,7 +4426,7 @@
         "saveFailed": "快照没有保存。",
         "renameFailed": "没能重命名。",
         "deleteFailed": "没能删除快照。",
-        "folded": "{count, plural, other {# 个块未改动 · 展开}}",
+        "folded": "{count, plural, other {# 个块未修改 · 展开}}",
         "unavailable": "快照加载失败，刷新页面后可用"
       },
       "columns": {
@@ -4614,7 +4614,7 @@
         "resetAll": "全部重置",
         "part": "部位 {index}",
         "defaultPart": "默认部位",
-        "loadingParts": "正在读取部位",
+        "loadingParts": "正在加载部位",
         "partsUnavailable": "模型没有加载出来，部位暂时不能改",
         "unlitNote": "这个部位不受光照，只能改颜色、图片和透明度",
         "lineNote": "这个部位是线或点，只能改颜色和透明度",
@@ -4884,7 +4884,7 @@
       "add": "这个空间已满，删除一些内容后才能继续编辑。",
       "compound": "这个空间已满，这项删除还会修改其他内容，暂时无法运行。",
       "over": "这个空间已超出上限，请整个删除节点、片段、模型或整段内容。",
-      "resync": "你刚才的改动超出了这个空间的大小上限，没有保存。",
+      "resync": "你刚才的修改超出了这个空间的大小上限，没有保存。",
       "proposal": "这个空间已满，提议没有放入。",
       "reason": "这个空间已满。",
       "text": "文字没有添加：这个空间已满。",
@@ -4918,12 +4918,12 @@
       "keepWriting": "继续写",
       "download": "下载",
       "empty": "还没有网页动画",
-      "emptyInProgress": "没有进行中的",
+      "emptyInProgress": "没有运行中的",
       "emptyFailed": "没有失败的",
-      "executions": "执行列表",
+      "executions": "运行列表",
       "export": "导出视频",
       "hasPoint": "已在帧上标记",
-      "inProgress": "进行中",
+      "inProgress": "运行中",
       "failed": "失败",
       "limitsUnavailable": "设置加载失败，请重试。",
       "listError": "列表加载失败。",
@@ -5257,7 +5257,7 @@
           "saved": "花费上限已保存。",
           "saveFailed": "花费上限没能保存，请重试。",
           "invalidAmount": "请输入 0 到 {max} 之间的积分，最多两位小数。",
-          "loadError": "无法读取花费上限。",
+          "loadError": "无法加载花费上限。",
           "retry": "再试一次",
           "save": "保存",
           "colMember": "成员",
@@ -5268,7 +5268,7 @@
           "relationProjectCollaborator": "项目协作者",
           "relationFormer": "已退出（只读）",
           "unlimited": "不限",
-          "zero": "0（禁止花积分）",
+          "zero": "0（不能消耗积分）",
           "amount": "{amount} 积分",
           "spentOfLimit": "{spent} / {limit} 积分",
           "sourceOverride": "单独设置",
@@ -5644,7 +5644,7 @@
     "contactEnterprise": "需要更大规模或单独的商用条款？发邮件跟我们谈：",
     "contactSelfHosted": "把 Breatic 作为商业平台提供、启用收费功能或需要单独的支持条款，须另签书面授权。发邮件跟我们谈：",
     "contactEnterpriseAccount": "额度有疑问或需要调整？发邮件跟我们谈：",
-    "loadFailed": "没能读到你的会员信息，可能是网络问题。稍后再试一次。",
+    "loadFailed": "没能加载你的会员信息，可能是网络问题。稍后再试一次。",
     "action": {
       "choose": "选择{tier}",
       "inProgress": "处理中",
@@ -5768,7 +5768,7 @@
     "keyLabel": "API 密钥",
     "keyPlaceholder": "粘贴密钥",
     "keyEmpty": "请先粘贴密钥。",
-    "saveHint": "保存前会先检测这个密钥能不能连通。",
+    "saveHint": "保存前会先检测这个密钥能不能连接。",
     "saveFailed": "没能保存密钥，请重试。",
     "saved": "{upstream} 的密钥已保存",
     "deleted": "已删除 {upstream} 的密钥",
@@ -5781,7 +5781,7 @@
     "runsSummaryOpenRouter": "语言模型和 {count} 个媒体模型",
     "openrouterNote": "所有语言模型调用（含网页动画）都用这个密钥，不扣积分；网页动画的渲染仍扣积分。",
     "replaceTitle": "替换 {upstream} 的密钥",
-    "replaceBody": "保存前会先检测新密钥能不能连通。替换后，正在用旧密钥的任务可能会中断或失败。旧密钥若已泄露，请同时到 {upstream} 撤销它。",
+    "replaceBody": "保存前会先检测新密钥能不能连接。替换后，正在用旧密钥的任务可能会中断或失败。旧密钥若已泄露，请同时到 {upstream} 撤销它。",
     "deleteTitle": "要删除 {upstream} 的密钥吗？",
     "deleteBody": "删除后，正在用这个密钥的任务可能会中断或失败，设为用它的模型改回平台的密钥。密钥若已泄露，请同时到 {upstream} 撤销它。",
     "deleteBodyOpenRouter": "删除后，正在用这个密钥的任务可能会中断或失败，语言模型调用和设为用它的模型改回平台的密钥。密钥若已泄露，请同时到 {upstream} 撤销它。",
@@ -5854,11 +5854,11 @@
     },
     "billingOff": {
       "title": "自部署不计积分",
-      "body": "生成不扣积分，也不需要充值。用量仍然会记录下来。"
+      "body": "生成不消耗积分，也无需购买。消耗仍会照常记录。"
     },
     "notSoldHere": {
       "title": "这个部署不出售积分",
-      "body": "生成照常扣积分，但这里不能充值。",
+      "body": "生成照常消耗积分，但这里不能购买积分。",
       "refundsBody": "积分包不能在这里退款。"
     },
     "total": "账号总额",
@@ -5883,7 +5883,7 @@
     "allStudios": "全部工作室",
     "filterByStudio": "按工作室筛选",
     "ledgerEmpty": "还没有消耗记录。",
-    "ledgerBillingOff": "自部署不计积分，下面是用量记录。",
+    "ledgerBillingOff": "自部署不收取积分，下面是消耗记录。",
     "colDay": "日期",
     "colWho": "谁花的",
     "colStudio": "工作室",
@@ -5944,7 +5944,7 @@
     },
     "refundFailed": "申请退款没有成功，请再试一次。",
     "underRefund": "退款流程中",
-    "underRefundHint": "在有结果之前哪里都花不出去",
+    "underRefundHint": "在有结果之前，哪里都无法消耗",
     "confirmRefund": {
       "title": "申请退款？",
       "body": "这个积分包将进入退款审核，期间不能指定给工作室，申请提交后也无法撤回。",
@@ -5952,10 +5952,10 @@
       "confirm": "申请退款"
     },
     "refundReason": {
-      "spent": "已经用过",
+      "spent": "已消耗",
       "expired": "超过 30 天",
       "restored": "积分已恢复",
-      "offlineContract": "企业积分退款请联系合同负责人。"
+      "offlineContract": "企业积分退款请联系协议负责人。"
     },
     "refundHint": {
       "assigned": "解除指定后可以申请退款"
@@ -5966,7 +5966,7 @@
       "compensation": "补偿",
       "enterprise": "公对公购买"
     },
-    "contractReference": "合同 {contract}",
+    "contractReference": "协议 {contract}",
     "refusal": {
       "spendCap": "本月花费已到上限。请联系工作室管理员。"
     },
@@ -6026,7 +6026,7 @@
     "staleRelease": {
       "title": "页面版本已过期",
       "description": "当前页面是旧版本，这次操作没有完成。刷新后即可继续。",
-      "refresh": "更新"
+      "refresh": "刷新"
     },
     "accountSwitch": {
       "switched": {
@@ -6148,13 +6148,13 @@
       "dialog": {
         "title": "创建网页动画",
         "retryTitle": "重新运行网页动画",
-        "description": "填写要求后点击“执行”。",
+        "description": "填写要求后点击“运行”。",
         "prompt": "要求",
         "promptPlaceholder": "例如：蓝色背景，标题从左侧滑入",
         "engine": "引擎",
         "aspect": "比例",
         "duration": "时长（秒）",
-        "execute": "执行"
+        "execute": "运行"
       },
       "status": {
         "awaiting_landing": "保存中",
@@ -6167,7 +6167,7 @@
         "expired": "已过期"
       },
       "step": {
-        "landing": "保存执行请求",
+        "landing": "保存运行请求",
         "savingVideo": "保存视频"
       },
       "phase": {
@@ -6176,7 +6176,7 @@
         "saving": "保存源包",
         "rendering": "渲染视频"
       },
-      "usageLabel": "用量",
+      "usageLabel": "消耗",
       "usage": "{credits} 积分",
       "unavailable": "网页动画不可用",
       "cancel": "取消",
@@ -6185,7 +6185,7 @@
         "feature_disabled": "网页动画暂不可用。",
         "check": "网页没有通过检查。",
         "stopped": "制作意外中断。",
-        "unknown": "执行失败。",
+        "unknown": "运行失败。",
         "render": "视频渲染失败。",
         "frameMismatch": "渲染出的视频与动画长度不一致。",
         "saveVideo": "视频保存失败。",
