@@ -135,7 +135,7 @@ describe('SelectionFrame gestures', () => {
   it('previews a move while it runs and commits it once, on release', () => {
     const { onPreview, onCommit } = showFrame();
     gesture.dragStart();
-    const last = gesture.drag([10, 5], [20, 10]);
+    const last = gesture.drag([10, 5]);
     expect(onPreview).toHaveBeenLastCalledWith({ x: 30, y: 15, width: 80, height: 40 });
     expect(onCommit).not.toHaveBeenCalled();
     gesture.dragEnd(last);
@@ -143,10 +143,23 @@ describe('SelectionFrame gestures', () => {
     expect(onCommit).toHaveBeenCalledWith({ x: 30, y: 15, width: 80, height: 40 });
   });
 
+  // Moveable reports translates from the target as it stood at the press, so the target keeps that layout during a
+  // gesture and moves by a transform; a target laid out anew on each move makes every later step count twice.
+  it('keeps the target at its press layout during a gesture and moves it by a transform', () => {
+    showFrame();
+    const target = screen.getByTestId('sel-rect');
+    gesture.dragStart();
+    const last = gesture.drag([10, 5]);
+    expect(target.style.left).toBe('20px');
+    expect(target.style.transform).toBe('translate(10px, 5px)');
+    gesture.dragEnd(last);
+    expect(target.style.transform).toBe('');
+  });
+
   it('previews a resize while it runs and commits it once, on release', () => {
     const { onPreview, onCommit } = showFrame();
     gesture.resizeStart([1, 1]);
-    const last = gesture.resize([100, 50], [1, 1], [20, 10]);
+    const last = gesture.resize([100, 50], [1, 1], [0, 0]);
     expect(onPreview).toHaveBeenLastCalledWith({ x: 20, y: 10, width: 100, height: 50 });
     gesture.resizeEnd(last);
     expect(onCommit).toHaveBeenCalledOnce();
@@ -158,7 +171,7 @@ describe('SelectionFrame keys during a gesture', () => {
   it('ignores Delete and arrows while a gesture runs', () => {
     const { onCommit } = showFrame();
     gesture.dragStart();
-    gesture.drag([10, 0], [20, 10]);
+    gesture.drag([10, 0]);
     const frame = screen.getByTestId('sel-frame');
     fireEvent.keyDown(frame, { key: 'Delete' });
     fireEvent.keyDown(frame, { key: 'ArrowRight' });
@@ -168,7 +181,7 @@ describe('SelectionFrame keys during a gesture', () => {
   it('cancels a gesture on Escape: the drag stops, the rect from the press shows again, nothing is committed', () => {
     const { onPreview, onCommit } = showFrame();
     gesture.dragStart();
-    const last = gesture.drag([10, 0], [20, 10]);
+    const last = gesture.drag([10, 0]);
     fireEvent.keyDown(screen.getByTestId('sel-frame'), { key: 'Escape' });
     expect(moveableMock.instance?.stopDrag).toHaveBeenCalled();
     expect(onPreview).toHaveBeenLastCalledWith(RECT);
@@ -179,7 +192,7 @@ describe('SelectionFrame keys during a gesture', () => {
   it('ends a gesture when the selection is written elsewhere, committing nothing', () => {
     const { onCommit, rerender } = showFrame();
     gesture.dragStart();
-    const last = gesture.drag([10, 0], [20, 10]);
+    const last = gesture.drag([10, 0]);
     act(() => rerender({ writtenElsewhere: 1, rect: { x: 0, y: 0, width: 50, height: 50 } }));
     expect(moveableMock.instance?.stopDrag).toHaveBeenCalled();
     gesture.dragEnd(last);

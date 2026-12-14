@@ -80,7 +80,7 @@ describe('a video frame gesture commits only what it changed', () => {
     openLiveVideo(commit);
     // The frame's rect is (-200, -150) 800 x 600; the east edge pulled 200px further out.
     gesture.resizeStart([1, 0]);
-    gesture.resizeEnd(gesture.resize([1000, 600], [1, 0], [-200, -150]));
+    gesture.resizeEnd(gesture.resize([1000, 600], [1, 0], [0, 0]));
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit.mock.calls[0][1]).not.toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
   });

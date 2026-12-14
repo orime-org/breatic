@@ -141,7 +141,8 @@ function pull(side: 'e' | 'w', edge: number): void {
   const width = parseFloat(rect.style.width);
   const direction = side === 'e' ? [1, 0] as const : [-1, 0] as const;
   gesture.resizeStart(direction);
-  const last = side === 'e' ? gesture.resize([edge - x, 300], direction, [x, 0]) : gesture.resize([x + width - edge, 300], direction, [edge, 0]);
+  // Moveable reports a west pull's move of the left edge as a translate from the press.
+  const last = side === 'e' ? gesture.resize([edge - x, 300], direction, [0, 0]) : gesture.resize([x + width - edge, 300], direction, [edge - x, 0]);
   gesture.resizeEnd(last);
 }
 

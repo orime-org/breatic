@@ -72,7 +72,7 @@ describe('the tracked selection box (D6)', () => {
     const onRegion = vi.fn();
     render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} onRegion={onRegion} />);
     gesture.dragStart();
-    const last = gesture.drag([-10, -10], [50, 25]);
+    const last = gesture.drag([-10, -10]);
     gesture.dragEnd(last);
     expect(onRegion).toHaveBeenCalledExactlyOnceWith({ box: { x: 0.4, y: 0.15, width: 0.25, height: 0.5 }, points: [] });
   });

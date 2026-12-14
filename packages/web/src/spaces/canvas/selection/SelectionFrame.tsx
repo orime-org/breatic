@@ -161,6 +161,11 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
   const callbacks = React.useRef({ onPreview, onCommit, onCancel: props.onCancel });
   callbacks.current = { onPreview, onCommit, onCancel: props.onCancel };
   const scale = handleScale(zoom);
+  // A Moveable gesture measures from the target as it stood at the press and reports translates from there, so the target
+  // keeps that layout while the gesture runs and moves by a transform (react-moveable's controlled pattern; the Timeline's
+  // handles build on the press the same way, `TimelineLayerHandles.tsx`).
+  const [anchor, setAnchor] = React.useState<CropRect | null>(null);
+  const anchorRef = React.useRef<CropRect | null>(null);
 
   /**
    * Starts a gesture from the stored selection.
@@ -181,7 +186,34 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     held.last = next;
     setLive(next);
     callbacks.current.onPreview(next);
-  }, []);
+    const from = anchorRef.current;
+    if (from === null || proxy === null) return;
+    proxy.style.transform = `translate(${next.x - from.x}px, ${next.y - from.y}px)`;
+    proxy.style.width = `${next.width}px`;
+    proxy.style.height = `${next.height}px`;
+  }, [proxy]);
+  /**
+   * Starts a Moveable gesture: the target keeps its layout at the press while the gesture runs.
+   * @throws {never} Never.
+   */
+  const beginMoveable = React.useCallback((): void => {
+    begin();
+    anchorRef.current = props.rect;
+    setAnchor(props.rect);
+  }, [begin, props.rect]);
+  /**
+   * Hands the target back to its layout once a Moveable gesture ends.
+   * @throws {never} Never.
+   */
+  const releaseTarget = React.useCallback((): void => {
+    const from = anchorRef.current;
+    anchorRef.current = null;
+    setAnchor(null);
+    if (from === null || proxy === null) return;
+    proxy.style.transform = '';
+    proxy.style.width = `${from.width}px`;
+    proxy.style.height = `${from.height}px`;
+  }, [proxy]);
   /**
    * Ends a gesture, committing its value unless it was cancelled or never moved.
    * @throws {never} Never.
@@ -190,8 +222,9 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     const held = gesture.current;
     gesture.current = null;
     setLive(null);
+    releaseTarget();
     if (held !== null && !held.cancelled && held.last !== null) callbacks.current.onCommit(held.last);
-  }, []);
+  }, [releaseTarget]);
   /**
    * Stops a gesture without committing it; Escape shows again the selection it started from, while a write made elsewhere
    * already holds the selection to show.
@@ -204,9 +237,13 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     held.cancelled = true;
     moveable.current?.stopDrag();
     setLive(null);
+    releaseTarget();
     if (restore) callbacks.current.onPreview(held.before);
     callbacks.current.onCancel?.(held.before);
-  }, []);
+  }, [releaseTarget]);
+
+  // Moveable measures its target only when told: a selection written by the panel, a key or another user moves it.
+  React.useLayoutEffect(() => { moveable.current?.updateRect(); }, [anchor, rect?.x, rect?.y, rect?.width, rect?.height]);
 
   // While a gesture runs only Escape counts, and it cancels, as leaving the window does; no other key reaches the canvas.
   React.useEffect(() => {
@@ -345,6 +382,8 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
   };
 
   const place = { left: at.x, top: at.y, width: box.width, height: box.height };
+  // The target's layout: its place at the press while a Moveable gesture runs, the selection otherwise.
+  const placed = anchor ?? rect;
   const pressable = props.drawable || props.onBarePress !== undefined;
   const movable = props.onMoveBy === undefined;
   const bounds = props.bounds === undefined ? { x: 0, y: 0, width: box.width, height: box.height } : props.bounds;
@@ -371,17 +410,17 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       ) : null}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- The selection group owns the keyboard commands of its geometry (design §5.1); Moveable's handles take no focus. */}
       <div ref={frame} data-testid={`${prefix}-frame`} role='group' tabIndex={props.disabled === true ? undefined : 0} className='absolute inset-0 outline-none' style={{ pointerEvents: 'none' }} onKeyDown={onFrameKey}>
-        {rect === null ? null : (
+        {placed === null ? null : (
           <div
             ref={setProxy}
             data-testid={`${prefix}-rect`}
             className={`${props.passThrough === true ? 'pointer-events-none' : 'pointer-events-auto'} ${movable ? 'cursor-move' : ''} absolute border-solid border-background outline outline-foreground`}
-            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, borderWidth: scale, outlineWidth: scale, zIndex: props.zIndex }}
+            style={{ left: placed.x, top: placed.y, width: placed.width, height: placed.height, borderWidth: scale, outlineWidth: scale, zIndex: props.zIndex }}
             onPointerDown={() => frame.current?.focus({ preventScroll: true })}
           >
             {props.outside === 'tint' ? <div data-testid={`${prefix}-tint`} className={`absolute inset-0 ${tint}`} /> : null}
             {/* The cells are counted from the picture's corner, inside the frame's border. */}
-            {props.outside === 'checker' ? <div data-testid={`${prefix}-checker`} className='pointer-events-none absolute inset-0' style={checkerboardStyle(scale, { x: -rect.x - scale, y: -rect.y - scale })} /> : null}
+            {props.outside === 'checker' ? <div data-testid={`${prefix}-checker`} className='pointer-events-none absolute inset-0' style={checkerboardStyle(scale, { x: -placed.x - scale, y: -placed.y - scale })} /> : null}
             {props.children}
           </div>
         )}
@@ -399,13 +438,17 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
           renderDirections={DIRECTIONS}
           snappable={bounds !== null}
           bounds={bounds === null ? undefined : { left: bounds.x, top: bounds.y, right: bounds.x + bounds.width, bottom: bounds.y + bounds.height }}
-          onDragStart={begin}
-          onDrag={(event: OnDrag) => show({ x: event.left, y: event.top, width: rect.width, height: rect.height })}
+          onDragStart={beginMoveable}
+          onDrag={(event: OnDrag) => {
+            const from = anchorRef.current;
+            if (from !== null) show({ ...from, x: from.x + (event.beforeTranslate[0] ?? 0), y: from.y + (event.beforeTranslate[1] ?? 0) });
+          }}
           onDragEnd={finish}
-          onResizeStart={begin}
+          onResizeStart={beginMoveable}
           onResize={(event: OnResize) => {
-            const proposed = { x: event.drag.left, y: event.drag.top, width: event.width, height: event.height };
-            const from = gesture.current?.before ?? proposed;
+            const from = anchorRef.current;
+            if (from === null) return;
+            const proposed = { x: from.x + (event.drag.beforeTranslate[0] ?? 0), y: from.y + (event.drag.beforeTranslate[1] ?? 0), width: event.width, height: event.height };
             show(props.constrainResize === undefined ? proposed : props.constrainResize(proposed, [event.direction[0] ?? 0, event.direction[1] ?? 0], from));
           }}
           onResizeEnd={finish}
