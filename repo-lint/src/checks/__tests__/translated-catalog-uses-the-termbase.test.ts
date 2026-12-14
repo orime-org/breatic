@@ -296,3 +296,88 @@ describe("the termbase word is used and the termbase is whole (inner#2384 round 
     ]);
   });
 });
+
+describe("the termbase word is the concept's own and exceptions are per language (inner#2384 round 15)", () => {
+  it("does not take another concept's word that contains this one as this concept's word", () => {
+    expect(
+      findings(
+        [
+          { id: "audio", en: "\\baudio\\b", approved: { ja: "音声" }, forbidden: {} },
+          { id: "voice", en: "\\bvoice\\b", approved: { ja: "声" }, forbidden: {} },
+        ],
+        {
+          "locales/en.json": JSON.stringify({ a: "Voice sample", b: "Same voice", c: "Audio" }),
+          "locales/ja.json": JSON.stringify({ a: "音声サンプル", b: "同じ声", c: "音声" }),
+        },
+      ),
+    ).toEqual(['locales/ja.json a names voice without "声"']);
+  });
+
+  it("takes a compound that does not contain the approved word as the concept's word", () => {
+    expect(
+      findings([{ id: "frame", en: "\\bframe\\b", approved: { "zh-TW": "影格" }, forbidden: {}, compounds: { "zh-TW": ["首幀"] } }], {
+        "locales/en.json": JSON.stringify({ a: "First frame", b: "Frame" }),
+        "locales/zh-TW.json": JSON.stringify({ a: "首幀", b: "畫面" }),
+      }),
+    ).toEqual(['locales/zh-TW.json b names frame without "影格"']);
+  });
+
+  it("skips a key excepted for one language only in that language", () => {
+    expect(
+      findings([{ id: "spend", en: "\\bspent\\b", exceptIn: { "zh-CN": ["a"] }, approved: { "zh-CN": "消耗", "zh-TW": "消耗" }, forbidden: { "zh-CN": ["花"], "zh-TW": ["花"] } }], {
+        "locales/en.json": JSON.stringify({ a: "It was spent there" }),
+        "locales/zh-CN.json": JSON.stringify({ a: "那笔钱真的花过" }),
+        "locales/zh-TW.json": JSON.stringify({ a: "那筆錢真的花過" }),
+      }),
+    ).toEqual(['locales/zh-TW.json a reads "花" where the termbase says "消耗" (spend)']);
+  });
+
+  it("reports a note a listing sense's pattern matches that no sense lists", () => {
+    expect(
+      findings(
+        [
+          { id: "sheet", family: "sheet", en: "\\bsheet\\b", keys: [], approved: {}, forbidden: {} },
+        ],
+        {
+          "locales/en.json": JSON.stringify({ canvas: { template: { t: { prompt: "(💡 Generate the sheet first)A song" } } } }),
+          "locales/zh-CN.json": JSON.stringify({ canvas: { template: { t: { prompt: "(💡 先生成设定板)一首歌" } } } }),
+        },
+      ),
+    ).toEqual([`${TERMBASE} canvas.template.t.prompt#note is unclassified for sheet`]);
+  });
+
+  it("holds the Song and Driving video slots, and a slot named either way", () => {
+    expect(
+      findings([], {
+        "locales/en.json": JSON.stringify({
+          canvas: {
+            generatePanel: { musicSong: "Song", drivingVideo: "Driving video", drivingAudio: "Driving audio", firstFrame: "First frame" },
+            template: {
+              a: { input: { s: { note: "Add your song, then pick it into the Song slot" } } },
+              b: { input: { v: { note: "Pick it into the Driving video slot" } } },
+              c: { input: { d: { note: "Then pick it into the video's Driving audio slot" } } },
+              d: { input: { f: { note: "Pick the picture into the First frame" } } },
+            },
+          },
+        }),
+        "locales/ja.json": JSON.stringify({
+          canvas: {
+            generatePanel: { musicSong: "楽曲", drivingVideo: "動きの元の動画", drivingAudio: "口の動きの元", firstFrame: "最初のフレーム" },
+            template: {
+              a: { input: { s: { note: "曲を追加し、曲スロットに選んでください" } } },
+              b: { input: { v: { note: "動画スロットに選んでください" } } },
+              c: { input: { d: { note: "動画の音声スロットに選んでください" } } },
+              d: { input: { f: { note: "画像を先頭に選んでください" } } },
+            },
+          },
+        }),
+      }),
+    ).toEqual([
+      'locales/ja.json canvas.template.a.input.s.note does not name "楽曲", the panel\'s name for "Song"',
+      'locales/ja.json canvas.template.b.input.v.note does not name "動きの元の動画", the panel\'s name for "Driving video"',
+      'locales/ja.json canvas.template.c.input.d.note does not name "口の動きの元", the panel\'s name for "Driving audio"',
+      'locales/ja.json canvas.template.d.input.f.note does not name "最初のフレーム", the panel\'s name for "First frame"',
+    ]);
+  });
+});
+
