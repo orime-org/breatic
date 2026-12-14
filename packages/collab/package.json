@@ -24,6 +24,7 @@
     "dotenv": "catalog:",
     "drizzle-orm": "catalog:",
     "lib0": "catalog:",
+    "y-prosemirror": "catalog:",
     "y-protocols": "catalog:",
     "yaml": "catalog:",
     "yjs": "catalog:",
@@ -39,7 +40,6 @@
     "tsup": "catalog:",
     "tsx": "catalog:",
     "vitest": "catalog:",
-    "ws": "catalog:",
-    "y-prosemirror": "catalog:"
+    "ws": "catalog:"
   }
 }
