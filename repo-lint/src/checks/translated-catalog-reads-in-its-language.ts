@@ -62,7 +62,7 @@ const RANGE = /[\d}]\s*([–~\uFF5E\u301C-])\s*[\d{]/g;
 const RANGE_MARK: Record<string, string> = { "zh-CN": "–", "zh-TW": "–", ja: "\u301C", ko: "~" };
 
 /** Japanese words written with a Latin letter or digit as part of the word: song sections and the four-panel comic. */
-const FUSED_JAPANESE_WORD = /[A-D]メロ|4コマ/g;
+const FUSED_JAPANESE_WORD = /[A-D]\u30E1\u30ED|4\u30B3\u30DE/g;
 
 /** A half-width letter or digit set tight against kana or kanji, either way round. */
 const TIGHT_HALF_WIDTH = /[A-Za-z0-9][\u3040-\u30ff\u4e00-\u9fff]|[\u3040-\u30ff\u4e00-\u9fff][A-Za-z0-9]/;
@@ -151,7 +151,7 @@ function asDigits(elements: readonly MessageFormatElement[]): string {
 /**
  * Japanese screen text spaces half-width letters and digits from kana and
  * kanji (Microsoft Japanese style guide 4.1.11); prompt text sets them tight
- * (JTF style guide 3.1). Marks such as 。、「」 and ° are not kana or kanji,
+ * (JTF style guide 3.1). Marks such as U+3002, U+3001, corner brackets and the degree sign are not kana or kanji,
  * so the exceptions both guides list need no rule of their own.
  * @param file - The catalog.
  * @param key - The message key.
