@@ -218,13 +218,10 @@
       "zh-CN": [
         "加",
         "增加",
-        "放入",
         "补充"
       ],
       "zh-TW": [
         "加",
-        "加入",
-        "放入",
         "補充"
       ]
     },
@@ -275,17 +272,7 @@
       "ja": "対話",
       "ko": "대화"
     },
-    "forbidden": {
-      "zh-CN": [
-        "对白"
-      ],
-      "zh-TW": [
-        "對白"
-      ],
-      "ja": [
-        "会話"
-      ]
-    },
+    "forbidden": {},
     "family": "dialogue"
   },
   {
@@ -364,13 +351,11 @@
     "forbidden": {
       "zh-CN": [
         "外观",
-        "外貌",
-        "造型"
+        "外貌"
       ],
       "zh-TW": [
         "外觀",
-        "外貌",
-        "造型"
+        "外貌"
       ],
       "ja": [
         "外見",
@@ -459,17 +444,14 @@
       "spaces.document.versions.restored"
     ],
     "approved": {
-      "zh-CN": "找回",
+      "zh-CN": "恢复",
       "zh-TW": "找回",
       "ja": "復元",
       "ko": "복원"
     },
     "forbidden": {
       "zh-CN": [
-        "恢复"
-      ],
-      "zh-TW": [
-        "恢復"
+        "找回"
       ]
     },
     "family": "restore",
@@ -482,7 +464,7 @@
     "approved": {
       "zh-CN": "恢复",
       "zh-TW": "恢復",
-      "ja": "戻",
+      "ja": "戻る",
       "ko": "복원"
     },
     "forbidden": {},
@@ -494,10 +476,8 @@
     "keys": [
       "canvas.template.anime-opening-15s.input.lead.name",
       "canvas.template.anime-opening-15s.input.lead.note",
-      "canvas.template.comic-drama-cast-sheet.description",
       "canvas.template.comic-drama-cast-sheet.input.lead.name",
       "canvas.template.comic-drama-cast-sheet.input.lead.note",
-      "canvas.template.comic-drama-cast-sheet.input.partner.note",
       "canvas.template.short-drama-episode.input.character.name",
       "canvas.template.short-drama-episode.input.character.note",
       "chat.empty.role.screenwriter.quick.q3"
@@ -517,7 +497,11 @@
       ]
     },
     "family": "main",
-    "en": "(?:\\blead\\b(?! to| with))|(?:\\bmain characters?\\b)|(?:\\bmain file\\b)|(?:\\bmain track\\b)"
+    "en": "(?:\\blead\\b(?! to| with))|(?:\\bmain characters?\\b)|(?:\\bmain file\\b)|(?:\\bmain track\\b)",
+    "except": [
+      "canvas.template.comic-drama-cast-sheet.description",
+      "canvas.template.comic-drama-cast-sheet.input.partner.note"
+    ]
   },
   {
     "id": "main-2",
@@ -587,14 +571,7 @@
       "ja": "リクエスト",
       "ko": "요청"
     },
-    "forbidden": {
-      "ja": [
-        "申請"
-      ],
-      "ko": [
-        "신청"
-      ]
-    },
+    "forbidden": {},
     "family": "asked",
     "en": "(?:\\b(request(s|ed|ing)?|asked)\\b)|(?:\\brequest(s|ed|ing)?\\b)|(?:\\brequest\\b)|(?:\\brequests?\\b)|(?:\\btransfer request\\b|\\basked you to take over\\b|^send request$)",
     "except": [
@@ -720,17 +697,7 @@
       "ja": "クリップ",
       "ko": "클립"
     },
-    "forbidden": {
-      "zh-CN": [
-        "视频"
-      ],
-      "zh-TW": [
-        "影片"
-      ],
-      "ja": [
-        "動画"
-      ]
-    },
+    "forbidden": {},
     "family": "clip"
   },
   {
@@ -753,7 +720,6 @@
         "範圍"
       ],
       "ja": [
-        "範囲",
         "領域"
       ],
       "ko": [
@@ -811,7 +777,11 @@
       "ja": "角度",
       "ko": "각도"
     },
-    "forbidden": {},
+    "forbidden": {
+      "ko": [
+        "앵글"
+      ]
+    },
     "family": "angle",
     "en": "\\bangles?\\b"
   },
@@ -821,13 +791,13 @@
     "en": "\\binstructions cleared\\b|\\bclear it to continue\\b|^clear$",
     "approved": {
       "zh-CN": "清空",
-      "zh-TW": "清空",
+      "zh-TW": "清除",
       "ja": "クリア",
       "ko": "지우"
     },
     "forbidden": {
       "zh-TW": [
-        "清除"
+        "清空"
       ],
       "ja": [
         "空に"
@@ -922,9 +892,6 @@
       "ko": "저장 공간"
     },
     "forbidden": {
-      "zh-TW": [
-        "儲存"
-      ],
       "ja": [
         "保存容量"
       ]
@@ -1098,17 +1065,17 @@
     "sense": "output: a result file a mini tool produces",
     "en": "\\boutputs?\\b(?! size)",
     "approved": {
-      "zh-CN": "产物",
-      "zh-TW": "產物",
+      "zh-CN": "输出",
+      "zh-TW": "輸出",
       "ja": "出力",
       "ko": "출력"
     },
     "forbidden": {
       "zh-CN": [
-        "输出"
+        "产物"
       ],
       "zh-TW": [
-        "輸出"
+        "產物"
       ]
     },
     "family": "output"
@@ -1209,17 +1176,7 @@
       "ja": "スタイル",
       "ko": "스타일"
     },
-    "forbidden": {
-      "zh-CN": [
-        "画风"
-      ],
-      "ja": [
-        "画風"
-      ],
-      "ko": [
-        "화풍"
-      ]
-    },
+    "forbidden": {},
     "family": "style"
   },
   {
@@ -1239,14 +1196,7 @@
       "ja": "画風",
       "ko": "화풍"
     },
-    "forbidden": {
-      "ja": [
-        "スタイル"
-      ],
-      "ko": [
-        "스타일"
-      ]
-    },
+    "forbidden": {},
     "family": "style",
     "en": "\\bstyles?\\b",
     "except": [
@@ -1268,21 +1218,12 @@
     "approved": {
       "zh-CN": "画风",
       "zh-TW": "畫風",
-      "ja": "絵柄",
+      "ja": "画風",
       "ko": "화풍"
     },
     "forbidden": {
-      "zh-CN": [
-        "风格"
-      ],
-      "zh-TW": [
-        "風格"
-      ],
       "ja": [
-        "画風"
-      ],
-      "ko": [
-        "스타일"
+        "絵柄"
       ]
     },
     "family": "style",
@@ -1298,7 +1239,6 @@
       "canvas.miniTool.grid.pickAll",
       "canvas.miniTool.grid.pickNone",
       "canvas.miniTool.grid.picked",
-      "canvas.miniTool.mark.select",
       "canvas.miniTool.videoUI.selectedClip",
       "canvas.miniTool.videoUI.selectedClipEmpty",
       "canvas.shortcuts.group.select",
@@ -1359,6 +1299,7 @@
       "canvas.generatePanel.pickEnded",
       "canvas.generatePanel.selectFromCanvas",
       "canvas.generatePanel.selectStyleFromCanvas",
+      "canvas.miniTool.mark.select",
       "canvas.miniTool.videoUI.peopleIdle",
       "members.modal.transferSelectPlaceholder",
       "server.chat.model_unavailable",
@@ -1384,21 +1325,17 @@
     ],
     "approved": {
       "zh-CN": "选区",
-      "zh-TW": "選區",
+      "zh-TW": "選取範圍",
       "ja": "選択範囲",
       "ko": "선택 영역"
     },
     "forbidden": {
       "zh-TW": [
-        "選取範圍"
+        "選區"
       ],
       "ja": [
-        "選択",
         "選択内容",
         "選択領域"
-      ],
-      "ko": [
-        "선택"
       ]
     },
     "family": "select",
@@ -1488,7 +1425,6 @@
       "canvas.miniTool.panel.clearSlot",
       "canvas.miniTool.videoUI.removeCut",
       "canvas.miniTool.videoUI.removeDialogue",
-      "canvas.shortcuts.row.toggleSelect",
       "canvas.template.styleRemove.film-styles",
       "canvas.template.styleRemove.impact-accents",
       "chat.composer.removeAttachment",
@@ -1527,28 +1463,24 @@
     },
     "forbidden": {
       "zh-CN": [
-        "删除",
         "去掉",
         "移出"
       ],
       "zh-TW": [
-        "刪除",
         "移出"
       ],
       "ja": [
         "外",
-        "外す",
-        "解除"
+        "外す"
       ],
       "ko": [
-        "삭제",
-        "제외",
-        "지운"
+        "제외"
       ]
     },
     "family": "remove",
     "en": "\\bremov(e|es|ed|ing)\\b",
     "except": [
+      "canvas.shortcuts.row.toggleSelect",
       "chat.tool.deletingMemory",
       "chat.tool.step.deleteMemory",
       "spaces.document.versions.legendDelete"
@@ -1696,16 +1628,13 @@
     },
     "forbidden": {
       "zh-CN": [
-        "处理",
-        "审核"
+        "处理"
       ],
       "zh-TW": [
-        "審核",
         "處理"
       ],
       "ja": [
         "対応",
-        "承認",
         "返答"
       ],
       "ko": [
@@ -1722,20 +1651,18 @@
     "en": "\\breplac(e|ed|es|ing)\\b",
     "approved": {
       "zh-CN": "替换",
-      "zh-TW": "替換",
+      "zh-TW": "取代",
       "ja": "置き換え",
       "ko": "바꾸"
     },
     "forbidden": {
       "zh-CN": [
-        "修改",
         "换",
         "覆盖"
       ],
       "zh-TW": [
-        "修改",
-        "取代",
         "換",
+        "替換",
         "覆蓋"
       ],
       "ja": [
@@ -1970,9 +1897,6 @@
       "ko": "크기"
     },
     "forbidden": {
-      "ja": [
-        "サイズ"
-      ],
       "ko": [
         "사이즈"
       ]
@@ -1987,21 +1911,17 @@
     "approved": {
       "zh-CN": "加载",
       "zh-TW": "載入",
-      "ja": "読み込",
+      "ja": "読み込み",
       "ko": "불러"
     },
     "forbidden": {
       "zh-CN": [
         "取不到",
-        "读",
         "读到",
         "读取"
       ],
       "zh-TW": [
-        "取不到",
-        "讀",
-        "讀到",
-        "讀取"
+        "取不到"
       ],
       "ja": [
         "取得"
@@ -2012,7 +1932,8 @@
         "로드"
       ]
     },
-    "family": "load"
+    "family": "load",
+    "except": []
   },
   {
     "id": "refresh",
@@ -2030,7 +1951,6 @@
       "canvas.template.styleLoadFailed",
       "canvas.upload.hashUnavailable",
       "chat.agent.roleEditor.loadFailed",
-      "chat.load.retry",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.action",
       "connection.banner.reload",
@@ -2043,7 +1963,6 @@
       "project.update.busy",
       "project.update.description",
       "server.credit.refund_state_changed",
-      "server.idempotency.missing",
       "spaces.document.extract.stylesFailed",
       "spaces.document.media.failure.hashUnavailable",
       "spaces.document.schemaOutdated.action",
@@ -2060,7 +1979,7 @@
       "zh-CN": "刷新",
       "zh-TW": "重新整理",
       "ja": "再読み込み",
-      "ko": "새로고침"
+      "ko": "새로 고침"
     },
     "forbidden": {
       "zh-CN": [
@@ -2071,10 +1990,14 @@
       ],
       "ja": [
         "更新"
+      ],
+      "ko": [
+        "새로고침"
       ]
     },
     "except": [
       "byok.refresh",
+      "chat.load.retry",
       "server.idempotency.missing"
     ],
     "family": "refresh",
@@ -2106,7 +2029,7 @@
     "en": "\\b(re-?)?detect(s|ed|ing|ion)?\\b",
     "approved": {
       "zh-CN": "识别",
-      "zh-TW": "辨識",
+      "zh-TW": "偵測",
       "ja": "検出",
       "ko": "감지"
     },
@@ -2115,7 +2038,7 @@
         "检测"
       ],
       "zh-TW": [
-        "偵測"
+        "辨識"
       ]
     },
     "family": "detect"
@@ -2144,15 +2067,6 @@
       "ko": "중지"
     },
     "forbidden": {
-      "zh-CN": [
-        "退出"
-      ],
-      "zh-TW": [
-        "退出"
-      ],
-      "ja": [
-        "終了"
-      ],
       "ko": [
         "정지",
         "종료"
@@ -2213,7 +2127,7 @@
     "approved": {
       "zh-CN": "撤销",
       "zh-TW": "復原",
-      "ja": "元に戻",
+      "ja": "元に戻す",
       "ko": "실행 취소"
     },
     "forbidden": {
@@ -2248,9 +2162,13 @@
       "zh-CN": "转让",
       "zh-TW": "轉讓",
       "ja": "譲渡",
-      "ko": "이전"
+      "ko": "양도"
     },
-    "forbidden": {},
+    "forbidden": {
+      "ko": [
+        "이전"
+      ]
+    },
     "family": "transfer"
   },
   {
@@ -2385,12 +2303,6 @@
       "ko": "나가"
     },
     "forbidden": {
-      "zh-CN": [
-        "离开"
-      ],
-      "zh-TW": [
-        "離開"
-      ],
       "ja": [
         "離れ",
         "離れる"
@@ -2538,17 +2450,14 @@
     "forbidden": {
       "zh-CN": [
         "套装",
-        "衣服",
-        "造型"
+        "衣服"
       ],
       "zh-TW": [
         "套裝",
-        "衣服",
-        "造型"
+        "衣服"
       ],
       "ja": [
         "コーデ",
-        "セット",
         "衣装"
       ],
       "ko": [
@@ -2621,12 +2530,6 @@
       "zh-CN": [
         "人"
       ],
-      "zh-TW": [
-        "人"
-      ],
-      "ja": [
-        "人"
-      ],
       "ko": [
         "사람"
       ]
@@ -2684,14 +2587,7 @@
       "ja": "名前",
       "ko": "이름"
     },
-    "forbidden": {
-      "zh-CN": [
-        "名字"
-      ],
-      "zh-TW": [
-        "名字"
-      ]
-    },
+    "forbidden": {},
     "family": "name",
     "en": "(?<!\\{)\\bnames?\\b(?!\\})",
     "except": [
@@ -2717,14 +2613,7 @@
       "ja": "名前",
       "ko": "이름"
     },
-    "forbidden": {
-      "zh-CN": [
-        "名称"
-      ],
-      "zh-TW": [
-        "名稱"
-      ]
-    },
+    "forbidden": {},
     "family": "name",
     "en": "(?<!\\{)\\bnames?\\b(?!\\})"
   },
@@ -2788,19 +2677,13 @@
     "forbidden": {
       "zh-CN": [
         "图",
-        "图像",
-        "画面"
+        "图像"
       ],
       "zh-TW": [
-        "圖",
-        "畫面"
-      ],
-      "ja": [
-        "写真"
+        "圖"
       ],
       "ko": [
-        "그림",
-        "사진"
+        "그림"
       ]
     },
     "compounds": {
@@ -2814,7 +2697,22 @@
       ],
       "zh-TW": [
         "主圖",
-        "原圖"
+        "全景圖",
+        "分鏡圖",
+        "原圖",
+        "參考圖",
+        "圖形",
+        "圖案",
+        "圖示",
+        "地圖",
+        "定妝圖",
+        "截圖",
+        "插圖",
+        "構圖",
+        "渲染圖",
+        "草圖",
+        "視圖",
+        "設計圖"
       ]
     },
     "family": "image"
@@ -2837,12 +2735,10 @@
       ],
       "zh-TW": [
         "建",
-        "新增",
         "新建",
         "製作"
       ],
       "ko": [
-        "생성",
         "제작"
       ]
     },
@@ -2858,11 +2754,7 @@
       "ja": "商品",
       "ko": "제품"
     },
-    "forbidden": {
-      "ja": [
-        "製品"
-      ]
-    },
+    "forbidden": {},
     "family": "product"
   },
   {
@@ -2954,7 +2846,15 @@
     "except": [
       "server.mini_tool.expandTooLarge",
       "spaces.threeD.frame"
-    ]
+    ],
+    "compounds": {
+      "zh-TW": [
+        "尾幀",
+        "衝擊幀",
+        "首尾幀",
+        "首幀"
+      ]
+    }
   },
   {
     "id": "frame-2",
@@ -2985,11 +2885,9 @@
     },
     "forbidden": {
       "zh-CN": [
-        "套",
-        "执行"
+        "套"
       ],
       "zh-TW": [
-        "執行",
         "套"
       ]
     },
@@ -3002,14 +2900,10 @@
     "approved": {
       "zh-CN": "申请",
       "zh-TW": "申請",
-      "ja": "申し込",
+      "ja": "申し込み",
       "ko": "신청"
     },
-    "forbidden": {
-      "ja": [
-        "申請"
-      ]
-    },
+    "forbidden": {},
     "family": "apply"
   },
   {
@@ -3031,17 +2925,12 @@
     "approved": {
       "zh-CN": "主体",
       "zh-TW": "主體",
-      "ja": "主体",
-      "ko": "주체"
+      "ja": "被写体",
+      "ko": "피사체"
     },
     "forbidden": {
-      "ja": [
-        "主役",
-        "被写体"
-      ],
       "ko": [
-        "주인공",
-        "피사체"
+        "주체"
       ]
     },
     "family": "subject",
@@ -3095,7 +2984,12 @@
       "studio.container.cover.cropHint",
       "studio.container.dialog.slugHelperProject",
       "studio.container.dialog.slugHelperStudio"
-    ]
+    ],
+    "compounds": {
+      "zh-TW": [
+        "拆分部件"
+      ]
+    }
   },
   {
     "id": "part-2",
@@ -3170,11 +3064,7 @@
       "ja": "ズーム",
       "ko": "확대/축소"
     },
-    "forbidden": {
-      "ja": [
-        "拡大縮小"
-      ]
-    },
+    "forbidden": {},
     "family": "zoom",
     "en": "(?:\\bzoom( in| out)?\\b)|(?:\\bzoom(s|ed|ing)?\\b(?! (in|out)\\b))"
   },
@@ -3281,7 +3171,7 @@
     "en": "(?<!right-)(?<!double-)\\bclick(s|ed|ing)?\\b",
     "approved": {
       "zh-CN": "点击",
-      "zh-TW": "點擊",
+      "zh-TW": "按一下",
       "ja": "クリック",
       "ko": "클릭"
     },
@@ -3290,15 +3180,14 @@
         "点"
       ],
       "zh-TW": [
-        "點"
+        "點一下",
+        "點擊",
+        "點選"
       ]
     },
     "compounds": {
       "zh-CN": [
         "节点"
-      ],
-      "zh-TW": [
-        "節點"
       ]
     },
     "family": "click"
@@ -3309,13 +3198,17 @@
     "en": "\\bright-click(ing)?\\b",
     "approved": {
       "zh-CN": "右键",
-      "zh-TW": "右鍵",
+      "zh-TW": "按右鍵",
       "ja": "右クリック",
       "ko": "오른쪽 클릭"
     },
     "forbidden": {
       "ko": [
         "우클릭"
+      ],
+      "zh-TW": [
+        "右擊",
+        "點右鍵"
       ]
     },
     "family": "click"
@@ -3325,7 +3218,7 @@
     "sense": "slot: an input slot of a tool or generation",
     "en": "\\bslots?\\b",
     "approved": {
-      "zh-CN": "槽",
+      "zh-CN": "槽位",
       "zh-TW": "槽",
       "ja": "スロット",
       "ko": "슬롯"
@@ -3403,14 +3296,7 @@
       "ja": "申請",
       "ko": "신청"
     },
-    "forbidden": {
-      "ja": [
-        "リクエスト"
-      ],
-      "ko": [
-        "요청"
-      ]
-    },
+    "forbidden": {},
     "family": "ask",
     "except": [
       "notifications.headline.creditRefundRejected"
@@ -3535,7 +3421,7 @@
     "approved": {
       "zh-CN": "选",
       "zh-TW": "選",
-      "ja": "選",
+      "ja": "選ぶ",
       "ko": "선택"
     },
     "forbidden": {
@@ -3584,7 +3470,7 @@
     "approved": {
       "zh-CN": "设定板",
       "zh-TW": "設定板",
-      "ja": "表",
+      "ja": "シート",
       "ko": "시트"
     },
     "forbidden": {
@@ -3594,23 +3480,26 @@
         "设定图"
       ],
       "zh-TW": [
-        "設定",
         "設定卡",
         "設定圖"
       ],
       "ja": [
-        "シート",
-        "設定",
+        "表",
         "設定画"
       ],
       "ko": [
-        "설정",
         "설정표",
         "설정화"
       ]
     },
     "family": "sheet",
-    "en": "\\b(character|cast|model|performer|expression|fighter [ab]|this|the|a) sheets?\\b"
+    "en": "\\b(character|cast|model|performer|expression|fighter [ab]|this|the|a) sheets?\\b",
+    "compounds": {
+      "ja": [
+        "キャスト表",
+        "表情"
+      ]
+    }
   },
   {
     "id": "edit",
@@ -3674,28 +3563,27 @@
     },
     "forbidden": {
       "zh-CN": [
-        "修改",
         "改",
         "改图"
       ],
       "zh-TW": [
         "修圖",
-        "修改",
         "改"
       ],
       "ja": [
-        "修正",
         "更新"
-      ],
-      "ko": [
-        "수정"
       ]
     },
     "family": "edit",
     "en": "(?:(?<!audio )\\bedit(ing)?\\b(?! timeline| Documents| is for)(?<! an edit))|(?:\\b(drafting an edit|suggest edits|edit documents)\\b)|(?:\\b(suggest edits|drafting an edit)\\b)|(?:\\ban edit\\b|\\bedit Documents\\b)|(?:\\bedit(s|ed|ing)?\\b)",
     "except": [
       "spaces.kind.timelineSub"
-    ]
+    ],
+    "compounds": {
+      "zh-TW": [
+        "塗鴉改圖"
+      ]
+    }
   },
   {
     "id": "edit-2",
@@ -3738,21 +3626,7 @@
       "ja": "ロール",
       "ko": "역할"
     },
-    "forbidden": {
-      "zh-CN": [
-        "权限"
-      ],
-      "zh-TW": [
-        "權限"
-      ],
-      "ja": [
-        "役割",
-        "権限"
-      ],
-      "ko": [
-        "권한"
-      ]
-    },
+    "forbidden": {},
     "family": "role",
     "en": "(?<!\\{)\\broles?\\b",
     "except": [
@@ -3825,9 +3699,6 @@
       "zh-CN": [
         "文本"
       ],
-      "ja": [
-        "文字"
-      ],
       "ko": [
         "글"
       ]
@@ -3856,11 +3727,7 @@
       "ja": "文字",
       "ko": "글자"
     },
-    "forbidden": {
-      "ko": [
-        "텍스트"
-      ]
-    },
+    "forbidden": {},
     "family": "text"
   },
   {
@@ -3880,9 +3747,6 @@
       "zh-TW": [
         "鏡"
       ],
-      "ja": [
-        "カット"
-      ],
       "ko": [
         "컷"
       ]
@@ -3893,8 +3757,13 @@
         "运镜"
       ],
       "zh-TW": [
+        "一鏡到底",
         "分鏡",
-        "運鏡"
+        "切鏡",
+        "搶鏡",
+        "眼鏡",
+        "運鏡",
+        "鏡像"
       ]
     },
     "family": "shot"
@@ -3927,12 +3796,6 @@
       "ko": "초기화"
     },
     "forbidden": {
-      "zh-CN": [
-        "恢复"
-      ],
-      "zh-TW": [
-        "恢復"
-      ],
       "ja": [
         "戻す"
       ],
@@ -4117,14 +3980,7 @@
       "ja": "メッセージ",
       "ko": "메시지"
     },
-    "forbidden": {
-      "zh-CN": [
-        "消息"
-      ],
-      "zh-TW": [
-        "訊息"
-      ]
-    },
+    "forbidden": {},
     "family": "message",
     "en": "\\bmessages?\\b"
   },
@@ -4142,9 +3998,6 @@
       "zh-CN": [
         "加锁",
         "锁住"
-      ],
-      "ja": [
-        "解除"
       ]
     },
     "family": "locked"
@@ -4207,7 +4060,7 @@
     "approved": {
       "zh-CN": "连",
       "zh-TW": "連",
-      "ja": "つな",
+      "ja": "つなぐ",
       "ko": "연결"
     },
     "forbidden": {
@@ -4216,9 +4069,6 @@
       ],
       "zh-TW": [
         "接入"
-      ],
-      "ja": [
-        "接続"
       ]
     },
     "family": "wire",
@@ -4253,14 +4103,10 @@
     "approved": {
       "zh-CN": "接受",
       "zh-TW": "接受",
-      "ja": "承認",
+      "ja": "承諾",
       "ko": "수락"
     },
-    "forbidden": {
-      "ja": [
-        "承諾"
-      ]
-    },
+    "forbidden": {},
     "family": "accept",
     "en": "\\baccept(s|ed)?\\b",
     "except": [
@@ -4308,8 +4154,7 @@
         "失效"
       ],
       "zh-TW": [
-        "失效",
-        "逾時"
+        "失效"
       ]
     },
     "family": "expire",
@@ -4329,9 +4174,6 @@
       "ko": "주석"
     },
     "forbidden": {
-      "zh-TW": [
-        "批註"
-      ],
       "ja": [
         "ノート",
         "メモ"
@@ -4356,7 +4198,6 @@
     "forbidden": {
       "ja": [
         "並び順",
-        "順に",
         "順序"
       ]
     },
@@ -4395,23 +4236,7 @@
       "ja": "音声",
       "ko": "음성"
     },
-    "forbidden": {
-      "zh-CN": [
-        "人声",
-        "对白"
-      ],
-      "zh-TW": [
-        "人聲",
-        "對白"
-      ],
-      "ja": [
-        "セリフ",
-        "台詞"
-      ],
-      "ko": [
-        "대사"
-      ]
-    },
+    "forbidden": {},
     "family": "speech"
   },
   {
@@ -4550,9 +4375,7 @@
     "sense": "scale: resize an object (3D, timeline transform)",
     "keys": [
       "spaces.threeD.helpBody",
-      "spaces.threeD.scale",
-      "timeline.edit.scaleX",
-      "timeline.edit.scaleY"
+      "spaces.threeD.scale"
     ],
     "approved": {
       "zh-CN": "缩放",
@@ -4561,9 +4384,6 @@
       "ko": "크기 조절"
     },
     "forbidden": {
-      "ja": [
-        "拡大率"
-      ],
       "ko": [
         "배율"
       ]
@@ -4572,7 +4392,9 @@
     "en": "\\bscal(e|es|ed|ing)\\b",
     "except": [
       "membership.contactEnterprise",
-      "membership.tierNote"
+      "membership.tierNote",
+      "timeline.edit.scaleX",
+      "timeline.edit.scaleY"
     ]
   },
   {
@@ -4711,9 +4533,6 @@
       "ko": "보기"
     },
     "forbidden": {
-      "zh-TW": [
-        "檢視"
-      ],
       "ja": [
         "見る"
       ]
@@ -4779,19 +4598,8 @@
       "ko": "뷰"
     },
     "forbidden": {
-      "zh-CN": [
-        "视角"
-      ],
-      "zh-TW": [
-        "視角"
-      ],
       "ja": [
-        "視図",
-        "視点"
-      ],
-      "ko": [
-        "보기",
-        "시점"
+        "視図"
       ]
     },
     "family": "view",
@@ -4879,9 +4687,6 @@
       ],
       "zh-TW": [
         "參與"
-      ],
-      "ko": [
-        "가입"
       ]
     },
     "family": "join",
@@ -4923,11 +4728,7 @@
       "ko": "이어 붙"
     },
     "forbidden": {
-      "ja": [
-        "つな"
-      ],
       "ko": [
-        "연결",
         "잇는"
       ]
     },
@@ -4998,7 +4799,6 @@
         "发出"
       ],
       "zh-TW": [
-        "寄",
         "發",
         "送出"
       ],
@@ -5090,9 +4890,6 @@
       "ko": "구매"
     },
     "forbidden": {
-      "zh-CN": [
-        "充值"
-      ],
       "zh-TW": [
         "儲值"
       ],
@@ -5129,12 +4926,7 @@
       "ko": "구매"
     },
     "forbidden": {
-      "ja": [
-        "パック"
-      ],
       "ko": [
-        "결제",
-        "충전",
         "패키지"
       ]
     },
@@ -5164,9 +4956,6 @@
     },
     "forbidden": {
       "zh-CN": [
-        "消耗"
-      ],
-      "zh-TW": [
         "消耗"
       ]
     },
@@ -5216,8 +5005,7 @@
         "花"
       ],
       "ja": [
-        "使用",
-        "利用"
+        "使用"
       ]
     },
     "family": "spend",
@@ -5251,9 +5039,6 @@
       "ko": "소리"
     },
     "forbidden": {
-      "zh-TW": [
-        "音效"
-      ],
       "ko": [
         "사운드"
       ]
@@ -5288,23 +5073,17 @@
       "byok.replaceBody"
     ],
     "approved": {
-      "zh-CN": "作废",
-      "zh-TW": "作廢",
+      "zh-CN": "撤销",
+      "zh-TW": "撤銷",
       "ja": "無効に",
       "ko": "폐기"
     },
     "forbidden": {
       "zh-CN": [
-        "撤销"
+        "作废"
       ],
       "zh-TW": [
-        "撤銷"
-      ],
-      "ja": [
-        "取り消"
-      ],
-      "ko": [
-        "취소"
+        "作廢"
       ]
     },
     "family": "revoke",
@@ -5365,9 +5144,13 @@
       "zh-CN": "验证码",
       "zh-TW": "驗證碼",
       "ja": "確認コード",
-      "ko": "인증 코드"
+      "ko": "확인 코드"
     },
-    "forbidden": {},
+    "forbidden": {
+      "ko": [
+        "인증 코드"
+      ]
+    },
     "family": "code"
   },
   {
@@ -5413,10 +5196,6 @@
       ],
       "ja": [
         "変え"
-      ],
-      "ko": [
-        "바꾸",
-        "바꿨"
       ]
     },
     "family": "renamed"
@@ -5454,9 +5233,6 @@
       ],
       "ja": [
         "隠す"
-      ],
-      "ko": [
-        "숨기기"
       ]
     },
     "family": "hide"
@@ -5480,11 +5256,9 @@
     },
     "forbidden": {
       "zh-CN": [
-        "审核中",
         "待接受"
       ],
       "zh-TW": [
-        "審核中",
         "待接受"
       ],
       "ja": [
@@ -5505,18 +5279,17 @@
     "en": "\\battach(es|ed|ing|ments?)?\\b",
     "approved": {
       "zh-CN": "附带",
-      "zh-TW": "附帶",
+      "zh-TW": "附加",
       "ja": "添付",
       "ko": "첨부"
     },
     "forbidden": {
       "zh-CN": [
-        "挂",
-        "添加"
+        "挂"
       ],
       "zh-TW": [
         "掛",
-        "新增"
+        "附帶"
       ]
     },
     "family": "attached"
@@ -5658,12 +5431,7 @@
       "ja": "カートゥーン",
       "ko": "카툰"
     },
-    "forbidden": {
-      "ja": [
-        "アニメ",
-        "漫画"
-      ]
-    },
+    "forbidden": {},
     "family": "cartoon"
   },
   {
@@ -5696,7 +5464,7 @@
       "zh-CN": "理解",
       "zh-TW": "理解",
       "ja": "読み取",
-      "ko": "읽"
+      "ko": "읽기"
     },
     "forbidden": {},
     "family": "understand",
@@ -5789,12 +5557,16 @@
     "sense": "mark read: clear a task notice or notification as seen / mark read: mark a notification or task as read",
     "en": "\\bmark (all )?read\\b",
     "approved": {
-      "zh-CN": "已读",
+      "zh-CN": "标记为已读",
       "zh-TW": "已讀",
       "ja": "既読",
-      "ko": "읽음"
+      "ko": "읽은 상태로 표시"
     },
-    "forbidden": {},
+    "forbidden": {
+      "ko": [
+        "읽음으로 표시"
+      ]
+    },
     "family": "mark"
   },
   {
@@ -5822,14 +5594,8 @@
       "ko": "음성"
     },
     "forbidden": {
-      "zh-CN": [
-        "声音"
-      ],
       "zh-TW": [
         "聲音"
-      ],
-      "ja": [
-        "声"
       ]
     },
     "family": "voice",
@@ -5879,29 +5645,29 @@
     "forbidden": {
       "zh-CN": [
         "嗓音",
-        "声线",
-        "配音",
-        "音色"
+        "声线"
       ],
       "zh-TW": [
         "嗓音",
-        "聲線",
-        "配音",
-        "音色"
+        "聲線"
       ],
       "ja": [
         "ボイス"
       ],
       "ko": [
-        "보이스",
-        "음성"
+        "보이스"
       ]
     },
     "family": "voice",
     "en": "(?:\\bvoice-?overs?\\b)|(?:\\bvoices?\\b)|(?:^voice( enhance)?$)",
     "except": [
       "canvas.template.two-voice-dialogue.name"
-    ]
+    ],
+    "compounds": {
+      "ja": [
+        "ボイスクローン"
+      ]
+    }
   },
   {
     "id": "voice-3",
@@ -6110,12 +5876,6 @@
       "ko": "대사"
     },
     "forbidden": {
-      "zh-CN": [
-        "对白"
-      ],
-      "zh-TW": [
-        "對白"
-      ],
       "ja": [
         "せりふ",
         "台詞"
@@ -6307,10 +6067,6 @@
     "forbidden": {
       "zh-TW": [
         "信箱"
-      ],
-      "ja": [
-        "アドレス",
-        "メール"
       ]
     },
     "family": "email",
@@ -6387,14 +6143,17 @@
     "sense": "sign out: end the session / sign out: log out of a breatic account",
     "en": "(?:\\b(sign(s|ed|ing)? ?out|log ?out)\\b)|(?:\\bsign(s|ed|ing)?[- ]out\\b|\\blog(ged)?[- ]?out\\b)",
     "approved": {
-      "zh-CN": "登出",
+      "zh-CN": "退出登录",
       "zh-TW": "登出",
-      "ja": "ログアウト",
+      "ja": "サインアウト",
       "ko": "로그아웃"
     },
     "forbidden": {
       "zh-CN": [
-        "退出登录"
+        "登出"
+      ],
+      "ja": [
+        "ログアウト"
       ]
     },
     "family": "sign"
@@ -6417,11 +6176,7 @@
       "ja": "素材",
       "ko": "미디어"
     },
-    "forbidden": {
-      "ko": [
-        "소재"
-      ]
-    },
+    "forbidden": {},
     "family": "media",
     "en": "\\bmedia\\b"
   },
@@ -6710,14 +6465,10 @@
     "approved": {
       "zh-CN": "段",
       "zh-TW": "段",
-      "ja": "部",
+      "ja": "パート",
       "ko": "파트"
     },
-    "forbidden": {
-      "ja": [
-        "パート"
-      ]
-    },
+    "forbidden": {},
     "family": "section"
   },
   {
@@ -6769,12 +6520,12 @@
     "approved": {
       "zh-CN": "部署",
       "zh-TW": "部署",
-      "ja": "デプロイ",
+      "ja": "環境",
       "ko": "배포"
     },
     "forbidden": {
       "ja": [
-        "環境"
+        "デプロイ"
       ]
     },
     "family": "deployment"
@@ -6858,8 +6609,8 @@
     "sense": "original: the unmodified source (ratio, sound, image, result)",
     "en": "\\boriginals?\\b",
     "approved": {
-      "zh-CN": "原",
-      "zh-TW": "原",
+      "zh-CN": "原始",
+      "zh-TW": "原始",
       "ja": "元",
       "ko": "원본"
     },
@@ -6868,7 +6619,8 @@
         "원래"
       ]
     },
-    "family": "original"
+    "family": "original",
+    "except": []
   },
   {
     "id": "assigned",
@@ -6948,16 +6700,12 @@
       "model-catalog:values.Front right"
     ],
     "approved": {
-      "zh-CN": "前",
+      "zh-CN": "前方",
       "zh-TW": "前",
       "ja": "前",
       "ko": "앞"
     },
-    "forbidden": {
-      "ja": [
-        "正面"
-      ]
-    },
+    "forbidden": {},
     "family": "front",
     "en": "(?:\\bfront(-facing)?\\b(?! (left|right|door)))|(?:^front( left| right)?$)"
   },
@@ -6968,7 +6716,7 @@
     "approved": {
       "zh-CN": "数字人口播",
       "zh-TW": "數位人口播",
-      "ja": "AIアバター",
+      "ja": "AI アバター",
       "ko": "디지털 휴먼"
     },
     "forbidden": {},
@@ -7144,11 +6892,7 @@
         "人物"
       ],
       "ja": [
-        "キャラ",
-        "人物"
-      ],
-      "ko": [
-        "인물"
+        "キャラ"
       ]
     },
     "family": "character",
@@ -7188,13 +6932,10 @@
       "zh-CN": "字符",
       "zh-TW": "字元",
       "ja": "文字",
-      "ko": "자"
+      "ko": "문자"
     },
     "forbidden": {
       "zh-CN": [
-        "字"
-      ],
-      "zh-TW": [
         "字"
       ]
     },
@@ -7202,11 +6943,6 @@
       "zh-CN": [
         "字母",
         "数字"
-      ],
-      "zh-TW": [
-        "字母",
-        "數字",
-        "連字號"
       ]
     },
     "family": "character",
@@ -7317,7 +7053,7 @@
       "zh-CN": "发送",
       "zh-TW": "寄",
       "ja": "送信",
-      "ko": "보내"
+      "ko": "보내기"
     },
     "forbidden": {
       "zh-CN": [
@@ -7325,9 +7061,6 @@
       ],
       "zh-TW": [
         "傳送"
-      ],
-      "ja": [
-        "送"
       ],
       "ko": [
         "전송"
@@ -7405,9 +7138,6 @@
       "ko": "페이지"
     },
     "forbidden": {
-      "zh-CN": [
-        "页面"
-      ],
       "zh-TW": [
         "頁面"
       ]
@@ -7562,9 +7292,6 @@
       "canvas.miniTool.videoUI.transparentOutput",
       "canvas.miniTool.videoUI.useCurrentSource",
       "canvas.nodeMenu.openSourceAnimation",
-      "model-catalog:descriptions.bria-fibo-video-background-remover",
-      "model-catalog:descriptions.seedvr2-video",
-      "model-catalog:values.Closer to source",
       "server.canvas.model_requires_source",
       "spaces.webAnimation.sourceLabel",
       "spaces.webAnimation.sourceSpaceGone",
@@ -7572,27 +7299,20 @@
       "timeline.webAnimation.phase.saving"
     ],
     "approved": {
-      "zh-CN": "源",
+      "zh-CN": "源节点",
       "zh-TW": "來源",
       "ja": "元",
       "ko": "원본"
     },
     "forbidden": {
       "zh-CN": [
-        "原",
-        "素材"
-      ],
-      "zh-TW": [
-        "原",
-        "素材"
+        "源"
       ],
       "ja": [
-        "ソース",
-        "素材"
+        "ソース"
       ],
       "ko": [
-        "소스",
-        "소재"
+        "소스"
       ]
     },
     "except": [
@@ -7600,10 +7320,22 @@
       "canvas.miniTool.relight.lightTitle",
       "canvas.task.failure.missing_source",
       "chat.sources.count",
+      "model-catalog:descriptions.bria-fibo-video-background-remover",
+      "model-catalog:descriptions.seedvr2-video",
+      "model-catalog:values.Closer to source",
       "spaces.webAnimation.titleVideo"
     ],
     "family": "source",
-    "en": "\\bsources?\\b"
+    "en": "\\bsources?\\b",
+    "compounds": {
+      "zh-CN": [
+        "源动画",
+        "源包",
+        "源图片",
+        "源视频",
+        "源输入"
+      ]
+    }
   },
   {
     "id": "move",
@@ -7665,11 +7397,9 @@
     },
     "forbidden": {
       "zh-CN": [
-        "分镜",
         "镜头列表"
       ],
       "zh-TW": [
-        "分鏡",
         "鏡頭清單"
       ]
     },
@@ -7688,9 +7418,6 @@
     "forbidden": {
       "zh-TW": [
         "列表"
-      ],
-      "ja": [
-        "リスト"
       ]
     },
     "family": "list"
@@ -7701,13 +7428,13 @@
     "en": "\\b(bullet|ordered|to-do) lists?\\b",
     "approved": {
       "zh-CN": "列表",
-      "zh-TW": "列表",
+      "zh-TW": "清單",
       "ja": "リスト",
       "ko": "목록"
     },
     "forbidden": {
       "zh-TW": [
-        "清單"
+        "列表"
       ]
     },
     "family": "list"
@@ -7722,14 +7449,7 @@
       "ja": "設定",
       "ko": "설정"
     },
-    "forbidden": {
-      "zh-CN": [
-        "参数"
-      ],
-      "zh-TW": [
-        "參數"
-      ]
-    },
+    "forbidden": {},
     "family": "setting"
   },
   {
@@ -7775,11 +7495,7 @@
       "ja": "音声",
       "ko": "오디오"
     },
-    "forbidden": {
-      "ko": [
-        "음성"
-      ]
-    },
+    "forbidden": {},
     "family": "audio"
   },
   {
@@ -7792,11 +7508,7 @@
       "ja": "動画",
       "ko": "동영상"
     },
-    "forbidden": {
-      "ko": [
-        "영상"
-      ]
-    },
+    "forbidden": {},
     "family": "video"
   },
   {
@@ -7811,12 +7523,10 @@
     },
     "forbidden": {
       "zh-CN": [
-        "人像",
-        "定妆"
+        "人像"
       ],
       "zh-TW": [
-        "人像",
-        "定妝"
+        "人像"
       ]
     },
     "family": "portrait"
@@ -7975,9 +7685,6 @@
     "forbidden": {
       "zh-CN": [
         "资源"
-      ],
-      "zh-TW": [
-        "資源"
       ]
     },
     "family": "file"
@@ -7988,13 +7695,13 @@
     "en": "\\bunlock(s|ed|ing)?\\b",
     "approved": {
       "zh-CN": "解锁",
-      "zh-TW": "解鎖",
+      "zh-TW": "解除鎖定",
       "ja": "ロック解除",
       "ko": "잠금 해제"
     },
     "forbidden": {
-      "ja": [
-        "解除"
+      "zh-TW": [
+        "解鎖"
       ]
     },
     "family": "unlock"
@@ -8037,13 +7744,9 @@
       "zh-CN": "导出",
       "zh-TW": "匯出",
       "ja": "書き出",
-      "ko": "내보내"
+      "ko": "내보내기"
     },
-    "forbidden": {
-      "ja": [
-        "出力"
-      ]
-    },
+    "forbidden": {},
     "family": "export"
   },
   {
@@ -8205,11 +7908,9 @@
     },
     "forbidden": {
       "ja": [
-        "カメラ",
         "カメラの動き"
       ],
       "ko": [
-        "카메라",
         "카메라 움직임",
         "카메라 워크"
       ]
@@ -8255,7 +7956,7 @@
       "zh-CN": "读",
       "zh-TW": "讀",
       "ja": "読",
-      "ko": "읽"
+      "ko": "읽기"
     },
     "forbidden": {
       "zh-CN": [
@@ -8263,12 +7964,6 @@
       ],
       "zh-TW": [
         "查"
-      ],
-      "ja": [
-        "確認"
-      ],
-      "ko": [
-        "확인"
       ]
     },
     "family": "read",
@@ -8432,7 +8127,7 @@
     ],
     "approved": {
       "zh-CN": "放入",
-      "zh-TW": "放入",
+      "zh-TW": "放置",
       "ja": "配置",
       "ko": "배치"
     },
@@ -8443,12 +8138,8 @@
         "放进"
       ],
       "zh-TW": [
-        "放",
-        "放置",
+        "放入",
         "放進"
-      ],
-      "ja": [
-        "置"
       ],
       "ko": [
         "놓"
@@ -8456,9 +8147,6 @@
     },
     "compounds": {
       "zh-CN": [
-        "播放"
-      ],
-      "zh-TW": [
         "播放"
       ]
     },
@@ -8623,9 +8311,6 @@
       "ko": "객체"
     },
     "forbidden": {
-      "zh-CN": [
-        "对象"
-      ],
       "ja": [
         "対象"
       ],
@@ -8679,22 +8364,17 @@
       "zh-CN": "回复",
       "zh-TW": "回覆",
       "ja": "返信",
-      "ko": "답장"
+      "ko": "응답"
     },
     "forbidden": {
-      "zh-CN": [
-        "回答"
-      ],
       "zh-TW": [
         "回答"
       ],
       "ja": [
-        "回答",
         "応答"
       ],
       "ko": [
-        "답변",
-        "응답"
+        "답장"
       ]
     },
     "family": "reply",
@@ -8713,9 +8393,6 @@
     "forbidden": {
       "zh-CN": [
         "棚拍图"
-      ],
-      "zh-TW": [
-        "棚拍圖"
       ],
       "ja": [
         "メニュー写真"
@@ -8771,8 +8448,7 @@
     },
     "forbidden": {
       "ja": [
-        "ディテール",
-        "詳細"
+        "ディテール"
       ],
       "ko": [
         "세부"
@@ -8820,16 +8496,8 @@
       "ko": "크레딧"
     },
     "forbidden": {
-      "zh-CN": [
-        "钱"
-      ],
       "zh-TW": [
-        "積分",
-        "錢",
-        "點"
-      ],
-      "ja": [
-        "残高"
+        "積分"
       ]
     },
     "family": "credit"
@@ -8864,11 +8532,7 @@
       "ja": "形式",
       "ko": "형식"
     },
-    "forbidden": {
-      "ja": [
-        "種類"
-      ]
-    },
+    "forbidden": {},
     "family": "file type"
   },
   {
@@ -8962,9 +8626,6 @@
     "forbidden": {
       "zh-CN": [
         "时序图"
-      ],
-      "zh-TW": [
-        "時序圖"
       ],
       "ko": [
         "콘티"
@@ -9068,11 +8729,7 @@
       "ja": "動きの元",
       "ko": "동작 동영상"
     },
-    "forbidden": {
-      "ja": [
-        "参照動画"
-      ]
-    },
+    "forbidden": {},
     "family": "driving"
   },
   {
@@ -9095,12 +8752,12 @@
     "approved": {
       "zh-CN": "首期",
       "zh-TW": "首期",
-      "ja": "最初の期間",
+      "ja": "初回",
       "ko": "첫 기간"
     },
     "forbidden": {
       "ja": [
-        "初回"
+        "最初の期間"
       ]
     },
     "family": "period"
@@ -9110,8 +8767,8 @@
     "sense": "film: a produced video piece (promo, product, brand film)",
     "en": "\\b(promo|product|brand origin|brand) films?\\b",
     "approved": {
-      "zh-CN": "片",
-      "zh-TW": "片",
+      "zh-CN": "影片",
+      "zh-TW": "影片",
       "ja": "映像",
       "ko": "영상"
     },
@@ -9130,7 +8787,7 @@
       "zh-CN": "跟随",
       "zh-TW": "跟隨",
       "ja": "フォロー",
-      "ko": "따라가"
+      "ko": "따라가기"
     },
     "forbidden": {},
     "family": "following"
@@ -9188,8 +8845,23 @@
       "promoter.removedDetail",
       "promoter.shareHint"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "绑定",
+      "zh-TW": "綁定",
+      "ja": "登録",
+      "ko": "등록"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "填上",
+        "填写",
+        "补填"
+      ],
+      "zh-TW": [
+        "填上",
+        "補填"
+      ]
+    }
   },
   {
     "id": "top-up",
@@ -9199,8 +8871,18 @@
       "chat.waiting.blocked",
       "server.credit.none"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "充值",
+      "zh-TW": "儲值",
+      "ja": "チャージ",
+      "ko": "충전"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "充值",
+        "加值"
+      ]
+    }
   },
   {
     "id": "asked-3",
@@ -9221,8 +8903,17 @@
       "server.three_d.image_count",
       "timeline.webAnimation.step.landing"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "请求",
+      "zh-TW": "請求",
+      "ja": "リクエスト",
+      "ko": "요청"
+    },
+    "forbidden": {
+      "ja": [
+        "要求"
+      ]
+    }
   },
   {
     "id": "camera-3",
@@ -9234,8 +8925,20 @@
       "model-catalog:descriptions.qwen-image-edit-multiple-angles",
       "spaces.document.settings.field.angle"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "机位",
+      "zh-TW": "機位",
+      "ja": "カメラアングル",
+      "ko": "카메라 앵글"
+    },
+    "forbidden": {
+      "ja": [
+        "カメラの角度"
+      ],
+      "ko": [
+        "카메라 위치"
+      ]
+    }
   },
   {
     "id": "camera-4",
@@ -9249,8 +8952,21 @@
       "chat.agent.roleDesc.storyboard_artist",
       "spaces.document.settings.field.movement"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "运镜",
+      "zh-TW": "運鏡",
+      "ja": "カメラワーク",
+      "ko": "카메라 무빙"
+    },
+    "forbidden": {
+      "ja": [
+        "カメラの動き"
+      ],
+      "ko": [
+        "카메라 움직임",
+        "카메라 워크"
+      ]
+    }
   },
   {
     "id": "quality-2",
@@ -9260,7 +8976,12 @@
       "canvas.generatePanel.param.light_quality",
       "canvas.miniTool.relight.referenceNote"
     ],
-    "approved": {},
+    "approved": {
+      "zh-CN": "光质",
+      "zh-TW": "光質",
+      "ja": "光の質",
+      "ko": "질감"
+    },
     "forbidden": {}
   },
   {
@@ -9277,7 +8998,12 @@
       "studio.container.imageError.not_an_image",
       "timeline.media.readFailed"
     ],
-    "approved": {},
+    "approved": {
+      "zh-CN": "读取",
+      "zh-TW": "讀取",
+      "ja": "読み取",
+      "ko": "읽기"
+    },
     "forbidden": {}
   },
   {
@@ -9291,8 +9017,21 @@
       "canvas.template.voice-line.description",
       "model-catalog:descriptions.realtime-tts-2"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "朗读",
+      "zh-TW": "朗讀",
+      "ja": "読み上げ",
+      "ko": "읽기"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "念"
+      ],
+      "zh-TW": [
+        "唸",
+        "念"
+      ]
+    }
   },
   {
     "id": "mark-read",
@@ -9304,8 +9043,20 @@
       "notifications.markAllRead",
       "notifications.markRead"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "标记为已读",
+      "zh-TW": "已讀",
+      "ja": "既読",
+      "ko": "읽은 상태로 표시"
+    },
+    "forbidden": {
+      "ja": [
+        "開封済み"
+      ],
+      "ko": [
+        "읽음으로 표시"
+      ]
+    }
   },
   {
     "id": "look-3",
@@ -9320,8 +9071,23 @@
       "model-catalog:descriptions.muse-image-edit",
       "model-catalog:descriptions.recraft-v4-style-text-to-image"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "风格",
+      "zh-TW": "風格",
+      "ja": "スタイル",
+      "ko": "스타일"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "樣貌"
+      ],
+      "ja": [
+        "見た目"
+      ],
+      "ko": [
+        "화풍"
+      ]
+    }
   },
   {
     "id": "camera-move",
@@ -9331,8 +9097,21 @@
       "canvas.template.property-full-tour.step.more",
       "chat.agent.roleDesc.storyboard_artist"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "运镜",
+      "zh-TW": "運鏡",
+      "ja": "カメラワーク",
+      "ko": "카메라 무빙"
+    },
+    "forbidden": {
+      "ja": [
+        "カメラの動き"
+      ],
+      "ko": [
+        "카메라 움직임",
+        "카메라 워크"
+      ]
+    }
   },
   {
     "id": "director-3d",
@@ -9341,7 +9120,12 @@
     "keys": [
       "spaces.threeD.director.open"
     ],
-    "approved": {},
+    "approved": {
+      "zh-CN": "导演台",
+      "zh-TW": "導演台",
+      "ja": "ディレクター",
+      "ko": "디렉터"
+    },
     "forbidden": {}
   },
   {
@@ -9354,8 +9138,17 @@
       "canvas.miniTool.video.remove-bg.label",
       "model-catalog:descriptions.bria-eraser"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "去除",
+      "zh-TW": "去除",
+      "ja": "削除",
+      "ko": "제거"
+    },
+    "forbidden": {
+      "ja": [
+        "除去"
+      ]
+    }
   },
   {
     "id": "text-3",
@@ -9369,8 +9162,17 @@
       "timeline.text.body",
       "timeline.text.bodyEmpty"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "正文",
+      "zh-TW": "正文",
+      "ja": "本文",
+      "ko": "본문"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "內文"
+      ]
+    }
   },
   {
     "id": "motion-3",
@@ -9381,7 +9183,16 @@
       "timeline.webAnimation.goMake",
       "timeline.webAnimation.openInMotion"
     ],
-    "approved": {},
-    "forbidden": {}
+    "approved": {
+      "zh-CN": "动画",
+      "zh-TW": "動畫",
+      "ja": "アニメーション",
+      "ko": "애니메이션"
+    },
+    "forbidden": {
+      "ja": [
+        "モーション"
+      ]
+    }
   }
 ]
