@@ -179,19 +179,21 @@ class TermbaseRun {
    * @param language - Its language.
    * @param own - The approved word.
    * @param forms - The accepted forms and compounds.
+   * @param named - The approved words of the concepts the key names.
    * @returns True when the word is there.
    */
-  private usesWord(shown: string, language: string, own: string, forms: readonly string[]): boolean {
-    return forms.some((form) => shown.includes(form)) || this.withoutLongerWords(shown, language, own, forms).includes(own);
+  private usesWord(shown: string, language: string, own: string, forms: readonly string[], named: readonly string[]): boolean {
+    return forms.some((form) => shown.includes(form)) || this.withoutLongerWords(shown, language, own, [...forms, ...named]).includes(own);
   }
 
   /**
-   * The text with every other concept's approved word that contains this
-   * one blanked out, so that word does not pass for this one.
+   * The text with the approved words that contain this one blanked out,
+   * when they belong to concepts the key does not name, so another
+   * concept's word does not pass for this one.
    * @param shown - The translation as shown.
    * @param language - Its language.
    * @param own - This concept's approved word.
-   * @param keep - This concept's accepted forms and compounds, which stay.
+   * @param keep - Words that stay: this concept's forms and the words of the concepts the key names.
    * @returns The text to look for the word in.
    */
   private withoutLongerWords(shown: string, language: string, own: string, keep: readonly string[]): string {
@@ -226,7 +228,7 @@ class TermbaseRun {
       const own = entry.approved[language];
       if (word !== undefined) {
         this.findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${own ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
-      } else if (own && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds])) {
+      } else if (own && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds], approved)) {
         this.findings.push({ file: catalog, message: `${id} names ${entry.id} without "${own}": write the termbase's word, list the inflected form in accepted, or except the key. Found: ${value}` });
       }
     }
