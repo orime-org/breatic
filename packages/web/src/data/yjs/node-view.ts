@@ -41,7 +41,7 @@ import type {
   OutputCount,
 } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
-import { withCurrentModelNames, type DraftInfo } from '@breatic/shared';
+import { draftInfoSchema, withCurrentModelNames, type DraftInfo } from '@breatic/shared';
 
 /** The 6 content modalities that own a renderable payload. */
 export type Modality = 'text' | 'image' | 'audio' | 'video' | '3d' | 'web';
@@ -381,13 +381,8 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
  * @returns The draft, or undefined when the value is no draft.
  */
 export function validDraft(value: unknown): DraftInfo | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const d = value as Partial<Record<keyof DraftInfo, unknown>>;
-  const instant = typeof d.createdAt === 'string' || typeof d.createdAt === 'number';
-  const ratio = d.aspectRatio === null || typeof d.aspectRatio === 'string';
-  return typeof d.taskId === 'string' && typeof d.resultIndex === 'number' && instant && typeof d.duration === 'number' && ratio && typeof d.videoSeconds === 'number'
-    ? (value as DraftInfo)
-    : undefined;
+  // The stored value itself, so a node's data keeps its identity for the memos that read it.
+  return draftInfoSchema.safeParse(value).success ? (value as DraftInfo) : undefined;
 }
 
 /**

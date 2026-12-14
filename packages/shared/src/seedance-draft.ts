@@ -19,3 +19,17 @@ export const draftOfSchema = z.strictObject({
 
 /** The draft a final is made from. */
 export type DraftOf = z.infer<typeof draftOfSchema>;
+
+/**
+ * A Seedance 2.5 draft a result is, as it is stored and sent (`DraftInfo`): the node, its result cells, a history row's
+ * metadata, a clipboard and a paste's history items all hold this shape. `createdAt` is an ISO instant as the worker
+ * writes it, or epoch milliseconds.
+ */
+export const draftInfoSchema = z.object({
+  taskId: z.string().min(1).max(64),
+  resultIndex: z.number().int().min(0),
+  createdAt: z.union([z.string().min(1).max(40), z.number()]),
+  duration: z.number().nonnegative(),
+  aspectRatio: z.string().max(16).nullable(),
+  videoSeconds: z.number().nonnegative(),
+});

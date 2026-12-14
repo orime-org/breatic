@@ -679,8 +679,8 @@ export interface DraftInfo {
   taskId: string;
   /** Its place among the run's results; 0 for a run of one. */
   resultIndex: number;
-  /** When the result was delivered, as an ISO instant; a final can be made for `draft_valid_days` after it. */
-  createdAt: string;
+  /** When the result was delivered, as an ISO instant (or epoch milliseconds); a final can be made for `draft_valid_days` after it. */
+  createdAt: string | number;
   /** The draft's length in seconds. */
   duration: number;
   /** Its aspect ratio; null when the first frame or the source video decided it. */
