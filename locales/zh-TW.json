@@ -1332,7 +1332,7 @@
         "tracking_rejected": "模型不接受這個選區。換選區或描述後再追蹤。",
         "draft_missing": "這個樣片已不存在，沒有出成片。",
         "draft_unusable": "這個結果不是可以出成片的樣片，沒有出成片。",
-        "draft_no_access": "你已不能編輯這個樣片所在的 Project，沒有出成片。",
+        "draft_no_access": "你不能編輯這個樣片所在的 Project，沒有出成片。",
         "draft_expired": "這個樣片已超過 {days} 天，不能再出成片。請先重新生成樣片。"
       },
       "kind": {

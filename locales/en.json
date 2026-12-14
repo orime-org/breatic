@@ -1332,7 +1332,7 @@
         "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again.",
         "draft_missing": "This draft is no longer available, so no final was made.",
         "draft_unusable": "This result is not a draft that can be finished, so no final was made.",
-        "draft_no_access": "You can no longer edit the Project this draft is in, so no final was made.",
+        "draft_no_access": "This draft is in a Project you cannot edit, so no final was made.",
         "draft_expired": "This draft is more than {days, plural, one {# day} other {# days}} old and can no longer be finished. Make a new draft first."
       },
       "kind": {
