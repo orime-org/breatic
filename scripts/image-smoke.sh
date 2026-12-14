@@ -29,7 +29,7 @@ case "$IMAGE_KIND" in
   web)
     container=$(docker run -d --network none --add-host server:127.0.0.1 --add-host collab:127.0.0.1 "$TEST_IMAGE")
     trap 'docker rm -f "$container" >/dev/null' EXIT
-    for attempt in {1..20}; do
+    for _ in {1..20}; do
       if docker exec "$container" wget -qO- http://127.0.0.1/app-version.json > served-info.json; then break; fi
       sleep 1
     done
