@@ -7,7 +7,7 @@
  * step for a draft of several results, and is read by the worker, never sent with a request.
  */
 
-import { AppError, getNodeTaskConfig, getStorageAdapter, projectAuthService } from "@breatic/core";
+import { getNodeTaskConfig, getStorageAdapter, projectAuthService, ValidationError } from "@breatic/core";
 import { canEditContent, DRAFT_FINAL_MODEL, draftOfSchema, t, type TaskFailureReason } from "@breatic/shared";
 import { findLiveByStorageKey } from "@domain/asset/asset.repo.js";
 import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
@@ -78,7 +78,7 @@ export async function draftEstimateOf(
 }
 
 /**
- * A refusal of a final, a 400 whose sentence the panel shows.
+ * A refusal of a final, a 422 like every other gate's, whose sentence the panel shows.
  * @param reason - Why.
  * @param days - How many days a draft can be finished, for an expired one.
  * @returns The refusal.
@@ -87,7 +87,7 @@ function refusal(reason: Extract<TaskFailureReason, `draft_${string}`>, days?: n
   return {
     reason,
     ...(days === undefined ? {} : { detail: { days } }),
-    error: new AppError(400, t(`canvas.task.failure.${reason}`, days === undefined ? {} : { days })),
+    error: new ValidationError(t(`canvas.task.failure.${reason}`, days === undefined ? {} : { days })),
     log: { reason },
   };
 }

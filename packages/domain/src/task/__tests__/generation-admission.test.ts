@@ -488,10 +488,10 @@ describe("admitting a generation request", () => {
       expect((await admit(final(1))).outcome).toBe("admitted");
       vi.clearAllMocks();
       // Its first result failed and holds no reference.
-      expect((await refusedFinal(0)).status).toBe(400);
+      expect((await refusedFinal(0)).status).toBe(422);
     });
 
-    it("refuses a draft task that does not exist, one that failed, one this user cannot edit and one past its 14 days, each with 400 and its own reason", async () => {
+    it("refuses a draft task that does not exist, one that failed, one this user cannot edit and one past its 14 days, each with 422 and its own reason", async () => {
       const seen: Record<string, { reason: string; status: number | undefined }> = {};
       h.getTask.mockResolvedValue(null);
       seen.missing = await refusedFinal();
@@ -504,7 +504,7 @@ describe("admitting a generation request", () => {
       vi.clearAllMocks();
       h.getTask.mockResolvedValue(draftRow(15));
       seen.expired = await refusedFinal();
-      expect(Object.values(seen).map((s) => s.status)).toEqual([400, 400, 400, 400]);
+      expect(Object.values(seen).map((s) => s.status)).toEqual([422, 422, 422, 422]);
       expect(new Set(Object.values(seen).map((s) => s.reason)).size).toBe(4);
     });
 
@@ -514,7 +514,7 @@ describe("admitting a generation request", () => {
       h.getTask.mockResolvedValue(null);
       vi.clearAllMocks();
       const missing = await refusedFinal();
-      expect(refless.status).toBe(400);
+      expect(refless.status).toBe(422);
       expect(refless.reason).not.toBe(missing.reason);
     });
 
@@ -527,7 +527,7 @@ describe("admitting a generation request", () => {
       h.getTask.mockResolvedValue(draftRow(2, { projectId: OTHER_PID }));
       const viewer = await refusedFinal();
       expect(none).toEqual(viewer);
-      expect(none.status).toBe(400);
+      expect(none.status).toBe(422);
     });
 
     it("admits a final exactly when the draft has a reference, the user edits its Project and it is younger than 14 days (property)", async () => {
