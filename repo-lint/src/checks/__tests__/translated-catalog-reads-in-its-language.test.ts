@@ -208,4 +208,23 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
       'canvas.template.styleSet.s.category.a reads "Ink"',
     ]);
   });
+
+  it("reads every range, Traditional Chinese marks, tight Korean dashes and style punctuation (inner#2384 round 11)", () => {
+    const context = fakeContext({
+      "locales/zh-TW.json": JSON.stringify({ q: "還沒有帳號?", dash: "已鎖定 — 解鎖後才能修改" }),
+      "locales/ja.json": JSON.stringify({ mixed: "0〜2秒：始まり。2–4秒：終わり", spaced: "2 – 4 本" }),
+      "locales/ko.json": JSON.stringify({ tight: "글—로그라인", spaced: "고친다 — 관객이" }),
+      "locales/template-styles/ko.json": JSON.stringify({
+        canvas: { template: { styleSet: { s: { style: { b: { name: "크레용", still: "질감 40–60%, Crayon texture" } } } } } },
+      }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/zh-TW.json q reads "?" beside Chinese text',
+      'locales/zh-TW.json dash reads a single "—"',
+      'locales/ja.json mixed reads "–" between two values',
+      'locales/ja.json spaced reads "–" between two values',
+      'locales/ko.json tight reads "—" with no space beside it',
+      'locales/template-styles/ko.json canvas.template.styleSet.s.style.b.still reads "–" between two values',
+    ]);
+  });
 });
