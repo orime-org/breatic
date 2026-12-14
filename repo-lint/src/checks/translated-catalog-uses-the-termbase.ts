@@ -219,7 +219,6 @@ class TermbaseRun {
     const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
     const shown = readable(value);
     for (const { entry, exceptIn } of named) {
-      if (exceptIn[language]?.has(id) === true) this.usedExceptions.add(`${entry.id}|${language}|${id}`);
       const compounds = entry.compounds?.[language] ?? [];
       for (const compound of compounds) if (shown.includes(compound)) this.usedCompounds.add(`${entry.id}|${language}|${compound}`);
       const word = (entry.forbidden[language] ?? []).find((one) => {
@@ -227,9 +226,12 @@ class TermbaseRun {
         return kept.reduce((text, keep) => text.split(keep).join("\u0000"), shown).includes(one);
       });
       const own = entry.approved[language];
+      const missing = own !== undefined && own !== "" && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds], approved);
+      const excepted = exceptIn[language]?.has(id) === true;
+      if (missing && excepted) this.usedExceptions.add(`${entry.id}|${language}|${id}`);
       if (word !== undefined) {
         this.findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${own ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
-      } else if (own && exceptIn[language]?.has(id) !== true && !this.usesWord(shown, language, own, [...(entry.accepted?.[language] ?? []), ...compounds], approved)) {
+      } else if (missing && !excepted) {
         this.findings.push({ file: catalog, message: `${id} names ${entry.id} without "${own}": write the termbase's word, list the inflected form in accepted, or except the key. Found: ${value}` });
       }
     }
@@ -255,8 +257,8 @@ class TermbaseRun {
 
   /**
    * Reports listed keys that are no screen text, patterns that match none,
-   * compounds no text uses and per-language exceptions of keys the entry
-   * does not list.
+   * compounds no text uses and per-language exceptions that never take
+   * effect.
    */
   finish(): void {
     for (const { entry, keys, except, exceptIn } of this.concepts) {
@@ -265,7 +267,7 @@ class TermbaseRun {
       }
       for (const [language, ids] of Object.entries(exceptIn)) {
         for (const id of ids ?? []) {
-          if (!this.usedExceptions.has(`${entry.id}|${language}|${id}`)) this.findings.push({ file: TERMBASE, message: `${entry.id} excepts "${id}" in ${language}, which it does not list: drop it.` });
+          if (!this.usedExceptions.has(`${entry.id}|${language}|${id}`)) this.findings.push({ file: TERMBASE, message: `${entry.id} excepts "${id}" in ${language}, which never takes effect: drop it.` });
         }
       }
       if (!keys && !this.matched.has(entry.id)) this.findings.push({ file: TERMBASE, message: `${entry.id} matches no screen text: fix its English pattern.` });
