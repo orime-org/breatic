@@ -290,11 +290,11 @@ describe('notificationHeadline', () => {
     },
     ja: {
       completed: '{credits} クレジットの返金が完了しました',
-      rejected: '{credits} クレジットの返金リクエストは承認されませんでした',
+      rejected: '{credits} クレジットの返金申請は承認されませんでした',
     },
     ko: {
       completed: '{credits} 크레딧 환불이 완료되었습니다',
-      rejected: '{credits} 크레딧 환불 요청이 승인되지 않았습니다',
+      rejected: '{credits} 크레딧 환불 신청이 승인되지 않았습니다',
     },
   };
 

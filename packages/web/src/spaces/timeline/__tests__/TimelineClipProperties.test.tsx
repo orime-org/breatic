@@ -64,7 +64,7 @@ describe('TimelineClipProperties field input', () => {
     try {
       showFields();
       typeAndBlur(testId, '');
-      expect(screen.getByTestId('timeline-clip-field-error')).toHaveTextContent('请输入素材范围内的帧。');
+      expect(screen.getByTestId('timeline-clip-field-error')).toHaveTextContent('请输入素材内的帧区间。');
     } finally { act(() => { setLocale('en'); }); }
   });
 

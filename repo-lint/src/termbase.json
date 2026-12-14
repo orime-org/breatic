@@ -394,7 +394,12 @@
         "修改"
       ]
     },
-    "family": "change"
+    "family": "change",
+    "except": [
+      "activity.description",
+      "activity.empty",
+      "spaces.sizeCap.compound"
+    ]
   },
   {
     "id": "restore",
@@ -8488,7 +8493,6 @@
       "server.mini_tool.runTooLong",
       "server.mini_tool.tooManyOutputs",
       "server.model.input_limit.unsupported",
-      "spaces.sizeCap.compound",
       "spaces.webAnimation.executions",
       "timeline.webAnimation.dialog.description",
       "timeline.webAnimation.dialog.execute",
@@ -8521,7 +8525,8 @@
       "canvas.template.extreme-sports-run.name",
       "canvas.template.seamless-bridge.step.join",
       "canvas.template.section-mapped-score.step.join",
-      "chat.tool.failure.accountKey"
+      "chat.tool.failure.accountKey",
+      "spaces.sizeCap.compound"
     ]
   },
   {

@@ -47,7 +47,7 @@ const MESSAGES = [
   {
     name: 'full',
     en: 'Text not added: this Space is full.',
-    zhCN: '文字没有写入：这个空间已满。',
+    zhCN: '文字没有添加：这个空间已满。',
     args: [],
   },
 ] as const;
