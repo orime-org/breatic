@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 
 import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 import type { NodeHistoryEntry } from '@web/data/api/canvas';
@@ -67,13 +67,14 @@ describe('a draft\'s history row', () => {
     renderRow(generation({ model: 'Seedance 2.5', credits: 2, draft: DRAFT }));
     const row = screen.getByTestId('node-history-row');
     expect(row.textContent).toContain('Seedance 2.5');
-    expect(row.textContent).toMatch(/\bDraft\b/);
+    // The label is an element of its own beside the model; the row's text runs its parts together.
+    expect(within(row).getByText('Draft')).toBeInTheDocument();
   });
 
   it('says nothing of a draft on the final\'s row', () => {
     renderRow(generation({ model: 'Seedance 2.5', credits: 9 }));
     const row = screen.getByTestId('node-history-row');
     expect(row.textContent).toContain('Seedance 2.5');
-    expect(row.textContent).not.toMatch(/\bDraft\b/);
+    expect(within(row).queryByText('Draft')).toBeNull();
   });
 });
