@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { ProjectRole } from '@breatic/shared';
 /**
  * Shared studio-domain vocabulary used across the studio container, the
  * top-bar switcher, and the badge system.
@@ -19,4 +20,4 @@ export type {
 } from '@breatic/shared';
 
 /** Project-level role (DD §5.2). */
-export type ItemRole = 'owner' | 'editor' | 'viewer';
+export type ItemRole = ProjectRole;

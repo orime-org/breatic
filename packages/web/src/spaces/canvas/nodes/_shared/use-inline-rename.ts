@@ -49,7 +49,7 @@ export interface InlineRename {
 interface UseInlineRenameOptions {
   /** Display value seeded into the draft when editing starts. */
   current: string;
-  /** Viewer mode — editing is disabled (`startEdit` becomes a no-op). */
+  /** Viewer or commenter mode — editing is disabled (`startEdit` becomes a no-op). */
   readOnly?: boolean;
   /** Locked — the object's name is frozen, so editing is disabled (`startEdit` no-ops). */
   locked?: boolean;
@@ -68,7 +68,7 @@ interface UseInlineRenameOptions {
  * place; each consumer renders its own input + label markup around it.
  * @param root0 - The current value, length cap, read-only / locked flags, and commit callback.
  * @param root0.current - Display value seeded into the draft when editing starts.
- * @param root0.readOnly - Viewer mode — editing is disabled (`startEdit` no-ops).
+ * @param root0.readOnly - Viewer or commenter mode — editing is disabled (`startEdit` no-ops).
  * @param root0.locked - Locked — the name is frozen, so editing is disabled (`startEdit` no-ops).
  * @param root0.maxLength - Name length cap applied (with a trim) on commit.
  * @param root0.onRename - Called with the committed, non-blank name.

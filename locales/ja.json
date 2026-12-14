@@ -85,7 +85,7 @@
       "restore_limit_reached": "{limit, plural, other {この Studio のプランで持てる Project は最大 # 件です。ほかの Project をアーカイブするか、アップグレードすると復元できます。}}",
       "collaborator_limit_reached": "{limit, plural, =0 {この Project ではコラボレーターを追加できません。アップグレードすると追加できます。} other {この Project のコラボレーターは最大 # 人です。アップグレードするとさらに追加できます。}}",
       "collaborator_limit_reached_for_invitee": "この Project のコラボレーター枠は満員です。Owner に空きを作ってもらってください。",
-      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは Viewer だけです",
+      "only_viewer_can_request_upgrade": "ロールの昇格を申請できるのは Viewer と Commenter だけです",
       "no_active_owner": "この Project には現任の Owner がいません",
       "not_found": "Project が見つかりません",
       "archived": "この Project はアーカイブ済みのため閲覧のみです。",
@@ -148,7 +148,7 @@
       },
       "project_invite": {
         "subject": "{inviter} さんから {project} への招待が届いています",
-        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> として招待しています。",
+        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code> として招待しています。",
         "action": "招待を開く"
       },
       "studio_transfer": {
@@ -163,7 +163,7 @@
       },
       "role_upgrade": {
         "subject": "{requester} さんが {project} でより上位のロールを申請しています",
-        "lead": "<b>{requester}</b> さんが <b>{project}</b> で <code>{role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}}</code> になることを申請しています。",
+        "lead": "<b>{requester}</b> さんが <b>{project}</b> で <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}}</code> になることを申請しています。",
         "action": "この申請を確認する"
       },
       "project_join": {
@@ -222,7 +222,7 @@
       },
       "project_signup_invite": {
         "subject": "{inviter} さんが {project} に招待しています",
-        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} viewer {Viewer} other {Member}}</code> として招待しています。",
+        "lead": "<b>{inviter}</b> さんが Project <b>{project}</b> に <code>{role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}}</code> として招待しています。",
         "action": "登録して参加"
       },
       "studio_signup_invite": {
@@ -251,7 +251,7 @@
       "transparentSource": "このツールは透明部分のある動画には使えません。",
       "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
       "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。",
-      "lipSyncModelUnavailable": "このリップシンクモデルは利用できません。別のモデルを選んでください。",
+      "lipSyncModelUnavailable": "このデプロイではリップシンクを利用できません。",
       "lipSyncDurationOutOfRange": "{max, select, none {このモデルの結果は {min} 秒以上である必要があります。} other {このモデルの結果は {min}–{max} 秒である必要があります。}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {人物トラッキングで処理できる動画は {min} 秒以上です。} other {人物トラッキングで処理できる動画は {min}–{max} 秒です。}}",
       "lipSyncTooManyPeople": "リップシンクは一度に最大 {max} 人まで対応します。",
@@ -1311,8 +1311,8 @@
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
         "tracking_empty": "選択した対象が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
         "lipsync_no_face": "{person, select, none {使用する範囲で顔が見つからない人物がいます。その人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。} other {使用する範囲で人物 {person} の顔が見つかりません。この人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。}}",
-        "lipsync_rejected": "{person, select, none {モデルがある人物の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。} other {モデルが人物 {person} の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えるか、別のモデルを選んでから、もう一度実行してください。}}",
-        "lipsync_model_failed": "{person, select, none {モデルがある人物のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。} other {モデルが人物 {person} のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行するか、別のモデルを選んでください。}}",
+        "lipsync_rejected": "{person, select, none {モデルがある人物の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えてから、もう一度実行してください。} other {モデルが人物 {person} の動画またはセリフ音声を受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}セリフ音声か範囲を変えてから、もう一度実行してください。}}",
+        "lipsync_model_failed": "{person, select, none {モデルがある人物のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行してください。} other {モデルが人物 {person} のリップシンクを完了できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行してください。}}",
         "tracking_rejected": "モデルがこの選択範囲を受け付けませんでした。選択範囲か説明を変えて、もう一度追跡してください。"
       },
       "kind": {
@@ -1762,6 +1762,7 @@
         "dialogueStartInvalid": "0 秒以上の時間を入力してください。",
         "dialogueStartPastEnd": "{last} 秒以前の時間を入力してください。動画の終わりより後には設定できません。",
         "dialogueTimingHint": "動画の先頭からの時間です。各音声内の無音は保持されます。",
+        "syncModeLabel": "音声と動画の長さが違うとき",
         "identifyingPeople": "人物を検出中…",
         "peopleEmpty": "対象人物が見つかりません。再検出するか、別の動画を選択してください。",
         "peopleIdle": "人物を検出して対象を選択します。",
@@ -3826,7 +3827,7 @@
     "upgradeRequest": {
       "ariaLabel": "Editor 権限をリクエスト",
       "title": "Editor 権限をリクエスト",
-      "description": "現在この Project の Viewer です。Project Owner にメッセージを送り、Editor 権限をリクエストできます。",
+      "description": "現在この Project の {role} です。Project Owner にメッセージを送り、Editor 権限をリクエストできます。",
       "placeholder": "Project Owner へのメッセージ(任意)…",
       "submit": "リクエストを送信",
       "sending": "送信中…",
@@ -3844,6 +3845,7 @@
     }
   },
   "project": {
+    "editRightLost": "この Project は編集できなくなりました。",
     "leaveGuard": {
       "title": "作業中ですが移動しますか?",
       "description": "アップロード、編集、または実行がまだ完了していません。今移動すると失われる可能性があります。",
@@ -3954,7 +3956,7 @@
       "transferButton": "所有権を委譲…",
       "transferSelectPlaceholder": "メンバーを選択",
       "transferSend": "リクエストを送信",
-      "transferNoCandidates": "対象のメンバーがいません。まず同じ Studio に属する Editor または Viewer を追加してください。",
+      "transferNoCandidates": "対象のメンバーがいません。まず同じ Studio に属する Editor、Commenter、または Viewer を追加してください。",
       "transferSuccess": "{name} に委譲リクエストを送信しました。",
       "transferFailed": "委譲リクエストを送信できませんでした。もう一度お試しください。",
       "transferPending": "{name} の承諾を待っています。",
@@ -4041,6 +4043,7 @@
         "failed": "名前の変更に失敗しました。もう一度お試しください。"
       }
     },
+    "annotatedReadOnlyNotice": "この Space の変更は現在保存されません。書いた注釈とコメントは保存されます。",
     "readOnlyNotice": "この Space は現在閲覧のみです —— 変更を加えても保存されません。",
     "lockedAria": "ロック中",
     "document": {
@@ -4637,7 +4640,7 @@
         "filterEmpty": "条件に合うタスクはありません。"
       },
       "proposalBusy": "別の生成を送信中です。",
-      "readOnlyCreate": "Viewer はモデルを追加・インポート・生成できません。",
+      "readOnlyCreate": "Viewer と Commenter はモデルを追加・インポート・生成できません。",
       "force": {
         "low_poly_skips_parts": "スマートローポリではパーツ分割できません。",
         "parts_geometry_only": "パーツ分割はジオメトリのみ生成します。",
@@ -4801,7 +4804,6 @@
       "placed": "「{name}」に置きました",
       "viewPlaced": "表示",
       "placing": "動画を Canvas に置いているところです。",
-      "readOnlyNotice": "共同作業の人数が上限に達したため、注釈は今は表示のみです。新規作成・修正・書き出しは引き続き使えます。",
       "reexport": "もう一度書き出す",
       "replies": "返信 {count} 件",
       "sourceLabel": "元のアニメーション",
@@ -4821,7 +4823,8 @@
       "comment": "Canvas に注釈を追加",
       "shortcuts": "キーボードショートカット"
     },
-    "disabledTooltip": "Editor 権限が必要です"
+    "disabledTooltip": "Editor 権限が必要です",
+    "commentDisabledTooltip": "Commenter 権限が必要です"
   },
   "viewportToolbar": {
     "aria": "ビューポートツール",
@@ -4848,6 +4851,7 @@
   "role": {
     "owner": "Owner",
     "editor": "Editor",
+    "commenter": "Commenter",
     "viewer": "Viewer"
   },
   "share": {
@@ -4860,7 +4864,8 @@
     "invalidEmail": "有効なメールアドレスを入力してください。",
     "role": {
       "view": "Viewer",
-      "edit": "Editor"
+      "edit": "Editor",
+      "comment": "Commenter"
     },
     "inviteSentPendingSignup": "{email} は未登録です。登録を案内する招待メールを送信しました。",
     "awaitingSignup": "登録待ち",
@@ -4937,6 +4942,7 @@
       "studioTransferHint": "承認すると Studio の Admin になります",
       "projectTransferHint": "承認すると Project の Owner になります",
       "invitedAsEditor": "Editor として参加",
+      "invitedAsCommenter": "Commenter として参加",
       "invitedAsViewer": "Viewer として参加"
     },
     "expiresLabel": {
@@ -4973,6 +4979,7 @@
       "role": {
         "owner": "Owner",
         "editor": "Editor",
+        "commenter": "Commenter",
         "viewer": "Viewer"
       },
       "title": "最近",
@@ -5030,6 +5037,7 @@
       "badge": {
         "roleOwner": "Owner",
         "roleEditor": "Editor",
+        "roleCommenter": "Commenter",
         "roleViewer": "Viewer",
         "typePersonal": "個人",
         "typeTeam": "チーム",
@@ -5389,7 +5397,7 @@
       "memberJoined": "{actor} が Project に参加しました",
       "memberRemoved": "{actor} がメンバーを削除しました",
       "memberLeft": "{actor} が Project から退出しました",
-      "memberRoleChanged": "{actor} がメンバーのロールを {role} に変更しました",
+      "memberRoleChanged": "{actor} がメンバーのロールを {role, select, owner {Owner} editor {Editor} commenter {Commenter} viewer {Viewer} other {{role}}} に変更しました",
       "ownershipTransferred": "{actor} が Project の所有権を移譲しました",
       "spaceCreated": "{actor} が Space {spaceName} を作成しました",
       "spaceDeleted": "{actor} が Space {spaceName} を削除しました",
@@ -5421,7 +5429,7 @@
     "loadingTitle": "リクエストを開いています…",
     "loadingBody": "少々お待ちください。",
     "title": "{kind, select, studio_invite {Studio に招待されています} project_invite {Project に招待されています} role_upgrade {権限の変更を求められています} project_join {参加リクエスト} project_transfer {Project を引き継ぐよう求められています} studio_transfer {Studio を引き継ぐよう求められています} other {回答が必要です}}",
-    "body": "{kind, select, studio_invite {{actor} さんが {entity} に {role, select, maintainer {Maintainer} guest {Guest} other {Member}} として招待しています。} project_invite {{actor} さんが {entity} に {role, select, editor {Editor} viewer {Viewer} other {Member}} として招待しています。} role_upgrade {{actor} さんが {entity} で {role, select, editor {Editor} viewer {Viewer} owner {Owner} other {{role}}} になることを申請しています。} project_join {{actor} さんが {entity} への参加をリクエストしています。} project_transfer {{actor} さんが {entity} の Owner をあなたに引き継ごうとしています。} studio_transfer {{actor} さんが {entity} の Admin をあなたに引き継ごうとしています。} other {{actor} さんが {entity} についてあなたの回答を待っています。}}",
+    "body": "{kind, select, studio_invite {{actor} さんが {entity} に {role, select, maintainer {Maintainer} guest {Guest} other {Member}} として招待しています。} project_invite {{actor} さんが {entity} に {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} other {Member}} として招待しています。} role_upgrade {{actor} さんが {entity} で {role, select, editor {Editor} commenter {Commenter} viewer {Viewer} owner {Owner} other {{role}}} になることを申請しています。} project_join {{actor} さんが {entity} への参加をリクエストしています。} project_transfer {{actor} さんが {entity} の Owner をあなたに引き継ごうとしています。} studio_transfer {{actor} さんが {entity} の Admin をあなたに引き継ごうとしています。} other {{actor} さんが {entity} についてあなたの回答を待っています。}}",
     "reason": "コメント：{message}",
     "confirm": "{kind, select, role_upgrade {承認} project_join {承認} other {承諾する}}",
     "decline": "{kind, select, role_upgrade {却下} project_join {拒否} other {辞退する}}",
@@ -5883,6 +5891,23 @@
       "title": "ページのバージョンが古くなっています",
       "description": "このページは古いバージョンのため、今回の操作は完了していません。再読み込みすると続行できます。",
       "refresh": "更新"
+    },
+    "accountSwitch": {
+      "switched": {
+        "title": "別のアカウントに切り替わりました",
+        "description": "別のウィンドウで {email} としてログインしました。再読み込みするとこのアカウントで続行します。",
+        "action": "再読み込み"
+      },
+      "reSignedIn": {
+        "title": "再ログインしました",
+        "description": "別のウィンドウで再ログインしました。再読み込みすると続行できます。",
+        "action": "再読み込み"
+      },
+      "ended": {
+        "title": "ログインが無効になりました",
+        "description": "このウィンドウのログインは無効になりました。もう一度ログインしてください。",
+        "action": "再ログイン"
+      }
     }
   },
   "timeline": {
@@ -6143,5 +6168,11 @@
       "commentGone": "このコメントは削除されました",
       "threadGone": "この注釈は削除されました"
     }
+  },
+  "annotationSend": {
+    "sending": "送信中",
+    "failed": "送信できませんでした",
+    "retry": "再試行",
+    "discard": "破棄"
   }
 }

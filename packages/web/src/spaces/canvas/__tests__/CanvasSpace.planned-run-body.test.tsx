@@ -176,7 +176,7 @@ beforeEach(() => {
   http.limits = {
     referencePoolCap: 10, nodeHistoryPageSize: 20, understandMaxBytes: 20_971_520, understandLongMediaMaxBytes: 2_147_483_648,
     waveformMaxSeconds: 600, waveformMaxBytes: 200_000_000, quoteDebounceMs: 0,
-    lipSync: { models: [{ name: 'lipsync-configured-a', minSeconds: 1, maxSeconds: null }], tracking: { minSeconds: 0.5, maxSeconds: 600 }, maxPeople: 2, maxDialogues: 8 },
+    lipSync: { model: { minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: 600 }, maxPeople: 2, maxDialogues: 8 },
   };
   canvasApi.resetLimitsCache();
   useCanvasStore.getState().reset();

@@ -13,7 +13,7 @@ After completing installation:
 3. Use the **+** button in the project's Space bar to add a **Document** Space. Name it “Script and brief” and write the story or requirements. If you started with a Document Space, use that one.
 4. Add one or more **Canvas** Spaces for your scenes or creative directions. Give each a meaningful name, then upload references or add nodes to begin working.
 5. Switch between Spaces using their tabs; use the Space list to find and manage the project's other Spaces. Use chat and the canvas tools to generate and refine assets with a configured provider.
-6. Share the project with permitted collaborators and choose their access permissions.
+6. Share the project with permitted collaborators and choose their role: an **Editor** can change everything, a **Commenter** can see everything and write, reply to and resolve annotations, comments and sticky notes but change nothing else, and a **Viewer** can only look. Where this manual says what a Viewer cannot do, the same goes for a Commenter, apart from annotations. A Commenter or Viewer can ask the Owner for Editor access from their role tag in the top bar.
 
 A small spinning mark at the far left of a Space tab means this browser currently knows of ongoing work in that Space, including collaborator tasks reflected in its current state. It keeps updating while another Space is shown. Hover a busy tab to see its full name and running status.
 

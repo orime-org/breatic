@@ -23,6 +23,9 @@ import { authApi } from '@web/data/api/auth';
 import { DesktopSignInView } from '@web/pages/auth/DesktopSignInPage';
 import { useCurrentUserStore } from '@web/stores';
 
+// inner#2399: the other pages of the site hear this page's own sign-in and sign-out.
+const accountChannel = vi.hoisted(() => ({ announceSignedIn: vi.fn(), announceSignedOut: vi.fn() }));
+vi.mock('@web/data/session/account-channel', () => accountChannel);
 vi.mock('@web/data/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@web/data/api/auth')>('@web/data/api/auth');
   return { ...actual, authApi: { desktopHandoff: vi.fn(), logout: vi.fn(async () => undefined), options: vi.fn() } };
@@ -113,6 +116,7 @@ describe('DesktopSignInPage', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Use another account' }));
     expect(authApi.logout).toHaveBeenCalled();
     expect(useCurrentUserStore.getState().user).toBeNull();
+    expect(accountChannel.announceSignedOut).toHaveBeenCalled();
   });
 
   it('names the app the deployment ships, not one the address asks for', async () => {

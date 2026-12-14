@@ -27,6 +27,7 @@ import { expect, request } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { registerAccount } from '../helpers/signup';
+import { NO_SESSION } from '../helpers/session';
 
 /** Credentials nobody else will hold. */
 function freshCredentials(): { email: string; password: string } {
@@ -46,7 +47,7 @@ test.describe('a new account and its trial credits', () => {
     ).toBe(true);
 
     // Registration and the studio through the real endpoints.
-    const api = await request.newContext({ baseURL });
+    const api = await request.newContext({ baseURL, storageState: NO_SESSION });
     const made = freshCredentials();
     await registerAccount(api, made);
 

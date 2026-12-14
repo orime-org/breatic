@@ -81,7 +81,7 @@ export function MotionFrameCard({ testId, point, boundary, container, onClose, c
   const anchorStyle = React.useMemo((): React.CSSProperties => (point === null
     ? { left: '50%', top: '100%' }
     : { left: `${point.x * 100}%`, top: `${point.y * 100}%` }), [point]);
-  return <Popover open onOpenChange={changeOpen}>
+  return <Popover open onOpenChange={changeOpen} keepWithoutEditRight>
     <PopoverAnchor asChild><span className='pointer-events-none absolute size-0' style={anchorStyle} /></PopoverAnchor>
     <PopoverContent data-testid={testId} container={container} side={point === null ? 'top' : 'right'} align={point === null ? 'center' : 'start'} sideOffset={point === null ? 8 : POINT_OFFSET}
       collisionBoundary={boundary} collisionPadding={8} onInteractOutside={keepOpen} onEscapeKeyDown={leaveWordsToTheBox} onOpenAutoFocus={focusCard}

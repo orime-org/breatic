@@ -78,4 +78,4 @@ Check: if this held press is sent again, where does the resend go?
 
 ## Signing in
 
-**Do not sign in from inside a case.** Pages open signed in as the slot's first account through the `test` exported by `tests/helpers/slot.ts`, and every sign-in counts against the `login` limit in `config/rate-limits.yaml`, which the whole suite shares. Only a case whose subject is switching accounts signs in itself.
+**Do not sign in from inside a case.** Pages open signed in as the slot's first account through the `test` exported by `tests/helpers/slot.ts`, and every sign-in counts against the `login` limit in `config/rate-limits.yaml`, which the whole suite shares. Only a case whose subject is switching accounts signs in itself, and it signs in from a context made with `NO_SESSION` (`tests/helpers/session.ts`): a sign-in ends the session its request carried, and `browser.newContext()` and `request.newContext()` inherit the slot's cookie, so signing in there ends the session every other case of the slot is using.

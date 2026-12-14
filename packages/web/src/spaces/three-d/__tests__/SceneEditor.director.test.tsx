@@ -272,6 +272,17 @@ describe('looking through a camera from the console (design 3.4, 3.8)', () => {
   });
 });
 
+describe('dragging the view of a locked camera (inner#2291)', () => {
+  it.each([
+    ['tells an Editor the camera is locked', 'editor', true],
+    ['tells a user who can only look nothing', 'viewer', false],
+  ] as const)('%s', async (_title, role, told) => {
+    await setup([camera(CAM, 1, { locked: true })], role);
+    act(() => h.viewport?.onPilotLocked?.());
+    expect(h.toast.warning.mock.calls.map((call) => call[0])).toEqual(told ? [label('cameraLocked')] : []);
+  });
+});
+
 describe('the object toolbar with cameras and lights (design 3.3)', () => {
   const tool = (key: string): HTMLElement => within(screen.getByTestId('scene-object-menu')).getByRole('button', { name: t(`spaces.threeD.${key}`) });
 

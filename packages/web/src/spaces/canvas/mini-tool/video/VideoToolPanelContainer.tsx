@@ -31,10 +31,10 @@ import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
-import type { CanvasEraseLimits, CanvasExpandLimits } from '@web/data/api/canvas';
+import type { CanvasEraseLimits, CanvasExpandLimits, CanvasLipSyncLimits } from '@web/data/api/canvas';
 import { useTrackedBox } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
 import { useTrackingCost } from '@web/spaces/canvas/mini-tool/video/use-tracking-cost';
-import { cutsOutsideGrid, splitCuts, VideoToolControls, type LipSyncChoices } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
+import { cutsOutsideGrid, splitCuts, VideoToolControls } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
 import { useVideoToolModels } from '@web/spaces/canvas/mini-tool/video/use-video-tool-models';
 import { usePlannedVideoQuote } from '@web/spaces/canvas/mini-tool/video/use-planned-video-quote';
 import type { PlannedVideoFacts, PlannedVideoPress } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
@@ -130,8 +130,8 @@ export interface VideoToolPanelContainerProps {
   expand?: CanvasExpandLimits;
   /** The most outputs one run of this tool creates (config `executions[tool].max_outputs`). */
   maxOutputs?: number;
-  /** The lip-sync models to choose from, the tracking range and the caps (`GET /canvas/limits` `lipSync`). */
-  lipSync?: LipSyncChoices;
+  /** The lip-sync model's range, the tracking range and the caps (`GET /canvas/limits` `lipSync`). */
+  lipSync?: CanvasLipSyncLimits;
 }
 
 /**
@@ -188,23 +188,20 @@ function eraseOutsideGrid(draft: VideoToolDraftById['video.erase'], frameCount: 
 }
 
 /**
- * Why a complete lip-sync draft cannot run with the chosen model (canvas design §4 lip-sync row; execution design §9.3,
- * §13.3, §13.4), by the check admission runs (`lipsyncRangeCheck`): the chosen model is no longer offered, its result lasts
- * outside the model's seconds, or the source range it uses lies outside the tracking model's; a model without a maximum is
- * judged on its minimum only.
+ * Why a complete lip-sync draft cannot run on the configured model (inner#2047, inner#2403), by the check admission runs (`lipsyncRangeCheck`): its result lasts outside the model's seconds,
+ * or the source range it uses lies outside the tracking model's; a model without a maximum is judged on its minimum only.
+ * A draft's `params.modelId`, left by the model picker the panel once had, is ignored.
  * @param draft - The draft, every row bound.
  * @param grid - The selected version's grid.
  * @param realFrameCount - The selected version's real picture frames, V (§13.4).
- * @param lipSync - The offered models and the tracking range.
+ * @param lipSync - The model and tracking ranges.
  * @param t - The translator.
  * @returns The message naming the range, or undefined when the run fits or cannot be measured yet.
  * @throws {never} Never.
  */
-function lipSyncRangeBlock(draft: VideoToolDraftById['video.lip-sync'], grid: VideoPlanGrid, realFrameCount: number, lipSync: LipSyncChoices,
+function lipSyncRangeBlock(draft: VideoToolDraftById['video.lip-sync'], grid: VideoPlanGrid, realFrameCount: number, lipSync: CanvasLipSyncLimits,
   t: (key: string, params?: Record<string, string | number>) => string): string | undefined {
-  const model = lipSync.models.find((entry) => entry.name === (draft.params.modelId ?? lipSync.models[0]?.name));
-  // A model the list dropped asks for another, as the generate panel does.
-  if (model === undefined) return draft.params.modelId === undefined ? undefined : t('canvas.generatePanel.modelUnavailable');
+  const { model } = lipSync;
   const dialogues = draft.params.dialogues.flatMap((row) => {
     const duration = draft.inputs.find((input) => input.inputId === row.audioInputId)?.mediaInfo?.duration;
     return row.personId === null || row.audioInputId === null || duration === undefined ? [] : [{ dialogueId: row.dialogueId, personId: row.personId, audioInputId: row.audioInputId, startTime: row.startTime, duration }];

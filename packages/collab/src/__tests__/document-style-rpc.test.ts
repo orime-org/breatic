@@ -104,7 +104,7 @@ function defaultId(): unknown {
  * @param role - The caller's role.
  * @returns The response.
  */
-async function send(request: Omit<SpaceRpcRequest, "id">, role: "editor" | "viewer" = "editor") {
+async function send(request: Omit<SpaceRpcRequest, "id">, role: "editor" | "commenter" | "viewer" = "editor") {
   return handleSpaceRpc({ hocuspocus: hocuspocus() }, PID, { userId: "u-1", role }, { id: "r1", ...request } as SpaceRpcRequest);
 }
 
@@ -126,6 +126,19 @@ describe("roles", () => {
       { type: "documentStyle:makeDefault", payload: { id: IDS[0] } },
     ] as const) {
       const res = await send(request, "viewer");
+      expect(res).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+    }
+    expect(stored()).toEqual([]);
+  });
+
+  it("refuses a commenter for every style request exactly like a viewer", async () => {
+    for (const request of [
+      add(IDS[0], null),
+      { type: "documentStyle:update", payload: { id: IDS[0], name: "x" } },
+      { type: "documentStyle:remove", payload: { id: IDS[0] } },
+      { type: "documentStyle:makeDefault", payload: { id: IDS[0] } },
+    ] as const) {
+      const res = await send(request, "commenter");
       expect(res).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
     }
     expect(stored()).toEqual([]);

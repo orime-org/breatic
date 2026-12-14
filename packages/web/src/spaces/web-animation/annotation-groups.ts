@@ -9,6 +9,8 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import { readWebAnimationAnchor, type WebAnimationAnchor } from '@breatic/shared/space-content';
 
+import type { QueuedAnnotation } from '@web/stores/annotation-send-queue';
+
 /** The part of a BlockNote thread the panel reads. */
 export type AnnotationThread = Pick<ThreadData, 'id' | 'resolved' | 'deletedAt' | 'metadata' | 'comments'>;
 
@@ -23,6 +25,26 @@ export interface ListedAnnotation<T extends AnnotationThread = AnnotationThread>
 export interface AnnotationGroup<T extends AnnotationThread = AnnotationThread> {
   executionId: string;
   threads: ListedAnnotation<T>[];
+}
+
+/** An annotation sent and not yet written (inner#2291 design 7.1). */
+export interface SendingAnnotation {
+  id: string;
+  anchor: WebAnimationAnchor;
+  entry: QueuedAnnotation;
+}
+
+/**
+ * The annotations being sent, with where they point.
+ * @param queued - The new annotations the send queue holds for this Space.
+ * @returns Them, in send order.
+ * @throws {never} Never.
+ */
+export function sendingAnnotations(queued: readonly QueuedAnnotation[]): SendingAnnotation[] {
+  return queued.flatMap((entry) => {
+    const anchor = entry.write.type === 'annotation:thread:create' ? readWebAnimationAnchor(entry.write.payload.threadMetadata) : null;
+    return anchor === null ? [] : [{ id: entry.id, anchor, entry }];
+  });
 }
 
 /**
@@ -41,14 +63,15 @@ export function anchorOf(thread: Pick<AnnotationThread, 'deletedAt' | 'metadata'
  * @param options - How to list them.
  * @param options.order - Result ids in the execution list's order.
  * @param options.filter - `open` leaves resolved threads out.
- * @returns The groups, empty ones dropped.
+ * @param options.also - Results listed even with no thread.
+ * @returns The groups, other empty ones dropped.
  * @throws {never} Never.
  */
 export function annotationGroups<T extends AnnotationThread>(
   threads: readonly T[],
-  options: { order: readonly string[]; filter: 'open' | 'all' },
+  options: { order: readonly string[]; filter: 'open' | 'all'; also?: readonly string[] },
 ): AnnotationGroup<T>[] {
-  const byResult = new Map<string, ListedAnnotation<T>[]>();
+  const byResult = new Map<string, ListedAnnotation<T>[]>((options.also ?? []).map((id) => [id, []]));
   for (const thread of threads) {
     if (options.filter === 'open' && thread.resolved) continue;
     const anchor = anchorOf(thread);

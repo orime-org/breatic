@@ -183,7 +183,7 @@ export {
 export type { Voice, VoicePage } from "@shared/types/voice.js";
 export { sanitizeVoicePage } from "@shared/types/voice.js";
 
-export { ROLE_RANK } from "@shared/types/role.js";
+export { ROLE_RANK, hasRoleAtLeast, canEditContent, canComment, isCollaboratorRole, canRequestEditorAccess } from "@shared/types/role.js";
 export type { ProjectRole, ProjectMember } from "@shared/types/role.js";
 
 export type {
@@ -312,6 +312,23 @@ export type {
   DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/space-rpc.js";
+export {
+  AnnotationRpcRequestSchema,
+  AnnotationRpcErrorCodeSchema,
+  AnnotationRpcResponseSchema,
+  AnnotationThreadTargetSchema,
+  AnnotationThreadCreatePayloadSchema,
+  ANNOTATION_RPC_PREFIX,
+  ANNOTATION_DEFAULT_NAME,
+  NOTE_MAX_CHARS,
+} from "@shared/types/annotation-rpc.js";
+export type {
+  AnnotationRpcRequest,
+  AnnotationRpcErrorCode,
+  AnnotationRpcResponse,
+  AnnotationThreadTarget,
+  AnnotationThreadCreatePayload,
+} from "@shared/types/annotation-rpc.js";
 
 export {
   activityNewChannel,

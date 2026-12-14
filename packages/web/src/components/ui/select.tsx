@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -21,7 +22,7 @@ import { cn } from '@web/lib/utils';
  * Radix manages keyboard navigation (arrows, type-ahead), focus trapping,
  * and Portal-based rendering.
  */
-const Select = SelectPrimitive.Root;
+const Select = closesWithEditRight(SelectPrimitive.Root);
 const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 

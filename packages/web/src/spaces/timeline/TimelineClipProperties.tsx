@@ -189,7 +189,7 @@ function SoundFields({ spaceId, gain, mute, readOnly, onCommit }: SoundFieldsPro
     if (next !== storedPercent) onCommit({ gain: Math.min(TIMELINE_MAX_GAIN, next / 100), mute });
   }, [storedPercent, mute, onCommit]);
   const toggleMute = React.useCallback((checked: boolean): void => onCommit({ gain, mute: checked }), [gain, onCommit]);
-  // A Viewer reads the values as text, like every other field.
+  // A Viewer or Commenter reads the values as text, like every other field.
   if (readOnly) {
     return <div className='flex flex-col gap-1'>
       <span className={LABEL}>{t('timeline.audio.gain')}</span>

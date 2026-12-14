@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { CommentBody, ThreadData } from '@blocknote/core/comments';
+import type { ThreadStore } from '@blocknote/core/comments';
 import type { ProjectRole } from '@breatic/shared';
 import { useUserProfiles } from '@web/data/use-user-profiles';
 import { toast } from '@web/lib/toast';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced, postThreadReply, postThreadWrite, repliesTo, rewriteOf, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
@@ -19,7 +19,7 @@ export interface ThreadStoreCardProps {
   thread: ThreadData;
   /** What the card quotes where a Document card quotes its words: a time, a place. */
   quote: string;
-  store: YjsThreadStore;
+  store: ThreadStore;
   myRole: ProjectRole;
   viewerId: string | undefined;
   /** Whether this connection may write threads now. */
@@ -37,7 +37,7 @@ export interface ThreadStoreCardProps {
 
 /**
  * One thread of a store no editor holds (Motion annotations, media node annotations): the Document comment card;
- * replies, resolving and reopening write through the store, behind its size gate.
+ * replies and rewrites go to the send queue, resolving and reopening write through the store, behind its size gate.
  * @param props - The thread and the store it writes through.
  * @param props.thread - The thread.
  * @param props.quote - What the card quotes.
@@ -81,32 +81,37 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
       await write();
       return true;
     } catch (err) {
-      if (!(err instanceof SpaceFullError)) toast.error(failedMessage);
+      if (!alreadyAnnounced(err)) toast.error(failedMessage);
       return false;
     }
   }, [failedMessage]);
   const notify = useAnnotationNotices();
-  const onReply = React.useCallback(async (threadId: string, body: string): Promise<boolean> => {
-    if (body.trim() === '') return false;
+  const onReply = React.useCallback((threadId: string, body: string): boolean => {
     const before = thread.comments.filter((comment) => comment.deletedAt === undefined).map((comment) => ({ authorId: comment.userId, body: comment.body }));
-    const landed = await run(() => store.addComment({ threadId, comment: { body: asCommentBody(body.trim()) } }));
-    if (landed && noticeTarget) notify({ action: 'reply', body: body.trim(), thread: before }, noticeTarget(threadId), body);
-    return landed;
-  }, [run, store, thread.comments, noticeTarget, notify]);
+    return postThreadReply(store, {
+      threadId,
+      body,
+      failedMessage,
+      ...(noticeTarget === undefined ? {} : { onLanded: () => notify({ action: 'reply', body: body.trim(), thread: before }, noticeTarget(threadId), body) }),
+    });
+  }, [store, thread.comments, noticeTarget, notify, failedMessage]);
+  const replyGroup = React.useCallback((threadId: string): string | null => threadSendGroup(store, repliesTo(threadId)), [store]);
   const onResolve = React.useCallback((threadId: string): void => { void run(() => store.resolveThread({ threadId })); }, [run, store]);
   const onReopen = React.useCallback((threadId: string): void => { void run(() => store.unresolveThread({ threadId })); }, [run, store]);
   const onDelete = React.useCallback((threadId: string): void => { void run(() => store.deleteThread({ threadId })); }, [run, store]);
   const onDeleteReply = React.useCallback((threadId: string, commentId: string): void => { void run(() => store.deleteComment({ threadId, commentId })); }, [run, store]);
-  const onEdit = React.useCallback(
-    async (threadId: string, commentId: string, body: string): Promise<boolean> => {
-      const before = thread.comments.find((comment) => comment.id === commentId)?.body;
-      const landed = await run(() => store.updateComment({ threadId, commentId, comment: { body: asCommentBody(body) } }));
-      if (landed && noticeTarget) notify({ action: 'edit', before, body }, noticeTarget(threadId), body);
-      return landed;
-    },
-    [run, store, thread.comments, noticeTarget, notify],
-  );
+  const onEdit = React.useCallback((threadId: string, commentId: string, body: string): boolean => {
+    const before = thread.comments.find((comment) => comment.id === commentId)?.body;
+    return postThreadWrite(store, {
+      target: rewriteOf(commentId),
+      request: (at) => at.rewriteRequest(threadId, commentId, asCommentBody(body) as CommentBody),
+      text: body,
+      failedMessage,
+      ...(noticeTarget === undefined ? {} : { onLanded: () => notify({ action: 'edit', before, body }, noticeTarget(threadId), body) }),
+    }) !== null;
+  }, [store, thread.comments, noticeTarget, notify, failedMessage]);
+  const rewriteGroup = React.useCallback((commentId: string): string | null => threadSendGroup(store, rewriteOf(commentId)), [store]);
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
-    onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
-    onEdit={editable ? onEdit : undefined} allowMentions={noticeTarget !== undefined} />;
+    onReply={onReply} replyGroup={replyGroup} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
+    onEdit={editable ? onEdit : undefined} rewriteGroup={editable ? rewriteGroup : undefined} allowMentions={noticeTarget !== undefined} />;
 }

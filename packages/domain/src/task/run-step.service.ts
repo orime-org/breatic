@@ -23,6 +23,7 @@ import {
   withActorAdmission,
 } from "@breatic/core";
 import {
+  canEditContent,
   canvasSpaceDocName,
   fromNodeIdsOf,
   isFromNode,
@@ -69,7 +70,7 @@ export async function startRun(input: { userId: string; accessVersion: number; r
   const { userId, run } = input;
   const role = await projectAuthService.loadProjectRole(userId, run.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
-  if (role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
+  if (!canEditContent(role)) throw new ForbiddenError(t("server.error.forbidden"));
   const taskOf = new Map(run.steps.map((step) => [step.node_id, randomUUID()] as const));
   const budgetMs = getNodeTaskConfig().default_budget_ms;
   const opened = await withActorAdmission(userId, async (tx, identity) => {

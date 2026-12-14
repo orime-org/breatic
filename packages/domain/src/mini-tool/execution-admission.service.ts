@@ -5,6 +5,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, withActorAdmission, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
+  canEditContent,
   TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
   type MiniToolPlanDetectorProfile, type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
 } from "@breatic/shared";
@@ -653,7 +654,7 @@ export function lipSyncLayout(version: VideoPresentationVersion,
 }
 
 /**
- * Admit a lip-sync run (execution design §9.2, §9.3, §13.4): the selected model, the caps, the referenced people, the
+ * Admit a lip-sync run (inner#2047): the configured model, the caps, the referenced people, the
  * registered audio durations, the timeline and the used grid frames are checked and frozen. Each of the two models goes
  * out on its own keys, resolved once here: the plan freezes per model the key row and the route those keys give, and the
  * quote is each person's one lip-sync call and one SAM3 call per tracking clip, each only when our keys pay it, plus the
@@ -920,7 +921,7 @@ function framesPlan(request: Extract<MiniToolPlannedRequest, { tool: "video.extr
  * @param userId - The authenticated actor.
  * @returns The credits we hold (only what our keys pay, inner#2048 §12.4) and whether the payer's key pays the model calls.
  * @throws {NotFoundError} When the actor is not a member of the project.
- * @throws {ForbiddenError} When a viewer asks.
+ * @throws {ForbiddenError} When a viewer or commenter asks.
  * @throws {AppError} When admission would refuse the body.
  * @throws {Error} When a read fails.
  */
@@ -928,7 +929,7 @@ export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userI
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
-  if (role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
+  if (!canEditContent(role)) throw new ForbiddenError(t("server.error.forbidden"));
   const { plan, keyId } = await prepare(request);
   return { credits: plan.credits, ownKey: keyId !== null };
 }
@@ -943,7 +944,7 @@ export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userI
  * @param accessVersion - The original authenticated access epoch.
  * @returns Original identity and current status.
  * @throws {NotFoundError} When current Project membership is absent.
- * @throws {ForbiddenError} When a viewer starts work.
+ * @throws {ForbiddenError} When a viewer or commenter starts work.
  * @throws {ConflictError} When an identity is occupied.
  * @throws {ValidationError} When source, receipt or exact plan is invalid.
  * @throws {Error} When preparation, persistence or startup fails.
@@ -953,7 +954,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
-  if (role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
+  if (!canEditContent(role)) throw new ForbiddenError(t("server.error.forbidden"));
   const fingerprint = await hashMiniToolValue(request);
   const previous = await taskRepo.getMiniToolExecutionTask(request.run_id);
   if (previous !== null) return replay(previous, request, userId, fingerprint);

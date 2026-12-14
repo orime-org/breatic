@@ -1,6 +1,7 @@
 import * as React from 'react';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
@@ -21,7 +22,7 @@ import { cn } from '@web/lib/utils';
  *
  * Renders content in a portal. Default `align="center"`, `sideOffset={8}`.
  */
-const Popover = PopoverPrimitive.Root;
+const Popover = closesWithEditRight(PopoverPrimitive.Root);
 
 const PopoverTrigger = PopoverPrimitive.Trigger;
 

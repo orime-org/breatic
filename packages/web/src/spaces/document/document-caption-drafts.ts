@@ -70,7 +70,10 @@ function initialDraft(blockId: string, context: CaptionDraftContext): CaptionDra
  * @returns The reconciled snapshot.
  */
 function withFacts(draft: CaptionDraft, context: CaptionDraftContext): CaptionDraft {
-  const clean = !draft.dirty && !draft.composing;
+  // A draft held read-only is dropped when the right to edit returns: words typed before the loss are not written
+  // later (inner#2291 design 7.2).
+  const regained = draft.readOnly && !context.readOnly;
+  const clean = regained || (!draft.dirty && !draft.composing);
   const removed = draft.exists && !context.exists && draft.phase !== 'closed';
   return {
     ...draft,
@@ -80,7 +83,7 @@ function withFacts(draft: CaptionDraft, context: CaptionDraftContext): CaptionDr
     readOnly: context.readOnly,
     exists: context.exists,
     phase: draft.phase === 'closed' ? 'closed' : !context.exists ? 'retained' : context.readOnly ? 'suspended' : 'editing',
-    composing: removed ? false : draft.composing,
+    composing: removed || regained ? false : draft.composing,
     session: draft.session + (removed ? 1 : 0),
   };
 }

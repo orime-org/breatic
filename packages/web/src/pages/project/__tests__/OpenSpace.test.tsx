@@ -34,13 +34,15 @@ vi.mock('@web/pages/project/SpaceOutlet', async () => {
   );
   return {
     /**
-     * Shows whether the connection it reads is the tab's.
+     * Shows whether the connection it reads is the tab's, and the archive it was handed.
+     * @param props - The outlet props.
+     * @param props.archived - Whether the project is archived.
      * @returns The probe.
      */
-    SpaceOutlet: (): React.JSX.Element => {
+    SpaceOutlet: ({ archived }: { archived?: boolean }): React.JSX.Element => {
       const read = useSpaceConnection();
       return (
-        <span data-testid='body'>
+        <span data-testid='body' data-archived={String(archived)}>
           {read?.hasEverSynced === true ? 'synced' : 'none'}
         </span>
       );
@@ -121,5 +123,20 @@ describe('OpenSpace — the tab holds the connection, the body reads it', () => 
     );
     expect(screen.queryByTestId('body')).toBeNull();
     expect(useSocketMock).toHaveBeenCalled();
+  });
+
+  it.each([true, false])('hands the outlet archived=%s', (archived) => {
+    render(
+      <OpenSpace
+        projectId={PID}
+        spaceId={SID}
+        type='canvas'
+        active
+        visited
+        readOnly={archived}
+        archived={archived}
+      />,
+    );
+    expect(screen.getByTestId('body')).toHaveAttribute('data-archived', String(archived));
   });
 });

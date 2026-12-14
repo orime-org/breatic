@@ -14,6 +14,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@blocknote/core": "catalog:",
     "@breatic/core": "workspace:*",
     "@breatic/shared": "workspace:*",
     "@hocuspocus/extension-redis": "catalog:",
@@ -38,6 +39,7 @@
     "tsup": "catalog:",
     "tsx": "catalog:",
     "vitest": "catalog:",
-    "ws": "catalog:"
+    "ws": "catalog:",
+    "y-prosemirror": "catalog:"
   }
 }

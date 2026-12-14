@@ -62,7 +62,7 @@ export function useAgentColumnWidth(): AgentColumnWidthControls {
     if (!panel || !group) return;
 
     // Absent from the layout means the column is collapsed or the user is a
-    // viewer: no width to keep, nothing to restore.
+    // viewer or commenter: no width to keep, nothing to restore.
     const share = layout[AGENT_PANEL_ID];
     if (share === undefined) return;
 

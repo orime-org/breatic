@@ -103,6 +103,7 @@ function messageCalls(): MessageCall[] {
     sampleCanvas: "Board",
     sampleNode: "Hero",
     sampleSource: "Sketch",
+    sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
   };
   return [...source.matchAll(/\bt\("([\w.-]+)"(?:, (\{[^}]*\}))?\)/g)].map((m) => [
@@ -194,8 +195,25 @@ describe("what the guide says", () => {
   it("says Annotations is on a media node's menu, for viewers too, and that notes follow what the node shows", () => {
     expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
     const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
-    expect(item).toMatch(/viewers too \(theirs is the only item on their menu\)/);
+    expect(item).toMatch(/Commenters and Viewers too \(theirs is the only item on their menu\)/);
     expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
+  });
+
+  // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
+  // Lock and Delete only when the page hands it their handlers, which it does for an Editor and up (inner#2291 A12).
+  it("says a Commenter's or a Viewer's Space drawer menu has only View", () => {
+    const quote = (id: string): string => `"${t(id)}"`;
+    const drawer = section("Spaces").split(`opens ${quote("spaces.drawer.title")}`)[1]?.split(`opens ${quote("activity.header")}`)[0] ?? "";
+    expect(drawer).toContain(quote("spaces.drawer.action.view"));
+    const sentences = drawer.split(/(?<=\.) /);
+    const belowEditor = sentences.filter((s) => /commenter/i.test(s) && /viewer/i.test(s));
+    expect(belowEditor).toHaveLength(1);
+    expect(belowEditor[0]).toMatch(/only/i);
+    expect(belowEditor[0]).toContain(quote("spaces.drawer.action.view"));
+    for (const id of ["spaces.drawer.action.rename", "spaces.drawer.action.lock", "spaces.drawer.action.delete"]) {
+      expect(belowEditor[0]).not.toContain(quote(id));
+    }
+    expect(drawer).not.toContain(`A viewer's menu has no ${quote("spaces.drawer.action.rename")}`);
   });
 
   it("says the Space type row scrolls with the wheel and its arrow buttons, and names no arrow-key route", () => {
@@ -379,10 +397,27 @@ describe("what the guide says", () => {
     expect(doc).toMatch(/^Select text and press the speech bubble/m);
     expect(doc).toMatch(/"Comments" panel opens beside the text/);
     expect(doc).toMatch(/"Resolve" takes the highlight away and moves the card under "All", where "Reopen" brings it back/);
-    expect(doc).toMatch(/for whoever wrote the first comment or a project owner/);
+    expect(doc).toMatch(/for whoever wrote the first comment or the project's Owner/);
     expect(doc).toMatch(/Viewers can open the panel and read/);
     expect(doc).not.toMatch(/Not available yet|There is no slash menu/);
     expect(doc).not.toMatch(/marked not open yet\)/);
+  });
+
+  it("says what each role may do (inner#2291)", () => {
+    // Where the guide tells about members: a section of its own, or the top bar's list of them.
+    const members = section("Members") || section("The top bar");
+    expect(members).toMatch(/Owner\W[^.]*\bmanages?\b[^.]*\bmembers\b[^.]*\bproject\b/);
+    expect(members).toMatch(/Editor\W[^.;]*\b(changes?|edits?) everything\b/);
+    expect(members).toMatch(/Commenter\W[^.;]*\bsees everything\b[^.;]*\bannotations and comments\b/);
+    expect(members).toMatch(/Viewer\W[^.;]*\bonly (looks?|views?|sees)\b/);
+  });
+
+  it("says a comment not posted yet is closed to whoever may no longer comment, which a Commenter still may (inner#2291)", () => {
+    const comments = section("Document comments");
+    const sentence = comments.split(`"${t("spaces.document.comment.cannotWrite")}"`)[0]?.split(`"${t("spaces.document.comment.targetGone")}"`)[1] ?? "";
+    expect(sentence).toMatch(/\bno longer\b[^.]*\bcomment/);
+    expect(sentence).not.toMatch(/\bno longer edit\b/);
+    expect(comments).toMatch(/Commenter\W[^.]*\bstill\b/);
   });
 
   it("walks through the Shots row in the settings pill, and says each mode keeps its own prompt (inner#2192, inner#2037)", () => {
@@ -561,7 +596,7 @@ describe("what the guide says", () => {
   });
 
   it("says the user is an editor, since people who can only view get no chat, in the tool's description every call carries", () => {
-    expect(webSource("pages/project/ProjectPage.tsx")).toContain("collapsed || isViewer ? null");
+    expect(webSource("pages/project/ProjectPage.tsx")).toContain("collapsed || contentReadOnly ? null");
     const description: unknown = productGuide.description;
     expect(typeof description === "string" ? description.replace(/\s+/g, " ") : "").toContain(
       "You are talking to someone who can edit this project: people who can only view it do not get this chat.",
@@ -647,10 +682,17 @@ describe("what the guide says", () => {
     expect(section("When something is wrong")).toContain(`"${t("spaces.readOnlyNotice")}"`);
   });
 
+  it("names the notice a space with annotations shows when only they are saved", () => {
+    const sentence = t("spaces.annotatedReadOnlyNotice");
+    // A missing message comes back as its own id.
+    expect(sentence).not.toBe("spaces.annotatedReadOnlyNotice");
+    expect(section("When something is wrong")).toContain(`"${sentence}"`);
+  });
+
   it("says only the owner can invite", () => {
     expect(webSource("pages/project/chrome/top-bar/TopBar.tsx")).toContain("role === 'owner' ? <ShareDialog");
     const bar = section("The top bar");
-    expect(bar).toMatch(/The owner also has a person icon with a plus/);
+    expect(bar).toMatch(/The Owner also has a person icon with a plus/);
     expect(bar).toContain(`"${t("share.inviteButton")}"`);
   });
 
@@ -1062,7 +1104,7 @@ describe("what the guide says about each surface", () => {
   });
 
   it("says a transfer waits for the other member to accept", () => {
-    expect(section("The top bar")).toMatch(/Nothing changes until that member accepts: then they become the owner and the user becomes an editor/);
+    expect(section("The top bar")).toMatch(/Nothing changes until that member accepts: then they become the Owner and the user becomes an Editor/);
   });
 
   it("says a restored space comes back to the list, not as a tab", () => {
@@ -1117,7 +1159,8 @@ describe("what the guide says about each surface", () => {
   it("says what the read-only notice counts and what the leave prompt covers", () => {
     const wrong = section("When something is wrong");
     expect(wrong).toMatch(/every browser tab that has the space open counts, the user's own included/);
-    expect(wrong).toMatch(/local Canvas, Document or Motion edits \(such as an annotation\) have not synced/);
+    // Collab writes annotations, so a Motion Space holds no edits the page waits for (inner#2291).
+    expect(wrong).toMatch(/local Canvas or Document edits have not synced/);
     expect(wrong).toMatch(/background Space tabs of the current Project/);
     expect(wrong).toMatch(/connection banner's refresh button asks/);
     expect(wrong).toMatch(/browser's own refresh or tab close uses its native confirmation/);
@@ -1322,6 +1365,14 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     const motion = section("Motion spaces");
     expect(t("spaces.webAnimation.addAnnotation")).not.toBe("spaces.webAnimation.addAnnotation");
     expect(motion).toContain(q("spaces.webAnimation.addAnnotation"));
+  });
+
+  it("says an annotation being sent shows in its card and in the panel, and a reply in its card alone (inner#2291)", () => {
+    const sending = section("Motion spaces").split(/(?<=\.)\s/).filter((sentence) => sentence.includes(q("annotationSend.sending"))).join(" ");
+    expect(sending).toMatch(/\bannotation\b[^.;]*\bcard\b[^.;]*\bpanel\b/);
+    expect(sending).toMatch(/\brepl(?:y|ies)\b[^.;]*\bcard\b/);
+    // No words about a reply reach the panel before they turn to the annotation.
+    expect(sending).not.toMatch(/\brepl(?:y|ies)\b(?:(?!\bannotation\b)[^.;])*\bpanel\b/);
   });
 
   it("has the Timeline add web animations from the Project's results, with no way to make one while the web offers no Motion (inner#2246)", () => {

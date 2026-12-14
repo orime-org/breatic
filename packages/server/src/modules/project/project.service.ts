@@ -25,7 +25,7 @@ import { accountActivityRepo, claimFirstMilestone, db, enqueueAdsConversion, get
 import type { DbTx } from "@breatic/core";
 import { adClickFrom, t } from "@breatic/shared";
 import { NotFoundError, ForbiddenError, ConflictError } from "@breatic/core";
-import { ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, ROLE_RANK } from "@breatic/shared";
+import { ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, hasRoleAtLeast } from "@breatic/shared";
 import { getStudioProjectPageLimits } from "@server/config/limits.js";
 import {
   decodeProjectListCursor,
@@ -69,7 +69,7 @@ export async function assertAccess(
   if (role === null) {
     throw new NotFoundError(t("server.error.not_found"));
   }
-  if (ROLE_RANK[role] < ROLE_RANK[minRole]) {
+  if (!hasRoleAtLeast(role, minRole)) {
     throw new ForbiddenError(t("server.error.forbidden"));
   }
 }

@@ -67,7 +67,7 @@ export interface CreatedRequest {
  * @param input - Project, invitee, granted role, inviting owner, TTL, optional tx
  * @param input.projectId - The project the invite is into
  * @param input.invitedUserId - The registered user being invited
- * @param input.role - Granted project role (editor | viewer)
+ * @param input.role - Granted project role (editor | commenter | viewer)
  * @param input.invitedBy - The inviting owner's user id
  * @param input.expiresAt - When the invite times out (matches the notification TTL)
  * @param input.tx - Optional drizzle transaction handle

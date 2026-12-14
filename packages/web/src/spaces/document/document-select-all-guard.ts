@@ -149,7 +149,7 @@ function selectTier(tr: Transaction): boolean {
  * Replaces everything with one empty paragraph.
  *
  * Refused on an editor this client may not write to: the confirmation dialog
- * can outlive a demotion to viewer, and confirming would otherwise wipe
+ * can outlive a demotion to viewer or commenter, and confirming would otherwise wipe
  * locally while the server drops the update — a silent divergence.
  * @param editor - The editor to clear.
  * @returns Whether anything was written.

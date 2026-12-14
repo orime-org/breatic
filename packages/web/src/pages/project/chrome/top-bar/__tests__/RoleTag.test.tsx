@@ -38,6 +38,7 @@ const REQ = 'r-1';
 // `role`, which jsx-a11y reads as the ARIA attribute when it sees a literal.
 const OWNER: ProjectRole = 'owner';
 const VIEWER: ProjectRole = 'viewer';
+const COMMENTER: ProjectRole = 'commenter';
 
 /**
  * Render inside a fresh QueryClientProvider — the chip reads its own live
@@ -109,6 +110,16 @@ describe('RoleTag', () => {
     expect(
       screen.queryByTestId('role-tag-pending-icon'),
     ).not.toBeInTheDocument();
+  });
+
+  it('offers a commenter the same request form, under a Commenter label', async () => {
+    const user = userEvent.setup();
+    renderTag(<RoleTag role={COMMENTER} projectId={PID} />);
+    expect(screen.getByTestId('role-tag')).toHaveTextContent('Commenter');
+    await user.click(screen.getByTestId('role-tag'));
+
+    expect(await screen.findByTestId('role-tag-submit')).toBeInTheDocument();
+    expect(roleUpgradeRequestsApi.mine).toHaveBeenCalledWith(PID);
   });
 
   it('shows the outstanding request instead of a second form', async () => {

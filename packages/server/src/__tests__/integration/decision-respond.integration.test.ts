@@ -238,7 +238,7 @@ describe("accepting lands the flow's own write, and says where to go", () => {
 
   it("a role upgrade is approved by the owner and rewrites the role", async () => {
     const s = await seedScene();
-    const { id } = await roleUpgradeRequestsRepo.createPending({
+    const { id } = await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId: s.projectId,
       requesterUserId: s.memberId,
       requestedRole: "editor",
@@ -268,7 +268,7 @@ describe("accepting lands the flow's own write, and says where to go", () => {
     // pins the property rather than the old bug, because the way to lose it
     // again is for something to start consulting the notification once more.
     const s = await seedScene();
-    const { id } = await roleUpgradeRequestsRepo.createPending({
+    const { id } = await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId: s.projectId,
       requesterUserId: s.memberId,
       requestedRole: "editor",
@@ -297,7 +297,7 @@ describe("accepting lands the flow's own write, and says where to go", () => {
     // is gone closes the request for everybody, which is a conflict, not a
     // permission problem.
     const s = await seedScene();
-    const { id } = await roleUpgradeRequestsRepo.createPending({
+    const { id } = await roleUpgradeRequestsRepo.createPending({ fromRole: "viewer",
       projectId: s.projectId,
       requesterUserId: s.memberId,
       requestedRole: "editor",

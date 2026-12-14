@@ -20,7 +20,7 @@ export interface CanvasActions {
   onVideoBinding?: (nodeId: string, canonicalURL: string, snapshot: MediaPlayerVideoSnapshot) => void;
   /** Consumes the just-presented canonical frame before its drawing buffer clears. */
   onVideoFrame?: (nodeId: string, canonicalURL: string, frame: PresentedMediaFrame) => void;
-  /** Opens Extract frames on a video node in the chosen mode (tools design §4 camera menu); absent for viewers. */
+  /** Opens Extract frames on a video node in the chosen mode (tools design §4 camera menu); absent for viewers and commenters. */
   openFrameTool?: (nodeId: string, mode: FrameMode) => void;
   /**
    * Persist a node's new display name to the Yjs doc (frontend-owned write,
@@ -29,7 +29,7 @@ export interface CanvasActions {
   renameNode: (nodeId: string, name: string) => void;
   /**
    * Delete an edge from the Yjs doc (frontend-owned write). Bound to the
-   * scissors affordance on a selected edge; a no-op for read-only viewers.
+   * scissors affordance on a selected edge; a no-op for read-only viewers and commenters.
    */
   deleteEdge: (edgeId: string) => void;
   /**
@@ -47,7 +47,7 @@ export interface CanvasActions {
    * Open a file picker for an empty media node and fill THAT node with the
    * upload — the double-click / Upload-menu path. The canvas holds the file
    * input + project context; the wrapper binds each node's id + modality (the
-   * accept filter). A no-op for read-only viewers / text nodes (text edits in
+   * accept filter). A no-op for read-only viewers and commenters / text nodes (text edits in
    * place instead).
    */
   activateNodeUpload: (nodeId: string, modality: Modality) => void;
@@ -55,7 +55,7 @@ export interface CanvasActions {
    * Persist a Group's manual resize (group redesign): the Group's new
    * position + width/height, plus its members' positions which ReactFlow already
    * corrected during the resize so they stay put. Bound to the Group's
-   * `NodeResizer` `onResizeEnd`; a no-op for read-only viewers.
+   * `NodeResizer` `onResizeEnd`; a no-op for read-only viewers and commenters.
    */
   commitGroupResize: (
     groupId: string,

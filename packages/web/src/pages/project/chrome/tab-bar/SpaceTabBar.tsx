@@ -23,7 +23,7 @@ import {
   horizontalListSortingStrategy,
 } from '@dnd-kit/sortable';
 
-import { MAX_SPACES_PER_PROJECT, type ProjectRole } from '@breatic/shared';
+import { MAX_SPACES_PER_PROJECT, type ProjectRole, canEditContent } from '@breatic/shared';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { chromeBarBox } from '@web/pages/project/chrome/bar-box';
 
@@ -644,7 +644,7 @@ export function SpaceTabBar({
             reason pops up by itself the moment the project fills.
             suppressTooltipFocusOpen: closing the dialog hands focus back to
             the button, which would open the tooltip the same way. */}
-        {currentUserRole === 'viewer' ? null : (
+        {currentUserRole !== undefined && !canEditContent(currentUserRole) ? null : (
           <Tooltip disableHoverableContent>
             <NewSpaceDialog
               onCreate={onCreate}

@@ -16,7 +16,7 @@
  *
  * THE ROLE DOES NOT COME INTO IT HERE. Neither carrier reaches a viewer:
  * `DocumentEditor` gates the block strip on `!readOnly`, and the bubble bar
- * is handed the same bit and keeps itself away. A gate here would be a
+ * is handed `mayComment` and keeps itself away. A gate here would be a
  * second answer to a question already answered one layer up.
  */
 

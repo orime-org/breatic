@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import type { ProjectRole, SpaceType } from '@breatic/shared';
+import { canComment, type ProjectRole, type SpaceType } from '@breatic/shared';
 
 import { DOC_NAME_BUILDERS } from '@web/data/yjs/space-connection';
 import { SpaceReadOnlyNotice } from '@web/pages/project/SpaceReadOnlyNotice';
@@ -16,15 +16,31 @@ interface SpaceOutletProps {
   spaceId: string;
   type: SpaceType;
   /**
-   * Read-only mode for the current user (viewer role). Goes to BOTH the body,
+   * Read-only mode for the current user (viewer and commenter roles). Goes to BOTH the body,
    * which gates editing on it, and the notice, which stays quiet on it.
    */
   readOnly?: boolean;
   /**
-   * The current user's role on the project. Goes to the body only: the notice
-   * asks whether this person may write at all, which `readOnly` answers.
+   * The current user's role on the project. Goes to the body, and with
+   * `readOnly` and the Space type decides whether the size notice shows (`mayAdd`).
    */
   myRole?: ProjectRole;
+  /** Whether the project is archived; goes to the body. */
+  archived?: boolean;
+}
+
+/** Space types whose annotations a commenter writes, each counting against the Space's size cap. */
+const ANNOTATED_TYPES: ReadonlySet<SpaceType> = new Set<SpaceType>(['canvas', 'document', 'web_animation']);
+
+/**
+ * Whether the user can add anything to this Space, so its size cap concerns them.
+ * @param readOnly - Whether the body is read-only for the user.
+ * @param role - Their role on the project (an archived project reads as viewer).
+ * @param type - The Space's type.
+ * @returns True for an editor, and for a commenter where notes go.
+ */
+function mayAdd(readOnly: boolean | undefined, role: ProjectRole | undefined, type: SpaceType): boolean {
+  return !readOnly || (role !== undefined && canComment(role) && ANNOTATED_TYPES.has(type));
 }
 
 /**
@@ -39,7 +55,8 @@ interface SpaceOutletProps {
  * @param root0.spaceId - The id of the Space to render.
  * @param root0.type - The Space type used to resolve the body component.
  * @param root0.readOnly - Read-only mode for the current user; goes to the body and the notice.
- * @param root0.myRole - The current user's role on the project; goes to the body.
+ * @param root0.myRole - The current user's role on the project; goes to the body and decides the size notice.
+ * @param root0.archived - Whether the project is archived; goes to the body.
  * @returns The Space body and its notice, or an error message for an unknown type.
  */
 export function SpaceOutlet({
@@ -48,6 +65,7 @@ export function SpaceOutlet({
   type,
   readOnly,
   myRole,
+  archived,
 }: SpaceOutletProps): React.JSX.Element {
   // Hidden by a switch of Space and shown again, the caret goes back into the
   // last element focused in this Space if it was still there on hide
@@ -84,9 +102,10 @@ export function SpaceOutlet({
   // to answer for its own — one place, and each type's body stays out of it.
   //
   // `readOnly` goes to BOTH: the body uses it to gate editing, and the notice
-  // uses it to stay quiet for a viewer, whose read-only is their role rather
-  // than something the server took away. The size notice (inner#1790) is not
-  // shown to a viewer either: they cannot add anything, so the cap is not theirs.
+  // uses it to stay quiet for a viewer or commenter, whose read-only is their role rather
+  // than something the server took away. The size notice (inner#1790) goes to
+  // whoever can add to this Space: an editor, or a commenter where notes count
+  // against the cap. A viewer adds nothing and never sees it.
   // Both stack in one top-centre container, read-only first.
   return (
     <div
@@ -98,13 +117,14 @@ export function SpaceOutlet({
     >
       <div className='pointer-events-none absolute top-2.5 left-1/2 z-10 flex w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-1.5'>
         <SpaceReadOnlyNotice readOnly={readOnly} spaceType={type} />
-        {!readOnly && contentDocName !== undefined ? <SpaceSizeNotice docName={contentDocName} /> : null}
+        {mayAdd(readOnly, myRole, type) && contentDocName !== undefined ? <SpaceSizeNotice docName={contentDocName} /> : null}
       </div>
       <Body
         projectId={projectId}
         spaceId={spaceId}
         readOnly={readOnly}
         myRole={myRole}
+        archived={archived}
       />
     </div>
   );

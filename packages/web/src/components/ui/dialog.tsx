@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
 import { ScrollArea } from '@web/components/ui/scroll-area';
+import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
@@ -37,10 +38,7 @@ import { cn } from '@web/lib/utils';
  * overlay by mis-applying the Sheet rule. Reverted because the modal
  * dialog consumers (NewSpaceDialog / MembersModal) need modal semantics.
  */
-const Dialog = (
-  props: React.ComponentProps<typeof DialogPrimitive.Root>,
-) => <DialogPrimitive.Root {...props} />;
-Dialog.displayName = 'Dialog';
+const Dialog = closesWithEditRight(DialogPrimitive.Root);
 
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;

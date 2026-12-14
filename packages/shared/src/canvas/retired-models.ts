@@ -18,6 +18,15 @@ export const RETIRED_MODELS: Readonly<Record<string, string>> = {
   "kling-video-o3-4k-image-to-video": "kling-v4.0-image-to-video",
   "kling-v3-pro-motion": "seedance-2.5-flash-motion-control",
   "recraft-v4.1-pro-text-to-vector": "gpt-image-2.6-sunburst-text-to-image",
+  // inner#2403: lip-sync runs on sync-lipsync-3 alone.
+  "sync-lipsync-2-pro": "sync-lipsync-3",
+  "sync-lipsync-2": "sync-lipsync-3",
+  "bytedance-latentsync": "sync-lipsync-3",
+  "veed-lipsync": "sync-lipsync-3",
+  "veed-lipsync-v2": "sync-lipsync-3",
+  "pixverse-lipsync": "sync-lipsync-3",
+  "kling-lipsync": "sync-lipsync-3",
+  "bytedance-lipsync": "sync-lipsync-3",
 };
 
 /** The fields of a canvas node's data that name a model. */

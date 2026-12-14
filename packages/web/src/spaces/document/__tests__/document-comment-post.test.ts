@@ -22,7 +22,7 @@
  * TDD: red because `postComment` does not exist yet.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { CommentsExtension } from '@blocknote/core/comments';
@@ -33,7 +33,12 @@ import { buildDocumentEditor } from '@web/spaces/document/build-document-editor'
 import {
   DOCUMENT_COMMENT_DRAFT_RANGE,
 } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -51,7 +56,7 @@ afterEach(() => {
  * @returns The editor and the document behind it.
  */
 function open(): { editor: Editor; doc: Y.Doc } {
-  const doc = new Y.Doc();
+  const doc = newSpaceDoc();
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(doc),
     comments: { doc, readWho: () => ({ role: 'editor', viewerId: 'u1' }) },
@@ -181,11 +186,13 @@ describe('postComment', () => {
 
     const comments = editor.getExtension(CommentsExtension)!;
     const store = comments.threadStore;
-    const realCreate = store.createThread.bind(store);
-    store.createThread = async (options): Promise<never> => {
+    // The thread is opened through `createThreadOn`, which carries the words to collab (inner#2291).
+    const opener = store as unknown as { createThreadOn: (options: never, segments?: never) => Promise<unknown> };
+    const realCreate = opener.createThreadOn.bind(store);
+    opener.createThreadOn = async (options, segments): Promise<never> => {
       const view = editor.prosemirrorView!;
       view.dispatch(view.state.tr.delete(range.from, range.to));
-      return (await realCreate(options)) as never;
+      return (await realCreate(options, segments)) as never;
     };
 
     const posted = await postComment(editor, 'racing a deletion');
@@ -205,11 +212,13 @@ describe('postComment', () => {
 
     const comments = editor.getExtension(CommentsExtension)!;
     const store = comments.threadStore;
-    const realCreate = store.createThread.bind(store);
-    store.createThread = async (options): Promise<never> => {
+    // The thread is opened through `createThreadOn`, which carries the words to collab (inner#2291).
+    const opener = store as unknown as { createThreadOn: (options: never, segments?: never) => Promise<unknown> };
+    const realCreate = opener.createThreadOn.bind(store);
+    opener.createThreadOn = async (options, segments): Promise<never> => {
       const view = editor.prosemirrorView!;
       view.dispatch(view.state.tr.insertText('xx ', run.from));
-      return (await realCreate(options)) as never;
+      return (await realCreate(options, segments)) as never;
     };
 
     const posted = await postComment(editor, 'about bravo');

@@ -190,7 +190,7 @@ export interface SocketConnection {
  *
  * It hangs off the socket's META connection rather than the seat index. Seats
  * exclude meta documents and read-only connections by definition, so a
- * viewer's socket holds no seat anywhere and asking the index who owns it
+ * viewer's or commenter's socket holds no seat anywhere and asking the index who owns it
  * would never answer. A socket has exactly one meta connection, so this writes
  * once per refresh however many Spaces the member has open — which is why the
  * loop returns at the first one rather than carrying on.

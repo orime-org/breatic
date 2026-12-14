@@ -59,32 +59,17 @@ executions:
       model_fps: 16
     max_duration_seconds: 180
     max_target_side: 4096
-  # Lip-sync (inner#2047): each person's crop is sent to the selected single-person model; each model's seconds are its
-  # vendor's, written once as provider rejects (config/provider/media/video.yaml), as are the tracker's; where the
-  # vendor's limit depends on the plan (sync-lipsync-3), the reject holds the limit we offer.
+  # Lip-sync (inner#2047): each person's crop is sent to the one lip-sync model (inner#2403: the user picks no model, as
+  # with every other video mini-tool); its seconds are its vendor's, written once as provider rejects
+  # (config/provider/media/video.yaml), as are the tracker's; where the vendor's limit depends on the plan
+  # (sync-lipsync-3), the reject holds the limit we offer.
   video.lip-sync:
     container_class: "MiniToolContainerStd4"
     precheck_seconds: 300
     max_outputs: 1
-    models:
-      - name: "sync-lipsync-3"
-        crop_size: 512
-      - name: "sync-lipsync-2-pro"
-        crop_size: 512
-      - name: "sync-lipsync-2"
-        crop_size: 512
-      - name: "bytedance-latentsync"
-        crop_size: 512
-      - name: "veed-lipsync"
-        crop_size: 512
-      - name: "veed-lipsync-v2"
-        crop_size: 512
-      - name: "pixverse-lipsync"
-        crop_size: 512
-      - name: "kling-lipsync"
-        crop_size: 720
-      - name: "bytedance-lipsync"
-        crop_size: 512
+    model:
+      name: "sync-lipsync-3"
+      crop_size: 512
     tracking:
       model: "sam3-video-rle"
     max_people: 2

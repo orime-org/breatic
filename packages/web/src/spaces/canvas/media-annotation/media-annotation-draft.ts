@@ -4,8 +4,8 @@
 /**
  * Writing a media annotation (inner#2222 DD §7.1), after Motion's `annotation-draft.ts`. The one
  * writer is `transitionMediaAnnotationDraft`; its effects pause playback, ask before throwing text
- * away, write the thread and toast. The draft keeps the picture it was started on, which is the
- * one the thread is written on.
+ * away and hand the note to the send queue, which owns it from then on (inner#2291 design 7.1).
+ * The draft keeps the picture it was started on, which is the one the thread is written on.
  */
 
 import type { MarkObject, MediaAnnotationAnchor } from '@breatic/shared';
@@ -17,7 +17,7 @@ export type DraftAnchor = Omit<MediaAnnotationAnchor, 'media'>;
 export type MediaAnnotationDraftState =
   | { status: 'idle' }
   | {
-    status: 'writing' | 'sending';
+    status: 'writing';
     media: string;
     anchor: DraftAnchor;
     text: string;
@@ -40,8 +40,6 @@ export type MediaAnnotationDraftEvent =
   | { type: 'type'; media: string; time: number | null; text: string }
   /** Send what is written, on the frame on screen now. */
   | { type: 'send'; time: number | null; frame: number | null }
-  | { type: 'written' }
-  | { type: 'write_failed'; reason: string }
   | { type: 'cancel'; confirmed: boolean }
   /** The node went away, the user may no longer write, or the node changed picture: no question asked. */
   | { type: 'drop' };
@@ -51,7 +49,6 @@ export type MediaAnnotationDraftEffect =
   | { type: 'pause' }
   | { type: 'confirm_discard' }
   | { type: 'write'; anchor: MediaAnnotationAnchor; text: string }
-  | { type: 'toast_failed'; reason: string }
   /** Let go of the selected annotation (inner#2222 DD §7.2). */
   | { type: 'deselect' };
 
@@ -191,7 +188,7 @@ function advance(state: MediaAnnotationDraftState, event: MediaAnnotationDraftEv
           if (state.text.trim() === '') return stay;
           const anchor = onScreen(state.anchor, state.timeFromPlayhead, event.time, event.frame);
           return {
-            state: { ...state, status: 'sending', anchor },
+            state: MEDIA_ANNOTATION_DRAFT_IDLE,
             effects: [{ type: 'write', anchor: { media: state.media, ...anchor }, text: state.text }],
           };
         }
@@ -200,16 +197,6 @@ function advance(state: MediaAnnotationDraftState, event: MediaAnnotationDraftEv
           return { state, effects: [{ type: 'confirm_discard' }] };
         case 'drop':
           return IDLE;
-        default:
-          return stay;
-      }
-    case 'sending':
-      switch (event.type) {
-        case 'written':
-        case 'drop':
-          return IDLE;
-        case 'write_failed':
-          return { state: { ...state, status: 'writing' }, effects: [{ type: 'toast_failed', reason: event.reason }] };
         default:
           return stay;
       }

@@ -41,7 +41,7 @@ import { bodyLayerMark } from '@web/spaces/document/document-body-focus';
  * @param root0 - Space body props supplied by the project space outlet.
  * @param root0.spaceId - ID of the document space.
  * @param root0.projectId - ID of the owning project.
- * @param root0.readOnly - True for a viewer; the body goes read-only.
+ * @param root0.readOnly - True for a viewer or commenter; the body goes read-only.
  * @param root0.myRole - This user's role on the project.
  * @returns The document editor, or a loading placeholder while it mounts.
  */

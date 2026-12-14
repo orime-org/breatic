@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { ThreadStore } from '@blocknote/core/comments';
 import * as React from 'react';
 
 /**
@@ -11,7 +11,7 @@ import * as React from 'react';
  * @returns The threads.
  * @throws {never} Never.
  */
-export function useThreads(store: YjsThreadStore | null): ThreadData[] {
+export function useThreads(store: ThreadStore | null): ThreadData[] {
   const [threads, setThreads] = React.useState<ThreadData[]>(() => (store === null ? [] : [...store.getThreads().values()]));
   React.useEffect(() => {
     if (store === null) {

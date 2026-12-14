@@ -18,7 +18,7 @@
  * answers it by marking the highlight as one not to paint.
  */
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { CommentsExtension } from '@blocknote/core/comments';
@@ -27,11 +27,16 @@ import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DOCUMENT_COMMENT_DRAFT_RANGE } from '@web/spaces/document/document-comment-draft-range';
-import { postComment } from '@web/spaces/document/document-comment-post';
+import { postComment } from '@web/spaces/document/__tests__/post-comment';
+import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import {
-  replyToThread,
   resolveThread,
 } from '@web/spaces/document/document-comment-thread-actions';
+import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+
+// Collab writes every annotation (inner#2291); this stands in for it.
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
+  (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -66,8 +71,8 @@ function open(doc: Y.Doc, viewerId: string): Editor {
  * @returns Both editors, the first already holding one line.
  */
 function twoClients(): { mine: Editor; theirs: Editor } {
-  const ours = new Y.Doc();
-  const peer = new Y.Doc();
+  const ours = newSpaceDoc();
+  const peer = newSpaceDoc();
   ours.on('update', (update: Uint8Array, origin: unknown) => {
     if (origin !== peer) Y.applyUpdate(peer, update, ours);
   });
@@ -143,7 +148,7 @@ describe('a comment made by one of two people', () => {
     const { mine, theirs } = twoClients();
     const threadId = await comment(mine, 'have a look at this');
 
-    await replyToThread(theirs, threadId, 'looking now');
+    await theirs.getExtension(CommentsExtension)!.threadStore.addComment({ threadId, comment: { body: asCommentBody('looking now') as never } });
 
     const thread = threadsOf(mine).get(threadId) as { comments: unknown[] };
     expect(thread.comments).toHaveLength(2);

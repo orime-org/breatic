@@ -25,6 +25,7 @@ import { seedNode } from '../helpers/mini-tool';
 import { MADE_BY_SMOKE } from '../helpers/project';
 import { test } from '../helpers/slot';
 import { visibleSpace } from '../helpers/space';
+import { NO_SESSION } from '../helpers/session';
 
 /** How long one cheapest generation may take to land (the model's `generation_time` is 120 s). */
 const GENERATION_WAIT_MS = 5 * 60_000;
@@ -87,7 +88,7 @@ test('generations past the running-task limit queue, start in turn and cancel wh
   let projectId: string | undefined;
   try {
     runScript('set-smoke-tier.ts', { userId, tier: 'base' });
-    context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, storageState: NO_SESSION });
     const api = context.request;
     await dataOf(await api.post('/api/v1/auth/login', { data: admin }), 'sign the admin in');
     await dataOf(

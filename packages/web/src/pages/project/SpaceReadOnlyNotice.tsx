@@ -17,8 +17,8 @@ interface SpaceReadOnlyNoticeProps {
    */
   readOnly?: boolean;
   /**
-   * The Space's type. A Motion Space says its own sentence: only its annotations live in the document, while making,
-   * modifying and exporting go through the server and keep working (#1490 design §7.3).
+   * The Space's type. A seat limit holds back only what a page writes into the document itself: annotations are
+   * written by collab (inner#2291) and keep saving, and a Motion Space writes nothing else, so it says nothing.
    */
   spaceType?: SpaceType;
 }
@@ -30,7 +30,7 @@ interface SpaceReadOnlyNoticeProps {
  * ## What it does and does not announce
  *
  * Only a connection-level degrade — the document is at the ceiling its tier
- * allows, or that ceiling could not be resolved at all. A viewer is told
+ * allows, or that ceiling could not be resolved at all. A viewer or commenter is told
  * nothing (read-only is their role, not something taken away), the project
  * meta document never reaches here, and a refused document is out of scope
  * (which is not the same as saying somebody else reports it — see the note in
@@ -63,8 +63,8 @@ interface SpaceReadOnlyNoticeProps {
  * around it, reads write access as unknown, and so shows nothing.
  * @param root0 - Who is looking.
  * @param root0.readOnly - True when this person's role is view-only.
- * @param root0.spaceType - The Space's type, which picks the sentence.
- * @returns The notice, or null when this connection's read-only is not a degrade.
+ * @param root0.spaceType - The Space's type, which decides whether to say so and in which sentence.
+ * @returns The notice, or null when this connection's read-only is not a degrade or holds nothing back.
  */
 export function SpaceReadOnlyNotice({
   readOnly = false,
@@ -74,12 +74,12 @@ export function SpaceReadOnlyNotice({
   const { writeAccess, status } = useSpaceConnection();
 
   // The server sends ONE flag for three different causes (collab
-  // `hooks/auth.ts`: `readOnly = kind === "meta" || role === "viewer" ||
+  // `hooks/auth.ts`: `readOnly = kind === "meta" || !canEditContent(role) ||
   // atCapacity`) and the wire carries no reason. So "did the server say no" is
   // not the question — "was this person's editing taken away" is. Two of those
   // three causes are ruled out from what this side already knows:
   //
-  //   the role  — a viewer is read-only in every Space, always. Nothing was
+  //   the role  — a Viewer or Commenter is read-only in every Space, always. Nothing was
   //               taken away, so there is nothing to announce. It comes from
   //               the caller, because a connection does not carry a role.
   //   meta      — no client may ever write it. Ruled out by construction:
@@ -102,7 +102,8 @@ export function SpaceReadOnlyNotice({
   // resolved. The two are deliberately NOT distinguished — from where the user
   // sits they are one event with one answer (user 2026-08-14).
   const degraded = writeAccess === 'denied' && status !== 'authFailed';
-  if (readOnly || !degraded) return null;
+  if (readOnly || !degraded || spaceType === 'web_animation') return null;
+  const annotated = spaceType === 'canvas' || spaceType === 'document';
 
   return (
     <SpaceNoticePill
@@ -124,7 +125,7 @@ export function SpaceReadOnlyNotice({
         </Button>
       )}
     >
-      {t(spaceType === 'web_animation' ? 'spaces.webAnimation.readOnlyNotice' : 'spaces.readOnlyNotice')}
+      {t(annotated ? 'spaces.annotatedReadOnlyNotice' : 'spaces.readOnlyNotice')}
     </SpaceNoticePill>
   );
 }

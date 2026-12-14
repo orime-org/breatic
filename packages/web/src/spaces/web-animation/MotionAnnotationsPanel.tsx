@@ -11,7 +11,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useUserProfiles } from '@web/data/use-user-profiles';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import { annotationGroups, type ListedAnnotation } from '@web/spaces/web-animation/annotation-groups';
+import { annotationGroups, type ListedAnnotation, type SendingAnnotation } from '@web/spaces/web-animation/annotation-groups';
 import { threadSummary } from '@web/lib/comment-body-text';
 import type { AnnotationFilter } from '@web/spaces/web-animation/use-motion-annotations';
 import { MotionPanel, formatMotionTime } from '@web/spaces/web-animation/motion-parts';
@@ -56,9 +56,38 @@ const AnnotationItem = React.memo(function AnnotationItem({ item, author, active
   </Button>;
 });
 
+/** One annotation being sent. */
+interface SendingItemProps {
+  item: SendingAnnotation;
+  active: boolean;
+  onOpen: (id: string) => void;
+}
+
+/**
+ * One annotation sent and not yet written (inner#2291 design 7.1): its time, its words, and that it is on its way or failed.
+ * @param props - The annotation.
+ * @returns The item.
+ * @throws {never} Never.
+ */
+const SendingItem = React.memo(function SendingItem({ item, active, onOpen }: SendingItemProps): React.JSX.Element {
+  const t = useTranslation();
+  const open = React.useCallback((): void => onOpen(item.id), [onOpen, item.id]);
+  const { status, text } = item.entry;
+  return <Button type='button' variant={null} size={null} data-testid={`motion-sending-${item.id}`} data-thread-id={item.id} aria-current={active ? 'true' : undefined} onClick={open}
+    className={cn('flex w-full gap-2 px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
+    <span className='mt-0.5 w-10 shrink-0 text-2xs tabular-nums text-muted-foreground'>{formatMotionTime(item.anchor.timeSeconds)}</span>
+    <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+      <span className={cn('line-clamp-2 text-xs', status === 'sending' && 'opacity-60')}>{text}</span>
+      <span className={cn('text-2xs', status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground')}>{t(status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}</span>
+    </span>
+  </Button>;
+});
+
 /** The annotation panel's props. */
 interface MotionAnnotationsPanelProps {
   threads: readonly ThreadData[];
+  /** The annotations sent and not yet written, after the written ones of their result. */
+  sending: readonly SendingAnnotation[];
   /** How many live threads are unresolved, as the bar's badge counts them. */
   openCount: number;
   /** Result ids in the execution list's order. */
@@ -92,11 +121,11 @@ interface MotionAnnotationsPanelProps {
  * @returns The panel.
  * @throws {never} Never.
  */
-export const MotionAnnotationsPanel = React.memo(function MotionAnnotationsPanel({ threads, openCount, order, rowOf, activeThreadId, filter, onFilter, viewportRef, onOpen, onClose }: MotionAnnotationsPanelProps): React.JSX.Element {
+export const MotionAnnotationsPanel = React.memo(function MotionAnnotationsPanel({ threads, sending, openCount, order, rowOf, activeThreadId, filter, onFilter, viewportRef, onOpen, onClose }: MotionAnnotationsPanelProps): React.JSX.Element {
   const t = useTranslation();
   const showOpen = React.useCallback((): void => onFilter('open'), [onFilter]);
   const showAll = React.useCallback((): void => onFilter('all'), [onFilter]);
-  const groups = React.useMemo(() => annotationGroups(threads, { order, filter }), [threads, order, filter]);
+  const groups = React.useMemo(() => annotationGroups(threads, { order, filter, also: sending.map((item) => item.anchor.executionId) }), [threads, sending, order, filter]);
   const live = threads.filter((thread) => thread.deletedAt === undefined);
   const authorIds = React.useMemo(() => groups.flatMap((group) => group.threads.map((item) => item.thread.comments[0]?.userId ?? '')).filter(Boolean), [groups]);
   const profiles = useUserProfiles(authorIds);
@@ -114,6 +143,7 @@ export const MotionAnnotationsPanel = React.memo(function MotionAnnotationsPanel
             <h4 className='truncate px-3 pb-1 pt-2.5 text-2xs font-medium text-muted-foreground'>{row === undefined ? t('spaces.webAnimation.unlistedResult') : webAnimationTitle(row, t)}</h4>
             {group.threads.map((item) => <AnnotationItem key={item.id} item={item} author={profiles.get(item.thread.comments[0]?.userId ?? '')?.name ?? null}
               active={item.id === activeThreadId} onOpen={onOpen} />)}
+            {sending.filter((item) => item.anchor.executionId === group.executionId).map((item) => <SendingItem key={item.id} item={item} active={item.id === activeThreadId} onOpen={onOpen} />)}
           </section>;
         })}
     </ScrollArea>

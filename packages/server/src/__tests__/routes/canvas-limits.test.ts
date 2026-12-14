@@ -6,11 +6,11 @@
  * gate anything (#1782, #2175): config yaml → GET /canvas/limits.
  *
  * inner#2047 (execution design §13.3 duration bounds row, §13.4 admission and quote row; restore DD server rows `/canvas/limits` lipSync
- * and lipSyncChoices): the panel reads the lip-sync choices from `lipSync`, null where the deployment offers none. Each
- * offered model's seconds and the tracker's come only from provider rejects through domain `modelSecondsRange`, in the
- * names `eraseLimits` uses (`minSeconds`, `maxSeconds`); `config/mini-tools.yaml` gives the model list, the tracker's name
- * and the two caps. A model whose vendor states no longest call keeps `maxSeconds: null` (the panel then checks only its
- * shortest, web lip-sync range test); a tracker with no longest clip, or an empty model list, offers no lip-sync.
+ * and lipSyncLimits): the panel reads the lip-sync limits from `lipSync`, null where the deployment offers none. Each
+ * the model's seconds and the tracker's come only from provider rejects through domain `modelSecondsRange`, in the
+ * names `eraseLimits` uses (`minSeconds`, `maxSeconds`); `config/mini-tools.yaml` gives the one model (inner#2403), the
+ * tracker's name and the two caps. A model whose vendor states no longest call keeps `maxSeconds: null` (the panel then
+ * checks only its shortest, web lip-sync range test); a tracker with no longest clip offers no lip-sync.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -158,20 +158,19 @@ describe("GET /canvas/limits", () => {
     /** Seconds per model as its provider rejects state them; `unbounded` states no longest call. */
     const RANGES: Record<string, { minSeconds: number; maxSeconds: number | null }> = {
       "lipsync-first": { minSeconds: 1.5, maxSeconds: 300 },
-      "lipsync-second": { minSeconds: 2, maxSeconds: 15 },
       "lipsync-unbounded": { minSeconds: 1, maxSeconds: null },
       "tracker-from-config": { minSeconds: 0.5, maxSeconds: 600 },
     };
 
     /**
      * The lip-sync execution as `config/mini-tools.yaml` writes it, with fields the browser must never receive.
-     * @param models - The offered models' names, in order.
+     * @param model - The model's name.
      * @returns The execution.
      */
-    function execution(models: string[]): Record<string, unknown> {
+    function execution(model: string): Record<string, unknown> {
       return {
-        container_class: "MiniToolContainerStd4", precheck_seconds: 300, max_outputs: 1, crop_size: 512,
-        models: models.map((name) => ({ name })), tracking: { model: "tracker-from-config" }, max_people: 3, max_dialogues: 7,
+        container_class: "MiniToolContainerStd4", precheck_seconds: 300, max_outputs: 1,
+        model: { name: model, crop_size: 512 }, tracking: { model: "tracker-from-config" }, max_people: 3, max_dialogues: 7,
       };
     }
 
@@ -191,34 +190,31 @@ describe("GET /canvas/limits", () => {
       secondsRange.mockImplementation((model) => RANGES[model] ?? { minSeconds: 0, maxSeconds: null });
     });
 
-    it("serves the configured models in order with each one's seconds from its vendor, the tracker's seconds and the caps, and nothing else", async () => {
-      optional.lipSync = execution(["lipsync-first", "lipsync-second"]);
+    it("serves the configured model with its seconds from its vendor, the tracker's seconds and the caps, and nothing else", async () => {
+      optional.lipSync = execution("lipsync-first");
       expect(await served()).toEqual({
-        models: [{ name: "lipsync-first", minSeconds: 1.5, maxSeconds: 300 }, { name: "lipsync-second", minSeconds: 2, maxSeconds: 15 }],
+        model: { minSeconds: 1.5, maxSeconds: 300 },
         tracking: { minSeconds: 0.5, maxSeconds: 600 },
         maxPeople: 3,
         maxDialogues: 7,
       });
       expect(secondsRange).toHaveBeenCalledWith("lipsync-first");
-      expect(secondsRange).toHaveBeenCalledWith("lipsync-second");
       expect(secondsRange).toHaveBeenCalledWith("tracker-from-config");
     });
 
     it("keeps a model whose vendor states no longest call, with no maximum", async () => {
-      optional.lipSync = execution(["lipsync-first", "lipsync-unbounded"]);
-      const lipSync = (await served()) as { models: unknown[] };
-      expect(lipSync.models).toEqual([{ name: "lipsync-first", minSeconds: 1.5, maxSeconds: 300 }, { name: "lipsync-unbounded", minSeconds: 1, maxSeconds: null }]);
+      optional.lipSync = execution("lipsync-unbounded");
+      const lipSync = (await served()) as { model: unknown };
+      expect(lipSync.model).toEqual({ minSeconds: 1, maxSeconds: null });
     });
 
     it("does not offer lip-sync when the tracker's vendor states no longest clip", async () => {
-      optional.lipSync = execution(["lipsync-first"]);
+      optional.lipSync = execution("lipsync-first");
       secondsRange.mockImplementation((model) => (model === "tracker-from-config" ? { minSeconds: 0, maxSeconds: null } : RANGES[model] ?? { minSeconds: 0, maxSeconds: null }));
       expect(await served()).toBeNull();
     });
 
-    it("does not offer lip-sync when the deployment configures none, or offers no model", async () => {
-      expect(await served()).toBeNull();
-      optional.lipSync = execution([]);
+    it("does not offer lip-sync when the deployment configures none", async () => {
       expect(await served()).toBeNull();
     });
   });

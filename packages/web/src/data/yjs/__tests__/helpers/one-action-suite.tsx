@@ -31,7 +31,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { Awareness } from 'y-protocols/awareness';
 import {
   AUDIO_GENERATION_MODES, encodeInitialSpaceContent, documentBodyFragment,
-  type CanvasNodeFields, type DocumentProposal, type NodeType,
+  type CanvasNodeFields, type NodeType,
 } from '@breatic/shared';
 
 import {
@@ -54,15 +54,9 @@ import type { TimelineEditCommand } from '@web/data/yjs/timeline-edit';
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
 import { deriveReferences, type ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
-import { asCommentBody, commentsOn } from '@web/spaces/document/document-comment-extension';
-import { commentOn } from '@web/spaces/document/document-comment-post';
-import {
-  removeReply, removeThread, reopenThread, replyToThread, resolveThread,
-} from '@web/spaces/document/document-comment-thread-actions';
 import {
   _resetDocumentEditorCacheForTests, adoptDocumentEditor, getDocumentEditor, type DocumentEditorHandle,
 } from '@web/spaces/document/document-editor-cache';
-import { landProposal } from '@web/spaces/document/document-proposal-landing';
 import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
 import {
   createUploadController, type UploadController, type UploadOutcome,
@@ -141,7 +135,7 @@ function expectOne(count: MessageCount): void {
   transport.check?.(count);
 }
 
-// ───────────────────────── document comments (MS-01 to MS-06) ─────────────────────────
+// ───────────────────────── the document body (MS-19 controls) ─────────────────────────
 
 /** A mounted document Space with "hello world" in its body. */
 interface CommentBoard {
@@ -188,20 +182,6 @@ function helloRange(view: EditorView): { from: number; to: number } {
   });
   if (found === null) throw new Error('no "hello"');
   return found;
-}
-
-/**
- * Posts a comment on "hello".
- * @param board - The board.
- * @param body - The comment.
- * @returns The thread id and first comment id.
- * @throws {Error} When nothing was posted.
- */
-async function postOnHello(board: CommentBoard, body = 'note'): Promise<{ threadId: string; commentId: string }> {
-  const range = helloRange(board.view);
-  const thread = await commentOn(board.handle.editor as never, asCommentBody(body), () => [range]);
-  if (thread === null || !('comments' in thread)) throw new Error('no thread');
-  return { threadId: thread.id, commentId: thread.comments[0]!.id };
 }
 
 // ───────────────────────── document uploads (MS-07 to MS-10) ─────────────────────────
@@ -458,67 +438,9 @@ export function defineOneActionSuite(chosen: OneActionTransport): void {
     _resetForTests();
   });
 
-  describe('21.1 document comments send one message', () => {
-    it('MS-01 posting a comment on "hello" is one message (S)', async () => {
-      const board = await commentBoard();
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => postOnHello(board));
-      expectM1(count, 'S');
-    });
-
-    it('MS-02 an Agent comment proposal landing is one message (S)', async () => {
-      const board = await commentBoard();
-      const block = board.handle.editor.document[0] as { id: string };
-      const proposal: DocumentProposal = {
-        proposalId: '33333333-3333-4333-8333-333333333333',
-        spaceId: '44444444-4444-4444-8444-444444444444',
-        spaceName: 'Script',
-        kind: 'comment',
-        blockId: block.id,
-        quote: 'hello',
-        body: 'Which hello?',
-        title: 't',
-        heading: '',
-        original: 'hello world',
-        blockType: 'paragraph',
-        lossy: false,
-      };
-      let outcome: unknown = null;
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, async () => {
-        outcome = await landProposal(board.handle, proposal, 'comment', () => ({ available: true, writeAccess: 'granted' }), { name: '', text: '' });
-      });
-      expect(outcome).toMatchObject({ outcome: 'applied', how: 'comment' });
-      expectM1(count, 'S');
-    });
-
-    it('MS-03 resolving the thread is one message (S)', async () => {
-      const board = await commentBoard();
-      const { threadId } = await postOnHello(board);
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => resolveThread(board.handle.editor as never, threadId));
-      expectM1(count, 'S');
-    });
-
-    it('MS-04 reopening the thread is one message (S)', async () => {
-      const board = await commentBoard();
-      const { threadId } = await postOnHello(board);
-      await resolveThread(board.handle.editor as never, threadId);
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => reopenThread(board.handle.editor as never, threadId));
-      expectM1(count, 'S');
-    });
-
-    it('MS-05 deleting the thread is one message (S: the mark rewrite is not a deletion)', async () => {
-      const board = await commentBoard();
-      const { threadId } = await postOnHello(board);
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => removeThread(board.handle.editor as never, threadId));
-      expectM1(count, 'S');
-    });
-
-    it('MS-06 deleting the only comment of a thread (the library then deletes the thread) is one message (S)', async () => {
-      const board = await commentBoard();
-      const { threadId, commentId } = await postOnHello(board);
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => removeReply(board.handle.editor as never, threadId, commentId));
-      expectM1(count, 'S');
-    });
-  });
+  // Comments, replies, resolving and deleting threads (MS-01 to MS-06, and the two MS-19 comment controls) are no
+  // longer written by the page: each is one `annotation:*` request and collab writes it in one transaction
+  // (inner#2291), so the page sends no Update for them to count.
 
   describe('21.1 document upload completions send one message', () => {
     it('MS-07 redoing a pending block whose upload finished while undone is one message with its address (S)', async () => {
@@ -719,22 +641,6 @@ export function defineOneActionSuite(chosen: OneActionTransport): void {
       const board = await commentBoard();
       const at = helloRange(board.view).to;
       const count = await countOperation(board.socket, DOCUMENT, board.doc, () => board.view.dispatch(board.view.state.tr.split(at, 2)));
-      expectOne(count);
-    });
-
-    it('MS-19 control: replying to a comment is one message', async () => {
-      const board = await commentBoard();
-      const { threadId } = await postOnHello(board);
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => replyToThread(board.handle.editor as never, threadId, 'reply'));
-      expectOne(count);
-    });
-
-    it('MS-19 control: deleting a reply that is not the last one is one message', async () => {
-      const board = await commentBoard();
-      const { threadId, commentId } = await postOnHello(board);
-      await replyToThread(board.handle.editor as never, threadId, 'reply');
-      expect(commentsOn(board.handle.editor as never)!.threadStore.getThreads().get(threadId)!.comments).toHaveLength(2);
-      const count = await countOperation(board.socket, DOCUMENT, board.doc, () => removeReply(board.handle.editor as never, threadId, commentId));
       expectOne(count);
     });
 

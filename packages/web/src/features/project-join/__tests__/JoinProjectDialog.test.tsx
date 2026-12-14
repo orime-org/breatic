@@ -83,7 +83,7 @@ describe('JoinProjectDialog', () => {
     const user = userEvent.setup();
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Request to join' })).toBeEnabled());
-    await user.type(screen.getByLabelText('Message to the owner (optional)'), 'I cut the trailer');
+    await user.type(screen.getByLabelText('Message to the Owner (optional)'), 'I cut the trailer');
     await user.click(screen.getByRole('button', { name: 'Request to join' }));
 
     expect(request).toHaveBeenCalledWith('p1', 'I cut the trailer');

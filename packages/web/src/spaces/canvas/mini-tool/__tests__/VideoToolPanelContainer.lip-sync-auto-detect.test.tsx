@@ -41,7 +41,7 @@ const source = { nodeId, canonicalURL: sourceURL, mediaInfo };
 const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 125 };
 const presentationRef = { source: { toolInputId: 'd'.repeat(64), planSha256: 'f'.repeat(64) } };
 const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
-const lipSync = { models: [], tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 };
+const lipSync = { model: { minSeconds: 1, maxSeconds: null }, tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 };
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); resetRunOnceForTests(); client.clear(); vi.restoreAllMocks(); vi.clearAllMocks(); });

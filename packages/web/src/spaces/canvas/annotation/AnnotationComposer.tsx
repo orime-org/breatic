@@ -14,6 +14,7 @@
  * covers all three.
  */
 
+import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
@@ -27,7 +28,6 @@ import { cn } from '@web/lib/utils';
 import {
   NOTE_BOX_MAX_HEIGHT,
   NOTE_EDITOR_CLASS,
-  NOTE_MAX_CHARS,
   NOTE_MENTION_CLASS,
 } from '@web/spaces/canvas/annotation/caps';
 import { useNoteBox } from '@web/spaces/canvas/annotation/note-box-keys';
@@ -53,7 +53,7 @@ interface AnnotationComposerProps {
 /**
  * Draw the new-note box.
  * @param root0 - The component props.
- * @param root0.onCommit - Receives the body worth writing, and says whether it was written.
+ * @param root0.onCommit - Receives the body worth writing, and says whether it was sent.
  * @param root0.onClose - Runs when the box closes, committed or not.
  * @returns The floating composer.
  */
@@ -80,7 +80,7 @@ export function AnnotationComposer({
     (action: DraftAction): void => {
       const next = reduceDraft(draftRef.current, action);
       if (next === draftRef.current) return;
-      // Refused by the size cap: the box stays as it was, words and all.
+      // No room in the Space: the box stays as it was, words and all.
       if (next.commit !== undefined && !onCommit(next.commit)) return;
       draftRef.current = next;
       setDraft(next);

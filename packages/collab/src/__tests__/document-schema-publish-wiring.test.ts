@@ -57,6 +57,8 @@ vi.mock("@breatic/core", async () => ({
   })),
   getRedis: vi.fn(() => ({ on: vi.fn() })),
   getCollabRedis: vi.fn(() => ({ on: vi.fn() })),
+  createRunRecords: vi.fn(() => ({ claim: vi.fn(), keepLease: vi.fn(), finish: vi.fn() })),
+  getRunningLeaseMs: vi.fn(() => 30_000),
   sendMail: vi.fn(async () => ({ status: "skipped", reason: "backend_disabled" })),
   MONOREPO_ROOT: "/tmp",
   // Injected into the auth hook as the per-project writable-connection ceiling

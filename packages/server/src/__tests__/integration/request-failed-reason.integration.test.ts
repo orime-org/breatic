@@ -165,8 +165,8 @@ async function insertRow(
     case "role_upgrade_requests":
       rows = await q<{ id: string }[]>`
         INSERT INTO role_upgrade_requests
-          (project_id, requester_user_id, requested_role, status, failed_reason, expires_at, updated_at, share_token)
-        VALUES (${s.projectId}, ${s.userB}, 'editor', ${row.status}, ${row.failedReason}, ${expiresAt}, ${updatedAt}, ${token})
+          (project_id, requester_user_id, requested_role, from_role, status, failed_reason, expires_at, updated_at, share_token)
+        VALUES (${s.projectId}, ${s.userB}, 'editor', 'viewer', ${row.status}, ${row.failedReason}, ${expiresAt}, ${updatedAt}, ${token})
         RETURNING id`;
       break;
     case "project_join_requests":
