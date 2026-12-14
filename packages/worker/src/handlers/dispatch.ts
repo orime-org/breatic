@@ -135,7 +135,7 @@ export interface RunProduce {
    * Costs no upstream has billed yet; the task waits on them before it is billed. On a run of several results each
    * names the result whose call it is (inner#2037).
    */
-  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number }>;
+  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number; cells?: number[] }>;
   /** The upstream that served a model run, which the charge names. */
   servedBy?: string;
   /** How its pending calls are recorded once looked up. */
@@ -205,7 +205,12 @@ function laidOut(
   if (tool === undefined) return { outputs: outputs.slice(0, outputCount), missing: [] };
   if (tool.every((result) => result.track === undefined)) {
     const typed = outputs.filter((output) => modalityOf(output) === tool[0]?.modality);
-    return { outputs: (typed.length > 0 ? typed : outputs).slice(0, outputCount), missing: [] };
+    const picked = (typed.length > 0 ? typed : outputs).slice(0, outputCount);
+    // A run that answered some of its nodes lands those, and each node left without an output fails on its own, as a
+    // node whose track is missing does (inner#2370: one of Suno Extend's two songs); a run that answered none fails whole.
+    const short = picked.length === 0 ? 0 : outputCount - picked.length;
+    const missing = Array.from({ length: short }, (_, i): MissingOutput => ({ index: picked.length + i, reason: "no_result" satisfies TaskFailureReason }));
+    return { outputs: picked, missing };
   }
   const missing: MissingOutput[] = [];
   const matched: MediaOutput[] = [];
@@ -1113,9 +1118,11 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     // The stored outputs go to completeRun on their own, as produceOf leaves them out of a run of one.
     result: { outputs: [], model: first.runDone.model },
     credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
-    // ponytail: a request's pending cost is charged in full, but its history share lands on the request's first cell;
-    // split it across the request's cells if a model making several results a request ever bills late.
-    pending: done.flatMap((cell) => cell.runDone.pending.map((cost) => ({ ...cost, cell: cell.index * perRun }))),
+    // A request's cost billed late is shared by the cells it landed, as its known cost is.
+    pending: done.flatMap((step) => {
+      const landed = stored.filter((cell) => cell.status === "done" && Math.floor(cell.index / perRun) === step.index).map((cell) => cell.index);
+      return step.runDone.pending.map((cost) => ({ ...cost, cells: landed }));
+    }),
     servedBy: first.runDone.servedBy,
     // Each cell's costs name the upstream that served that cell, so a usage row never falls back to the first cell's.
     ...(done.some((cell) => cell.runDone.costs !== undefined) && {
@@ -1812,6 +1819,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
       lookup: cost.lookup,
       ...(run.recordAs !== undefined && { recordAs: run.recordAs }),
       ...(cost.cell !== undefined && { cell: cost.cell }),
+      ...(cost.cells !== undefined && { cells: cost.cells }),
     }));
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);

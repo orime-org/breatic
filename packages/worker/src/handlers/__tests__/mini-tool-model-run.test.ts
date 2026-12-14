@@ -206,6 +206,16 @@ describe("Suno Extend's two songs", () => {
 
     expect(run.result).toEqual({ outputs: [{ url: "https://cdn/take-1.mp3" }, { url: "https://cdn/take-2.mp3" }], model: "suno-extend" });
   });
+
+  it("lands the one song a request returned and fails the other node alone", async () => {
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/take-1.mp3" }], costs: [], servedBy: "orime", passedOverCosts: [] });
+
+    const run = await runMiniTool({ toolId: "audio.extend", params: { audio: AUDIO, continue_at: 80, prompt: "la la" }, ...RUN });
+
+    const missing = [{ index: 1, reason: "no_result" }];
+    expect(run.result).toEqual({ outputs: [{ url: "https://cdn/take-1.mp3" }], model: "suno-extend", missing });
+    expect(run.fact?.runDone).toMatchObject({ outputs: [{ url: "https://cdn/take-1.mp3" }], missing });
+  });
 });
 
 describe("a model mini-tool whose upstream answers more than the result it writes (inner#2082)", () => {

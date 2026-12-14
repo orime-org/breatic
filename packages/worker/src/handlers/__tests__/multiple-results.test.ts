@@ -1417,6 +1417,22 @@ describe("a model whose one request makes two results (inner#2370)", () => {
     expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
   });
 
+  it("shares a request's cost billed late evenly across the songs it landed", async () => {
+    const LATE = { upstream: "orime", predictionId: "late-0" };
+    answerCells({ 0: () => ({ ...pair(0, 0), costs: [{ state: "pending", lookup: LATE }] satisfies Cost[] }) });
+    h.costLookup.mockResolvedValue({ state: "known", usd: 1, source: "billing" });
+    const job = jobOf(2, SONG);
+
+    await pickup(job);
+    vi.spyOn(Date, "now").mockReturnValue(NOW + 1_000);
+    await pickup(job);
+
+    expect(h.costLookup).toHaveBeenCalledWith(LATE, expect.anything());
+    const rows = rowCredits();
+    expect(rows[0]).toBe(rows[1]);
+    expect(Number(rows[0]) + Number(rows[1])).toBeCloseTo(Number(h.world.row.billedCredits));
+  });
+
   it("fails the cell a request left without an output, its cost carried by the cell that got one", async () => {
     answerCells({ 0: () => ({ ...pair(0, 1), outputs: [{ kind: "url", url: vendorUrl(0) }] }) });
 
