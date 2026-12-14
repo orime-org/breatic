@@ -112,7 +112,7 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     ).toEqual([
       `${TERMBASE} ghost lists "nowhere.key", which is no screen text key`,
       `${TERMBASE} ghost lists "nowhere.ja", which is no screen text key`,
-      `${TERMBASE} ghost excepts "nowhere.ja" in ja, which it does not list`,
+      `${TERMBASE} ghost excepts "nowhere.ja" in ja, which never takes effect`,
       `${TERMBASE} never matches no screen text`,
     ]);
   });
@@ -356,6 +356,15 @@ describe("the termbase word is the concept's own and exceptions are per language
     ]);
   });
 
+  it("reports a per-language exception on a value that already uses the word", () => {
+    expect(
+      findings([{ id: "pay", en: "\\bpay\\b", exceptIn: { "zh-CN": ["a"] }, approved: { "zh-CN": "支付" }, forbidden: {} }], {
+        "locales/en.json": JSON.stringify({ a: "Pay now" }),
+        "locales/zh-CN.json": JSON.stringify({ a: "立即支付" }),
+      }),
+    ).toEqual([`${TERMBASE} pay excepts "a" in zh-CN, which never takes effect`]);
+  });
+
   it("reports a per-language exception a pattern sense never applies to", () => {
     expect(
       findings([{ id: "pay", en: "\\bpay\\b", except: ["b"], exceptIn: { "zh-CN": ["b", "c"] }, approved: { "zh-CN": "支付" }, forbidden: {} }], {
@@ -363,8 +372,8 @@ describe("the termbase word is the concept's own and exceptions are per language
         "locales/zh-CN.json": JSON.stringify({ a: "支付", b: "发薪日", c: "已付" }),
       }),
     ).toEqual([
-      `${TERMBASE} pay excepts "b" in zh-CN, which it does not list`,
-      `${TERMBASE} pay excepts "c" in zh-CN, which it does not list`,
+      `${TERMBASE} pay excepts "b" in zh-CN, which never takes effect`,
+      `${TERMBASE} pay excepts "c" in zh-CN, which never takes effect`,
     ]);
   });
 
@@ -375,8 +384,8 @@ describe("the termbase word is the concept's own and exceptions are per language
         "locales/zh-CN.json": JSON.stringify({ a: "支付", b: "发薪日", c: "已付" }),
       }),
     ).toEqual([
-      `${TERMBASE} pay excepts "b" in zh-CN, which it does not list`,
-      `${TERMBASE} pay excepts "c" in zh-CN, which it does not list`,
+      `${TERMBASE} pay excepts "b" in zh-CN, which never takes effect`,
+      `${TERMBASE} pay excepts "c" in zh-CN, which never takes effect`,
     ]);
   });
 
