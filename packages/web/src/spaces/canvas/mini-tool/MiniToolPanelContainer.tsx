@@ -383,8 +383,8 @@ function OpenMiniToolPanel({
     if (gateKind === 'packed') return <p data-testid='mini-tool-presentation-notice' className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.ledgerUnsupported')}</p>;
     if (retryUrl === null) return undefined;
     return (
-      <div data-testid='mini-tool-presentation-notice' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'>
-        <span>{t('canvas.miniTool.videoUI.preparationFailed')}</span>
+      <div data-testid='mini-tool-presentation-notice' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs'>
+        <span className='text-status-error-foreground'>{t('canvas.miniTool.videoUI.preparationFailed')}</span>
         <Button type='button' variant='outline' size='compact' data-testid='mini-tool-presentation-retry' loading={repairing.has(retryUrl)} onClick={() => repair(retryUrl)}>
           {t('canvas.task.action.retry')}
         </Button>
