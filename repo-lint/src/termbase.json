@@ -768,8 +768,7 @@
       "canvas.nodeNamePrefix.ANGLE",
       "canvas.template.expression-sheet.description",
       "canvas.template.product-turntable-360.description",
-      "model-catalog:descriptions.qwen-image-edit-multiple-angles",
-      "spaces.threeD.angle"
+      "model-catalog:descriptions.qwen-image-edit-multiple-angles"
     ],
     "approved": {
       "zh-CN": "角度",
@@ -783,7 +782,10 @@
       ]
     },
     "family": "angle",
-    "en": "\\bangles?\\b"
+    "en": "\\bangles?\\b",
+    "except": [
+      "spaces.threeD.angle"
+    ]
   },
   {
     "id": "clear",
@@ -2555,7 +2557,14 @@
       "studio.container.credits.spendCap.memberDefault",
       "studio.container.credits.spendCap.overrideHint",
       "studio.container.credits.spendCap.studioMonthlyHint"
-    ]
+    ],
+    "compounds": {
+      "zh-CN": [
+        "未成年人",
+        "申请人",
+        "联系人"
+      ]
+    }
   },
   {
     "id": "name",
@@ -2693,7 +2702,9 @@
         "图生 3D",
         "图生图",
         "图生视频",
-        "文生图"
+        "文生图",
+        "草图",
+        "角色图"
       ],
       "zh-TW": [
         "主圖",
@@ -2712,7 +2723,11 @@
         "渲染圖",
         "草圖",
         "視圖",
+        "角色圖",
         "設計圖"
+      ],
+      "ko": [
+        "그림자"
       ]
     },
     "family": "image"
@@ -4978,7 +4993,6 @@
       "credits.section.ledger",
       "credits.spentOnly",
       "credits.studiosEmpty",
-      "credits.studiosNote",
       "credits.unassignedHint",
       "server.credit.refund_already_spent",
       "server.mail.credit_arrival.unassigned",
@@ -5011,6 +5025,7 @@
     "family": "spend",
     "en": "(?:(?<!no )\\bspend(ing)? limits?\\b)|(?:\\b(spending|spent)\\b)|(?:\\bspend(ing)? limits?\\b)|(?:\\bspent\\b|\\bspending\\b)",
     "except": [
+      "credits.studiosNote",
       "studio.container.credits.spendCap.spentOfLimit"
     ]
   },
@@ -6942,6 +6957,7 @@
     "compounds": {
       "zh-CN": [
         "字母",
+        "字节",
         "数字"
       ]
     },
@@ -7273,7 +7289,12 @@
       "spaces.document.extract.tooLong",
       "spaces.sizeCap.noticeWarning",
       "studio.container.credits.spendCap.spentOfLimit"
-    ]
+    ],
+    "compounds": {
+      "ko": [
+        "삭제한"
+      ]
+    }
   },
   {
     "id": "source",
@@ -7295,8 +7316,7 @@
       "server.canvas.model_requires_source",
       "spaces.webAnimation.sourceLabel",
       "spaces.webAnimation.sourceSpaceGone",
-      "spaces.webAnimation.viewSource",
-      "timeline.webAnimation.phase.saving"
+      "spaces.webAnimation.viewSource"
     ],
     "approved": {
       "zh-CN": "源节点",
@@ -7323,7 +7343,8 @@
       "model-catalog:descriptions.bria-fibo-video-background-remover",
       "model-catalog:descriptions.seedvr2-video",
       "model-catalog:values.Closer to source",
-      "spaces.webAnimation.titleVideo"
+      "spaces.webAnimation.titleVideo",
+      "timeline.webAnimation.phase.saving"
     ],
     "family": "source",
     "en": "\\bsources?\\b",
