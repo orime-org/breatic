@@ -212,7 +212,7 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
   it("reads every range, Traditional Chinese marks, tight Korean dashes and style punctuation (inner#2384 round 11)", () => {
     const context = fakeContext({
       "locales/zh-TW.json": JSON.stringify({ q: "還沒有帳號?", dash: "已鎖定 — 解鎖後才能修改" }),
-      "locales/ja.json": JSON.stringify({ mixed: "0〜2秒：始まり。2–4秒：終わり", spaced: "2 – 4 本" }),
+      "locales/ja.json": JSON.stringify({ mixed: "0〜2 秒：始まり。2–4 秒：終わり", spaced: "2 – 4 本" }),
       "locales/ko.json": JSON.stringify({ tight: "글—로그라인", spaced: "고친다 — 관객이" }),
       "locales/template-styles/ko.json": JSON.stringify({
         canvas: { template: { styleSet: { s: { style: { b: { name: "크레용", still: "질감 40–60%, Crayon texture" } } } } } },
@@ -225,6 +225,45 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
       'locales/ja.json spaced reads "–" between two values',
       'locales/ko.json tight reads "—" with no space beside it',
       'locales/template-styles/ko.json canvas.template.styleSet.s.style.b.still reads "–" between two values',
+    ]);
+  });
+
+  it("spaces half-width characters from Japanese script on screen and sets them tight in prompts (inner#2384 round 12)", () => {
+    const context = fakeContext({
+      "locales/ja.json": JSON.stringify({
+        digit: "3本まで",
+        placeholder: "{n}秒",
+        plural: "合計{count, plural, other {# 件}}",
+        latin: "Primeで実行",
+        spaced: "3 本まで、{n} 秒、合計 {count, plural, other {# 件}}、Prime で実行",
+        marks: "「Word」を開く。3、4 本。30°の角度",
+        select: "{role, select, editor {編集者} other {メンバー}}として参加",
+        canvas: { template: { x: { prompt: "人物 3 人が並ぶ。[Push in] 寄る", text: "人物3人が並ぶ" } } },
+      }),
+      "locales/template-styles/ja.json": JSON.stringify({
+        canvas: { template: { styleSet: { s: { style: { b: { name: "3 色", still: "3 色の版画" } } } } } },
+      }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/ja.json digit sets "3本" tight',
+      'locales/ja.json placeholder sets "0秒" tight',
+      'locales/ja.json plural sets "計0" tight',
+      'locales/ja.json latin sets "eで" tight',
+      'locales/ja.json canvas.template.x.prompt spaces "物 3"',
+      'locales/template-styles/ja.json canvas.template.styleSet.s.style.b.still spaces "3 色"',
+    ]);
+  });
+
+  it("reports a hyphen or wave between two values in Chinese, which writes an en dash (inner#2384 round 12)", () => {
+    const context = fakeContext({
+      "locales/zh-CN.json": JSON.stringify({ hyphen: "4-15 秒", ok: "4–15 秒" }),
+      "locales/zh-TW.json": JSON.stringify({ wave: "{min}~{max} 個字" }),
+      "locales/ja.json": JSON.stringify({ hyphen: "2-4 本" }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/zh-CN.json hyphen reads "-" between two values',
+      'locales/zh-TW.json wave reads "~" between two values',
+      'locales/ja.json hyphen reads "-" between two values',
     ]);
   });
 });
