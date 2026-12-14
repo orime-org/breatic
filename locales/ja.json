@@ -1730,14 +1730,14 @@
       },
       "draw": {
         "brush": "ブラシ",
-        "rect": "長方形",
+        "rect": "四角形",
         "ellipse": "楕円",
         "eraser": "消しゴム",
         "size": "サイズ",
         "color": "色",
         "maskColor": "マスクの色",
         "undo": "元に戻す",
-        "redo": "やり直す",
+        "redo": "やり直し",
         "clear": "クリア"
       },
       "mark": {
@@ -1796,7 +1796,7 @@
         "invalidNumber": "有効な数値を入力してください。",
         "sourceChanged": "元の内容が変更されました。",
         "useCurrentSource": "現在の内容を元に使用",
-        "rectangle": "矩形",
+        "rectangle": "四角形",
         "point": "ポイント",
         "trackingEstimate": "見積 {credits}",
         "trackingActual": "消費 {credits}",
@@ -1825,7 +1825,7 @@
         "tracked": "追跡済み",
         "clearSelection": "選択範囲をクリア",
         "timeRange": "適用範囲",
-        "playhead": "再生位置",
+        "playhead": "再生ヘッド",
         "outputCount": "{count} 出力",
         "viewerMode": "閲覧者モード",
         "connectionUnavailable": "接続できません",
@@ -2596,7 +2596,7 @@
         }
       },
       "character-showcase-orbit": {
-        "name": "キャラクター周回ショット",
+        "name": "キャラクターの回り込みショット",
         "description": "カメラがキャラクターの周りを回って姿を見せる",
         "prompt": "[📎 キャラクター] が{✏️ カメラの近くに何かがあり、遠くの奥にも何かがある場所、例：手前に手すり、遠くに街のビル群が見える屋上}の中央に静止して立つ。リラックスした姿勢で、腕は体の横に下ろす。カメラはキャラクターの正面・胸の高さから始まり、キャラクターの右側を回り込んで180度回り、背後で終わる。滑らかに一定の速度で、距離・高さ・焦点距離を保ち、常にキャラクターの方を向いたまま回り、最後は静止する。キャラクターはカメラに合わせて振り向かず、その場から動かない。動くのはカメラだけ。カメラが回るにつれて、手前の物は速く流れ、遠くの背景はゆっくり動く。片側からの柔らかい光。画面に文字は入れない。",
         "input": {
@@ -3954,7 +3954,7 @@
       "handedBody": "このページは閉じてかまいません。デスクトップアプリが開かない場合は、下のボタンを押してください。",
       "openApp": "{app} デスクトップを開く",
       "errorTitle": "デスクトップアプリにサインインできませんでした",
-      "errorBody": "このサインインリンクは正しくないか、期限切れです。デスクトップアプリに戻り、もう一度「Google で続ける」を押してください。",
+      "errorBody": "このサインインリンクは無効か、期限切れです。デスクトップアプリに戻り、もう一度「Google で続行」を押してください。",
       "retry": "再試行"
     }
   },
@@ -4596,7 +4596,7 @@
       "duplicate": "複製",
       "delete": "削除",
       "undo": "元に戻す",
-      "redo": "やり直す",
+      "redo": "やり直し",
       "objects": "オブジェクト",
       "properties": "プロパティ",
       "addFigure": "人物を追加",
@@ -5265,7 +5265,7 @@
           "colSpent": "今月の消費額",
           "colEffective": "適用中の上限",
           "relationStudioMember": "スタジオメンバー",
-          "relationProjectCollaborator": "プロジェクト協力者",
+          "relationProjectCollaborator": "プロジェクトのコラボレーター",
           "relationFormer": "退出済み（読み取り専用）",
           "unlimited": "無制限",
           "zero": "0（クレジット消費不可）",
@@ -5478,7 +5478,7 @@
     },
     "aria": {
       "backToStudio": "スタジオに戻る",
-      "creditsBalance": "クレジットの残り",
+      "creditsBalance": "クレジット残高",
       "home": "ホーム",
       "scrollTabsLeft": "タブを左へスクロール",
       "scrollTabsRight": "タブを右へスクロール",
@@ -6107,7 +6107,7 @@
     "track": "トラック {index}",
     "edit": {
       "undo": "元に戻す",
-      "redo": "やり直す",
+      "redo": "やり直し",
       "split": "分割",
       "duplicate": "複製",
       "delete": "削除",

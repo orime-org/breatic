@@ -9490,5 +9490,416 @@
         "モーション"
       ]
     }
+  },
+  {
+    "id": "rectangle",
+    "sense": "rectangle: the rectangle shape in mini-tool drawing, marking and video region tools",
+    "approved": {
+      "zh-CN": "矩形",
+      "zh-TW": "矩形",
+      "ja": "四角形",
+      "ko": "사각형"
+    },
+    "forbidden": {
+      "ja": [
+        "長方形",
+        "矩形"
+      ]
+    },
+    "en": "\\brectangles?\\b"
+  },
+  {
+    "id": "compare",
+    "sense": "compare: put two things side by side to see differences (document version comparison, membership tier comparison)",
+    "approved": {
+      "zh-CN": "对比",
+      "zh-TW": "比較",
+      "ja": "比較",
+      "ko": "비교"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "對比"
+      ]
+    },
+    "en": "\\bcompar(e|es|ed|ing|ison)\\b"
+  },
+  {
+    "id": "capture",
+    "sense": "capture: take the picture in the 3D Space viewfinder",
+    "approved": {
+      "zh-CN": "截图",
+      "zh-TW": "截圖",
+      "ja": "撮影",
+      "ko": "촬영"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "确定"
+      ],
+      "zh-TW": [
+        "確定"
+      ]
+    },
+    "en": "\\bcaptur(e|es|ed|ing)\\b"
+  },
+  {
+    "id": "render",
+    "sense": "render: turn a Motion web animation into a video (rendering step, its failure, its credit note)",
+    "approved": {
+      "zh-CN": "渲染",
+      "zh-TW": "算繪",
+      "ja": "レンダリング",
+      "ko": "렌더링"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "渲染"
+      ]
+    },
+    "keys": [
+      "byok.openrouterNote",
+      "timeline.webAnimation.failure.frameMismatch",
+      "timeline.webAnimation.failure.render",
+      "timeline.webAnimation.phase.rendering"
+    ]
+  },
+  {
+    "id": "flip",
+    "sense": "flip: mirror an image horizontally or vertically (image rotate mini tool)",
+    "approved": {
+      "zh-CN": "翻转",
+      "zh-TW": "翻轉",
+      "ja": "反転",
+      "ko": "반전"
+    },
+    "forbidden": {
+      "ko": [
+        "뒤집기"
+      ]
+    },
+    "en": "\\bflip(s|ped|ping)?\\b"
+  },
+  {
+    "id": "orange",
+    "sense": "orange: the colour orange (swatches, coloured notes)",
+    "approved": {
+      "zh-CN": "橙色",
+      "zh-TW": "橙色",
+      "ja": "オレンジ",
+      "ko": "주황"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "橘色"
+      ]
+    },
+    "en": "\\borange\\b"
+  },
+  {
+    "id": "search",
+    "sense": "search: look for items by query (web/image search, the Agent searching conversations, search boxes for voices, languages, models)",
+    "approved": {
+      "zh-CN": "搜索",
+      "zh-TW": "搜尋",
+      "ja": "検索",
+      "ko": "검색"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "查找"
+      ],
+      "zh-TW": [
+        "查找"
+      ]
+    },
+    "en": "\\bsearch(es|ed|ing)?\\b"
+  },
+  {
+    "id": "approve",
+    "sense": "approve: an Owner grants a member's request (join a Project, get a bigger role)",
+    "approved": {
+      "zh-CN": "批准",
+      "zh-TW": "核准",
+      "ja": "承認",
+      "ko": "승인"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "通过"
+      ],
+      "zh-TW": [
+        "通過"
+      ]
+    },
+    "keys": [
+      "decision.confirm",
+      "notifications.headline.roleUpgradeApproved",
+      "projectJoin.body",
+      "projectJoin.sentBody"
+    ]
+  },
+  {
+    "id": "duration",
+    "sense": "duration: how long a clip, video, audio or generation lasts",
+    "approved": {
+      "zh-CN": "时长",
+      "zh-TW": "時長",
+      "ja": "長さ",
+      "ko": "길이"
+    },
+    "forbidden": {},
+    "en": "(?<!\\{)\\bdurations?\\b(?!\\})"
+  },
+  {
+    "id": "debt",
+    "sense": "debt: credits a Studio or account owes after spending past zero (owed, debt, outstanding balance)",
+    "approved": {
+      "zh-CN": "欠账",
+      "zh-TW": "欠帳",
+      "ja": "未払い",
+      "ko": "미납"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "欠款"
+      ],
+      "zh-TW": [
+        "欠款"
+      ],
+      "ko": [
+        "미지급",
+        "미결제"
+      ]
+    },
+    "en": "(?<!\\{)\\bowe[sd]?\\b(?!\\})|(?<!\\{)\\bdebt\\b(?!\\})|\\boutstanding balance\\b"
+  },
+  {
+    "id": "balance",
+    "sense": "balance: money or credits left to spend (an upstream key's balance, the user's credits balance)",
+    "approved": {
+      "zh-CN": "余额",
+      "zh-TW": "餘額",
+      "ja": "残高",
+      "ko": "잔액"
+    },
+    "forbidden": {
+      "ja": [
+        "残り"
+      ]
+    },
+    "keys": [
+      "byok.balance",
+      "byok.balanceForbidden",
+      "byok.balanceUnsupported",
+      "canvas.task.failure.account_key_failed",
+      "chrome.aria.creditsBalance"
+    ]
+  },
+  {
+    "id": "matching",
+    "sense": "matching: no search or filter result matches what the user typed (No matching models / voices / members, No matches)",
+    "approved": {
+      "zh-CN": "匹配",
+      "zh-TW": "符合",
+      "ja": "一致",
+      "ko": "일치"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "匹配"
+      ]
+    },
+    "en": "\\bno match(es|ing)\\b"
+  },
+  {
+    "id": "playhead",
+    "sense": "playhead: the marker for the current play position in a video or Timeline",
+    "approved": {
+      "zh-CN": "播放头",
+      "zh-TW": "播放頭",
+      "ja": "再生ヘッド",
+      "ko": "재생 헤드"
+    },
+    "forbidden": {
+      "ja": [
+        "再生位置"
+      ],
+      "ko": [
+        "재생 위치"
+      ]
+    },
+    "en": "\\bplayhead\\b"
+  },
+  {
+    "id": "continue-with-google",
+    "sense": "Continue with Google: the Google sign-in button, and messages that tell the user to press it",
+    "approved": {
+      "zh-CN": "使用 Google 账号继续",
+      "zh-TW": "使用 Google 帳號繼續",
+      "ja": "Google で続行",
+      "ko": "Google 계정으로 계속하기"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "通过 Google 继续"
+      ],
+      "zh-TW": [
+        "透過 Google",
+        "帳戶"
+      ],
+      "ja": [
+        "Google で続ける"
+      ],
+      "ko": [
+        "‘Google로 계속하기"
+      ]
+    },
+    "en": "\\bcontinue with google\\b"
+  },
+  {
+    "id": "collaborator",
+    "sense": "collaborator: another person working in the same Project (members dialog, project limits, actions done by a peer)",
+    "approved": {
+      "zh-CN": "协作者",
+      "zh-TW": "協作者",
+      "ja": "コラボレーター",
+      "ko": "공동 작업자"
+    },
+    "forbidden": {
+      "ja": [
+        "協力者"
+      ],
+      "ko": [
+        "협업자",
+        "공동작업자"
+      ]
+    },
+    "en": "\\bcollaborators?\\b|\\bthis project is full\\b"
+  },
+  {
+    "id": "hosted",
+    "sense": "self-hosted: Breatic installed and run by the customer (the Self-hosted tier, a self-hosted deployment, the self-hosting guide)",
+    "approved": {
+      "zh-CN": "自部署",
+      "zh-TW": "自部署",
+      "ja": "セルフホスト",
+      "ko": "셀프 호스팅"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "自托管"
+      ],
+      "zh-TW": [
+        "自架"
+      ],
+      "ko": [
+        "자체 호스팅"
+      ]
+    },
+    "en": "\\bself-host(ed|ing)\\b"
+  },
+  {
+    "id": "invalid",
+    "sense": "invalid: a link or input that is not valid and is rejected (sign-in link, password reset link, invalid input)",
+    "approved": {
+      "zh-CN": "无效",
+      "zh-TW": "無效",
+      "ja": "無効",
+      "ko": "유효하지 않"
+    },
+    "forbidden": {
+      "ja": [
+        "正しくない"
+      ]
+    },
+    "en": "\\blink is invalid\\b|^invalid input$"
+  },
+  {
+    "id": "exit",
+    "sense": "exit / quit: leave a mode, view or the app (Exit, Exit full screen, Exit preview, Exit comparison, Exit camera, Quit)",
+    "approved": {
+      "zh-CN": "退出",
+      "zh-TW": "結束",
+      "ja": "終了",
+      "ko": "종료"
+    },
+    "forbidden": {
+      "zh-TW": [
+        "退出"
+      ],
+      "ko": [
+        "나가기"
+      ]
+    },
+    "en": "\\b(exit|quit|quitting)\\b"
+  },
+  {
+    "id": "redo",
+    "sense": "redo: reapply the last undone edit (Redo command)",
+    "approved": {
+      "zh-CN": "重做",
+      "zh-TW": "重做",
+      "ja": "やり直し",
+      "ko": "다시 실행"
+    },
+    "forbidden": {
+      "ja": [
+        "やり直す"
+      ]
+    },
+    "en": "^redo$"
+  },
+  {
+    "id": "orbit",
+    "sense": "orbit: the camera circles around the subject (camera move named in template titles)",
+    "approved": {
+      "zh-CN": "环绕",
+      "zh-TW": "環繞",
+      "ja": "回り込み",
+      "ko": "오비트"
+    },
+    "forbidden": {
+      "ja": [
+        "周回"
+      ],
+      "ko": [
+        "회전"
+      ]
+    },
+    "keys": [
+      "canvas.template.character-showcase-orbit.name",
+      "canvas.template.hero-orbit-reveal.name"
+    ]
+  },
+  {
+    "id": "updated",
+    "sense": "update: bring something to its new state (password, role, avatar, video, terms, page, editor, saved settings)",
+    "approved": {
+      "zh-CN": "更新",
+      "zh-TW": "更新",
+      "ja": "更新",
+      "ko": "업데이트"
+    },
+    "forbidden": {
+      "ko": [
+        "바꾸"
+      ]
+    },
+    "keys": [
+      "auth.reset.success",
+      "canvas.miniTool.videoUI.settingsOutOfRange",
+      "canvas.miniTool.videoUI.unsupportedDraft",
+      "canvas.miniTool.videoUI.videoUpdated",
+      "chat.agent.avatar.uploadFailed",
+      "members.modal.roleChangeFailed",
+      "members.modal.roleChanged",
+      "notifications.subscriptionSettled.title",
+      "promoter.termsChanged",
+      "server.idempotency.missing",
+      "spaces.document.schemaOutdated.headline",
+      "studio.container.members.roleUpdated",
+      "studio.container.settings.avatarSaved"
+    ]
   }
 ]

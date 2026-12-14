@@ -83,8 +83,8 @@
       "already_archived": "이미 보관된 프로젝트입니다.",
       "not_archived": "보관되지 않은 프로젝트입니다.",
       "restore_limit_reached": "{limit, plural, other {이 스튜디오의 요금제에서는 프로젝트를 최대 #개까지 둘 수 있습니다. 다른 프로젝트를 보관하거나 업그레이드하면 복원할 수 있습니다.}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {이 프로젝트에는 협업자를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 프로젝트의 협업자는 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
-      "collaborator_limit_reached_for_invitee": "이 프로젝트의 협업자 자리가 모두 찼습니다. 소유자에게 자리를 비워 달라고 요청하세요.",
+      "collaborator_limit_reached": "{limit, plural, =0 {이 프로젝트에는 공동 작업자를 추가할 수 없습니다. 업그레이드하면 추가할 수 있습니다.} other {이 프로젝트의 공동 작업자는 최대 #명까지 둘 수 있습니다. 업그레이드하면 더 추가할 수 있습니다.}}",
+      "collaborator_limit_reached_for_invitee": "이 프로젝트의 공동 작업자 자리가 모두 찼습니다. 소유자에게 자리를 비워 달라고 요청하세요.",
       "only_viewer_can_request_upgrade": "편집자 역할은 열람자와 댓글 작성자만 요청할 수 있습니다",
       "no_active_owner": "이 프로젝트에는 현재 소유자가 없습니다",
       "not_found": "프로젝트를 찾을 수 없습니다",
@@ -198,7 +198,7 @@
         "lead_compensation": "보상으로 <b>{credits}</b> 크레딧을 계정에 추가했습니다.",
         "lead_gift": "선물로 <b>{credits}</b> 크레딧을 계정에 추가했습니다.",
         "lead_enterprise": "엔터프라이즈 구매로 <b>{credits}</b> 크레딧이 계정에 추가되었습니다.",
-        "repaid": " 그중 <b>{repaid}</b> 크레딧은 미결제 잔액에 충당되었고, <b>{available}</b> 크레딧을 사용할 수 있습니다.",
+        "repaid": " 그중 <b>{repaid}</b> 크레딧은 미납분에 충당되었고, <b>{available}</b> 크레딧을 사용할 수 있습니다.",
         "studio": " 이 크레딧은 스튜디오 <b>{studio}</b>에서 사용할 수 있습니다.",
         "unassigned": " 이 크레딧은 아직 스튜디오에 지정되지 않았습니다. 아바타 메뉴 →「크레딧」→「지정」에서 지정한 뒤 사용하세요."
       },
@@ -722,7 +722,7 @@
         "upload": "이미지 업로드",
         "change": "변경",
         "reset": "기본값으로 초기화",
-        "uploadFailed": "아바타를 바꾸지 못했습니다. 다시 시도해 주세요"
+        "uploadFailed": "아바타를 업데이트하지 못했습니다. 다시 시도해 주세요"
       },
       "moveFailed": "순서를 저장하지 못해 원래대로 되돌렸습니다",
       "deleteTitle": "‘{name}’을(를) 삭제할까요?"
@@ -1380,7 +1380,7 @@
           }
         },
         "rotate": {
-          "label": "회전/뒤집기",
+          "label": "회전/반전",
           "flipX": "좌우 반전",
           "flipY": "상하 반전"
         },
@@ -1825,7 +1825,7 @@
         "tracked": "추적됨",
         "clearSelection": "선택 영역 지우기",
         "timeRange": "적용 구간",
-        "playhead": "재생 위치",
+        "playhead": "재생 헤드",
         "outputCount": "{count} 출력",
         "viewerMode": "열람자 모드",
         "connectionUnavailable": "연결할 수 없음",
@@ -2596,7 +2596,7 @@
         }
       },
       "character-showcase-orbit": {
-        "name": "캐릭터 회전 쇼케이스",
+        "name": "캐릭터 오비트 쇼케이스",
         "description": "카메라가 캐릭터 주위를 돌며 모습을 보여 준다",
         "prompt": "[📎 캐릭터]가 {✏️ 카메라 가까이에 무언가가 있고 멀리 뒤에도 무언가가 있는 장소, 예: 앞에는 난간이, 멀리에는 도시 빌딩들이 있는 옥상}의 한가운데에 가만히 서 있다. 편안한 자세로, 팔은 몸 옆으로 내린다. 카메라는 캐릭터 정면, 가슴 높이에서 시작해 캐릭터의 오른쪽을 지나 캐릭터 주위를 180도 돌아 캐릭터 뒤에서 끝나며, 부드럽고 일정한 속도로 거리, 높이, 초점 거리를 유지하고 항상 캐릭터를 향한 채 돌다가 멈춘다. 캐릭터는 카메라를 따라 돌아서지 않고 제자리를 벗어나지 않으며, 카메라만 움직인다. 카메라가 도는 동안 가까운 것들은 빠르게 지나가고 먼 배경은 천천히 움직인다. 한쪽에서 오는 부드러운 빛. 화면에 글자는 넣지 않는다.",
         "input": {
@@ -3954,7 +3954,7 @@
       "handedBody": "이 페이지를 닫아도 됩니다. 데스크톱 앱이 열리지 않았다면 아래 버튼을 누르세요.",
       "openApp": "{app} 데스크톱 열기",
       "errorTitle": "데스크톱 앱에 로그인하지 못했습니다",
-      "errorBody": "이 로그인 링크가 유효하지 않거나 만료되었습니다. 데스크톱 앱으로 돌아가 ‘Google로 계속하기’를 다시 누르세요.",
+      "errorBody": "이 로그인 링크가 유효하지 않거나 만료되었습니다. 데스크톱 앱으로 돌아가 ‘Google 계정으로 계속하기’를 다시 누르세요.",
       "retry": "다시 시도"
     }
   },
@@ -4085,7 +4085,7 @@
       "removeFailed": "멤버를 제거하지 못했습니다. 다시 시도해 주세요.",
       "isMe": "(나)",
       "remove": "제거",
-      "removeConfirmTitle": "공동작업자를 제거할까요?",
+      "removeConfirmTitle": "공동 작업자를 제거할까요?",
       "removeConfirmBody": "{name} 님은 이 프로젝트에 대한 접근 권한을 잃게 됩니다. 이 작업은 되돌릴 수 없습니다.",
       "transferTitle": "소유권 양도",
       "transferHint": "이 프로젝트를 같은 스튜디오의 다른 멤버에게 양도합니다. 상대가 수락하면 소유자가 되고 회원님은 편집자가 됩니다.",
@@ -4869,7 +4869,7 @@
         "lightOverLimit": "한도를 넘어 켜지지 않음",
         "shadowBudget": "이 그래픽 카드로는 그림자를 더 표시할 수 없습니다",
         "ambient": "환경광",
-        "exitCamera": "카메라 나가기",
+        "exitCamera": "카메라 시점 종료",
         "cameraLocked": "이 카메라는 잠겨 있습니다.",
         "cameraDeleted": "카메라가 삭제되었습니다.",
         "more": "더보기",
@@ -5265,7 +5265,7 @@
           "colSpent": "이번 달 사용액",
           "colEffective": "적용 한도",
           "relationStudioMember": "스튜디오 멤버",
-          "relationProjectCollaborator": "프로젝트 협업자",
+          "relationProjectCollaborator": "프로젝트 공동 작업자",
           "relationFormer": "나감(읽기 전용)",
           "unlimited": "무제한",
           "zero": "0(크레딧 사용 불가)",
@@ -5613,7 +5613,7 @@
       "base": "스타터",
       "pro": "프로",
       "team": "팀",
-      "self_hosted": "자체 호스팅",
+      "self_hosted": "셀프 호스팅",
       "enterprise": "엔터프라이즈"
     },
     "priceFree": "무료",
@@ -5890,16 +5890,16 @@
     "colProject": "프로젝트",
     "colModel": "모델",
     "colAmount": "크레딧",
-    "eventRepayment": "크레딧 지정, 미지급액 상환",
+    "eventRepayment": "크레딧 지정, 미납분 상환",
     "eventUnbilled": "미청구",
     "studiosEmpty": "이 계정의 크레딧을 사용한 스튜디오가 아직 없습니다.",
-    "studiosNote": "미지급액은 사용 가능액에서 빼지 않고 따로 보여 줍니다. 삭제된 스튜디오도 남겨 둡니다. 그곳에서 실제로 쓴 돈이기 때문입니다.",
+    "studiosNote": "미납분은 사용 가능액에서 빼지 않고 따로 보여 줍니다. 삭제된 스튜디오도 남겨 둡니다. 그곳에서 실제로 쓴 돈이기 때문입니다.",
     "deletedStudio": "삭제된 스튜디오",
     "deletedBadge": "삭제됨",
     "deletedStudioHint": "이 스튜디오가 없어져 남은 크레딧을 사용할 수 없습니다",
     "assignedLots": "크레딧 팩 {count}개 지정됨",
     "noLotsHere": "지정된 크레딧이 없습니다",
-    "debtAndSpent": "미지급 {debt} · 사용 {spent}",
+    "debtAndSpent": "미납 {debt} · 사용 {spent}",
     "spentOnly": "사용 {spent}",
     "assignEmpty": "지정할 크레딧이 없습니다.",
     "assignEmptyNotice": {
