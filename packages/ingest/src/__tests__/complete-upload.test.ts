@@ -36,6 +36,7 @@ import { previewKeyFor } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
 import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
 import { NOTHING_FOUND, type ProbeReport } from "@ingest/media-metadata.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { head, type Sample } from "./helpers/encoder-heads.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
 import { openForTest } from "./helpers/open-upload.js";
@@ -211,6 +212,7 @@ async function finish(
       ...env,
       ...(run?.media !== undefined && { MEDIA: run.media }),
       ...(run?.bucket !== undefined && { BUCKET: run.bucket }),
+      store: cloudflareObjectStore(run?.bucket ?? env.BUCKET),
     },
     {
       storageKey: signed.storageKey,
@@ -615,8 +617,8 @@ describe("an upload whose container answers", () => {
     expect(stored?.customMetadata).toEqual({
       width: "1920",
       height: "1080",
-      durationSeconds: "12.25",
-      sourceType: "video/mp4",
+      durationseconds: "12.25",
+      sourcetype: "video/mp4",
     });
   });
 
@@ -640,7 +642,7 @@ describe("an upload whose container answers", () => {
     expect(stored?.customMetadata).toEqual({
       width: "1920",
       height: "1080",
-      sourceType: "video/mp4",
+      sourcetype: "video/mp4",
     });
   });
 
@@ -664,8 +666,8 @@ describe("an upload whose container answers", () => {
     });
     const stored = await env.BUCKET.head(coverKey);
     expect(stored?.customMetadata).toMatchObject({
-      coverWidth: "1280",
-      coverHeight: "720",
+      coverwidth: "1280",
+      coverheight: "720",
     });
   });
 

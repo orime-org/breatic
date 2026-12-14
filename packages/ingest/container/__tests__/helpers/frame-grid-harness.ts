@@ -315,6 +315,25 @@ const LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])[:/]/u;
 const reports = new Map<string, JobOutcome["report"]>();
 let attempts = 0;
 
+/** The piece a served body arrives in, as a network answer arrives: a reader that stops early has not read the rest. */
+const SERVED_PIECE = 64 * 1024;
+
+/**
+ * Bytes as a body that arrives piece by piece, each piece read only when asked for.
+ * @param bytes - The bytes.
+ * @returns The body.
+ */
+function inPieces(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  let at = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (at >= bytes.byteLength) { controller.close(); return; }
+      controller.enqueue(bytes.slice(at, at + SERVED_PIECE));
+      at += SERVED_PIECE;
+    },
+  }, { highWaterMark: 0 });
+}
+
 /**
  * A job input as the Worker serves it (`serveOneObject`): the whole object with its length and `accept-ranges: bytes`, or
  * the asked byte range as 206, which the loopback reader resumes and seeks with.
@@ -324,10 +343,10 @@ let attempts = 0;
  */
 export function servedObject(bytes: Uint8Array, init?: RequestInit): Response {
   const asked = /^bytes=(\d+)-(\d*)$/u.exec(new Headers(init?.headers).get("range") ?? "");
-  if (asked === null) return new Response(bytes, { status: 200, headers: { "content-length": String(bytes.byteLength), "accept-ranges": "bytes" } });
+  if (asked === null) return new Response(inPieces(bytes), { status: 200, headers: { "content-length": String(bytes.byteLength), "accept-ranges": "bytes" } });
   const start = Number(asked[1]);
   const end = asked[2] === "" ? bytes.byteLength - 1 : Math.min(Number(asked[2]), bytes.byteLength - 1);
-  return new Response(bytes.subarray(start, end + 1), { status: 206, headers: {
+  return new Response(inPieces(bytes.subarray(start, end + 1)), { status: 206, headers: {
     "content-length": String(end + 1 - start), "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${bytes.byteLength}` } });
 }
 

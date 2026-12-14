@@ -32,6 +32,7 @@ import { finishUpload, limitsOf, type FinishOutcome } from "@ingest/stored-finis
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { openForTest } from "./helpers/open-upload.js";
 import { answerWith, stubFetch } from "./helpers/fetch-stub.js";
 
@@ -175,7 +176,8 @@ function uprightContainer(
           return buildProbeAnswer({ durationSeconds: null, streams: [] }, null, null, failed);
         }
         const written = await writeUpright(
-          new Request(asked.upright.writeUrl, {
+          // On Cloudflare the order names one address.
+          new Request(asked.upright.writeUrl as string, {
             method: "PUT",
             headers: { "x-upright-width": "3000", "x-upright-height": "4000" },
             body: turned,
@@ -237,6 +239,7 @@ async function finish(
       ...env,
       ...(run.media !== undefined && { MEDIA: run.media }),
       ...(run.bucket !== undefined && { BUCKET: run.bucket }),
+      store: cloudflareObjectStore(run.bucket ?? env.BUCKET),
     },
     {
       storageKey: held.storageKey,
@@ -531,7 +534,7 @@ describe("a picture fetched from a link", () => {
       deadlineAt: DEADLINE_AT,
     };
     const run = uprightContainer(jpeg(1));
-    const e = { ...env, MEDIA: run.media };
+    const e = { ...env, MEDIA: run.media, store: cloudflareObjectStore(env.BUCKET) };
 
     const pulled = await pullIntoUpload(e, ticket, "https://provider.test.example/out.jpg");
     if (!pulled.ok) throw new Error(`pull failed: ${pulled.code}`);

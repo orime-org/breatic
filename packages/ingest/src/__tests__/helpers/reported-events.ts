@@ -17,6 +17,7 @@ import worker, { type Env } from "@ingest/index.js";
 import { monitoringOptions } from "@ingest/error-monitoring.js";
 import { pullIntoUpload, type PullOutcome } from "@ingest/fetch-into-upload.js";
 import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { ask, mint, openForTest, type OpenAnswer } from "./open-upload.js";
 import { answer } from "./fetch-stub.js";
 
@@ -133,9 +134,10 @@ export async function pull(over: Partial<UploadTicketPayload> = {}): Promise<Pul
   let outcome: Pulled | null = null;
   const reporting = Sentry.withSentry((bound: Env) => monitoringOptions(bound), {
     async fetch(_request: Request, bound: Env, _ctx: ExecutionContext): Promise<Response> {
-      const pulled = await pullIntoUpload(bound, ticket, `${SOURCE_ORIGIN}${SOURCE_PATH}`);
+      const run = { ...bound, store: cloudflareObjectStore(bound.BUCKET) };
+      const pulled = await pullIntoUpload(run, ticket, `${SOURCE_ORIGIN}${SOURCE_PATH}`);
       outcome = pulled.ok
-        ? await finishUpload(bound, {
+        ? await finishUpload(run, {
           storageKey: ticket.storageKey,
           uploadId: pulled.uploadId,
           contentType: pulled.contentType,

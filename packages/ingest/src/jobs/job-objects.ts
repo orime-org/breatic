@@ -5,6 +5,7 @@ import type { IngestMeasurements } from "@breatic/shared";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, serveOneObject } from "@ingest/media-object-route.js";
 import { hashStoredObject, sniffStoredObject, writeStreamedObject } from "@ingest/stored-object.js";
+import type { ObjectStore } from "@ingest/platform/types.js";
 
 /** The established media-job multipart layout and twenty-GiB object contract. */
 const PART_SIZE = 32 * 1024 * 1024;
@@ -22,7 +23,7 @@ export type JobObjectWritten = Pick<IngestMeasurements, "sha256" | "sizeBytes" |
 /**
  * Enforce one attempt's exact stored-object read and write capabilities.
  * @param request - The intercepted container request.
- * @param bucket - The real R2 storage binding.
+ * @param bucket - The platform's object store.
  * @param access - The frozen source/output keys and optional attempt.
  * @param note - Record measurements of a completed authorized write.
  * @param claim - Atomically claim a planned key before any R2 IO.
@@ -31,7 +32,7 @@ export type JobObjectWritten = Pick<IngestMeasurements, "sha256" | "sizeBytes" |
  */
 export async function serveJobObjects(
   request: Request,
-  bucket: R2Bucket,
+  bucket: ObjectStore,
   access: JobObjectAccess,
   note: (key: string, written: JobObjectWritten, attemptId?: string, claimToken?: string) => Promise<void> | void,
   claim?: (key: string, attemptId: string) => Promise<string | null>,

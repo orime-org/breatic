@@ -438,7 +438,7 @@ export async function countPresentationGrid(request: GridCountRequest): Promise<
 /**
  * Refuse chunks whose video codec headers differ (§5.4 stitching row): the codec, profile, size, pixel format, alpha mode and
  * the codec's extradata (H.264 avcC with its SPS and PPS, VP9 codec private).
- * @param chunks - The downloaded chunk files.
+ * @param chunks - The chunks' read addresses.
  * @param run - The lifetime and IO bounds.
  * @returns The chunks' picture size when every chunk has the first one's headers.
  * @throws {Error} When a chunk's headers differ or ffprobe fails.
@@ -447,7 +447,7 @@ async function sameCodecHeaders(chunks: readonly string[], run: Run): Promise<{ 
   let first: string | null = null;
   let size = { width: 0, height: 0 };
   for (const chunk of chunks) {
-    const streams = (JSON.parse((await runPlanCommand("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-select_streams", "v:0",
+    const streams = (JSON.parse((await runPlanCommand("ffprobe", ["-v", "error", "-protocol_whitelist", READ_PROTOCOLS, "-select_streams", "v:0",
       "-show_entries", "stream=codec_name,profile,width,height,pix_fmt,extradata:stream_tags=alpha_mode", "-show_data", "-of", "json", chunk], run)).toString("utf8")) as
       { streams?: { width?: number; height?: number }[] }).streams;
     const headers = JSON.stringify(streams);
@@ -458,8 +458,8 @@ async function sameCodecHeaders(chunks: readonly string[], run: Run): Promise<{ 
 }
 
 /**
- * The concat list of a stitch's chunks: each placed for its grid frames' duration.
- * @param chunks - The chunk files and frame counts.
+ * The concat list of a stitch's chunks: each named by its read address and placed for its grid frames' duration.
+ * @param chunks - The chunks' read addresses and frame counts.
  * @param fps - The grid rate.
  * @param list - The list file.
  * @returns Nothing once written.

@@ -16,59 +16,28 @@
 
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
-import { workflowInstanceId, miniToolPlanAccess, sameMiniToolPlanJob, readMiniToolPlanJobReport, type MiniToolJobReport, type MiniToolJobRequest, type MiniToolPlanJobRequest, type MiniToolPlanJobReport } from "@breatic/shared";
+import { workflowInstanceId, sameMiniToolPlanJob, type MiniToolJobReport, type MiniToolJobRequest, type MiniToolPlanJobRequest, type MiniToolPlanJobReport } from "@breatic/shared";
 
-import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
 import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
-import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
-import { readContainerReport, type ContainerReportBody, type MediaOfOutput, type PlanContainerReportBody } from "@ingest/jobs/container-report.js";
+import { MEDIA_OBJECT_HOST } from "@ingest/media-object-route.js";
+import { readContainerReport, type ContainerReportBody, type PlanContainerReportBody } from "@ingest/jobs/container-report.js";
 import { RUN_PATH } from "@ingest/jobs/op-args.js";
 import { PROBE_PORT } from "@ingest/probe-answer.js";
-import { transition, type JobEffect, type JobEvent, type JobState } from "@ingest/jobs/transition.js";
-import { serveJobObjects, type JobObjectAccess } from "@ingest/jobs/job-objects.js";
+import { transition, type JobEffect, type JobEvent } from "@ingest/jobs/transition.js";
+import { endMessageOf, isPlan, jobObjectsOf, newJob, NO_START_FACTS, reportedJob, reportOf, runBodyOf, type JobObjects } from "@ingest/jobs/mini-tool-job.js";
+import { serveJobObjects } from "@ingest/jobs/job-objects.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { JOB_RECORD_KEY, type JobWritten as Written, type StoredMiniToolJob as JobRecord, type PlannedStartFacts } from "@ingest/jobs/job-record.js";
 import { recordJobWrite, claimJobWrite } from "@ingest/jobs/job-write.js";
-import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
 import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement } from "@ingest/completions/source-announcer.js";
 import { createInstance, isAudio } from "@ingest/workflows/steps.js";
-import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
+import { CLASS_BINDINGS, JOB_REPORT_HOST, type MiniToolClass, type MiniToolEnv } from "@ingest/jobs/mini-tool-classes.js";
 
-/** Where the container reports how its run went. */
-export const JOB_REPORT_HOST = "jobs.local";
-
-/** What these classes need bound. */
-export interface MiniToolEnv {
-  BUCKET: R2Bucket;
-  MINI_TOOL_STD1: DurableObjectNamespace<MiniToolContainerStd1>;
-  MINI_TOOL_STD4: DurableObjectNamespace<MiniToolContainerStd4>;
-  /** The transition window class; optional, so a deployment without the GL image answers its jobs 503 (`src/jobs/routes.ts`). */
-  MINI_TOOL_GL?: DurableObjectNamespace<MiniToolContainerGl>;
-  /** Where a job's completion messages go (inner#2072). */
-  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
-  /** Reads the waveform of an audio output. */
-  PEAKS_WORKFLOW: Workflow<PeaksParams>;
-}
-
-/** The binding each class is reached through, by class name. */
-export const CLASS_BINDINGS = {
-  MiniToolContainerStd1: "MINI_TOOL_STD1",
-  MiniToolContainerStd4: "MINI_TOOL_STD4",
-  MiniToolContainerGl: "MINI_TOOL_GL",
-} as const satisfies Record<string, keyof MiniToolEnv>;
-
-/** A class name this Worker binds. */
-export type MiniToolClass = keyof typeof CLASS_BINDINGS;
+export { CLASS_BINDINGS, JOB_REPORT_HOST, type MiniToolClass, type MiniToolEnv };
 
 const RECORD = JOB_RECORD_KEY;
-/** Initial absence of observations does not assert zero consumption or that a VM never ran. */
-const NO_START_FACTS: PlannedStartFacts = { startRequested: false, startResolved: false, runningObserved: false, runDispatchAttempted: false, runAcknowledged: false };
-
-/**
- * What one outbound handler is told about its job: its object access and the budget an audio output's waveform read is
- * held to. A planned job has none: its outputs are video, pictures and counts, never audio.
- */
-type JobObjects = JobObjectAccess & { budgetMs?: number };
 
 /** The outbound handlers' names. */
 const JOB_OBJECTS = "jobObjects";
@@ -82,82 +51,6 @@ export type MiniToolSubmitAnswer =
   | { kind: "report"; report: MiniToolJobReport | MiniToolPlanJobReport }
   | { kind: "start_failed"; reason: string }
   | { kind: "conflict" };
-
-/**
- * Identify a validated versioned request without promoting a legacy payload.
- * @param request - The accepted request.
- * @returns Whether this is the planned protocol lane.
- * @throws {never} Never.
- */
-function isPlan(request: MiniToolJobRequest | MiniToolPlanJobRequest): request is MiniToolPlanJobRequest {
-  return "schemaVersion" in request && request.schemaVersion === 2;
-}
-
-/**
- * Add an attempt capability to a URL emitted only by this object's code.
- * @param url - The internal intercepted URL.
- * @param attemptId - The current immutable attempt.
- * @returns Its attempt-bound URL.
- * @throws {never} Never.
- */
-function attemptUrl(url: string, attemptId: string): string {
-  return `${url}?attempt=${encodeURIComponent(attemptId)}`;
-}
-
-/**
- * The report a job gives.
- * @param record - The job.
- * @returns Its report.
- */
-function reportOf(record: JobRecord): MiniToolJobReport | MiniToolPlanJobReport {
-  const { state, request } = record;
-  const usage =
-    state.endedAt === null ? null : { wallMs: state.endedAt - state.startedAt, cpuUsec: record.cpuUsec };
-  if (isPlan(request)) {
-    if (state.phase === "starting" || state.phase === "running") return { schemaVersion: 2, state: state.phase };
-    const outputs = request.outputs.filter((output) => record.written[output.storageKey] !== undefined).map((output) => {
-      const written = record.written[output.storageKey]!;
-      const media = record.media[output.storageKey];
-      const cover = output.coverKey === undefined ? undefined : record.written[output.coverKey];
-      return {
-        outputIndex: output.outputIndex, storageKey: output.storageKey, ...written,
-        width: media?.width ?? null, height: media?.height ?? null, durationSeconds: media?.durationSeconds ?? null,
-        upright: null,
-        cover: cover === undefined || output.coverKey === undefined ? null : {
-          storageKey: output.coverKey, ...cover, width: media?.cover?.width ?? null, height: media?.cover?.height ?? null,
-        },
-        ...(media?.packing === undefined ? {} : { packing: media.packing }),
-      };
-    });
-    const measured = record.reported === undefined ? null : usage;
-    const count = record.reported !== undefined && "count" in record.reported ? record.reported.count : undefined;
-    return readMiniToolPlanJobReport(request, state.phase === "done" && measured !== null
-      ? { schemaVersion: 2, state: "done", outputs, usage: measured, ...(count === undefined ? {} : { count }) }
-      : { schemaVersion: 2, state: "failed", reason: state.reason ?? "tool_failed", outputs, usage: measured });
-  }
-  if (state.phase === "starting" || state.phase === "running") return { state: state.phase };
-  if (state.phase === "failed" || usage === null) return { state: "failed", reason: state.reason ?? "tool_failed", usage };
-  return {
-    state: "done",
-    usage,
-    outputs: request.outputs.map((output) => {
-      const written = record.written[output.storageKey]!;
-      const media = record.media[output.storageKey];
-      const cover = output.coverKey === undefined ? undefined : record.written[output.coverKey];
-      return {
-        storageKey: output.storageKey,
-        ...written,
-        width: media?.width ?? null,
-        height: media?.height ?? null,
-        durationSeconds: media?.durationSeconds ?? null,
-        cover:
-          cover === undefined || output.coverKey === undefined
-            ? null
-            : { storageKey: output.coverKey, ...cover, width: media?.cover?.width ?? null, height: media?.cover?.height ?? null },
-      };
-    }),
-  };
-}
 
 /**
  * The shared behaviour of every size's class.
@@ -186,33 +79,17 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
       return { kind: "report", report: reportOf(held) };
     }
     const now = Date.now();
-    const state: JobState = {
-      phase: "starting",
-      attemptId: crypto.randomUUID(),
-      outputs: request.outputs.map((output) => output.storageKey),
-      written: [],
-      startedAt: now,
-      endedAt: null,
-      reason: null,
-    };
-    if (now >= request.deadlineAt) {
-      const ended: JobRecord = { state: { ...state, phase: "failed", endedAt: now, reason: "expired" }, request, written: {}, media: {}, cpuUsec: null, ...(isPlan(request) ? { startFacts: { ...NO_START_FACTS } } : {}) };
-      await this.save(ended);
-      return { kind: "report", report: reportOf(ended) };
+    const started = newJob(request, now, crypto.randomUUID());
+    const { state } = started;
+    if (state.phase === "failed") {
+      await this.save(started);
+      return { kind: "report", report: reportOf(started) };
     }
-    await this.save({ state, request, written: {}, media: {}, cpuUsec: null, ...(isPlan(request) ? { startFacts: { ...NO_START_FACTS } } : {}) });
+    await this.save(started);
     await this.schedule(new Date(request.deadlineAt), "expireJob", { attemptId: state.attemptId });
 
-    const writes: Record<string, string> = {};
-    for (const output of request.outputs) {
-      writes[output.storageKey] = output.contentType;
-      if (output.coverKey !== undefined) writes[output.coverKey] = "image/png";
-    }
     const planned = isPlan(request);
-    const objects: JobObjects = planned
-      ? { ...miniToolPlanAccess(request), attemptId: state.attemptId }
-      // A join reads its further clips beside the source (inner#1825 §6.4).
-      : { reads: [request.input.storageKey, ...(request.extra ?? []).map((input) => input.storageKey)], writes, budgetMs: request.budgetMs };
+    const objects = jobObjectsOf(request, state.attemptId);
     try {
       await this.setOutboundByHosts({
         [MEDIA_OBJECT_HOST]: { method: JOB_OBJECTS, params: objects },
@@ -225,28 +102,7 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
         new Request(`http://job${RUN_PATH}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(isPlan(request) ? {
-            schemaVersion: 2, attemptId: state.attemptId, deadlineAt: request.deadlineAt,
-            limits: request.limits,
-            inputs: request.inputs.map((input) => ({ inputId: input.inputId, url: attemptUrl(mediaObjectUrl(input.storageKey), state.attemptId) })),
-            outputs: request.outputs.map((output) => ({
-              outputIndex: output.outputIndex, recipe: output.recipe, contentType: output.contentType,
-              key: output.storageKey, url: attemptUrl(mediaObjectUrl(output.storageKey), state.attemptId),
-              ...(output.coverKey === undefined ? {} : { coverUrl: attemptUrl(mediaObjectUrl(output.coverKey), state.attemptId) }),
-            })),
-            ...(request.count === undefined ? {} : { count: request.count }),
-            reportUrl: attemptUrl(`http://${JOB_REPORT_HOST}/report`, state.attemptId),
-          } : {
-            op: request.op,
-            params: request.params,
-            input: mediaObjectUrl(request.input.storageKey),
-            extra: (request.extra ?? []).map((input) => mediaObjectUrl(input.storageKey)),
-            outputs: request.outputs.map((output) => ({
-              url: mediaObjectUrl(output.storageKey), key: output.storageKey,
-              ...(output.coverKey !== undefined && { coverUrl: mediaObjectUrl(output.coverKey) }),
-            })),
-            reportUrl: `http://${JOB_REPORT_HOST}/report`,
-          }),
+          body: JSON.stringify(runBodyOf(request, state.attemptId)),
         }),
       );
       if (answered.status !== 202) throw new Error(`the run was answered ${answered.status}`);
@@ -303,34 +159,10 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
   async noteReported(body: ContainerReportBody | PlanContainerReportBody): Promise<void> {
     const record = await this.load();
     if (!record) return;
-    let media: Record<string, MediaOfOutput>;
-    if (isPlan(record.request)) {
-      if (!("schemaVersion" in body) || body.attemptId !== record.state.attemptId) throw new Error("Unexpected planned report attempt");
-      media = {};
-      const seen = new Set<number>();
-      for (const output of body.outputs) {
-        const declared = record.request.outputs.find((item) => item.outputIndex === output.outputIndex);
-        if (!declared || declared.storageKey !== output.storageKey || seen.has(output.outputIndex)) throw new Error("Unexpected planned report output identity");
-        if (output.cover !== null && declared.coverKey === undefined) throw new Error("Unexpected planned report cover");
-        seen.add(output.outputIndex);
-        media[output.storageKey] = { width: output.width, height: output.height, durationSeconds: output.durationSeconds, cover: output.cover,
-          ...(output.packing === undefined ? {} : { packing: output.packing }) };
-      }
-      if (body.ok && seen.size !== record.request.outputs.length) throw new Error("Incomplete planned report metadata");
-      // A grid count reports its count exactly when it succeeded; no other job reports one (§7.17 grid_count).
-      if ((body.count !== undefined) !== (body.ok && record.request.count !== undefined)) throw new Error("Unexpected planned report count");
-      if (record.reported !== undefined) {
-        if (canonicalMiniToolValue(record.reported) !== canonicalMiniToolValue(body)) throw new Error("Conflicting immutable container report");
-        return;
-      }
-      // A job already answered as ended with unknown usage keeps that answer: a late report never turns it measured.
-      if (record.state.phase === "done" || record.state.phase === "failed") return;
-    } else {
-      if ("schemaVersion" in body) throw new Error("Unexpected versioned report for a legacy job");
-      media = body.media;
-    }
-    await this.save({ ...record, media, cpuUsec: body.cpuUsec, ...(isPlan(record.request) ? { reported: body } : {}) });
-    await this.apply({ type: "reported", ok: body.ok, ...(body.reason !== undefined && { reason: body.reason }) });
+    const reported = reportedJob(record, body);
+    if (reported === null) return;
+    await this.save(reported.record);
+    await this.apply(reported.event);
   }
 
   /**
@@ -338,7 +170,7 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
    * @returns Nothing.
    */
   async retryAnnounce(): Promise<void> {
-    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    const settled = await retryAnnouncement(this.ctx.storage, cloudflareOutbox(this.env), { source: this.ctx.id.toString(), scope: "" });
     if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
@@ -433,22 +265,9 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
    * @returns Nothing.
    */
   private async announce(record: JobRecord): Promise<void> {
-    const { state, request } = record;
-    const written = await announceChange(
-      this.ctx.storage,
-      this.env,
+    const written = await announceChange(this.ctx.storage, cloudflareOutbox(this.env),
       { source: this.ctx.id.toString(), scope: "" },
-      {
-        body: {
-          kind: "mini_tool",
-          waiter: request.waiter,
-          objectId: request.jobId,
-          source: this.ctx.id.toString(),
-          status: state.phase === "done" ? "done" : "failed",
-          ...(state.phase === "failed" && state.reason !== null && { reason: state.reason }),
-        },
-        ...(request.retentionMs !== undefined && { retentionMs: request.retentionMs }),
-      },
+      endMessageOf(record, this.ctx.id.toString()),
     );
     if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
@@ -500,7 +319,7 @@ function jobObject(env: MiniToolEnv, ctx: OutboundHandlerContext): DurableObject
  * @returns The object, a refusal, or the write's acknowledgement.
  */
 async function jobObjects(request: Request, env: MiniToolEnv, ctx: OutboundHandlerContext<JobObjects>): Promise<Response> {
-  return serveJobObjects(request, env.BUCKET, ctx.params,
+  return serveJobObjects(request, cloudflareObjectStore(env.BUCKET), ctx.params,
     async (key, written, attemptId, token) => {
       await jobObject(env, ctx).noteWritten(key, written, attemptId, token);
       if (isAudio(written.contentType) && ctx.params.budgetMs !== undefined) {

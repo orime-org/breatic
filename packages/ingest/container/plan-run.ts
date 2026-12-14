@@ -12,7 +12,7 @@ import { countPresentationGrid, executePresentationRecipe, RecipeFailure, type P
 import { executeModelRecipe, isModelRecipe } from "@ingest/container/model-recipes.js";
 import { executeLipsyncRecipe, isLipsyncRecipe } from "@ingest/container/lipsync-recipes.js";
 import { runPlanCommand } from "@ingest/container/plan-command.js";
-import { download, put, putStream } from "@ingest/container/mini-tool-run.js";
+import { put, putStream, type WriteTarget } from "@ingest/container/mini-tool-run.js";
 import { readServedObject } from "@ingest/container/served-object-read.js";
 import { cpuUsec } from "@ingest/container/run-steps.js";
 import { coverArgs, probeArgs, readProbeOutput } from "@ingest/probe-command.js";
@@ -25,20 +25,19 @@ export interface PlanRunBody {
   deadlineAt: number;
   limits: PlanLimits;
   inputs: { inputId: string; url: string }[];
-  outputs: { outputIndex: number; key: string; url: string; contentType: string; coverUrl?: string; recipe: MiniToolPlanRecipe }[];
+  outputs: { outputIndex: number; key: string; url: WriteTarget; contentType: string; coverUrl?: WriteTarget; recipe: MiniToolPlanRecipe }[];
   count?: Extract<MiniToolPlanRecipe, { kind: "grid_count" }>;
   reportUrl: string;
 }
 /**
- * The inputs a recipe reads through the loopback reader: every bound input except a stitch's chunks, which the concat
- * demuxer reads as local files and which together are about the size of the file the stitch writes.
+ * The inputs a recipe reads through the loopback reader: every bound input, a stitch's chunks included, which the concat
+ * demuxer reads by address, so no chunk is written to the run directory (inner#2181 design 4.7.5, DD H12).
  * @param recipe - The recipe.
  * @returns The input ids read in place.
  * @throws {never} Never.
  */
-function servedInputs(recipe: MiniToolPlanRecipe): string[] {
-  const chunks = new Set(recipe.kind === "stitch" ? recipe.chunks.map((chunk) => chunk.inputId) : []);
-  return miniToolPlanRecipeInputs(recipe).filter((id) => !chunks.has(id));
+export function servedInputs(recipe: MiniToolPlanRecipe): string[] {
+  return miniToolPlanRecipeInputs(recipe);
 }
 
 /**
@@ -87,7 +86,7 @@ function sourceReadFailed(error: unknown): boolean {
  * @returns The actual written cover geometry, or null when the optional step failed.
  * @throws {never} Never; cover failures are logged and remain optional.
  */
-async function writeCover(output: { coverUrl: string; file: string }, directory: string, signal: AbortSignal, limits: PlanLimits): Promise<MediaOfOutput["cover"]> {
+async function writeCover(output: { coverUrl: WriteTarget; file: string }, directory: string, signal: AbortSignal, limits: PlanLimits): Promise<MediaOfOutput["cover"]> {
   try {
     const options = { signal, stdoutBytes: limits.analysisStdoutBytes, stderrTailBytes: limits.stderrTailBytes };
     const report = readProbeOutput((await runPlanCommand("ffprobe", probeArgs(output.file, "own-file"), options)).toString("utf8"));
@@ -115,7 +114,6 @@ export async function runPlanJob(job: PlanRunBody): Promise<void> {
   const signal = remaining <= 0 ? AbortSignal.abort(new DOMException("Planned job deadline passed", "AbortError")) : AbortSignal.timeout(remaining);
   const completed: PlanContainerOutput[] = [];
   let counted: PlanContainerCount | undefined;
-  const files = new Map<string, string>();
   let directory: string | undefined;
   let outputIndex: number | undefined;
   let ok = false;
@@ -128,23 +126,6 @@ export async function runPlanJob(job: PlanRunBody): Promise<void> {
     if (bindings.size !== job.inputs.length || recipes.some((recipe) => named(recipe).some((id) => !bindings.has(id)))) throw new Error("Planned recipe has an ambiguous or unbound input");
     const workDirectory = await mkdtemp(join(tmpdir(), "mini-tool-plan-"));
     directory = workDirectory;
-    /**
-     * Download a stitch chunk once per invocation.
-     * @param inputId - The bound input.
-     * @returns Its local file.
-     * @throws {Error} When the download fails, reported as internal.
-     */
-    const fetchInput = async (inputId: string): Promise<string> => {
-      const url = bindings.get(inputId)!;
-      let file = files.get(url);
-      if (file === undefined) {
-        file = join(workDirectory, `source-${files.size}`);
-        try { await download(url, file, signal); }
-        catch (error) { reason = "internal"; throw error; }
-        files.set(url, file);
-      }
-      return file;
-    };
     if (job.count !== undefined) {
       // §7.17 grid_count: decode the one input and report the count; no object is written.
       const count = job.count;
@@ -158,8 +139,6 @@ export async function runPlanJob(job: PlanRunBody): Promise<void> {
       const file = join(directory, `output-${output.outputIndex}`);
       // Every recipe carries the grid frame numbers the worker wrote from the frozen plan; the container reads no frame table (§7.17).
       const served = servedInputs(recipe);
-      const chunks = new Map<string, string>();
-      for (const id of named(recipe)) if (!served.includes(id)) chunks.set(id, await fetchInput(id));
       // A recipe that streams its output uploads it while it runs; every other recipe leaves its output file to send here.
       let streamed = false;
       let streamFailure: unknown;
@@ -177,7 +156,7 @@ export async function runPlanJob(job: PlanRunBody): Promise<void> {
       let metadata: MediaOfOutput;
       try {
         metadata = await withServedInputs(served.map((id) => ({ id, url: bindings.get(id)! })), signal, (opened) => {
-          const request = { inputs: new Map([...chunks, ...opened]), output: file, directory: workDirectory, signal, limits: job.limits };
+          const request = { inputs: opened, output: file, directory: workDirectory, signal, limits: job.limits };
           if (isModelRecipe(recipe)) return executeModelRecipe({ ...request, recipe });
           return isLipsyncRecipe(recipe) ? executeLipsyncRecipe({ ...request, recipe }) : executePresentationRecipe({ ...request, recipe, upload });
         });
