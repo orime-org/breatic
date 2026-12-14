@@ -24,6 +24,7 @@ import { PARAM_OPTION_CLASS } from '@web/spaces/canvas/generate/ParamOptionGroup
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { EXPAND_RATIOS, frameForRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { ExpandSizeRow } from '@web/spaces/canvas/mini-tool/ExpandSizeRow';
+import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { currentPeopleResult, editDialogue, overPeopleLimit, transitionHostInputId, type EraseTrackingStatus } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 import { PreviewImg } from '@web/components/PreviewImg';
@@ -293,6 +294,23 @@ interface PromptProps {
 }
 
 /**
+ * The video expand result's size, from the frame as it is dragged (the session's) and the draft's frame otherwise, each
+ * side rounded up to even as the run lays it out (`videoExpandLayout`).
+ * @param props - The draft's frame and the source's size.
+ * @param props.frame - The draft's frame.
+ * @param props.source - The source's size.
+ * @param props.source.width - Its width.
+ * @param props.source.height - Its height.
+ * @returns The row.
+ * @throws {never} Never.
+ */
+function VideoExpandSize({ frame, source }: { frame: VideoToolDraftById['video.expand']['params']['frame']; source: { width: number; height: number } }): React.JSX.Element {
+  const live = useCanvasSession((s) => (s.miniTool?.toolId === 'video.expand' ? s.miniTool.expand?.frame : undefined));
+  const result = videoExpandLayout(live ?? frame, source, Infinity);
+  return <ExpandSizeRow width={result.width} height={result.height} />;
+}
+
+/**
  * A prompt field that shows the stored text and writes the whole text to the draft on every keystroke, so the draft
  * revision is always the current one and a selection or Escape right after typing acts on it. Each keystroke carries the
  * field's current focus, a new one each time the field is entered, so the canvas undo can take back the keystrokes of
@@ -331,8 +349,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       const draft = props.draft as VideoToolDraftById['video.expand'];
       // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid. The result's size
       // is read under the ratios, as the image expand reads it (inner#2263); the frame on the node carries no label.
-      const result = videoExpandLayout(draft.params.frame, draft.source.mediaInfo, Infinity);
-      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div><div className='mt-2'><ExpandSizeRow width={result.width} height={result.height} /></div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
+      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div><div className='mt-2'><VideoExpandSize frame={draft.params.frame} source={draft.source.mediaInfo} /></div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
     }
     case 'video.erase': {
       const draft = props.draft as VideoToolDraftById['video.erase'];
@@ -366,7 +383,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       return <>
         <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
           aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}
-          {...(shownRange === null || grid === null ? {} : { range: shownRange, onRangeChange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange'), rangeStep: gridSeconds(grid, 1), rangeEndMax: gridDuration(grid) })}
+          {...(shownRange === null || grid === null ? {} : { range: shownRange, onRangeChange: setRange, onDragRange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange'), rangeStep: gridSeconds(grid, 1), rangeEndMax: gridDuration(grid) })}
           rangeMarked={props.outsideMarked} onRangeInvalidChange={props.onInvalidChange} disabled={props.disabled} />
         <div className='flex items-center gap-2 text-xs text-muted-foreground'>
           <span aria-hidden='true' className={`size-2 shrink-0 rounded-full ${props.trackingStatus === 'tracked' ? 'bg-status-success' : 'bg-muted-foreground'}`} />

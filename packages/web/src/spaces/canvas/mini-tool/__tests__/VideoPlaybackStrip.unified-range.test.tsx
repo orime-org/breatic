@@ -121,3 +121,31 @@ describe('PlaybackStrip range fields', () => {
     expect(screen.queryByTestId('video-range-start')).toBeNull();
   });
 });
+
+// Design §5.4.2: a kept span has both ends on the step, inside the media and at least one step apart; a typed end that
+// comes too close stops a step from the other, so the field shows what is stored.
+describe('PlaybackStrip kept spans', () => {
+  it('stops a typed start one step before the end when it snaps onto it', () => {
+    const { onRangeChange } = mountStrip({ range: { start: 2, end: 5 }, rangeStep: 1 / 30 });
+    fireEvent.change(screen.getByTestId('video-range-start'), { target: { value: '4.99' } });
+    const kept = onRangeChange.mock.lastCall?.[0] as { start: number; end: number };
+    expect(kept.end).toBe(5);
+    expect(kept.start).toBeCloseTo(5 - 1 / 30, 6);
+  });
+
+  // 9.98 is inside the media but snaps to 10.0 on the 0.04 s step; the kept end stays at the media's end.
+  it('keeps a typed end that snaps past the media at the media\'s end', () => {
+    const { onRangeChange } = mountStrip({ range: { start: 2, end: 5 }, rangeStep: 0.04, rangeEndMax: 9.98 });
+    fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '9.98' } });
+    expect(onRangeChange).toHaveBeenLastCalledWith({ start: 2, end: 9.98 });
+  });
+
+  it('commits no dragged-out span shorter than a step', () => {
+    const { onDragRange } = mountStrip({ rangeStep: 1 });
+    const track = layOutTrack();
+    fireEvent.pointerDown(track, { button: 0, clientX: 100, pointerId: 1 });
+    act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 106 })); });
+    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { clientX: 106 })); });
+    expect(onDragRange).not.toHaveBeenCalled();
+  });
+});

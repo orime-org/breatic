@@ -184,6 +184,33 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
    * @throws {never} Never.
    */
   const snap = (time: number): number => (step === undefined || step <= 0 ? time : Number((Math.round(time / step) * step).toFixed(6)));
+  const endMax = props.rangeEndMax ?? duration;
+  /**
+   * A span as it may be kept (design §5.4.2): both ends on the step, inside the media, and at least one step apart. A typed
+   * end that comes too close stops one step from the other, so the field shows what is stored; a dragged span that is too
+   * short is null and not committed.
+   * @param start - The start the user gave.
+   * @param end - The end the user gave.
+   * @param moved - Which end the user set; both for a span dragged out or read off the bars.
+   * @returns The span, or null.
+   * @throws {never} Never.
+   */
+  const spanOf = (start: number, end: number, moved: 'start' | 'end' | 'both'): { start: number; end: number } | null => {
+    const gap = step !== undefined && step > 0 ? step : 0;
+    /**
+     * Whether two ends are closer than a step; times are written to six places (`snap`), so within that.
+     * @param a - The start.
+     * @param b - The end.
+     * @returns Whether they are too close.
+     * @throws {never} Never.
+     */
+    const short = (a: number, b: number): boolean => b - a < gap - 1e-6;
+    let a = Math.max(0, snap(start));
+    let b = Math.min(endMax, snap(end));
+    if (moved === 'start' && short(a, b)) a = Number((b - gap).toFixed(6));
+    if (moved === 'end' && short(a, b)) b = Math.min(endMax, Number((a + gap).toFixed(6)));
+    return a >= 0 && b > a && !short(a, b) ? { start: a, end: b } : null;
+  };
   /**
    * The time under a pointer on the track as it is laid out on screen.
    * @param clientX - The pointer's x.
@@ -228,7 +255,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
       if (!dragging) { onSeek?.(from); return; }
       // A drag that never reached a time leaves the range as it was; one that did is a single edit.
       setDragged(null);
-      if (last !== null) onDragRange(last);
+      const span = last === null ? null : spanOf(last.start, last.end, 'both');
+      if (span !== null) onDragRange(span);
     }, { signal: listeners.signal });
   };
   return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
@@ -257,18 +285,19 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           committed.current = `${start}:${end}`;
           queueMicrotask(() => { committed.current = null; });
           setDragged(null);
-          onRangeChange({ start: start!, end: end! });
+          const span = spanOf(start!, end!, 'both');
+          if (span !== null) onRangeChange(span);
         }} />}
     </div>
     {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-2 gap-2'>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
         <VideoNumericInput value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={0} max={fieldSeconds(range.end)} exclusiveMax
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
-          onChange={(start) => onRangeChange({ start: snap(start), end: range.end })} /></label>
+          onChange={(start) => { const span = spanOf(start, range.end, 'start'); if (span !== null) onRangeChange(span); }} /></label>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeEnd')}</span>
         <VideoNumericInput value={fieldSeconds(range.end)} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' min={fieldSeconds(range.start)} exclusiveMin max={fieldSeconds(props.rangeEndMax ?? duration)}
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
-          onChange={(end) => onRangeChange({ start: range.start, end: snap(end) })} /></label>
+          onChange={(end) => { const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }} /></label>
     </div>}
     <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
       {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>

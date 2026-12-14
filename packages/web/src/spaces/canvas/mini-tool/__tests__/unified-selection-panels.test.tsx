@@ -92,6 +92,15 @@ describe('the expand size is read in the panel', () => {
     expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('854×480');
   });
 
+  // The frame dragged on the node is the session's until release; the size follows it, not the committed draft.
+  it('reads the video expand size from the frame as it is dragged', () => {
+    canvasSessions.of('').getState().openMiniTool('n', 'video.expand', { sourceContent: source.canonicalURL, params: {} });
+    canvasSessions.of('').getState().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' });
+    render(<VideoToolControls toolId='video.expand' draft={expand} analyses={[]} grid={{ fps: { numerator: 25, denominator: 1 }, frameCount: 125 }} presentedTime={0}
+      disabled={false} onAnalyse={vi.fn()} analysing={false} onChange={vi.fn()} />);
+    expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('1920×540');
+  });
+
   it('reads the image expand result size in its panel, laid out from the frame as the export lays it out', () => {
     canvasSessions.of('').getState().openMiniTool('src', 'image.expand', { sourceContent: 'a.png', params: {} });
     canvasSessions.of('').getState().setExpand({ frame: { x: -0.05, y: -0.06, width: 1.1, height: 1.12 }, ratio: 'free' });
