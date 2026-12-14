@@ -161,6 +161,13 @@ describe('the Extend tool\'s draft switch', () => {
     await waitFor(() => expect(estimated.filter((e) => e.model === EXTEND.name).at(-1)?.params).toMatchObject({ draft: true, resolution: '480p' }));
   });
 
+  it('puts the draft switch before the resolution', async () => {
+    await openExtend({ resolution: '720p' });
+    const toggle = await screen.findByTestId('generate-param-draft-toggle');
+    const resolution = screen.getByTestId('generate-param-resolution-option-720p');
+    expect(toggle.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('turns on from the switch, and the resolution follows to 480p', async () => {
     await openExtend({ resolution: '1080p' });
     fireEvent.click(await screen.findByTestId('generate-param-draft-toggle'));

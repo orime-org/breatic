@@ -58,6 +58,12 @@ const MODELS: Record<string, { name: string; takes_prompt: boolean; params: Reco
     takes_prompt: true,
     params: { resolution: { fill: "panel" }, enable_camera: { fill: "panel" }, camera: { fill: "panel" } },
   },
+  // A Seedance 2.5 draft run (inner#2410): its switch is a param of its own.
+  "seedance-2.5-text-to-video": {
+    name: "seedance-2.5-text-to-video",
+    takes_prompt: true,
+    params: { draft: { fill: "panel" }, resolution: { fill: "panel" }, duration: { fill: "panel" } },
+  },
   // The final of a Seedance 2.5 draft (inner#2410): the reference, the target resolution and the three estimate params.
   "seedance-2.5-draft-final": {
     name: "seedance-2.5-draft-final",
@@ -255,5 +261,22 @@ describe("the final of a Seedance 2.5 draft (inner#2410 design 5.3)", () => {
 
     expect(input.params).toEqual({ draft: REF, resolution: "1080p", ...ESTIMATED });
     expect(JSON.stringify(input)).not.toContain("draft_of");
+  });
+
+  it("reads no draft reference for a run of any other model that carries draft_of, and sends neither draft_of nor a reference", async () => {
+    h.getByIdInternal.mockImplementation(async (id: string) => (id === DRAFT_TASK ? { id, status: "completed", providerTaskId: null, result: { draftRef: REF } } : { id, providerTaskId: null, result: null }));
+    h.listSteps.mockResolvedValue([]);
+
+    const { input } = await handed({
+      ...TASK,
+      model: "seedance-2.5-text-to-video",
+      params: { prompt: "a fox", draft: true, resolution: "480p", duration: 8, draft_of: { taskId: DRAFT_TASK, resultIndex: 0 } },
+    });
+
+    expect(h.getByIdInternal).not.toHaveBeenCalledWith(DRAFT_TASK);
+    expect(h.listSteps).not.toHaveBeenCalledWith(DRAFT_TASK);
+    expect(JSON.stringify(input)).not.toContain("draft_of");
+    expect(JSON.stringify(input)).not.toContain("orf_");
+    expect(input.params.draft).not.toBe(REF);
   });
 });

@@ -40,6 +40,12 @@ vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: vi.fn(() => ({ provider: null, synced: false, status: 'connecting', authFailedReason: null })),
 }));
 
+// The Space size gate the panel's own run asks (`checkAdd`); real unless a case refuses an add.
+vi.mock('@web/data/yjs/space-write', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/data/yjs/space-write')>();
+  return { ...actual, checkAdd: vi.fn(actual.checkAdd) };
+});
+
 // Every estimate the panel asks for: the model it asks about and the input; the real hook still runs.
 const estimated = vi.hoisted(() => [] as { model: string | undefined; params: Record<string, unknown> }[]);
 vi.mock('@web/spaces/canvas/generate/use-credit-estimate', async (importOriginal) => {
@@ -66,6 +72,8 @@ import { modelsApi } from '@web/data/api';
 import { byokApi, type KeyPlan } from '@web/data/api/byok';
 import { ApiException } from '@web/data/api/types';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { checkAdd } from '@web/data/yjs/space-write';
+import en from '@locales/en.json';
 
 const FINAL = 'seedance-2.5-draft-final';
 const DAY = 86_400_000;
@@ -310,6 +318,21 @@ describe('a draft holds the resolution at 480p (acceptance 1; design 5.4 forced 
     expect(estimated.filter((e) => e.model === SEEDANCE.name).at(-1)?.params.draft).toBe(true);
   });
 
+  it('says only the draft and 480p on the params pill, nothing of the ratio, the duration or the audio', async () => {
+    await openPanel(seedanceNode({ draft: true, resolution: '1080p', aspect_ratio: '9:16', duration: 8 }));
+    const pill = screen.getByTestId('generate-video-params-trigger');
+    await waitFor(() => expect(pill.textContent).toContain('480p'));
+    expect(pill.textContent).toBe('Draft · 480p');
+  });
+
+  it('puts the draft switch before the resolution in the params popover', async () => {
+    await openPanel(seedanceNode({ draft: false, resolution: '720p' }));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    const toggle = await screen.findByTestId('generate-param-draft-toggle');
+    const resolution = screen.getByTestId('generate-video-resolution-option-720p');
+    expect(toggle.compareDocumentPosition(resolution) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('says the draft and 480p on the params pill', async () => {
     await openPanel(seedanceNode({ draft: true, resolution: '1080p' }));
     const pill = screen.getByTestId('generate-video-params-trigger');
@@ -407,6 +430,34 @@ describe('the "make the final" strip (acceptance 3, 4; design 6.6)', () => {
     await waitFor(() => expect(screen.getByTestId('draft-final-execute')).not.toHaveAttribute('aria-busy', 'true'));
     fireEvent.click(screen.getByTestId('draft-final-execute'));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+  });
+
+  it('warns and sends nothing when the node is locked', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    await openPanel({ ...seedanceNode({ draft: true }), draft: draftInfo(NOW - DAY), locked: true });
+    fireEvent.click(await screen.findByTestId('draft-final-execute'));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(en.canvas.gate.locked, expect.anything()));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the Space cannot take an add', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    await openPanel({ ...seedanceNode({ draft: true }), draft: draftInfo(NOW - DAY) });
+    const real = vi.mocked(checkAdd).getMockImplementation()!;
+    vi.mocked(checkAdd).mockImplementation(() => ({ ok: false, reason: 'full' }) as never);
+    try {
+      fireEvent.click(await screen.findByTestId('draft-final-execute'));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    } finally {
+      vi.mocked(checkAdd).mockImplementation(real);
+    }
+    expect(create).not.toHaveBeenCalled();
+    expect(vi.mocked(checkAdd)).toHaveBeenCalledWith(docName.canvasSpace('p', 's'));
   });
 
   it('is gone once a result that is no draft lands on the node', async () => {

@@ -1449,6 +1449,40 @@ describe("Seedance 2.5 drafts (inner#2410 design 5.3)", () => {
     expect(JSON.stringify(h.settleTaskForNode.mock.calls)).not.toContain("orf_");
   });
 
+  it("gives every draft info of one run the same createdAt: the node's, each cell's and each history row's", async () => {
+    answerCells({ 0: () => draftDone(0, 1), 1: () => draftDone(1, 2) });
+    // Time moves on while the run is delivered: each history row is written a second after the one before.
+    const original = h.recordGenerationSuccess.getMockImplementation()!;
+    h.recordGenerationSuccess.mockImplementation(async (entry: { resultIndex?: number }) => {
+      vi.setSystemTime(Date.now() + 1_000);
+      return original(entry);
+    });
+    try {
+      await pickup(draftJob(2));
+    } finally {
+      h.recordGenerationSuccess.mockImplementation(original);
+    }
+
+    const { result, results } = ending();
+    const stamps = [
+      (result.draft as { createdAt?: unknown } | undefined)?.createdAt,
+      ...(results ?? []).map((cell) => (cell.result.draft as { createdAt?: unknown } | undefined)?.createdAt),
+      ...historyMetadata().map((m) => (m.draft as { createdAt?: unknown } | undefined)?.createdAt),
+      ...historyMetadata().flatMap((m) => ((m.results ?? []) as Array<{ status: string; result?: { draft?: { createdAt?: unknown } } }>).map((cell) => cell.result?.draft?.createdAt)),
+    ];
+    expect(stamps.length).toBeGreaterThanOrEqual(5);
+    expect(stamps.every((stamp) => typeof stamp === "string")).toBe(true);
+    expect(new Set(stamps).size).toBe(1);
+  });
+
+  it("keeps the reference off what a run produces for the node and the history, and on its vendor-returned fact", () => {
+    const produce = produced(TASK, "seedance-2.5-text-to-video", draftDone(0, 1) as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1);
+
+    expect(produce.result).not.toHaveProperty("draftRef");
+    expect(JSON.stringify(produce.result)).not.toContain("orf_");
+    expect(produce.fact?.runDone.draftRef).toBe(ref(0));
+  });
+
   it("puts no draft info and keeps no reference for a run with the switch off", async () => {
     answerCells({ 0: () => done(0, 1) });
 
