@@ -183,6 +183,19 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     ]);
   });
 
+  it("does not ask a note for a name it only gives as part of a longer name", () => {
+    expect(
+      findings([{ id: "credits", en: "\\bcredits?\\b", approved: { "zh-CN": "积分" }, forbidden: {} }], {
+        "locales/en.json": JSON.stringify({
+          canvas: { template: { t: { prompt: "(💡 Generate Fighter A sheet first, it spends credits)A fight", input: { a: { name: "Fighter A" } }, node: { s: { name: "Fighter A sheet" } } } } },
+        }),
+        "locales/zh-CN.json": JSON.stringify({
+          canvas: { template: { t: { prompt: "(💡 先生成角色甲设定板，会花积分)一场打斗", input: { a: { name: "角色 A" } }, node: { s: { name: "角色甲设定板" } } } } },
+        }),
+      }).filter((one) => one.includes("does not name")),
+    ).toEqual([]);
+  });
+
   it("reads a model value's English from its key, a switch hint and a voice from the model YAML", () => {
     expect(
       findings([{ id: "reference", en: "\\breferences?\\b", approved: { ja: "参照" }, forbidden: { ja: ["参考"] } }], {
