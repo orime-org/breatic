@@ -204,15 +204,7 @@
     "ltx-2.3-lipsync": "1080p、話者が映っていなくても可",
     "seedvr2-video": "元のフレームに最も忠実",
     "rife-interpolation": "カクつく映像を滑らかなスローに",
-    "seed-audio-1.5-video-dubbing": "音声を30言語に吹き替え",
-    "sync-lipsync-2-pro": "歯やひげまで精細、音声は最長 5 分",
-    "sync-lipsync-2": "最長 2 分の動画をすばやく吹き替え",
-    "bytedance-latentsync": "正面を向いた顔の映像を吹き替え",
-    "veed-lipsync": "話している映像を手軽に吹き替え",
-    "veed-lipsync-v2": "本番品質の口の動き",
-    "pixverse-lipsync": "動画アバター向け",
-    "kling-lipsync": "話す・歌う、2〜10 秒のクリップ",
-    "bytedance-lipsync": "リアルな話す動画"
+    "seed-audio-1.5-video-dubbing": "音声を30言語に吹き替え"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "HappyWan Primeで実行します。機能は同じまま、より速く完了します",

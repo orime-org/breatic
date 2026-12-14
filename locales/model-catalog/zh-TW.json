@@ -204,15 +204,7 @@
     "ltx-2.3-lipsync": "1080p，說話者可有可無",
     "seedvr2-video": "最貼近原始畫面",
     "rife-interpolation": "將卡頓畫面變為流暢慢動作",
-    "seed-audio-1.5-video-dubbing": "將語音配成 30 種語言",
-    "sync-lipsync-2-pro": "牙齒和鬍鬚更細膩，音訊最長 5 分鐘",
-    "sync-lipsync-2": "快速重配最長 2 分鐘的影片",
-    "bytedance-latentsync": "為正臉鏡頭配口型",
-    "veed-lipsync": "簡單重配說話鏡頭",
-    "veed-lipsync-v2": "成片級的嘴部動作",
-    "pixverse-lipsync": "為影片數位人而做",
-    "kling-lipsync": "說話或唱歌，2 到 10 秒",
-    "bytedance-lipsync": "逼真的說話影片"
+    "seed-audio-1.5-video-dubbing": "將語音配成 30 種語言"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "改用 HappyWan Prime 執行，能力相同但完成更快",
