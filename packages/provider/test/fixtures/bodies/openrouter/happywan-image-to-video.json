@@ -11,8 +11,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -52,8 +51,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -94,8 +92,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -136,8 +133,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -178,8 +174,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -220,8 +215,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -262,8 +256,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -304,8 +297,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -345,8 +337,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -386,8 +377,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "720p",
-        "relaxed_moderation": false
+        "resolution": "720p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -427,8 +417,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "480p",
-        "relaxed_moderation": false
+        "resolution": "480p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -468,8 +457,7 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "prime": false,
-        "resolution": "1080p",
-        "relaxed_moderation": false
+        "resolution": "1080p"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
