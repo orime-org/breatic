@@ -1313,7 +1313,11 @@
         "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一幀重新辨識後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白行，或換一幀重新辨識後再執行。}}",
         "lipsync_rejected": "{person, select, none {模型不接受某個人物的影片或對白音訊。{said, select, none {} other {模型的原話：「{said}」。}}換一段對白音訊或調整區間，然後再執行。} other {模型不接受人物 {person} 的影片或對白音訊。{said, select, none {} other {模型的原話：「{said}」。}}換一段對白音訊或調整區間，然後再執行。}}",
         "lipsync_model_failed": "{person, select, none {模型沒能完成某個人物的對口型。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次。} other {模型沒能完成人物 {person} 的對口型。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次。}}",
-        "tracking_rejected": "模型不接受這個選區。換選區或描述後再追蹤。"
+        "tracking_rejected": "模型不接受這個選區。換選區或描述後再追蹤。",
+        "draft_missing": "這個樣片已不存在，沒有出成片。",
+        "draft_unusable": "這個結果不是可以出成片的樣片，沒有出成片。",
+        "draft_no_access": "你已不能編輯這個樣片所在的 Project，沒有出成片。",
+        "draft_expired": "這個樣片已超過 {days} 天，不能再出成片。請先重新生成樣片。"
       },
       "kind": {
         "upload": "上傳",

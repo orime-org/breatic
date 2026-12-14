@@ -1313,7 +1313,11 @@
         "lipsync_no_face": "{person, select, none {A person has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.} other {Person {person} has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.}}",
         "lipsync_rejected": "{person, select, none {The model would not take one person's video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, then run again.} other {The model would not take Person {person}'s video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, then run again.}}",
         "lipsync_model_failed": "{person, select, none {The model could not finish one person's lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again.} other {The model could not finish Person {person}'s lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again.}}",
-        "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again."
+        "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again.",
+        "draft_missing": "This draft is no longer available, so no final was made.",
+        "draft_unusable": "This result is not a draft that can be finished, so no final was made.",
+        "draft_no_access": "You can no longer edit the Project this draft is in, so no final was made.",
+        "draft_expired": "This draft is more than {days, plural, one {# day} other {# days}} old and can no longer be finished. Make a new draft first."
       },
       "kind": {
         "upload": "Upload",

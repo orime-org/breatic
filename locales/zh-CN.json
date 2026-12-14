@@ -1313,7 +1313,11 @@
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
         "lipsync_rejected": "{person, select, none {模型不接受某个人物的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频或调整区间，然后再运行。} other {模型不接受人物 {person} 的视频或对白音频。{said, select, none {} other {模型的原话：「{said}」。}}换一段对白音频或调整区间，然后再运行。}}",
         "lipsync_model_failed": "{person, select, none {模型没能完成某个人物的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。} other {模型没能完成人物 {person} 的对口型。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。}}",
-        "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
+        "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。",
+        "draft_missing": "这个样片已不存在，没有出成片。",
+        "draft_unusable": "这个结果不是可以出成片的样片，没有出成片。",
+        "draft_no_access": "你已不能编辑这个样片所在的 Project，没有出成片。",
+        "draft_expired": "这个样片已超过 {days} 天，不能再出成片。请先重新生成样片。"
       },
       "kind": {
         "upload": "上传",

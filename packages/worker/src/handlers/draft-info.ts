@@ -7,9 +7,9 @@
  */
 
 import { logger } from "@breatic/core";
-import { DRAFT_FINAL_MODEL, type DraftInfo } from "@breatic/shared";
+import { draftEstimateOf } from "@breatic/domain";
+import type { DraftInfo } from "@breatic/shared";
 
-import { entryOf } from "@worker/handlers/model-params.js";
 import { sourceOf } from "@worker/handlers/source-of.js";
 
 /** What every result of one draft run shares. */
@@ -21,23 +21,11 @@ export type DraftBase = Omit<DraftInfo, "resultIndex" | "createdAt">;
  * @param model - The model it ran.
  * @param params - What it was given.
  * @returns The shared part of each result's draft info; undefined for a run that was no draft.
- * @throws {Error} When the catalog no longer holds the model or the final model.
+ * @throws {Error} When the catalog cannot be read.
  */
 export async function draftBaseOf(taskId: string, model: string | undefined, params: Readonly<Record<string, unknown>> | undefined): Promise<DraftBase | undefined> {
   if (params?.draft !== true || model === undefined) return undefined;
-  const declared = entryOf("video", model).params?.duration?.default;
-  const duration = typeof params.duration === "number" ? params.duration : typeof declared === "number" ? declared : 0;
-  const clips = [params.videos, params.video].flat().filter((url): url is string => typeof url === "string");
-  // The final takes no more input video seconds than its own param allows, which is what an unknown length counts as.
-  const most = entryOf("video", DRAFT_FINAL_MODEL).params?.video_seconds?.max ?? 0;
-  let seconds = 0;
-  for (const url of clips) seconds += (await clipSeconds(taskId, url)) ?? most;
-  return {
-    taskId,
-    duration,
-    aspectRatio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
-    videoSeconds: Math.min(most, Math.ceil(seconds)),
-  };
+  return { taskId, ...(await draftEstimateOf(model, params, (url) => clipSeconds(taskId, url))) };
 }
 
 /**
