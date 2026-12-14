@@ -52,7 +52,7 @@ export function panelModels(models: readonly ModelEntry[], plan: KeyPlan | undef
  * @param plan - The Project's key plan; undefined until it is read.
  * @returns The params, the same object when nothing changes.
  */
-export function withRelaxedModeration(model: ModelEntry | undefined, params: Record<string, unknown>, plan: KeyPlan | undefined): Record<string, unknown> {
+export function withGatewayParams(model: ModelEntry | undefined, params: Record<string, unknown>, plan: KeyPlan | undefined): Record<string, unknown> {
   if (model === undefined) return params;
   const relaxedOff = params[RELAXED_MODERATION] === true
     && (model.availability.exclusive === undefined || plan?.relaxedModeration === false || plan?.models[model.name] !== undefined);

@@ -23,6 +23,8 @@ import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { paramValues } from '@breatic/shared';
 import { modelControls } from '@web/spaces/canvas/generate/model-controls';
 import { lockNotice, ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
+import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
+import type { ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 
@@ -180,6 +182,20 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
 }
 
 /**
+ * Whether a control is the Seedance 2.5 draft switch, which the popover draws first (inner#2410).
+ * @param control - The control.
+ * @returns True for the draft switch.
+ */
+const isDraftControl = (control: ModelControl): boolean => control.name === DRAFT;
+
+/**
+ * Whether a control is any but the draft switch.
+ * @param control - The control.
+ * @returns True for every other control.
+ */
+const isNotDraftControl = (control: ModelControl): boolean => control.name !== DRAFT;
+
+/**
  * The video panel's parameter picker: a pill that states, in the popover's
  * order, the current ratio, resolution and duration, the Shots choice unless
  * it is Single shot, the sound switch while it is on, and the model's own
@@ -270,14 +286,18 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     typeof value.duration === 'number'
       ? t('canvas.generatePanel.durationSeconds', { n: value.duration })
       : undefined;
-  const label = [
-    ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
-    resolutions.length > 0 && value.resolution !== undefined ? optionLabel(resolutionSpec, value.resolution) : undefined,
-    durations.length > 0 ? durationLabel : undefined,
-    shots === 'multi' ? shotsMulti : undefined,
-    audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
-    ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`)),
-  ]
+  const resolutionLabel = resolutions.length > 0 && value.resolution !== undefined ? optionLabel(resolutionSpec, value.resolution) : undefined;
+  // A draft's run is the draft and its 480p, which is all the pill says of it (inner#2410).
+  const label = (params[DRAFT] === true
+    ? [t(`canvas.generatePanel.param.${DRAFT}`), resolutionLabel]
+    : [
+      ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
+      resolutionLabel,
+      durations.length > 0 ? durationLabel : undefined,
+      shots === 'multi' ? shotsMulti : undefined,
+      audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
+      ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`)),
+    ])
     .filter(Boolean)
     .join(' · ') || t('canvas.generatePanel.videoParams');
   const sharedShown =
@@ -340,6 +360,16 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
         aria-label={t('canvas.generatePanel.videoParams')}
         className='w-64 p-3 shadow-md'
       >
+        <ModelParamControls
+          model={model}
+          mode={mode}
+          value={params}
+          onChange={onChange}
+          locked={locked}
+          lockNotes
+          include={isDraftControl}
+          className='mb-3 border-b border-border pb-3'
+        />
         <ParamOptionGroup
           label={t('canvas.generatePanel.ratio')}
           options={ratios}
@@ -418,6 +448,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           onChange={onChange}
           locked={locked}
           lockNotes
+          include={isNotDraftControl}
           className={sharedShown ? 'mt-3 border-t border-border pt-3' : undefined}
         />
       </PopoverContent>

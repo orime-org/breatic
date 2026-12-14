@@ -63,7 +63,7 @@ import * as Y from 'yjs';
 import { toast } from 'sonner';
 
 import { VideoGeneratePanelContainer } from '@web/spaces/canvas/generate/VideoGeneratePanelContainer';
-import { panelModels } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { panelModels } from '@web/spaces/canvas/generate/gateway-params';
 import { addNode, getPromptFragment, readCanvasGraph, nodeDataMap } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { canvasApi } from '@web/data/api/canvas';

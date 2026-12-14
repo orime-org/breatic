@@ -9,7 +9,7 @@ import { RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 import type { KeyPlan } from '@web/data/api/byok';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { buildGeneratePanelViewModel } from '@web/spaces/canvas/generate/panel-view-model';
-import { panelModels, withRelaxedModeration } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { panelModels, withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
 import { buildVideoPanelViewModel } from '@web/spaces/canvas/generate/video-panel-view-model';
 
 const SWITCH = { description: '', label: 'Relaxed Moderation', values: [true, false], default: false, fill: 'panel' as const };
@@ -54,17 +54,17 @@ describe('relaxed moderation on a panel', () => {
   it.each(CASES)('when %s', (_name, entry, keyPlan, shows, sends) => {
     const [shown] = panelModels([entry], keyPlan);
     expect(Object.hasOwn(shown?.params ?? {}, RELAXED_MODERATION)).toBe(shows);
-    expect(withRelaxedModeration(entry, { [RELAXED_MODERATION]: true }, keyPlan)).toEqual({ [RELAXED_MODERATION]: sends });
+    expect(withGatewayParams(entry, { [RELAXED_MODERATION]: true }, keyPlan)).toEqual({ [RELAXED_MODERATION]: sends });
     // Off stays off whoever pays.
-    expect(withRelaxedModeration(entry, { [RELAXED_MODERATION]: false }, keyPlan)).toEqual({ [RELAXED_MODERATION]: false });
+    expect(withGatewayParams(entry, { [RELAXED_MODERATION]: false }, keyPlan)).toEqual({ [RELAXED_MODERATION]: false });
   });
 
   it('leaves a model without the switch as it is', () => {
     const plain = model({ params: {}, availability: DIRECT });
     expect(panelModels([plain], plan())[0]).toBe(plain);
     const params = { aspect_ratio: '1:1' };
-    expect(withRelaxedModeration(plain, params, plan())).toBe(params);
-    expect(withRelaxedModeration(undefined, params, plan())).toBe(params);
+    expect(withGatewayParams(plain, params, plan())).toBe(params);
+    expect(withGatewayParams(undefined, params, plan())).toBe(params);
   });
 
   it.each(['image', 'video'] as const)('is what the %s panel shows and sends, with the node\'s own value left in place', (kind) => {

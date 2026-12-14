@@ -42,7 +42,7 @@ import {
 } from '@web/spaces/canvas/generate/mode-selection';
 import { resolveModelSwitch } from '@web/spaces/canvas/generate/model-params';
 import { withStyleImages } from '@web/spaces/canvas/generate/style-picks';
-import { withRelaxedModeration } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
 import {
   mentionDurations,
   mentionTokens,
@@ -366,7 +366,7 @@ export function buildVideoPanelViewModel(input: {
   const storyboard = current ? storyboardSpec(current.params, mode) : undefined;
   // The gateway's params as the run can have them first, so a draft the run cannot have forces nothing; then the
   // model's forced values, as the server and the worker apply them (a draft holds 480p).
-  const forced = applyForces(current?.forces ?? [], withRelaxedModeration(current, style.params, input.keyPlan));
+  const forced = applyForces(current?.forces ?? [], withGatewayParams(current, style.params, input.keyPlan));
 
   return {
     outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),

@@ -34,7 +34,7 @@ import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { cropSourceSelector, intrinsicSize, isCropSource } from '@web/spaces/canvas/crop/crop-source';
 import { canvasRootOf, useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { controlsForKeys } from '@web/spaces/canvas/generate/model-controls';
-import { panelModels, withRelaxedModeration } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { panelModels, withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
 import { useKeyPlan } from '@web/features/byok/byok-query';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
@@ -323,7 +323,7 @@ function OpenMiniToolPanel({
   // server and the worker apply them: a draft holds 480p (inner#2410).
   const { data: keyPlan } = useKeyPlan(projectId);
   const forced = React.useMemo(
-    () => applyForces(entry?.forces ?? [], withRelaxedModeration(entry, resolved, keyPlan)),
+    () => applyForces(entry?.forces ?? [], withGatewayParams(entry, resolved, keyPlan)),
     [entry, resolved, keyPlan],
   );
   const params = forced.params;
@@ -535,9 +535,15 @@ function OpenMiniToolPanel({
   useEscapeInSpace(pickSession === null, closeActivePanel);
 
   // A draft lands on the tool's new node, whose generation panel makes its final (inner#2410).
-  const draftNote = params.draft === true
-    ? <p data-testid='mini-tool-draft-note' className='text-xs text-muted-foreground'>{t('canvas.generatePanel.draft.toolNote')}</p>
-    : undefined;
+  // A draft lands on a new node, whose generation panel makes its final (inner#2410); the sentence is read by value so a
+  // locale switch rebuilds it.
+  const draftNote = params.draft === true ? t('canvas.generatePanel.draft.toolNote') : undefined;
+  const panelNotice = React.useMemo(
+    () => (draftNote === undefined
+      ? notice
+      : <>{notice}<p data-testid='mini-tool-draft-note' className='text-xs text-muted-foreground'>{draftNote}</p></>),
+    [notice, draftNote],
+  );
   if (isModelTool(spec) && entry === undefined) return null;
   return (
     <NodePanelMount nodeId={nodeId} drop={drop}>
@@ -562,7 +568,7 @@ function OpenMiniToolPanel({
         creditDetail={creditDetail}
         refusal={refusal}
         runBlockedReason={runBlockedReason}
-        notice={draftNote === undefined ? notice : <>{notice}{draftNote}</>}
+        notice={panelNotice}
         locked={locked}
         onRun={onRunPress}
         onClose={closeActivePanel}

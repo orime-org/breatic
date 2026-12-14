@@ -35,6 +35,8 @@ interface DraftFinalStripProps {
   validDays: number;
   /** The catalog's credit multiplier, which the estimate converts by. */
   creditMultiplier: number;
+  /** Whether a press may send: the node's lock and the Space's size, as for Execute; it says why when not. */
+  mayRun: () => boolean;
 }
 
 /**
@@ -47,10 +49,11 @@ interface DraftFinalStripProps {
  * @param root0.finalModel - The final model.
  * @param root0.validDays - How many days a draft can be finished.
  * @param root0.creditMultiplier - The catalog's credit multiplier.
+ * @param root0.mayRun - Whether a press may send.
  * @returns The strip.
  */
 export const DraftFinalStrip = React.memo(function DraftFinalStrip({
-  projectId, spaceId, nodeId, draft, finalModel, validDays, creditMultiplier,
+  projectId, spaceId, nodeId, draft, finalModel, validDays, creditMultiplier, mayRun,
 }: DraftFinalStripProps): React.JSX.Element {
   const t = useTranslation();
   const spec = finalModel.params.resolution;
@@ -74,6 +77,7 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
   const running = useGenerating(spaceId, nodeId);
 
   const onFinal = React.useCallback((): void => {
+    if (!mayRun()) return;
     submitGeneration({
       spaceId,
       nodeId,
@@ -88,7 +92,7 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
         return { ...envelope, params: { draft_of: { taskId: shown.taskId, resultIndex: shown.resultIndex }, resolution } };
       },
     });
-  }, [projectId, spaceId, nodeId, draft, finalModel, resolution]);
+  }, [projectId, spaceId, nodeId, draft, finalModel, resolution, mayRun]);
 
   if (expired) {
     return (
