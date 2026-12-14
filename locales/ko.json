@@ -5565,7 +5565,7 @@
     "loadingTitle": "요청을 여는 중…",
     "loadingBody": "잠시만 기다려 주세요.",
     "title": "{kind, select, studio_invite {스튜디오 초대를 받았습니다} project_invite {프로젝트 초대를 받았습니다} role_upgrade {누군가 더 높은 역할을 요청했습니다} project_join {참여 요청} project_transfer {프로젝트 소유권 양도 요청을 받았습니다} studio_transfer {스튜디오 관리자 양도 요청을 받았습니다} other {답변이 필요한 일이 있습니다}}",
-    "body": "{kind, select, studio_invite {{actor} 님이 {entity}에 {role, select, maintainer {유지관리자} guest {게스트} other {멤버}}(으)로 초대했습니다.} project_invite {{actor} 님이 {entity}에 {role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} other {멤버}}(으)로 초대했습니다.} role_upgrade {{actor} 님이 {entity}에서 {role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} owner {소유자} other {{role}}}(이)가 되기를 요청했습니다.} project_join {{actor} 님이 {entity} 참여를 요청했습니다.} project_transfer {{actor} 님이 회원님을 {entity}의 소유자로 지정하려고 합니다.} studio_transfer {{actor} 님이 회원님을 {entity}의 관리자로 지정하려고 합니다.} other {{actor} 님이 {entity}에 대한 답변을 기다리고 있습니다.}}",
+    "body": "{kind, select, studio_invite {{actor} 님이 {entity}에 {role, select, maintainer {유지관리자} guest {게스트} other {멤버}}(으)로 초대했습니다.} project_invite {{actor} 님이 {entity}에 {role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} other {멤버}}(으)로 초대했습니다.} role_upgrade {{actor} 님이 {entity}에서 {role, select, editor {편집자} commenter {댓글 작성자} viewer {열람자} owner {소유자} other {{role}}}(이)가 되기를 요청했습니다.} project_join {{actor} 님이 {entity} 참여를 요청했습니다.} project_transfer {{actor} 님이 {entity}의 소유권을 회원님에게 양도하려고 합니다.} studio_transfer {{actor} 님이 {entity}의 관리자 권한을 회원님에게 양도하려고 합니다.} other {{actor} 님이 {entity}에 대한 답변을 기다리고 있습니다.}}",
     "reason": "남긴 말: {message}",
     "confirm": "{kind, select, role_upgrade {승인} project_join {승인} other {수락}}",
     "decline": "{kind, select, role_upgrade {거절} project_join {거절} other {거절}}",

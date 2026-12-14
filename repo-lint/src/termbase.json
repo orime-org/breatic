@@ -1280,6 +1280,7 @@
       "canvas.contextMenu.deleteSelection",
       "canvas.download.nothing",
       "canvas.insertDocument.nothing",
+      "canvas.miniTool.mark.select",
       "canvas.miniTool.videoUI.selectedClip",
       "canvas.miniTool.videoUI.selectedClipEmpty",
       "canvas.shortcuts.group.select",
@@ -1347,7 +1348,6 @@
       "canvas.miniTool.grid.pickAll",
       "canvas.miniTool.grid.pickNone",
       "canvas.miniTool.grid.picked",
-      "canvas.miniTool.mark.select",
       "canvas.miniTool.videoUI.peopleIdle",
       "members.modal.transferSelectPlaceholder",
       "server.chat.model_unavailable",
@@ -2254,12 +2254,7 @@
         "이전"
       ]
     },
-    "family": "transfer",
-    "exceptIn": {
-      "ko": [
-        "decision.body"
-      ]
-    }
+    "family": "transfer"
   },
   {
     "id": "insert",
@@ -5297,12 +5292,7 @@
     "en": "(?:(?<!no )\\bspend(ing)? limits?\\b)|(?:\\b(spending|spent)\\b)|(?:\\bspend(ing)? limits?\\b)|(?:\\bspent\\b|\\bspending\\b)",
     "except": [
       "studio.container.credits.spendCap.spentOfLimit"
-    ],
-    "exceptIn": {
-      "ja": [
-        "credits.studiosNote"
-      ]
-    }
+    ]
   },
   {
     "id": "sound",
@@ -6192,7 +6182,8 @@
       "canvas.template.voice-clone-line.name",
       "canvas.template.voice-from-descriptor.description",
       "canvas.template.voice-line.description",
-      "canvas.template.voice-line.name"
+      "canvas.template.voice-line.name",
+      "server.mini_tool.lipSyncTooManyDialogues"
     ],
     "approved": {
       "zh-CN": "台词",
@@ -6212,7 +6203,6 @@
       "canvas.miniTool.mark.line",
       "canvas.template.photo-paper-diorama.description",
       "chat.tool.failureTimes",
-      "server.mini_tool.lipSyncTooManyDialogues",
       "server.model.input_limit.line_characters_max",
       "server.model.input_limit.lines_max",
       "spaces.document.ai.instructionsPlaceholder",
@@ -6223,7 +6213,15 @@
       "template-styles:canvas.template.styleSet.film-styles.style.one-line-caricature.name",
       "template-styles:canvas.template.styleSet.film-styles.style.social-realist-tempera.name",
       "template-styles:canvas.template.styleSet.film-styles.style.technical-line-art.name"
-    ]
+    ],
+    "exceptIn": {
+      "zh-CN": [
+        "server.mini_tool.lipSyncTooManyDialogues"
+      ],
+      "zh-TW": [
+        "server.mini_tool.lipSyncTooManyDialogues"
+      ]
+    }
   },
   {
     "id": "light",
@@ -7296,6 +7294,9 @@
         "字节",
         "数字",
         "汉字"
+      ],
+      "zh-TW": [
+        "漢字"
       ]
     },
     "family": "character",
@@ -7326,12 +7327,6 @@
         "spaces.document.extract.tooLong",
         "spaces.threeD.generateDialog.rule.length",
         "studio.container.dialog.slugLength"
-      ],
-      "zh-CN": [
-        "server.model.input_limit.chinese_characters_max"
-      ],
-      "zh-TW": [
-        "server.model.input_limit.chinese_characters_max"
       ]
     }
   },
