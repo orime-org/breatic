@@ -18,14 +18,14 @@ export const STYLE_CATALOG = /^locales\/template-styles\//;
 export const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
 
 /** The Agent role templates, written into the Agent's instructions as prompt text. */
-const ROLE_CATALOG = /^locales\/agent-roles\//;
+export const ROLE_CATALOG = /^locales\/agent-roles\//;
 
 /**
- * A template's text that the model reads. In it, English in square brackets
+ * A template's text that the model reads: a prompt, a text, a shot or a dialogue line. In it, English in square brackets
  * (a camera move, a lyric section) and upper-case labels the picture draws
  * are written for the model, so they stay English.
  */
-export const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
+export const MODEL_READ_KEY = /^canvas\.template\..*\.(?:prompt|text|shot\.\d+|line\.\d+)$/;
 
 /**
  * An e-mail address, a web address or a path of our own (/studio/{slug}):

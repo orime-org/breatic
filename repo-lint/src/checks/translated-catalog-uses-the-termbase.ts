@@ -7,6 +7,7 @@ import {
   flatten,
   MODEL_READ_KEY,
   readable,
+  ROLE_CATALOG,
   SHOWN_STYLE_KEY,
   STYLE_CATALOG,
   TRANSLATED_CATALOG,
@@ -99,8 +100,8 @@ function applies(concept: Concept, id: string, english: string): boolean {
  * (inner#2384): where a key's English names a concept, the translation may
  * not use a word the termbase forbids for that concept, once the approved
  * words of every concept on that key and the concept's listed compounds are
- * taken out. Template prompts and style paragraphs are prompt text and are
- * not read.
+ * taken out. Template prompts, style paragraphs and Agent role templates are
+ * prompt text and are not read.
  */
 export const translatedCatalogUsesTheTermbase = {
   name: "translated-catalog-uses-the-termbase",
@@ -121,7 +122,7 @@ export const translatedCatalogUsesTheTermbase = {
       englishByFamily.set(family, english);
       const prefix = family === "" ? "" : `${family.slice(0, -1)}:`;
       for (const [key, value] of Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown))) {
-        if (MODEL_READ_KEY.test(key) || (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key))) continue;
+        if (MODEL_READ_KEY.test(key) || ROLE_CATALOG.test(catalog) || (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key))) continue;
         const source = family === "model-catalog/" && key.startsWith("values.") ? key.slice("values.".length) : english[key];
         if (source === undefined) continue;
         const id = `${prefix}${key}`;

@@ -69,11 +69,13 @@ describe("translated-catalog-uses-the-termbase (inner#2384)", () => {
     ).toEqual(['model-catalog:descriptions.m2 reads "参考" where the termbase says "参照" (reference)']);
   });
 
-  it("reads only screen text: a template prompt and a style paragraph are left alone", () => {
+  it("reads only screen text: template prompts, shots, dialogue lines, style paragraphs and Agent role templates are left alone", () => {
     expect(
       reported({
-        "locales/en.json": JSON.stringify({ canvas: { template: { t: { prompt: "Save the credits", name: "Credits" } } } }),
-        "locales/zh-TW.json": JSON.stringify({ canvas: { template: { t: { prompt: "積分", name: "積分" } } } }),
+        "locales/en.json": JSON.stringify({ canvas: { template: { t: { prompt: "Save the credits", name: "Credits", shot: { "1": "Credits" }, line: { "1": "Credits" } } } } }),
+        "locales/zh-TW.json": JSON.stringify({ canvas: { template: { t: { prompt: "積分", name: "積分", shot: { "1": "積分" }, line: { "1": "積分" } } } } }),
+        "locales/agent-roles/en.json": JSON.stringify({ chat: { agent: { roleTemplate: { a: "Spend credits" } } } }),
+        "locales/agent-roles/zh-TW.json": JSON.stringify({ chat: { agent: { roleTemplate: { a: "花積分" } } } }),
         "locales/template-styles/en.json": JSON.stringify({ s: { name: "Credits", body: "credits" } }),
         "locales/template-styles/zh-TW.json": JSON.stringify({ s: { name: "點數", body: "積分" } }),
       }),

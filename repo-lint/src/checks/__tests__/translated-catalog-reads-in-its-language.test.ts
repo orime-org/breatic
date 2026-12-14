@@ -51,6 +51,12 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ).toEqual([]);
   });
 
+  it("reads a shot and a dialogue line as template prompts, which the model reads (inner#2384 round 13)", () => {
+    expect(
+      reported({ canvas: { template: { c: { node: { n: { shot: { "1": "镜头 [Push in] 推进" }, line: { "2": "[Verse] 第一段，NAME" } } } } } } }),
+    ).toEqual([]);
+  });
+
   it("reads bracketed and upper-case English outside a template prompt", () => {
     expect(reported({ chat: { hint: "点 [Send] 或 SEND" } })).toEqual(['chat.hint reads "Send"', 'chat.hint reads "SEND"']);
   });
