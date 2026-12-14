@@ -369,3 +369,23 @@ describe('a range shown as a percentage', () => {
     expect(screen.getByTestId('generate-param-strength-value')).toHaveTextContent('55%');
   });
 });
+
+// inner#2370: Suno's title, style and vocal gender belong to composing from the user's own lyrics.
+describe('a control under a condition', () => {
+  const SUNO = model({
+    mode: { description: '', label: 'yaml label', values: ['description', 'lyrics'], default: 'description', fill: 'panel' },
+    title: { description: '', label: 'yaml label', type: 'text', default: null, fill: 'panel', when: { equals: { mode: 'lyrics' } } },
+    vocal_gender: { description: '', label: 'yaml label', values: ['auto', 'male'], default: 'auto', fill: 'panel', when: { equals: { mode: 'lyrics' } } },
+  });
+
+  it('is drawn only while its condition holds', () => {
+    const { rerender } = render(<ModelParamControls mode='t2m' model={SUNO} value={{}} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-param-mode-option-description')).toBeInTheDocument();
+    expect(screen.queryByTestId('generate-param-vocal_gender-option-auto')).toBeNull();
+    expect(screen.queryByText('Title')).toBeNull();
+
+    rerender(<ModelParamControls mode='t2m' model={SUNO} value={{ mode: 'lyrics' }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-param-vocal_gender-option-auto')).toBeInTheDocument();
+    expect(screen.getByText('Title')).toBeInTheDocument();
+  });
+});

@@ -20,7 +20,9 @@ import {
   CAMERA_ANGLE_AXES,
   CAMERA_ANGLE_GRID,
   appliesInMode,
+  gateHolds,
   nearestCameraAngle,
+  resolveParams,
   type AngleGrid,
   type CameraAngle,
   type CameraAngleParams,
@@ -285,6 +287,19 @@ export function ownControlValues(
 }
 
 /**
+ * Whether a control's condition holds on the values as they resolve, so it is drawn and summarised (inner#2370: Suno's
+ * title, style and vocal gender belong to composing from the user's own lyrics); as the 3D dialog decides its own.
+ * @param model - The active model.
+ * @param control - One of its controls.
+ * @param params - What the node holds for it.
+ * @returns True when the control's param has no condition or the condition holds.
+ */
+export function conditionHolds(model: ModelEntry, control: ModelControl, params: Readonly<Record<string, unknown>>): boolean {
+  const when = model.params[control.name]?.when;
+  return when === undefined || gateHolds(when, resolveParams(model, params));
+}
+
+/**
  * What the model's own controls stand on, as the settings pill shows it: a
  * choice by its option's name, a range by its step's `value_labels` name or
  * else its number, a switch by its name
@@ -312,7 +327,7 @@ export function ownControlSummary(
 ): string[] {
   const parts: string[] = [];
   for (const control of modelControls(model, mode)) {
-    if (include && !include(control)) continue;
+    if ((include && !include(control)) || !conditionHolds(model, control, params)) continue;
     const shown = params[control.name];
     if ((control.kind === 'choice' && (typeof shown === 'string' || typeof shown === 'number')) || (control.kind === 'range' && typeof shown === 'number')) {
       const value = optionLabel(model.params[control.name] ?? {}, shown);
