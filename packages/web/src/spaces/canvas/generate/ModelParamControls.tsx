@@ -74,6 +74,8 @@ interface ModelParamControlsProps {
    * control spans every column.
    */
   inline?: boolean;
+  /** Whether a held choice says which rule holds it beside its name, as the video panel does (inner#2410). */
+  lockNotes?: boolean;
 }
 
 /**
@@ -102,6 +104,7 @@ function asPercent(value: number): string {
  * @param root0.autoNote - Said after an Auto value's name.
  * @param root0.evenOptions - Whether option groups share their width evenly.
  * @param root0.inline - Whether choices and whole numbers sit on one row with their names.
+ * @param root0.lockNotes - Whether a held choice says which rule holds it beside its name.
  * @param root0.locked - Params a rule holds, with what a press says.
  * @param root0.errors - The rule each param's value breaks.
  * @returns The controls, or null when the model has none of its own.
@@ -120,6 +123,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   locked,
   errors,
   inline = false,
+  lockNotes = false,
 }: ModelParamControlsProps): React.JSX.Element | null {
   const t = useTranslation();
   const controls = React.useMemo(() => {
@@ -158,6 +162,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
               autoNote={autoNote}
               even={evenOptions}
               lockedReason={locked?.[control.name]}
+              lockedNote={lockNotes ? locked?.[control.name] : undefined}
               error={errors?.[control.name]}
               inline={inline}
             />
@@ -173,6 +178,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
             autoNote={autoNote}
             even={evenOptions}
             lockedReason={locked?.[control.name]}
+            lockedNote={lockNotes ? locked?.[control.name] : undefined}
             error={errors?.[control.name]}
             inline={inline}
           />
@@ -198,6 +204,8 @@ interface ModelControlRowProps {
   error: string | undefined;
   /** Whether a choice or whole number sits on one row with its name. */
   inline: boolean;
+  /** Said beside a held choice's name; undefined to say nothing there. */
+  lockedNote?: string;
 }
 
 /** Controls that fit beside their name on one row. */
@@ -225,11 +233,12 @@ export function lockNotice(reason: string | undefined): (() => void) | undefined
  * @param root0.lockedReason - What a press says while a rule holds this param.
  * @param root0.error - The rule its value breaks.
  * @param root0.inline - Whether it sits on one row with its name.
+ * @param root0.lockedNote - Said beside a held choice's name.
  * @returns The row.
  */
-function ModelControlRow({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline }: ModelControlRowProps): React.JSX.Element {
+function ModelControlRow({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline, lockedNote }: ModelControlRowProps): React.JSX.Element {
   const body = <ModelControlBody control={control} label={label} shown={shown} customShown={customShown} onChange={onChange}
-    autoNote={autoNote} even={even} lockedReason={lockedReason} error={error} inline={inline} />;
+    autoNote={autoNote} even={even} lockedReason={lockedReason} error={error} inline={inline} lockedNote={lockedNote} />;
   const wide = inline && !INLINE_KINDS.has(control.kind) ? 'col-span-full' : undefined;
   const row = wide === undefined ? body : <div className={wide}>{body}</div>;
   // An integer box writes on every keystroke, so it draws its own rule line:
@@ -299,9 +308,10 @@ function DraftToggleRow({ label, shown, onChange }: Pick<ModelControlRowProps, '
  * @param root0.lockedReason - What a press says while a rule holds this param.
  * @param root0.error - The rule its value breaks.
  * @param root0.inline - Whether it sits on one row with its name.
+ * @param root0.lockedNote - Said beside a held choice's name.
  * @returns The control.
  */
-function ModelControlBody({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline }: ModelControlRowProps): React.JSX.Element {
+function ModelControlBody({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline, lockedNote }: ModelControlRowProps): React.JSX.Element {
   const t = useTranslation();
   const prefix = `generate-param-${control.name}`;
   switch (control.kind) {
@@ -333,6 +343,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           testIdPrefix={`${prefix}-option`}
           even={even}
           onLocked={lockNotice(lockedReason)}
+          note={lockedNote}
         />
       );
     case 'range':

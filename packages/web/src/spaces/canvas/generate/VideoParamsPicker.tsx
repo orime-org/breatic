@@ -417,6 +417,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           value={params}
           onChange={onChange}
           locked={locked}
+          lockNotes
           className={sharedShown ? 'mt-3 border-t border-border pt-3' : undefined}
         />
       </PopoverContent>
