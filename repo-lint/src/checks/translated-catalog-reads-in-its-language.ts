@@ -67,11 +67,14 @@ const FUSED_JAPANESE_WORD = /[A-D]\u30E1\u30ED|4\u30B3\u30DE/g;
 /** A template prompt's reference mark, which quotes an input's or node's on-screen name as written. */
 const REFERENCE_MARK = /\[\u{1F4CE}[^\]]*\]/gu;
 
-/** A half-width letter or digit set tight against kana or kanji, either way round. */
-const TIGHT_HALF_WIDTH = /[A-Za-z0-9][\u3040-\u30ff\u4e00-\u9fff]|[\u3040-\u30ff\u4e00-\u9fff][A-Za-z0-9]/;
+/** A Latin letter standing alone in a prompt: a glyph or a label the prompt quotes (dark: X # M), spaced as written. */
+const LONE_LETTER = /(?<![A-Za-z0-9])[A-Za-z](?![A-Za-z0-9])/g;
+
+/** A half-width letter or digit set tight against kana or kanji (the middle dot is a mark, not kana), either way round. */
+const TIGHT_HALF_WIDTH = /[A-Za-z0-9][\u3040-\u309f\u30a1-\u30fa\u30fc-\u30ff\u4e00-\u9fff]|[\u3040-\u309f\u30a1-\u30fa\u30fc-\u30ff\u4e00-\u9fff][A-Za-z0-9]/;
 
 /** A half-width letter or digit spaced from kana or kanji, either way round. */
-const SPACED_HALF_WIDTH = /[A-Za-z0-9][ \t]+[\u3040-\u30ff\u4e00-\u9fff]|[\u3040-\u30ff\u4e00-\u9fff][ \t]+[A-Za-z0-9]/;
+const SPACED_HALF_WIDTH = /[A-Za-z0-9][ \t]+[\u3040-\u309f\u30a1-\u30fa\u30fc-\u30ff\u4e00-\u9fff]|[\u3040-\u309f\u30a1-\u30fa\u30fc-\u30ff\u4e00-\u9fff][ \t]+[A-Za-z0-9]/;
 
 /** A template prompt's note to the user, which canvas-proposal parses by its half-width parentheses. */
 export const PROMPT_NOTE = /\(💡[^)]*\)/gu;
@@ -127,7 +130,7 @@ const NUMBER_ARGUMENT = new Set([
   "actual", "added", "amount", "available", "bytes", "cap", "cols", "consumed", "count", "credits", "cuts", "days", "debt", "duration",
   "fps", "frames", "height", "held", "hours", "index", "length", "limit", "m", "max", "min", "minutes", "n", "number", "owed", "percent",
   "received", "repaid", "required", "rows", "s", "scenes", "seconds", "segments", "shortest", "shot", "shots", "size", "spent", "total",
-  "used", "width",
+  "used", "width", "before", "after", "when",
 ]);
 
 /**
@@ -154,7 +157,7 @@ function asDigits(elements: readonly MessageFormatElement[]): string {
 /**
  * Japanese screen text spaces half-width letters and digits from kana and
  * kanji (Microsoft Japanese style guide 4.1.11); prompt text sets them tight
- * (JTF style guide 3.1), less its reference marks, which quote a screen name. Marks such as U+3002, U+3001, corner brackets and the degree sign are not kana or kanji,
+ * (JTF style guide 3.1), less its reference marks, which quote a screen name, and lone letters, which quote a glyph; a prompt's note to the user is screen text. Marks such as U+3002, U+3001, corner brackets and the degree sign are not kana or kanji,
  * so the exceptions both guides list need no rule of their own.
  * @param file - The catalog.
  * @param key - The message key.
@@ -163,17 +166,31 @@ function asDigits(elements: readonly MessageFormatElement[]): string {
  * @returns At most one finding.
  */
 function japaneseSpacing(file: string, key: string, value: string, prompt: boolean): Finding[] {
-  if (prompt) {
-    const spaced = SPACED_HALF_WIDTH.exec(value.replace(REFERENCE_MARK, "\u0000"));
-    return spaced ? [{ file, message: `${key} spaces "${spaced[0]}": prompt text sets half-width characters tight against Japanese script. Found: ${value}` }] : [];
-  }
-  let text: string;
+  if (!prompt) return screenSpacing(file, key, value, value);
+  const found = (value.match(PROMPT_NOTE) ?? []).flatMap((note) => screenSpacing(file, key, note, value));
+  const body = value.replace(PROMPT_NOTE, "\u0000").replace(REFERENCE_MARK, "\u0000").replace(LONE_LETTER, "\u0000");
+  const spaced = SPACED_HALF_WIDTH.exec(body);
+  if (spaced) found.push({ file, message: `${key} spaces "${spaced[0]}": prompt text sets half-width characters tight against Japanese script. Found: ${value}` });
+  return found;
+}
+
+/**
+ * Screen text's half-width spacing, for a screen message or a prompt's note
+ * to the user.
+ * @param file - The catalog.
+ * @param key - The message key.
+ * @param text - The text to read.
+ * @param value - The whole message, for the report.
+ * @returns At most one finding.
+ */
+function screenSpacing(file: string, key: string, text: string, value: string): Finding[] {
+  let shown: string;
   try {
-    text = asDigits(parse(value));
+    shown = asDigits(parse(text));
   } catch {
-    text = value.replace(/\{([A-Za-z_]\w*)\}/g, (_, name: string) => (NUMBER_ARGUMENT.has(name) ? "0" : "\u0000"));
+    shown = text.replace(/\{([A-Za-z_]\w*)\}/g, (_, name: string) => (NUMBER_ARGUMENT.has(name) ? "0" : "\u0000"));
   }
-  const tight = TIGHT_HALF_WIDTH.exec(text.replace(FUSED_JAPANESE_WORD, "\u0000"));
+  const tight = TIGHT_HALF_WIDTH.exec(shown.replace(FUSED_JAPANESE_WORD, "\u0000"));
   return tight ? [{ file, message: `${key} sets "${tight[0]}" tight: screen text puts a half-width space between half-width characters and Japanese script. Found: ${value}` }] : [];
 }
 

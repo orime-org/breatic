@@ -23,11 +23,15 @@ const MODEL_YAML = /^config\/models\/.+\/models\.yaml$/;
 type Words<T> = Partial<Record<string, T>>;
 
 /**
- * One concept. It applies to a key whose English matches `en`, or to the keys
- * it lists when English cannot tell its sense from another, less `except`.
+ * One concept: one sense of an English word. It applies to a key whose
+ * English matches `en`, or, when `keys` is given, to those keys alone, less
+ * `except`. Senses of one word share a `family`; within a family a key listed
+ * by one sense belongs to that sense alone, and a key whose English matches
+ * a listing sense's `en` must be listed somewhere in the family.
  */
 interface Entry {
   readonly id: string;
+  readonly family?: string;
   readonly en?: string | null;
   readonly keys?: readonly string[] | null;
   readonly except?: readonly string[];
@@ -39,10 +43,17 @@ interface Entry {
 /** An entry with its English pattern compiled. */
 interface Concept {
   readonly entry: Entry;
+  readonly family: string;
   readonly pattern: RegExp | null;
-  readonly keys: ReadonlySet<string>;
+  readonly keys: ReadonlySet<string> | null;
   readonly except: ReadonlySet<string>;
 }
+
+/** A template prompt's note to the user, shown on screen and never sent to the model. */
+const PROMPT_NOTE = /\(\u{1F4A1}[^)]*\)/gu;
+
+/** A template's on-screen name key: the template, a node or an input. */
+const TEMPLATE_NAME = /^canvas\.template\.([^.]+)\..*\.name$/;
 
 /**
  * The English the model catalog translates, keyed as the catalog keys it:
@@ -84,24 +95,165 @@ function englishOf(context: CheckContext, family: string): Record<string, string
 }
 
 /**
- * Whether a concept applies to a key.
- * @param concept - The concept.
- * @param id - The key with its family prefix.
- * @param english - The key's English, placeholders taken out.
- * @returns True when it applies.
+ * The termbase's own faults that need no catalog: a word an entry both
+ * forbids and keeps as a compound.
+ * @param concepts - The termbase.
+ * @returns One finding per fault.
  */
-function applies(concept: Concept, id: string, english: string): boolean {
-  if (concept.except.has(id)) return false;
-  return concept.keys.size > 0 ? concept.keys.has(id) : concept.pattern?.test(english) === true;
+function selfContradictions(concepts: readonly Concept[]): Finding[] {
+  return concepts.flatMap(({ entry }) =>
+    Object.entries(entry.forbidden).flatMap(([language, words]) =>
+      (words ?? [])
+        .filter((word) => entry.compounds?.[language]?.includes(word) === true)
+        .map((word) => ({ file: TERMBASE, message: `${entry.id} forbids "${word}" and keeps it as a compound in ${language}: drop one.` })),
+    ),
+  );
+}
+
+/**
+ * Checks catalogs against the termbase and the termbase against the catalogs.
+ */
+class TermbaseRun {
+  readonly findings: Finding[] = [];
+  private readonly claimed = new Map<string, Set<string>>();
+  private readonly seen = new Set<string>();
+  private readonly matched = new Set<string>();
+  private readonly reported = new Set<string>();
+
+  /**
+   * Indexes what each word's senses claim and records the termbase's own contradictions.
+   * @param concepts - The termbase.
+   */
+  constructor(private readonly concepts: readonly Concept[]) {
+    for (const concept of concepts) {
+      const ids = this.claimed.get(concept.family) ?? new Set<string>();
+      for (const id of [...(concept.keys ?? []), ...concept.except]) ids.add(id);
+      this.claimed.set(concept.family, ids);
+    }
+    this.findings.push(...selfContradictions(concepts));
+  }
+
+  /**
+   * Whether a concept applies to a key.
+   * @param concept - The concept.
+   * @param id - The key with its family prefix.
+   * @param english - The key's English, as written and as shown.
+   * @returns True when it applies.
+   */
+  private applies(concept: Concept, id: string, english: string): boolean {
+    if (concept.except.has(id)) return false;
+    if (concept.keys) return concept.keys.has(id);
+    if (this.claimed.get(concept.family)?.has(id) === true) return false;
+    return concept.pattern?.test(english) === true;
+  }
+
+  /**
+   * Reads one translated text against the concepts its English names.
+   * @param catalog - The catalog.
+   * @param language - Its language.
+   * @param id - The key with its family prefix.
+   * @param source - The English.
+   * @param value - The translation.
+   * @param screen - Whether the key is screen text the termbase lists (not a prompt's note).
+   */
+  read(catalog: string, language: string, id: string, source: string, value: string, screen: boolean): void {
+    if (screen) this.seen.add(id);
+    const english = `${source}\n${readable(source)}`;
+    const named = this.concepts.filter((concept) => this.applies(concept, id, english));
+    for (const concept of named) this.matched.add(concept.entry.id);
+    if (screen) this.unclassified(id, english);
+    const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
+    this.conflicts(id, language, named);
+    const shown = readable(value);
+    for (const { entry } of named) {
+      const word = (entry.forbidden[language] ?? []).find((one) => {
+        const kept = [...approved, ...(entry.compounds?.[language] ?? [])].filter((keep) => keep.includes(one)).sort((a, b) => b.length - a.length);
+        return kept.reduce((text, keep) => text.split(keep).join("\u0000"), shown).includes(one);
+      });
+      if (word !== undefined) {
+        this.findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${entry.approved[language] ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
+      }
+    }
+  }
+
+  /**
+   * Reports a key whose English matches a listing sense of a word that no
+   * sense of that word lists or excepts, or claims by its own pattern.
+   * @param id - The key.
+   * @param english - Its English.
+   */
+  private unclassified(id: string, english: string): void {
+    for (const concept of this.concepts) {
+      if (!concept.keys || !concept.pattern?.test(english) || this.claimed.get(concept.family)?.has(id) === true) continue;
+      const claimedByPattern = this.concepts.some((other) => other.family === concept.family && !other.keys && this.applies(other, id, english));
+      const key = `${id}|${concept.family}`;
+      if (!claimedByPattern && !this.reported.has(key)) {
+        this.reported.add(key);
+        this.findings.push({ file: TERMBASE, message: `${id} is unclassified for ${concept.family}: list it in one of its entries' keys or except.` });
+      }
+    }
+  }
+
+  /**
+   * Reports a key two words name where one forbids what the other approves.
+   * @param id - The key.
+   * @param language - The catalog language.
+   * @param named - The concepts that apply to the key.
+   */
+  private conflicts(id: string, language: string, named: readonly Concept[]): void {
+    for (const a of named) {
+      const word = a.entry.approved[language];
+      if (!word) continue;
+      for (const b of named) {
+        if (a.family === b.family || !(b.entry.forbidden[language] ?? []).includes(word)) continue;
+        const key = `${id}|${a.entry.id}|${b.entry.id}|${language}`;
+        if (this.reported.has(key)) continue;
+        this.reported.add(key);
+        this.findings.push({ file: TERMBASE, message: `${id} is named by ${a.entry.id} and ${b.entry.id}, and ${b.entry.id} forbids "${word}", which ${a.entry.id} approves in ${language}: give the key one sense.` });
+      }
+    }
+  }
+
+  /**
+   * Reports listed keys that are no screen text and patterns that match none.
+   */
+  finish(): void {
+    for (const { entry, keys, except } of this.concepts) {
+      for (const id of [...(keys ?? []), ...except]) {
+        if (!this.seen.has(id)) this.findings.push({ file: TERMBASE, message: `${entry.id} lists "${id}", which is no screen text key: fix or drop it.` });
+      }
+      if (!keys && !this.matched.has(entry.id)) this.findings.push({ file: TERMBASE, message: `${entry.id} matches no screen text: fix its English pattern.` });
+    }
+  }
+}
+
+/**
+ * A prompt's notes to the user name nodes by their screen names: for each
+ * node or input of the template whose English name the English note gives,
+ * the translated note gives its translated name.
+ * @param catalog - The catalog.
+ * @param id - The prompt key.
+ * @param englishNote - The English notes.
+ * @param note - The translated notes.
+ * @param names - The template's names, English to translated.
+ * @returns One finding per name the note no longer gives.
+ */
+function noteNames(catalog: string, id: string, englishNote: string, note: string, names: ReadonlyMap<string, string>): Finding[] {
+  return [...names]
+    .filter(([english, translated]) => englishNote.includes(english) && !note.includes(translated))
+    .map(([english, translated]) => ({ file: catalog, message: `${id}#note does not name "${translated}", the screen name of "${english}": write the name the screen shows. Found: ${note}` }));
 }
 
 /**
  * A translated catalog names each concept with the termbase's word for it
  * (inner#2384): where a key's English names a concept, the translation may
- * not use a word the termbase forbids for that concept, once the approved
- * words of every concept on that key and the concept's listed compounds are
- * taken out. Template prompts, style paragraphs and Agent role templates are
- * prompt text and are not read.
+ * not use a word the termbase forbids for that concept, once the words that
+ * contain it and are approved or kept as compounds are taken out. A prompt's
+ * note to the user is read as screen text and gives the template's screen
+ * names; the rest of the prompt text (template prompts, style paragraphs,
+ * Agent role templates) is not read. The termbase is checked against the
+ * catalogs: its listed keys exist, its patterns match, a key belongs to one
+ * sense of a word and no two words on a key contradict each other.
  */
 export const translatedCatalogUsesTheTermbase = {
   name: "translated-catalog-uses-the-termbase",
@@ -109,38 +261,45 @@ export const translatedCatalogUsesTheTermbase = {
   run(context: CheckContext): Finding[] {
     const concepts: Concept[] = (JSON.parse(context.read(TERMBASE)) as Entry[]).map((entry) => ({
       entry,
+      family: entry.family ?? entry.id,
       pattern: entry.en ? new RegExp(entry.en, "i") : null,
-      keys: new Set(entry.keys ?? []),
+      keys: entry.keys ? new Set(entry.keys) : null,
       except: new Set(entry.except ?? []),
     }));
-    const findings: Finding[] = [];
+    const run = new TermbaseRun(concepts);
     const englishByFamily = new Map<string, Record<string, string>>();
     for (const catalog of context.files((path) => TRANSLATED_CATALOG.test(path), "non-English locale catalogs")) {
+      if (ROLE_CATALOG.test(catalog)) continue;
       const language = TRANSLATED_CATALOG.exec(catalog)?.[1] ?? "";
       const family = /^locales\/([a-z-]+\/)?/.exec(catalog)?.[1] ?? "";
       const english = englishByFamily.get(family) ?? englishOf(context, family);
       englishByFamily.set(family, english);
       const prefix = family === "" ? "" : `${family.slice(0, -1)}:`;
-      for (const [key, value] of Object.entries(flatten(JSON.parse(context.read(catalog)) as unknown))) {
-        if (MODEL_READ_KEY.test(key) || ROLE_CATALOG.test(catalog) || (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key))) continue;
+      const values = flatten(JSON.parse(context.read(catalog)) as unknown);
+      const names = new Map<string, Map<string, string>>();
+      for (const [key, value] of Object.entries(values)) {
+        const template = TEMPLATE_NAME.exec(key)?.[1];
+        const source = english[key];
+        if (template === undefined || source === undefined) continue;
+        names.set(template, (names.get(template) ?? new Map<string, string>()).set(source, value));
+      }
+      for (const [key, value] of Object.entries(values)) {
+        if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
         const source = family === "model-catalog/" && key.startsWith("values.") ? key.slice("values.".length) : english[key];
         if (source === undefined) continue;
         const id = `${prefix}${key}`;
-        const sourceText = readable(source);
-        const named = concepts.filter((concept) => applies(concept, id, sourceText));
-        if (named.length === 0) continue;
-        const approved = named.map((concept) => concept.entry.approved[language]).filter((word): word is string => Boolean(word));
-        const shown = readable(value);
-        for (const { entry } of named) {
-          const kept = [...approved, ...(entry.compounds?.[language] ?? [])].sort((a, b) => b.length - a.length);
-          const rest = kept.reduce((text, word) => text.split(word).join("\u0000"), shown);
-          const word = (entry.forbidden[language] ?? []).find((one) => rest.includes(one));
-          if (word !== undefined) {
-            findings.push({ file: catalog, message: `${id} reads "${word}" where the termbase says "${entry.approved[language] ?? ""}" (${entry.id}): write the termbase's word. Found: ${value}` });
-          }
+        if (!MODEL_READ_KEY.test(key)) {
+          run.read(catalog, language, id, source, value, true);
+          continue;
         }
+        const englishNote = (source.match(PROMPT_NOTE) ?? []).join(" ");
+        const note = (value.match(PROMPT_NOTE) ?? []).join(" ");
+        if (englishNote === "" || note === "") continue;
+        run.read(catalog, language, `${id}#note`, englishNote, note, false);
+        run.findings.push(...noteNames(catalog, id, englishNote, note, names.get(key.split(".")[2] ?? "") ?? new Map<string, string>()));
       }
     }
-    return findings;
+    run.finish();
+    return run.findings;
   },
 } satisfies Check;
