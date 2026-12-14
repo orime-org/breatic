@@ -931,7 +931,7 @@ describe('creative goals and triggers', () => {
   });
 
   it('names the social hooks goal without a medium, as it holds image templates as well as video ones', () => {
-    const NAMES: Record<string, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 후킹' };
+    const NAMES: Record<string, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 훅' };
     expect(Object.keys(NAMES).sort()).toEqual([...LOCALES].sort());
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.social-hooks'), locale).toBe(NAMES[locale]);
   });
@@ -1825,8 +1825,8 @@ describe('short drama templates (inner#1824)', () => {
   it('names the drama goal in all five languages', () => {
     const NAMES: Record<string, string> = {
       en: 'Short dramas & story scenes',
-      'zh-CN': '短剧与剧情',
-      'zh-TW': '短劇與劇情',
+      'zh-CN': '短剧与故事场景',
+      'zh-TW': '短劇與故事場景',
       ja: 'ショートドラマとドラマシーン',
       ko: '숏드라마와 극 장면',
     };

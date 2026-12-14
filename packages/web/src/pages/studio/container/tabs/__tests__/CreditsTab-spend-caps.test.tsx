@@ -111,16 +111,16 @@ describe('H-34 the spend caps section', () => {
     spendLimits.mockResolvedValue(LIMITS);
     renderTab(<CreditsTab slug='acme' />);
     expect(await screen.findByText('花费上限')).toBeInTheDocument();
-    for (const text of ['工作室每月总额上限', '每人每月上限默认值', '本月工作室已花', '重置于', '本月已花', '生效上限']) {
+    for (const text of ['工作室每月总额上限', '每人每月上限默认值', '本月工作室已消耗', '重置于', '本月已消耗', '生效上限']) {
       expect(screen.getAllByText(text).length, text).toBeGreaterThan(0);
     }
     expect(screen.getAllByText('工作室成员')).toHaveLength(3);
     expect(screen.getByText('项目协作者')).toBeInTheDocument();
-    expect(screen.getByText('已离开（只读）')).toBeInTheDocument();
+    expect(screen.getByText('已退出（只读）')).toBeInTheDocument();
     expect(screen.getByText('不限')).toBeInTheDocument();
     expect(screen.getByText('0（禁止花积分）')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: '单独设置…' })).toHaveLength(4);
-    const former = screen.getByText('已离开（只读）').closest('tr')!;
+    const former = screen.getByText('已退出（只读）').closest('tr')!;
     expect(within(former).queryAllByRole('button')).toHaveLength(0);
   });
 
@@ -285,7 +285,7 @@ describe('editing the two limits', () => {
     expect(save).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(save);
     expect(put).not.toHaveBeenCalled();
-    expect(toast.warning).toHaveBeenCalledWith('请填写 0 到 1,000,000,000 之间的积分，最多两位小数。');
+    expect(toast.warning).toHaveBeenCalledWith('请输入 0 到 1,000,000,000 之间的积分，最多两位小数。');
   });
 
   it('sends an amount with two decimals as it shows', async () => {

@@ -48,8 +48,8 @@ describe('application recovery', () => {
 
   it.each<[Locale, string, string]>([
     ['en', 'Something went wrong', 'Reload page'],
-    ['zh-CN', '页面出现了问题', '重新加载'],
-    ['zh-TW', '頁面發生了問題', '重新載入'],
+    ['zh-CN', '页面出现了问题', '刷新页面'],
+    ['zh-TW', '頁面發生了問題', '重新整理'],
     ['ja', '問題が発生しました', '再読み込み'],
     ['ko', '문제가 발생했습니다', '새로고침'],
   ])('localizes recovery in %s', (locale, title, reload) => {

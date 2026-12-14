@@ -82,7 +82,7 @@ describe('a model run refused here', () => {
     const stored = encodeTaskFailure('input_refused', { model: 'Gemini 3.8 Flash TTS', limit });
     expect(failureSentence(stored, t)).toBe('Gemini 3.8 Flash TTS takes at most 8,000 characters in the text.');
     setLocale('zh-CN');
-    expect(failureSentence(stored, t)).toBe('Gemini 3.8 Flash TTS 的文本最多 8,000 个字符。');
+    expect(failureSentence(stored, t)).toBe('Gemini 3.8 Flash TTS 的文字最多 8,000 个字符。');
   });
 
   it('says the general sentence when the refusal states no limit', () => {
@@ -233,7 +233,7 @@ describe('a separation answered without one of its tracks (inner#2082)', () => {
     setLocale('zh-CN');
     const t = renderHook(() => useTranslation()).result.current;
     expect(failureSentence(encodeTaskFailure('track_missing', { track: 'bgm' }), t)).toBe('这段音频里没有音乐。');
-    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'speaker' }), t)).toBe('这段音频里没有对白。');
+    expect(failureSentence(encodeTaskFailure('track_missing', { track: 'speaker' }), t)).toBe('这段音频里没有语音。');
     expect(failureSentence(encodeTaskFailure('track_missing'), t)).toBe('这段音频里没有这类音轨。');
   });
 });

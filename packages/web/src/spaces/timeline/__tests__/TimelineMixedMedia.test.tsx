@@ -764,7 +764,7 @@ describe('the add media dialog (design §6.2, acceptance 2, 3)', () => {
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByTestId('timeline-start-frame'), { target: { value: '100' } });
     const hint = await within(dialog).findByTestId('timeline-material-insert-hint');
-    expect(hint).toHaveTextContent('将插在 Opening 之后');
+    expect(hint).toHaveTextContent('将插入到 Opening 之后');
     expect(hint).not.toHaveTextContent('line two');
   });
 });

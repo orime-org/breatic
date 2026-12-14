@@ -82,8 +82,8 @@ const languages: readonly { locale: Locale; gift: string; compensation: string; 
   { locale: 'en', gift: 'Gift credits', compensation: 'Compensation', enterprise: 'Enterprise credits', offline: 'Contact your contract representative for enterprise credit refunds.' },
   { locale: 'zh-CN', gift: '赠送积分', compensation: '补偿', enterprise: '企业积分', offline: '企业积分退款请联系合同负责人。' },
   { locale: 'zh-TW', gift: '贈送點數', compensation: '補償', enterprise: '企業點數', offline: '企業點數退款請聯絡合約負責人。' },
-  { locale: 'ja', gift: 'ギフトクレジット', compensation: '補償', enterprise: '企業クレジット', offline: '企業クレジットの返金は契約担当者にお問い合わせください。' },
-  { locale: 'ko', gift: '선물 크레딧', compensation: '보상', enterprise: '기업 크레딧', offline: '기업 크레딧 환불은 계약 담당자에게 문의하세요.' },
+  { locale: 'ja', gift: 'ギフトクレジット', compensation: '補償', enterprise: 'エンタープライズクレジット', offline: 'エンタープライズクレジットの返金は契約担当者にご連絡ください。' },
+  { locale: 'ko', gift: '선물 크레딧', compensation: '보상', enterprise: '엔터프라이즈 크레딧', offline: '엔터프라이즈 크레딧 환불은 계약 담당자에게 문의하세요.' },
 ];
 
 const refundHeadings: readonly { locale: Locale; online: string; general: string }[] = [

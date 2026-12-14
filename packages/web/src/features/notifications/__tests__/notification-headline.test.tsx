@@ -285,8 +285,8 @@ describe('notificationHeadline', () => {
       rejected: '{credits} 积分的退款申请未通过',
     },
     'zh-TW': {
-      completed: '{credits} 點的退款已完成',
-      rejected: '{credits} 點的退款申請未通過',
+      completed: '{credits} 點數的退款已完成',
+      rejected: '{credits} 點數的退款申請未通過',
     },
     ja: {
       completed: '{credits} クレジットの返金が完了しました',
