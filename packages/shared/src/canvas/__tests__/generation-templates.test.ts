@@ -1827,8 +1827,8 @@ describe('short drama templates (inner#1824)', () => {
       en: 'Short dramas & story scenes',
       'zh-CN': '短剧与故事场景',
       'zh-TW': '短劇與故事場景',
-      ja: 'ショートドラマとドラマシーン',
-      ko: '숏드라마와 극 장면',
+      ja: 'ショートドラマと物語のシーン',
+      ko: '숏드라마와 이야기 장면',
     };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.drama'), locale).toBe(NAMES[locale]);
   });
