@@ -3,8 +3,9 @@
 
 /**
  * Admission of a container video tool by its inputs' transparency (inner#2261): each input is transparent when its
- * selected presentation version presents with alpha; a transparent run writes WebM (ProRes MOV for HDR) on the encoder
- * class, estimated as planned tools are and refused past one job's share; a transparent HDR result is held to the
+ * selected presentation version presents with alpha; a transparent run writes WebM (ProRes MOV for HDR): one that encodes
+ * its picture runs on the encoder class, estimated as planned tools are and refused past one job's share, and one that
+ * copies a WebM source's picture keeps its op's class and precheck; a transparent HDR result is held to the
  * single-video cap; a source whose transparent playback was too large to pack is refused.
  */
 

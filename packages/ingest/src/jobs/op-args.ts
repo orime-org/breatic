@@ -224,8 +224,8 @@ function shown(source: ProbeReport, filters: string): string {
 }
 
 /**
- * The source's picture into the output: copied when an mp4 plays it as it is,
- * otherwise encoded as H.264 on even sides.
+ * The source's picture into the output. Opaque: copied when an mp4 plays it as it is, otherwise encoded as H.264 on even
+ * sides. Transparent: a VP8 or VP9 stream is copied into a WebM, anything else encoded as the frozen format.
  * @param source - The source's probe.
  * @param out - A transparent run's output, null for an opaque one.
  * @returns The video arguments.
@@ -240,8 +240,8 @@ function videoOut(source: ProbeReport, out: TransparentOut = null): string[] {
 }
 
 /**
- * The source's sound into the output: copied when an mp4 plays it as it is,
- * otherwise encoded as AAC.
+ * The source's sound into the output: copied when the output's container plays it as it is (an mp4's sound, Opus or
+ * Vorbis in a WebM, AAC or MP3 in a MOV), otherwise encoded as AAC, or Opus in a WebM.
  * @param source - The source's probe.
  * @param out - A transparent run's output, null for an opaque one.
  * @returns The audio arguments.

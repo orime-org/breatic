@@ -1873,7 +1873,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.mini_tool.trackingRunning": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.trackingStale": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.transparentSource": { described: /Neither erase nor expansion works on a video with transparency/ },
-  "server.mini_tool.hdrAlphaTooLong": { described: /says how long its result may be at that size/ },
+  "server.mini_tool.hdrAlphaTooLong": { described: /longer than it may be at that size, and pressing it says so/ },
   "server.mini_tool.sourceUnsupported": { described: /a transparent video too large to be prepared says/ },
   "server.mini_tool.expandTooLong": { described: /it takes videos up to [\d.]+ s/ },
   "server.mini_tool.expandTooLarge": { described: /long side can be at most \d+ px/ },

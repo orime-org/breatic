@@ -34,7 +34,7 @@ describe("containerVideoFormat", () => {
 });
 
 describe("copiesTransparentVideo", () => {
-  it("copies a WebM source through crop without a rect and through the video denoise", () => {
+  it("copies a WebM source through crop without a rect and through the audio denoise", () => {
     expect(copiesTransparentVideo("crop", { rect: null }, "video/webm")).toBe(true);
     expect(copiesTransparentVideo("audio_denoise", { intensity: 50 }, "video/webm")).toBe(true);
   });

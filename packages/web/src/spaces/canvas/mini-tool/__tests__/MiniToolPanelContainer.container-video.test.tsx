@@ -3,7 +3,7 @@
 
 /**
  * A container video tool's Run and its inputs' presentations (inner#2261): Run is dimmed and says why while the video is
- * being prepared, once its preparation failed (with a Retry beside Run), when its transparent playback was too large to
+ * being prepared, once its preparation failed (with a Retry in the panel's note of it), when its transparent playback was too large to
  * pack, and when a transparent HDR result would pass the single-video cap; a usable video runs, naming its selected
  * presentation version, and a video with no presentation for another reason runs as opaque.
  */

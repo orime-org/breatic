@@ -12,7 +12,7 @@ import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/vi
 
 type ToolInputRef = MiniToolPresentationRef['source'];
 
-/** Each picked transitions input's selected version read, by source URL. */
+/** Each video input's selected version read, by source URL: a transition's clips, a container video tool's source and clips. */
 export interface InputPresentations {
   grids: ReadonlyMap<string, VideoPlanGrid>;
   refs: ReadonlyMap<string, ToolInputRef>;
@@ -35,9 +35,9 @@ function readsOf<T>(results: readonly { data: T | undefined; status: 'pending' |
 }
 
 /**
- * Each picked transitions input's selected version (frames-split §7.12 last paragraph, §7.13): every clip reads its grid off
- * the version its own source presents, the request names that version as the clip input's ref, and each input's panel
- * state is derived from the same read. No surface shows a picked input, so the version it would show is the selected one.
+ * Each video input's selected version (frames-split §7.12 last paragraph, §7.13; container video tools, inner#2261): every
+ * input reads its grid off the version its own source presents, the request names that version as the input's ref, and
+ * each input's panel state is derived from the same read.
  * @param projectId - The Project.
  * @param urls - The picked inputs' source URLs.
  * @param repairing - The URLs whose Retry is still waiting.

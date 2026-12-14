@@ -24,7 +24,7 @@ export function containerVideoFormat(op: ContainerOp, transparent: boolean): Con
 }
 
 /**
- * Whether a transparent run copies the source's video stream: a crop that keeps the frame and the video denoise write
+ * Whether a transparent run copies the source's video stream: a crop that keeps the frame and the audio denoise write
  * the picture unchanged, and a WebM source's VP8 or VP9 stream goes into the WebM output as it is.
  * @param op - The operation.
  * @param params - Its params.
