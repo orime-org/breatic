@@ -307,6 +307,7 @@
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
         "lyrics": "歌詞",
+        "style": "風格",
         "video": "影片",
         "audio": "音訊"
       }

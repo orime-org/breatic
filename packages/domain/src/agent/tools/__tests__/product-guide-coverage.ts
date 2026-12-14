@@ -1741,6 +1741,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.model.input_field.prompt": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.negative_prompt": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.lyrics": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_field.style": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.video": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.audio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.canvas.voices_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },

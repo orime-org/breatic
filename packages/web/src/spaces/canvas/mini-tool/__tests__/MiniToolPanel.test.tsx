@@ -814,6 +814,14 @@ describe('the point on the waveform', () => {
     expect(props.onParams).toHaveBeenLastCalledWith({ continue_at: 80.1 });
   });
 
+  // inner#2370: the start falls inside the song, never on either end, which Suno refuses.
+  it('keeps the point inside the source, off both ends', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const thumb = within(screen.getByTestId('mini-tool-point')).getByRole('slider');
+    expect(thumb).toHaveAttribute('aria-valuemin', '0.1');
+    expect(thumb).toHaveAttribute('aria-valuemax', '99.9');
+  });
+
   it('draws nothing until the source length is known', () => {
     mount({ spec: tool('audio.extend'), params: {}, source: { url: 'https://cdn/a.m4a' } });
     expect(screen.queryByTestId('mini-tool-point-band')).toBeNull();

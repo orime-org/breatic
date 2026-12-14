@@ -307,6 +307,7 @@
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
         "lyrics": "the lyrics",
+        "style": "the style",
         "video": "the video",
         "audio": "the audio"
       }

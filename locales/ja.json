@@ -307,6 +307,7 @@
         "prompt": "テキスト",
         "negative_prompt": "ネガティブプロンプト",
         "lyrics": "歌詞",
+        "style": "スタイル",
         "video": "動画",
         "audio": "音声"
       }

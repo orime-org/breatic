@@ -336,6 +336,9 @@ function joinSeconds(seconds: number): string {
   return String(Math.round(seconds * 10) / 10);
 }
 
+/** A point's step on the source, in seconds, and how far it stays off either end. */
+const POINT_STEP = 0.1;
+
 /**
  * One time on an audio source, picked on its waveform: a line where it stands, the part after it dimmed, and where it
  * stands of the whole (inner#2370). Drawn once the source's length is known.
@@ -362,7 +365,10 @@ function PointBand({
 }): React.JSX.Element | null {
   const duration = source.duration;
   if (duration === undefined || duration <= 0) return null;
-  const at = typeof value === 'number' ? value : 0;
+  // The point falls inside the source, a step off either end, as a continuation from its very start or end is refused.
+  const min = POINT_STEP;
+  const max = Math.max(min, duration - POINT_STEP);
+  const at = typeof value === 'number' ? value : min;
   const left = `${(at / duration) * 100}%`;
   return (
     <div className='flex flex-col gap-1.5'>
@@ -374,9 +380,9 @@ function PointBand({
         <Slider
           data-testid='mini-tool-point'
           aria-label={label}
-          min={0}
-          max={duration}
-          step={0.1}
+          min={min}
+          max={max}
+          step={POINT_STEP}
           value={[at]}
           onValueChange={([next]) => {
             if (next !== undefined) onParams({ [name]: next });

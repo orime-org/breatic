@@ -75,6 +75,10 @@ describe("Suno (inner#2370)", () => {
     expect(entry?.availability.upstreams.map((u) => u.upstream)).toEqual(["orime"]);
   });
 
+  it.each(["suno-generate-song", "suno-cover"])("%s names its description box Song description", (name) => {
+    expect(getModelCatalog().audio.find((m) => m.name === name)?.prompt_label).toBe("songDescription");
+  });
+
   it("collects lyrics in the lyrics editor, in the own-lyrics way only", () => {
     expect(audioEntry("suno-generate-song").params?.lyrics).toMatchObject({ fill: "editor", when: { equals: { mode: "lyrics" } } });
   });

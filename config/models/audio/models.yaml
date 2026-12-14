@@ -310,6 +310,7 @@ models:
     generation_time: 300
     icon: "suno"
     outputs_per_run: 2
+    prompt_label: "songDescription"
     params:
       audio:
         description: "Song to cover"
@@ -606,7 +607,7 @@ models:
       continue_at:
         description: "Second of the song the continuation starts from"
         default: null
-        min: 0
+        min: 0.1
         fill: "tool"
       version:
         description: "Model version"

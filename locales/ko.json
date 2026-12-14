@@ -307,6 +307,7 @@
         "prompt": "텍스트",
         "negative_prompt": "네거티브 프롬프트",
         "lyrics": "가사",
+        "style": "스타일",
         "video": "동영상",
         "audio": "오디오"
       }
