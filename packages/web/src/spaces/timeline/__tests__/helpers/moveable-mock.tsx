@@ -33,6 +33,10 @@ export interface MoveableMockProps {
   onScaleStart?: Handler;
   onScale?: Handler;
   onScaleEnd?: Handler;
+  resizable?: boolean;
+  onResizeStart?: Handler;
+  onResize?: Handler;
+  onResizeEnd?: Handler;
   onRotateStart?: Handler;
   onRotate?: Handler;
   onRotateEnd?: Handler;
@@ -224,6 +228,33 @@ export const gesture = {
    * @param lastEvent - The last move.
    */
   scaleEnd(lastEvent?: Record<string, unknown>): void { emit('onScaleEnd', end(lastEvent)); },
+  /**
+   * Press a resize handle.
+   * @param direction - Its direction: a corner has two non-zero parts, an edge one.
+   */
+  resizeStart(direction: readonly [number, number]): void { emit('onResizeStart', { ...start(), direction: [...direction], dragStart: start(), setOrigin: vi.fn(), setMin: vi.fn(), setMax: vi.fn() }); },
+  /**
+   * Move a resize handle.
+   * @param size - The width and height now, in display pixels.
+   * @param direction - The handle's direction.
+   * @param translate - Where the box's top-left now sits, in display pixels.
+   * @returns The event sent.
+   */
+  resize(size: readonly [number, number], direction: readonly [number, number], translate: readonly [number, number] = [0, 0]): Record<string, unknown> {
+    const drag = dragEvent(translate, [0, 0]);
+    const event = {
+      target: target(), currentTarget: null, inputEvent: input('mousemove'), isPinch: false, direction: [...direction],
+      width: size[0], height: size[1], offsetWidth: size[0], offsetHeight: size[1], boxWidth: size[0], boxHeight: size[1],
+      dist: [...size], delta: [...size], drag, transform: String(drag.transform),
+    };
+    emit('onResize', event);
+    return event;
+  },
+  /**
+   * Release a resize handle.
+   * @param lastEvent - The last move.
+   */
+  resizeEnd(lastEvent?: Record<string, unknown>): void { emit('onResizeEnd', end(lastEvent)); },
   /** Press the rotation handle. */
   rotateStart(): void { emit('onRotateStart', { ...start(), dragStart: start() }); },
   /**

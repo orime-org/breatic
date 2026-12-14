@@ -1,0 +1,39 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The erase selection drawn with the shared selection frame (inner#2263 design §5.1, §5.3): eight handles, the same
+ * line as crop and expand, the outside left as it is, the inside tinted, and the tint in the success colour once the
+ * selection is tracked.
+ */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { handleProps, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { VideoToolNodeOverlay } from '@web/spaces/canvas/mini-tool/video/VideoToolNodeOverlay';
+
+vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
+
+const selected = { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] };
+const props = { region: selected, revision: 'revision-a', sourceEpoch: 1, seekEpoch: 1, disabled: false, onRegion: vi.fn() };
+
+beforeEach(() => resetMoveableMock());
+afterEach(() => cleanup());
+
+describe('the erase selection uses the shared frame', () => {
+  it('gives the box eight handles', () => {
+    render(<VideoToolNodeOverlay {...props} />);
+    expect(handleProps().renderDirections).toEqual(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']);
+  });
+
+  it('tints the inside and leaves the outside as it is', () => {
+    render(<VideoToolNodeOverlay {...props} />);
+    expect(screen.getByTestId('video-tool-region-tint')).toHaveClass('bg-status-selected/10');
+    expect(screen.queryByTestId('video-tool-region-dim')).toBeNull();
+  });
+
+  it('tints in the success colour while the box follows the tracked object', () => {
+    render(<VideoToolNodeOverlay {...props} trackedBoxAt={() => ({ x: 0.5, y: 0.25, width: 0.25, height: 0.5 })} />);
+    expect(screen.getByTestId('video-tool-region-tint')).toHaveClass('bg-status-success/10');
+  });
+});
