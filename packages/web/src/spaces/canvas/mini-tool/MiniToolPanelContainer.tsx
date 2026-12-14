@@ -375,11 +375,22 @@ function OpenMiniToolPanel({
       : gate.kind === 'waiting' ? t('canvas.miniTool.videoUI.preparingVideo')
         : hdrMax === null ? undefined : t('canvas.miniTool.panel.hdrAlphaTooLong', { seconds: hdrMax });
   const retryUrl = gate.kind === 'retryable' ? gate.url : null;
-  const runSideAction = React.useMemo(() => (retryUrl === null ? undefined : (
-    <Button type='button' variant='outline' size='sm' data-testid='mini-tool-presentation-retry' loading={repairing.has(retryUrl)} onClick={() => repair(retryUrl)}>
-      {t('canvas.task.action.retry')}
-    </Button>
-  )), [retryUrl, repairing, repair, t]);
+  // The panel says why Run waits as the frame video tools' panels do (VideoToolPanelContainer): a muted line while the video
+  // is prepared, its failure with a Retry, or that this tool cannot take it.
+  const gateKind = gate.kind;
+  const notice = React.useMemo(() => {
+    if (gateKind === 'waiting') return <p data-testid='mini-tool-presentation-notice' className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.preparingVideo')}</p>;
+    if (gateKind === 'packed') return <p data-testid='mini-tool-presentation-notice' className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.ledgerUnsupported')}</p>;
+    if (retryUrl === null) return undefined;
+    return (
+      <div data-testid='mini-tool-presentation-notice' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'>
+        <span>{t('canvas.miniTool.videoUI.preparationFailed')}</span>
+        <Button type='button' variant='outline' size='compact' data-testid='mini-tool-presentation-retry' loading={repairing.has(retryUrl)} onClick={() => repair(retryUrl)}>
+          {t('canvas.task.action.retry')}
+        </Button>
+      </div>
+    );
+  }, [gateKind, retryUrl, repairing, repair, t]);
   const snapshot = React.useMemo<MiniToolSnapshot>(() => {
     if (inputUrls.length === 0) return { params, prompt, source: sent.source, slots: sent.slots };
     /**
@@ -529,7 +540,7 @@ function OpenMiniToolPanel({
         creditDetail={creditDetail}
         refusal={refusal}
         runBlockedReason={runBlockedReason}
-        runSideAction={runSideAction}
+        notice={notice}
         onRun={onRunPress}
         onClose={closeActivePanel}
         expand={expand}

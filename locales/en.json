@@ -241,7 +241,7 @@
       "joinClipCount": "A join takes 2 to {max} clips.",
       "runTooLong": "This video is too long to process in one run: it would need more than {max, plural, one {# encoding job} other {# encoding jobs}}. Choose fewer or shorter outputs.",
       "alphaRunTooLong": "This transparent video is too long to process in one run. Cut it shorter and try again.",
-      "hdrAlphaTooLong": "A transparent HDR result can be at most about {seconds} seconds at this size.",
+      "hdrAlphaTooLong": "This transparent video is too long for HDR at this size: the result can be about {seconds, plural, one {# second} other {# seconds}} at most. Cut it shorter and try again.",
       "sourceUnsupported": "This video isn't supported by this tool yet.",
       "tooManyOutputs": "One run can create up to {max, plural, one {# result} other {# results}}.",
       "eraseRange": "Erase takes a range of {min}–{max} s.",
@@ -1625,7 +1625,7 @@
         "joinTotal": "≈ {seconds} s",
         "joinNeedsClip": "Add one more clip to run.",
         "joinTooMany": "Up to {n} clips",
-        "hdrAlphaTooLong": "A transparent HDR result can be at most about {seconds} seconds at this size.",
+        "hdrAlphaTooLong": "This transparent video is too long for HDR at this size: the result can be about {seconds, plural, one {# second} other {# seconds}} at most. Cut it shorter and try again.",
         "outputsNote": "{count, plural, one {The result goes into # new node: {names}} other {The results go into # new nodes: {names}}}"
       },
       "adjust": {

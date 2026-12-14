@@ -241,7 +241,7 @@
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
       "runTooLong": "この動画は1回の実行で処理するには長すぎます（エンコードジョブが {max} 個を超えます）。出力を減らすか短くしてください。",
       "alphaRunTooLong": "この透過動画は長すぎて一度に処理できません。短くカットしてから再試行してください。",
-      "hdrAlphaTooLong": "このサイズの透過 HDR 結果は最長約 {seconds} 秒です。",
+      "hdrAlphaTooLong": "この透過動画はこのサイズの HDR には長すぎます。結果は最長約 {seconds} 秒です。短くカットしてから再試行してください。",
       "sourceUnsupported": "この動画はこのツールにまだ対応していません。",
       "tooManyOutputs": "1回の実行で作成できる結果は最大 {max} 個です。",
       "eraseRange": "消去する範囲は {min}～{max} 秒にしてください。",
@@ -1625,7 +1625,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "もう1つクリップを追加すると実行できます。",
         "joinTooMany": "最大 {n} 本まで",
-        "hdrAlphaTooLong": "このサイズの透過 HDR 結果は最長約 {seconds} 秒です。",
+        "hdrAlphaTooLong": "この透過動画はこのサイズの HDR には長すぎます。結果は最長約 {seconds} 秒です。短くカットしてから再試行してください。",
         "outputsNote": "結果は {count} 個の新しいノードに入ります：{names}"
       },
       "adjust": {

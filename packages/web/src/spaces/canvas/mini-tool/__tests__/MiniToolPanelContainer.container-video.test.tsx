@@ -79,6 +79,7 @@ describe('a container video tool waits on its video', () => {
   it('runs a usable video, naming its selected presentation version', () => {
     const onRun = vi.fn(() => Promise.resolve());
     render(panel('video.cut', { range: null }, onRun));
+    expect(screen.queryByTestId('mini-tool-presentation-notice')).toBeNull();
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).toHaveBeenCalledWith('src', expect.objectContaining({ id: 'video.cut' }),
       expect.objectContaining({ source: expect.objectContaining({ presentationRef: { toolInputId: 'a'.repeat(64), planSha256: 'b'.repeat(64) } }) }), undefined, undefined);
@@ -92,20 +93,24 @@ describe('a container video tool waits on its video', () => {
     expect(onRun).toHaveBeenCalled();
   });
 
-  it('holds Run while the video is prepared, and says so', () => {
+  it('holds Run while the video is prepared, and says so in the panel', () => {
     h.read = { ...h.read, state: 'waiting-presentation' };
     const onRun = vi.fn(() => Promise.resolve());
     render(panel('video.cut', { range: null }, onRun));
+    expect(screen.getByTestId('mini-tool-presentation-notice').textContent).toBe('Preparing video…');
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(screen.getByTestId('mini-tool-run').getAttribute('aria-disabled')).toBe('true');
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('Preparing video…');
   });
 
-  it('holds Run once the preparation failed, with a Retry beside it that prepares again', () => {
+  it('holds Run once the preparation failed, the panel saying so beside a Retry that prepares again', () => {
     h.read = { ...h.read, state: 'retryable' };
     const onRun = vi.fn(() => Promise.resolve());
     render(panel('video.speed', { rate: 2 }, onRun));
+    const notice = screen.getByTestId('mini-tool-presentation-notice');
+    expect(notice.textContent).toContain('Couldn\'t prepare the video');
+    expect(notice.contains(screen.getByTestId('mini-tool-presentation-retry'))).toBe(true);
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('Couldn\'t prepare the video');
@@ -117,6 +122,7 @@ describe('a container video tool waits on its video', () => {
     h.read = { ...h.read, state: 'unsupported', failure: 'packed_over_cap' };
     const onRun = vi.fn(() => Promise.resolve());
     render(panel('video.cut', { range: null }, onRun));
+    expect(screen.getByTestId('mini-tool-presentation-notice').textContent).toBe('This video is unsupported by this tool');
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('This video is unsupported by this tool');
@@ -130,7 +136,7 @@ describe('HDR on a transparent video', () => {
     render(panel('video.hdr', { transfer: 'pq' }, onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('A transparent HDR result can be at most about 34 seconds at this size.');
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('This transparent video is too long for HDR at this size: the result can be about 34 seconds at most. Cut it shorter and try again.');
   });
 
   it('holds Run on a short video whose own frame rate is far past its grid\'s', () => {
@@ -140,7 +146,16 @@ describe('HDR on a transparent video', () => {
     render(panel('video.hdr', { transfer: 'pq' }, onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('A transparent HDR result can be at most about 4 seconds at this size.');
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('This transparent video is too long for HDR at this size: the result can be about 4 seconds at most. Cut it shorter and try again.');
+  });
+
+  it('says one second in the singular', () => {
+    // 1920×1080 at 30 fps, 8 bits a pixel: 93,312,000 bytes hold 1.5 s.
+    h.read = { ...h.read, transparent: true, frameCount: 60 * 30 };
+    h.limits = { bitsPerPixel: 8, maxBytes: 93_312_000 };
+    render(panel('video.hdr', { transfer: 'pq' }, vi.fn(() => Promise.resolve())));
+    fireEvent.click(screen.getByTestId('mini-tool-run'));
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith('This transparent video is too long for HDR at this size: the result can be about 1 second at most. Cut it shorter and try again.');
   });
 
   it('runs a transparent video that fits, and an opaque one of any length', () => {

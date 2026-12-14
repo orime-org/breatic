@@ -1630,8 +1630,8 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.video.audio-denoise.label"))}, ${quoted(t("canvas.miniTool.video.stabilize.label"))} and ` +
       `${quoted(t("canvas.miniTool.video.hdr.label"))} keep the transparency, and a join with one transparent clip comes out transparent; ` +
       "the transparent HDR result is a ProRes file, previewed on the canvas like any HDR result. These eight tools wait for the video to be prepared: " +
-      `the arrow is greyed out and pressing it says ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}, or ` +
-      `${quoted(t("canvas.miniTool.videoUI.preparationFailed"))} with ${quoted(t("canvas.task.action.retry"))} beside the arrow; ` +
+      `the arrow is greyed out and a line at the bottom of the panel says ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}, or ` +
+      `${quoted(t("canvas.miniTool.videoUI.preparationFailed"))} with ${quoted(t("canvas.task.action.retry"))} beside it; ` +
       `a transparent video too large to be prepared says ${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}. On a transparent video, ` +
       `${quoted(t("canvas.miniTool.video.hdr.label"))} says how long its result may be at that size, such as ` +
       `${quoted(t("canvas.miniTool.panel.hdrAlphaTooLong", { seconds: 34 }))} A run too long to finish at once is refused with ` +

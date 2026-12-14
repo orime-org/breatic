@@ -116,8 +116,8 @@ export interface MiniToolPanelProps {
   refusal: MiniToolRefusal;
   /** Why Run cannot run now although its inputs are there; a press shows it (packages/web/AGENTS.md#disabled-controls). */
   runBlockedReason?: string;
-  /** A control set just before Run, such as the Retry of a video preparation Run waits on (inner#2261). */
-  runSideAction?: React.ReactNode;
+  /** A line at the body's end saying why Run waits, such as a video's preparation and its Retry (inner#2261). */
+  notice?: React.ReactNode;
   onRun: () => void;
   onClose: () => void;
   /** An expand tool's ratio presets: the one in use, which fit under the model's cap, and the setter. */
@@ -363,7 +363,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     creditAlso,
     refusal,
     runBlockedReason,
-    runSideAction,
+    notice,
     onRun,
     onClose,
   } = props;
@@ -611,6 +611,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
           ) : null}
           {promptFirst ? null : promptBox}
         </>}
+        {notice}
       </div>
       <PanelRunFooter
         creditText={creditText}
@@ -619,7 +620,6 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         runLabel={t('canvas.miniTool.panel.run')}
         disabled={blocked}
         blockedReason={blocked ? undefined : runBlockedReason}
-        beforeRun={runSideAction}
         loading={refusal === 'exporting'}
         onRun={onRun}
         creditTestId='mini-tool-credit'
