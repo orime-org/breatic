@@ -118,6 +118,12 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     ]);
   });
 
+  it("matches a pattern anchored to the whole English", () => {
+    expect(findings([{ id: "sent", en: "^Sent$", approved: { "zh-CN": "已发送" }, forbidden: { "zh-CN": ["发出"] } }], catalogs)).toEqual([
+      'locales/zh-CN.json c reads "发出" where the termbase says "已发送" (sent)',
+    ]);
+  });
+
   it("reports a word an entry both forbids and keeps as a compound", () => {
     expect(
       findings([{ id: "shot", en: "\\bsent\\b", approved: { "zh-CN": "镜头" }, forbidden: { "zh-CN": ["分镜"] }, compounds: { "zh-CN": ["分镜"] } }], catalogs),
