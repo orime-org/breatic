@@ -276,6 +276,8 @@ const inputSchema = z.strictObject({
       rejects: z.array(vendorRejectSchema).optional(),
       /** The param that chooses the model, and the model id the exclusive gateway knows for each value it lists. */
       model_by: modelSwitchSchema.optional(),
+      /** The model runs on the exclusive gateway alone, which serves it under our id; no upstream is written for it. */
+      gateway_only: z.literal(true).optional(),
       upstreams: z.array(bindingSchema),
     })),
   }),
@@ -310,6 +312,8 @@ export interface ProviderConfig {
   rejects: Record<string, Reject[]>;
   /** The param that chooses each model's upstream model, by model; a model without one is absent. */
   switches: Record<string, ModelSwitch>;
+  /** The models only the exclusive gateway serves (`gateway_only`); a deployment without it offers none of them. */
+  gatewayOnly?: readonly string[];
   /** The LLM routing file, every field filled but `openrouter_prices_at`, which a file that never synced lacks. */
   llm: Required<Omit<z.infer<typeof llmSchema>, "openrouter_prices_at">> & Pick<z.infer<typeof llmSchema>, "openrouter_prices_at">;
   /**
@@ -466,8 +470,13 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   const models: Record<string, MediaBinding[]> = {};
   const rejects: Record<string, Reject[]> = {};
   const switches: Record<string, ModelSwitch> = {};
-  for (const [model, { rejects: vendor, model_by: modelBy, upstreams }] of Object.entries(raw.media.models)) {
+  const gatewayOnly: string[] = [];
+  for (const [model, { rejects: vendor, model_by: modelBy, gateway_only: onGateway, upstreams }] of Object.entries(raw.media.models)) {
     if (modelBy !== undefined) switches[model] = modelBy;
+    if (onGateway) {
+      gatewayOnly.push(model);
+      if (upstreams.length > 0) problems.push(`${model}: a gateway_only model writes no upstream; the exclusive gateway's binding is generated`);
+    }
     for (const { when } of vendor ?? []) {
       const problem = formulaProblem(when);
       if (problem !== undefined) problems.push(`${model}: the vendor's limit "${when}" is not JSONata: ${problem}`);
@@ -561,7 +570,7 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   checkRoutes(llm.understand_routes, raw.routing?.understand, hasUnderstandAdapter, "understand route", "understand");
   const exclusive = exclusiveOf(raw.upstreams, models, switches, llm, problems);
   if (problems.length > 0) throw new ProviderConfigError(problems);
-  return { upstreams: raw.upstreams, models, rejects, switches, llm, ...(exclusive === undefined ? {} : { exclusive }) };
+  return { upstreams: raw.upstreams, models, rejects, switches, ...(gatewayOnly.length === 0 ? {} : { gatewayOnly }), llm, ...(exclusive === undefined ? {} : { exclusive }) };
 }
 
 /**
@@ -717,6 +726,10 @@ export function candidatesOf(config: ProviderConfig, model: string, keys: KeySet
   if (bindings === undefined) throw new Error(`Model ${model} has no upstream bindings`);
   const exclusive = exclusiveOn(config, keys);
   if (exclusive !== undefined) return [candidateOf(config, exclusive, 0, keys)];
+  // A gateway_only model waits on the gateway's key: naming it tells the deployment which variable to set.
+  if (bindings.length === 0 && config.gatewayOnly?.includes(model) === true && config.exclusive !== undefined) {
+    return [candidateOf(config, config.exclusive.upstream, 0, keys)];
+  }
   return bindings.map((b) => candidateOf(config, b.upstream, b.weight, keys));
 }
 
@@ -819,6 +832,8 @@ export function assertBindsCatalog(config: ProviderConfig, catalog: CatalogShape
   const problems: string[] = [];
   for (const { name, params } of catalog.models) {
     const bindings = config.models[name];
+    // The gateway binds it under our id and passes every param as it is, so there is nothing to check against.
+    if (config.gatewayOnly?.includes(name) === true) continue;
     if (bindings === undefined || bindings.length === 0) {
       problems.push(`${name}: the catalog model has no upstream binding`);
       continue;

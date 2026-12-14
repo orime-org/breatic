@@ -198,11 +198,12 @@ describe("an exclusive upstream (inner#2339)", () => {
     // The gateway's catalog is generated from ours (its scripts/catalog-from-breatic.ts): a model's param is left out
     // when a step after the model asks for it, or when every binding drops it whole and no condition, forced value or
     // limit reads it. The gateway refuses a run carrying a param its catalog lacks.
-    const { models, rejects, exclusive } = parseProviderConfig(shipped());
+    const { models, rejects, exclusive, gatewayOnly = [] } = parseProviderConfig(shipped());
     const sent: string[] = [];
     for (const model of catalog().models) {
       const bindings = models[model.name];
-      if (bindings === undefined) continue;
+      // A gateway_only model's catalog entry is written by hand on the gateway, every param of ours in it (inner#2410).
+      if (bindings === undefined || gatewayOnly.includes(model.name)) continue;
       const params = model.params as Record<string, { when?: CatalogGate; bounds?: { when: CatalogGate }[]; joins?: string; fill?: string }>;
       const read = new Set([
         ...Object.values(params).flatMap((p) => [...gateNames(p.when), ...(p.bounds ?? []).flatMap((b) => gateNames(b.when))]),

@@ -48,8 +48,9 @@ describe("the shipped provider configuration", () => {
   });
 
   it("puts every catalog model WaveSpeed still serves on WaveSpeed at weight 1", () => {
-    const { models } = parseProviderConfig(shipped());
-    const off = Object.entries(models).filter(([name, bindings]) => !OFF_WAVESPEED.has(name) && bindings.find((b) => b.upstream === "wavespeed")?.weight !== 1);
+    const { models, gatewayOnly = [] } = parseProviderConfig(shipped());
+    // A gateway_only model (a Seedance 2.5 final, inner#2410) is bound to no upstream of ours.
+    const off = Object.entries(models).filter(([name, bindings]) => !OFF_WAVESPEED.has(name) && !gatewayOnly.includes(name) && bindings.find((b) => b.upstream === "wavespeed")?.weight !== 1);
     expect(off.map(([name]) => name)).toEqual([]);
   });
 

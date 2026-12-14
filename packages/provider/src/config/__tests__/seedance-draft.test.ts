@@ -35,7 +35,9 @@ function model(name: string): CatalogModel {
 
 describe("the draft switch on the three Seedance 2.5 models", () => {
   it("is offered only on Seedance 2.5 text-to-video, image-to-video and extend", () => {
-    expect(models.filter((m) => m.params.draft !== undefined).map((m) => m.name).sort()).toEqual([...DRAFTABLE].sort());
+    // The final's own `draft` param is the draft's reference, a text, not the switch.
+    const switches = models.filter((m) => m.params.draft?.values?.every((v) => typeof v === "boolean") === true);
+    expect(switches.map((m) => m.name).sort()).toEqual([...DRAFTABLE].sort());
   });
 
   it.each(PANEL)("is a panel switch, off by default, on %s", (name) => {
