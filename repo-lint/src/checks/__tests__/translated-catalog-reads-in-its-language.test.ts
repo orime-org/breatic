@@ -246,7 +246,7 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
         select: "{role, select, editor {編集者} other {メンバー}}として参加",
         named: "{actor}さんが{tool}を{when}に実行",
         counted: "{used}個まで",
-        canvas: { template: { x: { prompt: "人物 3 人が並ぶ。[Push in] 寄る", text: "人物3人が並ぶ" } } },
+        canvas: { template: { x: { prompt: "人物 3 人が並ぶ。[Push in] 寄る", text: "人物3人が並ぶ" }, y: { prompt: "[📎 キャラクター A] と[📎 クリップ B]が並ぶ" } } },
       }),
       "locales/template-styles/ja.json": JSON.stringify({
         canvas: { template: { styleSet: { s: { style: { b: { name: "3 色", still: "3 色の版画" } } } } } },
