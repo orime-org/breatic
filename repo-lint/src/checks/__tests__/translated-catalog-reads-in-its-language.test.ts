@@ -236,21 +236,26 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
         plural: "合計{count, plural, other {# 件}}",
         latin: "Primeで実行",
         spaced: "3 本まで、{n} 秒、合計 {count, plural, other {# 件}}、Prime で実行",
-        marks: "「Word」を開く。3、4 本。30°の角度",
+        marks: "「Word」を開く。3、4 本。30°の角度。Aメロと4コマ",
         select: "{role, select, editor {編集者} other {メンバー}}として参加",
+        named: "{actor}さんが{tool}を{when}に実行",
+        counted: "{used}個まで",
         canvas: { template: { x: { prompt: "人物 3 人が並ぶ。[Push in] 寄る", text: "人物3人が並ぶ" } } },
       }),
       "locales/template-styles/ja.json": JSON.stringify({
         canvas: { template: { styleSet: { s: { style: { b: { name: "3 色", still: "3 色の版画" } } } } } },
       }),
+      "locales/agent-roles/ja.json": JSON.stringify({ chat: { agent: { roleTemplate: { a: "30秒ごとに区切る", b: "30 秒ごと" } } } }),
     });
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
       'locales/ja.json digit sets "3本" tight',
       'locales/ja.json placeholder sets "0秒" tight',
       'locales/ja.json plural sets "計0" tight',
       'locales/ja.json latin sets "eで" tight',
+      'locales/ja.json counted sets "0個" tight',
       'locales/ja.json canvas.template.x.prompt spaces "物 3"',
       'locales/template-styles/ja.json canvas.template.styleSet.s.style.b.still spaces "3 色"',
+      'locales/agent-roles/ja.json chat.agent.roleTemplate.b spaces "0 秒"',
     ]);
   });
 

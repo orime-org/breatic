@@ -7,22 +7,25 @@ import type { Check, CheckContext, Finding } from "#repo-lint/check";
 import { GLOSSARY_SYNONYMS, KEPT_ENGLISH_PHRASES, KEPT_ENGLISH_WORDS } from "#repo-lint/product-noun-denylist";
 
 /** A non-English catalog of any family; the capture is its language. */
-const TRANSLATED_CATALOG = /^locales\/(?:(?:agent-roles|model-catalog|template-styles)\/)?(zh-CN|zh-TW|ja|ko)\.json$/;
+export const TRANSLATED_CATALOG = /^locales\/(?:(?:agent-roles|model-catalog|template-styles)\/)?(zh-CN|zh-TW|ja|ko)\.json$/;
 
 /**
  * The style catalogs. Only what a menu shows (a style's name, a category's
  * name) is read for English; every part is read for punctuation, because
  * picking a style writes its parts into the prompt box.
  */
-const STYLE_CATALOG = /^locales\/template-styles\//;
-const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
+export const STYLE_CATALOG = /^locales\/template-styles\//;
+export const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
+
+/** The Agent role templates, written into the Agent's instructions as prompt text. */
+const ROLE_CATALOG = /^locales\/agent-roles\//;
 
 /**
  * A template's text that the model reads. In it, English in square brackets
  * (a camera move, a lyric section) and upper-case labels the picture draws
  * are written for the model, so they stay English.
  */
-const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
+export const MODEL_READ_KEY = /^canvas\.template\..*\.(prompt|text)$/;
 
 /**
  * An e-mail address, a web address or a path of our own (/studio/{slug}):
@@ -53,13 +56,22 @@ const SINGLE_EM_DASH = /(?<!—)—(?!—)/;
 const SPACED_DOUBLE_DASH = /\s——|——\s/;
 
 /** A range mark between two numbers or values. */
-const RANGE = /[\d}]\s*([–~\uFF5E\u301C])\s*[\d{]/g;
+const RANGE = /[\d}]\s*([–~\uFF5E\u301C-])\s*[\d{]/g;
 
-/** The range mark each language writes: Japanese U+301C, the form its catalogs use, and Korean "~". */
-const RANGE_MARK: Record<string, string> = { ja: "\u301C", ko: "~" };
+/** The range mark each language writes: Chinese an en dash, Japanese U+301C, the form its catalogs use, and Korean "~". */
+const RANGE_MARK: Record<string, string> = { "zh-CN": "–", "zh-TW": "–", ja: "\u301C", ko: "~" };
+
+/** Japanese words written with a Latin letter or digit as part of the word: song sections and the four-panel comic. */
+const FUSED_JAPANESE_WORD = /[A-D]メロ|4コマ/g;
+
+/** A half-width letter or digit set tight against kana or kanji, either way round. */
+const TIGHT_HALF_WIDTH = /[A-Za-z0-9][\u3040-\u30ff\u4e00-\u9fff]|[\u3040-\u30ff\u4e00-\u9fff][A-Za-z0-9]/;
+
+/** A half-width letter or digit spaced from kana or kanji, either way round. */
+const SPACED_HALF_WIDTH = /[A-Za-z0-9][ \t]+[\u3040-\u30ff\u4e00-\u9fff]|[\u3040-\u30ff\u4e00-\u9fff][ \t]+[A-Za-z0-9]/;
 
 /** A template prompt's note to the user, which canvas-proposal parses by its half-width parentheses. */
-const PROMPT_NOTE = /\(💡[^)]*\)/gu;
+export const PROMPT_NOTE = /\(💡[^)]*\)/gu;
 
 /**
  * The keys that name a glossary term: a synonym inside one of these names is
@@ -78,7 +90,7 @@ const WORD = /[A-Za-z0-9]+(?:[.'’-][A-Za-z0-9]+)*/g;
  * @param out - Where the leaves go.
  * @returns Every leaf, keyed by dotted path.
  */
-function flatten(value: unknown, prefix = "", out: Record<string, string> = {}): Record<string, string> {
+export function flatten(value: unknown, prefix = "", out: Record<string, string> = {}): Record<string, string> {
   if (typeof value === "string") out[prefix] = value;
   else if (value !== null && typeof value === "object") {
     for (const [key, child] of Object.entries(value)) flatten(child, prefix === "" ? key : `${prefix}.${key}`, out);
@@ -104,6 +116,65 @@ function visibleText(elements: readonly MessageFormatElement[]): string[] {
 }
 
 /**
+ * Simple placeholders the catalogs fill with a number. A placeholder with
+ * another name (a person, a tool, a date written out) may be Japanese, so it
+ * is not held to half-width spacing.
+ */
+const NUMBER_ARGUMENT = new Set([
+  "actual", "added", "amount", "available", "bytes", "cap", "cols", "consumed", "count", "credits", "cuts", "days", "debt", "duration",
+  "fps", "frames", "height", "held", "hours", "index", "length", "limit", "m", "max", "min", "minutes", "n", "number", "owed", "percent",
+  "received", "repaid", "required", "rows", "s", "scenes", "seconds", "segments", "shortest", "shot", "shots", "size", "spent", "total",
+  "used", "width",
+]);
+
+/**
+ * A message as the user sees it with every number shown as a digit, so a
+ * numeric placeholder sits where its number will; any other placeholder is
+ * left out.
+ * @param elements - The parsed message.
+ * @returns The text, each number a "0".
+ */
+function asDigits(elements: readonly MessageFormatElement[]): string {
+  return elements.map((element): string => {
+    if (element.type === TYPE.literal) return element.value;
+    if (element.type === TYPE.select || element.type === TYPE.plural) {
+      const branch = element.options.other ?? Object.values(element.options)[0];
+      return branch === undefined ? "" : asDigits(branch.value);
+    }
+    if (element.type === TYPE.tag) return asDigits(element.children);
+    if (element.type === TYPE.number || element.type === TYPE.pound) return "0";
+    if (element.type === TYPE.argument) return NUMBER_ARGUMENT.has(element.value) ? "0" : "\u0000";
+    return "";
+  }).join("");
+}
+
+/**
+ * Japanese screen text spaces half-width letters and digits from kana and
+ * kanji (Microsoft Japanese style guide 4.1.11); prompt text sets them tight
+ * (JTF style guide 3.1). Marks such as 。、「」 and ° are not kana or kanji,
+ * so the exceptions both guides list need no rule of their own.
+ * @param file - The catalog.
+ * @param key - The message key.
+ * @param value - The message as written.
+ * @param prompt - Whether the message is prompt text.
+ * @returns At most one finding.
+ */
+function japaneseSpacing(file: string, key: string, value: string, prompt: boolean): Finding[] {
+  if (prompt) {
+    const spaced = SPACED_HALF_WIDTH.exec(value);
+    return spaced ? [{ file, message: `${key} spaces "${spaced[0]}": prompt text sets half-width characters tight against Japanese script. Found: ${value}` }] : [];
+  }
+  let text: string;
+  try {
+    text = asDigits(parse(value));
+  } catch {
+    text = value.replace(/\{([A-Za-z_]\w*)\}/g, (_, name: string) => (NUMBER_ARGUMENT.has(name) ? "0" : "\u0000"));
+  }
+  const tight = TIGHT_HALF_WIDTH.exec(text.replace(FUSED_JAPANESE_WORD, "\u0000"));
+  return tight ? [{ file, message: `${key} sets "${tight[0]}" tight: screen text puts a half-width space between half-width characters and Japanese script. Found: ${value}` }] : [];
+}
+
+/**
  * The punctuation forms a CJK catalog writes its own way: full-width marks,
  * the doubled dash and the wave-dash range.
  * @param file - The catalog.
@@ -111,10 +182,12 @@ function visibleText(elements: readonly MessageFormatElement[]): string[] {
  * @param key - The message key.
  * @param value - The message.
  * @param shown - The message as the user sees it.
+ * @param prompt - Whether the message is prompt text (a template prompt or a style paragraph).
  * @returns One finding per form written the English way.
  */
-function punctuation(file: string, language: string, key: string, value: string, shown: string): Finding[] {
+function punctuation(file: string, language: string, key: string, value: string, shown: string, prompt: boolean): Finding[] {
   const found: Finding[] = [];
+  if (language === "ja") found.push(...japaneseSpacing(file, key, value, prompt));
   const marks = HALF_WIDTH_MARKS[language];
   const mark = marks?.mark.exec(shown);
   if (marks && mark) found.push({ file, message: `${key} reads "${mark[1] || mark[2]}" beside ${marks.name} text: write its full-width form. Found: ${value}` });
@@ -137,7 +210,7 @@ function punctuation(file: string, language: string, key: string, value: string,
  * @param message - The catalog value.
  * @returns The visible text.
  */
-function readable(message: string): string {
+export function readable(message: string): string {
   try {
     return visibleText(parse(message)).join(" ");
   } catch {
@@ -172,9 +245,11 @@ export const translatedCatalogReadsInItsLanguage = {
       const glossaryNames = strings.filter(([key]) => GLOSSARY_KEY.test(key)).map(([, name]) => name);
       for (const [key, value] of strings) {
         const shown = readable(value);
-        findings.push(...punctuation(catalog, language, key, value.replace(PROMPT_NOTE, " "), shown.replace(PROMPT_NOTE, " ")));
-        if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
+        const styleText = STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key);
         const modelRead = MODEL_READ_KEY.test(key);
+        const promptText = modelRead || styleText || ROLE_CATALOG.test(catalog);
+        findings.push(...punctuation(catalog, language, key, value, shown.replace(PROMPT_NOTE, " "), promptText));
+        if (styleText) continue;
         let text = shown.replace(ADDRESS, " ");
         for (const phrase of KEPT_ENGLISH_PHRASES) text = text.split(phrase).join(" ");
         if (modelRead) text = text.replace(/\[[^\]]*\]/g, " ").replace(/\b[A-Z][A-Z-]*[A-Z]\b/g, " ");

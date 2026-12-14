@@ -22,7 +22,7 @@ const ENTRIES = [
  */
 function reported(files: Record<string, string>): string[] {
   const context = fakeContext({ [TERMBASE]: JSON.stringify(ENTRIES), ...files });
-  return translatedCatalogUsesTheTermbase.run(context).map((one) => one.message.split(":")[0] ?? "");
+  return translatedCatalogUsesTheTermbase.run(context).map((one) => one.message.split(": write")[0] ?? "");
 }
 
 describe("translated-catalog-uses-the-termbase (inner#2384)", () => {
