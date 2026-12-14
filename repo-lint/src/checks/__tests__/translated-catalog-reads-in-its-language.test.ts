@@ -278,7 +278,7 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     ]);
   });
 
-  it("treats before, after and when as numbers, the middle dot as a mark, a lone letter in a prompt as a glyph and a prompt's note as screen text (inner#2384 round 13)", () => {
+  it("treats before and after as numbers and when as text, the middle dot as a mark, a lone letter in a prompt as a glyph and a prompt's note as screen text (inner#2384 rounds 13 and 14)", () => {
     const context = fakeContext({
       "locales/ja.json": JSON.stringify({
         shot: "ショット {n} · {before}秒 → {after}秒",
@@ -289,7 +289,6 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
     });
     expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
       'locales/ja.json shot sets "0秒" tight',
-      'locales/ja.json published sets "は0" tight',
       'locales/ja.json canvas.template.x.prompt sets "ン2" tight',
       'locales/ja.json canvas.template.x.prompt spaces "物 3"',
     ]);

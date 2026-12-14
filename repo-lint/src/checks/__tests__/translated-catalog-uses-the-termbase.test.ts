@@ -146,7 +146,7 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     expect(
       findings(
         [
-          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c", "d"], approved: { "zh-CN": "发出" }, forbidden: {} },
+          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c", "d"], approved: {}, forbidden: {} },
           { id: "send-mail", family: "send", en: "\\bsent\\b", keys: ["d"], approved: { "zh-CN": "寄" }, forbidden: { "zh-CN": ["发出"] } },
           { id: "mail", family: "mail", en: "\\binbox\\b", approved: { "zh-CN": "邮箱" }, forbidden: { "zh-CN": ["寄"] } },
         ],
@@ -221,6 +221,78 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
       'locales/model-catalog/ja.json model-catalog:values.Reference image reads "参考" where the termbase says "参照" (reference)',
       'locales/model-catalog/ja.json model-catalog:switchHints.m1.prime reads "参考" where the termbase says "参照" (reference)',
       'locales/model-catalog/ja.json model-catalog:voices.v1 reads "参考" where the termbase says "参照" (reference)',
+    ]);
+  });
+});
+
+describe("the termbase word is used and the termbase is whole (inner#2384 round 14)", () => {
+  it("reports a key that names a concept without its word, and takes an accepted form or a compound as the word", () => {
+    expect(
+      findings(
+        [
+          { id: "load", en: "\\bload", approved: { ja: "読み込み" }, accepted: { ja: ["読み込め"] }, forbidden: {} },
+          { id: "image", en: "\\bimage\\b", approved: { ja: "画像" }, forbidden: {}, compounds: { ja: ["画像生成"] } },
+        ],
+        {
+          "locales/en.json": JSON.stringify({ a: "Loading", b: "Couldn't load", c: "Load more", d: "Image generation", e: "Image" }),
+          "locales/ja.json": JSON.stringify({ a: "読み込み中", b: "読み込めません", c: "さらに表示", d: "画像生成", e: "写真" }),
+        },
+      ),
+    ).toEqual(['locales/ja.json c names load without "読み込み"', 'locales/ja.json e names image without "画像"']);
+  });
+
+  it("classifies a template prompt's note like any screen key, so a sense that lists it reads it", () => {
+    expect(
+      findings(
+        [
+          { id: "sheet", family: "sheet", en: "\\bsheet\\b", keys: ["canvas.template.t.prompt#note"], approved: { "zh-CN": "设定板" }, forbidden: { "zh-CN": ["设定"] } },
+          { id: "sheet-2", family: "sheet", en: "\\bsheet\\b", keys: [], approved: { "zh-CN": "表格" }, forbidden: {} },
+        ],
+        {
+          "locales/en.json": JSON.stringify({ canvas: { template: { t: { prompt: "(💡 Generate the performer sheet first)A song" } } } }),
+          "locales/zh-CN.json": JSON.stringify({ canvas: { template: { t: { prompt: "(💡 先生成表演者设定)一首歌" } } } }),
+        },
+      ),
+    ).toEqual(['locales/zh-CN.json canvas.template.t.prompt#note reads "设定" where the termbase says "设定板" (sheet)']);
+  });
+
+  it("reports a key one sense lists and another sense of the word excepts, and a compound no text uses", () => {
+    expect(
+      findings(
+        [
+          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c"], approved: {}, forbidden: {} },
+          { id: "send-mail", family: "send", en: "\\bsent\\b", keys: ["d"], except: ["c"], approved: {}, forbidden: {} },
+          { id: "box", en: "\\binbox\\b", approved: { "zh-CN": "邮箱" }, forbidden: { "zh-CN": ["信箱"] }, compounds: { "zh-CN": ["信箱地址"] } },
+        ],
+        {
+          "locales/en.json": JSON.stringify({ c: "Sent", d: "Sent to your inbox" }),
+          "locales/zh-CN.json": JSON.stringify({ c: "已发出", d: "已寄到邮箱" }),
+        },
+      ),
+    ).toEqual([`${TERMBASE} c is listed by send and excepted by send-mail, two senses of send`, `${TERMBASE} box keeps "信箱地址" in zh-CN, which no text it applies to uses`]);
+  });
+
+  it("holds a template text that tells the user which panel slot to pick into to the panel's name for it", () => {
+    expect(
+      findings([], {
+        "locales/en.json": JSON.stringify({
+          canvas: {
+            generatePanel: { leftAudio: "Left audio", moodImage: "Reference image" },
+            template: {
+              t: { prompt: "(💡 Generate the left voice first, then pick it into the Left audio slot)Two people talk", input: { i: { note: "Add the picture, then pick it into the Reference image slot" } } },
+            },
+          },
+        }),
+        "locales/zh-TW.json": JSON.stringify({
+          canvas: {
+            generatePanel: { leftAudio: "左側音訊", moodImage: "參考圖片" },
+            template: { t: { prompt: "(💡 先生成左側配音，再把它選進左側聲音)兩個人對話", input: { i: { note: "先放入圖片，再把它選進參考圖槽" } } } },
+          },
+        }),
+      }),
+    ).toEqual([
+      'locales/zh-TW.json canvas.template.t.input.i.note does not name "參考圖片", the panel\'s name for "Reference image"',
+      'locales/zh-TW.json canvas.template.t.prompt#note does not name "左側音訊", the panel\'s name for "Left audio"',
     ]);
   });
 });
