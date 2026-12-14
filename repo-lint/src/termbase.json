@@ -23,7 +23,6 @@
       "canvas.miniTool.videoUI.addVideoSlot",
       "canvas.miniTool.videoUI.atCursor",
       "canvas.miniTool.videoUI.noCuts",
-      "canvas.shortcuts.row.toggleSelect",
       "canvas.template.anime-action-climax.input.hero.note",
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.anime-opening-15s.input.second.note",
@@ -173,10 +172,6 @@
       "members.modal.transferNoCandidates",
       "promoter.addChannel",
       "promoter.channelsRequired",
-      "server.mail.credit_arrival.lead_compensation",
-      "server.mail.credit_arrival.lead_enterprise",
-      "server.mail.credit_arrival.lead_gift",
-      "server.mail.credit_arrival.subject",
       "server.project.collaborator_limit_reached",
       "server.studio.member_limit_reached",
       "spaces.document.math.empty",
@@ -187,7 +182,6 @@
       "spaces.document.styles.full",
       "spaces.document.styles.limit",
       "spaces.document.styles.picker.added",
-      "spaces.document.versions.legendInsert",
       "spaces.sizeCap.noticeWarning",
       "spaces.sizeCap.text",
       "spaces.threeD.add",
@@ -238,26 +232,15 @@
       "canvas.miniTool.image.angle.prompt",
       "canvas.miniTool.image.relight.prompt",
       "canvas.miniTool.image.restyle.prompt",
+      "canvas.shortcuts.row.toggleSelect",
       "model-catalog:descriptions.seedance-2.5-video-extend",
-      "spaces.document.extract.inserted"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.shortcuts.row.toggleSelect",
-        "server.mail.credit_arrival.lead_compensation",
-        "server.mail.credit_arrival.lead_enterprise",
-        "server.mail.credit_arrival.lead_gift",
-        "server.mail.credit_arrival.subject",
-        "spaces.document.versions.legendInsert"
-      ],
-      "zh-TW": [
-        "canvas.shortcuts.row.toggleSelect",
-        "server.mail.credit_arrival.lead_compensation",
-        "server.mail.credit_arrival.lead_enterprise",
-        "server.mail.credit_arrival.lead_gift",
-        "server.mail.credit_arrival.subject"
-      ]
-    }
+      "server.mail.credit_arrival.lead_compensation",
+      "server.mail.credit_arrival.lead_enterprise",
+      "server.mail.credit_arrival.lead_gift",
+      "server.mail.credit_arrival.subject",
+      "spaces.document.extract.inserted",
+      "spaces.document.versions.legendInsert"
+    ]
   },
   {
     "id": "dialogue",
@@ -275,14 +258,9 @@
       ]
     },
     "family": "dialogue",
-    "exceptIn": {
-      "zh-CN": [
-        "server.mini_tool.lipSyncTooManyDialogues"
-      ],
-      "zh-TW": [
-        "server.mini_tool.lipSyncTooManyDialogues"
-      ]
-    }
+    "except": [
+      "server.mini_tool.lipSyncTooManyDialogues"
+    ]
   },
   {
     "id": "dialogue-2",
@@ -359,7 +337,6 @@
     "keys": [
       "canvas.miniTool.video.animate.prompt",
       "canvas.template.character-showcase-orbit.description",
-      "canvas.template.fight-duel-locked.description",
       "chat.agent.roleDesc.character",
       "chat.empty.role.character.intro",
       "chat.empty.role.character.quick.q2",
@@ -392,17 +369,10 @@
     "family": "look",
     "en": "(?:\\blook\\b)|(?:\\blooks?\\b(?= \\d)|\\bmulti-look\\b|\\b(the|more) looks\\b|\\blook node\\b)",
     "except": [
+      "canvas.template.fight-duel-locked.description",
       "decision.loadingBody",
       "spaces.threeD.director.look"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.template.fight-duel-locked.description"
-      ],
-      "zh-TW": [
-        "canvas.template.fight-duel-locked.description"
-      ]
-    }
+    ]
   },
   {
     "id": "change",
@@ -426,14 +396,10 @@
     },
     "family": "change",
     "except": [
+      "activity.description",
+      "activity.empty",
       "spaces.sizeCap.compound"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "activity.description",
-        "activity.empty"
-      ]
-    }
+    ]
   },
   {
     "id": "restore",
@@ -442,12 +408,9 @@
       "activity.action.restore",
       "activity.action.restored",
       "activity.type.spaceRestored",
-      "credits.refundReason.restored",
-      "notifications.headline.creditRefundRestored",
       "project.archived.restore",
       "project.space.error.alreadyRestored",
       "project.space.error.restore",
-      "server.credit.refund_restored",
       "server.project.restore_limit_reached",
       "spaces.drawer.action.deleteConfirmDescription",
       "studio.container.archived.emptyHint",
@@ -466,20 +429,11 @@
     "family": "restore",
     "en": "(?:\\bcredits (were |have been )?restored\\b)|(?:\\brestor(e|es|ed|ing)\\b)",
     "except": [
-      "chat.agent.roleEditor.restore"
-    ],
-    "exceptIn": {
-      "zh-TW": [
-        "credits.refundReason.restored",
-        "notifications.headline.creditRefundRestored",
-        "server.credit.refund_restored"
-      ],
-      "ja": [
-        "credits.refundReason.restored",
-        "notifications.headline.creditRefundRestored",
-        "server.credit.refund_restored"
-      ]
-    }
+      "chat.agent.roleEditor.restore",
+      "credits.refundReason.restored",
+      "notifications.headline.creditRefundRestored",
+      "server.credit.refund_restored"
+    ]
   },
   {
     "id": "restore-2",
@@ -592,11 +546,8 @@
     "id": "asked",
     "sense": "access request: a member's application to join a Project, get a higher role, decided by an approver / request: an application someone sends for approval (join a Project, a bigger role)",
     "keys": [
-      "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
-      "credits.confirmRefund.body",
       "decision.body",
       "decision.title",
-      "notifications.headline.creditRefundRejected",
       "notifications.headline.projectJoinRejected",
       "notifications.headline.projectJoinRequest",
       "notifications.headline.roleUpgradeRequest",
@@ -636,26 +587,17 @@
     "family": "asked",
     "en": "(?:\\b(request(s|ed|ing)?|asked)\\b)|(?:\\brequest(s|ed|ing)?\\b)|(?:\\brequest\\b)|(?:\\brequests?\\b)|(?:\\btransfer request\\b|\\basked you to take over\\b|^send request$)",
     "except": [
+      "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "chat.error.turnTooLong",
+      "credits.confirmRefund.body",
       "membership.priceOnRequest",
+      "notifications.headline.creditRefundRejected",
       "server.auth.signup_code_exhausted",
       "server.auth.signup_resend_cooldown",
       "server.mail.password_reset.footer",
       "server.mail.password_reset.lead",
       "spaces.webAnimation.titleModifiedFrom"
-    ],
-    "exceptIn": {
-      "ja": [
-        "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
-        "credits.confirmRefund.body",
-        "notifications.headline.creditRefundRejected"
-      ],
-      "ko": [
-        "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
-        "credits.confirmRefund.body",
-        "notifications.headline.creditRefundRejected"
-      ]
-    }
+    ]
   },
   {
     "id": "asked-2",
@@ -813,8 +755,6 @@
       "chat.agent.roleDesc.storyboard_artist",
       "chat.empty.role.storyboard_artist.intro",
       "model-catalog:descriptions.qwen-image-edit-multiple-angles",
-      "model-catalog:values.High angle",
-      "model-catalog:values.Low angle",
       "spaces.document.settings.field.angle"
     ],
     "approved": {
@@ -830,16 +770,10 @@
     },
     "family": "angle",
     "en": "(?:\\bangles?\\b)|(?:\\bcamera angles?\\b)",
-    "exceptIn": {
-      "zh-CN": [
-        "model-catalog:values.High angle",
-        "model-catalog:values.Low angle"
-      ],
-      "zh-TW": [
-        "model-catalog:values.High angle",
-        "model-catalog:values.Low angle"
-      ]
-    }
+    "except": [
+      "model-catalog:values.High angle",
+      "model-catalog:values.Low angle"
+    ]
   },
   {
     "id": "angle-2",
@@ -1328,13 +1262,7 @@
     "keys": [
       "canvas.contextMenu.deleteSelection",
       "canvas.download.nothing",
-      "canvas.generatePanel.pickEnded",
       "canvas.insertDocument.nothing",
-      "canvas.miniTool.grid.pickAll",
-      "canvas.miniTool.grid.pickNone",
-      "canvas.miniTool.grid.picked",
-      "canvas.miniTool.mark.select",
-      "canvas.miniTool.videoUI.peopleIdle",
       "canvas.miniTool.videoUI.selectedClip",
       "canvas.miniTool.videoUI.selectedClipEmpty",
       "canvas.shortcuts.group.select",
@@ -1352,9 +1280,7 @@
       "canvas.template.section-mapped-score.step.join",
       "canvas.template.short-drama-episode.step.join",
       "chat.composer.chipsAria",
-      "members.modal.transferSelectPlaceholder",
       "model-catalog:descriptions.sam3-video-rle",
-      "server.chat.model_unavailable",
       "server.chat.selected_nodes_too_many",
       "server.mini_tool.anchorOutsideRange",
       "server.text_tool.document_too_long",
@@ -1363,17 +1289,13 @@
       "spaces.document.ai.rangeGone",
       "spaces.document.ai.selectionTooLong",
       "spaces.document.comment.empty",
-      "spaces.document.extract.picked",
-      "spaces.document.table.pickSize",
       "spaces.threeD.commandFailed",
       "spaces.threeD.focus",
       "spaces.threeD.helpBody",
-      "spaces.threeD.importModel.limit.input",
       "spaces.threeD.multiTransform",
       "spaces.threeD.peerSelection",
       "spaces.threeD.selectObject",
       "spaces.threeD.selectedCount",
-      "studio.container.settings.transferSelectPlaceholder",
       "timeline.edit.selectFirst",
       "timeline.edit.splitOutside",
       "timeline.selectClip"
@@ -1401,38 +1323,21 @@
         "框选"
       ]
     },
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.generatePanel.pickEnded",
-        "canvas.miniTool.grid.pickAll",
-        "canvas.miniTool.grid.pickNone",
-        "canvas.miniTool.grid.picked",
-        "canvas.miniTool.mark.select",
-        "canvas.miniTool.videoUI.peopleIdle",
-        "members.modal.transferSelectPlaceholder",
-        "server.chat.model_unavailable",
-        "spaces.document.extract.picked",
-        "spaces.document.table.pickSize",
-        "spaces.threeD.importModel.limit.input",
-        "studio.container.settings.transferSelectPlaceholder"
-      ],
-      "zh-TW": [
-        "canvas.generatePanel.pickEnded",
-        "canvas.miniTool.grid.pickAll",
-        "canvas.miniTool.grid.pickNone",
-        "canvas.miniTool.grid.picked",
-        "canvas.miniTool.videoUI.peopleIdle",
-        "members.modal.transferSelectPlaceholder",
-        "server.chat.model_unavailable",
-        "spaces.document.extract.picked",
-        "spaces.document.table.pickSize",
-        "spaces.threeD.importModel.limit.input",
-        "studio.container.settings.transferSelectPlaceholder"
-      ]
-    },
     "except": [
+      "canvas.generatePanel.pickEnded",
       "canvas.generatePanel.selectFromCanvas",
-      "canvas.generatePanel.selectStyleFromCanvas"
+      "canvas.generatePanel.selectStyleFromCanvas",
+      "canvas.miniTool.grid.pickAll",
+      "canvas.miniTool.grid.pickNone",
+      "canvas.miniTool.grid.picked",
+      "canvas.miniTool.mark.select",
+      "canvas.miniTool.videoUI.peopleIdle",
+      "members.modal.transferSelectPlaceholder",
+      "server.chat.model_unavailable",
+      "spaces.document.extract.picked",
+      "spaces.document.table.pickSize",
+      "spaces.threeD.importModel.limit.input",
+      "studio.container.settings.transferSelectPlaceholder"
     ]
   },
   {
@@ -1549,7 +1454,6 @@
       "canvas.miniTool.panel.clearSlot",
       "canvas.miniTool.videoUI.removeCut",
       "canvas.miniTool.videoUI.removeDialogue",
-      "canvas.shortcuts.row.toggleSelect",
       "canvas.template.styleRemove.film-styles",
       "canvas.template.styleRemove.impact-accents",
       "chat.composer.removeAttachment",
@@ -1605,18 +1509,11 @@
     "family": "remove",
     "en": "\\bremov(e|es|ed|ing)\\b",
     "except": [
+      "canvas.shortcuts.row.toggleSelect",
       "chat.tool.deletingMemory",
       "chat.tool.step.deleteMemory",
       "spaces.document.versions.legendDelete"
-    ],
-    "exceptIn": {
-      "zh-TW": [
-        "canvas.shortcuts.row.toggleSelect"
-      ],
-      "ja": [
-        "canvas.shortcuts.row.toggleSelect"
-      ]
-    }
+    ]
   },
   {
     "id": "ref",
@@ -1662,7 +1559,6 @@
       "canvas.template.reference-video-remix.name",
       "canvas.template.storyboard-grid-25.input.reference.note",
       "chat.empty.quick.findReference",
-      "chat.markdown.backToReference",
       "model-catalog:descriptions.gemini-omni-1.1-flash-reference-to-video",
       "model-catalog:descriptions.gpt-image-2.6-flare-edit",
       "model-catalog:descriptions.gpt-image-2.6-sunburst-edit",
@@ -1676,7 +1572,6 @@
       "model-catalog:descriptions.seedream-v5.5-edit",
       "model-catalog:values.Reference",
       "model-catalog:values.Style & references",
-      "server.chat.references_too_many",
       "spaces.threeD.generateDialog.views"
     ],
     "approved": {
@@ -1696,18 +1591,10 @@
     "family": "ref",
     "en": "(?:\\breferences?\\b)|(?:\\brefs?\\b|(?<!error )(?<!back to )\\breferences?\\b)",
     "except": [
-      "applicationError.reference"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "chat.markdown.backToReference",
-        "server.chat.references_too_many"
-      ],
-      "zh-TW": [
-        "chat.markdown.backToReference",
-        "server.chat.references_too_many"
-      ]
-    }
+      "applicationError.reference",
+      "chat.markdown.backToReference",
+      "server.chat.references_too_many"
+    ]
   },
   {
     "id": "answer",
@@ -2010,8 +1897,7 @@
       "canvas.generatePanel.param.target_megapixels",
       "canvas.miniTool.param.rect.label",
       "spaces.webAnimation.dialog.relayout",
-      "timeline.edit.transform",
-      "timeline.text.size"
+      "timeline.edit.transform"
     ],
     "approved": {
       "zh-CN": "尺寸",
@@ -2029,14 +1915,9 @@
     },
     "family": "size",
     "en": "(?:\\b(output|auto|new) size\\b|^size \\(px\\)$|\\bposition and size\\b)|(?:\\bshot sizes?\\b|\\bsizes, angles\\b)",
-    "exceptIn": {
-      "zh-CN": [
-        "timeline.text.size"
-      ],
-      "zh-TW": [
-        "timeline.text.size"
-      ]
-    }
+    "except": [
+      "timeline.text.size"
+    ]
   },
   {
     "id": "size-2",
@@ -2110,7 +1991,6 @@
       "applicationError.message",
       "applicationError.reload",
       "auth.forgot.optionsFailed",
-      "byok.refresh",
       "canvas.generatePanel.cameraAngle.loadFailed",
       "canvas.template.styleLoadFailed",
       "canvas.upload.hashUnavailable",
@@ -2162,6 +2042,7 @@
       ]
     },
     "except": [
+      "byok.refresh",
       "chat.load.retry"
     ],
     "family": "refresh",
@@ -2177,11 +2058,6 @@
         "새로 고치",
         "새로 고친",
         "새로 고칠"
-      ]
-    },
-    "exceptIn": {
-      "ja": [
-        "byok.refresh"
       ]
     }
   },
@@ -2255,11 +2131,9 @@
       ]
     },
     "family": "stopped",
-    "exceptIn": {
-      "ja": [
-        "canvas.shortcuts.row.exitPick"
-      ]
-    }
+    "except": [
+      "canvas.shortcuts.row.exitPick"
+    ]
   },
   {
     "id": "range",
@@ -2362,11 +2236,9 @@
       ]
     },
     "family": "transfer",
-    "exceptIn": {
-      "ko": [
-        "decision.body"
-      ]
-    }
+    "except": [
+      "decision.body"
+    ]
   },
   {
     "id": "insert",
@@ -2786,14 +2658,8 @@
     "id": "name",
     "sense": "name: the name of a thing (node, Agent, Space, snapshot, style, 3D model, Studio, Project)",
     "keys": [
-      "canvas.generatePanel.relaxedModeration.mailBody",
-      "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
-      "canvas.template.name-as-world-typography.description",
-      "canvas.template.name-as-world-typography.name",
       "chat.agent.dialog.name",
-      "chat.agent.dialog.namePlaceholder",
       "chat.proposal.field.name",
-      "spaces.create.description",
       "spaces.create.nameLabel",
       "spaces.document.settings.field.name",
       "spaces.document.styles.name",
@@ -2820,27 +2686,15 @@
     "family": "name",
     "en": "(?<!\\{)\\bnames?\\b(?!\\})",
     "except": [
+      "canvas.generatePanel.relaxedModeration.mailBody",
+      "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
+      "canvas.template.name-as-world-typography.description",
+      "canvas.template.name-as-world-typography.name",
+      "chat.agent.dialog.namePlaceholder",
       "server.chat.selected_nodes_too_many",
+      "spaces.create.description",
       "studio.container.members.inviteEmailPlaceholder"
-    ],
-    "exceptIn": {
-      "ja": [
-        "canvas.generatePanel.relaxedModeration.mailBody",
-        "canvas.generatePanel.relaxedModeration.mailBodyAdmin"
-      ],
-      "zh-CN": [
-        "canvas.template.name-as-world-typography.description",
-        "canvas.template.name-as-world-typography.name",
-        "chat.agent.dialog.namePlaceholder",
-        "spaces.create.description"
-      ],
-      "zh-TW": [
-        "canvas.template.name-as-world-typography.description",
-        "canvas.template.name-as-world-typography.name",
-        "chat.agent.dialog.namePlaceholder",
-        "spaces.create.description"
-      ]
-    }
+    ]
   },
   {
     "id": "name-2",
@@ -3735,17 +3589,10 @@
         "選んで"
       ]
     },
-    "exceptIn": {
-      "zh-CN": [
-        "auth.reset.subtitleToken"
-      ],
-      "zh-TW": [
-        "auth.reset.subtitleToken"
-      ],
-      "ja": [
-        "canvas.miniTool.grid.picked"
-      ]
-    }
+    "except": [
+      "auth.reset.subtitleToken",
+      "canvas.miniTool.grid.picked"
+    ]
   },
   {
     "id": "sheet",
@@ -3855,7 +3702,6 @@
       "spaces.document.media.readOnlyWaiting",
       "spaces.document.schemaOutdated.body",
       "spaces.drawer.status.editing",
-      "spaces.kind.timelineSub",
       "spaces.sizeCap.add",
       "spaces.threeD.commandFailed",
       "spaces.threeD.importModel.readOnlyHint",
@@ -3899,14 +3745,9 @@
         "涂鸦改图"
       ]
     },
-    "exceptIn": {
-      "zh-CN": [
-        "spaces.kind.timelineSub"
-      ],
-      "zh-TW": [
-        "spaces.kind.timelineSub"
-      ]
-    }
+    "except": [
+      "spaces.kind.timelineSub"
+    ]
   },
   {
     "id": "edit-2",
@@ -4156,13 +3997,8 @@
       "canvas.miniTool.adjustGroup.color",
       "canvas.miniTool.draw.color",
       "canvas.miniTool.draw.maskColor",
-      "canvas.miniTool.image.restyle.prompt",
       "canvas.miniTool.param.value.label",
       "canvas.miniTool.relight.referenceNote",
-      "canvas.template.variant-carousel-ad.description",
-      "canvas.template.variant-carousel-ad.input.variant-1.note",
-      "canvas.template.variant-carousel-ad.input.variant-2.note",
-      "canvas.template.variant-carousel-ad.input.variant-3.note",
       "spaces.document.commands.color",
       "spaces.document.commands.fillColor",
       "spaces.document.commands.textColor",
@@ -4195,22 +4031,18 @@
     "family": "colour",
     "en": "\\bcolou?rs?\\b",
     "except": [
+      "canvas.miniTool.image.restyle.prompt",
       "canvas.template.era-walkthrough-montage.node.widescreen.name",
       "canvas.template.era-walkthrough-montage.prompt#note",
+      "canvas.template.variant-carousel-ad.description",
+      "canvas.template.variant-carousel-ad.input.variant-1.note",
+      "canvas.template.variant-carousel-ad.input.variant-2.note",
+      "canvas.template.variant-carousel-ad.input.variant-3.note",
       "canvas.template.variant-carousel-ad.name",
       "chat.agent.roleDesc.art_director",
       "template-styles:canvas.template.styleSet.film-styles.style.bw-colour-accent.name",
       "template-styles:canvas.template.styleSet.film-styles.style.gongbi-silk.name"
-    ],
-    "exceptIn": {
-      "ko": [
-        "canvas.miniTool.image.restyle.prompt",
-        "canvas.template.variant-carousel-ad.description",
-        "canvas.template.variant-carousel-ad.input.variant-1.note",
-        "canvas.template.variant-carousel-ad.input.variant-2.note",
-        "canvas.template.variant-carousel-ad.input.variant-3.note"
-      ]
-    }
+    ]
   },
   {
     "id": "beat",
@@ -4292,8 +4124,7 @@
       "server.chat.queue_full",
       "server.chat.references_too_many",
       "server.chat.selected_nodes_too_many",
-      "server.chat.spaces_too_many",
-      "server.mail.reason"
+      "server.chat.spaces_too_many"
     ],
     "approved": {
       "zh-CN": "消息",
@@ -4307,16 +4138,9 @@
     "except": [
       "decision.reason",
       "server.mail.footer",
+      "server.mail.reason",
       "spaces.drawer.action.deleteConfirmDescription"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "server.mail.reason"
-      ],
-      "zh-TW": [
-        "server.mail.reason"
-      ]
-    }
+    ]
   },
   {
     "id": "message-2",
@@ -4374,17 +4198,9 @@
     "sense": "connection: the line linking two nodes on the canvas (edge / wire / connection)",
     "keys": [
       "canvas.edge.delete",
-      "canvas.miniTool.videoUI.connectionUnavailable",
       "canvas.transcribe.sourceGone",
       "canvas.understand.sourceGone",
-      "chat.proposal.deleteEdge",
-      "connection.banner.disconnected.text",
-      "membership.card.connections",
-      "membership.countConnections",
-      "membership.quota.concurrentEditors",
-      "project.space.error.unreachable",
-      "spaces.document.refusedNotice",
-      "spaces.threeD.refused"
+      "chat.proposal.deleteEdge"
     ],
     "approved": {
       "zh-CN": "连线",
@@ -4400,29 +4216,22 @@
     "family": "wire",
     "en": "(?:\\b(wire[sd]?|wiring|connect(s|ed|ing)?)\\b)|(?:\\b(wires?|connections?|edges?)\\b)",
     "except": [
+      "canvas.miniTool.videoUI.connectionUnavailable",
+      "connection.banner.disconnected.text",
+      "membership.card.connections",
+      "membership.countConnections",
+      "membership.quota.concurrentEditors",
       "model-catalog:descriptions.bria-remove-background",
-      "spaces.threeD.importModel.limit.textureEdge"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.miniTool.videoUI.connectionUnavailable",
-        "connection.banner.disconnected.text",
-        "membership.card.connections",
-        "membership.countConnections",
-        "membership.quota.concurrentEditors",
-        "project.space.error.unreachable",
-        "spaces.document.refusedNotice",
-        "spaces.threeD.refused"
-      ]
-    }
+      "project.space.error.unreachable",
+      "spaces.document.refusedNotice",
+      "spaces.threeD.importModel.limit.textureEdge",
+      "spaces.threeD.refused"
+    ]
   },
   {
     "id": "wire-2",
     "sense": "connect / wire (verb): link a node into another on the canvas / connect: wire a node into another on the canvas, and that wire",
     "keys": [
-      "byok.connected",
-      "byok.failure.other",
-      "byok.notConnected",
       "canvas.connection.rejected",
       "canvas.generatePanel.errorNoReferenceMention",
       "canvas.generatePanel.errorNoSourceImage",
@@ -4437,9 +4246,7 @@
       "canvas.template.property-full-tour.step.more",
       "canvas.template.property-full-tour.step.trim",
       "canvas.template.short-drama-episode.step.more",
-      "server.byok.key_not_connected",
-      "server.canvas.model_requires_source",
-      "spaces.webAnimation.canvasUnreachable"
+      "server.canvas.model_requires_source"
     ],
     "approved": {
       "zh-CN": "连",
@@ -4464,23 +4271,18 @@
         "つなぎ"
       ]
     },
-    "exceptIn": {
-      "ja": [
-        "byok.connected",
-        "byok.failure.other",
-        "byok.notConnected",
-        "server.byok.key_not_connected",
-        "spaces.webAnimation.canvasUnreachable"
-      ]
-    }
+    "except": [
+      "byok.connected",
+      "byok.failure.other",
+      "byok.notConnected",
+      "server.byok.key_not_connected",
+      "spaces.webAnimation.canvasUnreachable"
+    ]
   },
   {
     "id": "accept",
     "sense": "accept: a user agrees to an invitation or a transfer",
     "keys": [
-      "canvas.generatePanel.errorTooManyReferences",
-      "chat.tool.failure.refused",
-      "consent.banner.acceptAll",
       "decision.acceptedTitle",
       "decision.confirm",
       "members.modal.transferHint",
@@ -4492,8 +4294,6 @@
       "notifications.headline.studioTransferApproved",
       "notifications.subtitle.projectTransferHint",
       "notifications.subtitle.studioTransferHint",
-      "server.byok.upstream_not_offered",
-      "server.canvas.too_many_inputs",
       "studio.container.settings.transferBody",
       "studio.container.settings.transferPending",
       "studio.container.settings.transferPendingUnnamed"
@@ -4508,24 +4308,13 @@
     "family": "accept",
     "en": "\\baccept(s|ed)?\\b",
     "except": [
+      "canvas.generatePanel.errorTooManyReferences",
+      "chat.tool.failure.refused",
+      "consent.banner.acceptAll",
+      "server.byok.upstream_not_offered",
+      "server.canvas.too_many_inputs",
       "server.internal.invalid_body"
-    ],
-    "exceptIn": {
-      "ja": [
-        "canvas.generatePanel.errorTooManyReferences",
-        "chat.tool.failure.refused",
-        "consent.banner.acceptAll",
-        "server.byok.upstream_not_offered",
-        "server.canvas.too_many_inputs"
-      ],
-      "ko": [
-        "canvas.generatePanel.errorTooManyReferences",
-        "chat.tool.failure.refused",
-        "consent.banner.acceptAll",
-        "server.byok.upstream_not_offered",
-        "server.canvas.too_many_inputs"
-      ]
-    }
+    ]
   },
   {
     "id": "expire",
@@ -5065,13 +4854,10 @@
     "sense": "join: become a member of a Studio or Project",
     "keys": [
       "activity.type.memberJoined",
-      "auth.register.invitedBanner",
       "decision.body",
       "decision.title",
-      "notifications.headline.projectInviteRequest",
       "notifications.headline.projectJoinRejected",
       "notifications.headline.projectJoinRequest",
-      "notifications.headline.studioInviteRequest",
       "notifications.subtitle.invitedAsCommenter",
       "notifications.subtitle.invitedAsEditor",
       "notifications.subtitle.invitedAsGuest",
@@ -5086,11 +4872,7 @@
       "server.mail.project_join.subject",
       "server.mail.project_signup_invite.action",
       "server.mail.project_signup_invite.lead",
-      "server.mail.project_signup_invite.subject",
-      "server.mail.studio_invite.lead",
       "server.mail.studio_signup_invite.action",
-      "server.mail.studio_signup_invite.lead",
-      "server.mail.studio_signup_invite.subject",
       "server.project.join_already_pending",
       "studio.container.members.colJoined",
       "studio.rail.joinedEmpty",
@@ -5114,24 +4896,15 @@
     },
     "family": "join",
     "en": "\\bjoin(s|ed|ing)?\\b",
-    "exceptIn": {
-      "ja": [
-        "auth.register.invitedBanner",
-        "server.mail.project_signup_invite.subject",
-        "server.mail.studio_invite.lead",
-        "server.mail.studio_signup_invite.lead",
-        "server.mail.studio_signup_invite.subject"
-      ],
-      "ko": [
-        "auth.register.invitedBanner",
-        "notifications.headline.projectInviteRequest",
-        "notifications.headline.studioInviteRequest",
-        "server.mail.project_signup_invite.subject",
-        "server.mail.studio_invite.lead",
-        "server.mail.studio_signup_invite.lead",
-        "server.mail.studio_signup_invite.subject"
-      ]
-    }
+    "except": [
+      "auth.register.invitedBanner",
+      "notifications.headline.projectInviteRequest",
+      "notifications.headline.studioInviteRequest",
+      "server.mail.project_signup_invite.subject",
+      "server.mail.studio_invite.lead",
+      "server.mail.studio_signup_invite.lead",
+      "server.mail.studio_signup_invite.subject"
+    ]
   },
   {
     "id": "join-2",
@@ -5189,7 +4962,6 @@
       "annotationSend.sending",
       "canvas.generatePanel.editProposalMarks",
       "canvas.generatePanel.optionalParagraphHint",
-      "canvas.task.failure.source_cut_off",
       "chat.composer.send",
       "chat.composer.sendUnavailable",
       "chat.composer.sendWhileRunning",
@@ -5251,6 +5023,7 @@
     "family": "send",
     "en": "(?:\\b(re)?(send|sends|sent|sending)\\b)|(?:\\b(send|sends|sent|sending)\\b)",
     "except": [
+      "canvas.task.failure.source_cut_off",
       "server.credit.refund_already_asked"
     ],
     "accepted": {
@@ -5259,14 +5032,6 @@
         "보낸",
         "보낼",
         "보냈"
-      ]
-    },
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.task.failure.source_cut_off"
-      ],
-      "ko": [
-        "canvas.task.failure.source_cut_off"
       ]
     }
   },
@@ -5279,18 +5044,13 @@
       "byok.notConnected",
       "byok.replaceBody",
       "byok.saveHint",
-      "canvas.edge.delete",
-      "canvas.generatePanel.errorNoSourceImage",
       "canvas.miniTool.videoUI.connectionUnavailable",
-      "canvas.transcribe.sourceGone",
-      "canvas.understand.sourceGone",
       "connection.banner.disconnected.text",
       "membership.card.connections",
       "membership.countConnections",
       "membership.quota.concurrentEditors",
       "project.space.error.unreachable",
       "server.byok.key_not_connected",
-      "server.canvas.model_requires_source",
       "spaces.document.refusedNotice",
       "spaces.threeD.refused",
       "spaces.webAnimation.canvasUnreachable"
@@ -5313,7 +5073,9 @@
     "en": "(?:\\b(connect(s|ed|ing|ion)?|wire[ds]?)\\b)|(?:\\b(connect(s|ed|ion|ions)?)\\b)",
     "except": [
       "canvas.connection.rejected",
+      "canvas.edge.delete",
       "canvas.generatePanel.errorNoReferenceMention",
+      "canvas.generatePanel.errorNoSourceImage",
       "canvas.template.comic-drama-episode.step.more",
       "canvas.template.launch-story-3-beat.step.trim",
       "canvas.template.lookbook-multi-look.step.more",
@@ -5324,23 +5086,11 @@
       "canvas.template.promo-film-assembled.step.trim",
       "canvas.template.property-full-tour.step.more",
       "canvas.template.property-full-tour.step.trim",
-      "canvas.template.short-drama-episode.step.more"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.edge.delete",
-        "canvas.generatePanel.errorNoSourceImage",
-        "canvas.transcribe.sourceGone",
-        "canvas.understand.sourceGone"
-      ],
-      "ja": [
-        "canvas.generatePanel.errorNoSourceImage",
-        "server.canvas.model_requires_source"
-      ],
-      "zh-TW": [
-        "server.canvas.model_requires_source"
-      ]
-    }
+      "canvas.template.short-drama-episode.step.more",
+      "canvas.transcribe.sourceGone",
+      "canvas.understand.sourceGone",
+      "server.canvas.model_requires_source"
+    ]
   },
   {
     "id": "purchase",
@@ -5413,7 +5163,6 @@
     "id": "spend",
     "sense": "spend limit: a monthly cap on credits used in a Studio / spend limit: the monthly credit spending cap of a Studio or member",
     "keys": [
-      "byok.balanceNoCap",
       "canvas.task.failure.spend_cap_reached",
       "credits.refusal.spendCap",
       "credits.spendCap.member",
@@ -5438,14 +5187,9 @@
     },
     "family": "spend",
     "en": "(?:(?<!no )\\bspend(ing)? limits?\\b)|(?:\\b(spending|spent)\\b)|(?:\\bspend(ing)? limits?\\b)|(?:\\bspent\\b|\\bspending\\b)",
-    "exceptIn": {
-      "zh-CN": [
-        "byok.balanceNoCap"
-      ],
-      "zh-TW": [
-        "byok.balanceNoCap"
-      ]
-    }
+    "except": [
+      "byok.balanceNoCap"
+    ]
   },
   {
     "id": "spend-2",
@@ -5465,11 +5209,9 @@
       "credits.section.ledger",
       "credits.spentOnly",
       "credits.studiosEmpty",
-      "credits.studiosNote",
       "credits.unassignedHint",
       "credits.underRefundHint",
       "server.credit.refund_already_spent",
-      "server.mail.credit_arrival.unassigned",
       "studio.container.credits.activityEmpty",
       "studio.container.credits.activityTitle",
       "studio.container.credits.depletedHint",
@@ -5501,16 +5243,10 @@
     "family": "spend",
     "en": "(?:(?<!no )\\bspend(ing)? limits?\\b)|(?:\\b(spending|spent)\\b)|(?:\\bspend(ing)? limits?\\b)|(?:\\bspent\\b|\\bspending\\b)",
     "except": [
+      "credits.studiosNote",
+      "server.mail.credit_arrival.unassigned",
       "studio.container.credits.spendCap.spentOfLimit"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "credits.studiosNote"
-      ],
-      "ja": [
-        "credits.studiosNote"
-      ]
-    }
+    ]
   },
   {
     "id": "sound",
@@ -5523,7 +5259,6 @@
       "canvas.template.ambience-sfx-bed.description",
       "canvas.template.goal.sound",
       "canvas.template.space-tour-single-take.description",
-      "model-catalog:descriptions.kling-v4.0-text-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
@@ -5545,18 +5280,12 @@
     "en": "(?:\\bsound effects?\\b)|(?:\\bsounds?\\b(?! effects?))",
     "except": [
       "canvas.generatePanel.referenceTipAudioMedia",
-      "canvas.generatePanel.referenceTipAudioSound"
+      "canvas.generatePanel.referenceTipAudioSound",
+      "model-catalog:descriptions.kling-v4.0-text-to-video"
     ],
     "exceptIn": {
       "zh-CN": [
-        "canvas.generatePanel.param.keep_original_sound",
-        "model-catalog:descriptions.kling-v4.0-text-to-video"
-      ],
-      "zh-TW": [
-        "model-catalog:descriptions.kling-v4.0-text-to-video"
-      ],
-      "ja": [
-        "model-catalog:descriptions.kling-v4.0-text-to-video"
+        "canvas.generatePanel.param.keep_original_sound"
       ]
     }
   },
@@ -5667,7 +5396,6 @@
     "sense": "code: program source code",
     "keys": [
       "chat.code.copy",
-      "promoter.copyCode",
       "spaces.document.commands.code",
       "spaces.document.commands.codeBlock",
       "spaces.kind.webAnimationSub"
@@ -5681,14 +5409,9 @@
     "forbidden": {},
     "family": "code",
     "en": "(?:\\b(inline code|code block|copy code|made with code)\\b)|(?:\\brecovery codes?\\b)|(?:\\breferral codes?\\b)|(?:\\bverification codes?\\b)",
-    "exceptIn": {
-      "zh-CN": [
-        "promoter.copyCode"
-      ],
-      "zh-TW": [
-        "promoter.copyCode"
-      ]
-    }
+    "except": [
+      "promoter.copyCode"
+    ]
   },
   {
     "id": "renamed",
@@ -5756,7 +5479,6 @@
     "id": "pending",
     "sense": "pending: waiting for the other party to accept (invitation, transfer, join request)",
     "keys": [
-      "notifications.empty",
       "projectJoin.pendingTitle",
       "server.project.already_invited",
       "server.studio.already_invited",
@@ -5784,17 +5506,10 @@
     "family": "pending",
     "en": "\\bpending\\b",
     "except": [
+      "notifications.empty",
       "timeline.material.durationPending",
       "timeline.webAnimation.preview.pending"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "notifications.empty"
-      ],
-      "zh-TW": [
-        "notifications.empty"
-      ]
-    }
+    ]
   },
   {
     "id": "attached",
@@ -5944,11 +5659,9 @@
       ]
     },
     "family": "default",
-    "exceptIn": {
-      "ja": [
-        "timeline.text.default"
-      ]
-    }
+    "except": [
+      "timeline.text.default"
+    ]
   },
   {
     "id": "cartoon",
@@ -6055,7 +5768,6 @@
     "id": "confirm",
     "sense": "confirm: approve an action before it runs",
     "keys": [
-      "canvas.annotation.placeholder",
       "canvas.generatePanel.relaxedModeration.mailBody",
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "credits.buy.confirmTitle",
@@ -6072,14 +5784,9 @@
     "forbidden": {},
     "family": "confirm",
     "en": "\\bconfirm(s|ed|ing)?\\b(?! whether)",
-    "exceptIn": {
-      "ja": [
-        "canvas.annotation.placeholder"
-      ],
-      "ko": [
-        "canvas.annotation.placeholder"
-      ]
-    }
+    "except": [
+      "canvas.annotation.placeholder"
+    ]
   },
   {
     "id": "review",
@@ -6222,9 +5929,7 @@
     "keys": [
       "canvas.miniTool.audio.eq.preset.voice",
       "canvas.miniTool.audio.voice.label",
-      "canvas.nodeNamePrefix.VOICE",
-      "canvas.template.goal.sound",
-      "model-catalog:descriptions.vocal-remover"
+      "canvas.nodeNamePrefix.VOICE"
     ],
     "approved": {
       "zh-CN": "人声",
@@ -6239,17 +5944,10 @@
     },
     "family": "voice",
     "en": "(?:\\bvoice-?overs?\\b)|(?:\\bvoices?\\b)|(?:^voice( enhance)?$)",
-    "exceptIn": {
-      "zh-TW": [
-        "canvas.template.goal.sound"
-      ],
-      "ja": [
-        "model-catalog:descriptions.vocal-remover"
-      ],
-      "ko": [
-        "model-catalog:descriptions.vocal-remover"
-      ]
-    }
+    "except": [
+      "canvas.template.goal.sound",
+      "model-catalog:descriptions.vocal-remover"
+    ]
   },
   {
     "id": "scene",
@@ -6421,8 +6119,7 @@
       "canvas.template.voice-clone-line.name",
       "canvas.template.voice-from-descriptor.description",
       "canvas.template.voice-line.description",
-      "canvas.template.voice-line.name",
-      "server.mini_tool.lipSyncTooManyDialogues"
+      "canvas.template.voice-line.name"
     ],
     "approved": {
       "zh-CN": "台词",
@@ -6442,6 +6139,7 @@
       "canvas.miniTool.mark.line",
       "canvas.template.photo-paper-diorama.description",
       "chat.tool.failureTimes",
+      "server.mini_tool.lipSyncTooManyDialogues",
       "server.model.input_limit.line_characters_max",
       "server.model.input_limit.lines_max",
       "spaces.document.ai.instructionsPlaceholder",
@@ -6503,7 +6201,6 @@
     "keys": [
       "canvas.miniTool.audio.cut.label",
       "canvas.miniTool.video.cut.label",
-      "canvas.miniTool.videoUI.transitionCut",
       "canvas.nodeNamePrefix.CUT",
       "canvas.template.beat-synced-music-clip.input.song.note",
       "canvas.template.launch-story-3-beat.step.trim",
@@ -6514,8 +6211,7 @@
       "canvas.template.property-full-tour.step.trim",
       "canvas.template.section-mapped-score.step.join",
       "canvas.template.section-mapped-score.step.trim",
-      "canvas.template.underscore-bgm.step.trim",
-      "canvas.template.vehicle-speed-cutlist.name"
+      "canvas.template.underscore-bgm.step.trim"
     ],
     "approved": {
       "zh-CN": "剪切",
@@ -6530,27 +6226,19 @@
       "canvas.miniTool.audio.eq.preset.bass_cut",
       "canvas.miniTool.audio.eq.preset.treble_cut",
       "canvas.miniTool.video.lip-sync.syncMode.cut_off",
+      "canvas.miniTool.videoUI.transitionCut",
       "canvas.template.beat-synced-music-clip.description",
       "canvas.template.comic-drama-voice-line.input.character.note",
       "canvas.template.launch-story-3-beat.description",
       "canvas.template.music-first-mv.description",
       "canvas.template.mv-full.description",
       "canvas.template.property-full-tour.step.more",
+      "canvas.template.vehicle-speed-cutlist.name",
       "chat.empty.role.storyboard_artist.quick.q4",
       "chat.message.truncated",
       "spaces.document.table.cut",
       "template-styles:canvas.template.styleSet.film-styles.style.rococo-silhouette.name"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.miniTool.videoUI.transitionCut",
-        "canvas.template.vehicle-speed-cutlist.name"
-      ],
-      "zh-TW": [
-        "canvas.miniTool.videoUI.transitionCut",
-        "canvas.template.vehicle-speed-cutlist.name"
-      ]
-    }
+    ]
   },
   {
     "id": "cut-2",
@@ -6855,7 +6543,6 @@
       "canvas.history.loadError",
       "canvas.history.title",
       "canvas.nodeMenu.history",
-      "chat.agent.dialog.description",
       "chat.tool.readingNodeHistory",
       "chat.tool.step.readNodeHistory",
       "server.canvas.history_entry_not_found"
@@ -6877,16 +6564,9 @@
     "family": "history",
     "en": "(?:\\b(credit|purchase) history\\b)|(?:\\bhistory\\b)",
     "except": [
+      "chat.agent.dialog.description",
       "template-styles:canvas.template.styleSet.film-styles.style.natural-history-copperplate.name"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "chat.agent.dialog.description"
-      ],
-      "zh-TW": [
-        "chat.agent.dialog.description"
-      ]
-    }
+    ]
   },
   {
     "id": "history-2",
@@ -7016,9 +6696,7 @@
     "id": "speed",
     "sense": "Speed: the speed-change mini tool",
     "keys": [
-      "canvas.generatePanel.voiceSpeed",
       "canvas.miniTool.audio.speed.label",
-      "canvas.miniTool.param.rate.label",
       "canvas.miniTool.video.speed.label",
       "canvas.nodeNamePrefix.SPEED"
     ],
@@ -7031,16 +6709,10 @@
     "forbidden": {},
     "family": "speed",
     "en": "^speed$",
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.generatePanel.voiceSpeed",
-        "canvas.miniTool.param.rate.label"
-      ],
-      "zh-TW": [
-        "canvas.generatePanel.voiceSpeed",
-        "canvas.miniTool.param.rate.label"
-      ]
-    }
+    "except": [
+      "canvas.generatePanel.voiceSpeed",
+      "canvas.miniTool.param.rate.label"
+    ]
   },
   {
     "id": "section",
@@ -7521,7 +7193,6 @@
       "server.model.input_limit.bytes_max",
       "server.model.input_limit.characters_max",
       "server.model.input_limit.characters_min",
-      "server.model.input_limit.chinese_characters_max",
       "server.model.input_limit.item_characters_max",
       "server.model.input_limit.line_characters_max",
       "server.text_tool.document_too_long",
@@ -7555,15 +7226,10 @@
     "family": "character",
     "en": "\\bcharacters?\\b",
     "except": [
+      "server.model.input_limit.chinese_characters_max",
       "template-styles:canvas.template.styleSet.film-styles.style.typewriter-art.name"
     ],
     "exceptIn": {
-      "zh-CN": [
-        "server.model.input_limit.chinese_characters_max"
-      ],
-      "zh-TW": [
-        "server.model.input_limit.chinese_characters_max"
-      ],
       "ko": [
         "auth.passwordTooShort",
         "auth.register.passwordHint",
@@ -7576,7 +7242,6 @@
         "server.chat.shared_spaces_too_long",
         "server.model.input_limit.characters_max",
         "server.model.input_limit.characters_min",
-        "server.model.input_limit.chinese_characters_max",
         "server.model.input_limit.item_characters_max",
         "server.model.input_limit.line_characters_max",
         "server.text_tool.document_too_long",
@@ -7597,35 +7262,12 @@
       "canvas.task.failure.account_key_failed",
       "canvas.task.failure.declined",
       "chat.tool.failure.refused",
-      "decision.title",
-      "notifications.headline.projectJoinRejected",
-      "notifications.headline.roleUpgradeRequest",
-      "projectJoin.pendingTitle",
-      "projectJoin.request",
-      "projectJoin.requestFailed",
-      "projectJoin.sentTitle",
-      "projectJoin.withdraw",
-      "projectJoin.withdrawFailed",
-      "roleTag.upgradeRequest.ariaLabel",
-      "roleTag.upgradeRequest.pendingAriaLabel",
-      "roleTag.upgradeRequest.pendingTitle",
-      "roleTag.upgradeRequest.submit",
-      "roleTag.upgradeRequest.title",
-      "roleTag.upgradeRequest.toast.failed",
-      "roleTag.upgradeRequest.toast.sent",
-      "roleTag.upgradeRequest.toast.withdrawFailed",
-      "roleTag.upgradeRequest.toast.withdrawn",
       "server.error.payload_too_large",
       "server.error.rate_limited",
       "server.idempotency.in_progress",
       "server.idempotency.mismatch",
       "server.internal.invalid_body",
       "server.internal.unreadable_body",
-      "server.mail.expiry.request",
-      "server.mail.password_reset.lead",
-      "server.mail.project_join.action",
-      "server.mail.role_upgrade.action",
-      "server.project.only_viewer_can_request_upgrade",
       "server.text_tool.failed",
       "server.three_d.image_count",
       "timeline.webAnimation.step.landing"
@@ -7647,6 +7289,7 @@
       "decision.goneBody",
       "decision.invalidatedTitle",
       "decision.loadingTitle",
+      "decision.title",
       "decision.unreachableTitle",
       "decision.windowNote",
       "members.modal.transferFailed",
@@ -7656,68 +7299,38 @@
       "members.modal.transferWithdrawn",
       "membership.priceOnRequest",
       "notifications.headline.creditRefundRejected",
+      "notifications.headline.projectJoinRejected",
+      "notifications.headline.roleUpgradeRequest",
+      "projectJoin.pendingTitle",
+      "projectJoin.request",
+      "projectJoin.requestFailed",
+      "projectJoin.sentTitle",
+      "projectJoin.withdraw",
+      "projectJoin.withdrawFailed",
+      "roleTag.upgradeRequest.ariaLabel",
+      "roleTag.upgradeRequest.pendingAriaLabel",
+      "roleTag.upgradeRequest.pendingTitle",
+      "roleTag.upgradeRequest.submit",
+      "roleTag.upgradeRequest.title",
+      "roleTag.upgradeRequest.toast.failed",
+      "roleTag.upgradeRequest.toast.sent",
+      "roleTag.upgradeRequest.toast.withdrawFailed",
+      "roleTag.upgradeRequest.toast.withdrawn",
       "server.auth.signup_code_exhausted",
       "server.auth.signup_resend_cooldown",
+      "server.mail.expiry.request",
       "server.mail.expiry.transfer",
       "server.mail.password_reset.footer",
+      "server.mail.password_reset.lead",
+      "server.mail.project_join.action",
+      "server.mail.role_upgrade.action",
+      "server.project.only_viewer_can_request_upgrade",
       "spaces.webAnimation.titleModifiedFrom",
       "studio.container.members.transferConfirmAction",
       "studio.container.members.transferRequested",
       "studio.container.settings.transferWithdrawFailed",
       "studio.container.settings.transferWithdrawn"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "decision.title",
-        "notifications.headline.projectJoinRejected",
-        "notifications.headline.roleUpgradeRequest",
-        "projectJoin.pendingTitle",
-        "projectJoin.request",
-        "projectJoin.requestFailed",
-        "projectJoin.sentTitle",
-        "projectJoin.withdraw",
-        "projectJoin.withdrawFailed",
-        "roleTag.upgradeRequest.ariaLabel",
-        "roleTag.upgradeRequest.pendingAriaLabel",
-        "roleTag.upgradeRequest.pendingTitle",
-        "roleTag.upgradeRequest.submit",
-        "roleTag.upgradeRequest.title",
-        "roleTag.upgradeRequest.toast.failed",
-        "roleTag.upgradeRequest.toast.sent",
-        "roleTag.upgradeRequest.toast.withdrawFailed",
-        "roleTag.upgradeRequest.toast.withdrawn",
-        "server.mail.expiry.request",
-        "server.mail.password_reset.lead",
-        "server.mail.project_join.action",
-        "server.mail.role_upgrade.action",
-        "server.project.only_viewer_can_request_upgrade"
-      ],
-      "zh-TW": [
-        "decision.title",
-        "notifications.headline.projectJoinRejected",
-        "notifications.headline.roleUpgradeRequest",
-        "projectJoin.pendingTitle",
-        "projectJoin.request",
-        "projectJoin.requestFailed",
-        "projectJoin.sentTitle",
-        "projectJoin.withdraw",
-        "projectJoin.withdrawFailed",
-        "roleTag.upgradeRequest.ariaLabel",
-        "roleTag.upgradeRequest.pendingAriaLabel",
-        "roleTag.upgradeRequest.pendingTitle",
-        "roleTag.upgradeRequest.submit",
-        "roleTag.upgradeRequest.title",
-        "roleTag.upgradeRequest.toast.failed",
-        "roleTag.upgradeRequest.toast.sent",
-        "roleTag.upgradeRequest.toast.withdrawFailed",
-        "roleTag.upgradeRequest.toast.withdrawn",
-        "server.mail.expiry.request",
-        "server.mail.password_reset.lead",
-        "server.mail.project_join.action",
-        "server.mail.role_upgrade.action",
-        "server.project.only_viewer_can_request_upgrade"
-      ]
-    }
+    ]
   },
   {
     "id": "send-2",
@@ -7785,7 +7398,6 @@
       "credits.buy.confirmTax",
       "credits.buy.taxNotice",
       "credits.checkoutWait.body",
-      "credits.listPageFailed",
       "notFound.body",
       "notFound.heading",
       "pageLoadError.message",
@@ -7800,7 +7412,6 @@
       "spaces.document.versions.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
-      "studio.container.credits.activityPageError",
       "studio.container.imageError.hash_unavailable",
       "studio.recent.loadError"
     ],
@@ -7814,18 +7425,10 @@
     "family": "page",
     "en": "(?:\\bcomic page\\b)|(?:\\bpages?\\b)",
     "except": [
+      "credits.listPageFailed",
+      "studio.container.credits.activityPageError",
       "template-styles:canvas.template.styleSet.film-styles.style.illuminated-manuscript.name"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "credits.listPageFailed",
-        "studio.container.credits.activityPageError"
-      ],
-      "zh-TW": [
-        "credits.listPageFailed",
-        "studio.container.credits.activityPageError"
-      ]
-    }
+    ]
   },
   {
     "id": "page-2",
@@ -7898,7 +7501,6 @@
       "membership.overLimit.teamStudios",
       "project.space.error.limit",
       "server.conversation.attachment_limit_reached",
-      "server.document.versions_full",
       "server.error.upload_too_large",
       "server.spend_cap.member",
       "server.spend_cap.studio",
@@ -7972,6 +7574,7 @@
       "server.chat.selected_nodes_too_many",
       "server.chat.shared_spaces_too_long",
       "server.chat.spaces_too_many",
+      "server.document.versions_full",
       "server.error.payload_too_large",
       "server.project.collaborator_limit_reached",
       "server.project.limit_reached",
@@ -7984,15 +7587,8 @@
     ],
     "compounds": {
       "ko": [
+        "사용 한도",
         "삭제한"
-      ]
-    },
-    "exceptIn": {
-      "zh-CN": [
-        "server.document.versions_full"
-      ],
-      "zh-TW": [
-        "server.document.versions_full"
       ]
     }
   },
@@ -8014,9 +7610,6 @@
       "canvas.miniTool.videoUI.useCurrentSource",
       "canvas.nodeMenu.openSourceAnimation",
       "canvas.task.failure.missing_source",
-      "model-catalog:descriptions.bria-fibo-video-background-remover",
-      "model-catalog:descriptions.seedvr2-video",
-      "model-catalog:values.Closer to source",
       "server.canvas.model_requires_source",
       "spaces.webAnimation.sourceLabel",
       "spaces.webAnimation.sourceSpaceGone",
@@ -8043,6 +7636,9 @@
       "canvas.connection.rejected",
       "canvas.miniTool.relight.lightTitle",
       "chat.sources.count",
+      "model-catalog:descriptions.bria-fibo-video-background-remover",
+      "model-catalog:descriptions.seedvr2-video",
+      "model-catalog:values.Closer to source",
       "spaces.webAnimation.titleVideo",
       "timeline.webAnimation.phase.saving"
     ],
@@ -8055,18 +7651,6 @@
         "源视频",
         "源输入"
       ]
-    },
-    "exceptIn": {
-      "zh-CN": [
-        "model-catalog:descriptions.bria-fibo-video-background-remover",
-        "model-catalog:descriptions.seedvr2-video",
-        "model-catalog:values.Closer to source"
-      ],
-      "zh-TW": [
-        "model-catalog:descriptions.bria-fibo-video-background-remover",
-        "model-catalog:descriptions.seedvr2-video",
-        "model-catalog:values.Closer to source"
-      ]
     }
   },
   {
@@ -8075,7 +7659,6 @@
     "keys": [
       "canvas.gate.remote",
       "canvas.shortcuts.group.select",
-      "desktopDownloads.missing",
       "members.follow.stoppedViewport",
       "spaces.document.blockHandle.dragTip",
       "spaces.threeD.helpBody",
@@ -8114,18 +7697,11 @@
       "chat.proposal.conflict.model",
       "credits.assignEmptyNotice.body",
       "credits.assignNote",
+      "desktopDownloads.missing",
       "notFound.body",
       "notifications.headline.membershipUpgradeIncomplete",
       "notifications.headline.membershipUpgradeIncompleteNoPeriod"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "desktopDownloads.missing"
-      ],
-      "zh-TW": [
-        "desktopDownloads.missing"
-      ]
-    }
+    ]
   },
   {
     "id": "list",
@@ -8240,17 +7816,19 @@
     "forbidden": {},
     "family": "audio",
     "except": [
+      "canvas.generatePanel.drivingAudio",
+      "canvas.generatePanel.errorNoDrivingAudio",
+      "canvas.generatePanel.removeDrivingAudio",
       "canvas.template.comic-drama-voice-line.node.line.prompt#note",
       "canvas.template.comic-drama-voice-line.prompt#note",
+      "canvas.template.mv-chorus-performance.input.chorus.note",
+      "canvas.template.talking-own-voice.input.recording.note",
       "canvas.template.talking-presenter.prompt#note"
     ],
     "exceptIn": {
       "ko": [
-        "canvas.generatePanel.drivingAudio",
-        "canvas.generatePanel.errorNoDrivingAudio",
-        "canvas.generatePanel.removeDrivingAudio",
-        "canvas.template.mv-chorus-performance.input.chorus.note",
-        "canvas.template.talking-own-voice.input.recording.note"
+        "canvas.generatePanel.drivingAudioTip",
+        "canvas.generatePanel.selectDrivingAudioFromCanvas"
       ]
     }
   },
@@ -8371,7 +7949,6 @@
     "sense": "column: a vertical line of cells in a table or grid",
     "keys": [
       "canvas.miniTool.param.cols.label",
-      "canvas.toolbar.arrangeColumn",
       "spaces.document.table.columnHandle",
       "spaces.document.table.deleteColumn",
       "spaces.document.table.headerColumn",
@@ -8388,14 +7965,9 @@
     "forbidden": {},
     "family": "column",
     "en": "(?:\\bcolumns?\\b)|(?:\\bcolumns\\b)",
-    "exceptIn": {
-      "zh-TW": [
-        "canvas.toolbar.arrangeColumn"
-      ],
-      "ja": [
-        "canvas.toolbar.arrangeColumn"
-      ]
-    }
+    "except": [
+      "canvas.toolbar.arrangeColumn"
+    ]
   },
   {
     "id": "column-2",
@@ -8539,9 +8111,7 @@
       "canvas.task.failure.upstream_failed",
       "canvas.task.waitUpstream",
       "canvas.task.waitUpstreamEach",
-      "canvas.template.recipe-process-montage.description",
       "chat.composer.sendWhileRunning",
-      "consent.settings.ads.description",
       "server.mini_tool.lipSyncStepTooLong"
     ],
     "approved": {
@@ -8555,19 +8125,12 @@
     "en": "\\bsteps?\\b",
     "except": [
       "auth.onboarding.subtitle",
+      "canvas.template.recipe-process-montage.description",
       "canvas.template.vertical-15s-quick-tip.description",
       "chat.tool.failedLine",
-      "chat.tool.failedStep"
-    ],
-    "exceptIn": {
-      "ja": [
-        "canvas.template.recipe-process-montage.description",
-        "consent.settings.ads.description"
-      ],
-      "ko": [
-        "consent.settings.ads.description"
-      ]
-    }
+      "chat.tool.failedStep",
+      "consent.settings.ads.description"
+    ]
   },
   {
     "id": "instruction",
@@ -8629,13 +8192,7 @@
     "sense": "camera: the photographic camera body set in the generate panel camera picker (image models)",
     "keys": [
       "canvas.generatePanel.camera",
-      "canvas.generatePanel.cameraBody",
-      "canvas.template.bullet-time-mishap.description",
-      "canvas.template.character-showcase-orbit.description",
-      "canvas.template.mv-chorus-performance.description",
-      "canvas.template.recipe-process-montage.description",
-      "canvas.template.room-staging-still.description",
-      "canvas.template.talking-head-pitch.description"
+      "canvas.generatePanel.cameraBody"
     ],
     "approved": {
       "zh-CN": "相机",
@@ -8655,31 +8212,19 @@
     "en": "(?:\\bcamera\\b)|(?:\\bcameras?\\b)",
     "except": [
       "canvas.generatePanel.cameraCommands",
+      "canvas.template.bullet-time-mishap.description",
+      "canvas.template.character-showcase-orbit.description",
+      "canvas.template.mv-chorus-performance.description",
       "canvas.template.property-full-tour.step.more",
+      "canvas.template.recipe-process-montage.description",
       "canvas.template.reference-video-remix.description",
       "canvas.template.reference-video-remix.input.reference.note",
+      "canvas.template.room-staging-still.description",
+      "canvas.template.talking-head-pitch.description",
       "canvas.template.talking-presenter.description",
       "chat.agent.roleDesc.storyboard_artist",
       "spaces.document.settings.field.movement"
-    ],
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.template.bullet-time-mishap.description",
-        "canvas.template.character-showcase-orbit.description",
-        "canvas.template.mv-chorus-performance.description",
-        "canvas.template.recipe-process-montage.description",
-        "canvas.template.room-staging-still.description",
-        "canvas.template.talking-head-pitch.description"
-      ],
-      "zh-TW": [
-        "canvas.template.bullet-time-mishap.description",
-        "canvas.template.character-showcase-orbit.description",
-        "canvas.template.mv-chorus-performance.description",
-        "canvas.template.recipe-process-montage.description",
-        "canvas.template.room-staging-still.description",
-        "canvas.template.talking-head-pitch.description"
-      ]
-    }
+    ]
   },
   {
     "id": "camera-2",
@@ -8742,8 +8287,6 @@
     "id": "read",
     "sense": "read: the Agent (or document AI) reads a source - web pages, Spaces, a template, memory, the conversation, the product guide, a document - as a tool step or in messages about it",
     "keys": [
-      "canvas.task.failure.understand_over_cap",
-      "canvas.task.failure.understand_unsupported_type",
       "chat.composer.sendWhileRunning",
       "chat.proposal.conflicted",
       "chat.tool.failure.pageEmpty",
@@ -8764,12 +8307,9 @@
       "chat.tool.step.readTemplate",
       "chat.tool.step.requestSpace",
       "chat.tool.step.webFetch",
-      "membership.loadFailed",
-      "promoter.agreeLead",
       "server.chat.queue_full",
       "server.chat.shared_spaces_too_long",
       "server.credit.agent_tools_need_credits",
-      "server.mail.footer",
       "spaces.document.extract.read",
       "spaces.document.extract.reading"
     ],
@@ -8792,11 +8332,16 @@
     "except": [
       "byok.balanceForbidden",
       "canvas.generatePanel.paramField.pronunciation",
+      "canvas.task.failure.understand_over_cap",
+      "canvas.task.failure.understand_unsupported_type",
       "canvas.understand.sourceGone",
       "chat.empty.role.character.intro",
       "chat.empty.role.character.quick.q1",
       "chat.load.failedBody",
+      "membership.loadFailed",
+      "promoter.agreeLead",
       "promoter.termsChanged",
+      "server.mail.footer",
       "server.mail.help",
       "spaces.threeD.look.loadingParts",
       "studio.container.credits.spendCap.loadError"
@@ -8811,30 +8356,6 @@
         "읽을",
         "읽지"
       ]
-    },
-    "exceptIn": {
-      "zh-CN": [
-        "canvas.task.failure.understand_over_cap",
-        "canvas.task.failure.understand_unsupported_type",
-        "chat.load.failedBody",
-        "membership.loadFailed",
-        "spaces.threeD.look.loadingParts",
-        "studio.container.credits.spendCap.loadError"
-      ],
-      "zh-TW": [
-        "canvas.task.failure.understand_over_cap",
-        "canvas.task.failure.understand_unsupported_type"
-      ],
-      "ko": [
-        "promoter.agreeLead",
-        "server.mail.footer",
-        "studio.container.credits.spendCap.loadError"
-      ],
-      "ja": [
-        "canvas.task.failure.understand_over_cap",
-        "server.mail.footer",
-        "spaces.threeD.look.loadingParts"
-      ]
     }
   },
   {
@@ -8844,10 +8365,7 @@
       "canvas.generatePanel.drivingVideoTip",
       "canvas.generatePanel.param.motion_prompt",
       "canvas.generatePanel.selectDrivingVideoFromCanvas",
-      "canvas.miniTool.video.motion.label",
-      "canvas.miniTool.video.motion.prompt",
-      "canvas.nodeNamePrefix.MOTION",
-      "model-catalog:values.Motion Control"
+      "canvas.miniTool.video.motion.prompt"
     ],
     "approved": {
       "zh-CN": "动作",
@@ -8859,23 +8377,14 @@
     "family": "motion",
     "en": "(?:\\bmotion\\b)|(?:\\bmotion\\b(?= ?(&|$)))",
     "except": [
+      "canvas.miniTool.video.motion.label",
+      "canvas.nodeNamePrefix.MOTION",
       "canvas.template.comic-page-to-motion.name",
       "canvas.template.narrated-motion-comic.name",
       "canvas.template.product-hero-motion.name",
-      "canvas.template.stop-motion-short.name"
-    ],
-    "exceptIn": {
-      "ja": [
-        "canvas.miniTool.video.motion.label",
-        "canvas.nodeNamePrefix.MOTION",
-        "model-catalog:values.Motion Control"
-      ],
-      "ko": [
-        "canvas.miniTool.video.motion.label",
-        "canvas.nodeNamePrefix.MOTION",
-        "model-catalog:values.Motion Control"
-      ]
-    }
+      "canvas.template.stop-motion-short.name",
+      "model-catalog:values.Motion Control"
+    ]
   },
   {
     "id": "motion-2",
@@ -9072,7 +8581,6 @@
       "server.mini_tool.runTooLong",
       "server.mini_tool.tooManyOutputs",
       "server.model.input_limit.unsupported",
-      "spaces.sizeCap.compound",
       "spaces.webAnimation.executions",
       "timeline.webAnimation.dialog.description",
       "timeline.webAnimation.dialog.execute",
@@ -9105,13 +8613,9 @@
       "canvas.template.extreme-sports-run.name",
       "canvas.template.seamless-bridge.step.join",
       "canvas.template.section-mapped-score.step.join",
-      "chat.tool.failure.accountKey"
+      "chat.tool.failure.accountKey",
+      "spaces.sizeCap.compound"
     ],
-    "exceptIn": {
-      "zh-CN": [
-        "spaces.sizeCap.compound"
-      ]
-    },
     "accepted": {
       "ko": [
         "실행하세요"
@@ -9210,7 +8714,6 @@
       "canvas.mediaAnnotation.replies",
       "notifications.headline.annotationReply",
       "notifications.headline.commentReply",
-      "server.mail.footer",
       "spaces.document.comment.deleteReply",
       "spaces.document.comment.reply",
       "spaces.webAnimation.replies"
@@ -9224,11 +8727,9 @@
     "forbidden": {},
     "family": "reply",
     "en": "\\b(reply|replies|replied|replying)\\b",
-    "exceptIn": {
-      "ko": [
-        "server.mail.footer"
-      ]
-    }
+    "except": [
+      "server.mail.footer"
+    ]
   },
   {
     "id": "reply-2",
@@ -9712,7 +9213,7 @@
   {
     "id": "referral-code-add",
     "family": "added",
-    "sense": "add a referral code: attach a promoter's referral code to one's account before the first membership so the first period is discounted (Add button in the membership panel; currently zh 绑定/填, ja 登録, ko 등록)",
+    "sense": "add a referral code: attach a promoter's referral code to one's account before the first membership so the first period is discounted (Add button in the membership panel)",
     "keys": [
       "auth.referral.existingAccount",
       "auth.referral.notApplied",
@@ -10447,6 +9948,7 @@
     "keys": [
       "canvas.template.costume-sheet.description",
       "canvas.template.product-turntable-360.input.back.name",
+      "canvas.template.product-turntable-360.input.back.note",
       "canvas.template.single-view-refs-scene.description",
       "canvas.template.single-view-refs-scene.input.reference.note",
       "canvas.template.single-view-refs-scene.node.back.name",
@@ -10515,6 +10017,29 @@
       "zh-TW": [
         "附加內容",
         "附加檔案"
+      ]
+    }
+  },
+  {
+    "id": "view-side",
+    "sense": "side view: the view of a subject from the side (turnaround and character sheets)",
+    "keys": [
+      "canvas.template.costume-sheet.description",
+      "canvas.template.product-turntable-360.input.side.name",
+      "canvas.template.product-turntable-360.input.side.note",
+      "canvas.template.single-view-refs-scene.description",
+      "canvas.template.single-view-refs-scene.input.reference.note",
+      "canvas.template.single-view-refs-scene.node.side.name"
+    ],
+    "approved": {
+      "zh-CN": "侧面",
+      "zh-TW": "側面",
+      "ja": "側面",
+      "ko": "측면"
+    },
+    "forbidden": {
+      "ja": [
+        "横"
       ]
     }
   }
