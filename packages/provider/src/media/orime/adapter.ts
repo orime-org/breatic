@@ -109,10 +109,12 @@ async function ask(reach: Reach, taskId: string, bounds: RequestBounds): Promise
   if (task?.status === "succeeded") {
     const outputs = task.outputs ?? [];
     const tracks = outputs.map((o) => (o.type === "file" ? o.track : undefined));
+    const values = outputs.flatMap((o) => (o.type === "value" && typeof o.value === "string" ? [o.value] : []));
     return {
       state: "done",
       outputs: outputs.map((o) => (o.type === "file" ? o.url : o.value)),
       ...(tracks.every((t): t is string => t !== undefined) && tracks.length > 0 ? { labels: tracks } : {}),
+      ...(values.length > 0 ? { values } : {}),
     };
   }
   if (task?.status === "failed") return { state: "failed", error: task.error === undefined || task.error === null ? undefined : String(task.error) };
