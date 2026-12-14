@@ -268,7 +268,9 @@ test.describe('panels', () => {
     await page.mouse.move(box.x + box.width * 0.4, at.y + at.height / 2, { steps: 8 });
     await page.mouse.up();
     await expect(page.getByTestId('video-range-start')).not.toHaveValue('0');
-    // Under the range bars, the dimmed end is painted over the waveform.
+    // Under the range bars, the dimmed end is painted over the waveform. It takes no pointer, which elementsFromPoint
+    // skips, so the hit test lets it take one to read the painting order.
+    await page.getByTestId('video-playback-before').evaluate((el) => { (el as HTMLElement).style.pointerEvents = 'auto'; });
     const upper = await page.evaluate(
       ([x, y]) => {
         const hit = document
