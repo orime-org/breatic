@@ -128,6 +128,8 @@ describe('routes', () => {
     expect(await screen.findByRole('banner')).toBeInTheDocument();
   });
 
+  // The first render imports the whole Project page: about 8 s alone, past the
+  // 15 s default when the package's files run in parallel.
   it('/project/:id resolves the project page (TopBar mounts)', async () => {
     render(
       <QueryClientProvider>
@@ -137,7 +139,7 @@ describe('routes', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByTestId('top-bar')).toBeInTheDocument();
-  });
+  }, 60_000);
 
   it('/login renders the auth page (title key resolved by i18n)', async () => {
     render(

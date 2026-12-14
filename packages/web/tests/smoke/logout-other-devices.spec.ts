@@ -19,7 +19,7 @@ import crypto from 'node:crypto';
 import { test } from '../helpers/slot';
 
 import { registerAccount } from '../helpers/signup';
-import { signIn } from '../helpers/session';
+import { NO_SESSION, signIn } from '../helpers/session';
 
 /**
  * Credentials nobody else will hold.
@@ -59,7 +59,7 @@ test.describe('sign out of other devices', () => {
       'this case registers an account, so it runs against the local stack only',
     ).toBe(true);
 
-    const api = await request.newContext({ baseURL });
+    const api = await request.newContext({ baseURL, storageState: NO_SESSION });
     const made = freshCredentials();
     const projectId = await accountWithProject(api, made);
 
@@ -70,7 +70,7 @@ test.describe('sign out of other devices', () => {
     await expect(page.getByTestId('project-page')).toBeVisible({ timeout: 30_000 });
 
     // Device two: its own sign-in, so its own session.
-    const other = await browser.newContext();
+    const other = await browser.newContext({ storageState: NO_SESSION });
     const otherPage = await other.newPage();
     await signIn(otherPage, made.email, made.password);
     await otherPage.goto(`/project/${projectId}`);
@@ -90,6 +90,8 @@ test.describe('sign out of other devices', () => {
 
     // Device two: its canvas is refused at once and offers to sign in again.
     await expect(otherPage.getByTestId('connection-banner-relogin')).toBeVisible({ timeout: 5_000 });
+    // Rechecking its account finds no session, so the page covers itself until it reloads (inner#2399).
+    await expect(otherPage.getByRole('alertdialog')).toContainText('Signed out', { timeout: 10_000 });
     // Its next page load has no session left.
     await otherPage.reload();
     await otherPage.waitForURL(/\/login/, { timeout: 20_000 });

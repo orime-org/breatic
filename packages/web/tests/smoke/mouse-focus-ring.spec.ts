@@ -18,6 +18,7 @@ import { test } from '../helpers/slot';
 
 import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
+import { NO_SESSION } from '../helpers/session';
 
 /** An upload goes to the real ingest Worker and back. */
 const UPLOAD_TIMEOUT = 60_000;
@@ -160,7 +161,7 @@ test.describe('focus rings follow the input', () => {
   });
 
   test('a text field clicked with the mouse shows its active border and no ring', async ({ browser }) => {
-    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const context = await browser.newContext({ storageState: NO_SESSION });
     const page = await context.newPage();
     await page.goto('/login');
     const email = page.locator('input[type="email"]').first();

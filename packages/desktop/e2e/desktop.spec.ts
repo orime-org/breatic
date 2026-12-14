@@ -267,6 +267,36 @@ test("New Window opens another signed-in window on the Studio at once, from the 
   await app.close();
 });
 
+test("signing out in one window covers the other window with the signed-out dialog", async () => {
+  // The windows share one session and one origin, so the sign-out reaches the
+  // other window the way it reaches another browser tab.
+  const { email, password } = await account();
+  const app = await launch(freshData());
+  const first = await windowWhere(app, (url) => url.startsWith(SERVER));
+  await afterSplash(app);
+  await first.getByLabel("Email").fill(email);
+  await first.getByRole("textbox", { name: "Password" }).fill(password);
+  await first.getByRole("button", { name: "Sign in" }).click();
+  await expect(first).toHaveURL(/\/studio/, { timeout: 30_000 });
+
+  await app.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()?.items.flatMap((menu) => menu.submenu?.items ?? []) ?? [];
+    items.find((item) => item.label === "New Window")?.click();
+  });
+  await expect.poll(() => appWindows(app).length).toBe(2);
+  const second = appWindows(app).find((window) => window !== first)!;
+  await expect(second).toHaveURL(/\/studio/, { timeout: 30_000 });
+
+  await second.getByRole("button", { name: "Account" }).click();
+  await second.getByTestId("account-menu").getByTestId("account-menu-sign-out").click();
+  await expect(second).toHaveURL(/\/login/, { timeout: 30_000 });
+
+  const dialog = first.getByRole("alertdialog");
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("heading", { name: "Signed out" })).toBeVisible();
+  await app.close();
+});
+
 test("on macOS, closing every window and clicking the Dock icon reopens the server", async () => {
   test.skip(process.platform !== "darwin", "the app stays open without windows only on macOS");
   const app = await launch(freshData());

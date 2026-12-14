@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { expect, type Page } from 'playwright/test';
 
 import { test } from '../helpers/slot';
+import { NO_SESSION } from '../helpers/session';
 
 const STORAGE_KEY = 'breatic.locale';
 
@@ -64,7 +65,7 @@ async function expectSignInIn(page: Page, locale: string): Promise<void> {
 }
 
 test.describe('downloaded languages', () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: NO_SESSION });
 
   test('a stored language is on the first frame, with no English painted before it', async ({ page }) => {
     await page.addInitScript(

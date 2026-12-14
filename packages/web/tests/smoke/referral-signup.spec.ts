@@ -20,8 +20,9 @@ import { expect } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { emailVerification, readSignupCode } from '../helpers/signup';
+import { NO_SESSION } from '../helpers/session';
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: NO_SESSION });
 
 /** The repository root, where the seed scripts run from. */
 const REPO_ROOT = resolve(__dirname, '../../../..');

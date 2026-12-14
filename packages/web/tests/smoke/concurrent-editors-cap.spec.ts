@@ -27,6 +27,7 @@ import { credentialsFor } from '../helpers/credentials';
 import { MADE_BY_SMOKE } from '../helpers/project';
 import { stateFile, test } from '../helpers/slot';
 import { visibleSpace } from '../helpers/space';
+import { NO_SESSION } from '../helpers/session';
 
 /** How long the three seats are watched after they first add up, for a late handover. */
 const SETTLE_MS = 5_000;
@@ -52,7 +53,7 @@ test('three connections to a Space capped at two leave exactly one read-only', a
   let joinedUserId: string | undefined;
   try {
     runScript('set-smoke-tier.ts', { userId, tier: 'base' });
-    adminContext = await browser.newContext();
+    adminContext = await browser.newContext({ storageState: NO_SESSION });
     const api = adminContext.request;
     await dataOf(await api.post('/api/v1/auth/login', { data: admin }), 'sign the admin in');
     await dataOf(

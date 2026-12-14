@@ -103,6 +103,7 @@ function messageCalls(): MessageCall[] {
     sampleCanvas: "Board",
     sampleNode: "Hero",
     sampleSource: "Sketch",
+    sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
   };
   return [...source.matchAll(/\bt\("([\w.-]+)"(?:, (\{[^}]*\}))?\)/g)].map((m) => [

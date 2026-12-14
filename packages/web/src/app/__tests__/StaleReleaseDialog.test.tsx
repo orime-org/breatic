@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 
 const stale = vi.hoisted(() => ({ value: true }));
 vi.mock('@web/data/deployment/stale-release', () => ({ useStaleRelease: () => stale.value }));
+const account = vi.hoisted(() => ({ kind: 'matching' as 'matching' | 'switched' | 'reSignedIn' | 'ended' }));
+vi.mock('@web/data/session/account-switch', () => ({
+  useAccountState: () => (account.kind === 'switched' ? { kind: 'switched', email: 'b@example.test' } : { kind: account.kind }),
+}));
 const reloadForUpdate = vi.hoisted(() => vi.fn());
 // The real pending state, with the reload itself counted: jsdom only reports it.
 vi.mock('@web/stores/reload-for-update', async (importOriginal) => {
@@ -26,6 +30,7 @@ let consoleError: MockInstance<typeof console.error>;
 
 beforeEach(() => {
   stale.value = true;
+  account.kind = 'matching';
   reloadForUpdate.mockReset();
   // Leave no Update pending from the test before; jsdom reports the reload it cannot do.
   window.dispatchEvent(new Event('pointerdown'));
@@ -73,5 +78,14 @@ describe('the dialog an out-of-date page cannot dismiss', () => {
     await user.click(screen.getByRole('button', { name: 'Update' }));
     expect(reloadForUpdate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  });
+});
+
+// inner#2399: once the page left its account, that dialog is the one shown.
+describe('while the page no longer runs as its own account', () => {
+  it.each(['switched', 'reSignedIn', 'ended'] as const)('steps aside when the account %s', (kind) => {
+    account.kind = kind;
+    render(<StaleReleaseDialog />);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 });

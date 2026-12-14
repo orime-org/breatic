@@ -10,10 +10,10 @@
 import { expect } from 'playwright/test';
 import { test } from '../helpers/slot';
 
-import { submitSignIn } from '../helpers/session';
+import { NO_SESSION, submitSignIn } from '../helpers/session';
 import { registerAccount } from '../helpers/signup';
 
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: NO_SESSION });
 
 const PASSWORD = 'Sm0ke-Case-Pw!';
 

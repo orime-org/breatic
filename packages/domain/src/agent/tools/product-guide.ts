@@ -377,6 +377,8 @@ export function renderProductGuide(): string {
   const sampleNode = "Hero";
   const sampleSource = "Sketch";
   const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
+  // The sample address the box shown after another window signs in names (inner#2399).
+  const sampleAddress = "name@example.com";
   return [
     "## The top bar",
     "Left to right: the brand mark, which opens our website in a new tab; an arrow with the word Studio, which " +
@@ -497,7 +499,19 @@ export function renderProductGuide(): string {
       "same version does not open by itself a second time in that tab. When something the user did fails because " +
       `the page is older than the site, ${quoted(t("app.staleRelease.title"))} opens; it cannot be closed, its ` +
       `only button is ${quoted(t("app.staleRelease.refresh"))}, and it says ` +
-      `${quoted(t("app.staleRelease.description"))}`,
+      `${quoted(t("app.staleRelease.description"))} ` +
+      "Every window of a browser shares one sign-in, so when another window signs in or out, each open page " +
+      "covers itself with a box that cannot be closed and sends nothing more until the user presses its only " +
+      "button. When another window signed in as a different account, the box is " +
+      `${quoted(t("app.accountSwitch.switched.title"))} and names that account's address: ` +
+      `${quoted(t("app.accountSwitch.switched.description", { email: sampleAddress }))} ` +
+      `Its ${quoted(t("app.accountSwitch.switched.action"))} reloads the page as that account. When the same ` +
+      `account signed in again, the box is ${quoted(t("app.accountSwitch.reSignedIn.title"))}: ` +
+      `${quoted(t("app.accountSwitch.reSignedIn.description"))} Its ` +
+      `${quoted(t("app.accountSwitch.reSignedIn.action"))} reloads the page and keeps a message not yet sent to the ` +
+      "Agent. When the browser signed out, or the sign-in ended on another device, the box is " +
+      `${quoted(t("app.accountSwitch.ended.title"))}: ${quoted(t("app.accountSwitch.ended.description"))} Its ` +
+      `${quoted(t("app.accountSwitch.ended.action"))} goes to the sign-in page and comes back to this page after.`,
     "",
     "## Spaces",
     "A project holds spaces; the ones open right now are tabs along the top. The first time a project is " +
