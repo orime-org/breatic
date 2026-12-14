@@ -631,9 +631,10 @@ export function useNodeCreation(
               // The count a picture, video, music or sound-effect generation asks for, in the same step (inner#2037); a
               // count the panel does not offer lands as one, and a speech model makes one result. The model's own
               // modality decides, the node's type while the catalog has not loaded.
-              const modality = (catalog && node.model ? catalogEntryOf(catalog, node.model) : undefined)?.modality ?? node.type;
+              const entry = catalog && node.model ? catalogEntryOf(catalog, node.model) : undefined;
+              const modality = entry?.modality ?? node.type;
               if (node.role === 'generate' && OUTPUT_COUNT_TASK_TYPES.includes(modality) && node.outputCount !== undefined) {
-                setNodeOutputCount(projectId, spaceId, id, outputCountOf(node));
+                setNodeOutputCount(projectId, spaceId, id, outputCountOf(node, entry?.outputs_per_run));
               }
             });
             // Two or more new nodes are one piece of work, and a group is how

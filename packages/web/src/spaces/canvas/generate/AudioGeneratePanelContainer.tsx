@@ -853,6 +853,7 @@ function AudioGeneratePanelBody({
       onExit={closeActivePanel}
       onOpenPromptFullscreen={(shownBox === 'lyrics' ? shownLyricsFragment : vm.promptRequired && fragment) ? openPromptFullscreen : undefined}
       outputCount={vm.outputCount}
+      outputsPerRun={vm.outputsPerRun}
       onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />

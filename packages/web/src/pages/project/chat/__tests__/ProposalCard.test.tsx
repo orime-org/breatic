@@ -1054,6 +1054,18 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
     expect(labels).not.toContain(t('chat.proposal.field.outputCount'));
   });
 
+  it('reads a node that sets no count at its model\'s first, two on a model that makes two a request (inner#2370)', async () => {
+    const song = { name: 'suno-song', display_name: 'Suno', modality: 'audio', takes_prompt: true, params: {}, generation_time: 300, outputs_per_run: 2 };
+    listModels.mockResolvedValue({ ...CATALOG, audio: [song] });
+    const node = { ...EDIT.nodes[0], type: 'audio', mode: 't2m', model: 'suno-song', params: {}, outputCount: 2, before: { name: 'Hero', generation: { mode: 't2m', model: 'suno-song', params: {} } } };
+    renderCard({ ...EDIT, nodes: [node] as Node[] });
+    await waitFor(() => expect(listModels).toHaveBeenCalled());
+    await screen.findAllByTestId('proposal-change-row');
+
+    const labels = screen.getAllByTestId('proposal-change-row').map((row) => row.firstElementChild?.textContent);
+    expect(labels).not.toContain(t('chat.proposal.field.outputCount'));
+  });
+
   it('names each setting as its generation panel does, the ratio included', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard(EDIT);

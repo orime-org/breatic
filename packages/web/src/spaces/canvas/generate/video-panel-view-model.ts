@@ -81,6 +81,8 @@ export type VideoGenMode = (typeof VIDEO_GENERATION_MODES)[number];
 export interface VideoPanelViewModel {
   /** How many results the next run asks for (inner#2037). */
   outputCount: OutputCount;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun: number | undefined;
   /** Effective model id (stored, else the first offered). Empty when the mode offers none. */
   model: string;
   /** Effective params, reconciled against the current model. */
@@ -362,7 +364,8 @@ export function buildVideoPanelViewModel(input: {
   const storyboard = current ? storyboardSpec(current.params, mode) : undefined;
 
   return {
-    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
+    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data, current?.outputs_per_run),
+    outputsPerRun: current?.outputs_per_run,
     model,
     params: withRelaxedModeration(current, style.params, input.keyPlan),
     nodeExists: content !== undefined,

@@ -91,6 +91,8 @@ interface GeneratePanelProps {
   onChangeParams: (partial: object) => void;
   /** How many results the run makes (inner#2037). */
   outputCount: OutputCount;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun?: number;
   /** Called with the count picked. */
   onChangeOutputCount: (count: OutputCount) => void;
   /** Toggle the canvas reference-pick mode (enter, or exit when already picking). */
@@ -151,6 +153,7 @@ export const GeneratePanel = React.memo(function GeneratePanel({
   onToggleMode,
   onChangeParams,
   outputCount,
+  outputsPerRun,
   onChangeOutputCount,
   onAddReference,
   referencePicking,
@@ -243,7 +246,7 @@ export const GeneratePanel = React.memo(function GeneratePanel({
             onChange={onChangeParams}
           />
         ) : null}
-        <OutputCountControl value={outputCount} onChange={onChangeOutputCount} />
+        <OutputCountControl value={outputCount} perRun={outputsPerRun} onChange={onChangeOutputCount} />
 
         <div className='ml-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-credit' />}

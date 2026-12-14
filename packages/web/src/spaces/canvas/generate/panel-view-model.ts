@@ -52,6 +52,8 @@ const EMPTY_SOURCE_IDS: ReadonlySet<string> = new Set();
 export interface GeneratePanelViewModel {
   /** How many results the next run asks for (inner#2037). */
   outputCount: OutputCount;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun: number | undefined;
   /** Catalog image models offered by the picker. */
   models: ModelEntry[];
   /** Effective model id (stored, else the catalog default). */
@@ -219,7 +221,8 @@ export function buildGeneratePanelViewModel(input: {
     : NO_MENTION_TOKENS;
 
   return {
-    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
+    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data, current?.outputs_per_run),
+    outputsPerRun: current?.outputs_per_run,
     models,
     model,
     params,
