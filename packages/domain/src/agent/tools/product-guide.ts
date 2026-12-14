@@ -1645,8 +1645,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.audio.extend.label"))} continues a song: a line on its waveform marks ` +
       `${quoted(t("canvas.generatePanel.param.continue_at"))}, ten seconds before the end (halfway on a song shorter than twenty seconds) ` +
       "until dragged, with that time and " +
-      "the whole length under it, and the part after the line dimmed; the box under it takes the lyrics the continuation sings " +
-      "and must be filled, followed by the style, title, styles to leave out, version and Max mode. It makes two new nodes. " +
+      "the whole length under it, and the part after the line dimmed; the box under it, " +
+      `headed ${quoted(t("canvas.generatePanel.musicLyricsLabel"))}, takes the lyrics the continuation sings ` +
+      "and must be filled, followed by the version, Max mode, title, style and styles to leave out. It makes two new nodes. " +
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
       `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
