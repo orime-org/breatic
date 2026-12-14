@@ -285,6 +285,15 @@ describe('NodeExpandLayer', () => {
     expect(frameLeft()).toBe(0);
   });
 
+  // An arrow moves the source as a drag does: ArrowRight takes it right inside the frame, 0.5% of the picture.
+  it('moves the source inside a grown frame with an arrow, in the arrow’s direction', () => {
+    mount();
+    act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' }));
+    fireEvent.keyDown(screen.getByTestId('mini-tool-expand-frame'), { key: 'ArrowRight' });
+    expect(store().miniTool?.expand?.shift.x).toBeCloseTo(0.005, 9);
+    expect(store().miniTool?.expand?.frame.x).toBeCloseTo(-0.505, 9);
+  });
+
   it('does not move the picture while the frame is the picture itself', () => {
     mount();
     drag(screen.getByTestId('mini-tool-expand-source'), [300, 200], [340, 200]);

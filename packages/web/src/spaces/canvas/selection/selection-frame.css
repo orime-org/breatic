@@ -17,6 +17,8 @@
 }
 
 .selection-frame.selection-frame .moveable-control {
+  /* A frame whose layer lets presses through to a live video (expand) still takes them on its handles. */
+  pointer-events: auto;
   width: 8px;
   height: 8px;
   margin-top: -4px;

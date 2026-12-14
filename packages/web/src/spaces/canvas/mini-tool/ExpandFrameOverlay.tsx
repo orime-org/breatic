@@ -318,7 +318,7 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
       if (videoRevision !== undefined && hostId !== null && JSON.stringify(next) !== JSON.stringify(frame)) onVideoFrameCommit?.(hostId, next, ratio, videoRevision);
       return;
     }
-    const next = moveSource(frame, { x: -dx / box.width, y: -dy / box.height });
+    const next = moveSource(frame, { x: dx / box.width, y: dy / box.height });
     write(next, { x: shift.x + (frame.x - next.x), y: shift.y + (frame.y - next.y) });
   };
   // The four outside bands of a live video, in canvas pixels, which leave the source an unpainted hole its controls show through.
