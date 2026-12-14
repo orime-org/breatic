@@ -292,3 +292,105 @@ describe('SelectionFrame keyboard', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 });
+
+// inner#2263 implementation adversary round 2: every gesture owns its end on the window, and a selection always spans an
+// area.
+describe('SelectionFrame gesture ends', () => {
+  it('commits no resize that ends with no width', () => {
+    const { onCommit } = showFrame({ rect: { x: 0, y: 10, width: 4, height: 40 } });
+    pointerGesture.resizeStart([1, 0], [4, 30]);
+    pointerGesture.resize([1, 0], [-20, 30]);
+    pointerGesture.resizeEnd();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('stops a key resize before the edge reaches the opposite one', () => {
+    const { onCommit } = showFrame({ rect: { x: 50, y: 10, width: 1, height: 40 } });
+    fireEvent.keyDown(screen.getByTestId('sel-frame'), { key: 'ArrowLeft', ctrlKey: true });
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('puts the selection back when the pointer drawing one is cancelled', () => {
+    const { onPreview, onCommit } = showFrame();
+    const layer = screen.getByTestId('sel-layer');
+    fireEvent.pointerDown(layer, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(layer, { clientX: 60, clientY: 50, pointerId: 1 });
+    act(() => { window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })); });
+    expect(onPreview).toHaveBeenLastCalledWith(RECT);
+    fireEvent.pointerUp(layer, { clientX: 60, clientY: 50, pointerId: 1 });
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  // Gesto stops on a second button without an end event; the release on the window still ends the gesture.
+  it('ends a move on the release even when Moveable sends no end', () => {
+    const { onCommit } = showFrame();
+    pointerGesture.dragStart([30, 20]);
+    pointerGesture.drag([40, 20]);
+    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); });
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith({ x: 30, y: 10, width: 80, height: 40 });
+    const reached = vi.fn();
+    document.addEventListener('keydown', reached);
+    fireEvent.keyDown(document.body, { key: 'a' });
+    document.removeEventListener('keydown', reached);
+    expect(reached).toHaveBeenCalled();
+    pointerGesture.dragEnd();
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it('cancels a gesture when the window loses focus', () => {
+    const { onPreview, onCommit } = showFrame();
+    pointerGesture.resizeStart([1, 1], [100, 50]);
+    pointerGesture.resize([1, 1], [120, 60]);
+    act(() => { window.dispatchEvent(new Event('blur')); });
+    expect(onPreview).toHaveBeenLastCalledWith(RECT);
+    pointerGesture.resizeEnd();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it('commits the last value when the frame unmounts mid-gesture', () => {
+    const onCommit = vi.fn();
+    const { unmount } = render(<SelectionFrame testIdPrefix='sel' at={{ x: 0, y: 0 }} box={BOX} rect={RECT} ratio={null} zoom={1} outside='dim' tone='selected' drawable
+      toBoxPoint={(clientX, clientY) => ({ x: clientX, y: clientY })} onPreview={vi.fn()} onCommit={onCommit} writtenElsewhere={0} />);
+    pointerGesture.resizeStart([1, 1], [100, 50]);
+    pointerGesture.resize([1, 1], [120, 60]);
+    unmount();
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith({ x: 20, y: 10, width: 100, height: 50 });
+  });
+});
+
+describe('SelectionFrame content moves', () => {
+  /**
+   * Render a frame whose content moves, with a handle to press inside it.
+   * @returns The callbacks.
+   */
+  function showMoving(): { onMoveBy: ReturnType<typeof vi.fn>; onCancel: ReturnType<typeof vi.fn> } {
+    const onMoveBy = vi.fn();
+    const onCancel = vi.fn();
+    render(<SelectionFrame testIdPrefix='sel' at={{ x: 0, y: 0 }} box={BOX} rect={RECT} ratio={null} zoom={1} outside='checker' tone='selected' drawable={false}
+      toBoxPoint={(clientX, clientY) => ({ x: clientX, y: clientY })} onPreview={vi.fn()} onCommit={vi.fn()} writtenElsewhere={0} onMoveBy={onMoveBy} onCancel={onCancel}>
+      {(startMove) => <div data-testid='content' onPointerDown={startMove} />}
+    </SelectionFrame>);
+    return { onMoveBy, onCancel };
+  }
+
+  it('reports the distance from the press while it runs and once more, done, on release', () => {
+    const { onMoveBy } = showMoving();
+    fireEvent.pointerDown(screen.getByTestId('content'), { button: 0, clientX: 30, clientY: 20, pointerId: 1 });
+    act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 45, clientY: 25, pointerId: 1 })); });
+    expect(onMoveBy).toHaveBeenLastCalledWith(15, 5, false);
+    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); });
+    expect(onMoveBy).toHaveBeenLastCalledWith(15, 5, true);
+  });
+
+  it('asks the caller to put the content back on Escape and follows the pointer no more', () => {
+    const { onMoveBy, onCancel } = showMoving();
+    fireEvent.pointerDown(screen.getByTestId('content'), { button: 0, clientX: 30, clientY: 20, pointerId: 1 });
+    act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 45, clientY: 25, pointerId: 1 })); });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(true);
+    onMoveBy.mockClear();
+    act(() => { window.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 25, pointerId: 1 })); });
+    act(() => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 })); });
+    expect(onMoveBy).not.toHaveBeenCalled();
+  });
+});

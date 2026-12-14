@@ -107,7 +107,7 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
   const following = trackedBox !== null;
   const shownBox = following ? trackedBox : region?.box ?? null;
   // A gesture commits only on the revision, source, seek and permission it started on.
-  const edition = `${props.revision}|${props.sourceEpoch}|${props.seekEpoch}|${String(props.disabled)}`;
+  const edition = `${props.revision}|${props.sourceEpoch}|${props.seekEpoch}`;
   const latest = React.useRef(props);
   latest.current = props;
   /**

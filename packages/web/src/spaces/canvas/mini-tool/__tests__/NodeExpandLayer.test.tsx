@@ -385,4 +385,14 @@ describe('NodeExpandLayer', () => {
     mount();
     expect(screen.getByTestId('mini-tool-expand-layer')).toHaveClass('nodrag', 'nopan');
   });
+  // The key pulls the right edge in the frame's own space, the same space a handle's pointer is read in.
+  it('grows the frame with Ctrl and an arrow after the picture moved inside it', () => {
+    mount();
+    act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' }));
+    drag(screen.getByTestId('mini-tool-expand-source'), [300, 200], [340, 200]);
+    fireEvent.keyDown(screen.getByTestId('mini-tool-expand-frame'), { key: 'ArrowRight', ctrlKey: true });
+    const frame = store().miniTool?.expand?.frame;
+    expect(frame?.x).toBeCloseTo(-0.6, 9);
+    expect(frame?.width).toBeCloseTo(2.005, 9);
+  });
 });

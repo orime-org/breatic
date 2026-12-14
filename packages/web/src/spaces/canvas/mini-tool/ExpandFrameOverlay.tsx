@@ -139,15 +139,16 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
    */
   const toFrame = (rect: CropRect): ExpandFrame => ({ x: rect.x / box.width, y: rect.y / box.height, width: rect.width / box.width, height: rect.height / box.height });
   /**
-   * The pointer in canvas pixels from the node's own picture, off the grid nodes snap to; fixed while the picture's copy
-   * moves, so a content move measures from where it was pressed.
+   * The pointer in canvas pixels from the picture as it stood when the running gesture began, off the grid nodes snap to:
+   * the frame's own space, held still while a content move shifts the picture's copy.
    * @param clientX - The pointer's x.
    * @param clientY - The pointer's y.
    * @returns The point.
    */
   const toBoxPoint = (clientX: number, clientY: number): BoxPoint => {
     const p = screenToFlowPosition({ x: clientX, y: clientY }, { snapToGrid: false });
-    return { x: p.x - origin.x, y: p.y - origin.y };
+    const held = began.current?.shift ?? shift;
+    return { x: p.x - origin.x - held.x * box.width, y: p.y - origin.y - held.y * box.height };
   };
   /**
    * Writes a frame to the session as this frame's own write.
@@ -187,11 +188,11 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
    * within the long-side cap (`resizeFrame`, as the handles always were).
    * @param from - The frame at the press, in the picture's pixels.
    * @param handle - The handle.
-   * @param pointer - The pointer from the node's own picture.
+   * @param pointer - The pointer in the frame's space.
    * @returns The frame allowed, in the picture's pixels.
    */
   const resizeTo = (from: CropRect, handle: CropHandle, pointer: BoxPoint): CropRect =>
-    toRect(resizeFrame(toFrame(from), handle, { x: pointer.x / box.width - shift.x, y: pointer.y / box.height - shift.y }, ratio, sourceSize, cap));
+    toRect(resizeFrame(toFrame(from), handle, { x: pointer.x / box.width, y: pointer.y / box.height }, ratio, sourceSize, cap));
   /**
    * Shows a resize as it runs.
    * @param rect - The frame now; null never comes from a resize.
@@ -238,10 +239,9 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
   /**
    * Ends a resize or move that did not commit. Escape, leaving the window or being disabled puts the frame back; so does a
    * video's change of source or seek, whose frame was only previewed, while a frame or revision written elsewhere stays.
-   * @param _before - The selection at the press.
    * @param restore - Whether the selection frame asks for it back.
    */
-  const onCancel = (_before: CropRect | null, restore: boolean): void => {
+  const onCancel = (restore: boolean): void => {
     const from = began.current;
     began.current = null;
     if (from === null) return;

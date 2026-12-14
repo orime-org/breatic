@@ -73,11 +73,11 @@ export interface SelectionFrameProps {
   /** Lets presses inside a frame that does not move pass through to what is under it (a live video and its controls). */
   passThrough?: boolean;
   /**
-   * Told when a gesture ends without committing, with the selection it began from: `restore` is true for Escape, leaving
-   * the window, a cancelled pointer or being disabled, which put the selection back, and false for a write made elsewhere,
-   * which already holds the selection to show. Without it, a restore previews the selection from the press.
+   * Told when a gesture ends without committing: `restore` is true for Escape, leaving the window, a cancelled pointer or
+   * being disabled, which put the selection back, and false for a write made elsewhere, which already holds the selection
+   * to show. Without it, a restore previews the selection from the press.
    */
-  onCancel?: (before: CropRect | null, restore: boolean) => void;
+  onCancel?: (restore: boolean) => void;
   /** A right-click on the frame or a handle. */
   onContextMenu?: (event: React.MouseEvent) => void;
 }
@@ -90,11 +90,13 @@ const HANDLE_OF: Record<string, CropHandle> = { '-1,-1': 'nw', '0,-1': 'n', '1,-
 const STEP = 0.005;
 const BIG_STEP = 0.02;
 
-/** A running gesture: what it does, the stored selection at its press, where the press was, and its value now. */
-type Gesture =
+/** A gesture as it starts: what it does, the stored selection at its press and what it needs to follow the pointer. */
+type GestureStart =
   | { kind: 'draw' | 'move'; before: CropRect | null; from: BoxPoint; last: CropRect | null }
-  | { kind: 'resize'; before: CropRect | null; from: BoxPoint; last: CropRect | null; handle: CropHandle; capture: CapturedResize | null }
-  | { kind: 'content'; before: CropRect | null; from: BoxPoint; last: CropRect | null; pointerId: number; moved: { dx: number; dy: number } | null; listeners: AbortController };
+  | { kind: 'resize'; before: CropRect | null; last: CropRect | null; handle: CropHandle; capture: CapturedResize | null }
+  | { kind: 'content'; before: CropRect | null; moved: { dx: number; dy: number } | null };
+/** A running gesture, with the window listeners that end it. */
+type Gesture = GestureStart & { ends: AbortController };
 
 /**
  * How far an arrow moves, in the picture's pixels: 0.5% of its side, or 2% with Shift.
@@ -147,28 +149,19 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
    */
   const pointOf = React.useCallback((event: { clientX: number; clientY: number }): BoxPoint => latest.current.toBoxPoint(event.clientX, event.clientY), []);
   /**
-   * Starts a gesture from the stored selection and takes the keyboard.
-   * @param next - What the gesture is.
-   * @throws {never} Never.
-   */
-  const begin = React.useCallback((next: Gesture): void => {
-    gesture.current = next;
-    frame.current?.focus({ preventScroll: true });
-  }, []);
-  /**
    * Shows a gesture's value.
    * @param next - The selection now.
    * @throws {never} Never.
    */
   const show = React.useCallback((next: CropRect): void => {
     const held = gesture.current;
-    if (held === null) return;
+    if (held === null || held.kind === 'content') return;
     held.last = next;
     setLive(next);
     latest.current.onPreview(next);
   }, []);
   /**
-   * Ends a gesture, committing its value; a content move reports its last distance, done.
+   * Ends a gesture, committing its value when it spans an area; a content move reports its last distance, done.
    * @throws {never} Never.
    */
   const finish = React.useCallback((): void => {
@@ -176,12 +169,12 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     gesture.current = null;
     setLive(null);
     if (held === null) return;
+    held.ends.abort();
     if (held.kind === 'content') {
-      held.listeners.abort();
       if (held.moved !== null) latest.current.onMoveBy?.(held.moved.dx, held.moved.dy, true);
       return;
     }
-    if (held.last !== null) latest.current.onCommit(held.last);
+    if (held.last !== null && held.last.width > 0 && held.last.height > 0) latest.current.onCommit(held.last);
   }, []);
   /**
    * Ends a gesture without committing it; Escape shows again the selection it began from, while a write made elsewhere
@@ -193,13 +186,37 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     const held = gesture.current;
     if (held === null) return;
     gesture.current = null;
-    if (held.kind === 'content') held.listeners.abort();
+    held.ends.abort();
     moveable.current?.stopDrag();
     setLive(null);
     const { onCancel, onPreview } = latest.current;
-    if (onCancel !== undefined) onCancel(held.before, restore);
+    if (onCancel !== undefined) onCancel(restore);
     else if (restore) onPreview(held.before);
   }, []);
+  /**
+   * Starts a gesture from the stored selection and takes the keyboard. The gesture ends on the window: its pointer's
+   * release commits it and a cancelled pointer cancels it, whatever Moveable reports (Gesto stops without an end event
+   * on a second button, gesto 1.19.4 `onDragStart`).
+   * @param next - What the gesture is.
+   * @param pointerId - The pressing pointer, or null for any (Moveable's gestures, which it reads from mouse events).
+   * @returns The signal the gesture's other window listeners are dropped with.
+   * @throws {never} Never.
+   */
+  const begin = React.useCallback((next: GestureStart, pointerId: number | null): AbortSignal => {
+    const ends = new AbortController();
+    gesture.current = { ...next, ends };
+    frame.current?.focus({ preventScroll: true });
+    /**
+     * Whether an event is the gesture's own pointer.
+     * @param event - The pointer event.
+     * @returns Whether it is.
+     * @throws {never} Never.
+     */
+    const own = (event: PointerEvent): boolean => pointerId === null || event.pointerId === pointerId;
+    window.addEventListener('pointerup', (event) => { if (own(event)) finish(); }, { signal: ends.signal });
+    window.addEventListener('pointercancel', (event) => { if (own(event)) cancel(true); }, { signal: ends.signal });
+    return ends.signal;
+  }, [cancel, finish]);
 
   // Moveable measures its target only when told: the selection moved by a gesture, the panel, a key or another user.
   React.useLayoutEffect(() => { moveable.current?.updateRect(); }, [rect?.x, rect?.y, rect?.width, rect?.height]);
@@ -256,20 +273,17 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     if (latest.current.disabled === true || event.button !== 0 || gesture.current !== null || latest.current.onMoveBy === undefined) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    const listeners = new AbortController();
     const from = pointOf(event);
     const { pointerId } = event;
-    begin({ kind: 'content', before: latest.current.rect, from, last: null, pointerId, moved: null, listeners });
+    const signal = begin({ kind: 'content', before: latest.current.rect, moved: null }, pointerId);
     window.addEventListener('pointermove', (move) => {
       const held = gesture.current;
       if (held?.kind !== 'content' || move.pointerId !== pointerId) return;
       const at = pointOf(move);
       held.moved = { dx: at.x - from.x, dy: at.y - from.y };
       latest.current.onMoveBy?.(held.moved.dx, held.moved.dy, false);
-    }, { signal: listeners.signal });
-    window.addEventListener('pointerup', (up) => { if (up.pointerId === pointerId) finish(); }, { signal: listeners.signal });
-    window.addEventListener('pointercancel', (up) => { if (up.pointerId === pointerId) cancel(true); }, { signal: listeners.signal });
-  }, [begin, cancel, finish, pointOf]);
+    }, { signal });
+  }, [begin, pointOf]);
 
   /**
    * The point under a pointer, inside the picture.
@@ -295,7 +309,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       return;
     }
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    begin({ kind: 'draw', before: props.rect, from: insideAt(event), last: null });
+    begin({ kind: 'draw', before: props.rect, from: insideAt(event), last: null }, event.pointerId);
   };
   /**
    * Shows the selection being drawn.
@@ -307,17 +321,6 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     if (held?.kind !== 'draw') return;
     show(drawRect(held.from, pointOf(event), box, ratio));
   };
-  /**
-   * Commits the drawn selection; a press that spanned no area draws nothing.
-   * @throws {never} Never.
-   */
-  const onLayerUp = (): void => {
-    const held = gesture.current;
-    if (held?.kind !== 'draw') return;
-    if (held.last !== null && (held.last.width <= 0 || held.last.height <= 0)) held.last = null;
-    finish();
-  };
-
   /**
    * A handle pulled to a point, by the caller's rules or the picture-bound crop rules.
    * @param start - The selection at the press.
@@ -351,6 +354,8 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       else onCommit(moveRect(current, dx, dy, box));
       return;
     }
+    // The edge stops before it would reach or cross the opposite one.
+    if (current.width + dx <= 0 || current.height + dy <= 0) return;
     const handle: CropHandle = dx !== 0 ? 'e' : 's';
     const next = pulled(current, handle, { x: current.x + current.width + dx, y: current.y + current.height + dy }, null);
     // A key stops at the least size; a handle released there is the caller's to judge.
@@ -374,8 +379,6 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
       onContextMenu={props.onContextMenu}
       onPointerDown={onLayerDown}
       onPointerMove={onLayerMove}
-      onPointerUp={onLayerUp}
-      onPointerCancel={onLayerUp}
     >
       {props.outside === 'dim' && rect !== null ? (
         <div className='pointer-events-none absolute inset-0 overflow-hidden'>
@@ -412,7 +415,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
           resizable
           renderDirections={DIRECTIONS}
           onDragStart={(event: OnDragStart) => {
-            if (gesture.current === null) begin({ kind: 'move', before: latest.current.rect, from: pointOf(event.inputEvent as MouseEvent), last: null });
+            if (gesture.current === null) begin({ kind: 'move', before: latest.current.rect, from: pointOf(event.inputEvent as MouseEvent), last: null }, null);
           }}
           onDrag={(event: OnDrag) => {
             const held = gesture.current;
@@ -425,7 +428,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
             const handle = HANDLE_OF[`${event.direction[0] ?? 0},${event.direction[1] ?? 0}`];
             const start = latest.current.rect;
             if (gesture.current !== null || handle === undefined || start === null) return;
-            begin({ kind: 'resize', before: start, from: pointOf(event.inputEvent as MouseEvent), last: null, handle, capture: latest.current.resizeTo === undefined ? captureResize(start, handle) : null });
+            begin({ kind: 'resize', before: start, last: null, handle, capture: latest.current.resizeTo === undefined ? captureResize(start, handle) : null }, null);
           }}
           onResize={(event: OnResize) => {
             const held = gesture.current;

@@ -113,3 +113,47 @@ describe('a video frame gesture commits only what it changed', () => {
     expect(commit).not.toHaveBeenCalled();
   });
 });
+
+// A gesture outlived by a change of source or seek puts the frame back; one outlived by a new draft revision keeps what
+// that revision wrote (inner#2263 implementation adversary round 2).
+describe('a live video frame cancelled by the source', () => {
+  /**
+   * Render the live video's frame with the given lifetimes, keeping the same client across renders.
+   * @returns A rerender with new lifetimes.
+   */
+  function openWithLifetimes(): (next: { videoRevision?: string; videoSeekEpoch?: number }) => void {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (p: { videoRevision?: string; videoSeekEpoch?: number }): React.JSX.Element => (
+      <QueryClientProvider client={client}>{cropCanvas([{ id: 'video', kind: 'video', src: 'https://assets.example.test/canonical.webm' }], <ViewportPortal><ExpandFrameOverlay videoLiveSource videoRevision={p.videoRevision ?? 'revision'} videoSeekEpoch={p.videoSeekEpoch ?? 0} onNodeContextMenu={vi.fn()} /></ViewportPortal>)}</QueryClientProvider>
+    );
+    const { rerender } = render(tree({}));
+    screen.getByTestId('media-element').setAttribute('data-canonical-video-display', 'https://assets.example.test/canonical.webm');
+    act(() => {
+      const session = canvasSessions.of('').getState();
+      session.openMiniTool('video', 'video.expand', { sourceContent: 'https://assets.example.test/canonical.webm', params: {} });
+      session.setMiniToolSourceSize({ width: 1600, height: 1000 });
+      session.setExpand({ frame: { x: -0.5, y: -0.5, width: 2, height: 2 }, ratio: 'free' });
+    });
+    return (next) => rerender(tree(next));
+  }
+
+  it('puts the frame back when the video seeks mid-resize', () => {
+    const update = openWithLifetimes();
+    pointerGesture.resizeStart([1, 0], [0, 0]);
+    pointerGesture.resize([1, 0], [2000, 0]);
+    expect(canvasSessions.of('').getState().miniTool?.expand?.frame.width).not.toBe(2);
+    act(() => update({ videoSeekEpoch: 1 }));
+    expect(canvasSessions.of('').getState().miniTool?.expand?.frame).toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
+  });
+
+  it('keeps the frame a new draft revision brings', () => {
+    const update = openWithLifetimes();
+    pointerGesture.resizeStart([1, 0], [0, 0]);
+    pointerGesture.resize([1, 0], [2000, 0]);
+    act(() => {
+      canvasSessions.of('').getState().setExpand({ frame: { x: -0.25, y: 0, width: 1.5, height: 1 }, ratio: 'free' });
+      update({ videoRevision: 'next' });
+    });
+    expect(canvasSessions.of('').getState().miniTool?.expand?.frame).toEqual({ x: -0.25, y: 0, width: 1.5, height: 1 });
+  });
+});
