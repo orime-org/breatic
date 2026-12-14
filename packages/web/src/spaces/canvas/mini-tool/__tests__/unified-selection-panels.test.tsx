@@ -84,6 +84,14 @@ describe('the expand size is read in the panel', () => {
     expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('1440×540');
   });
 
+  // Execution design §10.5 geometry row: a video expansion's size is shared videoExpandLayout's, each side rounded up to even.
+  it('reads the even-sided size the video comes out at', () => {
+    const square = { ...source, mediaInfo: { ...source.mediaInfo, width: 480, height: 480 } };
+    render(<VideoToolControls toolId='video.expand' draft={{ ...expand, source: square, params: { ...expand.params, frame: { x: -373 / 960, y: 0, width: 853 / 480, height: 1 } } }} analyses={[]}
+      grid={{ fps: { numerator: 25, denominator: 1 }, frameCount: 125 }} presentedTime={0} disabled={false} onAnalyse={vi.fn()} analysing={false} onChange={vi.fn()} />);
+    expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('854×480');
+  });
+
   it('reads the image expand result size in its panel, laid out from the frame as the export lays it out', () => {
     canvasSessions.of('').getState().openMiniTool('src', 'image.expand', { sourceContent: 'a.png', params: {} });
     canvasSessions.of('').getState().setExpand({ frame: { x: -0.05, y: -0.06, width: 1.1, height: 1.12 }, ratio: 'free' });

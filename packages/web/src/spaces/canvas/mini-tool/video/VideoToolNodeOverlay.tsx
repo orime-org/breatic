@@ -106,18 +106,8 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
   // edit starts from there (execution design §10.3; demo SelectionOverlay).
   const following = trackedBox !== null;
   const shownBox = following ? trackedBox : region?.box ?? null;
-  // A gesture commits only on the revision, source, seek and permission it started on, and leaving the window drops it.
-  const [blurs, setBlurs] = React.useState(0);
-  React.useEffect(() => {
-    /**
-     * Drops a running gesture when the document loses focus.
-     * @throws {never} Never.
-     */
-    function drop(): void { setBlurs((count) => count + 1); }
-    window.addEventListener('blur', drop);
-    return () => window.removeEventListener('blur', drop);
-  }, []);
-  const edition = `${props.revision}|${props.sourceEpoch}|${props.seekEpoch}|${String(props.disabled)}|${blurs}`;
+  // A gesture commits only on the revision, source, seek and permission it started on.
+  const edition = `${props.revision}|${props.sourceEpoch}|${props.seekEpoch}|${String(props.disabled)}`;
   const latest = React.useRef(props);
   latest.current = props;
   /**
