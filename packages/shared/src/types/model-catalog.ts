@@ -351,6 +351,8 @@ export interface ModelCatalog {
   total: number;
   /** Credits per US cent charged upstream; the estimate converts by it. */
   credit_multiplier: number;
+  /** How many days after it finished a Seedance 2.5 draft can still be made into its final (inner#2410). */
+  draft_valid_days?: number;
 }
 
 // ── Image model classification ───────────────────────────────────────
@@ -713,6 +715,7 @@ export const modelCatalogSchema = z
     three_d: modelEntryBucketSchema,
     total: z.number().catch(0),
     credit_multiplier: z.number().positive().catch(1),
+    draft_valid_days: z.number().int().positive().optional().catch(undefined),
   })
   .catch(EMPTY_CATALOG);
 
