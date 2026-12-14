@@ -28,7 +28,7 @@ export interface MediaTicket {
 }
 
 /** What one step of a run does. */
-export type StepKind = "generate" | "upload_reference" | "upload_melody" | "vocal" | "voice" | "speak" | "rig";
+export type StepKind = "generate" | "upload_reference" | "upload_melody" | "vocal" | "voice" | "speak" | "rig" | "suno_task";
 
 /** One output of a finished run. */
 export type MediaOutput = (
