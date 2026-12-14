@@ -33,6 +33,7 @@ import {
 } from "@domain/model-catalog/camera-commands.js";
 import { assertCameraAngle, shipCameraAngle } from "@domain/model-catalog/camera-angle.js";
 import { assertUsageDeclared, type ModelUsage } from "@domain/model-catalog/model-usage.js";
+import { assertRunShape } from "@domain/model-catalog/run-shape.js";
 import type {
   CameraAngleParams,
   ModelCatalog,
@@ -237,6 +238,7 @@ export function getFullModelConfig(modality: string): FullModalityConfig {
   assertCameraCommands(modality, models);
   assertCameraAngle(modality, models);
   assertUsageDeclared(modality, models);
+  assertRunShape(modality, models);
 
   const config = { models };
   _fullConfigCache.set(modality, config);
