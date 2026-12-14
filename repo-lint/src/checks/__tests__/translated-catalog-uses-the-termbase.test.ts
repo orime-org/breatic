@@ -136,17 +136,17 @@ describe("the termbase holds together (inner#2384 round 13)", () => {
     ).toEqual(['locales/zh-CN.json b reads "取消指定" where the termbase says "解除指定" (unassign)']);
   });
 
-  it("reports a key named by two concepts of different words where one forbids what the other approves", () => {
+  it("reports a key two senses of one word both list, and leaves two words that each name their own concept on one key", () => {
     expect(
       findings(
         [
-          { id: "send", family: "send", en: "\\bsent\\b", approved: { "zh-CN": "发出" }, forbidden: {} },
-          { id: "mail", family: "mail", en: "\\binbox\\b", approved: { "zh-CN": "寄" }, forbidden: { "zh-CN": ["发出"] } },
-          { id: "post", family: "post", en: "\\bsent to\\b", approved: { "zh-CN": "邮" }, forbidden: { "zh-CN": ["发出"] } },
+          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c", "d"], approved: { "zh-CN": "发出" }, forbidden: {} },
+          { id: "send-mail", family: "send", en: "\\bsent\\b", keys: ["d"], approved: { "zh-CN": "寄" }, forbidden: { "zh-CN": ["发出"] } },
+          { id: "mail", family: "mail", en: "\\binbox\\b", approved: { "zh-CN": "邮箱" }, forbidden: { "zh-CN": ["寄"] } },
         ],
         catalogs,
       ),
-    ).toContain(`${TERMBASE} d is named by send and post, and post forbids "发出", which send approves in zh-CN`);
+    ).toEqual([`${TERMBASE} d is listed by send and send-mail, two senses of send`]);
   });
 
   it("gives a key listed by one sense to that sense alone, and reports a key of the word no sense claims", () => {
