@@ -369,14 +369,16 @@ function PointBand({
   const min = POINT_STEP;
   const max = Math.max(min, duration - POINT_STEP);
   const at = typeof value === 'number' ? value : min;
-  const left = `${(at / duration) * 100}%`;
+  // The line is the slider's thumb, so it stands where Radix puts the thumb;
+  // a 1px thumb keeps Radix's in-bounds shift under half a pixel, and the
+  // dimmed part starts at the same fraction of the slider's range.
+  const left = `${((at - min) / (max - min || 1)) * 100}%`;
   return (
     <div className='flex flex-col gap-1.5'>
       <span className='text-xs font-medium text-muted-foreground'>{label}</span>
       <div data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
         {source.url !== undefined ? <AudioBandWaveform url={source.url} duration={duration} sizeBytes={source.sizeBytes} /> : null}
         <div data-part='after' className='absolute inset-y-0 right-0 bg-background/70' style={{ left }} />
-        <div data-part='mark' className='absolute inset-y-0 w-px bg-foreground' style={{ left }} />
         <Slider
           data-testid='mini-tool-point'
           aria-label={label}
@@ -389,10 +391,12 @@ function PointBand({
           }}
           className='absolute inset-0 h-full py-0 text-foreground'
           trackClassName='opacity-0'
+          thumbClassName='relative h-9 w-px rounded-none shadow-none hover:scale-100'
+          thumbChildren={<span data-part='mark' className='absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current' />}
         />
       </div>
       <div data-testid='mini-tool-point-reading' className='text-xs tabular-nums text-muted-foreground'>
-        {clock(at)} / {clock(duration)}
+        <span className='text-foreground'>{clock(at)}</span> / {clock(duration)}
       </div>
     </div>
   );
@@ -433,7 +437,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   // A prompt that may stay empty is an addition, drawn last across the panel;
   // one that holds Run back is the tool's main input, drawn before the params.
   const promptFirst = spec.prompt?.defaultText === undefined;
-  const promptBox = spec.prompt !== undefined ? (
+  const promptArea = spec.prompt !== undefined ? (
     <Textarea
       data-testid='mini-tool-prompt'
       value={prompt}
@@ -443,6 +447,12 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       className='resize-none text-sm'
     />
   ) : null;
+  const promptBox = spec.prompt?.labelKey === undefined ? promptArea : (
+    <label className='flex flex-col gap-1.5'>
+      <span data-testid='mini-tool-prompt-label' className='text-xs font-medium text-muted-foreground'>{t(spec.prompt.labelKey)}</span>
+      {promptArea}
+    </label>
+  );
   const columns = spec.panel?.columns;
   const filledRule = spec.panel?.whenSlotFilled;
   const hidden = new Set(hiddenParams(spec, slots));

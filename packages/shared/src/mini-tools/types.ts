@@ -353,9 +353,15 @@ interface MiniToolBase {
    * Present on a model tool whose pinned model takes a prompt. `defaultText`,
    * when given, is sent in place of an empty prompt, so the user may leave
    * it empty. `preamble`, when given, is always sent, with what the user
-   * wrote after it.
+   * wrote after it. `labelKey`, when given, heads the box, for a prompt
+   * that sits among headed settings.
    */
-  readonly prompt?: { readonly placeholderKey: string; readonly defaultText?: string; readonly preamble?: string };
+  readonly prompt?: {
+    readonly placeholderKey: string;
+    readonly defaultText?: string;
+    readonly preamble?: string;
+    readonly labelKey?: string;
+  };
   /** A line the panel shows under the controls, saying what the tool fixes for the user. */
   readonly noteKey?: string;
   /**

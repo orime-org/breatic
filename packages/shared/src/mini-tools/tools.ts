@@ -871,11 +871,11 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     icon: "StretchHorizontal",
     params: [
       { key: "continue_at", display: "point" },
-      { key: "style" },
-      { key: "title" },
-      { key: "negative_tags" },
       { key: "version" },
       { key: "max_mode" },
+      { key: "title" },
+      { key: "style" },
+      { key: "negative_tags" },
     ],
     slots: [],
     outputs: [
@@ -884,7 +884,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     ],
     sourceParam: "audio",
     sourceMany: false,
-    prompt: { placeholderKey: key("audio.extend", "prompt") },
+    prompt: { placeholderKey: key("audio.extend", "prompt"), labelKey: "canvas.generatePanel.musicLyricsLabel" },
   },
   {
     id: "audio.separate",

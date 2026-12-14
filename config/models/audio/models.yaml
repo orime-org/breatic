@@ -183,18 +183,33 @@ models:
         default: null
         when: { equals: { mode: "lyrics" } }
         fill: "editor"
-      instrumental:
-        description: "Music only, no vocals"
-        label: "Instrumental"
-        default: false
-        values: [true, false]
-        fill: "panel"
       version:
         description: "Model version"
         label: "Version"
         default: "v6"
         values: ["v6", "v6-wild", "v6-mini"]
         value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "panel"
+      instrumental:
+        description: "Music only, no vocals"
+        label: "Instrumental"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      max_mode:
+        description: "Max quality, at twice the price"
+        label: "Max mode"
+        default: false
+        values: [true, false]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      vocal_gender:
+        description: "Singing voice"
+        label: "Vocal gender"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "male", "female"]
+        when: { equals: { mode: "lyrics" } }
         fill: "panel"
       title:
         description: "Song title"
@@ -215,21 +230,6 @@ models:
         label: "Exclude styles"
         default: null
         type: "text"
-        when: { equals: { mode: "lyrics" } }
-        fill: "panel"
-      vocal_gender:
-        description: "Singing voice"
-        label: "Vocal gender"
-        default: "auto"
-        absent_value: "auto"
-        values: ["auto", "male", "female"]
-        when: { equals: { mode: "lyrics" } }
-        fill: "panel"
-      max_mode:
-        description: "Max quality, at twice the price"
-        label: "Max mode"
-        default: false
-        values: [true, false]
         when: { equals: { mode: "lyrics" } }
         fill: "panel"
 
@@ -329,18 +329,25 @@ models:
         default: null
         when: { equals: { mode: "lyrics" } }
         fill: "editor"
-      instrumental:
-        description: "Music only, no vocals"
-        label: "Instrumental"
-        default: false
-        values: [true, false]
-        fill: "panel"
       version:
         description: "Model version"
         label: "Version"
         default: "v6"
         values: ["v6", "v6-wild", "v6-mini"]
         value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "panel"
+      instrumental:
+        description: "Music only, no vocals"
+        label: "Instrumental"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      max_mode:
+        description: "Max quality, at twice the price"
+        label: "Max mode"
+        default: false
+        values: [true, false]
+        when: { equals: { mode: "lyrics" } }
         fill: "panel"
       title:
         description: "Song title"
@@ -361,13 +368,6 @@ models:
         label: "Exclude styles"
         default: null
         type: "text"
-        when: { equals: { mode: "lyrics" } }
-        fill: "panel"
-      max_mode:
-        description: "Max quality, at twice the price"
-        label: "Max mode"
-        default: false
-        values: [true, false]
         when: { equals: { mode: "lyrics" } }
         fill: "panel"
 
@@ -615,13 +615,18 @@ models:
         values: ["v6", "v6-wild", "v6-mini"]
         value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
         fill: "tool"
-      style:
-        description: "Style tags, such as dreamy synthwave, female vocal"
-        default: null
-        type: "text"
+      max_mode:
+        description: "Max quality, at twice the price"
+        default: false
+        values: [true, false]
         fill: "tool"
       title:
         description: "Song title"
+        default: null
+        type: "text"
+        fill: "tool"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
         default: null
         type: "text"
         fill: "tool"
@@ -629,11 +634,6 @@ models:
         description: "Styles to leave out"
         default: null
         type: "text"
-        fill: "tool"
-      max_mode:
-        description: "Max quality, at twice the price"
-        default: false
-        values: [true, false]
         fill: "tool"
 
   - name: "suno-stems"

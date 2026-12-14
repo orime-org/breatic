@@ -49,8 +49,9 @@ describe("the audio extend tool", () => {
 
   it("picks the continuation point on the waveform and takes the lyrics as its prompt", () => {
     expect(extend.params.find((param) => param.key === "continue_at")?.display).toBe("point");
-    expect(extend.params.map((param) => param.key)).toEqual(["continue_at", "style", "title", "negative_tags", "version", "max_mode"]);
+    expect(extend.params.map((param) => param.key)).toEqual(["continue_at", "version", "max_mode", "title", "style", "negative_tags"]);
     expect(extend.prompt?.defaultText).toBeUndefined();
+    expect(extend.prompt?.labelKey).toBe("canvas.generatePanel.musicLyricsLabel");
     expect(extend.sourceParam).toBe("audio");
   });
 

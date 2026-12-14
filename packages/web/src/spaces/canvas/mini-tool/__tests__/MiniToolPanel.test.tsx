@@ -801,11 +801,23 @@ describe('the point on the waveform', () => {
   it('draws the point as a line on the waveform, the part after it dimmed', () => {
     mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
     const band = screen.getByTestId('mini-tool-point-band');
-    expect(band.querySelector<HTMLElement>('[data-part="after"]')!.style.left).toBe('80%');
-    expect(band.querySelector<HTMLElement>('[data-part="mark"]')!.style.left).toBe('80%');
+    const thumb = within(band).getByRole('slider');
+    // The line and its dot are the handle, and the dimmed part starts where Radix places the handle.
+    expect(thumb.querySelector('[data-part="mark"]')).not.toBeNull();
+    const after = band.querySelector<HTMLElement>('[data-part="after"]')!.style.left;
+    expect(after).toMatch(/^80\.0\d+%$/);
+    expect(Number.parseFloat(thumb.parentElement!.style.left.replace('calc(', ''))).toBeCloseTo(Number.parseFloat(after), 3);
     expect(within(band).getByTestId('mini-tool-waveform')).toBeInTheDocument();
-    expect(screen.getByTestId('mini-tool-point-reading')).toHaveTextContent('01:20.0 / 01:40.0');
+    const reading = screen.getByTestId('mini-tool-point-reading');
+    expect(reading).toHaveTextContent('01:20.0 / 01:40.0');
+    expect(within(reading).getByText('01:20.0')).toHaveClass('text-foreground');
     expect(screen.getByText('Continue from')).toBeInTheDocument();
+  });
+
+  it('heads the lyrics box like the settings below it, and leaves a tool\'s plain prompt unheaded', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    expect(screen.getByTestId('mini-tool-prompt-label')).toHaveTextContent('Lyrics');
+    expect(screen.getByLabelText('Lyrics')).toBe(screen.getByTestId('mini-tool-prompt'));
   });
 
   it('moves the point with its handle', () => {

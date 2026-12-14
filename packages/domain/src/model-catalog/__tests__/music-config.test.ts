@@ -13,6 +13,8 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
+import { isModelTool, miniToolById } from "@breatic/shared/mini-tools";
+
 import { getFullModelConfig, getModelCatalog, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
@@ -94,5 +96,22 @@ describe("every music model a reseller serves runs on WaveSpeed first", () => {
     for (const model of music.filter((m) => m.availability.upstreams.some((u) => u.upstream !== "orime"))) {
       expect(model.availability.upstreams[0]?.upstream, model.name).toBe("wavespeed");
     }
+  });
+});
+
+// inner#2370: a setting Suno's song, Cover and Extend share stands in the same place among the others on each.
+describe("Suno's shared settings", () => {
+  it("come in one order on the song, Cover and Extend", () => {
+    const order = (name: string): string[] => Object.keys(audioEntry(name).params ?? {});
+    const song = order("suno-generate-song");
+    for (const name of ["suno-cover", "suno-extend"]) {
+      const own = order(name);
+      const shared = song.filter((key) => own.includes(key));
+      expect(own.filter((key) => song.includes(key)), name).toEqual(shared);
+    }
+    const extend = miniToolById("audio.extend");
+    const panel = extend !== undefined && isModelTool(extend) ? extend.params.map((param) => param.key) : [];
+    expect(panel.filter((key) => song.includes(key))).toEqual(song.filter((key) => panel.includes(key)));
+    expect(song.indexOf("max_mode")).toBeLessThan(song.indexOf("title"));
   });
 });
