@@ -44,7 +44,8 @@ export type ItemFieldControl =
 export type ModelControl =
   /** `hint` says under a switch that runs another model what turning it on does. */
   | { kind: 'toggle'; name: string; hint?: string }
-  | { kind: 'choice'; name: string; options: ParamOption[] }
+  /** `stack` lists the options one to a row, for long names that tell apart by their end. */
+  | { kind: 'choice'; name: string; options: ParamOption[]; stack?: boolean }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' }
   | { kind: 'text'; name: string }
   | { kind: 'integer'; name: string }

@@ -305,6 +305,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           onSelect={(next) => onChange({ [control.name]: next })}
           testIdPrefix={`${prefix}-option`}
           even={even}
+          stack={control.stack === true}
           onLocked={lockNotice(lockedReason)}
         />
       );

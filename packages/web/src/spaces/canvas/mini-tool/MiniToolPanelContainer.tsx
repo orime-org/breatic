@@ -321,7 +321,7 @@ function OpenMiniToolPanel({
     const variant = isModelTool(spec) ? spec.variant : undefined;
     return variant === undefined
       ? controls
-      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })) }, ...controls];
+      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })), stack: true }, ...controls];
   }, [entry, spec]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool

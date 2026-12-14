@@ -83,6 +83,24 @@ describe('ModelParamControls', () => {
     expect(screen.getByLabelText('Negative prompt')).toHaveValue('');
   });
 
+  it('lists a stacked choice one option to a row, each at its full height', () => {
+    const { container } = render(
+      <ModelParamControls
+        mode='t2i'
+        model={MIXED}
+        value={{}}
+        onChange={() => {}}
+        evenOptions
+        controls={[
+          { kind: 'choice', name: 'quality', options: [{ value: 'low', label: 'Low' }, { value: 'xhigh', label: 'XHigh' }], stack: true },
+        ]}
+      />,
+    );
+    expect(container.querySelector('[data-layout="stack"]')).not.toBeNull();
+    // A zero basis would take an option's height in a column; even widths mean nothing there.
+    expect(screen.getByTestId('generate-param-quality-option-low')).not.toHaveClass('basis-0');
+  });
+
   it('says under a switch that runs another model what turning it on does, in the catalog\'s words', () => {
     const described = model({ prime: { description: 'Run on HappyWan Prime, which finishes faster with the same capabilities', label: 'Prime', values: [true, false], default: false, fill: 'panel', switches_model: true } });
     render(<ModelParamControls mode='t2i' model={described} value={{}} onChange={() => {}} />);
