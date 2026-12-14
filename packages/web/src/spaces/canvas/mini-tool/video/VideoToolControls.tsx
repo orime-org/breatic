@@ -7,7 +7,7 @@ import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentat
 import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
 import { newId } from '@breatic/shared';
-import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, videoExpandLayout, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
 import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
@@ -23,6 +23,7 @@ import { toast } from '@web/lib/toast';
 import { PARAM_OPTION_CLASS } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { EXPAND_RATIOS, frameForRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
+import { ExpandSizeRow } from '@web/spaces/canvas/mini-tool/ExpandSizeRow';
 import { currentPeopleResult, editDialogue, overPeopleLimit, transitionHostInputId, type EraseTrackingStatus } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 import { PreviewImg } from '@web/components/PreviewImg';
@@ -328,8 +329,10 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
     case 'video.transitions': return <TransitionsInput {...props} />;
     case 'video.expand': {
       const draft = props.draft as VideoToolDraftById['video.expand'];
-      // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid.
-      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
+      // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid. The result's size
+      // is read under the ratios, as the image expand reads it (inner#2263); the frame on the node carries no label.
+      const result = videoExpandLayout(draft.params.frame, draft.source.mediaInfo, Infinity);
+      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div><div className='mt-2'><ExpandSizeRow width={result.width} height={result.height} /></div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
     }
     case 'video.erase': {
       const draft = props.draft as VideoToolDraftById['video.erase'];

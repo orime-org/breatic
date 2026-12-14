@@ -6,8 +6,8 @@
  * - the cut and the audio cut pick their span on the one time strip (`PlaybackStrip`) with its Start and End fields,
  *   and show a playhead from the panel's `timeline` prop (`{ presentedTime, liveClock?, onSeek?, rangeStep? }`), which
  *   the container fills from the video presentation or the audio node's player;
- * - the expand result's size is read in the panel (`mini-tool-expand-size`), for the video expand from its frame and
- *   source, for the image expand from `expand.size`; the frame on the node carries no size label.
+ * - the expand result's size is read in the panel (`mini-tool-expand-size`), from the frame and the source: the video
+ *   expand's draft frame, the image expand's session frame with `expand.source`; the frame on the node carries no label.
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -84,9 +84,11 @@ describe('the expand size is read in the panel', () => {
     expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('1440×540');
   });
 
-  it('reads the image expand result size in its panel', () => {
+  it('reads the image expand result size in its panel, laid out from the frame as the export lays it out', () => {
+    canvasSessions.of('').getState().openMiniTool('src', 'image.expand', { sourceContent: 'a.png', params: {} });
+    canvasSessions.of('').getState().setExpand({ frame: { x: -0.05, y: -0.06, width: 1.1, height: 1.12 }, ratio: 'free' });
     mountPanel({ spec: tool('image.expand'), params: {}, source: { width: 1600, height: 1000 },
-      expand: { ratio: 'free', fits: () => true, onRatio: vi.fn(), size: { width: 1760, height: 1120 } } });
+      expand: { ratio: 'free', fits: () => true, onRatio: vi.fn(), source: { width: 1600, height: 1000 } } });
     expect(screen.getByTestId('mini-tool-expand-size')).toHaveTextContent('1760×1120');
   });
 });

@@ -7,6 +7,7 @@ import type { Modality } from '@web/data/yjs/node-view';
 import type { PresentedMediaFrame } from '@web/spaces/canvas/video-presentation/types';
 import type { BuiltGroup } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import type { FrameMode, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import type { CanvasAudioPlayback } from '@web/spaces/canvas/mini-tool/use-canvas-audio-bindings';
 
 /**
  * Canvas mutations a node body can trigger but cannot perform itself: the
@@ -18,6 +19,8 @@ import type { FrameMode, MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nod
 export interface CanvasActions {
   /** Receives the actual effect-owned video attachment; never persisted. */
   onVideoBinding?: (nodeId: string, canonicalURL: string, snapshot: MediaPlayerVideoSnapshot) => void;
+  /** Receives where an audio node's player stands and its seek, null once it unmounts; never persisted (inner#2263). */
+  onAudioPlayback?: (nodeId: string, playback: CanvasAudioPlayback | null) => void;
   /** Consumes the just-presented canonical frame before its drawing buffer clears. */
   onVideoFrame?: (nodeId: string, canonicalURL: string, frame: PresentedMediaFrame) => void;
   /** Opens Extract frames on a video node in the chosen mode (tools design §4 camera menu); absent for viewers and commenters. */

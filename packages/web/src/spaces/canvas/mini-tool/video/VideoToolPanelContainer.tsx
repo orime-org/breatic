@@ -101,7 +101,7 @@ export interface VideoToolPresentation {
  * @returns Actual presented media time, or explicit unknown.
  * @throws {never} Never.
  */
-function presentedTimeOf(presentation: VideoToolPresentation | undefined): number | null {
+export function presentedTimeOf(presentation: VideoToolPresentation | undefined): number | null {
   if (!presentation) return null;
   if (presentation.getPresentedFrame) {
     const frame = presentation.getPresentedFrame();
