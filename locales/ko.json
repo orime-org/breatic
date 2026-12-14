@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "이 모델은 현재 설정에서 스타일을 받지 않습니다. 스타일을 지운 뒤 생성하세요.",
+      "output_count_not_offered": "{model}에서 지원하는 결과 개수를 선택하세요: {counts}.",
       "model_requires_source": "이 모델에는 소스 입력이 필요합니다. 이미지, 동영상 또는 오디오 노드를 연결하세요",
       "too_many_inputs": "이 모델은 이런 종류의 입력을 최대 {limit}개까지 받지만 {actual}개가 전달되었습니다",
       "param_too_short": "{name}을(를) 입력하세요",
@@ -1076,7 +1077,15 @@
         "background_mode": "배경",
         "instructions": "말투 지시",
         "glossaries": "용어집",
-        "split": "분리 방식"
+        "split": "분리 방식",
+        "mode": "생성 기준",
+        "instrumental": "연주곡",
+        "version": "버전",
+        "title": "곡 제목",
+        "style": "스타일",
+        "negative_tags": "제외할 스타일",
+        "vocal_gender": "보컬 성별",
+        "max_mode": "Max 모드"
       },
       "paramField": {
         "speaker": "이름",

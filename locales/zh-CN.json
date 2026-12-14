@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "这个模型在当前设置下不接受风格。去掉风格后再生成。",
+      "output_count_not_offered": "请选择 {model} 支持的结果个数：{counts}。",
       "model_requires_source": "这个模型需要源输入，请先连接一个图片、视频或音频节点",
       "too_many_inputs": "这个模型这类输入最多接受 {limit} 个，实际给了 {actual, number} 个",
       "param_too_short": "先填写{name}",
@@ -1076,7 +1077,15 @@
         "background_mode": "背景",
         "instructions": "表达指示",
         "glossaries": "术语表",
-        "split": "拆成"
+        "split": "拆成",
+        "mode": "生成依据",
+        "instrumental": "纯音乐",
+        "version": "版本",
+        "title": "歌名",
+        "style": "风格",
+        "negative_tags": "排除风格",
+        "vocal_gender": "人声性别",
+        "max_mode": "Max 模式"
       },
       "paramField": {
         "speaker": "名字",

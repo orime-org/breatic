@@ -68,13 +68,26 @@ describe("Lyria 3 Pro", () => {
   });
 });
 
-describe("every music model runs on WaveSpeed first", () => {
+describe("Suno (inner#2370)", () => {
+  it.each(["suno-generate-song", "suno-cover"])("%s makes two songs a request and runs on the gateway alone", (name) => {
+    const entry = getModelCatalog().audio.find((m) => m.name === name);
+    expect(entry?.outputs_per_run).toBe(2);
+    expect(entry?.availability.upstreams.map((u) => u.upstream)).toEqual(["orime"]);
+  });
+
+  it("collects lyrics in the lyrics editor, in the own-lyrics way only", () => {
+    expect(audioEntry("suno-generate-song").params?.lyrics).toMatchObject({ fill: "editor", when: { equals: { mode: "lyrics" } } });
+  });
+});
+
+describe("every music model a reseller serves runs on WaveSpeed first", () => {
   it("puts WaveSpeed before every other upstream", () => {
     const music = getModelCatalog().audio.filter((m) =>
       (Array.isArray(m.mode) ? m.mode : [m.mode]).some((x) => x === "t2m" || x === "a2m"),
     );
     expect(music.length).toBeGreaterThan(0);
-    for (const model of music) {
+    // A model only our gateway serves has no reseller to put first (inner#2370).
+    for (const model of music.filter((m) => m.availability.upstreams.some((u) => u.upstream !== "orime"))) {
       expect(model.availability.upstreams[0]?.upstream, model.name).toBe("wavespeed");
     }
   });

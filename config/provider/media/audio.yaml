@@ -183,6 +183,35 @@ models:
           base_price: 150000
           formula: ""
           discount_rate: 100
+  # Suno runs on our gateway alone, which serves it through ToAPIs (docs.toapis.com audios/ai-music).
+  suno-generate-song:
+    gateway_only: true
+    rejects:
+      - when: $length(lyrics) > 5000
+        limit: { field: lyrics, measure: characters, max: 5000 }
+        reason: "Suno generation prompt (custom=true): lyrics, max 5,000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/generation
+      - when: $length(style) > 1000
+        limit: { field: style, measure: characters, max: 1000 }
+        reason: "Suno generation style: max 1,000 characters for v4.5+/v5/v6"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/generation
+    upstreams: []
+  suno-cover:
+    gateway_only: true
+    rejects:
+      - when: $length(lyrics) > 5000
+        limit: { field: lyrics, measure: characters, max: 5000 }
+        reason: "Suno uploadCover prompt (custom=true): lyrics, max 5,000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+      - when: $length(style) > 1000
+        limit: { field: style, measure: characters, max: 1000 }
+        reason: "Suno uploadCover style: max 1,000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+      - when: get_duration(audio) > 480
+        limit: { field: audio, measure: seconds, max: 480 }
+        reason: "Suno uploadCover audio_url: model audio duration limit: max 8 minutes"
+        source: https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend
+    upstreams: []
   sonilo-video-to-music:
     rejects:
       - when: get_duration(video) > 360

@@ -55,6 +55,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'seedream',
       'sonilo',
       'sourceful',
+      'suno',
       'sync',
       'vocal-isolator',
       'xai',

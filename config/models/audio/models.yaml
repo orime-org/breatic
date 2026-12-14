@@ -147,6 +147,91 @@ models:
     icon: "mureka"
     params: {}
 
+  - name: "suno-generate-song"
+    display_name: "Suno"
+    variant: "Song"
+    mode: "t2m"
+    takes_prompt: true
+    prompt_when: { equals: { mode: "description" } }
+    tier: "recommended"
+    description: "Two songs a run, from words or lyrics"
+    guide: "Writes two songs a run, either from a description of the music or by singing lyrics the user writes with a title and style, or instrumental only."
+    usage:
+      strengths: "Suno writes complete songs: from a description of the music in inspiration mode, or by singing the user's own lyrics in custom mode, where a title, style tags, styles to avoid, a vocal gender and Max quality can be set. Every request returns two candidate songs. v6 is Suno's most advanced model, expressive across a wide range of styles and genres; v6-wild takes ideas in less predictable directions; v6-mini is a lighter, faster variant. Instrumental-only songs leave out the vocals."
+      limits: "Lyrics at most 5000 characters (about 3000 recommended); style tags at most 1000 characters; the description's limit varies by version, about 500-3000 characters. Max quality needs custom mode and costs twice as much. Up to 8 minutes of music per song."
+      inputs: {}
+      prompt: "In description mode, the prompt describes the music: genre, mood, instruments, vocals. Own lyrics go in the lyrics box instead, with section tags such as [Intro], [Verse], [Pre-Chorus], [Chorus], [Bridge], [Outro]; style tags such as dreamy synthwave, female vocal go in the style field."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/generation"
+        - "https://help.suno.com/en/articles/13924737"
+        - "https://help.suno.com/en/articles/13924801"
+        - "https://help.suno.com/en/articles/13924929"
+    generation_time: 300
+    icon: "suno"
+    outputs_per_run: 2
+    params:
+      mode:
+        description: "Compose from a description of the music, or from lyrics the user writes"
+        label: "Compose from"
+        default: "description"
+        values: ["description", "lyrics"]
+        value_labels: {"description": "Description", "lyrics": "Own lyrics"}
+        fill: "panel"
+      lyrics:
+        description: "Lyrics to sing"
+        default: null
+        when: { equals: { mode: "lyrics" } }
+        fill: "editor"
+      instrumental:
+        description: "Music only, no vocals"
+        label: "Instrumental"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      version:
+        description: "Model version"
+        label: "Version"
+        default: "v6"
+        values: ["v6", "v6-wild", "v6-mini"]
+        value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "panel"
+      title:
+        description: "Song title"
+        label: "Title"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
+        label: "Style"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      negative_tags:
+        description: "Styles to leave out"
+        label: "Exclude styles"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      vocal_gender:
+        description: "Singing voice"
+        label: "Vocal gender"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "male", "female"]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      max_mode:
+        description: "Max quality, at twice the price"
+        label: "Max mode"
+        default: false
+        values: [true, false]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+
   - name: "lyria-3-pro-music"
     display_name: "Lyria 3 Pro"
     mode: "t2m"
@@ -201,6 +286,88 @@ models:
         default: null
         accepts: "audio"
         fill: "canvas"
+
+  - name: "suno-cover"
+    display_name: "Suno"
+    variant: "Cover"
+    mode: "a2m"
+    takes_prompt: true
+    prompt_when: { equals: { mode: "description" } }
+    tier: "optional"
+    description: "Recreates a song in a new style"
+    guide: "Starts from an existing recording and recreates it with a different style or feel, two takes a run, from a description or from lyrics the user writes."
+    usage:
+      strengths: "Suno Cover recreates a song with a different style or feel. The style comes from a description of the music, or, in custom mode, from the user's lyrics with a title, style tags and styles to avoid; Max quality and instrumental covers are available. Every request returns two candidate songs. v6 is Suno's most advanced model, v6-wild less predictable, v6-mini lighter and faster."
+      limits: "Source audio at most 8 minutes. Lyrics at most 5000 characters; style tags at most 1000 characters. Max quality needs custom mode and costs twice as much. Suno does not allow commercial use of remixes of another creator's songs, public-domain songs excepted."
+      inputs:
+        audio: "The song to recreate, at most 8 minutes."
+      prompt: "In description mode, the prompt describes the new style: genre, mood, instruments, vocals. Own lyrics go in the lyrics box instead, with section tags such as [Verse] and [Chorus]; style tags go in the style field."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend"
+        - "https://help.suno.com/en/articles/6050497"
+        - "https://help.suno.com/en/articles/13924737"
+    generation_time: 300
+    icon: "suno"
+    outputs_per_run: 2
+    params:
+      audio:
+        description: "Song to cover"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      mode:
+        description: "Compose from a description of the music, or from lyrics the user writes"
+        label: "Compose from"
+        default: "description"
+        values: ["description", "lyrics"]
+        value_labels: {"description": "Description", "lyrics": "Own lyrics"}
+        fill: "panel"
+      lyrics:
+        description: "Lyrics to sing"
+        default: null
+        when: { equals: { mode: "lyrics" } }
+        fill: "editor"
+      instrumental:
+        description: "Music only, no vocals"
+        label: "Instrumental"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      version:
+        description: "Model version"
+        label: "Version"
+        default: "v6"
+        values: ["v6", "v6-wild", "v6-mini"]
+        value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "panel"
+      title:
+        description: "Song title"
+        label: "Title"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
+        label: "Style"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      negative_tags:
+        description: "Styles to leave out"
+        label: "Exclude styles"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      max_mode:
+        description: "Max quality, at twice the price"
+        label: "Max mode"
+        default: false
+        values: [true, false]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
 
   - name: "sonilo-video-to-music"
     display_name: "Sonilo Video to Music"

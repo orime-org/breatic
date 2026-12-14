@@ -45,7 +45,7 @@ import type {
   RemoteParamSource,
   SourceGroup,
 } from "@breatic/shared";
-import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, promptTaken, resolveParams } from "@breatic/shared";
+import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, outputCountsFor, promptTaken, requestsFor, resolveParams } from "@breatic/shared";
 import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
 import { routeOn, type Availability, type KeySet, type RejectedInput, type Route, type UpstreamRefusals } from "@breatic/provider";
 import { provider } from "@domain/provider/instance.js";
@@ -134,6 +134,8 @@ export interface FullModelEntry {
    * answer at its own size (inner#1303); absent when none was measured.
    */
   max_output_side?: number;
+  /** How many results one request makes, when more than one (inner#2370). */
+  outputs_per_run?: number;
   /**
    * The media type this model returns, when not its modality's usual one
    * (inner#1305); the worker stores the result under it.
@@ -298,6 +300,7 @@ function projectModelEntry(m: FullModelEntry, modality: Modality): ModelEntry {
     sample_languages: sampleLanguagesOf(m),
     // The longest side the expand tool may grow a picture to (inner#1303).
     max_output_side: m.max_output_side,
+    outputs_per_run: m.outputs_per_run,
     output_type: m.output_type,
     camera_commands: shipCameraCommands(m.camera_commands),
     camera_angle: shipCameraAngle(m.camera_angle),
@@ -407,10 +410,12 @@ export async function estimateTaskCredits(
   route?: Route,
   keys?: KeySet,
 ): Promise<number> {
-  const { outputCount = 1, ...one } = input;
+  const { outputCount, ...one } = input;
   const estimate = model ? await estimateModelCredits(model, one, route, keys) : undefined;
-  // Every result is its own request, so each holds what a run of one holds.
-  return ceilToCreditCent(Math.max(estimate?.credits ?? 0, MIN_TASK_CREDIT_COST) * outputCount);
+  // Every request holds what a run of one request holds; a request makes one result, or several on a model that
+  // states `outputs_per_run` (inner#2370).
+  const perRun = model === undefined ? undefined : findCatalogEntry(model)?.outputs_per_run;
+  return ceilToCreditCent(Math.max(estimate?.credits ?? 0, MIN_TASK_CREDIT_COST) * requestsFor(outputCount ?? outputCountsFor(perRun).initial, perRun));
 }
 
 /**
@@ -434,7 +439,7 @@ export async function estimateModelCredits(
 ): Promise<CreditEstimate | undefined> {
   const entry = findCatalogEntry(model);
   if (entry === undefined) return undefined;
-  return estimateForResults(creditEstimateOf(await provider().estimate(model, preparedRun(entry, input), route, keys), env.CREDIT_MULTIPLIER), input.outputCount);
+  return estimateForResults(creditEstimateOf(await provider().estimate(model, preparedRun(entry, input), route, keys), env.CREDIT_MULTIPLIER), input.outputCount, entry.outputs_per_run);
 }
 
 /**

@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "This model takes no style with these settings. Remove the style to generate.",
+      "output_count_not_offered": "Choose a result count {model} offers: {counts}.",
       "model_requires_source": "This model needs a source input — connect an image, video or audio node",
       "too_many_inputs": "This model accepts at most {limit} inputs of this kind, but {actual} were provided",
       "param_too_short": "Fill in {name} first",
@@ -1097,7 +1098,15 @@
         "background_mode": "Background",
         "instructions": "Instructions",
         "glossaries": "Glossary",
-        "split": "Split into"
+        "split": "Split into",
+        "mode": "Compose from",
+        "instrumental": "Instrumental",
+        "version": "Version",
+        "title": "Title",
+        "style": "Style",
+        "negative_tags": "Exclude styles",
+        "vocal_gender": "Vocal gender",
+        "max_mode": "Max mode"
       },
       "paramField": {
         "speaker": "Name",

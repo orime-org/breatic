@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "このモデルは現在の設定ではスタイルを受け付けません。スタイルを外してから生成してください。",
+      "output_count_not_offered": "{model} で選べる結果数を指定してください：{counts}。",
       "model_requires_source": "このモデルにはソース入力が必要です。画像・動画・音声のノードを接続してください",
       "too_many_inputs": "このモデルはこの種類の入力を最大 {limit} 件まで受け付けますが、{actual} 件が指定されました",
       "param_too_short": "{name}を入力してください",
@@ -1076,7 +1077,15 @@
         "background_mode": "背景",
         "instructions": "話し方の指示",
         "glossaries": "用語集",
-        "split": "分け方"
+        "split": "分け方",
+        "mode": "生成のもと",
+        "instrumental": "インストゥルメンタル",
+        "version": "バージョン",
+        "title": "曲名",
+        "style": "スタイル",
+        "negative_tags": "除外するスタイル",
+        "vocal_gender": "ボーカルの性別",
+        "max_mode": "Max モード"
       },
       "paramField": {
         "speaker": "名前",

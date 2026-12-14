@@ -5,11 +5,14 @@ import { isPresent } from "../../../pricing/estimate.js";
 
 /** Where the WaveSpeed bindings depart from what the code before provider sent, for the fixture tests that compare the two. */
 
+/** Suno's models, which only our gateway serves (inner#2370). */
+const SUNO = ["suno-generate-song", "suno-cover"];
+
 /**
  * Models WaveSpeed does not serve (absent from `/api/v3/models`, rechecked on 2026-11-02; Seed Audio 1.5's stem
  * separation and Seed TTS 3.0 were never there, inner#2082): they carry no WaveSpeed binding.
  */
-export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0"]);
+export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0", ...SUNO]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
 export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector"]);

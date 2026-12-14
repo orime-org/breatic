@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { deploymentKeySet } from "../../keys.js";
+import { vendorRefusal } from "../../pricing/estimate.js";
 import { assertBindsCatalog, candidatesOf, parseProviderConfig, ProviderConfigError, type ProviderConfigInput } from "../schema.js";
+import { shipped } from "./shipped.js";
 
 const pricing = { kind: "formula", base_price: 10_000, formula: "", discount_rate: 100 };
 
@@ -68,5 +70,22 @@ describe("a model only the gateway serves (inner#2370)", () => {
   it("passes the catalog check with no binding of its own", () => {
     const parsed = parseProviderConfig(config());
     expect(() => assertBindsCatalog(parsed, { models: [{ name: "stems", params: { audio: {} } }, { name: "image", params: {} }] })).not.toThrow();
+  });
+});
+
+describe("Suno's limits, which the gateway alone reads (inner#2370)", () => {
+  const { rejects } = parseProviderConfig(shipped());
+  const refusal = (model: string, params: Record<string, unknown>, durations: Record<string, number[]> = {}): Promise<unknown> =>
+    vendorRefusal(rejects[model] ?? [], { params, prompt: "", durations, placeholders: [], durationsMissing: [] });
+
+  it.each(["suno-generate-song", "suno-cover"])("%s takes 5000 characters of lyrics and 1000 of style, one more of either refused", async (model) => {
+    expect(await refusal(model, { lyrics: "a".repeat(5000), style: "b".repeat(1000) })).toBeUndefined();
+    expect(await refusal(model, { lyrics: "a".repeat(5001) })).toMatchObject({ limit: { field: "lyrics", max: 5000 } });
+    expect(await refusal(model, { style: "b".repeat(1001) })).toMatchObject({ limit: { field: "style", max: 1000 } });
+  });
+
+  it("covers a song of at most 8 minutes", async () => {
+    expect(await refusal("suno-cover", { audio: "https://a.test/song.mp3" }, { audio: [480] })).toBeUndefined();
+    expect(await refusal("suno-cover", { audio: "https://a.test/song.mp3" }, { audio: [481] })).toMatchObject({ limit: { field: "audio", max: 480 } });
   });
 });
