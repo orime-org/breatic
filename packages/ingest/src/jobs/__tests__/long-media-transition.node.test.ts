@@ -69,3 +69,25 @@ describe("long media job transitions", () => {
     });
   });
 });
+
+describe("ACF-03: terminate's container effect on the Cloudflare branch (inner#2181 design 5.2.2: unchanged)", () => {
+  const INTENTS = [
+    ["fatal", "failed", 1],
+    ["cancel", "cancelled", 1],
+    ["deadline", "expired", DEADLINE],
+  ] as const;
+
+  it.each(INTENTS)("ACF-03: %s with a container running stops it: %s, revokePermits then stopContainer", (type, intent, now) => {
+    expect(transitionLongMediaJob(at("running", true), { type }, now)).toEqual({
+      state: { phase: "stopping", version: 1, deadlineAt: DEADLINE, terminalIntent: intent, activeContainer: true },
+      effects: ["revokePermits", "stopContainer"],
+    });
+  });
+
+  it.each(INTENTS)("ACF-03: %s with no container running checks it stopped: %s, revokePermits then checkContainerStopped", (type, intent, now) => {
+    expect(transitionLongMediaJob(at("running", false), { type }, now)).toEqual({
+      state: { phase: "stopping", version: 1, deadlineAt: DEADLINE, terminalIntent: intent, activeContainer: false },
+      effects: ["revokePermits", "checkContainerStopped"],
+    });
+  });
+});

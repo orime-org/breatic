@@ -17,6 +17,7 @@
  */
 
 import { askedKey, objectUrlOn } from "@ingest/object-url.js";
+import type { ObjectStore } from "@ingest/platform/types.js";
 
 /** The hostname the container reads its object from. */
 export const MEDIA_OBJECT_HOST = "r2.local";
@@ -49,14 +50,14 @@ function startOf(header: string): number | null {
 /**
  * Answer one of the container's reads, for the one key it was started for.
  * @param request - What the container asked for.
- * @param bucket - The R2 binding, which is the only way in here to reach an
- *   object.
+ * @param store - The store, the only way in here to reach an object (an R2
+ *   binding is wrapped).
  * @param allowedKey - The key this run is about. Anything else is refused.
  * @returns The object, the requested range of it, or a refusal.
  */
 export async function serveOneObject(
   request: Request,
-  bucket: R2Bucket,
+  store: ObjectStore,
   allowedKey: string,
 ): Promise<Response> {
   // Where the path ends up, which is what the runtime hands over: it resolves
@@ -70,10 +71,10 @@ export async function serveOneObject(
   // The header goes to R2 whole, which reads the three shapes ffmpeg sends and
   // reports what it served — so the arithmetic has one implementation.
   const header = request.headers.get("range");
-  const object = await bucket.get(allowedKey, {
+  const object = await store.get(allowedKey, {
     ...(header !== null && { range: request.headers }),
   });
-  if (object === null || !("body" in object)) {
+  if (object === null) {
     return new Response("No such object", { status: 404 });
   }
 
@@ -88,13 +89,7 @@ export async function serveOneObject(
       headers: { "content-range": `bytes */${object.size}` },
     });
   }
-  if (
-    header === null ||
-    served === undefined ||
-    !("offset" in served) ||
-    served.offset === undefined ||
-    served.length === undefined
-  ) {
+  if (header === null || served === undefined) {
     return new Response(object.body, {
       status: 200,
       headers: {

@@ -207,7 +207,7 @@ function doneOutput(pickup: Pickup, unit: VideoPresentationChunkUnit): string | 
 async function recordUsage(frozen: Pickup['frozen'], operationKey: string, usage: { wallMs: number; cpuUsec: number | null }, pricing: VideoPresentationPricing): Promise<void> {
   const recorder = createUsageRecorder({ operationKey, feature: 'mini_tool', actorUserId: frozen.actorUserId, projectId: frozen.projectId,
     multiplier: 0, onMissingCost: () => { throw new Error('Presentation expense requires actual measured usage'); } });
-  recorder.recordServiceCall({ source: 'container', service: 'video-presentation', provider: 'cloudflare', requests: 1,
+  recorder.recordServiceCall({ source: 'container', service: 'video-presentation', provider: env.CLOUD_PROVIDER, requests: 1,
     costUsd: containerCostUsd(usage, pricing.size, pricing.prices), costSource: 'computed' });
   await recorder.settle();
 }

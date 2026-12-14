@@ -1,14 +1,11 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import {
   MAX_TIMELINE_ASSET_PAGE_SIZE, TIMELINE_FRAME_PRESETS, TIMELINE_PREVIEW_DEFAULTS, TimelineTextClipSchema, timelineFramePresetOf,
 } from "@breatic/shared";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const positiveInt = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const viewport = z.object({ width: positiveInt, height: positiveInt });
@@ -131,7 +128,7 @@ let cached: Readonly<TimelineConfig> | undefined;
  */
 export function getTimelineConfig(): Readonly<TimelineConfig> {
   if (cached !== undefined) return cached;
-  cached = Object.freeze(timelineConfigSchema.parse(parse(readFileSync(resolve(MONOREPO_ROOT, "config/timeline.yaml"), "utf8"))));
+  cached = Object.freeze(timelineConfigSchema.parse(readConfigYaml("timeline")));
   return cached;
 }
 

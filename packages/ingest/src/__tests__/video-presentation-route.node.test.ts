@@ -10,6 +10,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ObjectStore } from '@ingest/platform/types.js';
 import { videoPresentationRoute, type VideoPresentationEnv } from '@ingest/video-presentation-route.js';
 
 const accept = {
@@ -55,7 +56,7 @@ describe('presentation admission at the ingest boundary (inner#1306 §3.5 server
     } as unknown as VideoPresentationEnv;
     const response = await videoPresentationRoute(new Request('https://ingest.example.test/video-presentation', {
       method: 'POST', headers: { 'x-ingest-secret': 'secret', 'content-type': 'application/json' }, body: JSON.stringify(accept),
-    }), env);
+    }), env, env.BUCKET as unknown as Pick<ObjectStore, 'head'>);
     expect(response.status).toBe(200);
     expect(acceptPresentation).toHaveBeenCalledWith(expect.objectContaining({
       limits: accept.limits, encoding: accept.encoding,
@@ -72,7 +73,7 @@ describe('presentation admission at the ingest boundary (inner#1306 §3.5 server
     } as unknown as VideoPresentationEnv;
     await videoPresentationRoute(new Request('https://ingest.example.test/video-presentation', {
       method: 'POST', headers: { 'x-ingest-secret': 'secret', 'content-type': 'application/json' }, body: JSON.stringify(accept),
-    }), env);
+    }), env, env.BUCKET as unknown as Pick<ObjectStore, 'head'>);
     expect(acceptPresentation).toHaveBeenCalledWith(expect.objectContaining({
       pricing: accept.pricing, targetPolicyVersion: 1, policy: { chunkRetries: 3 },
       probe: { sampleFrames: 1, singleFrameDurationMs: 5000, maxFps: 120 },
@@ -93,7 +94,7 @@ async function route(body: Record<string, unknown>, rpc: Record<string, unknown>
   } as unknown as VideoPresentationEnv;
   return videoPresentationRoute(new Request('https://ingest.example.test/video-presentation', {
     method: 'POST', headers: { 'x-ingest-secret': 'secret', 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }), env);
+  }), env, env.BUCKET as unknown as Pick<ObjectStore, 'head'>);
 }
 
 // inner#1306 test plan §90 E2 (interface choices E2-3, E2-4): one route, one DO RPC per action; prepare replaces run and

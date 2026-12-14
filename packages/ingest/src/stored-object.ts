@@ -9,6 +9,8 @@
  */
 
 import { SNIFF_WINDOW, canonicalMediaType, sniffMimeTypeOfStream } from "@breatic/shared";
+import type { ObjectStore } from "@ingest/platform/types.js";
+import { sha256OfStream } from "@ingest/sha256.js";
 
 /** A part R2 has accepted, in the form completing the upload needs back. */
 export interface RecordedPart {
@@ -24,7 +26,7 @@ export interface RecordedPart {
  * same way it answers one for an upload that was never opened: "the specified
  * multipart upload does not exist". The object being there is what tells those
  * two apart, so a failure asks R2 whether it already did this.
- * @param bucket - The bucket the upload writes to.
+ * @param store - The store the upload writes to.
  * @param storageKey - The key it writes to.
  * @param uploadId - R2's id for the multipart upload.
  * @param parts - Every part that landed, in any order.
@@ -32,19 +34,18 @@ export interface RecordedPart {
  * @throws {Error} When R2 refused and no object stands at that key.
  */
 export async function assembleObject(
-  bucket: R2Bucket,
+  store: ObjectStore,
   storageKey: string,
   uploadId: string,
   parts: RecordedPart[],
 ): Promise<number> {
   const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
   try {
-    const object = await bucket
-      .resumeMultipartUpload(storageKey, uploadId)
-      .complete(ordered);
+    const object = await store.completeMultipart(storageKey, uploadId, ordered);
+    if (object === null) throw new Error(`multipart upload ${uploadId} completed without an object`);
     return object.size;
   } catch (err) {
-    const stored = await bucket.head(storageKey);
+    const stored = await store.head(storageKey);
     if (stored === null) throw err;
     return stored.size;
   }
@@ -82,7 +83,7 @@ export class SourceReadError extends Error {
  * `maxParts` is the ceiling the ticket signed. It exists because nothing else
  * bounds this: the browser announces how many parts it will send, while a URL
  * announces nothing, so without it a source that never ends fills the bucket.
- * @param bucket - The bucket the upload writes to.
+ * @param store - The store the upload writes to.
  * @param storageKey - The key it writes to.
  * @param uploadId - R2's id for the multipart upload.
  * @param body - The bytes to write.
@@ -93,14 +94,13 @@ export class SourceReadError extends Error {
  * @throws {Error} When R2 refuses a part.
  */
 export async function writeStreamAsParts(
-  bucket: R2Bucket,
+  store: ObjectStore,
   storageKey: string,
   uploadId: string,
   body: ReadableStream<Uint8Array>,
   partSize: number,
   maxParts: number,
 ): Promise<RecordedPart[] | StreamRefusal> {
-  const upload = bucket.resumeMultipartUpload(storageKey, uploadId);
   const reader = body.getReader();
   const parts: RecordedPart[] = [];
   const pending: Uint8Array[] = [];
@@ -141,7 +141,7 @@ export async function writeStreamAsParts(
    * @returns Nothing.
    */
   const writePart = async (bytes: Uint8Array): Promise<void> => {
-    const written = await upload.uploadPart(parts.length + 1, bytes);
+    const written = await store.uploadPart(storageKey, uploadId, parts.length + 1, bytes);
     parts.push({ partNumber: parts.length + 1, etag: written.etag });
   };
 
@@ -162,13 +162,53 @@ export async function writeStreamAsParts(
     reader.releaseLock();
   }
 
-  // An empty source still gets one part: R2 will not assemble an upload with
-  // none, and a zero-byte object is a truthful answer to what was fetched.
-  if (pendingBytes > 0 || parts.length === 0) {
+  // The last part. A caller hands no empty stream (`unlessEmpty`): an empty
+  // source is one whole empty object, never an upload of an empty part
+  // (inner#2181 design 4.3 row 9), which not every store was shown to take.
+  if (pendingBytes > 0) {
     if (parts.length >= maxParts) return "over_cap";
     await writePart(take(pendingBytes));
   }
   return parts;
+}
+
+/**
+ * The stream again, or null when it ends before its first byte. An empty
+ * source is written as one whole empty object on every platform, never as an
+ * upload of an empty part (inner#2181 design 4.3 row 9).
+ * @param body - The stream.
+ * @returns The same bytes as a stream, or null for none.
+ * @throws {Error} What the stream failed with before its first byte.
+ */
+export async function unlessEmpty(body: ReadableStream<Uint8Array>): Promise<ReadableStream<Uint8Array> | null> {
+  const reader = body.getReader();
+  let first: ReadableStreamReadResult<Uint8Array>;
+  try {
+    do {
+      first = await reader.read();
+    } while (!first.done && first.value.length === 0);
+  } catch (err) {
+    reader.releaseLock();
+    throw err;
+  }
+  if (first.done) {
+    reader.releaseLock();
+    return null;
+  }
+  const head = first.value;
+  return new ReadableStream<Uint8Array>({
+    start(controller): void {
+      controller.enqueue(head);
+    },
+    async pull(controller): Promise<void> {
+      const next = await reader.read();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    async cancel(reason): Promise<void> {
+      await reader.cancel(reason);
+    },
+  });
 }
 
 /** Raised by the byte count when a stream runs past its ceiling. */
@@ -186,8 +226,11 @@ class OverCeiling extends Error {
  *
  * Shared by what our containers write: a mini-tool's outputs and an upright
  * picture. The ceiling is counted in bytes rather than in parts, so a small
- * ceiling holds exactly.
- * @param bucket - The bucket to write to.
+ * ceiling holds exactly. A stream that ends before its first byte is written
+ * as one empty object rather than an upload of one empty part (inner#2181
+ * design 4.3 row 9): not every store was shown to take an empty part, and R2
+ * takes either.
+ * @param store - The store to write to.
  * @param key - The key to write at.
  * @param body - What the container sent.
  * @param opts - How to store it.
@@ -197,10 +240,10 @@ class OverCeiling extends Error {
  * @param opts.maxBytes - The most the object may weigh.
  * @returns The stored size, or `over_cap` when the stream ran past the ceiling.
  * @throws {SourceReadError} When the container's stream fails while it is read.
- * @throws {Error} When R2 refuses a part or the assembly.
+ * @throws {Error} When the store refuses a part, the assembly or the write.
  */
 export async function writeStreamedObject(
-  bucket: R2Bucket,
+  store: ObjectStore,
   key: string,
   body: ReadableStream<Uint8Array>,
   opts: {
@@ -210,6 +253,10 @@ export async function writeStreamedObject(
     maxBytes: number;
   },
 ): Promise<{ sizeBytes: number } | StreamRefusal> {
+  const written = {
+    contentType: opts.contentType,
+    ...(opts.customMetadata !== undefined && { customMetadata: opts.customMetadata }),
+  };
   let seen = 0;
   const counted = body.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
@@ -220,17 +267,28 @@ export async function writeStreamedObject(
       },
     }),
   );
-  const created = await bucket.createMultipartUpload(key, {
-    httpMetadata: { contentType: opts.contentType },
-    ...(opts.customMetadata !== undefined && { customMetadata: opts.customMetadata }),
-  });
+
+  // The first chunk decides between an empty object and an upload.
+  let rest: ReadableStream<Uint8Array> | null;
+  try {
+    rest = await unlessEmpty(counted);
+  } catch (err) {
+    if (err instanceof OverCeiling) return "over_cap";
+    throw new SourceReadError(err);
+  }
+  if (rest === null) {
+    await store.put(key, new Uint8Array(0), written);
+    return { sizeBytes: 0 };
+  }
+
+  const { uploadId } = await store.createMultipart(key, written);
   let parts: RecordedPart[] | StreamRefusal;
   try {
     parts = await writeStreamAsParts(
-      bucket,
+      store,
       key,
-      created.uploadId,
-      counted,
+      uploadId,
+      rest,
       opts.partSize,
       Math.ceil(opts.maxBytes / opts.partSize) + 1,
     );
@@ -238,7 +296,7 @@ export async function writeStreamedObject(
     if (err instanceof SourceReadError && err.cause instanceof OverCeiling) parts = "over_cap";
     else {
       try {
-        await created.abort();
+        await store.abortMultipart(key, uploadId);
       } catch (abortError) {
         throw new AggregateError([err, abortError], "The stream failed and its R2 multipart upload could not be aborted.");
       }
@@ -246,19 +304,20 @@ export async function writeStreamedObject(
     }
   }
   if (parts === "over_cap") {
-    await created.abort();
+    await store.abortMultipart(key, uploadId);
     return "over_cap";
   }
   try {
-    const stored = await created.complete(parts);
+    const stored = await store.completeMultipart(key, uploadId, parts);
+    if (stored === null) throw new Error(`multipart upload ${uploadId} completed without an object`);
     return { sizeBytes: stored.size };
   } catch (completeError) {
-    let stored: R2Object | null;
+    let stored: { size: number } | null;
     try {
-      stored = await bucket.head(key);
+      stored = await store.head(key);
     } catch (headError) {
       try {
-        await created.abort();
+        await store.abortMultipart(key, uploadId);
       } catch (abortError) {
         throw new AggregateError(
           [completeError, headError, abortError],
@@ -269,7 +328,7 @@ export async function writeStreamedObject(
     }
     if (stored !== null) return { sizeBytes: stored.size };
     try {
-      await created.abort();
+      await store.abortMultipart(key, uploadId);
     } catch (abortError) {
       throw new AggregateError([completeError, abortError], "Multipart completion failed and its upload could not be aborted.");
     }
@@ -283,10 +342,10 @@ export async function writeStreamedObject(
  * One write rather than a multipart upload: what comes this way is the cover
  * frame the media container cut, which is one small object already in memory.
  *
- * The hash is taken off R2 rather than off the buffer, the same way every
- * other object here is measured — what the ledger keys on has to name what is
- * actually stored.
- * @param bucket - The bucket to write to.
+ * The hash is taken off the stored object rather than off the buffer, the
+ * same way every other object here is measured — what the ledger keys on has
+ * to name what is actually stored.
+ * @param store - The store to write to.
  * @param storageKey - The key to write at.
  * @param bytes - What to store.
  * @param contentType - What a user will be served.
@@ -296,44 +355,36 @@ export async function writeStreamedObject(
  * @throws {Error} When the write or the read back fails.
  */
 export async function storeWholeObject(
-  bucket: R2Bucket,
+  store: ObjectStore,
   storageKey: string,
   bytes: Uint8Array,
   contentType: string,
   customMetadata: Record<string, string> = {},
 ): Promise<{ sha256: string; sizeBytes: number }> {
-  const stored = await bucket.put(storageKey, bytes, {
-    httpMetadata: { contentType },
-    customMetadata,
-  });
+  const stored = await store.put(storageKey, bytes, { contentType, customMetadata });
   return {
-    sha256: await hashStoredObject(bucket, storageKey),
+    sha256: await hashStoredObject(store, storageKey),
     sizeBytes: stored.size,
   };
 }
 
 /**
- * Hash the object R2 assembled.
+ * Hash a stored object.
  *
  * Streamed rather than buffered: an upload may be gigabytes, and the read
- * stays inside Cloudflare's network where it costs nothing.
- * @param bucket - The bucket holding it.
- * @param storageKey - The assembled object's key.
+ * stays inside the cloud's network where it costs nothing.
+ * @param store - The store holding it.
+ * @param storageKey - The object's key.
  * @returns Its SHA-256 as lowercase hex.
  * @throws {Error} When the object is not readable.
  */
 export async function hashStoredObject(
-  bucket: R2Bucket,
+  store: ObjectStore,
   storageKey: string,
 ): Promise<string> {
-  const stored = await bucket.get(storageKey);
+  const stored = await store.get(storageKey);
   if (stored === null) throw new Error(`completed object ${storageKey} is missing`);
-  const digestStream = new crypto.DigestStream("SHA-256");
-  await stored.body.pipeTo(digestStream);
-  const digest = await digestStream.digest;
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  return sha256OfStream(stored.body);
 }
 
 /**
@@ -351,23 +402,23 @@ export async function hashStoredObject(
  * see `sniffMimeTypeOfStream`, which carries the measurement. The window is
  * the shared one the content-aware layer reads, so the size asked for here and
  * the size looked at there are one figure.
- * @param bucket - The bucket holding it.
- * @param storageKey - The assembled object's key.
+ * @param store - The store holding it.
+ * @param storageKey - The object's key.
  * @returns The media type its bytes are, under the one name the registry lists it by.
  * @throws {Error} When the object is not readable.
  */
 export async function sniffStoredObject(
-  bucket: R2Bucket,
+  store: ObjectStore,
   storageKey: string,
 ): Promise<string> {
-  const head = await bucket.get(storageKey, {
+  const head = await store.get(storageKey, {
     range: { offset: 0, length: SNIFF_WINDOW },
   });
   if (head === null) throw new Error(`completed object ${storageKey} is missing`);
-  const whole = await bucket.get(storageKey);
+  const whole = await store.get(storageKey);
   if (whole === null) throw new Error(`completed object ${storageKey} is missing`);
   // One spelling for a format with several, as the ledger records it.
   return canonicalMediaType(
-    await sniffMimeTypeOfStream(whole.body, new Uint8Array(await head.arrayBuffer())),
+    await sniffMimeTypeOfStream(whole.body, new Uint8Array(await new Response(head.body).arrayBuffer())),
   );
 }

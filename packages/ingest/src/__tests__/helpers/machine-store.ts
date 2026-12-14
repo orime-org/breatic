@@ -12,6 +12,8 @@ import { env, runInDurableObject } from 'cloudflare:test';
 import { expect } from 'vitest';
 import { videoPresentationKeyFor } from '@breatic/shared';
 import { VideoPresentationStore, type VideoPresentationAdmission } from '@ingest/video-presentation-store.js';
+import { cloudflareDescriptorWriter } from '@ingest/platform/cloudflare/descriptor-writer.js';
+import { cloudflareObjectStore } from '@ingest/platform/cloudflare/object-store.js';
 
 export type Route = 'encode' | 'edit' | 'reuse_edit' | 'reuse';
 export interface Identity { storageKey: string; sourceFingerprint: string; jobId: string; deadlineAt: number; token: string }
@@ -110,7 +112,12 @@ export async function digest(bytes: Uint8Array): Promise<string> {
 export async function withStore<R>(key: string, work: (store: MachineStore) => Promise<R>): Promise<R> {
   const stub = env.PRESENTATION_STATE_TEST.get(env.PRESENTATION_STATE_TEST.idFromName(key));
   return runInDurableObject(stub, async (_instance, state) => {
-    const store = new VideoPresentationStore(state.storage, env.BUCKET, (inner) => state.blockConcurrencyWhile(inner)) as unknown as Partial<MachineStore>;
+    const store = new VideoPresentationStore(
+      state.storage,
+      cloudflareObjectStore(env.BUCKET),
+      cloudflareDescriptorWriter(env.BUCKET),
+      (inner) => state.blockConcurrencyWhile(inner),
+    ) as unknown as Partial<MachineStore>;
     for (const name of ['planPresentation', 'advanceStage', 'reportChunk', 'publishReuse'] as const) {
       expect(store[name], `${name} is a VideoPresentationStore method`).toBeTypeOf('function');
     }

@@ -1,12 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 
-import { MONOREPO_ROOT } from "@core/config/runtime.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /** Runtime parameters of influencer sites (inner#2157). */
 export const influencersConfigSchema = z.object({
@@ -27,7 +24,6 @@ let cached: Readonly<InfluencersConfig> | null = null;
  */
 export function getInfluencersConfig(): Readonly<InfluencersConfig> {
   if (cached) return cached;
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/influencers.yaml"), "utf-8");
-  cached = Object.freeze(influencersConfigSchema.parse((parse(raw) as unknown) ?? {}));
+  cached = Object.freeze(influencersConfigSchema.parse(readConfigYaml("influencers") ?? {}));
   return cached;
 }

@@ -965,6 +965,7 @@ export { reasonOf } from "@shared/http/reason.js";
 // parameter already had, said out loud.
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
+export { isReachableAddress } from "@shared/http/reachable-address.js";
 export {
   clearRegisteredSecrets,
   redactErrorInPlace,

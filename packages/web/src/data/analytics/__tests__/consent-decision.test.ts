@@ -6,7 +6,6 @@ import { CONSENT_REVISION, type BrowserChoice, type BrowserChoices } from '@brea
 import {
   adsViewFor,
   cookieAfterWrites,
-  countryFromTrace,
   decideOnLoad,
   fetchCountry,
   writesForClick,
@@ -141,17 +140,6 @@ describe('cookieAfterWrites', () => {
     const next = cookieAfterWrites({ analytics: { value: true, source: 'implicit' } }, NONE, stored, LATER);
     expect(next.data.ads).toBeUndefined();
     expect(next.accepted).toEqual(['analytics']);
-  });
-});
-
-describe('countryFromTrace', () => {
-  it('reads the loc line', () => {
-    expect(countryFromTrace('fl=1\nip=1.2.3.4\nloc=DE\ntls=TLSv1.3\n')).toBe('DE');
-  });
-
-  it('returns null without one', () => {
-    expect(countryFromTrace('fl=1\n')).toBeNull();
-    expect(countryFromTrace('<html>not found</html>')).toBeNull();
   });
 });
 

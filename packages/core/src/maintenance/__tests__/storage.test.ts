@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createR2MaintenanceStorage, MaintenanceDeleteError, type MaintenanceStorage } from "@core/maintenance/storage.js";
+import { createMaintenanceStorage, MaintenanceDeleteError, type MaintenanceStorage } from "@core/maintenance/storage.js";
 
 let server: Server;
 let endpoint: string;
@@ -38,7 +38,7 @@ afterEach(async () => {
 
 /** Use only explicit fixture credentials and the private loopback endpoint. */
 function adapter(timeout = 1000): MaintenanceStorage {
-  const result = createR2MaintenanceStorage(timeout, { bucket: "fixture-bucket", region: "auto", accessKeyId: "fixture-key", secretAccessKey: "fixture-secret", endpoint, publicBaseUrl: "https://cdn.example.invalid" });
+  const result = createMaintenanceStorage(timeout, { bucket: "fixture-bucket", region: "auto", accessKeyId: "fixture-key", secretAccessKey: "fixture-secret", endpoint, publicBaseUrl: "https://cdn.example.invalid" });
   adapters.push(result);
   return result;
 }

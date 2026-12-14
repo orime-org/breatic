@@ -15,11 +15,10 @@
  * other config loaders.
  */
 
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /** One action's window: `max` requests per `window_seconds`. */
 const oneLimitSchema = z.object({
@@ -42,8 +41,7 @@ const cached = new Map<string, z.infer<typeof rateLimitsConfigSchema>>();
 function loadConfig(configDir: string): z.infer<typeof rateLimitsConfigSchema> {
   const hit = cached.get(configDir);
   if (hit) return hit;
-  const raw = readFileSync(resolve(configDir, "rate-limits.yaml"), "utf-8");
-  const parsed = rateLimitsConfigSchema.parse(parse(raw) as unknown);
+  const parsed = rateLimitsConfigSchema.parse(readConfigYaml("rate-limits", configDir));
   cached.set(configDir, parsed);
   return parsed;
 }

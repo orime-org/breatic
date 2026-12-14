@@ -34,7 +34,6 @@
     "@breatic/shared": "workspace:*",
     "ai": "catalog:",
     "drizzle-orm": "catalog:",
-    "ipaddr.js": "catalog:",
     "mjml": "5.4.1",
     "yaml": "catalog:",
     "zod": "catalog:"

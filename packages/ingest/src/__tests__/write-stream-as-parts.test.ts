@@ -11,6 +11,7 @@
 import { env } from "cloudflare:test";
 import { describe, it, expect } from "vitest";
 import { SourceReadError, writeStreamAsParts } from "@ingest/stored-object.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 const PART_SIZE = 5 * 1024 * 1024;
 
@@ -40,7 +41,7 @@ describe("writeStreamAsParts", () => {
     const upload = await env.BUCKET.createMultipartUpload(key);
 
     const failure = await writeStreamAsParts(
-      env.BUCKET,
+      cloudflareObjectStore(env.BUCKET),
       key,
       upload.uploadId,
       bodyThatBreaks(),
@@ -62,7 +63,7 @@ describe("writeStreamAsParts", () => {
     });
 
     const failure = await writeStreamAsParts(
-      env.BUCKET,
+      cloudflareObjectStore(env.BUCKET),
       key,
       "an-upload-r2-never-opened",
       body,

@@ -20,6 +20,7 @@
     "src/**/*.ts",
     "scripts/**/*.ts",
     "scripts/**/*.d.mts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vitest.integration.config.ts"
   ]
 }

@@ -8,11 +8,8 @@
  * worker's daily lot-mirror reconcile.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const positiveInt = z.number().int().positive();
 
@@ -42,7 +39,6 @@ let cached: CommerceConfig | null = null;
  */
 export function getCommerceConfig(): CommerceConfig {
   if (cached) return cached;
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/commerce.yaml"), "utf-8");
-  cached = commerceConfigSchema.parse(parse(raw) as unknown);
+  cached = commerceConfigSchema.parse(readConfigYaml("commerce"));
   return cached;
 }

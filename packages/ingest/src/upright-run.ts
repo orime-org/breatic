@@ -18,10 +18,19 @@ import { objectUrlOn } from "@ingest/object-url.js";
  */
 export const UPRIGHT_OBJECT_HOST = "upright.local";
 
+/**
+ * Where the container writes the upright copy: one address it PUTs the whole
+ * copy to (Cloudflare), or a part-write target on a platform whose gateway
+ * caps request bodies (inner#2181 design 4.7.3), whose parts it asks ingest to
+ * sign at `${parts}/parts/<n>`, sends straight to the object store, and
+ * completes at `${parts}/complete`.
+ */
+export type UprightWriteTarget = string | { parts: string; partSize: number };
+
 /** What the container is told to turn upright and where to put it. */
 export interface UprightOrder {
-  /** Where to PUT the upright bytes. */
-  writeUrl: string;
+  /** Where to write the upright bytes. */
+  writeUrl: UprightWriteTarget;
   /** What the stored bytes read as; decides the encoder. */
   contentType: string;
   /** Whether a WebP's image data is lossless. */
