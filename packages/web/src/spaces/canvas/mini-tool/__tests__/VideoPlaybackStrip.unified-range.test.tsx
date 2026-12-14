@@ -51,7 +51,7 @@ describe('PlaybackStrip range thumbs', () => {
       expect(thumb).toHaveClass('pointer-events-auto');
     }
     // The slider's own root would jump the nearest thumb to any press on the track (Radix onSlideStart).
-    const root = thumbs[0]!.closest('[data-orientation]');
+    const root = thumbs[0]!.closest('[data-slot="slider"]');
     expect(root).not.toBeNull();
     expect(root).toHaveClass('pointer-events-none');
   });
