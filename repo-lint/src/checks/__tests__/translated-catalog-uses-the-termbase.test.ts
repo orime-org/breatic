@@ -356,6 +356,18 @@ describe("the termbase word is the concept's own and exceptions are per language
     ]);
   });
 
+  it("reports a per-language exception a pattern sense never applies to", () => {
+    expect(
+      findings([{ id: "pay", en: "\\bpay\\b", except: ["b"], exceptIn: { "zh-CN": ["b", "c"] }, approved: { "zh-CN": "支付" }, forbidden: {} }], {
+        "locales/en.json": JSON.stringify({ a: "Pay", b: "Pay day", c: "Paid" }),
+        "locales/zh-CN.json": JSON.stringify({ a: "支付", b: "发薪日", c: "已付" }),
+      }),
+    ).toEqual([
+      `${TERMBASE} pay excepts "b" in zh-CN, which it does not list`,
+      `${TERMBASE} pay excepts "c" in zh-CN, which it does not list`,
+    ]);
+  });
+
   it("reports a per-language exception on a key the listing sense does not list or already excepts", () => {
     expect(
       findings([{ id: "pay", keys: ["a"], except: ["b"], exceptIn: { "zh-CN": ["b", "c"] }, approved: { "zh-CN": "支付" }, forbidden: {} }], {
