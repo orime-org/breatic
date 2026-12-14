@@ -294,3 +294,40 @@ export const gesture = {
     return event;
   },
 };
+
+/**
+ * One gesture on the handles told by where the pointer is, for a caller that reads the pointer itself (the canvas's
+ * selection frame) rather than Moveable's translates. Each step carries its pointer as the input event's client point.
+ */
+export const pointerGesture = {
+  /**
+   * Press inside the box.
+   * @param client - Where the pointer is.
+   */
+  dragStart(client: readonly [number, number]): void { emit('onDragStart', { ...start(), inputEvent: input('mousedown', client[0], client[1]) }); },
+  /**
+   * Move the pressed box.
+   * @param client - Where the pointer is.
+   */
+  drag(client: readonly [number, number]): void { emit('onDrag', { ...dragEvent([0, 0], [0, 0]), inputEvent: input('mousemove', client[0], client[1]) }); },
+  /** Release the box after it moved. */
+  dragEnd(): void { emit('onDragEnd', end({})); },
+  /**
+   * Press a resize handle.
+   * @param direction - Its direction.
+   * @param client - Where the pointer is.
+   */
+  resizeStart(direction: readonly [number, number], client: readonly [number, number]): void {
+    emit('onResizeStart', { ...start(), direction: [...direction], dragStart: start(), inputEvent: input('mousedown', client[0], client[1]), setOrigin: vi.fn(), setMin: vi.fn(), setMax: vi.fn() });
+  },
+  /**
+   * Move a resize handle.
+   * @param direction - Its direction.
+   * @param client - Where the pointer is.
+   */
+  resize(direction: readonly [number, number], client: readonly [number, number]): void {
+    emit('onResize', { target: target(), currentTarget: null, inputEvent: input('mousemove', client[0], client[1]), isPinch: false, direction: [...direction], width: 0, height: 0, offsetWidth: 0, offsetHeight: 0, dist: [0, 0], delta: [0, 0], drag: dragEvent([0, 0], [0, 0]), transform: '' });
+  },
+  /** Release a resize handle after it moved. */
+  resizeEnd(): void { emit('onResizeEnd', end({})); },
+};

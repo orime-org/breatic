@@ -10,7 +10,7 @@ import { cropCanvas, installLayout } from '../../crop/__tests__/crop-harness';
 import { ExpandFrameOverlay } from '../ExpandFrameOverlay';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { modelsApi } from '@web/data/api';
-import { gesture, handleProps, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { gesture, handleProps, pointerGesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 
 vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
 
@@ -78,9 +78,10 @@ describe('a video frame gesture commits only what it changed', () => {
   it('commits the moved frame once for a handle dragged and released', () => {
     const commit = vi.fn();
     openLiveVideo(commit);
-    // The frame's rect is (-200, -150) 800 x 600; the east edge pulled 200px further out.
-    gesture.resizeStart([1, 0]);
-    gesture.resizeEnd(gesture.resize([1000, 600], [1, 0], [0, 0]));
+    // The east edge pulled far out to the right.
+    pointerGesture.resizeStart([1, 0], [0, 0]);
+    pointerGesture.resize([1, 0], [2000, 0]);
+    pointerGesture.resizeEnd();
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit.mock.calls[0][1]).not.toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
   });

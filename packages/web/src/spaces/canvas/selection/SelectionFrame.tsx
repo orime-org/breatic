@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import Moveable, { type OnDrag, type OnResize } from 'react-moveable';
+import Moveable, { type OnDrag, type OnDragStart, type OnResize, type OnResizeStart } from 'react-moveable';
 
-import type { CropRect } from '@web/lib/crop-math';
+import { captureResize, drawRect, moveRect, resizeFromCapture, type CapturedResize, type CropHandle, type CropRect } from '@web/lib/crop-math';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
 import { OUTSIDE_DIM, handleScale } from '@web/spaces/canvas/crop/crop-geometry';
 import { TOOL_LAYER_CLASS, stopNodeClick } from '@web/spaces/canvas/mini-tool/tool-layer-input';
@@ -15,19 +15,19 @@ export interface BoxPoint { x: number; y: number }
 
 /**
  * How the outside of a selection is treated: crop dims it, erase tints the inside, the image expand lays a checkerboard in
- * the frame; `none` leaves it to the caller's children (the video expand's checkered bands around its live video).
+ * the frame; `none` leaves it to the caller (the video expand's checkered bands around its live video).
  */
 export type SelectionOutside = 'dim' | 'tint' | 'checker' | 'none';
 
-/** A handle's direction: -1, 0 or 1 across and down, as Moveable reports it. */
-export type ResizeDirection = readonly [number, number];
+/** Starts a move of the content inside the frame from a press on it (the image expand's source copy, a live video's bands). */
+export type StartContentMove = (event: React.PointerEvent) => void;
 
 export interface SelectionFrameProps {
   /** Prefixes the test ids: `-layer`, `-frame`, `-rect`, `-dim`, `-tint`, `-checker`. */
   testIdPrefix: string;
   /** Where the picture sits in the layer, in layout pixels. */
   at: BoxPoint;
-  /** The picture's layout size. */
+  /** The picture's layout size; a selection stays inside it unless the caller resizes it with `resizeTo`. */
   box: { width: number; height: number };
   /** The selection in the picture's layout pixels, null when there is none. */
   rect: CropRect | null;
@@ -36,60 +36,65 @@ export interface SelectionFrameProps {
   /** The canvas zoom, which keeps the handles and lines one screen size. */
   zoom: number;
   outside: SelectionOutside;
-  /** The tint's colour: the selected status, or success once the selection is tracked. */
+  /** The line's and tint's colour: the selected status, or success once the selection is tracked. */
   tone: 'selected' | 'success';
   /** Whether a press on the bare picture draws a new selection. */
   drawable: boolean;
-  /** Maps a pointer's client position to the picture's layout pixels. */
+  /** Maps a pointer's client position to the picture's layout pixels, the canvas's pan and zoom taken out at the time of asking. */
   toBoxPoint: (clientX: number, clientY: number) => BoxPoint;
-  /** Shows a gesture's value while it runs, and the stored value again when one is cancelled. */
+  /** Shows a gesture's value while it runs, and the stored value again when Escape cancels one (unless `onCancel` restores it). */
   onPreview: (rect: CropRect | null) => void;
   /** Takes a finished gesture or key once; null clears the selection. */
   onCommit: (rect: CropRect | null) => void;
   /** Changes when the selection is written elsewhere (a count, or a key of the revision it edits); a change ends a running gesture without committing it. */
   writtenElsewhere: number | string;
-  /** Takes no gesture and no key while set. */
+  /** Takes no gesture and no key while set; a gesture running when it is set is cancelled. */
   disabled?: boolean;
   /** A press on the bare picture where nothing is drawn, such as erase's point mode adding a point. */
   onBarePress?: (point: BoxPoint, event: React.PointerEvent) => void;
-  /** The box the selection stays in, in the picture's pixels; the picture when left out, none when null (expand). */
-  bounds?: CropRect | null;
-  /** Corrects a resize as it runs, from a handle or Cmd or Ctrl with an arrow, given the selection the gesture began from. */
-  constrainResize?: (proposed: CropRect, direction: ResizeDirection, start: CropRect) => CropRect;
   /**
-   * Moves the content instead of the frame: the frame body takes no drag, and an arrow calls this with its step in the
-   * picture's pixels (expand moves the source inside its frame, or the frame around a live video).
+   * Resizes from a handle pulled to the pointer, for a caller with rules of its own (expand wraps its source and keeps the
+   * model's long side); the picture-bound crop rules otherwise. The keyboard pulls the right or bottom edge the same way.
    */
-  onMoveBy?: (dx: number, dy: number) => void;
+  resizeTo?: (start: CropRect, handle: CropHandle, pointer: BoxPoint) => CropRect;
+  /** The least size a key resize stops at, such as crop's usable size; a handle released below it is the caller's to judge. */
+  minSize?: { width: number; height: number };
+  /**
+   * Moves the content instead of the frame: the frame body takes no drag; a drag started with `startMove` reports its
+   * distance from the press while it runs and once more, done, on release, and an arrow reports its step, done.
+   */
+  onMoveBy?: (dx: number, dy: number, done: boolean) => void;
   /** Lifts the frame's line and handles, over a live video's node. */
   zIndex?: number;
   /** Drawn inside the frame, over its outside treatment: the image expand's source copy. */
-  children?: React.ReactNode;
+  children?: (startMove: StartContentMove) => React.ReactNode;
+  /** Drawn in the layer under the frame: a live video's bands around its source. */
+  behind?: (startMove: StartContentMove) => React.ReactNode;
   /** Lets presses inside a frame that does not move pass through to what is under it (a live video and its controls). */
   passThrough?: boolean;
-  /** Told when a gesture is cancelled (Escape, leaving the window, a write made elsewhere), with the selection it began from. */
-  onCancel?: (before: CropRect | null) => void;
+  /**
+   * Told when a gesture ends without committing, with the selection it began from: `restore` is true for Escape, leaving
+   * the window, a cancelled pointer or being disabled, which put the selection back, and false for a write made elsewhere,
+   * which already holds the selection to show. Without it, a restore previews the selection from the press.
+   */
+  onCancel?: (before: CropRect | null, restore: boolean) => void;
   /** A right-click on the frame or a handle. */
   onContextMenu?: (event: React.MouseEvent) => void;
 }
 
 /** The eight handles, corners and edge midpoints. */
 const DIRECTIONS = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+/** A handle's name by its direction across and down, as Moveable reports it. */
+const HANDLE_OF: Record<string, CropHandle> = { '-1,-1': 'nw', '0,-1': 'n', '1,-1': 'ne', '1,0': 'e', '1,1': 'se', '0,1': 's', '-1,1': 'sw', '-1,0': 'w' };
 /** A key step as a share of the picture: 0.5%, or 2% with Shift (design §5.1, the erase steps). */
 const STEP = 0.005;
 const BIG_STEP = 0.02;
 
-/**
- * Clamps a number into a range.
- * @param value - The number.
- * @param min - The least.
- * @param max - The most.
- * @returns The clamped number.
- * @throws {never} Never.
- */
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
+/** A running gesture: what it does, the stored selection at its press, where the press was, and its value now. */
+type Gesture =
+  | { kind: 'draw' | 'move'; before: CropRect | null; from: BoxPoint; last: CropRect | null }
+  | { kind: 'resize'; before: CropRect | null; from: BoxPoint; last: CropRect | null; handle: CropHandle; capture: CapturedResize | null }
+  | { kind: 'content'; before: CropRect | null; from: BoxPoint; last: CropRect | null; pointerId: number; moved: { dx: number; dy: number } | null; listeners: AbortController };
 
 /**
  * How far an arrow moves, in the picture's pixels: 0.5% of its side, or 2% with Shift.
@@ -110,71 +115,46 @@ function keyStep(key: string, big: boolean, box: { width: number; height: number
 }
 
 /**
- * The selection moved or resized from the keyboard (design §5.1): arrows move the whole box, Cmd or Ctrl with an arrow
- * resizes it from its right or bottom edge, a locked ratio holds, and the box stays inside the picture.
- * @param rect - The selection.
- * @param key - The arrow pressed.
- * @param resize - Whether Cmd or Ctrl was held.
- * @param big - Whether Shift was held.
- * @param box - The picture's size.
- * @param box.width - Its width.
- * @param box.height - Its height.
- * @param ratio - The locked ratio, or null.
- * @returns The new selection.
- * @throws {never} Never.
- */
-export function nudgeSelection(rect: CropRect, key: string, resize: boolean, big: boolean, box: { width: number; height: number }, ratio: number | null): CropRect {
-  const step = big ? BIG_STEP : STEP;
-  const { dx, dy } = keyStep(key, big, box);
-  if (!resize) {
-    return { ...rect, x: clamp(rect.x + dx, 0, box.width - rect.width), y: clamp(rect.y + dy, 0, box.height - rect.height) };
-  }
-  const maxWidth = box.width - rect.x;
-  const maxHeight = box.height - rect.y;
-  if (ratio === null) {
-    return { ...rect, width: clamp(rect.width + dx, step * box.width, maxWidth), height: clamp(rect.height + dy, step * box.height, maxHeight) };
-  }
-  // The arrow's axis leads and the other follows the ratio; the pair stops where either side meets the picture.
-  const wanted = dx !== 0 ? rect.width + dx : (rect.height + dy) * ratio;
-  const width = clamp(wanted, step * box.width, Math.min(maxWidth, maxHeight * ratio));
-  return { ...rect, width, height: width / ratio };
-}
-
-/**
- * The one area selection of every tool that frames part of a picture (inner#2263 design §5.1, §5.4.1, §6.1): react-moveable
- * moves and resizes it with eight handles, a press on the bare picture draws a new one, a gesture shows its value through
- * `onPreview` and commits once on release, Escape cancels a gesture and every other key is ignored while one runs; outside
- * a gesture Delete clears it, arrows move it and Cmd or Ctrl with an arrow resizes it.
+ * The one area selection of every tool that frames part of a picture (inner#2263 design §5.1, §5.4.1, §6.1). react-moveable
+ * draws its eight handles and says which one is pressed; every gesture's geometry is read from the pointer, mapped into the
+ * picture at each move, so a pan or zoom mid-gesture keeps the grabbed point under the pointer. A press on the bare picture
+ * draws a new selection, a gesture shows its value through `onPreview` and commits once on release, and Escape, leaving the
+ * window, a write made elsewhere or being disabled cancels it; while one runs no key reaches the canvas. Outside a gesture
+ * Delete clears it, arrows move it and Cmd or Ctrl with an arrow pulls its right or bottom edge.
  * @param props - The picture, the selection and its callbacks.
  * @returns The selection layer.
  * @throws {never} Never.
  */
 export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
-  const { testIdPrefix: prefix, at, box, ratio, zoom, toBoxPoint, onPreview, onCommit } = props;
+  const { testIdPrefix: prefix, at, box, ratio, zoom, onCommit } = props;
   const [live, setLive] = React.useState<CropRect | null>(null);
   const rect = live ?? props.rect;
   const [proxy, setProxy] = React.useState<HTMLDivElement | null>(null);
   const frame = React.useRef<HTMLDivElement>(null);
   const moveable = React.useRef<Moveable>(null);
-  // The running gesture: the stored selection at its press and its value now; cancelled stops it committing.
-  const gesture = React.useRef<{ before: CropRect | null; last: CropRect | null; cancelled: boolean } | null>(null);
-  const callbacks = React.useRef({ onPreview, onCommit, onCancel: props.onCancel });
-  callbacks.current = { onPreview, onCommit, onCancel: props.onCancel };
+  const gesture = React.useRef<Gesture | null>(null);
+  const latest = React.useRef(props);
+  latest.current = props;
   const scale = handleScale(zoom);
-  // A Moveable gesture measures from the target as it stood at the press and reports translates from there, so the target
-  // keeps that layout while the gesture runs and moves by a transform (react-moveable's controlled pattern; the Timeline's
-  // handles build on the press the same way, `TimelineLayerHandles.tsx`).
-  const [anchor, setAnchor] = React.useState<CropRect | null>(null);
-  const anchorRef = React.useRef<CropRect | null>(null);
 
   /**
-   * Starts a gesture from the stored selection.
+   * The pointer in the picture's pixels, read through the caller's mapping now.
+   * @param event - Anything carrying a client point.
+   * @param event.clientX - Its x.
+   * @param event.clientY - Its y.
+   * @returns The point.
    * @throws {never} Never.
    */
-  const begin = React.useCallback((): void => {
-    gesture.current = { before: props.rect, last: null, cancelled: false };
+  const pointOf = React.useCallback((event: { clientX: number; clientY: number }): BoxPoint => latest.current.toBoxPoint(event.clientX, event.clientY), []);
+  /**
+   * Starts a gesture from the stored selection and takes the keyboard.
+   * @param next - What the gesture is.
+   * @throws {never} Never.
+   */
+  const begin = React.useCallback((next: Gesture): void => {
+    gesture.current = next;
     frame.current?.focus({ preventScroll: true });
-  }, [props.rect]);
+  }, []);
   /**
    * Shows a gesture's value.
    * @param next - The selection now.
@@ -182,51 +162,29 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
    */
   const show = React.useCallback((next: CropRect): void => {
     const held = gesture.current;
-    if (held === null || held.cancelled) return;
+    if (held === null) return;
     held.last = next;
     setLive(next);
-    callbacks.current.onPreview(next);
-    const from = anchorRef.current;
-    if (from === null || proxy === null) return;
-    proxy.style.transform = `translate(${next.x - from.x}px, ${next.y - from.y}px)`;
-    proxy.style.width = `${next.width}px`;
-    proxy.style.height = `${next.height}px`;
-  }, [proxy]);
+    latest.current.onPreview(next);
+  }, []);
   /**
-   * Starts a Moveable gesture: the target keeps its layout at the press while the gesture runs.
-   * @throws {never} Never.
-   */
-  const beginMoveable = React.useCallback((): void => {
-    begin();
-    anchorRef.current = props.rect;
-    setAnchor(props.rect);
-  }, [begin, props.rect]);
-  /**
-   * Hands the target back to its layout once a Moveable gesture ends.
-   * @throws {never} Never.
-   */
-  const releaseTarget = React.useCallback((): void => {
-    const from = anchorRef.current;
-    anchorRef.current = null;
-    setAnchor(null);
-    if (from === null || proxy === null) return;
-    proxy.style.transform = '';
-    proxy.style.width = `${from.width}px`;
-    proxy.style.height = `${from.height}px`;
-  }, [proxy]);
-  /**
-   * Ends a gesture, committing its value unless it was cancelled or never moved.
+   * Ends a gesture, committing its value; a content move reports its last distance, done.
    * @throws {never} Never.
    */
   const finish = React.useCallback((): void => {
     const held = gesture.current;
     gesture.current = null;
     setLive(null);
-    releaseTarget();
-    if (held !== null && !held.cancelled && held.last !== null) callbacks.current.onCommit(held.last);
-  }, [releaseTarget]);
+    if (held === null) return;
+    if (held.kind === 'content') {
+      held.listeners.abort();
+      if (held.moved !== null) latest.current.onMoveBy?.(held.moved.dx, held.moved.dy, true);
+      return;
+    }
+    if (held.last !== null) latest.current.onCommit(held.last);
+  }, []);
   /**
-   * Stops a gesture without committing it; Escape shows again the selection it started from, while a write made elsewhere
+   * Ends a gesture without committing it; Escape shows again the selection it began from, while a write made elsewhere
    * already holds the selection to show.
    * @param restore - Whether to preview the selection from the press.
    * @throws {never} Never.
@@ -234,16 +192,17 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
   const cancel = React.useCallback((restore: boolean): void => {
     const held = gesture.current;
     if (held === null) return;
-    held.cancelled = true;
+    gesture.current = null;
+    if (held.kind === 'content') held.listeners.abort();
     moveable.current?.stopDrag();
     setLive(null);
-    releaseTarget();
-    if (restore) callbacks.current.onPreview(held.before);
-    callbacks.current.onCancel?.(held.before);
-  }, [releaseTarget]);
+    const { onCancel, onPreview } = latest.current;
+    if (onCancel !== undefined) onCancel(held.before, restore);
+    else if (restore) onPreview(held.before);
+  }, []);
 
-  // Moveable measures its target only when told: a selection written by the panel, a key or another user moves it.
-  React.useLayoutEffect(() => { moveable.current?.updateRect(); }, [anchor, rect?.x, rect?.y, rect?.width, rect?.height]);
+  // Moveable measures its target only when told: the selection moved by a gesture, the panel, a key or another user.
+  React.useLayoutEffect(() => { moveable.current?.updateRect(); }, [rect?.x, rect?.y, rect?.width, rect?.height]);
 
   // While a gesture runs only Escape counts, and it cancels, as leaving the window does; no other key reaches the canvas.
   React.useEffect(() => {
@@ -253,8 +212,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
      * @throws {never} Never.
      */
     const onKey = (event: KeyboardEvent): void => {
-      const held = gesture.current;
-      if (held === null || held.cancelled) return;
+      if (gesture.current === null) return;
       event.stopPropagation();
       event.preventDefault();
       if (event.key === 'Escape') cancel(true);
@@ -280,40 +238,48 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     cancel(false);
   }, [props.writtenElsewhere, cancel]);
 
-  // A layer unmounted mid-gesture (the node scrolled out and was culled) counts as a release.
-  React.useEffect(() => () => {
-    const held = gesture.current;
-    if (held !== null && !held.cancelled && held.last !== null) callbacks.current.onCommit(held.last);
-  }, []);
+  // A frame that stops taking edits mid-gesture (offline, locked, read-only) puts the selection back; Moveable unmounts
+  // with it and sends no end of its own.
+  React.useEffect(() => {
+    if (props.disabled === true) cancel(true);
+  }, [props.disabled, cancel]);
 
-  // Drawing a new selection on the bare picture.
-  const draw = React.useRef<{ pointerId: number; from: BoxPoint } | null>(null);
+  // A layer unmounted mid-gesture (the node scrolled out and was culled) counts as a release.
+  React.useEffect(() => () => { finish(); }, [finish]);
+
+  /**
+   * Starts a move of the content from a press on it; the move follows the pointer on the window until release.
+   * @param event - The press.
+   * @throws {never} Never.
+   */
+  const startMove = React.useCallback((event: React.PointerEvent): void => {
+    if (latest.current.disabled === true || event.button !== 0 || gesture.current !== null || latest.current.onMoveBy === undefined) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const listeners = new AbortController();
+    const from = pointOf(event);
+    const { pointerId } = event;
+    begin({ kind: 'content', before: latest.current.rect, from, last: null, pointerId, moved: null, listeners });
+    window.addEventListener('pointermove', (move) => {
+      const held = gesture.current;
+      if (held?.kind !== 'content' || move.pointerId !== pointerId) return;
+      const at = pointOf(move);
+      held.moved = { dx: at.x - from.x, dy: at.y - from.y };
+      latest.current.onMoveBy?.(held.moved.dx, held.moved.dy, false);
+    }, { signal: listeners.signal });
+    window.addEventListener('pointerup', (up) => { if (up.pointerId === pointerId) finish(); }, { signal: listeners.signal });
+    window.addEventListener('pointercancel', (up) => { if (up.pointerId === pointerId) cancel(true); }, { signal: listeners.signal });
+  }, [begin, cancel, finish, pointOf]);
+
   /**
    * The point under a pointer, inside the picture.
    * @param event - The pointer.
    * @returns The point.
    * @throws {never} Never.
    */
-  const pointAt = (event: React.PointerEvent): BoxPoint => {
-    const point = toBoxPoint(event.clientX, event.clientY);
-    return { x: clamp(point.x, 0, box.width), y: clamp(point.y, 0, box.height) };
-  };
-  /**
-   * The box from the press to the pointer, holding a locked ratio.
-   * @param from - The press.
-   * @param to - The pointer.
-   * @returns The box.
-   * @throws {never} Never.
-   */
-  const spanned = (from: BoxPoint, to: BoxPoint): CropRect => {
-    let width = Math.abs(to.x - from.x);
-    let height = Math.abs(to.y - from.y);
-    if (ratio !== null) {
-      const room = { width: to.x >= from.x ? box.width - from.x : from.x, height: to.y >= from.y ? box.height - from.y : from.y };
-      width = Math.min(Math.max(width, height * ratio), room.width, room.height * ratio);
-      height = width / ratio;
-    }
-    return { x: to.x >= from.x ? from.x : from.x - width, y: to.y >= from.y ? from.y : from.y - height, width, height };
+  const insideAt = (event: React.PointerEvent): BoxPoint => {
+    const point = pointOf(event);
+    return { x: Math.min(box.width, Math.max(0, point.x)), y: Math.min(box.height, Math.max(0, point.y)) };
   };
   /**
    * Starts drawing a new selection from a press on the bare picture.
@@ -321,16 +287,15 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
    * @throws {never} Never.
    */
   const onLayerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (props.disabled === true || event.button !== 0 || event.target !== event.currentTarget) return;
+    if (props.disabled === true || event.button !== 0 || event.target !== event.currentTarget || gesture.current !== null) return;
     event.stopPropagation();
     frame.current?.focus({ preventScroll: true });
     if (!props.drawable) {
-      props.onBarePress?.(pointAt(event), event);
+      props.onBarePress?.(insideAt(event), event);
       return;
     }
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    draw.current = { pointerId: event.pointerId, from: pointAt(event) };
-    begin();
+    begin({ kind: 'draw', before: props.rect, from: insideAt(event), last: null });
   };
   /**
    * Shows the selection being drawn.
@@ -338,27 +303,36 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
    * @throws {never} Never.
    */
   const onLayerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
-    const held = draw.current;
-    if (held === null || held.pointerId !== event.pointerId) return;
-    show(spanned(held.from, pointAt(event)));
+    const held = gesture.current;
+    if (held?.kind !== 'draw') return;
+    show(drawRect(held.from, pointOf(event), box, ratio));
   };
   /**
-   * Commits the drawn selection.
-   * @param event - The release.
+   * Commits the drawn selection; a press that spanned no area draws nothing.
    * @throws {never} Never.
    */
-  const onLayerUp = (event: React.PointerEvent<HTMLDivElement>): void => {
-    const held = draw.current;
-    if (held === null || held.pointerId !== event.pointerId) return;
-    draw.current = null;
-    // A press that spanned no area draws nothing.
-    const running = gesture.current;
-    if (running?.last && (running.last.width <= 0 || running.last.height <= 0)) running.last = null;
+  const onLayerUp = (): void => {
+    const held = gesture.current;
+    if (held?.kind !== 'draw') return;
+    if (held.last !== null && (held.last.width <= 0 || held.last.height <= 0)) held.last = null;
     finish();
   };
 
   /**
-   * Delete clears the selection, arrows move it, Cmd or Ctrl with an arrow resizes it; a running gesture takes no key.
+   * A handle pulled to a point, by the caller's rules or the picture-bound crop rules.
+   * @param start - The selection at the press.
+   * @param handle - The handle.
+   * @param pointer - Where it is pulled to.
+   * @param capture - The crop rules' geometry frozen at the press, when it was taken.
+   * @returns The selection.
+   * @throws {never} Never.
+   */
+  const pulled = (start: CropRect, handle: CropHandle, pointer: BoxPoint, capture: CapturedResize | null): CropRect =>
+    props.resizeTo !== undefined ? props.resizeTo(start, handle, pointer) : resizeFromCapture(capture ?? captureResize(start, handle), pointer, box, ratio);
+
+  /**
+   * Delete clears the selection, arrows move it, Cmd or Ctrl with an arrow pulls its right or bottom edge; a running
+   * gesture takes no key.
    * @param event - The key.
    * @throws {never} Never.
    */
@@ -369,25 +343,25 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     // Handled here, so the canvas does not also delete or move the node.
     event.preventDefault();
     event.stopPropagation();
-    const resize = event.metaKey || event.ctrlKey;
     if (clear) { onCommit(null); return; }
     const { dx, dy } = keyStep(event.key, event.shiftKey, box);
-    if (!resize && props.onMoveBy !== undefined) { props.onMoveBy(dx, dy); return; }
-    // A caller that corrects resizes takes the arrow as a pull on the right or bottom edge, as a handle there would.
-    if (resize && props.constrainResize !== undefined) {
-      onCommit(props.constrainResize({ ...props.rect, width: props.rect.width + dx, height: props.rect.height + dy }, [Math.sign(dx), Math.sign(dy)], props.rect));
+    const current = props.rect;
+    if (!(event.metaKey || event.ctrlKey)) {
+      if (props.onMoveBy !== undefined) props.onMoveBy(dx, dy, true);
+      else onCommit(moveRect(current, dx, dy, box));
       return;
     }
-    onCommit(nudgeSelection(props.rect, event.key, resize, event.shiftKey, box, ratio));
+    const handle: CropHandle = dx !== 0 ? 'e' : 's';
+    const next = pulled(current, handle, { x: current.x + current.width + dx, y: current.y + current.height + dy }, null);
+    // A key stops at the least size; a handle released there is the caller's to judge.
+    if (props.minSize !== undefined && (next.width < props.minSize.width || next.height < props.minSize.height)) return;
+    onCommit(next);
   };
 
   const place = { left: at.x, top: at.y, width: box.width, height: box.height };
-  // The target's layout: its place at the press while a Moveable gesture runs, the selection otherwise.
-  const placed = anchor ?? rect;
   const pressable = props.drawable || props.onBarePress !== undefined;
   const movable = props.onMoveBy === undefined;
-  const bounds = props.bounds === undefined ? { x: 0, y: 0, width: box.width, height: box.height } : props.bounds;
-  const tint = props.tone === 'success' ? 'bg-status-success/10' : 'bg-status-selected/10';
+  const success = props.tone === 'success';
   return (
     <div
       data-testid={`${prefix}-layer`}
@@ -408,20 +382,22 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
           <div data-testid={`${prefix}-dim`} className='absolute' style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, boxShadow: `0 0 0 100000px ${OUTSIDE_DIM}` }} />
         </div>
       ) : null}
+      {props.behind?.(startMove)}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- The selection group owns the keyboard commands of its geometry (design §5.1); Moveable's handles take no focus. */}
-      <div ref={frame} data-testid={`${prefix}-frame`} role='group' tabIndex={props.disabled === true ? undefined : 0} className='absolute inset-0 outline-none' style={{ pointerEvents: 'none' }} onKeyDown={onFrameKey}>
-        {placed === null ? null : (
+      <div ref={frame} data-testid={`${prefix}-frame`} role='group' tabIndex={props.disabled === true ? undefined : 0} className='absolute inset-0 outline-none focus-visible:ring-1 focus-visible:ring-ring' style={{ pointerEvents: 'none' }} onKeyDown={onFrameKey}>
+        {rect === null ? null : (
           <div
             ref={setProxy}
             data-testid={`${prefix}-rect`}
-            className={`${props.passThrough === true ? 'pointer-events-none' : 'pointer-events-auto'} ${movable ? 'cursor-move' : ''} absolute border-solid border-background outline outline-foreground`}
-            style={{ left: placed.x, top: placed.y, width: placed.width, height: placed.height, borderWidth: scale, outlineWidth: scale, zIndex: props.zIndex }}
+            // A tracked selection takes the success colour on its line as on its tint (design §5.1 跟踪中).
+            className={`${props.passThrough === true ? 'pointer-events-none' : 'pointer-events-auto'} ${movable ? 'cursor-move' : ''} absolute border-solid border-background outline ${success ? 'outline-status-success' : 'outline-foreground'}`}
+            style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, borderWidth: scale, outlineWidth: scale, zIndex: props.zIndex }}
             onPointerDown={() => frame.current?.focus({ preventScroll: true })}
           >
-            {props.outside === 'tint' ? <div data-testid={`${prefix}-tint`} className={`absolute inset-0 ${tint}`} /> : null}
+            {props.outside === 'tint' ? <div data-testid={`${prefix}-tint`} className={`absolute inset-0 ${success ? 'bg-status-success/10' : 'bg-status-selected/10'}`} /> : null}
             {/* The cells are counted from the picture's corner, inside the frame's border. */}
-            {props.outside === 'checker' ? <div data-testid={`${prefix}-checker`} className='pointer-events-none absolute inset-0' style={checkerboardStyle(scale, { x: -placed.x - scale, y: -placed.y - scale })} /> : null}
-            {props.children}
+            {props.outside === 'checker' ? <div data-testid={`${prefix}-checker`} className='pointer-events-none absolute inset-0' style={checkerboardStyle(scale, { x: -rect.x - scale, y: -rect.y - scale })} /> : null}
+            {props.children?.(startMove)}
           </div>
         )}
       </div>
@@ -434,24 +410,29 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
           zoom={scale}
           draggable={movable}
           resizable
-          keepRatio={ratio !== null}
           renderDirections={DIRECTIONS}
-          snappable={bounds !== null}
-          bounds={bounds === null ? undefined : { left: bounds.x, top: bounds.y, right: bounds.x + bounds.width, bottom: bounds.y + bounds.height }}
-          onDragStart={beginMoveable}
+          onDragStart={(event: OnDragStart) => {
+            if (gesture.current === null) begin({ kind: 'move', before: latest.current.rect, from: pointOf(event.inputEvent as MouseEvent), last: null });
+          }}
           onDrag={(event: OnDrag) => {
-            const from = anchorRef.current;
-            if (from !== null) show({ ...from, x: from.x + (event.beforeTranslate[0] ?? 0), y: from.y + (event.beforeTranslate[1] ?? 0) });
+            const held = gesture.current;
+            if (held?.kind !== 'move' || held.before === null) return;
+            const at = pointOf(event.inputEvent as MouseEvent);
+            show(moveRect(held.before, at.x - held.from.x, at.y - held.from.y, box));
           }}
-          onDragEnd={finish}
-          onResizeStart={beginMoveable}
+          onDragEnd={() => { if (gesture.current?.kind === 'move') finish(); }}
+          onResizeStart={(event: OnResizeStart) => {
+            const handle = HANDLE_OF[`${event.direction[0] ?? 0},${event.direction[1] ?? 0}`];
+            const start = latest.current.rect;
+            if (gesture.current !== null || handle === undefined || start === null) return;
+            begin({ kind: 'resize', before: start, from: pointOf(event.inputEvent as MouseEvent), last: null, handle, capture: latest.current.resizeTo === undefined ? captureResize(start, handle) : null });
+          }}
           onResize={(event: OnResize) => {
-            const from = anchorRef.current;
-            if (from === null) return;
-            const proposed = { x: from.x + (event.drag.beforeTranslate[0] ?? 0), y: from.y + (event.drag.beforeTranslate[1] ?? 0), width: event.width, height: event.height };
-            show(props.constrainResize === undefined ? proposed : props.constrainResize(proposed, [event.direction[0] ?? 0, event.direction[1] ?? 0], from));
+            const held = gesture.current;
+            if (held?.kind !== 'resize' || held.before === null) return;
+            show(pulled(held.before, held.handle, pointOf(event.inputEvent as MouseEvent), held.capture));
           }}
-          onResizeEnd={finish}
+          onResizeEnd={() => { if (gesture.current?.kind === 'resize') finish(); }}
         />
       ) : null}
     </div>

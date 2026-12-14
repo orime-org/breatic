@@ -23,7 +23,7 @@ import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { UNIT_FRAME } from '@web/stores/expand-draft';
-import { gesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { gesture, pointerGesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 
 vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
 
@@ -130,20 +130,18 @@ function frameLeft(): number {
 }
 
 /**
- * Pulls the east or west handle until that edge of the frame sits at the given place, in the moved picture's pixels (the
- * screen less the 100px pan, less the picture's shift, as the old handles read the pointer).
+ * Pulls the east or west handle until that edge of the frame sits at the given place, in the moved picture's pixels: the
+ * pointer goes there on screen (the 100,50 pan plus the picture's shift), as a mouse on the handle would.
  * @param side - The handle.
  * @param edge - Where the pulled edge goes.
  */
 function pull(side: 'e' | 'w', edge: number): void {
-  const rect = screen.getByTestId('mini-tool-expand-rect');
-  const x = parseFloat(rect.style.left);
-  const width = parseFloat(rect.style.width);
+  const shifted = parseFloat(screen.getByTestId('mini-tool-expand-layer').style.left);
   const direction = side === 'e' ? [1, 0] as const : [-1, 0] as const;
-  gesture.resizeStart(direction);
-  // Moveable reports a west pull's move of the left edge as a translate from the press.
-  const last = side === 'e' ? gesture.resize([edge - x, 300], direction, [0, 0]) : gesture.resize([x + width - edge, 300], direction, [edge - x, 0]);
-  gesture.resizeEnd(last);
+  const at = [100 + shifted + edge, 200] as const;
+  pointerGesture.resizeStart(direction, at);
+  pointerGesture.resize(direction, at);
+  pointerGesture.resizeEnd();
 }
 
 describe('NodeExpandLayer', () => {
@@ -213,11 +211,12 @@ describe('NodeExpandLayer', () => {
   // The frame's own writes, which the store copies, do not count as a write made elsewhere: the gesture goes on.
   it('follows a handle through every move of one gesture', () => {
     mount();
-    gesture.resizeStart([1, 0]);
-    gesture.resize([200, 300], [1, 0], [0, 0]);
+    pointerGesture.resizeStart([1, 0], [500, 200]);
+    pointerGesture.resize([1, 0], [300, 200]);
     expect(store().miniTool?.expand?.frame.width).toBe(1);
-    gesture.resize([600, 300], [1, 0], [0, 0]);
-    gesture.resizeEnd(gesture.resize([700, 300], [1, 0], [0, 0]));
+    pointerGesture.resize([1, 0], [700, 200]);
+    pointerGesture.resize([1, 0], [800, 200]);
+    pointerGesture.resizeEnd();
     expect(store().miniTool?.expand?.frame).toEqual({ x: 0, y: 0, width: 1.75, height: 1 });
   });
 

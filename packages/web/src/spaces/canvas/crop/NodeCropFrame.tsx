@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { isCropUsable, type CropRect, type CropSize } from '@web/lib/crop-math';
+import { MIN_CROP_PX, MIN_NATURAL_CROP_PX, isCropUsable, type CropRect, type CropSize } from '@web/lib/crop-math';
 import type { BoxSize } from '@web/spaces/canvas/crop/crop-geometry';
 import { SelectionFrame } from '@web/spaces/canvas/selection/SelectionFrame';
 
@@ -67,8 +67,13 @@ export function NodeCropFrame({ testIdPrefix, at, box, rect, ratio, natural, zoo
     const held = gauge.current;
     held.onChange(next !== null && isCropUsable(next, held.box, held.natural) ? next : null);
   }, []);
+  // A key resize stops at the usable size, the same gauge a release is held to (`isCropUsable`).
+  const minSize = React.useMemo(() => natural === null || box.width <= 0 || box.height <= 0
+    ? { width: MIN_CROP_PX, height: MIN_CROP_PX }
+    : { width: MIN_NATURAL_CROP_PX * box.width / natural.width, height: MIN_NATURAL_CROP_PX * box.height / natural.height },
+  [natural, box.width, box.height]);
   return (
     <SelectionFrame testIdPrefix={testIdPrefix} at={at} box={box} rect={rect} ratio={ratio} zoom={zoom} outside='dim' tone='selected' drawable
-      toBoxPoint={toBoxPoint} onPreview={onChange} onCommit={onCommit} writtenElsewhere={writtenElsewhere} />
+      toBoxPoint={toBoxPoint} onPreview={onChange} onCommit={onCommit} writtenElsewhere={writtenElsewhere} minSize={minSize} />
   );
 }

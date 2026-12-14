@@ -12,7 +12,7 @@ import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@breatic/shared';
-import { gesture, handleProps, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { handleProps, moveableMock, pointerGesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { VideoToolNodeOverlay } from '../video/VideoToolNodeOverlay';
 
 vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
@@ -71,9 +71,11 @@ describe('the tracked selection box (D6)', () => {
   it('moves the box from where it is shown, which edits the selection', () => {
     const onRegion = vi.fn();
     render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} onRegion={onRegion} />);
-    gesture.dragStart();
-    const last = gesture.drag([-10, -10]);
-    gesture.dragEnd(last);
+    const root = screen.getByTestId('video-tool-node-overlay');
+    vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
+    pointerGesture.dragStart([60, 40]);
+    pointerGesture.drag([50, 30]);
+    pointerGesture.dragEnd();
     expect(onRegion).toHaveBeenCalledExactlyOnceWith({ box: { x: 0.4, y: 0.15, width: 0.25, height: 0.5 }, points: [] });
   });
 
