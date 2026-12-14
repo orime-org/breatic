@@ -146,7 +146,7 @@
     "tripo-h3.1-t23d": "텍스트로 PBR 대응 텍스처 메시 생성",
     "tripo-h3.1-i23d": "객체 이미지 한 장으로 메시 생성",
     "tripo-h3.1-multiview": "한 객체의 뷰 2~4장으로 생성",
-    "realtime-tts-2": "여기서 가장 자연스러운 단일 음성 읽기",
+    "realtime-tts-2": "여기서 가장 자연스럽게 한 음성으로 읽는 모델",
     "gemini-3.8-flash-text-to-speech": "화자 2명 대화, 모든 언어",
     "minimax-speech-2.8-hd": "발음 직접 지정, 감정 선택",
     "elevenlabs-v3": "테이크마다 안정감과 표현력 조절",

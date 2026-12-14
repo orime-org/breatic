@@ -964,7 +964,7 @@ describe("POST /credits/lots/:id/refund", () => {
 
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toBe("这笔已指定给某个工作室，请先解除指定。");
+    expect(body.error.message).toBe("这个积分包已指定给某个工作室，请先解除指定。");
   });
 
   it("turns a caller away once they are over the limit", async () => {

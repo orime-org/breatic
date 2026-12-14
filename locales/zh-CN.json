@@ -29,7 +29,7 @@
       "refund_already_spent": "这个积分包里的积分已有消耗，不能退款。",
       "refund_window_closed": "这个积分包的退款期限已过。",
       "refund_state_changed": "这个积分包的退款状态已经变了，请刷新后再试。",
-      "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 密钥} other {工作室管理员的 OpenRouter 密钥}}只支付智能体的模型；联网搜索、图片搜索和网页读取在我们的服务上运行，要用积分支付。",
+      "agent_tools_need_credits": "{refusal}{whose, select, self {你自己的 OpenRouter 密钥} other {工作室管理员的 OpenRouter 密钥}}只支付智能体的模型；联网搜索、图片搜索和读网页在我们的服务上运行，要用积分支付。",
       "refund_offline_contract": "企业积分退款请联系协议负责人。"
     },
     "text_tool": {
@@ -351,7 +351,7 @@
       "attachTooLong": "附带的内容太多了，请少附带几项或换短一点的文件。",
       "attachUnsupported": "{filename} 不能附带",
       "attachTooLarge": "{filename} 太大，不能附带",
-      "attachUnavailable": "暂时无法附带，请重试。",
+      "attachUnavailable": "暂时无法附带内容，请重试。",
       "sendUnavailable": "暂时无法发送，请重试。",
       "atEmpty": "没有可引用的附件"
     },
@@ -456,11 +456,11 @@
         "notMember": "你已经不是这个项目的成员",
         "tooFrequent": "刚才取的链接太多，等一分钟再试",
         "pageNeedsLogin": "需要登录",
-        "pageRefused": "网站拒绝了读取",
+        "pageRefused": "网站不允许读",
         "pageTooSlow": "网页打开太慢，没能读完",
         "pageEmpty": "网页上没有能读的文字",
         "pageUnreachable": "无法打开",
-        "pageUnsupportedType": "不是能读取的格式",
+        "pageUnsupportedType": "不是能读的格式",
         "pagesUnreadable": "这些网页都没能读到",
         "declined": "服务拒绝处理这项内容",
         "ourFault": "服务器出了问题，可以再试一次"
@@ -513,11 +513,11 @@
         "other": "调用 {tool}",
         "readTemplate": "读模板",
         "readSkill": "读做法",
-        "requestSpace": "读取空间",
+        "requestSpace": "读空间",
         "proposeScene": "拟 3D 生成提议"
       },
       "proposingSceneGeneration": "正在拟一份 3D 生成提议",
-      "readGaveUp": "没能读取空间。发送一条消息即可继续。"
+      "readGaveUp": "读空间失败。发送一条消息即可继续。"
     },
     "loadEarlier": "加载更早的消息",
     "conversation": {
@@ -575,7 +575,7 @@
       "deleteNode": "节点：{name}",
       "deleteEdge": "连线：{from} → {to}",
       "locate": "定位",
-      "conflicted": "没有应用：{list}。请让智能体重新读取这个画布。",
+      "conflicted": "没有应用：{list}。请让智能体重新读一遍这个画布。",
       "conflict": {
         "gone": "「{name}」已不在画布上",
         "type": "「{name}」已变成另一种节点",
@@ -886,7 +886,7 @@
       "selectFirstFrameFromCanvas": "在画布上选一张图片作为首帧",
       "selectEndFrameFromCanvas": "在画布上选一张图片作为尾帧",
       "selectCharacterImageFromCanvas": "在画布上选一张图片作为角色",
-      "selectDrivingVideoFromCanvas": "在画布上选一段驱动视频，用它带出动作",
+      "selectDrivingVideoFromCanvas": "在画布上选一段驱动视频，用来驱动动作",
       "selectDrivingAudioFromCanvas": "在画布上选一段音频，口型跟着它动",
       "exitSelect": "退出",
       "locateSource": "定位到源节点",
@@ -904,7 +904,7 @@
       "errorUnavailable": "生成服务暂时不可用，请稍后重试。",
       "errorFailed": "生成启动失败，请重试。",
       "errorTooLargeNoLimit": "请求内容过大，请缩短提示词或减少引用的文字。",
-      "errorNoSourceImage": "该模型需要源图片——在提示词里输入 @ 选择一张已连线的图片。",
+      "errorNoSourceImage": "该模型需要源图片——在提示词里输入 @，选一张已连进来的图片。",
       "errorTooManyReferences": "该模型最多接受 {limit} {kind, select, video {段参考视频} audio {段参考音频} other {张参考图片}}——移除一些再生成。",
       "referenceAddFailed": "无法添加参考——该节点已不存在。",
       "referencePoolFull": "参考池已满（上限{cap}）——请先移除一些参考。",
@@ -974,7 +974,7 @@
       "musicVocal": "人声",
       "musicVocalTip": "选一个音频节点，用它的声音唱",
       "removeMusicVocal": "移除人声",
-      "selectMusicVocalFromCanvas": "选一段演唱的声音",
+      "selectMusicVocalFromCanvas": "选一段歌声",
       "selectSoundVideoFromCanvas": "选一段要配乐或配上声音的视频",
       "musicMelody": "旋律",
       "musicMelodyTip": "选一个音频节点，跟着它的旋律写",
@@ -1044,7 +1044,7 @@
         "duration": "时长",
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
-        "keep_original_sound": "保留原始声音",
+        "keep_original_sound": "保留原声",
         "relaxed_moderation": "宽松审核",
         "prime": "Prime",
         "dynamic_range": "动态范围",
@@ -1064,7 +1064,7 @@
         "delight": "去除光照",
         "geometry_quality": "几何质量",
         "smart_low_poly": "智能低面数",
-        "generate_parts": "拆分部位",
+        "generate_parts": "拆分部件",
         "face_limit": "面数上限",
         "auto_size": "自动尺寸",
         "export_uv": "导出 UV",
@@ -1948,17 +1948,17 @@
       "storyboard-to-video": {
         "name": "分镜出视频",
         "description": "先出 6 格分镜，再按格子出视频",
-        "prompt": "(💡 先生成分镜表)一段 15 秒、横屏、有声音的视频，按分镜 [📎 分镜表] 一格一格按顺序播，每格一个镜头约 2.5 秒；每一格都是一个完整镜头，不跳格、不加格。分镜表决定地点、动作、构图和顺序；格号和格子边框不要带进画面。角色参照 [📎 角色]：脸、发型和衣服都和图里一样。声音：{✏️ 声音，例如轻快的音乐和每个动作的声音}。画面里不出现文字。",
+        "prompt": "(💡 先生成分镜稿)一段 15 秒、横屏、有声音的视频，按分镜 [📎 分镜稿] 一格一格按顺序播，每格一个镜头约 2.5 秒；每一格都是一个完整镜头，不跳格、不加格。分镜表决定地点、动作、构图和顺序；格号和格子边框不要带进画面。角色参照 [📎 角色]：脸、发型和衣服都和图里一样。声音：{✏️ 声音，例如轻快的音乐和每个动作的声音}。画面里不出现文字。",
         "node": {
           "sheet": {
-            "name": "分镜表",
+            "name": "分镜稿",
             "prompt": "一张横幅分镜表，六个编号格子排成 3×2，从左到右、从上到下读。每一格里的角色都是 [📎 角色]：脸、发型和衣服都和图里一样，六格里都一样，图里别的东西都不要。故事，一格一个节拍：{✏️ 六个节拍，例如 1 她看见树上挂着风筝，2 爬上树干，3 树枝弯下去，4 她抓住风筝，5 滑下树，6 拿着风筝跑开}。每一格里动作都已经在进行，景别有变化。干净的插画风格。不写时间码、不写说明文字、不出多余人物、没有水印。"
           }
         },
         "input": {
           "character": {
             "name": "角色",
-            "note": "先添加一张你的角色图片，再生成分镜表"
+            "note": "先添加一张你的角色图片，再生成分镜稿"
           }
         }
       },
@@ -2017,7 +2017,7 @@
         "prompt": "一张 16:9 横屏的剧集场景全景图，画面里没有人：{✏️ 地点，例如夜里狭小的医院休息室}。看得清人会站在哪里、怎么走动：地面、墙和关键的家具、道具，{✏️ 关键道具，例如一台自动售货机、一张旧沙发和一扇对着走廊的窗}。一个光源：{✏️ 光源，例如沙发上方一根闪烁的日光灯管}，看得出光落在哪里、影子在哪里。平视角度，广角镜头，从近到远全部清晰。有生活痕迹的真实细节，像一张电影剧照。没有人，没有文字。"
       },
       "drama-single-scene": {
-        "name": "一场双人对手戏",
+        "name": "单场双人对手戏",
         "description": "两个角色在一个场景里演一场带台词的戏",
         "prompt": "(💡 先生成场景)一段 15 秒、横屏、有声音的剧情戏，一镜到底，画面里恰好两个人：第一个是 [📎 角色甲] 里的人，第二个是 [📎 角色乙] 里的人。每张图只取那个人：脸、发型、体型和衣服。地点是 [📎 场景] 里的地方：只取它的房间、家具和光线，不拿它当第一帧。情境：{✏️ 两人的关系和这场戏的利害，例如一对姐妹，姐姐瞒着妹妹母亲生病的事}。第一帧两人已经站好位置：{✏️ 两人各站在哪里，例如姐姐在窗边，妹妹在门口}。0–4 秒：{✏️ 第一拍，例如妹妹举起一封医院的信}。4–9 秒：{✏️ 第二拍，例如姐姐转身看见，愣住}。9–15 秒：{✏️ 最后一拍，例如姐姐开口回答，然后移开视线}。两人说{✏️ 语言，例如中文}，每句台词都短，不超过八个词：{✏️ 台词，例如妹妹：“你知道多久了？”姐姐：“从春天开始。”}。每个反应都接着对方刚做的事：先看，停一下，再动。镜头：中景，谁说话就缓缓推向谁。一个光源：{✏️ 光源，例如窗外灰白的天光}。声音：房间里的安静、两人的说话声、衣料和呼吸声。没有音乐，画面里不出现文字。",
         "node": {
@@ -2212,7 +2212,7 @@
         }
       },
       "beat-synced-music-clip": {
-        "name": "踩着拍子的 MV 片段",
+        "name": "卡点 MV 片段",
         "description": "按你自己的歌卡点的 15 秒片段",
         "prompt": "一段 15 秒的横屏 MV 片段，主角是 [📎 表演者] 里的这个人，按 [📎 歌曲片段] 剪辑。[📎 歌曲片段] 就是配乐，也是时钟：原样使用，不改它的节奏，不加别的音乐或声音。场景：{✏️ 场景，例如黄昏的天台，城市的灯正一盏盏亮起}。表演者：{✏️ 在做什么，例如独自跳舞，副歌一来就转身看向镜头}。脸、发型和身材和 [📎 表演者] 完全一样。能量跟着歌走，安静处收着，起势处放开。剪切落在强拍上，不要每拍都切；最大的镜头变化留给音乐的爆点。画面在最后一个音上干脆停住。画面里不出现文字。",
         "input": {
@@ -2687,7 +2687,7 @@
         "prompt": "{✏️ 谁出了什么糗，例如一只猫把满满一杯牛奶从餐桌上碰下去}。0–1 秒：已经在发生，糗事刚开始。1–6 秒：在最糟的那一刻时间完全停住，像一张定格的照片：主体、溅出来的东西和正在掉落的东西都纹丝不动地悬在半空，画面里什么都不动；只有镜头在动，在同样的高度和距离上绕着这个定格的瞬间转一整圈，先从侧面、再从背后、再从另一侧看，最后回到正面。6–8 秒：时间恢复，糗事做完。只有一个光源。声音：冻住时突然安静，镜头环绕时一声低沉的呼啸，最后是摔碎的声音。画面里不出现文字。"
       },
       "beat-sync-outfit-change": {
-        "name": "踩着拍子转身换服装",
+        "name": "卡点转身换装",
         "description": "每次踩着拍子转身，服装和背景都换一套",
         "prompt": "[📎 人物] 做转身换装挑战：每一套造型里，脸、发型和身形都跟照片一样。主题依次是：{✏️ 4 个主题，例如街头、红毯、宇航员、骑士}。0–3 秒：穿着第一个主题的服装、站在它的背景前，面对镜头，已经跟着节拍在动。3–6 秒、6–9 秒、9–12 秒：每个节拍转一圈，再面对镜头时服装和背景都换成下一个主题。镜头固定在胸口高度，全身在画面里。光线均匀，颜色跟着每个背景变。声音：一首节奏清楚的欢快音乐，每次转身有一声呼啸。画面里不出现文字。",
         "input": {
@@ -2963,7 +2963,7 @@
       },
       "ambience-sfx-bed": {
         "name": "环境声床加拟音",
-        "description": "一个地点持续的环境声音，加几个拟音点",
+        "description": "一个地点持续的声音，再加几个拟音点",
         "prompt": "一段环境声床，地点是{✏️ 地点，例如老城区下雨的夜晚街道}。持续的那一层：{✏️ 持续的声音，例如雨打在石板路上、远处的车流}。里面有两三个拟音点：{✏️ 点状的声音，例如远处一扇门关上、近处有人走过}。每个声音都有远近，拟音点隔一阵出现一次，不踩节拍。没有音乐，没有人声。"
       },
       "voice-line": {
@@ -3217,7 +3217,7 @@
           },
           "partner": {
             "name": "搭档",
-            "note": "可选：添加第二个主要角色的图片；不添加的话，设定板上只画第一个主要角色。"
+            "note": "可选：添加第二个主要角色的图片；不添加的话，设定板上只画主角。"
           }
         }
       },
@@ -3282,7 +3282,7 @@
         "node": {
           "line": {
             "name": "台词",
-            "prompt": "(💡 先生成声音样本，再把它选进声音样本槽。这句台词生成后，再把它选进视频的驱动音频){✏️ 台词，原样要说的话，例如你不该回来的。}"
+            "prompt": "(💡 先生成声音样本，再把它选进声音样本槽。这句台词生成后，再把它选进视频的驱动音频槽){✏️ 台词，原样要说的话，例如你不该回来的。}"
           },
           "sample": {
             "name": "声音样本",
@@ -3717,7 +3717,7 @@
       "row": {
         "delete": "删除",
         "marquee": "框选",
-        "toggleSelect": "加入选中或取消选中",
+        "toggleSelect": "加入选中范围或从中移除",
         "nudge": "微移选中项",
         "nudgeFar": "移得更远",
         "pan": "平移",
@@ -4612,12 +4612,12 @@
       "look": {
         "title": "外观",
         "resetAll": "全部重置",
-        "part": "部位 {index}",
-        "defaultPart": "默认部位",
-        "loadingParts": "正在加载部位",
-        "partsUnavailable": "模型没有加载出来，部位暂时不能改",
-        "unlitNote": "这个部位不受光照，只能改颜色、图片和透明度",
-        "lineNote": "这个部位是线或点，只能改颜色和透明度",
+        "part": "部件 {index}",
+        "defaultPart": "默认部件",
+        "loadingParts": "正在加载部件",
+        "partsUnavailable": "模型没有加载出来，部件暂时不能改",
+        "unlitNote": "这个部件不受光照，只能改颜色、图片和透明度",
+        "lineNote": "这个部件是线或点，只能改颜色和透明度",
         "presets": {
           "matte": "哑光",
           "glossy": "光泽",
@@ -4640,19 +4640,19 @@
         "transmission": "透光",
         "emission": "发光",
         "emissionIntensity": "发光强度",
-        "resetPart": "重置这个部位",
-        "imageFailed": "有部位的图片没有加载出来。",
-        "imageOverLimit": "有部位的图片超出了这个对象的图片上限，没有显示。",
+        "resetPart": "重置这个部件",
+        "imageFailed": "有些部件的图片没有加载出来。",
+        "imageOverLimit": "有些部件的图片会让这个对象超出图片上限，所以没有显示。",
         "pictureReadFailed": "无法读取 {filename}，请重试。",
-        "objectTexturesTooLarge": "这个对象的图片加起来要用 {actual} MiB，上限是 {allowed} MiB。请换一张小一点的图片，或先移除其他部位的图片。",
+        "objectTexturesTooLarge": "这个对象的图片加起来要用 {actual} MiB，上限是 {allowed} MiB。请换一张小一点的图片，或先移除其他部件的图片。",
         "objectGone": "图片已上传，但对象已被删除或锁定；图片在项目图片里",
-        "partChanged": "图片已上传，但这个部位的图片在上传期间被换了；图片在项目图片里",
+        "partChanged": "图片已上传，但这个部件的图片在上传期间被换了；图片在项目图片里",
         "pickSpaceClosed": "空间已关闭，图片没有放上去",
         "pickObjectGone": "对象已被删除，图片没有放上去",
         "checking": "正在检查",
-        "partLimit": "这个对象最多给 {max} 个部位改外观。",
-        "partNotEditable": "这个部位不能修改。",
-        "uploadedPartLimit": "图片已上传，但这个对象已有 {max} 个部位改过外观；图片在项目图片里"
+        "partLimit": "这个对象最多给 {max} 个部件改外观。",
+        "partNotEditable": "这个部件不能修改。",
+        "uploadedPartLimit": "图片已上传，但这个对象已有 {max} 个部件改过外观；图片在项目图片里"
       },
       "pose": {
         "title": "姿势",
@@ -4778,8 +4778,8 @@
       "proposalBusy": "正在提交另一次生成。",
       "readOnlyCreate": "查看者和评论者不能添加、导入或生成模型。",
       "force": {
-        "low_poly_skips_parts": "智能低面数不拆分部位。",
-        "parts_geometry_only": "拆分部位只生成几何。",
+        "low_poly_skips_parts": "智能低面数不拆分部件。",
+        "parts_geometry_only": "拆分部件只生成几何。",
         "pbr_needs_texture": "PBR 需要贴图。",
         "fast_uses_v35": "快速贴图只有 v3.5。"
       },
@@ -4791,12 +4791,12 @@
         "prompt": "提示词",
         "promptPlaceholder": "描述你想生成的 3D 模型",
         "views": "参考图片",
-        "viewsHint": "视图按正、左、后、右的顺序填写。只有正面视图时用单张图片生成模型，有其他视图时用多视图生成模型。",
+        "viewsHint": "视图按正面、左侧、背面、右侧的顺序填写。只有正面视图时用单张图片生成模型，有其他视图时用多视图生成模型。",
         "view": {
           "front": "正面",
-          "left": "左",
-          "back": "后",
-          "right": "右"
+          "left": "左侧",
+          "back": "背面",
+          "right": "右侧"
         },
         "required": "必填",
         "upload": "上传",
@@ -5870,7 +5870,7 @@
     "distributionTitle": "分给了哪些工作室",
     "overviewEmpty": {
       "title": "买了积分之后，还要指定给某个工作室才能消耗",
-      "body": "左侧「购买积分」可以充值；充完在「指定」里把每个积分包分给要用它的工作室。"
+      "body": "左侧「购买积分」可以充值；充完在「指定」里把每个积分包分给将消耗它的工作室。"
     },
     "lotsEmpty": "还没有积分。",
     "lotsEmptyNotice": {
