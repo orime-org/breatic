@@ -10,7 +10,8 @@
  * 300 s precheck; at main's Cloudflare prices that is
  * 300 x (4 x 0.0000025 + 8 x 0.00000007) + 300 x 0.5 x 0.00002 = 0.006168 USD,
  * held as that USD's credits. The multiplier is large so the credits clear the
- * task minimum. Domain is the real one apart from the asset ledger.
+ * task minimum. Domain is the real one apart from the asset ledger and the
+ * presentation read.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -28,14 +29,16 @@ vi.mock("@breatic/core", async (importOriginal) => {
     getConfig: config,
     env: new Proxy({}, { get: (_target, prop: string) => config()[prop] }),
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-    // Main's public config/mini-tools.yaml: one set of Cloudflare prices and sizes.
-    getMiniToolsConfig: () => ({
-      report_grace_ms: 10_000,
-      prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
-      classes: { MiniToolContainerStd1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
-      ops: { crop: { container_class: "MiniToolContainerStd1", precheck_seconds: 300 } },
-      join_max_clips: 20,
-    }),
+    // Main's public config/mini-tools.yaml, with the Cloudflare prices, the Std1 size and the crop precheck this case pins.
+    getMiniToolsConfig: () => {
+      const real = actual.getMiniToolsConfig();
+      return {
+        ...real,
+        prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
+        classes: { ...real.classes, MiniToolContainerStd1: { ...real.classes.MiniToolContainerStd1, vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
+        ops: { ...real.ops, crop: { ...real.ops.crop, container_class: "MiniToolContainerStd1", precheck_seconds: 300 } },
+      };
+    },
     getStorageAdapter: async () => ({
       keyFromUrl: (url: string): string | null => (url.startsWith("https://assets.example.com/") ? url.slice("https://assets.example.com/".length) : null),
     }),
@@ -45,8 +48,10 @@ vi.mock("@breatic/core", async (importOriginal) => {
 vi.mock("@breatic/domain", async (importOriginal) => ({
   ...(await importOriginal<typeof domainModule>()),
   assetRepo: {
-    findLiveByStorageKey: vi.fn(async (key: string) => ({ storageKey: key, kind: "video", sizeBytes: 10_000_000, durationSeconds: 5 })),
+    findLiveByStorageKey: vi.fn(async (key: string) => ({ storageKey: key, kind: "video", sizeBytes: 10_000_000, durationSeconds: 5, contentHash: "c".repeat(64) })),
   },
+  // An opaque source with no presentation yet, as main's alpha admission tests read one.
+  readPresentation: vi.fn(async () => ({ presentation: null, preparation: { failure: null } })),
 }));
 
 import { creditsForUsd } from "@breatic/domain";
