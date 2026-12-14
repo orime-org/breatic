@@ -313,6 +313,21 @@ describe("the termbase word is the concept's own and exceptions are per language
     ).toEqual(['locales/ja.json a names voice without "声"']);
   });
 
+  it("still takes the word inside the longer word of a concept the same key names", () => {
+    expect(
+      findings(
+        [
+          { id: "frame", en: "\\bframe\\b", approved: { ja: "フレーム" }, forbidden: {} },
+          { id: "end-frame", en: "\\bend frame\\b", approved: { ja: "最後のフレーム" }, forbidden: {} },
+        ],
+        {
+          "locales/en.json": JSON.stringify({ a: "End frame", b: "Frame rate" }),
+          "locales/ja.json": JSON.stringify({ a: "最後のフレーム", b: "最後のフレームの速さ" }),
+        },
+      ),
+    ).toEqual(['locales/ja.json b names frame without "フレーム"']);
+  });
+
   it("takes a compound that does not contain the approved word as the concept's word", () => {
     expect(
       findings([{ id: "frame", en: "\\bframe\\b", approved: { "zh-TW": "影格" }, forbidden: {}, compounds: { "zh-TW": ["首幀"] } }], {
