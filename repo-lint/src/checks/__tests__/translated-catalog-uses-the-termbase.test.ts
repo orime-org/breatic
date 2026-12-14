@@ -10,19 +10,19 @@ const TERMBASE = "repo-lint/src/termbase.json";
 const ENTRIES = [
   { id: "credits", en: "\\bcredits?\\b", approved: { "zh-TW": "點數" }, forbidden: { "zh-TW": ["積分"] } },
   { id: "save", en: "\\bsav(e|ed|ing)\\b", approved: { "zh-CN": "保存" }, forbidden: { "zh-CN": ["存"] }, compounds: { "zh-CN": ["存储"] } },
-  { id: "send", en: "\\bsen[dt]\\b", approved: { "zh-TW": "傳送" }, forbidden: { "zh-TW": ["寄"] } },
-  { id: "send-mail", keys: ["auth.sentCode"], approved: { "zh-TW": "寄" }, forbidden: { "zh-TW": ["傳送"] } },
+  { id: "send", family: "send", en: "\\bsen[dt]\\b", approved: { "zh-TW": "傳送" }, forbidden: { "zh-TW": ["寄"] } },
+  { id: "send-mail", family: "send", keys: ["auth.sentCode"], approved: { "zh-TW": "寄" }, forbidden: { "zh-TW": ["傳送"] } },
   { id: "reference", en: "\\breferences?\\b", except: ["model-catalog:descriptions.m1"], approved: { ja: "参照" }, forbidden: { ja: ["参考"] } },
 ];
 
 /**
  * Runs the check over the given English and translated catalogs.
  * @param files Repo-relative path to contents, without the termbase.
- * @returns The keys it reports, each with the word it found.
+ * @returns The catalog keys it reports, each with the word it found.
  */
 function reported(files: Record<string, string>): string[] {
   const context = fakeContext({ [TERMBASE]: JSON.stringify(ENTRIES), ...files });
-  return translatedCatalogUsesTheTermbase.run(context).map((one) => one.message.split(": write")[0] ?? "");
+  return translatedCatalogUsesTheTermbase.run(context).filter((one) => one.file !== TERMBASE).map((one) => one.message.split(": write")[0] ?? "");
 }
 
 describe("translated-catalog-uses-the-termbase (inner#2384)", () => {
@@ -80,5 +80,128 @@ describe("translated-catalog-uses-the-termbase (inner#2384)", () => {
         "locales/template-styles/zh-TW.json": JSON.stringify({ s: { name: "點數", body: "積分" } }),
       }),
     ).toEqual(['canvas.template.t.name reads "積分" where the termbase says "點數" (credits)']);
+  });
+});
+
+/**
+ * Runs the check with a termbase of its own.
+ * @param entries The termbase.
+ * @param files Repo-relative path to contents, without the termbase.
+ * @returns Each finding's file and the message up to its advice.
+ */
+function findings(entries: unknown[], files: Record<string, string>): string[] {
+  const context = fakeContext({ [TERMBASE]: JSON.stringify(entries), ...files });
+  return translatedCatalogUsesTheTermbase.run(context).map((one) => `${one.file} ${one.message.split(": ")[0] ?? ""}`);
+}
+
+describe("the termbase holds together (inner#2384 round 13)", () => {
+  const catalogs = {
+    "locales/en.json": JSON.stringify({ a: "Your {tier} access", b: "Unassign the credits", c: "Sent", d: "Sent to your inbox" }),
+    "locales/zh-CN.json": JSON.stringify({ a: "你的{tier}授权", b: "取消指定积分", c: "已发出", d: "已寄到邮箱" }),
+  };
+
+  it("reports a key the termbase lists that is no screen text, and a pattern that matches none", () => {
+    expect(
+      findings(
+        [
+          { id: "ghost", keys: ["nowhere.key"], approved: { "zh-CN": "幽灵" }, forbidden: {} },
+          { id: "never", en: "\\bnever-said\\b", approved: { "zh-CN": "从未" }, forbidden: {} },
+        ],
+        catalogs,
+      ),
+    ).toEqual([`${TERMBASE} ghost lists "nowhere.key", which is no screen text key`, `${TERMBASE} never matches no screen text`]);
+  });
+
+  it("matches the English with its placeholders kept", () => {
+    expect(findings([{ id: "access", en: "\\{tier\\} access", approved: { "zh-CN": "权益" }, forbidden: { "zh-CN": ["授权"] } }], catalogs)).toEqual([
+      'locales/zh-CN.json a reads "授权" where the termbase says "权益" (access)',
+    ]);
+  });
+
+  it("reports a word an entry both forbids and keeps as a compound", () => {
+    expect(
+      findings([{ id: "shot", en: "\\bsent\\b", approved: { "zh-CN": "镜头" }, forbidden: { "zh-CN": ["分镜"] }, compounds: { "zh-CN": ["分镜"] } }], catalogs),
+    ).toContain(`${TERMBASE} shot forbids "分镜" and keeps it as a compound in zh-CN`);
+  });
+
+  it("takes out only the kept words that contain a forbidden phrase, so another concept's word does not hide it", () => {
+    expect(
+      findings(
+        [
+          { id: "assign", en: "assign", approved: { "zh-CN": "指定" }, forbidden: {} },
+          { id: "unassign", en: "\\bunassign", approved: { "zh-CN": "解除指定" }, forbidden: { "zh-CN": ["取消指定"] } },
+        ],
+        catalogs,
+      ),
+    ).toEqual(['locales/zh-CN.json b reads "取消指定" where the termbase says "解除指定" (unassign)']);
+  });
+
+  it("reports a key named by two concepts of different words where one forbids what the other approves", () => {
+    expect(
+      findings(
+        [
+          { id: "send", family: "send", en: "\\bsent\\b", approved: { "zh-CN": "发出" }, forbidden: {} },
+          { id: "mail", family: "mail", en: "\\binbox\\b", approved: { "zh-CN": "寄" }, forbidden: { "zh-CN": ["发出"] } },
+          { id: "post", family: "post", en: "\\bsent to\\b", approved: { "zh-CN": "邮" }, forbidden: { "zh-CN": ["发出"] } },
+        ],
+        catalogs,
+      ),
+    ).toContain(`${TERMBASE} d is named by send and post, and post forbids "发出", which send approves in zh-CN`);
+  });
+
+  it("gives a key listed by one sense to that sense alone, and reports a key of the word no sense claims", () => {
+    expect(
+      findings(
+        [
+          { id: "send", family: "send", en: "\\bsent\\b", keys: ["c"], approved: { "zh-CN": "发出" }, forbidden: { "zh-CN": ["寄"] } },
+          { id: "send-mail", family: "send", en: "\\bsent\\b", keys: [], except: [], approved: { "zh-CN": "寄" }, forbidden: { "zh-CN": ["发出"] } },
+        ],
+        catalogs,
+      ),
+    ).toEqual([`${TERMBASE} d is unclassified for send`]);
+  });
+
+  it("reads a template prompt's note to the user as screen text and holds the names it gives to the screen's", () => {
+    expect(
+      findings([{ id: "credits", en: "\\bcredits?\\b", approved: { "zh-CN": "积分" }, forbidden: { "zh-CN": ["点数"] } }], {
+        "locales/en.json": JSON.stringify({
+          canvas: { template: { t: { prompt: "(💡 Generate Fighter sheet first, it spends credits)A fight", node: { s: { name: "Fighter sheet" } } } } },
+        }),
+        "locales/zh-CN.json": JSON.stringify({
+          canvas: { template: { t: { prompt: "(💡 先生成角色设定，会花点数)一场打斗", node: { s: { name: "角色设定板" } } } } },
+        }),
+      }),
+    ).toEqual([
+      'locales/zh-CN.json canvas.template.t.prompt#note reads "点数" where the termbase says "积分" (credits)',
+      'locales/zh-CN.json canvas.template.t.prompt#note does not name "角色设定板", the screen name of "Fighter sheet"',
+    ]);
+  });
+
+  it("reads a model value's English from its key, a switch hint and a voice from the model YAML", () => {
+    expect(
+      findings([{ id: "reference", en: "\\breferences?\\b", approved: { ja: "参照" }, forbidden: { ja: ["参考"] } }], {
+        "config/models/tts/models.yaml": [
+          "voices:",
+          '  - id: "v1"',
+          '    description: "Reads every reference aloud"',
+          "models:",
+          '  - name: "m1"',
+          "    params:",
+          "      prime:",
+          '        description: "Keeps each reference"',
+          "        switches_model: true",
+        ].join("\n"),
+        "locales/en.json": JSON.stringify({}),
+        "locales/model-catalog/ja.json": JSON.stringify({
+          values: { "Reference image": "参考画像" },
+          switchHints: { "m1.prime": "参考を保つ" },
+          voices: { v1: "参考を読み上げる" },
+        }),
+      }),
+    ).toEqual([
+      'locales/model-catalog/ja.json model-catalog:values.Reference image reads "参考" where the termbase says "参照" (reference)',
+      'locales/model-catalog/ja.json model-catalog:switchHints.m1.prime reads "参考" where the termbase says "参照" (reference)',
+      'locales/model-catalog/ja.json model-catalog:voices.v1 reads "参考" where the termbase says "参照" (reference)',
+    ]);
   });
 });

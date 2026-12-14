@@ -244,7 +244,7 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
         spaced: "3 本まで、{n} 秒、合計 {count, plural, other {# 件}}、Prime で実行",
         marks: "「Word」を開く。3、4 本。30°の角度。Aメロと4コマ",
         select: "{role, select, editor {編集者} other {メンバー}}として参加",
-        named: "{actor}さんが{tool}を{when}に実行",
+        named: "{actor}さんが{tool}を {when} に実行",
         counted: "{used}個まで",
         canvas: { template: { x: { prompt: "人物 3 人が並ぶ。[Push in] 寄る", text: "人物3人が並ぶ" }, y: { prompt: "[📎 キャラクター A] と[📎 クリップ B]が並ぶ" } } },
       }),
@@ -275,6 +275,23 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
       'locales/zh-CN.json hyphen reads "-" between two values',
       'locales/zh-TW.json wave reads "~" between two values',
       'locales/ja.json hyphen reads "-" between two values',
+    ]);
+  });
+
+  it("treats before, after and when as numbers, the middle dot as a mark, a lone letter in a prompt as a glyph and a prompt's note as screen text (inner#2384 round 13)", () => {
+    const context = fakeContext({
+      "locales/ja.json": JSON.stringify({
+        shot: "ショット {n} · {before}秒 → {after}秒",
+        published: "新しいバージョンは{when}に公開されました。",
+        list: "SSO・監査・知的財産補償",
+        canvas: { template: { x: { prompt: "(💡 先にシーン2を生成してください)暗 X # M のように重ねる。で M# を打つ。人物 3 人" } } },
+      }),
+    });
+    expect(translatedCatalogReadsInItsLanguage.run(context).map((one) => `${one.file} ${one.message.split(":")[0]}`)).toEqual([
+      'locales/ja.json shot sets "0秒" tight',
+      'locales/ja.json published sets "は0" tight',
+      'locales/ja.json canvas.template.x.prompt sets "ン2" tight',
+      'locales/ja.json canvas.template.x.prompt spaces "物 3"',
     ]);
   });
 });
