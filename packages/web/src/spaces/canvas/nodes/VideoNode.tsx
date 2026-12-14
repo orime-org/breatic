@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useCanvasActions } from '@web/spaces/canvas/canvas-actions';
 import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
+import { DraftBadge } from '@web/spaces/canvas/nodes/_shared/DraftBadge';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { createVideoPresentationRecovery } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/video-presentation-query';
@@ -170,6 +171,7 @@ export const VideoNode = React.memo(function VideoNode({
       onRename={onRename}
       testId='video-node'
       resolution={resolution}
+      headerBadge={data.draft === undefined ? undefined : <DraftBadge draft={data.draft} selected={selected} />}
     >
       <NodeContent
         hasContent={hasContent}
