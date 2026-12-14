@@ -385,7 +385,10 @@ test('a Timeline clip shows the cover and Preparing video… and then plays the 
     const clipId = await addProjectTimelineVideo(page, assetId);
     const video = timelineVideoOf(page, clipId);
     await expect(outlet.getByTestId(`timeline-preview-note-${clipId}`)).toContainText('Preparing video…', { timeout: 60_000 });
-    await expect(video).toHaveAttribute('src', original);
+    // The original plays in CORS mode so the preview's audio graph can read its sound (`corsUrl` in media-layer-controller.ts).
+    const corsOriginal = new URL(original);
+    corsOriginal.searchParams.set('cors', '1');
+    await expect(video).toHaveAttribute('src', corsOriginal.href);
     await stillPreparing(c, original);
     await expect(video).toHaveAttribute('poster', /^https?:\/\//);
     const carrier = await playbackOf(page, c.projectId, original);

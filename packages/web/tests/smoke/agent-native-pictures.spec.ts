@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { expect, type Page } from 'playwright/test';
 import type { ChatAttachedChip } from '@breatic/shared';
-import { stateFile, test } from '../helpers/slot';
+import { recordUploadEndings, stateFile, test } from '../helpers/slot';
 import { startNewConversation } from '../helpers/conversation';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { dropFile, uniquePicture, watchQueuedFinish } from '../helpers/upload';
@@ -102,6 +102,8 @@ async function attachCanvasSource(page: Page, spaceId: string, sourceUrl: string
 test('refuses an equivalent picture URL from another Studio @needs-model @needs-storage @needs-ingest', async ({ page, browser }) => {
   test.setTimeout(300_000); // A second Studio uploads the source before the real Agent refusal is checked.
   const otherContext = await browser.newContext({ storageState: stateFile('B') });
+  // `uploadCanvasSample` waits for the upload's `upload:ended` message, which this script records.
+  await otherContext.addInitScript(recordUploadEndings);
   const otherPage = await otherContext.newPage();
   let ownerSpace = '';
   let userSpace = '';

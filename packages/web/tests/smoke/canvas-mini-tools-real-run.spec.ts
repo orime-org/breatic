@@ -326,7 +326,11 @@ const RUNS: Run[] = [
   { label: 'denoise', tool: 'video.audio-denoise', source: 'short720.mp4', outputs: 1 },
   { label: 'stabilize', tool: 'video.stabilize', source: 'shaky.mp4', outputs: 1 },
   { label: 'hdr', tool: 'video.hdr', source: 'short720.mp4', outputs: 1 },
-  { label: 'speed a minute of 1080p', tool: 'video.speed', source: 'long1080.mp4', outputs: 1 },
+  // Four steps of 0.25 from the default 1× play the minute at 2×, so the result runs about 30 s.
+  {
+    label: 'speed a minute of 1080p', tool: 'video.speed', source: 'long1080.mp4',
+    keys: [{ slider: 'mini-tool-param-rate-slider', key: 'ArrowRight', times: 4 }], outputs: 1,
+  },
   { label: 'denoise a silent video', tool: 'video.audio-denoise', source: 'silent.mp4', outputs: 1, fails: 'no_audio_track' },
 ];
 
