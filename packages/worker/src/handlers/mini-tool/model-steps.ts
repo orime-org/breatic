@@ -32,7 +32,8 @@ import { storedKeyFailure } from "@worker/handlers/stored-failure.js";
 import { MediaRunFailed, runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { entryOf } from "@worker/handlers/model-params.js";
-import { mediaRunner, sourceOf } from "@worker/handlers/model-task.js";
+import { mediaRunner } from "@worker/handlers/model-task.js";
+import { sourceOf } from "@worker/handlers/source-of.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 export { modelStepCategory, type ModelAsyncRejection, type ModelStepCategory } from "@worker/handlers/mini-tool/run-failure.js";

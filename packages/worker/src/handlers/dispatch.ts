@@ -118,6 +118,7 @@ import {
 } from "@worker/handlers/transcribe-question.js";
 import { reportFirstGeneration } from "@worker/handlers/first-generation.js";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
+import { draftBaseOf, draftInfoOf } from "@worker/handlers/draft-info.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
 import { takeRunStepJob, type RunStepJob } from "@worker/handlers/run-step.js";
 
@@ -164,6 +165,8 @@ export interface RunDone {
   recordAs?: RecordAs;
   /** The nodes the run made no output for, each with its reason (inner#2082). */
   missing?: MissingOutput[];
+  /** The gateway's reference to the Seedance 2.5 draft the run made (inner#2410); kept off the node and the history. */
+  draftRef?: string;
 }
 
 /** The kind of medium a URL's file extension names, for an output the upstream gave no type. */
@@ -264,8 +267,10 @@ export function produced(
   );
   // A step provider gave up is not charged; what it cost stays in the log.
   if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
+  const draftRef = done.values?.[0];
+  const drafted = draftRef === undefined ? {} : { draftRef };
   const produce: RunProduce = {
-    result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
+    result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing, ...drafted },
     ...pricedCosts(taskId, done.costs),
     servedBy: done.servedBy,
     ...((keyId !== null || llmKeyId !== null) && {
@@ -286,6 +291,7 @@ export function produced(
         ...(done.notice && { notice: done.notice }),
         passedOverCosts: done.passedOverCosts,
         ...missing,
+        ...drafted,
       },
       inline: written.map((output) => (output.kind === "bytes" ? new Blob([Buffer.from(output.bytes)]) : undefined)),
     },
@@ -298,7 +304,7 @@ export function produced(
  * @returns The run.
  */
 function produceOf(runDone: RunDone): RunProduce {
-  const { outputs: _outputs, model, notice, passedOverCosts: _passed, missing: _missing, ...priced } = runDone;
+  const { outputs: _outputs, model, notice, passedOverCosts: _passed, missing: _missing, draftRef: _draftRef, ...priced } = runDone;
   return { ...priced, result: { outputs: [], model, ...(notice !== undefined && { notice }) } };
 }
 
@@ -1238,7 +1244,8 @@ async function cellStandingOf(taskId: string, step: Pick<upstreamStepRepo.Upstre
     logger.error({ taskId, cell: step.position }, "persist_failed_no_charge");
     return await storageFailedCell(step, deadlineAt);
   }
-  await upstreamStepRepo.markDone(step.id, { stored: storedOutput });
+  // A draft's reference stays on its own result's step, where a final of that result reads it (inner#2410).
+  await upstreamStepRepo.markDone(step.id, { stored: storedOutput, ...(runDone.draftRef !== undefined && { draftRef: runDone.draftRef }) });
   return { state: "done", index: step.position, output: storedOutput, runDone };
 }
 
@@ -1684,6 +1691,8 @@ async function finishStanding(storing: Omit<StoringRun, "grants">, standing: Exc
       model: runDone.model,
       ...(runDone.notice !== undefined && { notice: runDone.notice }),
       ...(runDone.missing !== undefined && { missing: runDone.missing }),
+      // A final of this draft reads the reference here (inner#2410).
+      ...(runDone.draftRef !== undefined && { draftRef: runDone.draftRef }),
     },
     outputs: standing.outputs,
   });
@@ -2460,6 +2469,8 @@ export async function recordGenerationForNodes(
   // A mini-tool run writing several nodes splits what it was charged across the nodes that got a result, so their
   // rows add up to it rather than each carrying the whole charge.
   const charged = ctx.metadata.credits;
+  // A Seedance 2.5 draft's results each say which draft they are; the gateway's reference stays on the task (inner#2410).
+  const draftBase = await draftBaseOf(ctx.taskId, ctx.metadata.model, ctx.metadata.params);
   const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
   const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];
   const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
@@ -2482,14 +2493,18 @@ export async function recordGenerationForNodes(
     /** The history row holding this result, which the task row points at. */
     let historyId: string | undefined;
     // A run of several results keeps one history row per result that succeeded, each under its place in the run.
+    const drafted = (each: NodeTaskResult, index: number): NodeTaskResult => (draftBase === undefined ? each : { ...each, draft: draftInfoOf(draftBase, index) });
     const recorded = o.cells === undefined
-      ? (result === null ? [] : [{ index: 0, result, credits: undefined }])
-      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output), credits: cell.credits }] : []));
+      ? (result === null ? [] : [{ index: 0, result: drafted(result, 0), credits: undefined }])
+      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: drafted(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
     // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
     const total = ctx.metadata.credits;
     const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
     // Each row of a run of several also keeps the run's cells, so restoring it brings back the node's strip (inner#2037).
-    const cells = o.cells?.map(nodeCellOf);
+    const cells = o.cells?.map((cell) => {
+      const node = nodeCellOf(cell);
+      return node.status === "done" ? { ...node, result: drafted(node.result, cell.index) } : node;
+    });
     if (recorded.length > 0) {
       try {
         for (const [i, { index, result: each, credits }] of recorded.entries()) {
@@ -2507,6 +2522,7 @@ export async function recordGenerationForNodes(
               ...ctx.metadata,
               ...(share !== undefined && { credits: share }),
               ...(cells !== undefined && { results: cells, resultIndex: index }),
+              ...(each.draft !== undefined && { draft: each.draft }),
             },
             media: each,
           });
@@ -2541,7 +2557,8 @@ export async function recordGenerationForNodes(
             nodeId: o.nodeId,
             outcome: "done",
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
-            result,
+            // The node shows the run's first result, so it says which draft that one is.
+            result: drafted(result, recorded[0]?.index ?? 0),
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
             ...(cells !== undefined && { results: cells }),
           };
