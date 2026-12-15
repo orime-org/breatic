@@ -24,7 +24,7 @@ import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 import { X } from 'lucide-react';
 
-import type { ProjectRole } from '@breatic/shared';
+import { canEditContent, type ProjectRole } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
@@ -53,6 +53,7 @@ import {
   type DraftTarget,
 } from '@web/stores/annotation-draft';
 import type { OpenAnnotationDraft } from '@web/stores/canvas-session';
+import { useAssignAnnotation } from '@web/features/annotation-assign/assign-host';
 import {
   annotationRights,
   canPostAnnotations,
@@ -164,6 +165,13 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   const notify = useAnnotationNotices();
   const dataRef = React.useRef(data);
   dataRef.current = data;
+  const assign = useAssignAnnotation();
+  const assignNote = React.useCallback(
+    (conversationId: string): void => {
+      assign(conversationId, () => ({ surface: 'canvas-sticky', nodeId, sticky: dataRef.current, nameOf }));
+    },
+    [assign, nodeId, nameOf],
+  );
   const rewriteGroup = React.useCallback(
     (replyId?: string): string => annotationSendGroup(docName.canvasSpace(projectId, spaceId), `rewrite:${nodeId}${replyId === undefined ? '' : `:${replyId}`}`),
     [nodeId, projectId, spaceId],
@@ -379,6 +387,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         // (inner#2291); a sticky joins no group, so its own lock is the one.
         onDelete={() => remove()}
         onDraft={apply}
+        {...(canEditContent(role) ? { onAssign: assignNote } : {})}
       />
 
       {data.replies.length === 0 ? null : (

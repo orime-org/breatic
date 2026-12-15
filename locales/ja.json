@@ -6167,6 +6167,14 @@
       "spaceGone": "この Space は削除されました",
       "commentGone": "このコメントは削除されました",
       "threadGone": "この注釈は削除されました"
+    },
+    "assign": {
+      "entry": "Agent に割り当て",
+      "instruction": "この注釈に沿って対応してください。",
+      "assignedReply": "自分の Agent「{name}」に割り当てました",
+      "finishedReply": "自分の Agent「{name}」が対応を終えました",
+      "loading": "Agent を読み込んでいます…",
+      "menuTitle": "自分の Agent に割り当て"
     }
   },
   "annotationSend": {

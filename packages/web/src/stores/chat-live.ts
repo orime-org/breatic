@@ -101,6 +101,30 @@ function scheduleSync(shown: Showing): void {
   }, shown.intervalMs);
 }
 
+/** Where a conversation on screen stood at a sync. */
+export interface ChatSynced {
+  projectId: string;
+  conversationId: string;
+  running: boolean;
+  awaiting: boolean;
+}
+
+/** Whoever hears each sync answer of the conversation on screen. */
+const syncWatchers = new Set<(synced: ChatSynced) => void>();
+
+/**
+ * Hear each sync answer of the conversation on screen (inner#2413: the page
+ * checks then whether an assignment's turn ended).
+ * @param watch - Takes each answer.
+ * @returns Stops hearing.
+ */
+export function watchChatSyncs(watch: (synced: ChatSynced) => void): () => void {
+  syncWatchers.add(watch);
+  return () => {
+    syncWatchers.delete(watch);
+  };
+}
+
 /**
  * Ask where the conversation on screen stands, and act on the answer: the
  * waiting area takes what the server holds, and a run that holds it is
@@ -124,6 +148,7 @@ async function syncNow(conversationId: string): Promise<void> {
     if (showing !== shown) return;
     shown.intervalMs = seen.next_sync_ms;
     chatWaiting.fromSync(conversationId, { pending: seen.pending, awaiting: seen.awaiting, blocked: seen.blocked === 'credits', ownKey: seen.own_key ?? null, capNote: capNoteOf(seen) });
+    for (const watch of syncWatchers) watch({ projectId: shown.projectId, conversationId, running: seen.running, awaiting: seen.awaiting });
     // Shown again with no run holding it: a run that ended while it was away
     // is in the history only. An attach under way reads it before its run and
     // again after; a read of ours landing during that run would replace the
@@ -239,6 +264,14 @@ export interface Sending {
   spaces: ChatSpaceContext;
   /** The model the conversation is answered by, as the picker last set it (#1363). */
   model?: string;
+  /** The id to send it under, when the caller must know it before the answer (an assignment, inner#2413). */
+  id?: string;
+}
+
+/** How a message is sent. */
+export interface SendOptions {
+  /** Leave the box and the tray as they are: the message did not come from them (an assignment, inner#2413). */
+  keepDraft?: boolean;
 }
 
 /** How a send ended: answered, refused, or let go with no answer to act on. */
@@ -250,13 +283,14 @@ const sendChains = new Map<string, Promise<unknown>>();
 /**
  * Send one message and act on the answer.
  * @param sending - What is sent, and where.
+ * @param options - How it is sent.
  * @returns How it ended.
  */
-async function sendOne(sending: Sending): Promise<SendOutcome> {
+async function sendOne(sending: Sending, options: SendOptions): Promise<SendOutcome> {
   const { projectId, conversationId, words, chips, spaces, model } = sending;
   // Made at the press and carried by every re-send, so the server takes the
   // message once however often it arrives (inner#1717).
-  const id = newId();
+  const id = sending.id ?? newId();
   markFlag('sending', conversationId, true);
   try {
     const outcome = await runOnce<object, ChatSendAnswer>(`chat-send:${conversationId}:${id}`, {
@@ -273,8 +307,10 @@ async function sendOne(sending: Sending): Promise<SendOutcome> {
         // The server holds the message now, so it leaves the box, and the
         // items it carried leave with it (an item attached after the press is
         // for the next message).
-        conversationRuntime.setDraft(conversationId, '');
-        chatAttachments.removeSent(conversationId, chips);
+        if (options.keepDraft !== true) {
+          conversationRuntime.setDraft(conversationId, '');
+          chatAttachments.removeSent(conversationId, chips);
+        }
         chatWaiting.fromSend(conversationId, answer.pending);
         spaceReadWatcher.forget(conversationId);
         if (answer.running && isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
@@ -343,11 +379,12 @@ export const chatLive = {
    * Send a message to a conversation, once the one this page sent before it
    * was answered.
    * @param sending - What is sent, and where.
+   * @param options - How it is sent.
    * @returns How it ended.
    */
-  send(sending: Sending): Promise<SendOutcome> {
+  send(sending: Sending, options: SendOptions = {}): Promise<SendOutcome> {
     const before = sendChains.get(sending.conversationId) ?? Promise.resolve();
-    const mine = before.then(() => sendOne(sending));
+    const mine = before.then(() => sendOne(sending, options));
     const chained = mine.catch(() => undefined);
     sendChains.set(sending.conversationId, chained);
     void chained.then(() => {

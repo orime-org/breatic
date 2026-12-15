@@ -34,8 +34,40 @@ export function AnnotationPlaceProvider({ place, children }: { place: Annotation
   return <AnnotationPlaceContext.Provider value={place}>{children}</AnnotationPlaceContext.Provider>;
 }
 
+/**
+ * The Space the annotations below are written in.
+ * @returns It, or null outside a Space.
+ */
+export function useAnnotationPlace(): AnnotationPlace | null {
+  return React.useContext(AnnotationPlaceContext);
+}
+
 /** Sends the notices for one write. */
 export type NotifyAnnotationWrite = (write: AnnotationWrite, target: AnnotationTarget, text: string) => void;
+
+/**
+ * Send the notices one landed write calls for; a failed request says the notice was not sent.
+ * @param place - The Space it was written in.
+ * @param write - The write.
+ * @param target - Where the annotation is.
+ * @param text - What was written, for the excerpt.
+ * @param failedMessage - What a failed request says.
+ */
+export function sendAnnotationNotices(place: AnnotationPlace, write: AnnotationWrite, target: AnnotationTarget, text: string, failedMessage: string): void {
+  const { mentions, replies } = noticeRecipients(write);
+  if (mentions.length === 0 && replies.length === 0) return;
+  annotationNoticesApi
+    .send(place.projectId, {
+      mentions,
+      replies,
+      space: { id: place.spaceId, name: spaceNameOf(place.projectId, place.spaceId), type: place.spaceType },
+      target,
+      excerpt: annotationNoticeExcerpt(text),
+    })
+    .catch(() => {
+      toast.warning(failedMessage);
+    });
+}
 
 /**
  * The function that sends a write's notices; it does nothing outside a Space.
@@ -46,20 +78,7 @@ export function useAnnotationNotices(): NotifyAnnotationWrite {
   const t = useTranslation();
   return React.useCallback<NotifyAnnotationWrite>(
     (write, target, text) => {
-      if (place === null) return;
-      const { mentions, replies } = noticeRecipients(write);
-      if (mentions.length === 0 && replies.length === 0) return;
-      annotationNoticesApi
-        .send(place.projectId, {
-          mentions,
-          replies,
-          space: { id: place.spaceId, name: spaceNameOf(place.projectId, place.spaceId), type: place.spaceType },
-          target,
-          excerpt: annotationNoticeExcerpt(text),
-        })
-        .catch(() => {
-          toast.warning(t('annotation.mention.noticeFailed'));
-        });
+      if (place !== null) sendAnnotationNotices(place, write, target, text, t('annotation.mention.noticeFailed'));
     },
     [place, t],
   );

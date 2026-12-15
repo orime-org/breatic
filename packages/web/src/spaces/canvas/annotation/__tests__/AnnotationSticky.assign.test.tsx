@@ -16,6 +16,7 @@ import type { ProjectRole } from '@breatic/shared';
 
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
 import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
 import { CanvasContext } from '@web/spaces/canvas/canvas-context';
@@ -57,25 +58,27 @@ const sticky = (createdBy = THEM): AnnotationNodeView => ({
  */
 function mount(role: ProjectRole, locked = false, data: AnnotationNodeView = sticky()): void {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CanvasContext.Provider value={{ projectId: 'p1', spaceId: 's1', readOnly: role === 'viewer', myRole: role, caretProvider: null }}>
-        <CanvasActionsContext.Provider
-          value={{
-            renameNode: () => undefined,
-            deleteEdge: () => undefined,
-            deleteNode: () => undefined,
-            activateNodeUpload: () => undefined,
-            commitGroupResize: () => undefined,
-            reportGroupResize: () => undefined,
-            beginGroupResize: () => undefined,
-          }}
-        >
-          <AnnotationNamesContext.Provider value={NAMES}>
-            <AnnotationSticky data={data} nodeId='n1' locked={locked} />
-          </AnnotationNamesContext.Provider>
-        </CanvasActionsContext.Provider>
-      </CanvasContext.Provider>
-    </QueryClientProvider>,
+    <TooltipProvider>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <CanvasContext.Provider value={{ projectId: 'p1', spaceId: 's1', readOnly: role === 'viewer', myRole: role, caretProvider: null }}>
+          <CanvasActionsContext.Provider
+            value={{
+              renameNode: () => undefined,
+              deleteEdge: () => undefined,
+              deleteNode: () => undefined,
+              activateNodeUpload: () => undefined,
+              commitGroupResize: () => undefined,
+              reportGroupResize: () => undefined,
+              beginGroupResize: () => undefined,
+            }}
+          >
+            <AnnotationNamesContext.Provider value={NAMES}>
+              <AnnotationSticky data={data} nodeId='n1' locked={locked} />
+            </AnnotationNamesContext.Provider>
+          </CanvasActionsContext.Provider>
+        </CanvasContext.Provider>
+      </QueryClientProvider>
+    </TooltipProvider>,
   );
 }
 

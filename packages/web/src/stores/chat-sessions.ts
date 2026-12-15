@@ -429,6 +429,15 @@ export function chatSessionFor(init: ChatSessionInit): Chat<StoredUiMessage> {
 }
 
 /**
+ * The messages a conversation's session holds now, as drawn.
+ * @param conversationId - The conversation.
+ * @returns Its messages, oldest first; none when it has no session.
+ */
+export function sessionMessages(conversationId: string): readonly StoredUiMessage[] {
+  return sessions.get(conversationId)?.messages ?? [];
+}
+
+/**
  * Whether this conversation's state is already being kept here.
  * @param conversationId - Which conversation.
  * @returns True when a session for it exists.

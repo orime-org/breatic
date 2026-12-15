@@ -33,6 +33,8 @@ export interface ThreadStoreCardProps {
   editable?: boolean;
   /** Where a notice about this thread opens it; no notices are sent without it (inner#2342). */
   noticeTarget?: (threadId: string) => AnnotationTarget;
+  /** Assigns the thread to the picked Agent, its authors named as the card names them (inner#2413). */
+  onAssign?: (conversationId: string, nameOf: (userId: string) => string) => void;
 }
 
 /**
@@ -50,10 +52,11 @@ export interface ThreadStoreCardProps {
  * @param props.failedMessage - What a failed write says.
  * @param props.editable - Whether authors may rewrite their own comments here.
  * @param props.noticeTarget - Where a notice about this thread opens it.
+ * @param props.onAssign - Assigns the thread to an Agent.
  * @returns The card.
  * @throws {never} Never.
  */
-export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false, noticeTarget }: ThreadStoreCardProps): React.JSX.Element {
+export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false, noticeTarget, onAssign }: ThreadStoreCardProps): React.JSX.Element {
   const authorIds = React.useMemo(() => thread.comments.map((comment) => comment.userId), [thread.comments]);
   const profiles = useUserProfiles(authorIds);
   const card = React.useMemo((): CommentCardView => ({
@@ -111,7 +114,13 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
     }) !== null;
   }, [store, thread.comments, noticeTarget, notify, failedMessage]);
   const rewriteGroup = React.useCallback((commentId: string): string | null => threadSendGroup(store, rewriteOf(commentId)), [store]);
+  const assign = React.useMemo(
+    () => (onAssign === undefined || !canWrite ? undefined : (_threadId: string, conversationId: string): void => {
+      onAssign(conversationId, (userId) => profiles.get(userId)?.name ?? '');
+    }),
+    [onAssign, canWrite, profiles],
+  );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
     onReply={onReply} replyGroup={replyGroup} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
-    onEdit={editable ? onEdit : undefined} rewriteGroup={editable ? rewriteGroup : undefined} allowMentions={noticeTarget !== undefined} />;
+    onEdit={editable ? onEdit : undefined} rewriteGroup={editable ? rewriteGroup : undefined} allowMentions={noticeTarget !== undefined} onAssign={assign} />;
 }

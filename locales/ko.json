@@ -6167,6 +6167,14 @@
       "spaceGone": "이 Space는 삭제되었습니다",
       "commentGone": "이 댓글은 삭제되었습니다",
       "threadGone": "이 주석은 삭제되었습니다"
+    },
+    "assign": {
+      "entry": "Agent에게 맡기기",
+      "instruction": "이 주석대로 처리해 주세요.",
+      "assignedReply": "내 Agent \"{name}\"에게 맡겼습니다",
+      "finishedReply": "내 Agent \"{name}\"의 처리가 완료되었습니다",
+      "loading": "Agent를 불러오는 중…",
+      "menuTitle": "내 Agent에게 맡기기"
     }
   },
   "annotationSend": {

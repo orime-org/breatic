@@ -6167,6 +6167,14 @@
       "spaceGone": "這個 Space 已刪除",
       "commentGone": "這則註解已刪除",
       "threadGone": "這則註解已刪除"
+    },
+    "assign": {
+      "entry": "指派給 Agent",
+      "instruction": "請按這則註解處理。",
+      "assignedReply": "我已指派給我的 Agent「{name}」處理",
+      "finishedReply": "我的 Agent「{name}」已處理完畢",
+      "loading": "正在讀取你的 Agent…",
+      "menuTitle": "指派給我的 Agent"
     }
   },
   "annotationSend": {

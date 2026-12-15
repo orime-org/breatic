@@ -46,6 +46,8 @@ interface Held extends QueuedAnnotation {
   refused: boolean;
   failedMessage: string;
   onLanded?: (result: AnnotationWriteResult) => void;
+  quietRefusal: boolean;
+  onFailed?: (refused: boolean) => void;
 }
 
 interface QueueState {
@@ -154,7 +156,7 @@ function update(id: string, change: Partial<Held>): void {
  * @throws {never} Never; a failure marks the note.
  */
 function send(note: Held): void {
-  sendAnnotationWrite(note.docName, note.write, note.requestId).then(
+  sendAnnotationWrite(note.docName, note.write, note.requestId, { announceRefusal: !note.quietRefusal }).then(
     (result) => {
       if (!useQueue.getState().held.some((held) => held.id === note.id)) return;
       // Whatever shows the group now takes the note's place before the note leaves, so the written one is on screen
@@ -165,9 +167,16 @@ function send(note: Held): void {
     },
     (err: unknown) => {
       const refused = err instanceof AnnotationWriteRefused;
+      if (refused && note.quietRefusal) {
+        // A write the user did not press leaves without a word once collab turns it away.
+        useQueue.setState((state) => ({ held: state.held.filter((held) => held.id !== note.id) }));
+        note.onFailed?.(true);
+        return;
+      }
       // A refusal has already said why in its own warning.
       if (!refused) toast.error(note.failedMessage);
       update(note.id, { status: 'failed', refused });
+      note.onFailed?.(refused);
     },
   );
 }
@@ -194,6 +203,10 @@ export interface PostAnnotation {
   failedMessage: string;
   /** What follows the note's landing: its notices, its selection. */
   onLanded?: (result: AnnotationWriteResult) => void;
+  /** Drop it in silence when collab refuses it: a write the user did not press (inner#2413). */
+  quietRefusal?: boolean;
+  /** What follows a send that did not land; `refused` when collab turned it away. */
+  onFailed?: (refused: boolean) => void;
 }
 
 /**
@@ -216,6 +229,8 @@ export function postAnnotation(post: PostAnnotation): string {
     refused: false,
     failedMessage: post.failedMessage,
     ...(post.onLanded === undefined ? {} : { onLanded: post.onLanded }),
+    quietRefusal: post.quietRefusal === true,
+    ...(post.onFailed === undefined ? {} : { onFailed: post.onFailed }),
   };
   useQueue.setState((state) => ({ held: [...state.held, note] }));
   send(note);

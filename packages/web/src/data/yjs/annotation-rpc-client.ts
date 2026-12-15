@@ -74,11 +74,19 @@ const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY']);
  * @param docName - The Space document the write belongs to.
  * @param write - The request's type and payload; `spaceId` is taken from `docName`.
  * @param id - The request id; a write sent again under its id runs once (inner#2291 design 4.7).
+ * @param options - How it is sent.
+ * @param options.announceRefusal - Whether a refusal is announced; a write the user did not press (an Agent's
+ *   finished reply, inner#2413) is turned away in silence.
  * @returns What collab answered with.
  * @throws {AnnotationWriteRefused} When collab refused it.
  * @throws {AnnotationRpcUnanswered} When there is no connection or no answer.
  */
-export async function sendAnnotationWrite(docName: string, write: AnnotationWrite, id: string = newId()): Promise<AnnotationWriteResult> {
+export async function sendAnnotationWrite(
+  docName: string,
+  write: AnnotationWrite,
+  id: string = newId(),
+  { announceRefusal = true }: { announceRefusal?: boolean } = {},
+): Promise<AnnotationWriteResult> {
   const parsed = parseDocName(docName);
   const provider = readDocProvider(docName) as RpcCapableProvider | null;
   if (parsed === null || parsed.kind === 'meta' || provider === null) {
@@ -124,7 +132,7 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
   }
   if (response.data.ok) return response.data.result;
   const { code, message } = response.data.error;
-  toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
+  if (announceRefusal) toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
   throw new AnnotationWriteRefused(code, message);
 }
 

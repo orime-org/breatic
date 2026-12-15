@@ -99,6 +99,11 @@ export function previewOf(chip: ChatAttachedChip | undefined): AttachmentPreview
       const text = str(snapshot.text);
       return text ? { kind: 'text', text } : null;
     }
+    case 'annotation': {
+      const comments = Array.isArray(snapshot.comments) ? (snapshot.comments as Array<{ author?: unknown; text?: unknown }>) : [];
+      const text = comments.map((c) => `${str(c.author) ?? ''}: ${str(c.text) ?? ''}`).join('\n');
+      return text ? { kind: 'text', text } : null;
+    }
     case 'canvas': {
       const nodes = Array.isArray(snapshot.nodes)
         ? (snapshot.nodes as unknown[]).filter((n): n is SnapshotNode => typeof n === 'object' && n !== null)

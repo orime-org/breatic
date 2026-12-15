@@ -136,6 +136,8 @@ interface MediaAnnotationListProps {
   noticeTarget: (threadId: string) => AnnotationTarget;
   /** Where this picture's sent notes wait for collab (inner#2291 design 7.1). */
   sendGroup: string;
+  /** Assigns a thread to the picked Agent (inner#2413). */
+  onAssign?: (thread: ThreadData, quote: string, conversationId: string, nameOf: (userId: string) => string) => void;
 }
 
 /**
@@ -152,6 +154,15 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
   const authorIds = React.useMemo(() => listed.map((item) => item.thread.comments[0]?.userId ?? '').filter(Boolean), [listed]);
   const profiles = useUserProfiles(authorIds);
   const selected = listed.find((item) => item.id === selectedId);
+  const selectedQuote = selected === undefined ? '' : timeLabel(selected.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : '');
+  const { onAssign } = props;
+  const selectedThread = selected?.thread;
+  const assignSelected = React.useMemo(
+    () => (onAssign === undefined || selectedThread === undefined ? undefined : (conversationId: string, nameOf: (userId: string) => string): void => {
+      onAssign(selectedThread, selectedQuote, conversationId, nameOf);
+    }),
+    [onAssign, selectedThread, selectedQuote],
+  );
   // Unsent replies by thread, kept while the dialog is open so a card that closes gets its words back.
   const [replies, setReplies] = React.useState<ReadonlyMap<string, string>>(() => new Map());
   const onDraftReply = React.useCallback((threadId: string, body: string): void => setReplies((held) => {
@@ -197,7 +208,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                 <div data-testid='media-annotation-card' className='px-2 pb-2'>
                   <ThreadStoreCard
                     thread={selected.thread}
-                    quote={timeLabel(selected.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : '')}
+                    quote={selectedQuote}
                     store={store}
                     myRole={myRole}
                     viewerId={viewerId}
@@ -207,6 +218,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                     failedMessage={t('canvas.mediaAnnotation.failed')}
                     editable
                     noticeTarget={props.noticeTarget}
+                    onAssign={assignSelected}
                   />
                 </div>
               ) : null}

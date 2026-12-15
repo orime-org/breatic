@@ -26,7 +26,7 @@ import type { StoredUiMessage } from '@web/data/api/chat';
 import { finishedAssignments } from '@web/features/annotation-assign/finished-assignments';
 
 /** An annotation attachment as an assignment sends it. */
-function assigned(nodeId = 'n1', flag: boolean | undefined = true): ChatAttachedChip {
+function assigned(nodeId = 'n1', flag: boolean | 'absent' = true): ChatAttachedChip {
   return {
     id: `annotation-${nodeId}`,
     type: 'annotation',
@@ -35,7 +35,7 @@ function assigned(nodeId = 'n1', flag: boolean | undefined = true): ChatAttached
       spaceId: 's1',
       spaceName: 'Board',
       target: { surface: 'canvas-sticky', nodeId },
-      ...(flag === undefined ? {} : { assigned: flag }),
+      ...(flag === 'absent' ? {} : { assigned: flag }),
       comments: [{ author: 'Ann', text: 'make it warmer', at: '2026-12-14T08:00:00.000Z' }],
     },
   } as unknown as ChatAttachedChip;
@@ -101,7 +101,7 @@ describe('finishedAssignments — a turn that ended normally', () => {
   });
 
   it('ignores an annotation attachment that did not come from an assignment, and other attachments', () => {
-    expect(ids([user('m1', 1, [assigned('n1', undefined), OTHER_CHIP]), reply('r1', 1)], IDLE)).toEqual([]);
+    expect(ids([user('m1', 1, [assigned('n1', 'absent'), OTHER_CHIP]), reply('r1', 1)], IDLE)).toEqual([]);
     expect(ids([user('m1', 1, [assigned('n1', false)]), reply('r1', 1)], IDLE)).toEqual([]);
   });
 
