@@ -846,6 +846,7 @@ export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/
 export { applyForces, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
 export { modesOf, picturesOf } from "@shared/scene-generation.js";
 export type { AppliedForces, ParamViolation, ResolvableModel, ResolvableParam } from "@shared/param-resolution.js";
+export { ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, UNFINISHED_TURN_DATA_PARTS, USER_MESSAGE_DATA_PART } from "@shared/agent/turn-parts.js";
 export { stripUnicodeTags } from "@shared/agent/strip-unicode-tags.js";
 export { dsmlBlockStart, dsmlHeldFrom, stripDsml } from "@shared/agent/dsml.js";
 export {

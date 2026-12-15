@@ -18,6 +18,12 @@ import { getToolName, isToolUIPart } from 'ai';
 import type { UIMessage } from 'ai';
 import { z } from 'zod';
 import {
+  ASK_AWAITING_DATA_PART,
+  BLOCKED_DATA_PART,
+  FAILED_DATA_PART,
+  INTERRUPTED_DATA_PART,
+  TRUNCATED_DATA_PART,
+  USER_MESSAGE_DATA_PART,
   attachmentPart,
   canvasProposalSchema,
   chipOfPart,
@@ -46,23 +52,6 @@ import type {
 import { readKeyFailure } from '@web/data/api/key-failure';
 import { failurePlaceholder, PLACEHOLDER_MARK } from '@web/pages/project/chat/tool-failure-plugin';
 
-/** The part type carrying a turn that was stopped. */
-const INTERRUPTED = 'data-interrupted';
-
-/** The part type carrying a turn that could not be finished. */
-const FAILED = 'data-failed';
-
-/** The part type carrying a turn the output ceiling cut off. */
-const TRUNCATED = 'data-truncated';
-
-/** The mark a reply stored before inner#1542 carries when it stopped to ask. */
-const BLOCKED = 'data-blocked';
-
-/** The mark naming the questionnaire a turn stopped at (inner#1542). */
-const ASK_AWAITING = 'data-ask-awaiting';
-
-/** The part a reply carries a message the user sent while it ran on (inner#1717). */
-const USER_MESSAGE = 'data-user-message';
 
 /**
  * The user's message a reply took in, as a message of its own.
@@ -353,7 +342,7 @@ function statusOf(state: string, stillRunning: boolean): ToolCall['status'] {
 function awaitedCalls(parts: UIMessage['parts']): Set<string> {
   const named = new Set<string>();
   for (const part of parts) {
-    if (part.type !== ASK_AWAITING) continue;
+    if (part.type !== ASK_AWAITING_DATA_PART) continue;
     const id = (part as { data?: { toolCallId?: unknown } }).data?.toolCallId;
     if (typeof id === 'string') named.add(id);
   }
@@ -414,7 +403,7 @@ export function splitAtAnswer(message: UIMessage, { open = false }: { open?: boo
   let from = 0;
   let id = message.id;
   for (const [at, part] of message.parts.entries()) {
-    if (part.type === USER_MESSAGE) {
+    if (part.type === USER_MESSAGE_DATA_PART) {
       const taken = takenMessageOf(message, part);
       if (taken === null) continue;
       if (at > from) views.push({ ...message, id, parts: message.parts.slice(from, at) });
@@ -423,7 +412,7 @@ export function splitAtAnswer(message: UIMessage, { open = false }: { open?: boo
       id = `${taken.id}~after`;
       continue;
     }
-    if (part.type !== ASK_AWAITING || (!open && at === message.parts.length - 1)) continue;
+    if (part.type !== ASK_AWAITING_DATA_PART || (!open && at === message.parts.length - 1)) continue;
     const callId = (part as { data?: { toolCallId?: unknown } }).data?.toolCallId;
     const answered = message.parts.some(
       (p) => isToolUIPart(p) && p.toolCallId === callId && p.state === 'output-available',
@@ -521,7 +510,7 @@ export function toChatMessage(
   // Read before the loop because a tool part can come before the mark. A call
   // this turn cut short has nothing on it saying so — the SDK client leaves it
   // exactly where it was — and this mark is the only answer to who stopped it.
-  const wasStopped = message.parts.some((p) => p.type === INTERRUPTED);
+  const wasStopped = message.parts.some((p) => p.type === INTERRUPTED_DATA_PART);
 
   for (const part of message.parts) {
     if (isToolUIPart(part)) {
@@ -619,15 +608,15 @@ export function toChatMessage(
       // leaves this line saying "thinking" through the whole answer.
       thinkingNow = (part as { state?: unknown }).state === 'streaming';
     }
-    else if (part.type === INTERRUPTED) interrupted = true;
-    else if (part.type === FAILED) {
+    else if (part.type === INTERRUPTED_DATA_PART) interrupted = true;
+    else if (part.type === FAILED_DATA_PART) {
       failed = true;
       // A turn whose request could not be made to fit (inner#1567).
       if ((part as { data?: { reason?: unknown } | null }).data?.reason === 'too_long') tooLong = true;
       keyFailure = readKeyFailure((part as { data?: unknown }).data);
     }
-    else if (part.type === TRUNCATED) truncated = true;
-    else if (part.type === BLOCKED) blocked = true;
+    else if (part.type === TRUNCATED_DATA_PART) truncated = true;
+    else if (part.type === BLOCKED_DATA_PART) blocked = true;
     else if (part.type === THINKING_TIME) {
       const ms = (part as { data?: { ms?: unknown } }).data?.ms;
       if (typeof ms === 'number' && Number.isFinite(ms) && ms >= 0) thinkingMs = ms;
