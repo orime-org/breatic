@@ -43,7 +43,7 @@ case "$IMAGE_KIND" in
     ;;
   ingestWebReader)
     docker run --rm --entrypoint sh "$TEST_IMAGE" -c 'test -s /usr/share/doc/breatic/THIRD-PARTY.md'
-    # As WebReaderContainer starts it (src/web-reader-container.ts): the platform handles egress.
+    # As WebReaderContainer starts it (packages/ingest/src/web-reader-container.ts): the platform handles egress.
     docker run --rm --network none -e READER_EGRESS=platform -v "$PWD/scripts/ingest-web-reader-smoke.mjs:/tmp/web-reader-smoke.mjs:ro" --entrypoint node "$TEST_IMAGE" /tmp/web-reader-smoke.mjs
     ;;
   ingestWebAnimation)
