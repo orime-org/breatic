@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { db } from "@breatic/core";
+import { installedCloud, db, env } from "@breatic/core";
 import { mirrorMiniToolExecutionConsumption } from "@domain/mini-tool/execution-usage.service.js";
 import { canonicalMiniToolValue, miniToolConsumptionKey } from "@breatic/shared/mini-tools";
 import { insertUsageRecord } from "@domain/credit/agentUsage.repo.js";
@@ -102,7 +102,8 @@ export async function recordMiniToolConsumption(input: RecordMiniToolConsumption
       const answered = [...consumption.costs!, ...consumption.waiting!.flatMap((held) => (held.cost === undefined ? [] : [held.cost]))];
       for (const cost of answered) recorder.recordModelCall({ source: "model", model: step.endpoint, upstream: consumption.servedBy ?? "unknown", cost });
     } else {
-      recorder.recordServiceCall({ source: "container", service: `cloudflare-container:${step.endpoint}`, provider: "cloudflare", requests: 1, costUsd, costSource: "computed" });
+      const cloud = env.CLOUD_PROVIDER;
+      recorder.recordServiceCall({ source: "container", service: `${installedCloud(cloud).containerServicePrefix}:${step.endpoint}`, provider: cloud, requests: 1, costUsd, costSource: "computed" });
     }
     // settle waits for the injected writes and answers the credits their rows carry.
     const charged = await recorder.settle();

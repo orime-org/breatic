@@ -23,6 +23,8 @@ import {
 } from '@breatic/shared';
 import * as storeModule from '@ingest/video-presentation-store.js';
 import { VideoPresentationStore } from '@ingest/video-presentation-store.js';
+import { cloudflareDescriptorWriter } from '@ingest/platform/cloudflare/descriptor-writer.js';
+import { cloudflareObjectStore } from '@ingest/platform/cloudflare/object-store.js';
 import { createPresentationContainerPort } from '@ingest/presentation-container-port.js';
 import {
   admission, D, digest, DISPLAY, EDIT_PLAN, ENCODING, H, KEYFRAMES, PLAN, PLAN_CONTENT, PRICING, PRODUCER, PROFILE, PUBLIC_BASE, source, withStore, type Identity, type MachineStore,
@@ -986,7 +988,7 @@ async function withWatchedStore<R>(key: string, work: (store: MachineStore, watc
     },
   });
   return runInDurableObject(stub, async (_instance, state) => {
-    const store = new VideoPresentationStore(state.storage, bucket, async (inner) => {
+    const store = new VideoPresentationStore(state.storage, cloudflareObjectStore(bucket), cloudflareDescriptorWriter(bucket), async (inner) => {
       const hook = watch.beforeGate;
       watch.beforeGate = null;
       if (hook !== null) await hook();

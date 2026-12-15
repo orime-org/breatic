@@ -99,14 +99,25 @@ describe('what an audio run collects', () => {
       lyrics: { description: '', default: '', fill: 'editor', modes: ['t2m'] },
     });
 
-    expect(modelTakesLyrics(singing, 't2m')).toBe(true);
-    expect(modelTakesLyrics(singing, 'a2m')).toBe(false);
+    expect(modelTakesLyrics(singing, 't2m', {})).toBe(true);
+    expect(modelTakesLyrics(singing, 'a2m', {})).toBe(false);
+  });
+
+  // inner#2370: Suno sings lyrics only when composing from the user's own; from a description it writes its own.
+  it('opens the box only while its condition holds', () => {
+    const suno = model({
+      mode: { description: '', default: 'description', values: ['description', 'lyrics'], fill: 'panel' },
+      lyrics: { description: '', default: null, fill: 'editor', when: { equals: { mode: 'lyrics' } } },
+    });
+
+    expect(modelTakesLyrics(suno, 't2m', {})).toBe(false);
+    expect(modelTakesLyrics(suno, 't2m', { mode: 'lyrics' })).toBe(true);
   });
 
   it('opens none for a model that keeps the words nowhere', () => {
-    expect(modelTakesLyrics(model({}), 't2m')).toBe(false);
+    expect(modelTakesLyrics(model({}), 't2m', {})).toBe(false);
     // A parameter the panel fills with an ordinary control is not the box.
-    expect(modelTakesLyrics(model({ lyrics: { description: '', default: '', fill: 'panel' } }), 't2m'))
+    expect(modelTakesLyrics(model({ lyrics: { description: '', default: '', fill: 'panel' } }), 't2m', {}))
       .toBe(false);
   });
 });

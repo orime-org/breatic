@@ -346,8 +346,8 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     provider: () => ({ cost: { lookup: h.costLookup } }),
     // A dollar is a credit here.
     creditsForUsd: (usd: number) => usd,
-    // No model declares an output type, so each output keeps its task type's.
-    modelCatalog: { ...real.modelCatalog, getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
+    // No model declares an output type, so each output keeps its task type's; Suno makes two songs a request (inner#2370).
+    modelCatalog: { ...real.modelCatalog, getModelCatalog: () => ({ image: [], video: [], audio: [{ name: "suno-generate-song", modality: "audio", outputs_per_run: 2 }], tts: [], three_d: [] }) },
   };
 });
 
@@ -1493,5 +1493,99 @@ describe("Seedance 2.5 drafts (inner#2410 design 5.3)", () => {
     expect(h.world.row.result).not.toHaveProperty("draftRef");
     expect(ending().result).not.toHaveProperty("draft");
     expect(historyMetadata()[0]).not.toHaveProperty("draft");
+  });
+});
+
+describe("a model whose one request makes two results (inner#2370)", () => {
+  const SONG = { taskType: "audio", model: "suno-generate-song" };
+  /** What request `step` answers: two outputs, its two cells', costing `usd` together. */
+  const pair = (step: number, usd: number): Record<string, unknown> => ({
+    outputs: [{ kind: "url", url: vendorUrl(step * 2) }, { kind: "url", url: vendorUrl(step * 2 + 1) }],
+    costs: [{ state: "known", usd, source: "billing" }] satisfies Cost[],
+    servedBy: "orime",
+    passedOverCosts: [],
+  });
+
+  it("sends one request for two results, each cell holding half its cost, billed once", async () => {
+    answerCells({ 0: () => pair(0, 1) });
+
+    await pickup(jobOf(2, SONG));
+
+    expect(cellsSent()).toEqual([0]);
+    expect(h.runModelTask.mock.calls[0]![0]).toMatchObject({ outputCount: 2 });
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 0.5 },
+      { index: 1, status: "done", output: storedOutput(1), credits: 0.5 },
+    ]);
+    expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
+    expect(historyRows()).toEqual([0, 1].map((i) => [i, nodeResult(i).content]));
+  });
+
+  it("runs a request naming no count at one request's two results", async () => {
+    answerCells({ 0: () => pair(0, 1) });
+    const job = jobOf(2, SONG);
+    delete (job.data as { params: Record<string, unknown> }).params.output_count;
+
+    await pickup(job);
+
+    expect(cellsSent()).toEqual([0]);
+    expect((h.world.row.result?.cells as unknown[] | undefined)?.length).toBe(2);
+  });
+
+  it("sends two requests for four results, request k filling cells 2k and 2k + 1", async () => {
+    answerCells({ 0: () => pair(0, 1), 1: () => pair(1, 3) });
+
+    await pickup(jobOf(4, SONG));
+
+    expect(cellsSent().sort()).toEqual([0, 1]);
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 0.5 },
+      { index: 1, status: "done", output: storedOutput(1), credits: 0.5 },
+      { index: 2, status: "done", output: storedOutput(2), credits: 1.5 },
+      { index: 3, status: "done", output: storedOutput(3), credits: 1.5 },
+    ]);
+    expect(billed()).toEqual({ credits: toChargeCredits(4), amounts: [toChargeCredits(4)] });
+  });
+
+  it("fails both cells of a request that failed, and delivers the other request's", async () => {
+    answerCells({ 0: () => vendorFailure(), 1: () => pair(1, 1) });
+
+    await pickup(jobOf(4, SONG));
+
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "failed", reason: VENDOR_REASON },
+      { index: 1, status: "failed", reason: VENDOR_REASON },
+      { index: 2, status: "done", output: storedOutput(2), credits: 0.5 },
+      { index: 3, status: "done", output: storedOutput(3), credits: 0.5 },
+    ]);
+    expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
+  });
+
+  it("shares a request's cost billed late evenly across the songs it landed", async () => {
+    const LATE = { upstream: "orime", predictionId: "late-0" };
+    answerCells({ 0: () => ({ ...pair(0, 0), costs: [{ state: "pending", lookup: LATE }] satisfies Cost[] }) });
+    h.costLookup.mockResolvedValue({ state: "known", usd: 1, source: "billing" });
+    const job = jobOf(2, SONG);
+
+    await pickup(job);
+    vi.spyOn(Date, "now").mockReturnValue(NOW + 1_000);
+    await pickup(job);
+
+    expect(h.costLookup).toHaveBeenCalledWith(LATE, expect.anything());
+    const rows = rowCredits();
+    expect(rows[0]).toBe(rows[1]);
+    expect(Number(rows[0]) + Number(rows[1])).toBeCloseTo(Number(h.world.row.billedCredits));
+  });
+
+  it("fails the cell a request left without an output, its cost carried by the cell that got one", async () => {
+    answerCells({ 0: () => ({ ...pair(0, 1), outputs: [{ kind: "url", url: vendorUrl(0) }] }) });
+
+    await pickup(jobOf(2, SONG));
+
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 1 },
+      { index: 1, status: "failed", reason: "no_result" },
+    ]);
+    expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
   });
 });

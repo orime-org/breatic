@@ -14,6 +14,7 @@ import type { CompletionWaiter } from "@breatic/shared";
 import type { CompletionsEnv } from "@ingest/completions/routes.js";
 import { announceChange, retryAnnouncement, type AnnounceStorage } from "@ingest/completions/source-announcer.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
+import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
 
 /** Where a job's messages go, as its submitter named it. */
 export interface LongMediaDelivery {
@@ -59,19 +60,23 @@ export class LongMediaAnnouncer {
     private readonly ctx: DurableObjectState,
     private readonly env: Pick<CompletionsEnv, "COMPLETIONS">,
     private readonly source: string,
-    private readonly facts: () => LongMediaFacts | null,
+    private readonly facts: () => Promise<LongMediaFacts | null>,
     private readonly scheduleRetry: () => Promise<void>,
   ) {}
 
   /**
-   * Compare the job with what was last written, after a store call.
-   * @returns Nothing; the comparison and any write run after the caller.
+   * Compare the job with what was last written, after a store call. The
+   * store is asynchronous, so the caller waits for the comparison and its
+   * write: otherwise the object answers, takes the next request and moves on
+   * before this change's message is stored.
+   * @returns Once the comparison and any write are done; never rejects.
    */
-  poke(): void {
+  poke(): Promise<void> {
     this.chain = this.chain.then(() => this.flush()).catch((err: unknown) => {
       noteFailure("ingest_long_media_announce_failed", { source: this.source }, err);
     });
     this.ctx.waitUntil(this.chain);
+    return this.chain;
   }
 
   /**
@@ -79,7 +84,7 @@ export class LongMediaAnnouncer {
    * @returns Nothing.
    */
   async retry(): Promise<void> {
-    const settled = await retryAnnouncement(this.storage(), this.env, { source: this.source, scope: "" });
+    const settled = await retryAnnouncement(this.storage(), cloudflareOutbox(this.env), { source: this.source, scope: "" });
     if (!settled) await this.scheduleRetry();
   }
 
@@ -88,7 +93,7 @@ export class LongMediaAnnouncer {
    * @returns Nothing.
    */
   private async flush(): Promise<void> {
-    const facts = this.facts();
+    const facts = await this.facts();
     if (facts === null || facts.delivery === null) return;
     const last = await this.ctx.storage.get<LastAnnounced>(LAST);
     if (last?.fingerprint === facts.fingerprint) return;
@@ -100,7 +105,7 @@ export class LongMediaAnnouncer {
         : "progress";
     const written = await announceChange(
       this.storage(),
-      this.env,
+      cloudflareOutbox(this.env),
       { source: this.source, scope: "" },
       {
         body: {
@@ -127,12 +132,12 @@ export class LongMediaAnnouncer {
 
 /**
  * Call `after` once each call on `store` returns, so every change through it
- * is compared.
+ * is compared; an asynchronous call settles only once `after` has.
  * @param store - The job store.
  * @param after - What to run after a call.
  * @returns The store, wrapped.
  */
-export function announcingStore<T extends object>(store: T, after: () => void): T {
+export function announcingStore<T extends object>(store: T, after: () => void | Promise<void>): T {
   return new Proxy(store, {
     get(target, property, receiver) {
       const value: unknown = Reflect.get(target, property, receiver);
@@ -142,7 +147,7 @@ export function announcingStore<T extends object>(store: T, after: () => void): 
         if (result instanceof Promise) {
           return result.finally(after);
         }
-        after();
+        void after();
         return result;
       };
     },

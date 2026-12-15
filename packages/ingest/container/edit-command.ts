@@ -78,7 +78,8 @@ export function editPicture(color: MiniToolPlanColorInputs, toneMap: 'none' | 's
 
 /**
  * The encoder and muxer of an edit tier (§4.2): all-intra H.264 at the tier's format in MP4, or ProRes 4444 in MOV; one frame
- * per 1/fps from 0.
+ * per 1/fps from 0. Both write their index first (`+faststart`), so a stitch that reads a chunk from storage reads it once
+ * front to back (inner#2181 design 4.7.5, DD H12).
  * @param tier - The edit tier.
  * @param settings - The frozen settings the tier's encoder reads.
  * @param fps - The grid rate.
@@ -89,7 +90,7 @@ export function editEncode(tier: EditFileTier, settings: EditSettings, fps: Fram
   const timing = ['-fps_mode', 'passthrough', '-enc_time_base:v', `${fps.denominator}/${fps.numerator}`, '-bsf:v', 'setts=duration=1'];
   const prores = tier === 'edit_prores';
   return prores
-    ? { video: ['-c:v', 'prores_ks', '-profile:v', settings.proresProfile, '-pix_fmt', TIER_FORMATS[tier], ...timing], muxer: ['-f', 'mov'] }
+    ? { video: ['-c:v', 'prores_ks', '-profile:v', settings.proresProfile, '-pix_fmt', TIER_FORMATS[tier], ...timing], muxer: ['-movflags', '+faststart', '-f', 'mov'] }
     : { video: ['-c:v', 'libx264', '-preset', settings.preset, '-crf', String(settings.crf), '-g', '1', '-bf', '0', '-pix_fmt', TIER_FORMATS[tier], ...timing],
       muxer: ['-movflags', '+faststart', '-f', 'mp4'] };
 }

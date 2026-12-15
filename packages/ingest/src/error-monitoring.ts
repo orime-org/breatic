@@ -10,6 +10,9 @@
  * unless its caller says it came from the user's own input — a link they
  * handed us that we cannot take, or bytes of a kind we do not store. Those are
  * answered with a reason the user can act on and are nothing for us to fix.
+ *
+ * Reports go to `@sentry/cloudflare` unless the entry names another reporter:
+ * an entry that runs on Node hands in its own (`FailureReporter`).
  */
 
 import * as Sentry from "@sentry/cloudflare";
@@ -23,6 +26,7 @@ import {
   type ErrorMonitoringDataCollection,
   type ErrorMonitoringEnvironment,
 } from "@breatic/shared";
+import type { FailureReporter } from "@ingest/platform/types.js";
 
 /** The monitoring settings a deployment may carry; none is required. */
 export interface MonitoringEnv {
@@ -41,6 +45,18 @@ export interface MonitoringOptions {
   environment: ErrorMonitoringEnvironment;
   dataCollection: ErrorMonitoringDataCollection;
   beforeSend: typeof eventWithoutSecrets;
+}
+
+/** Where failures are reported; Cloudflare's SDK unless an entry named another. */
+let reporter: FailureReporter = Sentry;
+
+/**
+ * Report failures through another SDK from now on, for an entry that does not
+ * run on workerd.
+ * @param next - The runtime's SDK.
+ */
+export function reportFailuresTo(next: FailureReporter): void {
+  reporter = next;
 }
 
 /** Whether this isolate has already said its DSN is not one. */
@@ -136,13 +152,13 @@ export function noteFailure(
   if (kind.userInput === true) return;
   const hint = { tags: { label }, contexts: { ingest: ctx } };
   if (err === undefined) {
-    Sentry.captureMessage(kind.perOccurrence?.message ?? label, {
+    reporter.captureMessage(kind.perOccurrence?.message ?? label, {
       level: "error",
       ...hint,
       ...(kind.perOccurrence !== undefined && { fingerprint: kind.perOccurrence.fingerprint }),
     });
   } else {
-    Sentry.captureException(err, hint);
+    reporter.captureException(err, hint);
   }
 }
 

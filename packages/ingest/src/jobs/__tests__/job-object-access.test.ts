@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { mediaObjectUrl } from "@ingest/media-object-route.js";
 import { serveJobObjects } from "@ingest/jobs/job-objects.js";
 import { head } from "../../__tests__/helpers/encoder-heads.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 const A = "plan-access/source-a.mp4";
 const B = "plan-access/source-b.mp4";
@@ -48,11 +49,11 @@ describe("planned job real workerd R2 capabilities", () => {
   it("reads both declared sources and preserves actual R2 range behavior", async () => {
     const note = vi.fn();
     for (const [key, bytes] of [[A, [0, 1, 2, 3]], [B, [10, 11, 12, 13]]] as const) {
-      const response = await serveJobObjects(new Request(url(key)), env.BUCKET, ACCESS, note, allowTestWrite);
+      const response = await serveJobObjects(new Request(url(key)), cloudflareObjectStore(env.BUCKET), ACCESS, note, allowTestWrite);
       expect(response.status).toBe(200);
       expect([...new Uint8Array(await response.arrayBuffer())]).toEqual(bytes);
     }
-    const range = await serveJobObjects(new Request(url(B), { headers: { range: "bytes=1-2" } }), env.BUCKET, ACCESS, note, allowTestWrite);
+    const range = await serveJobObjects(new Request(url(B), { headers: { range: "bytes=1-2" } }), cloudflareObjectStore(env.BUCKET), ACCESS, note, allowTestWrite);
     expect(range.status).toBe(206);
     expect([...new Uint8Array(await range.arrayBuffer())]).toEqual([11, 12]);
     expect(note).not.toHaveBeenCalled();
@@ -60,7 +61,7 @@ describe("planned job real workerd R2 capabilities", () => {
 
   it("answers HEAD for either frozen source", async () => {
     for (const key of [A, B]) {
-      const response = await serveJobObjects(new Request(url(key), { method: "HEAD" }), env.BUCKET, ACCESS, vi.fn(), allowTestWrite);
+      const response = await serveJobObjects(new Request(url(key), { method: "HEAD" }), cloudflareObjectStore(env.BUCKET), ACCESS, vi.fn(), allowTestWrite);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-length")).toBe("4");
       await response.body?.cancel();
@@ -69,7 +70,7 @@ describe("planned job real workerd R2 capabilities", () => {
 
   it("refuses unknown sources, outside hosts and stale attempt capabilities", async () => {
     for (const request of [new Request(url(OTHER)), new Request(url(A, "old-attempt")), new Request(mediaObjectUrl(A)), new Request(url(A).replace("r2.local", "external.example"))]) {
-      const response = await serveJobObjects(request, env.BUCKET, ACCESS, vi.fn(), allowTestWrite);
+      const response = await serveJobObjects(request, cloudflareObjectStore(env.BUCKET), ACCESS, vi.fn(), allowTestWrite);
       expect(response.status).toBe(403);
       await response.body?.cancel();
     }
@@ -80,7 +81,7 @@ describe("planned job real workerd R2 capabilities", () => {
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", png)), (byte) => byte.toString(16).padStart(2, "0")).join("");
     for (const key of [MAIN, COVER]) {
       const note = vi.fn();
-      const response = await serveJobObjects(new Request(url(key), { method: "PUT", body: png }), env.BUCKET, ACCESS, note, allowTestWrite);
+      const response = await serveJobObjects(new Request(url(key), { method: "PUT", body: png }), cloudflareObjectStore(env.BUCKET), ACCESS, note, allowTestWrite);
       expect(response.status).toBe(200);
       expect(new Uint8Array(await (await env.BUCKET.get(key))!.arrayBuffer())).toEqual(png);
       expect(note).toHaveBeenCalledExactlyOnceWith(key, { sha256: digest, sizeBytes: png.length, contentType: "image/png" }, ATTEMPT, CLAIM);
@@ -90,7 +91,7 @@ describe("planned job real workerd R2 capabilities", () => {
   it("does not grant writes to source, adjacent chunk or undeclared cover keys", async () => {
     for (const key of [A, B, "plan-access/result-16.png", "plan-access/result-8.cover.webp"]) {
       const note = vi.fn();
-      const response = await serveJobObjects(new Request(url(key), { method: "PUT", body: head("png") }), env.BUCKET, ACCESS, note, allowTestWrite);
+      const response = await serveJobObjects(new Request(url(key), { method: "PUT", body: head("png") }), cloudflareObjectStore(env.BUCKET), ACCESS, note, allowTestWrite);
       expect(response.status).toBe(403);
       expect(note).not.toHaveBeenCalled();
     }
@@ -100,7 +101,7 @@ describe("planned job real workerd R2 capabilities", () => {
   it("registers complete JSON bytes under the actual text/plain sniff result", async () => {
     const bytes = new TextEncoder().encode('{"cuts":[{"frameIndex":30,"pts":9.3,"detectionScore":85}]}');
     const note = vi.fn();
-    const response = await serveJobObjects(new Request(url(JSON_KEY), { method: "PUT", body: bytes, headers: { "content-type": "application/json" } }), env.BUCKET, ACCESS, note, allowTestWrite);
+    const response = await serveJobObjects(new Request(url(JSON_KEY), { method: "PUT", body: bytes, headers: { "content-type": "application/json" } }), cloudflareObjectStore(env.BUCKET), ACCESS, note, allowTestWrite);
     expect(response.status).toBe(200);
     expect(note.mock.calls[0]?.[1]).toMatchObject({ sizeBytes: bytes.length, contentType: "text/plain" });
     expect(await (await env.BUCKET.get(JSON_KEY))!.text()).toBe(new TextDecoder().decode(bytes));
@@ -108,10 +109,10 @@ describe("planned job real workerd R2 capabilities", () => {
 
   it("supports the legacy single-source access without broadening it", async () => {
     const legacy = { reads: [A], writes: { [MAIN]: "image/png" } };
-    const allowed = await serveJobObjects(new Request(mediaObjectUrl(A)), env.BUCKET, legacy, vi.fn());
+    const allowed = await serveJobObjects(new Request(mediaObjectUrl(A)), cloudflareObjectStore(env.BUCKET), legacy, vi.fn());
     expect(allowed.status).toBe(200);
     await allowed.body?.cancel();
-    const denied = await serveJobObjects(new Request(mediaObjectUrl(B)), env.BUCKET, legacy, vi.fn());
+    const denied = await serveJobObjects(new Request(mediaObjectUrl(B)), cloudflareObjectStore(env.BUCKET), legacy, vi.fn());
     expect(denied.status).toBe(403);
     await denied.body?.cancel();
   });

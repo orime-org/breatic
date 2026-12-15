@@ -23,9 +23,10 @@ import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
-import { JOB_REPORT_HOST } from "@ingest/jobs/mini-tool-container.js";
+import { JOB_REPORT_HOST } from "@ingest/jobs/mini-tool-classes.js";
 import { announceWebAnimationJob, readWebAnimationPackage } from "@ingest/jobs/web-animation-container.js";
 import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
 import { ANNOUNCE_RETRY_SECONDS, retryAnnouncement } from "@ingest/completions/source-announcer.js";
 import {
   WEB_ANIMATION_PORT,
@@ -36,6 +37,7 @@ import {
   type WebAnimationRenderRunBody,
 } from "@ingest/jobs/web-animation-run-body.js";
 import { hashStoredObject, sniffStoredObject, writeStreamedObject } from "@ingest/stored-object.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 /** What this class needs bound; the binding is optional, and its absence turns exports off. */
 export interface WebAnimationRenderEnv {
@@ -113,13 +115,14 @@ export async function storeWebAnimationRenderOutput(
   if (key !== job.videoKey && key !== job.coverKey) return { response: new Response("Not this object", { status: 403 }), written: null };
   if (request.body === null) return { response: new Response("No body", { status: 400 }), written: null };
   const contentType = key === job.videoKey ? "video/mp4" : "image/png";
-  const stored = await writeStreamedObject(bucket, key, request.body, { contentType, partSize: PART_SIZE, maxBytes: PART_SIZE * MAX_PARTS });
+  const store = cloudflareObjectStore(bucket);
+  const stored = await writeStreamedObject(store, key, request.body, { contentType, partSize: PART_SIZE, maxBytes: PART_SIZE * MAX_PARTS });
   if (stored === "over_cap") return { response: new Response("Too large", { status: 413 }), written: null };
   const written = {
     key,
-    sha256: await hashStoredObject(bucket, key),
+    sha256: await hashStoredObject(store, key),
     sizeBytes: stored.sizeBytes,
-    contentType: await sniffStoredObject(bucket, key),
+    contentType: await sniffStoredObject(store, key),
   };
   return { response: new Response(null, { status: 200 }), written };
 }
@@ -433,7 +436,7 @@ export class WebAnimationRenderContainer extends Container<WebAnimationRenderEnv
    * @returns Nothing.
    */
   async retryAnnounce(): Promise<void> {
-    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    const settled = await retryAnnouncement(this.ctx.storage, cloudflareOutbox(this.env), { source: this.ctx.id.toString(), scope: "" });
     if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 

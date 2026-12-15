@@ -27,7 +27,6 @@
 
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext } from "@cloudflare/containers";
-import { askedKey } from "@ingest/object-url.js";
 import type { VideoPresentationPrepareAnswer } from '@breatic/shared';
 import { preparePresentation, VideoPresentationStore, type VideoPresentationAdmission, type PresentationCapability, type PresentationChunkReport,
   type PresentationChunkUnit, type PresentationContainerPort, type PresentationJobIdentity, type PresentationJobRef, type PresentationReport, type PresentationView,
@@ -35,13 +34,8 @@ import { preparePresentation, VideoPresentationStore, type VideoPresentationAdmi
 import { MEDIA_OBJECT_HOST, mediaObjectUrl, serveOneObject } from "@ingest/media-object-route.js";
 import { createPresentationContainerPort } from '@ingest/presentation-container-port.js';
 import { PRESENTATION_RUN_PATH, type PresentationRunRequest } from '@ingest/presentation-run-contract.js';
-import { writeStreamedObject } from "@ingest/stored-object.js";
-import {
-  UPRIGHT_HEIGHT_HEADER,
-  UPRIGHT_WIDTH_HEADER,
-  WRITE_UPRIGHT,
-  type UprightWriteGrant,
-} from "@ingest/upright-run.js";
+import { storeUprightWrite } from "@ingest/upright-write.js";
+import { WRITE_UPRIGHT, type UprightWriteGrant } from "@ingest/upright-run.js";
 import { PROBE_PORT } from "@ingest/probe-answer.js";
 import {
   SERVE_OBJECT,
@@ -53,6 +47,8 @@ import { noteFailure } from "@ingest/error-monitoring.js";
 import { ReadRequests, type ReadStart } from "@ingest/read-requests.js";
 import type { ReadRequestRecord } from "@ingest/read-request-transition.js";
 import { readForAgent } from "@ingest/stored-finish.js";
+import { cloudflareDescriptorWriter } from "@ingest/platform/cloudflare/descriptor-writer.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 /**
  * How long an idle instance is kept before it is stopped.
@@ -248,7 +244,12 @@ export class MediaContainer extends Container<MediaEnv> {
    * @throws {never} No IO starts while the owner is constructed.
    */
   private presentationStore(): VideoPresentationStore {
-    return new VideoPresentationStore(this.ctx.storage, this.env.BUCKET, work => this.ctx.blockConcurrencyWhile(work));
+    return new VideoPresentationStore(
+      this.ctx.storage,
+      cloudflareObjectStore(this.env.BUCKET),
+      cloudflareDescriptorWriter(this.env.BUCKET),
+      work => this.ctx.blockConcurrencyWhile(work),
+    );
   }
 
   /** The Agent read requests this object holds (inner#2072 design 4.5). */
@@ -339,7 +340,7 @@ export class MediaContainer extends Container<MediaEnv> {
    */
   private async runRead(input: MediaReadStart): Promise<void> {
     try {
-      const result = await readForAgent(this.env, this, input);
+      const result = await readForAgent(cloudflareObjectStore(this.env.BUCKET), this, input);
       await this.reads.apply(input.requestId, { type: "read", result });
     } catch (err) {
       noteFailure("ingest_media_read_request_failed", { requestId: input.requestId, storageKey: input.storageKey }, err);
@@ -367,28 +368,12 @@ function serveObject(
   env: MediaEnv,
   ctx: OutboundHandlerContext<ServeOneKey>,
 ): Promise<Response> {
-  return serveOneObject(request, env.BUCKET, ctx.params.key);
-}
-
-/** The size of every part of an upright copy but the last. */
-const UPRIGHT_PART_SIZE = 8 * 1024 * 1024;
-
-/**
- * A pixel size the container stated, as the object's metadata holds it.
- * @param stated - The header's value.
- * @returns The value, or null when it is not a positive integer.
- */
-function pixelsStated(stated: string | null): string | null {
-  return stated !== null && /^[1-9]\d{0,9}$/.test(stated) ? stated : null;
+  return serveOneObject(request, cloudflareObjectStore(env.BUCKET), ctx.params.key);
 }
 
 /**
  * Take the upright picture the container turned, and store it at the one key
- * this run was set up to write (inner#1367 §4.4).
- *
- * The pixel size the container measured goes onto the object, so a
- * re-delivery of the finish answers the copy's size from the object without
- * turning it again; it starts a run only to cut a preview that is missing.
+ * this run was set up to write (inner#1367 §4.4; `storeUprightWrite`).
  * @param request - The container's PUT.
  * @param env - The Worker's bindings, which is where the bucket is.
  * @param ctx - The instance's context, carrying what it may write.
@@ -399,26 +384,7 @@ export async function writeUpright(
   env: MediaEnv,
   ctx: OutboundHandlerContext<UprightWriteGrant>,
 ): Promise<Response> {
-  const grant = ctx.params;
-  if (request.method !== "PUT" || request.body === null) {
-    return new Response("Not allowed", { status: 405 });
-  }
-  const asked = askedKey(request);
-  if (asked !== grant.key) return new Response("Not this object", { status: 403 });
-
-  const width = pixelsStated(request.headers.get(UPRIGHT_WIDTH_HEADER));
-  const height = pixelsStated(request.headers.get(UPRIGHT_HEIGHT_HEADER));
-  const stored = await writeStreamedObject(env.BUCKET, grant.key, request.body, {
-    contentType: grant.contentType,
-    customMetadata: {
-      ...(width !== null && { width }),
-      ...(height !== null && { height }),
-    },
-    partSize: UPRIGHT_PART_SIZE,
-    maxBytes: grant.maxBytes,
-  });
-  if (stored === "over_cap") return new Response("Too large", { status: 413 });
-  return new Response(null, { status: 200 });
+  return storeUprightWrite(request, cloudflareObjectStore(env.BUCKET), ctx.params);
 }
 
 MediaContainer.outboundHandlers = {

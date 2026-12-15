@@ -45,6 +45,16 @@ const NODE_TESTS = "{src,container,scripts}/**/__tests__/**/*.node.test.ts";
 const MEDIA_TESTS = ["container/__tests__/**/*.node.test.ts", "src/__tests__/seek-landing-read.node.test.ts"];
 const mediaTestsElsewhere = process.env.INGEST_MEDIA_TESTS === "image";
 
+/**
+ * The `--exclude` globs on the command line. vitest applies them to a run's
+ * root config only, never to the projects below it, so each project here adds
+ * them to its own `exclude` (another edition's check excludes the
+ * `*.public-edition.*` files this way, inner#2181).
+ */
+const CLI_EXCLUDE: string[] = process.argv.flatMap((arg, i, argv) =>
+  arg === "--exclude" && argv[i + 1] !== undefined ? [argv[i + 1]!] : arg.startsWith("--exclude=") ? [arg.slice("--exclude=".length)] : [],
+);
+
 const workers = defineConfig({
   plugins: [
     cloudflareTest({
@@ -116,7 +126,7 @@ const workers = defineConfig({
     name: "workers",
     // The page reader's service runs on Node in its own image: its project is
     // web-reader/vitest.config.ts.
-    exclude: ["**/node_modules/**", NODE_TESTS, "web-reader/**"],
+    exclude: ["**/node_modules/**", NODE_TESTS, "web-reader/**", ...CLI_EXCLUDE],
     // vitest's default is 5s, and one case here deliberately waits two real
     // seconds to tell a re-issued token's window from a carried-forward one.
     // Two seconds of head-room is not enough on a machine running the other
@@ -139,10 +149,12 @@ const node = defineConfig({
     setupFiles: ["../../scripts/vitest-fast-check.mjs"],
     name: "node",
     include: [NODE_TESTS],
-    exclude: [...configDefaults.exclude, ...(mediaTestsElsewhere ? MEDIA_TESTS : [])],
+    exclude: [...configDefaults.exclude, ...(mediaTestsElsewhere ? MEDIA_TESTS : []), ...CLI_EXCLUDE],
     // The media container's tests run real ffmpeg jobs of several seconds, and CI runs these beside the other
-    // packages' suites, as it does the workers project above.
+    // packages' suites, as it does the workers project above. Hooks do such work too: the font set's
+    // `beforeAll` runs its build script, about five seconds on an idle machine.
     testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
   resolve: { alias },
 });

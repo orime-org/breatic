@@ -30,15 +30,16 @@ vi.mock("@core/config/env.js", () => ({
   ),
 }));
 
-const { r2ConfigFromEnv } = await import(
+const { storageConfigFromEnv } = await import(
   "@core/infra/storage/s3.js"
 );
 
 beforeEach(() => {
   for (const key of Object.keys(envValues)) delete envValues[key];
+  envValues.CLOUD_PROVIDER = "cloudflare";
 });
 
-describe("r2ConfigFromEnv", () => {
+describe("storageConfigFromEnv on Cloudflare (R2)", () => {
   it("carries the account-scoped endpoint the SDK cannot derive", () => {
     envValues.R2_BUCKET = "breatic-assets";
     envValues.R2_ACCESS_KEY = "key";
@@ -46,7 +47,7 @@ describe("r2ConfigFromEnv", () => {
     envValues.R2_S3_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
     envValues.UPLOAD_BASE_URL = "https://cdn.example.com";
 
-    const config = r2ConfigFromEnv();
+    const config = storageConfigFromEnv();
 
     expect(config.endpoint).toBe("https://acct.r2.cloudflarestorage.com");
     expect(config.bucket).toBe("breatic-assets");
@@ -62,7 +63,7 @@ describe("r2ConfigFromEnv", () => {
     envValues.R2_S3_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
     envValues.UPLOAD_BASE_URL = "https://cdn.example.com";
 
-    expect(r2ConfigFromEnv().publicBaseUrl).toBe("https://cdn.example.com");
+    expect(storageConfigFromEnv().publicBaseUrl).toBe("https://cdn.example.com");
   });
 
   it("refuses to build without a public base — a signed URL is not readable", () => {
@@ -71,7 +72,7 @@ describe("r2ConfigFromEnv", () => {
     envValues.R2_SECRET_KEY = "secret";
     envValues.R2_S3_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
 
-    expect(() => r2ConfigFromEnv()).toThrow(/UPLOAD_BASE_URL/);
+    expect(() => storageConfigFromEnv()).toThrow(/UPLOAD_BASE_URL/);
   });
 
   it("refuses to build without an endpoint", () => {
@@ -80,13 +81,13 @@ describe("r2ConfigFromEnv", () => {
     envValues.R2_SECRET_KEY = "secret";
     envValues.UPLOAD_BASE_URL = "https://cdn.example.com";
 
-    expect(() => r2ConfigFromEnv()).toThrow(/R2_S3_ENDPOINT/);
+    expect(() => storageConfigFromEnv()).toThrow(/R2_S3_ENDPOINT/);
   });
 
   it("names every missing credential at once", () => {
     envValues.R2_S3_ENDPOINT = "https://acct.r2.cloudflarestorage.com";
     envValues.UPLOAD_BASE_URL = "https://cdn.example.com";
 
-    expect(() => r2ConfigFromEnv()).toThrow(/R2_BUCKET/);
+    expect(() => storageConfigFromEnv()).toThrow(/R2_BUCKET/);
   });
 });

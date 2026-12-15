@@ -234,6 +234,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("WebReaderContainer's environment", () => {
+  it("tells the reader the platform handles its egress, so Chromium starts without the local proxy", () => {
+    const { reader } = newReader();
+    expect((reader as unknown as { envVars: Record<string, string> }).envVars).toEqual({ READER_EGRESS: "platform" });
+  });
+});
+
 describe("WebReaderContainer.read on success", () => {
   it("starts the container with startAndWaitForPorts, never a bare start", async () => {
     const { reader, recorded } = newReader();
@@ -290,6 +297,14 @@ describe("WebReaderContainer.read's deadline", () => {
 
     expect(recorded.scheduled).toHaveLength(1);
     expect(recorded.scheduled[0]?.when).toBeGreaterThan(REQUEST.deadlineAt);
+  });
+
+  it("ACF-07: the destroy is expireRead, scheduled 30 seconds past the call's deadline", async () => {
+    const { reader, recorded } = newReader();
+
+    await reader.read(REQUEST);
+
+    expect(recorded.scheduled).toEqual([{ when: REQUEST.deadlineAt + 30_000, callback: "expireRead", payload: {} }]);
   });
 
   it("destroys the instance when the scheduled callback fires", async () => {

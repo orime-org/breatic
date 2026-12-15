@@ -26,23 +26,11 @@ import type { LeasedCompletion } from "@shared/upload/completion.js";
 import { SHARED_COMPLETION_OUTBOX } from "@shared/upload/completion-waiter.js";
 
 import { noteFailure } from "@ingest/error-monitoring.js";
+import type { OutboxAcks, OutboxLease } from "@ingest/platform/types.js";
 
 /** The bindings the outbox reads: its own namespace, to recognise the shared outbox. */
 interface OutboxEnv {
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
-}
-
-/** One acknowledged lease, or a lease to put back after a delay. */
-export interface CompletionAcks {
-  acks: readonly { lease_id: string }[];
-  retries: readonly { lease_id: string; delay_ms: number }[];
-}
-
-/** What a lease asks for. */
-export interface CompletionLease {
-  batchSize: number;
-  visibilityTimeoutMs: number;
-  waitMs: number;
 }
 
 /** A stored row as SQLite answers it. */
@@ -113,7 +101,7 @@ export class CompletionOutbox extends DurableObject<OutboxEnv> {
    * @param lease - The batch size, visibility timeout and wait.
    * @returns The leased messages, oldest first.
    */
-  async pull(lease: CompletionLease): Promise<LeasedCompletion[]> {
+  async pull(lease: OutboxLease): Promise<LeasedCompletion[]> {
     const until = Date.now() + lease.waitMs;
     for (;;) {
       const leased = this.leaseNow(lease.batchSize, lease.visibilityTimeoutMs);
@@ -130,7 +118,7 @@ export class CompletionOutbox extends DurableObject<OutboxEnv> {
    * @param request - The acknowledged and retried leases.
    * @returns How many leases were not current.
    */
-  async ack(request: CompletionAcks): Promise<number> {
+  async ack(request: OutboxAcks): Promise<number> {
     const now = Date.now();
     let stale = 0;
     for (const { lease_id } of request.acks) {

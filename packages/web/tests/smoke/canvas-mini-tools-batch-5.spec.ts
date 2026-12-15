@@ -61,6 +61,7 @@ const AUDIO_TOOLS = [
   'audio.reverb',
   'audio.voice',
   'audio.pitch',
+  'audio.extend',
   'audio.separate',
 ];
 
@@ -141,7 +142,7 @@ test.describe('panels', () => {
     seeded = 0;
   });
 
-  test('the audio Tools submenu lists the ten new tools ahead of separate', async () => {
+  test('the audio Tools submenu lists the ten new tools ahead of extend and separate', async () => {
     const id = await seedAudio();
     await nodeOf(id).click({ button: 'right' });
     await page.getByTestId('node-menu-tools').hover();
@@ -279,6 +280,36 @@ test.describe('panels', () => {
       [box.x + box.width * 0.2, box.y + box.height / 2],
     );
     expect(upper).toBe('before');
+  });
+
+  // inner#2370: Extend's start is one line on the waveform, ten seconds before the end until dragged, the rest dimmed.
+  test('extend marks where the song continues on its waveform, and the line moves with the mouse', async () => {
+    served.peaks = JSON.stringify({ version: 1, peaks: Array.from({ length: 1000 }, () => 255) });
+    const id = await seedAudio({ duration: 95.2, size: 1_523_200 });
+    await openTool(page, id, 'audio.extend');
+    const band = page.getByTestId('mini-tool-point-band');
+    await expect(band.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'peaks', { timeout: 15_000 });
+    await expect(page.getByTestId('mini-tool-point-reading')).toHaveText('01:25.2 / 01:35.2');
+    const thumb = band.getByRole('slider');
+    const at = (await thumb.boundingBox())!;
+    const box = (await band.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.4, at.y + at.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByTestId('mini-tool-point-reading')).not.toHaveText('01:25.2 / 01:35.2');
+    // Right of the line, the dimmed part is painted over the waveform.
+    const upper = await page.evaluate(
+      ([x, y]) => {
+        const hit = document
+          .elementsFromPoint(x!, y!)
+          .find((el) => el.getAttribute('data-part') === 'after' || el.closest('[data-testid="mini-tool-waveform"]') !== null);
+        return hit?.getAttribute('data-part') ?? 'waveform';
+      },
+      [box.x + box.width * 0.8, box.y + box.height / 2],
+    );
+    expect(upper).toBe('after');
+    await expect(page.getByTestId('mini-tool-prompt')).toBeVisible();
   });
 
   test('the equalizer fills its bands from a preset and turns Custom when one band moves', async () => {

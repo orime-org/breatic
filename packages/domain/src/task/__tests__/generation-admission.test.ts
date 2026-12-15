@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   hasActiveAgreement: vi.fn(),
   queueAdd: vi.fn(),
   withActorAdmission: vi.fn(),
-  catalog: { image: [] as Array<{ name: string; display_name: string }>, video: [] as Array<{ name: string; display_name: string }>, audio: [], tts: [], three_d: [], total: 0 },
+  catalog: { image: [] as Array<{ name: string; display_name: string }>, video: [] as Array<{ name: string; display_name: string }>, audio: [] as Array<{ name: string; display_name: string; outputs_per_run?: number }>, tts: [], three_d: [], total: 0 },
   estimateTaskCredits: vi.fn(),
   inputRefusalFor: vi.fn(),
   sendsUntakenPrompt: vi.fn(),
@@ -189,6 +189,31 @@ describe("admitting a generation request", () => {
     await admit({ output_count: 2 });
     expect(h.estimateTaskCredits).toHaveBeenCalledWith("test-model", expect.objectContaining({ outputCount: 2 }), undefined);
     expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: { ...request().params, output_count: 2 } }), { attempts: 3 });
+  });
+
+  describe("on a model whose one request makes two results (inner#2370)", () => {
+    const song = { task_type: "audio" as const, model: "suno-generate-song" };
+    beforeEach(() => {
+      h.catalog.audio = [{ name: "suno-generate-song", display_name: "Suno", outputs_per_run: 2 }];
+    });
+
+    it("runs a request naming no count at one request's two results, priced and queued at two", async () => {
+      await admit(song);
+      expect(h.estimateTaskCredits).toHaveBeenCalledWith("suno-generate-song", expect.objectContaining({ outputCount: 2 }), undefined);
+      expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ params: { ...request().params, output_count: 2 } }), { attempts: 3 });
+    });
+
+    it("takes four, two requests' worth", async () => {
+      await admit({ ...song, output_count: 4 });
+      expect(h.estimateTaskCredits).toHaveBeenCalledWith("suno-generate-song", expect.objectContaining({ outputCount: 4 }), undefined);
+    });
+
+    it("refuses one, a count the model does not offer, before anything is held", async () => {
+      const refused = await admit({ ...song, output_count: 1 });
+      expect(refused).toMatchObject({ outcome: "refused", refusal: { reason: "input_refused", detail: { model: "Suno" } } });
+      expect(h.reserveCredits).not.toHaveBeenCalled();
+      expect(h.queueAdd).not.toHaveBeenCalled();
+    });
   });
 
   it("hands the worker the route the run was checked, priced and held on", async () => {

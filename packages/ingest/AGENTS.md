@@ -4,7 +4,7 @@ The ingest Worker on Cloudflare. The browser sends file bytes straight to it; it
 
 ## Two runtimes
 
-**`src/` runs on workerd: no `node:*`, no database, no Redis, and configuration comes only from the fetch handler's `env` (wrangler bindings and vars), never `process.env`.** This is the only package in the repo on workerd. `container/` holds the media container (alpine and Node, see `Dockerfile`) that runs ffmpeg and vips, the web-animation runner (Debian, Node, Chromium and the DeepSeek Harness, see `web-animation.Dockerfile`) and the web-animation export renderer (Debian, Node, the HyperFrames producer, a Chromium headless shell and FFmpeg, see `web-animation-render.Dockerfile`); `web-reader/` is the page reader (Debian and Node, see `web-reader/Dockerfile`) that runs a Chromium headless shell; `node:*` is valid only in those two directories.
+**`src/` runs on workerd: no `node:*`, no database, no Redis, and configuration comes only from the fetch handler's `env` (wrangler bindings and vars), never `process.env`; the one exception is a cloud edition overlaid under `src/platform/<cloud>/`, which may load the runtime it runs on (dependency-cruiser's `ingest-overlaid-cloud-behind-its-directory`).** This is the only package in the repo on workerd. Shared code reaches storage, outboxes, background tasks and error reporting only through `src/platform/types.ts`, so it loads on any platform; dependency-cruiser's `ingest-cloudflare-runtime-behind-entry` keeps the Cloudflare runtime in `src/index.ts`, `src/platform/cloudflare/` and the listed class shells. `container/` holds the media container (alpine and Node, see `Dockerfile`) that runs ffmpeg and vips, the web-animation runner (Debian, Node, Chromium and the DeepSeek Harness, see `web-animation.Dockerfile`) and the web-animation export renderer (Debian, Node, the HyperFrames producer, a Chromium headless shell and FFmpeg, see `web-animation-render.Dockerfile`); `web-reader/` is the page reader (Debian and Node, see `web-reader/Dockerfile`) that runs a Chromium headless shell; outside an overlaid platform directory, `node:*` is valid only in those two directories.
 
 **Import only `@breatic/shared` (its entries), `@breatic/provider/messages` and `zod` (the Worker checks the media container's presentation answers with it in `src/presentation-run-contract.ts`); `web-reader/` alone also loads the four libraries `package.json` pins for it (`playwright-core`, `@mozilla/readability`, `turndown`, `unpdf`), and its Dockerfile installs exactly those versions.** Core and domain use Node APIs that workerd cannot load, and no lint rule catches that import; dependency-cruiser's `provider-messages-worker-safe` keeps the Messages relay loadable here. The upload ticket and per-part session token are signed and verified in `shared/src/upload/` because both this Worker and the server verify them; moved into this package, the server could not reach them and the two sides would drift apart and reject each other.
 
@@ -12,7 +12,7 @@ The ingest Worker on Cloudflare. The browser sends file bytes straight to it; it
 
 ## Endpoints
 
-`src/index.ts` routes uploads, Workflows instances, completion messages, Agent reads, container jobs and media reads, plus CORS:
+`src/route.ts` routes uploads, Workflows instances, completion messages, Agent reads, container jobs and media reads, plus CORS, on the platform its entry assembles (`src/index.ts` on Cloudflare):
 
 | Endpoint | Who calls it |
 |---|---|
@@ -64,7 +64,7 @@ The ingest Worker on Cloudflare. The browser sends file bytes straight to it; it
 
 ## Failures
 
-**Every failure goes through `noteFailure` in `src/error-monitoring.ts`; never `console.error` a new failure directly.** It always logs and reports by default; pass `userInput: true` only when the user's own input caused it (an unreachable link they gave, a part whose sender stopped mid-body, stored bytes of a type we refuse). Check: do we need to fix this failure? Caused by the user's input → `userInput: true`; anything else → report.
+**Every failure goes through `noteFailure` in `src/error-monitoring.ts`; never `console.error` a new failure directly.** It always logs and reports by default, through `@sentry/cloudflare` unless the platform's entry hands in another reporter; pass `userInput: true` only when the user's own input caused it (an unreachable link they gave, a part whose sender stopped mid-body, stored bytes of a type we refuse). Check: do we need to fix this failure? Caused by the user's input → `userInput: true`; anything else → report.
 
 **Keep "reading the source failed" apart from "writing R2 failed": the first is the sender's side, the second is ours.** `writeStreamAsParts` throws `SourceReadError` for the first.
 

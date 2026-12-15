@@ -22,7 +22,8 @@
     "WORKER_HEALTH_PORT",
     "COLLAB_HEALTH_PORT",
     "VITE_DEV_PORT",
-    "ALLOWED_ORIGINS"
+    "ALLOWED_ORIGINS",
+    "CLOUD_PROVIDER"
   ],
   "tasks": {
     "build": {
@@ -36,7 +37,8 @@
         "VITE_AMPLITUDE_API_KEY",
         "VITE_GOOGLE_ADS_TAG_ID",
         "VITE_GOOGLE_ADS_CONVERSION_LABELS",
-        "VITE_CONSENT_COOKIE_DOMAIN"
+        "VITE_CONSENT_COOKIE_DOMAIN",
+        "CLOUD_PROVIDER"
       ]
     },
     "dev": {

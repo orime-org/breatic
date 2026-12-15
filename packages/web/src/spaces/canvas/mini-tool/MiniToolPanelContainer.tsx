@@ -51,6 +51,7 @@ import {
   expandCapOf,
   readsShownSize,
   miniToolRefusal,
+  pointParamKeys,
   resolvedParams,
   sizeTierChoices,
   slotLengthCap,
@@ -300,7 +301,7 @@ function OpenMiniToolPanel({
     const all = defaultParamsOf(spec);
     const defaults = Object.fromEntries(
       isModelTool(spec)
-        ? []
+        ? pointParamKeys(spec).map((key) => [key, null])
         : spec.params.filter((param) => SOURCE_BOUND.has(param.kind)).map((param) => [param.key, all[param.key]]),
     );
     resetMiniToolSource(content, defaults);
@@ -345,7 +346,7 @@ function OpenMiniToolPanel({
     const variant = isModelTool(spec) ? spec.variant : undefined;
     return variant === undefined
       ? controls
-      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })) }, ...controls];
+      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })), stack: true }, ...controls];
   }, [shownEntry, spec]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool

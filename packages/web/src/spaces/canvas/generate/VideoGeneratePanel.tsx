@@ -149,6 +149,8 @@ interface VideoGeneratePanelProps {
   onChangeParams: (partial: object) => void;
   /** How many results the run makes (inner#2037). */
   outputCount: OutputCount;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun?: number;
   /** Called with the count picked. */
   onChangeOutputCount: (count: OutputCount) => void;
   /**
@@ -215,6 +217,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   onSelectModel,
   onChangeParams,
   outputCount,
+  outputsPerRun,
   onChangeOutputCount,
   onExecute,
 }: VideoGeneratePanelProps): React.JSX.Element {
@@ -305,7 +308,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
         {currentModel?.camera_commands && currentModel.camera_commands.length > 0 ? (
           <CameraCommandPicker commands={currentModel.camera_commands} onInsert={onInsertCameraCommands} />
         ) : null}
-        <OutputCountControl value={outputCount} onChange={onChangeOutputCount} />
+        <OutputCountControl value={outputCount} perRun={outputsPerRun} onChange={onChangeOutputCount} />
 
         <div className='ml-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-video-credit' />}

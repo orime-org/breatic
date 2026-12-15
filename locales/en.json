@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "This model takes no style with these settings. Remove the style to generate.",
+      "output_count_not_offered": "Choose a result count {model} offers: {counts}.",
       "model_requires_source": "This model needs a source input — connect an image, video or audio node",
       "too_many_inputs": "This model accepts at most {limit} inputs of this kind, but {actual} were provided",
       "param_too_short": "Fill in {name} first",
@@ -309,6 +310,7 @@
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
         "lyrics": "the lyrics",
+        "style": "the style",
         "video": "the video",
         "audio": "the audio"
       }
@@ -1015,6 +1017,9 @@
       "musicLyricsPlaceholder": "Write the lyrics",
       "musicStyleLabel": "Style",
       "musicLyricsLabel": "Lyrics",
+      "promptLabel": {
+        "songDescription": "Song description"
+      },
       "lyricsMissing": "Write the lyrics first",
       "refuseExecuteNoStyle": "Write the style first",
       "refuseExecuteNoReference": "Pick a song or vocals first",
@@ -1101,6 +1106,15 @@
         "instructions": "Instructions",
         "glossaries": "Glossary",
         "split": "Split into",
+        "mode": "Compose from",
+        "instrumental": "Instrumental",
+        "version": "Version",
+        "title": "Title",
+        "style": "Style",
+        "negative_tags": "Exclude styles",
+        "vocal_gender": "Vocal gender",
+        "max_mode": "Max mode",
+        "continue_at": "Continue from",
         "draft": "Draft"
       },
       "paramField": {
@@ -1503,6 +1517,10 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "Extend",
+          "prompt": "Lyrics to continue with, e.g. [Verse] …"
+        },
         "separate": {
           "label": "Separate tracks"
         },

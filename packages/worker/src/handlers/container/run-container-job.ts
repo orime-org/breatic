@@ -12,11 +12,12 @@
  * charged for the seconds the report says it used.
  */
 
-import { env, getMiniToolsConfig, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
+import { installedCloud, env, getMiniToolsConfig, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
   containerCostUsd,
   createUsageRecorder,
   creditsForUsd,
+  deploymentCloud,
   ingestReportService,
   openContainerOutputs,
   upstreamStepRepo,
@@ -148,9 +149,10 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
 
 /**
  * Read the job once, submitting it when its class holds none. A read or a
- * submit that fails, a 503 to the submit (the container refused to start)
- * included, was sent three times by the transport already, so the run fails
- * now and spends none of the queue's attempts; the user starts it again.
+ * submit that fails was sent three times by the transport already, so the run
+ * fails now and spends none of the queue's attempts; the user starts it again.
+ * A 503 to the submit is the ingest service refusing it, a container that
+ * could not start among the reasons; the ingest service logs which one.
  * @param op - The operation.
  * @param input - The run.
  * @param job - The job.
@@ -187,8 +189,8 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
         retentionMs: getWorkerConfig().completion_retention_ms,
       }, bound);
     } catch (err) {
-      const refused = err instanceof UploadHttpError && err.status === 503;
-      logger.error({ err, taskId: input.taskId, jobId: job.jobId }, refused ? "mini_tool_container_start_refused" : "mini_tool_job_submit_failed");
+      const status = err instanceof UploadHttpError ? err.status : null;
+      logger.error({ err, taskId: input.taskId, jobId: job.jobId, status }, "mini_tool_job_submit_failed");
       throw new ContainerJobFailed("internal");
     }
   }
@@ -212,8 +214,10 @@ async function recordUsage(input: ContainerRunInput, op: ContainerOp, containerC
   const config = getMiniToolsConfig();
   const size = config.classes[containerClass];
   if (!size) throw new Error(`container class ${containerClass} is not in config/mini-tools.yaml`);
-  // Without its CPU time the run is billed on wall time times the class's vCPUs: an estimate.
-  if (usage.cpuUsec === null) {
+  const cloud = env.CLOUD_PROVIDER;
+  // Without its CPU time a run is billed on an estimate where the cloud bills
+  // the CPU it used (wall time times the class's vCPUs), which is worth an alert.
+  if (usage.cpuUsec === null && deploymentCloud().estimatesMissingCpu) {
     logger.error({ taskId: input.taskId, op, containerClass, wallMs: usage.wallMs }, "container_cpu_usage_missing");
   }
   const costUsd = containerCostUsd(usage, size, config.prices);
@@ -226,8 +230,8 @@ async function recordUsage(input: ContainerRunInput, op: ContainerOp, containerC
   });
   recorder.recordServiceCall({
     source: "container",
-    service: `cloudflare-container:${op}`,
-    provider: "cloudflare",
+    service: `${installedCloud(cloud).containerServicePrefix}:${op}`,
+    provider: cloud,
     requests: 1,
     costUsd,
     costSource: "computed",

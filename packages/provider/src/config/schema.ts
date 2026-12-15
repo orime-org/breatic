@@ -81,7 +81,7 @@ const paramSchema = z.strictObject({
 });
 
 const extraStepSchema = z.strictObject({
-  kind: z.enum(["upload_reference", "upload_melody", "vocal", "speak", "rig"]),
+  kind: z.enum(["upload_reference", "upload_melody", "vocal", "speak", "rig", "suno_task"]),
   endpoint: z.string().min(1),
   at: z.enum(["before", "after"]),
   /** The param it serves; the step is skipped when the param asks for none (`stepRequested`: nothing, or a switch turned off). */
@@ -100,6 +100,7 @@ const STEP_AT = {
   vocal: "before",
   speak: "after",
   rig: "after",
+  suno_task: "before",
 } as const satisfies Record<z.infer<typeof extraStepSchema>["kind"], "before" | "after">;
 
 
@@ -276,9 +277,11 @@ const inputSchema = z.strictObject({
       rejects: z.array(vendorRejectSchema).optional(),
       /** The param that chooses the model, and the model id the exclusive gateway knows for each value it lists. */
       model_by: modelSwitchSchema.optional(),
-      /** The model runs on the exclusive gateway alone, which serves it under our id; no upstream is written for it. */
-      gateway_only: z.literal(true).optional(),
       upstreams: z.array(bindingSchema),
+      /** The model runs only on the exclusive gateway: it writes no binding, and the gateway's binding is generated (inner#2370). */
+      gateway_only: z.literal(true).optional(),
+      /** A gateway-only model's own steps, which the gateway runs as its step models; priced by the rules the gateway publishes. */
+      extra_steps: z.array(extraStepSchema.omit({ endpoint: true, pricing: true })).optional(),
     })),
   }),
   /** `config/provider/llm.yaml`. */
@@ -312,8 +315,6 @@ export interface ProviderConfig {
   rejects: Record<string, Reject[]>;
   /** The param that chooses each model's upstream model, by model; a model without one is absent. */
   switches: Record<string, ModelSwitch>;
-  /** The models only the exclusive gateway serves (`gateway_only`); a deployment without it offers none of them. */
-  gatewayOnly?: readonly string[];
   /** The LLM routing file, every field filled but `openrouter_prices_at`, which a file that never synced lacks. */
   llm: Required<Omit<z.infer<typeof llmSchema>, "openrouter_prices_at">> & Pick<z.infer<typeof llmSchema>, "openrouter_prices_at">;
   /**
@@ -321,7 +322,12 @@ export interface ProviderConfig {
    * media model, kept apart from `models`, which lists what an account's own keys can be chosen for.
    */
   exclusive?: { upstream: string; priceRefreshMs: number; bindings: Record<string, MediaBinding> };
+  /** The models only the exclusive gateway serves (inner#2370), each with its own steps; their entry in `models` is an empty binding list. */
+  gatewayOnly: Record<string, GatewayStep[]>;
 }
+
+/** A step a gateway-only model declares: the gateway runs it as its step model of that kind. */
+export type GatewayStep = Omit<z.infer<typeof extraStepSchema>, "endpoint" | "pricing">;
 
 /** The catalog facts a binding is checked against: each model's params and the values each offers. */
 export interface CatalogShape {
@@ -470,12 +476,17 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   const models: Record<string, MediaBinding[]> = {};
   const rejects: Record<string, Reject[]> = {};
   const switches: Record<string, ModelSwitch> = {};
-  const gatewayOnly: string[] = [];
-  for (const [model, { rejects: vendor, model_by: modelBy, gateway_only: onGateway, upstreams }] of Object.entries(raw.media.models)) {
+  const gatewayOnly: Record<string, GatewayStep[]> = {};
+  const hasExclusive = Object.values(raw.upstreams).some((u) => u.exclusive === true);
+  for (const [model, { rejects: vendor, model_by: modelBy, upstreams, gateway_only: onlyGateway, extra_steps: ownSteps }] of Object.entries(raw.media.models)) {
     if (modelBy !== undefined) switches[model] = modelBy;
-    if (onGateway) {
-      gatewayOnly.push(model);
-      if (upstreams.length > 0) problems.push(`${model}: a gateway_only model writes no upstream; the exclusive gateway's binding is generated`);
+    if (onlyGateway === true) {
+      if (upstreams.length > 0) problems.push(`${model}: a gateway_only model is bound on the gateway alone; it writes no binding`);
+      if (!hasExclusive) problems.push(`${model}: a gateway_only model needs an exclusive upstream, and none is declared`);
+      gatewayOnly[model] = ownSteps ?? [];
+    } else if (ownSteps !== undefined) problems.push(`${model}: extra_steps on the model are for a gateway_only model; a reseller's steps go on its binding`);
+    for (const step of ownSteps ?? []) {
+      if (step.at !== STEP_AT[step.kind]) problems.push(`${model}: its ${step.kind} step at: ${step.at} runs ${STEP_AT[step.kind]} the model's own call (it needs at: ${STEP_AT[step.kind]})`);
     }
     for (const { when } of vendor ?? []) {
       const problem = formulaProblem(when);
@@ -568,9 +579,9 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
   };
   checkRoutes(llm.routes, raw.routing?.llm, hasLlmAdapter, "route", "LLM");
   checkRoutes(llm.understand_routes, raw.routing?.understand, hasUnderstandAdapter, "understand route", "understand");
-  const exclusive = exclusiveOf(raw.upstreams, models, switches, llm, problems);
+  const exclusive = exclusiveOf(raw.upstreams, models, switches, gatewayOnly, llm, problems);
   if (problems.length > 0) throw new ProviderConfigError(problems);
-  return { upstreams: raw.upstreams, models, rejects, switches, ...(gatewayOnly.length === 0 ? {} : { gatewayOnly }), llm, ...(exclusive === undefined ? {} : { exclusive }) };
+  return { upstreams: raw.upstreams, models, rejects, switches, llm, gatewayOnly, ...(exclusive === undefined ? {} : { exclusive }) };
 }
 
 /**
@@ -629,11 +640,12 @@ function orList(words: readonly string[]): string {
  * @param upstreams - The declared upstreams.
  * @param models - Each media model's bindings, weights applied.
  * @param switches - Each model's switch (`model_by`): its param and the gateway's model id for each value, by model.
+ * @param gatewayOnly - The models only the gateway serves, each with its own steps.
  * @param llm - The LLM routes, weights applied.
  * @param problems - Where problems go.
  * @returns The exclusive upstream, or undefined when none is declared or it cannot carry every call.
  */
-function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<string, MediaBinding[]>, switches: Record<string, ModelSwitch>, llm: ProviderConfig["llm"], problems: string[]): ProviderConfig["exclusive"] {
+function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<string, MediaBinding[]>, switches: Record<string, ModelSwitch>, gatewayOnly: Record<string, GatewayStep[]>, llm: ProviderConfig["llm"], problems: string[]): ProviderConfig["exclusive"] {
   for (const [name, decl] of Object.entries(upstreams)) {
     if (decl.price_refresh_ms !== undefined && decl.exclusive !== true) problems.push(`upstream "${name}" sets price_refresh_ms, which only the exclusive upstream reads`);
   }
@@ -662,8 +674,9 @@ function exclusiveOf(upstreams: Record<string, UpstreamDecl>, models: Record<str
     return undefined;
   }
   const bindings = Object.fromEntries(Object.entries(models).map(([model, list]) => {
-    // The extra steps are the reseller's that has them: the gateway runs the same steps as models of its own.
-    const steps = (list.find((b) => (b.extra_steps ?? []).length > 0)?.extra_steps ?? []).flatMap((step) => {
+    // The extra steps are the reseller's that has them, or a gateway-only model's own: the gateway runs them as models of its own.
+    const declared = gatewayOnly[model] ?? list.find((b) => (b.extra_steps ?? []).length > 0)?.extra_steps ?? [];
+    const steps = declared.flatMap((step) => {
       const endpoint = media.stepModels?.[step.kind];
       if (endpoint === undefined) {
         problems.push(`${model}: the exclusive upstream "${upstream}" runs no ${step.kind} step`);
@@ -726,10 +739,8 @@ export function candidatesOf(config: ProviderConfig, model: string, keys: KeySet
   if (bindings === undefined) throw new Error(`Model ${model} has no upstream bindings`);
   const exclusive = exclusiveOn(config, keys);
   if (exclusive !== undefined) return [candidateOf(config, exclusive, 0, keys)];
-  // A gateway_only model waits on the gateway's key: naming it tells the deployment which variable to set.
-  if (bindings.length === 0 && config.gatewayOnly?.includes(model) === true && config.exclusive !== undefined) {
-    return [candidateOf(config, config.exclusive.upstream, 0, keys)];
-  }
+  // A gateway-only model's one upstream is the gateway, unconfigured on keys that cannot reach it (inner#2370).
+  if (Object.hasOwn(config.gatewayOnly, model) && config.exclusive !== undefined) return [candidateOf(config, config.exclusive.upstream, 0, keys)];
   return bindings.map((b) => candidateOf(config, b.upstream, b.weight, keys));
 }
 
@@ -832,8 +843,7 @@ export function assertBindsCatalog(config: ProviderConfig, catalog: CatalogShape
   const problems: string[] = [];
   for (const { name, params } of catalog.models) {
     const bindings = config.models[name];
-    // The gateway binds it under our id and passes every param as it is, so there is nothing to check against.
-    if (config.gatewayOnly?.includes(name) === true) continue;
+    if (Object.hasOwn(config.gatewayOnly, name)) continue;
     if (bindings === undefined || bindings.length === 0) {
       problems.push(`${name}: the catalog model has no upstream binding`);
       continue;

@@ -48,7 +48,6 @@ if (urls) {
 // We use "dev" so that the stream key published by the worker
 // (dev:stream:task-events) matches the key the task-listener reads.
 process.env.ENV = "dev";
-process.env.STORAGE_PROVIDER = "r2";
 process.env.ALLOWED_ORIGINS = "http://localhost:8000";
 
 // The adapter refuses to be built without all five, and the report path builds

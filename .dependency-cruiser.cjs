@@ -20,8 +20,8 @@
  * The web package's layer order, top to bottom. A layer may import anything
  * below it and nothing above it (docs/ARCHITECTURE.md "Layered architecture").
  *
- * The ordered chain ends at `ui`. Below it, `components`, `theme`, `i18n` and
- * `lib` are one group at the same level, so importing across them is not a
+ * The ordered chain ends at `ui`. Below it, `components`, `theme`, `i18n`,
+ * `lib` and `cloud` are one group at the same level, so importing across them is not a
  * direction violation — `lib/format-relative-time.ts` importing `@web/i18n` is
  * the shape that makes this explicit.
  */
@@ -33,7 +33,7 @@ const WEB_LAYERS = [
   ["stores"],
   ["data"],
   ["ui"],
-  ["components", "theme", "i18n", "lib"],
+  ["components", "theme", "i18n", "lib", "cloud"],
 ];
 
 /**
@@ -253,6 +253,38 @@ module.exports = {
       severity: "error",
       from: { pathNot: "^packages/(ingest|provider)/" },
       to: { path: "@breatic/provider/messages|^packages/provider/(src|dist)/messages/" },
+    },
+    {
+      name: "ingest-cloudflare-runtime-behind-entry",
+      comment:
+        "inner#2181 design 3.1: only the ingest Worker's Cloudflare entry (src/index.ts) and " +
+        "src/platform/cloudflare/ load the Cloudflare runtime (cloudflare:* modules and " +
+        "@cloudflare/containers); code every platform shares reaches the platform through " +
+        "src/platform/types.ts, so another platform loads it on Node. The other files listed " +
+        "are today's Durable Object, Container and Workflow classes, which the Cloudflare " +
+        "entry exports; the list is closed, and a new file joins platform/cloudflare instead. " +
+        "`import type` is erased and allowed.",
+      severity: "error",
+      from: {
+        path: "^packages/ingest/src/",
+        pathNot:
+          "^packages/ingest/src/(index\\.ts$|platform/cloudflare/" +
+          "|media-container\\.ts$|web-reader-container\\.ts$|completions/completion-outbox\\.ts$" +
+          "|jobs/(mini-tool|long-media|web-animation|web-animation-render)-container\\.ts$" +
+          "|workflows/(fetch|upload-finish|peaks)-workflow\\.ts$)",
+      },
+      to: { path: "^cloudflare:|(^|node_modules/)@cloudflare/containers", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "ingest-overlaid-cloud-behind-its-directory",
+      comment:
+        "inner#2181 design 4.15.3: a cloud implementation copied into packages/ingest/src/platform/<cloud>/ " +
+        "(every directory there but cloudflare/ and __tests__/) is imported only from inside its own directory, so the " +
+        "Cloudflare Worker's bundle never holds it, nor the Node runtime and SDKs it loads; the rest of the " +
+        "Worker's source reaches a platform only through src/platform/types.ts.",
+      severity: "error",
+      from: { path: "^packages/ingest/src/", pathNot: "^packages/ingest/src/platform/(?!cloudflare/|__tests__/)[^/]+/" },
+      to: { path: "(^@ingest/|^packages/ingest/src/)platform/(?!cloudflare/|__tests__/)[^/]+/" },
     },
     ...webLayerRules(),
   ],

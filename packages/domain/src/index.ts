@@ -43,6 +43,7 @@ export { sendWebAnimationJobCall } from "@domain/timeline/web-animation-ask.js";
 export { SMALLEST_CREDIT, toChargeCredits } from "@domain/credit/credit-math.js";
 export {
   containerCostUsd,
+  deploymentCloud,
   type ContainerPrices,
   type ContainerSize,
 } from "@domain/credit/container-cost.js";

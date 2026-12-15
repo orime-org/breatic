@@ -18,8 +18,9 @@ import { ASSET_DOWNLOAD_PARAM } from '@breatic/shared';
  *
  * Whether the answer becomes a download or a navigation is decided by the
  * response: the resource domain answers that query with
- * `Content-Disposition: attachment`. A deployment reading files through an
- * `r2.dev` address has no such rule, and there the browser opens the file.
+ * `Content-Disposition: attachment`. A deployment whose file domain has no
+ * such rule (an `r2.dev` address, a bucket's own domain) opens the file in
+ * the new tab instead.
  * Nothing here waits to find out — once the browser has the address, this is
  * done.
  * @param assetUrl - The asset's public URL, as a node holds it.

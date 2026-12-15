@@ -6,6 +6,7 @@ import { fromOurBackend } from '@ingest/backend-secret.js';
 import { stubNamed } from '@ingest/durable-stub.js';
 import { noteFailure } from '@ingest/error-monitoring.js';
 import type { MediaEnv } from '@ingest/media-read.js';
+import { PlatformBusyError, type ObjectStore } from '@ingest/platform/types.js';
 import { presentationSnapshot, type PresentationView, type VideoPresentationAdmission } from '@ingest/video-presentation-store.js';
 
 /** Backend-only metadata entry uses the existing canonical-key container binding. */
@@ -15,10 +16,11 @@ export interface VideoPresentationEnv extends MediaEnv { INGEST_SHARED_SECRET: s
  * Read, admit and advance staged presentation work for a server-resolved canonical source: one DO RPC per action.
  * @param request - Backend request carrying the shared secret.
  * @param env - Existing storage and metadata-container bindings.
+ * @param store - The platform's object store, where the source is checked to stand.
  * @returns Owned presentation and durable auxiliary-work facts.
- * @throws {never} Infrastructure faults are reported and returned as a failed boundary.
+ * @throws {PlatformBusyError} When the presentation state stayed held past the retries; other faults are reported and returned as a failed boundary.
  */
-export async function videoPresentationRoute(request: Request, env: VideoPresentationEnv): Promise<Response> {
+export async function videoPresentationRoute(request: Request, env: VideoPresentationEnv, store: Pick<ObjectStore, 'head'>): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response('Unauthorized', { status: 401 });
   const parsed = videoPresentationIngestRequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response('Invalid presentation request', { status: 400 });
@@ -30,7 +32,7 @@ export async function videoPresentationRoute(request: Request, env: VideoPresent
     switch (body.action) {
       case 'read': return answer(await instance.readPresentation(storageKey, sourceFingerprint));
       case 'accept': {
-        const source = await env.BUCKET.head(storageKey);
+        const source = await store.head(storageKey);
         if (source === null) return new Response('Source missing', { status: 404 });
         const { action: _action, ...fields } = body;
         const admission: VideoPresentationAdmission = fields;
@@ -67,6 +69,8 @@ export async function videoPresentationRoute(request: Request, env: VideoPresent
       }
     }
   } catch (err) {
+    // State held past the retries goes to the front, which answers it 503 (design 4.9).
+    if (err instanceof PlatformBusyError) throw err;
     noteFailure('ingest_video_presentation_boundary_failed', { err, action: body.action, storageKey, jobId: 'jobId' in body ? body.jobId : undefined });
     return new Response('Presentation unavailable', { status: 502 });
   }

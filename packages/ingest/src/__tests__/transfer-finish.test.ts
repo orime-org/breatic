@@ -26,6 +26,7 @@ import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { openForTest } from "./helpers/open-upload.js";
 
 /** `TRANSFER_MEDIA_TYPE`, pinned to the shared export by TF01. */
@@ -106,7 +107,8 @@ function uprightContainer(turned: Uint8Array): UprightRun {
         run.asked = asked;
         if (asked.upright === undefined) return buildProbeAnswer(PORTRAIT, null, null);
         const written = await writeUpright(
-          new Request(asked.upright.writeUrl, {
+          // On Cloudflare the order names one address.
+          new Request(asked.upright.writeUrl as string, {
             method: "PUT",
             headers: { "x-upright-width": "3000", "x-upright-height": "4000" },
             body: turned,
@@ -192,7 +194,7 @@ function transferKey(): string {
  */
 async function finish(held: Held, media: Env["MEDIA"]): Promise<FinishOutcome> {
   return finishUpload(
-    { ...env, MEDIA: media },
+    { ...env, MEDIA: media, store: cloudflareObjectStore(env.BUCKET) },
     {
       storageKey: held.storageKey,
       uploadId: held.uploadId,

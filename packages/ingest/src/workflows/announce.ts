@@ -8,7 +8,7 @@
  */
 
 import { completionOutboxName, type CompletionWaiter } from "@breatic/shared";
-import { outboxNamed, type CompletionsEnv } from "@ingest/completions/routes.js";
+import type { Outbox } from "@ingest/platform/types.js";
 
 /** One message to write. */
 export interface Announcement {
@@ -21,13 +21,14 @@ export interface Announcement {
 
 /**
  * Append a message to its outbox.
- * @param env - The bindings.
+ * @param outbox - The platform's outboxes.
  * @param message - The message.
  * @returns Nothing, once it is stored.
  * @throws {Error} When the outbox cannot be reached; the caller's step retries.
  */
-export async function announce(env: Pick<CompletionsEnv, "COMPLETIONS">, message: Announcement): Promise<void> {
-  await outboxNamed(env, completionOutboxName(message.body.waiter)).append(
+export async function announce(outbox: Outbox, message: Announcement): Promise<void> {
+  await outbox.append(
+    completionOutboxName(message.body.waiter),
     message.dedupeKey,
     message.body,
     message.retentionMs,

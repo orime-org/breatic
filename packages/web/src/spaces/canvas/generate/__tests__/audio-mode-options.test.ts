@@ -13,7 +13,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { AUDIO_MODE_OPTIONS } from '@web/spaces/canvas/generate/audio-mode-options';
+import { AUDIO_MODE_OPTIONS, audioModeOption, promptLabelKeyOf } from '@web/spaces/canvas/generate/audio-mode-options';
 import { filterAvailableModes } from '@web/spaces/canvas/generate/mode-selection';
 import { AUDIO_GENERATION_MODES, type ModelEntry } from '@breatic/shared';
 
@@ -108,5 +108,15 @@ describe('AUDIO_MODE_OPTIONS (#1960)', () => {
       expect(option.label.length).toBeGreaterThan(0);
       expect(option.testId).toMatch(/^generate-audio-mode-/);
     }
+  });
+});
+
+// inner#2370: a model whose prompt asks for something other than its mode's brief names the box itself.
+describe('the prompt box name', () => {
+  it('is the model\'s own when it names one, the mode\'s otherwise', () => {
+    const music = audioModeOption('t2m');
+    expect(promptLabelKeyOf(music, { prompt_label: 'songDescription' })).toBe('canvas.generatePanel.promptLabel.songDescription');
+    expect(promptLabelKeyOf(music, {})).toBe('canvas.generatePanel.musicStyleLabel');
+    expect(promptLabelKeyOf(audioModeOption('tts'), undefined)).toBeUndefined();
   });
 });

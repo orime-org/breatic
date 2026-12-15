@@ -311,3 +311,43 @@ describe("the end of a read's retention", () => {
     expect(storage.has(`announce:${requestId}`)).toBe(false);
   });
 });
+
+describe("ACF-07: a page reader's container is destroyed once (inner#2181 design 5.2.2: the Cloudflare branch unchanged)", () => {
+  /** The reader as these cases drive it: the read-request RPC and the scheduled expiry. */
+  type Reader = ReadRequestRpc & { readDeadline(payload: { requestId: string }): Promise<void>; expireRead(): Promise<void> };
+
+  /**
+   * A page reader whose read is under way (its start never settles).
+   * @returns The reader and what its base recorded.
+   */
+  async function readingReader(): Promise<{ reader: Reader; recorded: { events: string[] } | undefined }> {
+    const reader = new WebReaderContainer(objectState("web-reader-object-1") as never, bindings([]) as never) as unknown as Reader;
+    const recorded = stand.instances.at(-1);
+    await reader.startRequest({
+      urls: ["https://example.com/a"],
+      deadlineAt: Date.now() + 60_000,
+      pageTimeoutMs: 20_000,
+      settleMs: 8_000,
+      concurrency: 6,
+      maxBytes: 10_000_000,
+      requestId: "turn-1:read-1",
+      waiter: { inbox: INBOX, key: "turn-1:read-1" },
+    });
+    await settle();
+    return { reader, recorded };
+  }
+
+  it.each([
+    ["a cancel", (reader: Reader): Promise<void> => reader.cancelRequest("turn-1:read-1", Date.now() + 60_000)],
+    ["the deadline", (reader: Reader): Promise<void> => reader.readDeadline({ requestId: "turn-1:read-1" })],
+  ])("ACF-07: %s destroys the container, and expireRead after it destroys nothing more", async (_label, end) => {
+    const { reader, recorded } = await readingReader();
+    await end(reader);
+    await settle();
+    expect(recorded?.events.filter((event) => event === "destroy")).toHaveLength(1);
+    // The read in progress waits on its start, which never settles here, so the expiry is not awaited.
+    void reader.expireRead();
+    await settle();
+    expect(recorded?.events.filter((event) => event === "destroy")).toHaveLength(1);
+  });
+});

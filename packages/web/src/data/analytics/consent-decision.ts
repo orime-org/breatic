@@ -9,6 +9,8 @@
  */
 
 import { browserAdsConsent, httpRequest, type BrowserChoice, type BrowserChoices, type ConsentSource } from '@breatic/shared';
+import { installedClouds } from '@web/cloud/editions';
+import type { WebCloud } from '@web/cloud/types';
 
 /** What to write for one category; the writer adds the time. */
 export interface CategoryWrite {
@@ -116,25 +118,23 @@ export function cookieAfterWrites(
   return { data, accepted: (['analytics', 'ads'] as const).filter((c) => accepted.has(c)) };
 }
 
-/**
- * The country Cloudflare reports for this visitor.
- * @param trace - The body of `/cdn-cgi/trace`.
- * @returns The two-letter code, or null when the body has none.
- */
-export function countryFromTrace(trace: string): string | null {
-  return /^loc=([A-Z0-9]{2})$/m.exec(trace)?.[1] ?? null;
-}
+/** The deployment's `CLOUD_PROVIDER`, injected by `vite.config.mts`, which refuses a cloud this build does not install; absent under the test runner. */
+declare const __CLOUD_PROVIDER__: string;
+
+/** The cloud serving this build; Cloudflare when the constant is absent. */
+const CLOUD: WebCloud | undefined = installedClouds[typeof __CLOUD_PROVIDER__ === 'string' ? __CLOUD_PROVIDER__ : 'cloudflare'];
 
 /** How long the region lookup may take before the visitor is asked first. */
 const TRACE_TIMEOUT_MS = 1000;
 
 /**
- * Look the visitor's country up at the same-origin Cloudflare trace endpoint.
+ * Look the visitor's country up at the same origin, where the cloud serving
+ * this build answers it (`countryPath` of `@web/cloud/editions`).
  * @param origin - The page's origin.
  * @param request - `httpRequest`, replaced in tests.
  * @param timeoutMs - The limit for the whole lookup, retries included.
  * @returns The country, or null when the lookup fails, errs or is slow; a
- *   self-hosted instance without Cloudflare lands here and asks first.
+ *   self-hosted instance whose edge does not answer lands here and asks first.
  */
 export async function fetchCountry(
   origin: string,
@@ -144,12 +144,13 @@ export async function fetchCountry(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    if (CLOUD === undefined) return null;
     const response = await request(
-      new URL('/cdn-cgi/trace', origin).href,
+      new URL(CLOUD.countryPath, origin).href,
       { credentials: 'omit' },
       { replaySafe: true, timeoutMs, signal: controller.signal },
     );
-    return response.ok ? countryFromTrace(await response.text()) : null;
+    return response.ok ? await CLOUD.countryFrom(response) : null;
   } catch {
     return null;
   } finally {

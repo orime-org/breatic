@@ -13,9 +13,10 @@
  * the export is this same list.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import { ceilToCreditCent } from "@breatic/shared";
+import { provider } from "../../provider/instance.js";
 import {
   estimateModelCredits,
   estimateTaskCredits,
@@ -85,5 +86,40 @@ describe("estimate of a run asking for N results (inner#2037 A2)", () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe("estimate of a model whose one request makes two results (inner#2370)", () => {
+  const SONG = "suno-generate-song";
+
+  /**
+   * Price every request of the model at $0.05 for the length of a case, the gateway publishing no price here.
+   * @param run - The case.
+   * @returns What the case returns.
+   */
+  async function pricedAtFiveCents<T>(run: () => Promise<T>): Promise<T> {
+    const spy = vi.spyOn(provider(), "estimate").mockResolvedValue({ usd: 0.05, bound: "exact", upstream: "orime" });
+    try {
+      return await run();
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("prices two results, or no count, as one request and four as two", async () => {
+    await pricedAtFiveCents(async () => {
+      const one = await estimateModelCredits(SONG, { params: {} });
+      expect(one?.credits).toBeGreaterThan(0);
+      expect(await estimateModelCredits(SONG, { params: {}, outputCount: 2 })).toEqual(one);
+      expect(await estimateModelCredits(SONG, { params: {}, outputCount: 4 })).toEqual({ credits: ceilToCreditCent(2 * one!.credits), bound: one!.bound });
+    });
+  });
+
+  it("holds two results, or no count, as one request and four as two", async () => {
+    await pricedAtFiveCents(async () => {
+      const one = await estimateTaskCredits(SONG, { params: {} });
+      expect(await estimateTaskCredits(SONG, { params: {}, outputCount: 2 })).toBe(one);
+      expect(await estimateTaskCredits(SONG, { params: {}, outputCount: 4 })).toBe(ceilToCreditCent(2 * one));
+    });
   });
 });
