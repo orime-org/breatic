@@ -25,7 +25,7 @@ describe('the generate footer in a long locale', () => {
   });
 
   it('lets the mode pill give way first, cutting its name', () => {
-    render(<ModePill value='t2v' options={[{ value: 't2v', testId: 'mode-t2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
+    renderWithTooltips(<ModePill value='t2v' options={[{ value: 't2v', testId: 'mode-t2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
     const classes = screen.getByTestId('mode').className.split(' ');
     // Never narrower than its own chevron: padding 20 + border 2 + gap 4 + chevron 14.
     expect(classes).toContain('min-w-10');
