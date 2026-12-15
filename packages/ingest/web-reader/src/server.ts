@@ -412,17 +412,12 @@ function cpuUsec(): number | null {
 /**
  * Read the pages of one request.
  * @param body - The read-pages request.
- * @returns 200 with the pages and the CPU time; 400 for a body that is not a read-pages request.
+ * @returns 200 with the pages and the CPU time; 400 for JSON that is not a read-pages request.
+ * @throws {SyntaxError} When the body is not JSON; the listener answers 500 with the parse error.
  * @throws {Error} When the browser will not launch.
  */
 async function read(body: string): Promise<globalThis.Response> {
-  let sent: unknown;
-  try {
-    sent = JSON.parse(body);
-  } catch {
-    return new globalThis.Response("Not a read-pages request", { status: 400 });
-  }
-  const parsed = readPagesRequestSchema.safeParse(sent);
+  const parsed = readPagesRequestSchema.safeParse(JSON.parse(body) as unknown);
   if (!parsed.success) return new globalThis.Response("Not a read-pages request", { status: 400 });
   const request = parsed.data;
   // Started before any page, so a browser that will not launch fails the call
