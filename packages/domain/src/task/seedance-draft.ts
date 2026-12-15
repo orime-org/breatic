@@ -54,7 +54,8 @@ export async function storedClipSeconds(url: string): Promise<number | null> {
 /**
  * What a draft run's final is estimated with, read off the draft's params: its length (the model's default when it
  * names none), its ratio, and the seconds of reference or source video it read, an unknown clip counting as the most
- * the final takes.
+ * the final takes. A draft that continues a source clip (`video`, an extension) outputs the clip and the new part, so
+ * its length is both, up to the most the final takes.
  * @param model - The model the draft ran.
  * @param params - The draft's params.
  * @param clipSeconds - How long a clip is; null when unknown.
@@ -74,7 +75,13 @@ export async function draftEstimateOf(
     for (const url of clips) seconds += (await clipSeconds(url)) ?? most;
     videoSeconds = Math.min(most, Math.ceil(seconds));
   }
-  return { duration, aspectRatio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null, videoSeconds };
+  const continued = typeof params.video === "string";
+  const longest = declared(DRAFT_FINAL_MODEL, "duration")?.max ?? duration + videoSeconds;
+  return {
+    duration: continued ? Math.min(longest, duration + videoSeconds) : duration,
+    aspectRatio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
+    videoSeconds,
+  };
 }
 
 /**
