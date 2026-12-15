@@ -1567,11 +1567,12 @@ export function renderProductGuide(): string {
       "tools a text box. A crop shows a box with " +
       "eight handles on the node and takes a ratio and a size in pixels in the panel; the size is the box's, " +
       "inside the picture, so a crop never makes the picture larger. " +
-      "Every box a tool draws on a picture (a crop, an expand frame, an erase selection) works alike: drag inside it to " +
-      "move it, drag a handle to resize it, and press Esc while dragging to put it back as it was; once the box is " +
+      "Every box a tool draws on a picture (a crop, an expand frame, an erase selection) works alike: drag a handle to " +
+      "resize it, drag inside a crop or erase box to move it, and press Esc while dragging to put it back as it was; once the box is " +
       "clicked, the arrow keys move it, Cmd or Ctrl with an arrow moves its right or bottom edge to make it wider, narrower, " +
-      "taller or shorter, and Delete clears it (on an expand frame the arrows move the picture inside it, and Delete puts the frame " +
-      "back over the picture). While such a box shows, the node's connection dots are hidden. Rotating turns and flips the " +
+      "taller or shorter, and Delete clears it (on a grown expand frame, dragging the picture or the arrows move the picture inside " +
+      "it, and for a video they move the frame around the video; Delete puts the frame back over the picture). While such " +
+      "a box shows, the node's connection dots are hidden. Rotating turns and flips the " +
       "picture on the node as you press. Adjusting gives a slider for each setting, starting at zero, in four " +
       `groups headed ${quoted(t("canvas.miniTool.adjustGroup.light"))}, ${quoted(t("canvas.miniTool.adjustGroup.color"))}, ` +
       `${quoted(t("canvas.miniTool.adjustGroup.detail"))} and ${quoted(t("canvas.miniTool.adjustGroup.effects"))}, and ` +
@@ -1604,7 +1605,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.video.cut.label"))} on a video or a sound, and erasing on a video, pick a span on a time strip: ` +
       "the clip's filmstrip or waveform with two bars marking where the span starts and ends. Drag a bar to move that " +
       "end, press the bare strip to move the playhead there, or drag along it to mark a new span; the span is kept " +
-      "once the mouse is let go, and Esc or leaving the window while dragging keeps the old one. " +
+      "once the mouse is let go, and Esc or leaving the window while dragging out a new span keeps the old one. " +
       `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))} below ` +
       "take typed seconds, with the span's length after them; a time that cannot be kept turns red and holds the arrow back. " +
       `${quoted(t("canvas.miniTool.image.grid.label"))} draws the cut lines on the picture and has two sliders, ` +

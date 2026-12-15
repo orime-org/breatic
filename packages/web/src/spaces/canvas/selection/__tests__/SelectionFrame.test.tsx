@@ -294,8 +294,8 @@ describe('SelectionFrame keyboard', () => {
   });
 });
 
-// inner#2263 implementation adversary round 2: every gesture owns its end on the window, and a selection always spans an
-// area.
+// inner#2263 implementation adversary rounds 2 and 3: a draw ends with its own pointer, and the tool judges a selection
+// released with no area.
 describe('SelectionFrame gesture ends', () => {
   // The tool judges what it can keep: crop clears an unusable box, erase keeps none without an area.
   it('hands a resize that ends with no width to the tool', () => {

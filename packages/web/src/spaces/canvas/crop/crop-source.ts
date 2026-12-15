@@ -3,8 +3,8 @@
 
 /**
  * What the crop overlays share: how a node's croppable element is found and
- * measured, and where the eight handles sit. The mini-tool crop and the expand
- * frame draw over that element (inner#888 §7.4).
+ * measured, and the press area of a small marker on it. The mini-tool crop and
+ * the expand frame draw over that element (inner#888 §7.4).
  */
 
 import { originalUrlFor } from '@breatic/shared';
@@ -128,7 +128,7 @@ export function originalSrc(el: Element): string | null {
   return src === null ? null : originalUrlFor(src);
 }
 
-/** A marker's press area: 24 px around its small visible shape, the WCAG 2.2 minimum target size (SC 2.5.8). */
+/** A marker's press area, 8 px past its inside: 26 px for the 12 px erase point, over the WCAG 2.2 minimum target size (SC 2.5.8). */
 export const HANDLE_HIT_AREA = 'before:absolute before:-inset-2';
 
 
