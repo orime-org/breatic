@@ -131,7 +131,8 @@ describe('PlaybackStrip range fields', () => {
   });
 });
 
-// Design §5.4.2: a kept span has both ends on the step, inside the media and at least one step apart; a typed end that
+// Design §5.4.2: a kept span has the end the user set on the step, the media's end as it is, both inside the media and
+// at least one step apart; a typed end that
 // comes too close stops a step from the other, so the field shows what is stored.
 describe('PlaybackStrip kept spans', () => {
   it('stops a typed start one step before the end when it snaps onto it', () => {
@@ -225,9 +226,10 @@ describe('PlaybackStrip drag-out ends', () => {
 
 // inner#2263 visual adversary items 1, 2 and 4.
 describe('PlaybackStrip look', () => {
-  it('lets each bar take presses 9px either side of what it draws, as the frame handles do', () => {
+  // The 6px bar with its 1px border is 4px inside; 10px either side makes the 24px the frame handles take.
+  it('lets each bar take presses across 24px, as the frame handles do', () => {
     mountStrip();
-    for (const thumb of screen.getAllByRole('slider')) expect(thumb.className).toContain('after:-inset-x-[9px]');
+    for (const thumb of screen.getAllByRole('slider')) expect(thumb.className).toContain('after:-inset-x-[10px]');
   });
 
   it('keeps the playhead cap whole at the start and the end, over a layer inset by half the cap', () => {
