@@ -38,6 +38,7 @@ const h = vi.hoisted(() => ({
   emit: vi.fn(),
   getTask: vi.fn(),
   listSteps: vi.fn(),
+  findLiveByStorageKey: vi.fn(),
   order: [] as string[],
 }));
 
@@ -51,10 +52,14 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   defaultJobOpts: () => ({ attempts: 3 }),
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, draft_valid_days: 14 }),
   getStreamRedis: () => ({}),
+  // A draft's source clip is measured by its stored asset (inner#2410); only our CDN's URLs map to a key.
+  getStorageAdapter: async () => ({ keyFromUrl: (url: string) => (url.startsWith("https://cdn.test/") ? url.slice("https://cdn.test/".length) : null) }),
   // Holds are written only where credits are charged; every case here holds.
   env: { CHARGING_ENABLED: true },
 }));
-vi.mock("@domain/model-catalog/model-catalog.js", () => ({
+vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => ({
+  // A draft's estimate reads the real catalog's declarations (the final's duration and video_seconds max).
+  getFullModelConfig: (await importOriginal<{ getFullModelConfig: unknown }>()).getFullModelConfig,
   getModelCatalog: () => h.catalog,
   estimateTaskCredits: h.estimateTaskCredits,
   inputRefusalFor: h.inputRefusalFor,
@@ -82,6 +87,7 @@ vi.mock("@domain/task/task.service.js", () => ({ markFailed: h.markFailed, setJo
 // A Seedance 2.5 final reads its draft's task row and, for a draft of several results, its result steps (inner#2410).
 vi.mock("@domain/task/task.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), getTaskById: h.getTask }));
 vi.mock("@domain/task/upstreamStep.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), listSteps: h.listSteps }));
+vi.mock("@domain/asset/asset.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), findLiveByStorageKey: h.findLiveByStorageKey }));
 vi.mock("@domain/task/running-slot.service.js", () => ({
   withPendingTask: async <T>(_taskId: string, callback: () => Promise<T>): Promise<T> => callback(),
   failTask: vi.fn(),
@@ -157,6 +163,7 @@ beforeEach(() => {
   h.setJobId.mockResolvedValue(undefined);
   h.getTask.mockResolvedValue(null);
   h.listSteps.mockResolvedValue([]);
+  h.findLiveByStorageKey.mockResolvedValue(null);
 });
 
 describe("admitting a generation request", () => {
@@ -561,6 +568,19 @@ describe("admitting a generation request", () => {
       });
       expect(admitted.outcome).toBe("admitted");
       const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 8, video_seconds: 0 };
+      expect((h.estimateTaskCredits.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+      expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+    });
+
+    it("estimates and queues the final of an extend draft with the source clip joined to the new part", async () => {
+      h.getTask.mockResolvedValue(draftRow(2, {
+        model: "seedance-2.5-video-extend",
+        params: { prompt: "continue", draft: true, duration: 5, video: "https://cdn.test/source.mp4", resolution: "480p" },
+      }));
+      h.findLiveByStorageKey.mockImplementation(async (key: string) => (key === "source.mp4" ? { durationSeconds: 10 } : null));
+      const admitted = await admit(final());
+      expect(admitted.outcome).toBe("admitted");
+      const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 15, video_seconds: 10 };
       expect((h.estimateTaskCredits.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
       expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
     });
