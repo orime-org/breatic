@@ -228,6 +228,10 @@ async function execute(
   try {
     if (!REMOVALS.has(request.type) && refusesAdditions(docName)) refuse("CONFLICT", COLLAB_DOCUMENT_TOO_LARGE_REASON);
 
+    /**
+     * Write the request in one transaction and answer it.
+     * @returns The answer.
+     */
     const run = async (): Promise<AnnotationRpcResponse> => {
       const conn = await ctx.hocuspocus.openDirectConnection(docName, {
         context: { user: { id: caller.userId }, source: SOURCE },
