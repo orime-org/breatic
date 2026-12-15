@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ModelEntry } from '@breatic/shared';
 import { PARAMS_PILL_CLASS } from '@web/spaces/canvas/generate/generate-tools';
 import { ModePill } from '@web/spaces/canvas/generate/ModeToggle';
@@ -32,6 +32,14 @@ describe('the generate footer in a long locale', () => {
     // A million times the settings pill's factor: while it still has room,
     // their share stays under a layout unit and draws no ellipsis.
     expect(classes).toContain('shrink-[1000000]');
+  });
+
+  it('names the whole mode on hover, where the pill cuts it short', async () => {
+    renderWithTooltips(<ModePill value='t2v' options={[{ value: 't2v', testId: 'mode-t2v' }]} onChange={vi.fn()} triggerTestId='mode' />);
+    const shown = screen.getByTestId('mode').textContent ?? '';
+    expect(shown).not.toBe('');
+    fireEvent.pointerMove(screen.getByTestId('mode'), { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe(shown);
   });
 
   it('lets the model pill grow to show a variant name and keeps it at that width (inner#2192)', () => {
