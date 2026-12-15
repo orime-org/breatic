@@ -79,7 +79,7 @@ test('a video model names its own params and cuts none of their options', async 
   await expect(page.getByText('Emotion', { exact: true })).toBeVisible();
 });
 
-test('a param is named in the user\'s language, its options stay as the vendor spells them', async ({ page }) => {
+test('a param and its options are named in the user\'s language', async ({ page }) => {
   // The interface follows the account language, so the switch goes through
   // the language menu, which records it on the account, and is put back.
   await switchLanguage(page, 'zh-CN');
@@ -94,7 +94,7 @@ test('a param is named in the user\'s language, its options stay as the vendor s
     await page.getByTestId('generate-model-option-sync-react-1').click();
     await page.getByTestId('generate-video-params-trigger').click();
     await expect(page.getByText('情绪', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('generate-param-emotion-option-happy')).toHaveText('Happy');
+    await expect(page.getByTestId('generate-param-emotion-option-happy')).toHaveText('开心');
     await page.keyboard.press('Escape');
   } finally {
     await switchLanguage(page, 'en');
