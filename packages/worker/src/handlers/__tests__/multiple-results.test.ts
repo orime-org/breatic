@@ -1444,7 +1444,9 @@ describe("Seedance 2.5 drafts (inner#2410 design 5.3)", () => {
     expect(ending().result.content).toBe(nodeResult(0).content);
     expect(h.world.row.result?.draftRef).toBe(ref(0));
     const draft = ending().result.draft as Record<string, unknown> | undefined;
-    expect(draft).toMatchObject({ taskId: TASK, resultIndex: 0, duration: 6 });
+    // An extension outputs its source and the new part; this source's length is unknown, so it counts as the most a
+    // final takes and the joined length is capped there.
+    expect(draft).toMatchObject({ taskId: TASK, resultIndex: 0, duration: 30, videoSeconds: 30 });
     expect(new Date((draft as { createdAt: string | number }).createdAt).getTime()).toBe(NOW);
     expect(JSON.stringify(h.settleTaskForNode.mock.calls)).not.toContain("orf_");
   });
