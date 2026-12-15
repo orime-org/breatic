@@ -790,6 +790,58 @@ function builtNode(c: Canvas, id: string): Locator {
 }
 
 /**
+ * Wait until a stored result presents with its alpha and its node draws it over the canvas checkerboard: an alpha-packed
+ * node rests on its cover until the pointer reaches it, and once woken it draws on a canvas over the checkerboard.
+ * @param c - The canvas.
+ * @param id - The result node.
+ * @returns The node.
+ */
+async function showsCheckerboard(c: Canvas, id: string): Promise<Locator> {
+  const content = (await stored(c, [id]))[0]!.content;
+  await expect.poll(async () => (await presentationOf(c.page, c.projectId, content)).presentation?.playback.kind ?? 'none',
+    { timeout: 10 * 60_000, intervals: [3_000] }).toBe('alpha-packed');
+  const node = builtNode(c, id);
+  await expect.poll(async () => {
+    await node.hover();
+    const media = node.getByTestId('media-element');
+    return await media.count() === 0 ? 'resting' : media.evaluate((el) => el.tagName);
+  }, { timeout: 2 * 60_000 }).toBe('CANVAS');
+  const surface = node.locator('[data-video-presentation]');
+  await expect(surface).toHaveCount(1);
+  expect(await surface.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('conic-gradient');
+  return node;
+}
+
+/**
+ * Pan the canvas with the wheel, as a user does, until a node sits in the upper part of the canvas, so the panel opened
+ * under it fits above the minimap.
+ * @param c - The canvas.
+ * @param id - The node.
+ */
+async function panTo(c: Canvas, id: string): Promise<void> {
+  const pane = (await visibleSpace(c.page).locator('.react-flow__pane').boundingBox())!;
+  const node = builtNode(c, id);
+  await c.page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await expect.poll(async () => {
+    const box = (await node.boundingBox())!;
+    if (box.y - pane.y < pane.height * 0.4 && box.x > pane.x) return 'upper';
+    await c.page.mouse.wheel(box.x - (pane.x + 120), box.y - (pane.y + 60));
+    return 'panning';
+  }, { timeout: 20_000 }).toBe('upper');
+}
+
+/**
+ * The alpha at the top-left pixel of a video at a moment, decoded with libvpx so a VP9 WebM's side-channel alpha is read.
+ * @param file - A path or URL ffmpeg opens.
+ * @param at - The moment in seconds.
+ * @returns The alpha.
+ */
+function cornerAlpha(file: string, at: number): number {
+  return execFileSync('ffmpeg', ['-v', 'error', '-c:v', 'libvpx-vp9', '-ss', String(at), '-i', file, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'],
+    { maxBuffer: 64 * 1024 * 1024 })[3]!;
+}
+
+/**
  * The alpha of every pixel of a VP9 WebM's first frame, decoded with libvpx so its side-channel alpha is read.
  * @param file - A path or URL ffmpeg opens.
  * @param width - The frame's width.
@@ -821,20 +873,8 @@ test('remove background: the result node shows a checkerboard and the downloaded
     const [matte] = await stored(c, made);
     expect(matte.type).toBe('video');
     expect(Math.abs(duration(matte.content) - duration(await contentOf(c, 'driving3.mp4')))).toBeLessThanOrEqual(2 * FRAME);
-    // The stored result presents through its alpha.
-    await expect.poll(async () => (await presentationOf(page, c.projectId, matte.content)).presentation?.playback.kind ?? 'none',
-      { timeout: 10 * 60_000, intervals: [3_000] }).toBe('alpha-packed');
-    // An alpha-packed node rests on its cover until the pointer reaches it; once woken it draws on a canvas over the
-    // checkerboard.
-    const node = builtNode(c, matte.id);
-    await expect.poll(async () => {
-      await node.hover();
-      const media = node.getByTestId('media-element');
-      return await media.count() === 0 ? 'resting' : media.evaluate((el) => el.tagName);
-    }, { timeout: 2 * 60_000 }).toBe('CANVAS');
-    const surface = node.locator('[data-video-presentation]');
-    await expect(surface).toHaveCount(1);
-    expect(await surface.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('conic-gradient');
+    // The stored result presents through its alpha and its node shows it over the checkerboard.
+    const node = await showsCheckerboard(c, matte.id);
     // The file the node menu downloads is a VP9 WebM with alpha: the person stays opaque, the background is cut out.
     await node.click({ button: 'right' });
     const [download] = await Promise.all([c.page.waitForEvent('download'), c.page.getByTestId('node-menu-download').click()]);
@@ -847,6 +887,51 @@ test('remove background: the result node shows a checkerboard and the downloaded
     expect(video.codec_name).toBe('vp9');
     expect(Object.entries(video.tags ?? {}).find(([key]) => key.toLowerCase() === 'alpha_mode')?.[1]).toBe('1');
     expect(alphaRange(file, video.width!, video.height!)).toEqual({ min: 0, max: 255 });
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
+// inner#2261 acceptance 8: a background-removal result goes through cut, then join with an opaque clip, and every new node
+// shows its transparency.
+test('remove background, cut, then join: each result keeps the transparency and shows it on the canvas @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const c = await openCanvas(page, 'alpha-chain');
+  try {
+    await upload(c, 'driving3.mp4');
+    await presented(c, 'driving3.mp4');
+    await openTool(c, 'driving3.mp4', 'video.remove-bg');
+    const [matte] = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    await showsCheckerboard(c, matte!);
+    c.sources.set('matte', matte!);
+    await panTo(c, matte!);
+    await openTool(c, 'matte', 'video.cut');
+    const [cut] = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    await showsCheckerboard(c, cut!);
+    const cutContent = (await stored(c, [cut!]))[0]!.content;
+    const cutVideo = videoStream(cutContent);
+    expect(cutVideo.codec_name).toBe('vp9');
+    expect(alphaRange(cutContent, cutVideo.width!, cutVideo.height!)).toEqual({ min: 0, max: 255 });
+    c.sources.set('cut', cut!);
+    await panTo(c, cut!);
+    await openTool(c, 'cut', 'video.join');
+    await c.page.getByTestId('join-add').click();
+    await panTo(c, c.sources.get('driving3.mp4')!);
+    await nodeOf(c, 'driving3.mp4').click();
+    const exit = c.page.getByTestId('reference-pick-exit');
+    await exit.click();
+    await expect(exit).toBeHidden();
+    await panTo(c, cut!);
+    const [joined] = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    await showsCheckerboard(c, joined!);
+    const joinedContent = (await stored(c, [joined!]))[0]!.content;
+    const joinedVideo = videoStream(joinedContent);
+    expect(joinedVideo.codec_name).toBe('vp9');
+    // The cut part keeps its cut-out background; the opaque clip after it stays opaque, its corner included.
+    expect(alphaRange(joinedContent, joinedVideo.width!, joinedVideo.height!).min).toBe(0);
+    expect(cornerAlpha(joinedContent, duration(cutContent) + 0.5)).toBe(255);
   } finally {
     await deleteSpace(page, c.spaceId);
   }

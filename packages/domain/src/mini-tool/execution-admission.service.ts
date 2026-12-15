@@ -212,7 +212,7 @@ function layoutSeconds(layout: FramesExecutionLayout, seconds: ReadonlyMap<numbe
  * @returns The seconds.
  * @throws {Error} When the task configuration cannot be read.
  */
-function shareSeconds(config: MiniToolsConfig): number {
+export function shareSeconds(config: MiniToolsConfig): number {
   return config.encoding.chunk_share * (getNodeTaskConfig().default_budget_ms / 1000);
 }
 

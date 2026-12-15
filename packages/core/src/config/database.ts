@@ -9,11 +9,8 @@
  * applies both to every pool it builds.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const seconds = z.number().int().positive();
 
@@ -48,8 +45,7 @@ let cached: DatabaseConfig | null = null;
  */
 function loadDatabaseConfig(): DatabaseConfig {
   if (cached) return cached;
-  const configPath = resolve(MONOREPO_ROOT, "config/database.yaml");
-  cached = databaseConfigSchema.parse(parse(readFileSync(configPath, "utf-8")));
+  cached = databaseConfigSchema.parse(readConfigYaml("database"));
   return cached;
 }
 

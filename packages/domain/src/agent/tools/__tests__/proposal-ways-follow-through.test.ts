@@ -126,7 +126,8 @@ function probe(kind: string, what: ProbeKind): ProposalNode {
 /**
  * A group of the probe and one generation, the probe going in exactly as one
  * entry says and nothing more. A song model also gets the lyrics its box
- * needs, from a second written node, unless the probe is going there itself.
+ * needs, from a second written node, while the box is drawn and the probe is
+ * not going there itself.
  * @param setting - The generation's model.
  * @param node - The probe.
  * @param entry - The way it goes in, or none to leave it unwired.
@@ -155,7 +156,10 @@ function follow(setting: Setting, node: ProposalNode, entry: Entry | undefined):
     ...(Object.keys(params).length > 0 ? { params } : {}),
     ...(entry?.by === "fills" ? { fills: { [entry.way.into]: [0] } } : {}),
   };
-  const song = (waysIn(chosen).get("text") ?? []).some((way) => way.into === PANEL_EDITOR_PARAM) && entry?.way.into !== PANEL_EDITOR_PARAM;
+  // Its lyrics box may itself be drawn only under a setting (Suno's own-lyrics way, inner#2370): no box, no lyrics.
+  const lyricsGate = chosen.params[PANEL_EDITOR_PARAM]?.gate;
+  const boxDrawn = lyricsGate === undefined || gateHolds(lyricsGate, { ...defaults, ...drawing });
+  const song = boxDrawn && (waysIn(chosen).get("text") ?? []).some((way) => way.into === PANEL_EDITOR_PARAM) && entry?.way.into !== PANEL_EDITOR_PARAM;
   const lyrics: ProposalNode = { role: "written", type: "text", name: "Lyrics", prompt: [{ text: "La la la." }] };
   return {
     nodes: song ? [node, gen, lyrics] : [node, gen],

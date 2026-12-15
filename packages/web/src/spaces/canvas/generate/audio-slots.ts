@@ -228,13 +228,16 @@ export function audioMissing(
  * Whether this run has a lyrics box beside its prompt.
  *
  * The model declares the words to sing as a parameter the panel keeps in a
- * text box of its own, so a music model that takes none simply has no box.
+ * text box of its own, so a music model that takes none simply has no box,
+ * and one that sings them only under a condition (Suno's own lyrics,
+ * inner#2370) has it only while the condition holds.
  * @param model - The model the run names.
  * @param mode - The mode it is set to.
+ * @param params - The params stored for the model.
  * @returns True when the panel opens a second box.
  */
-export function modelTakesLyrics(model: ModelEntry | undefined, mode: string): boolean {
+export function modelTakesLyrics(model: ModelEntry | undefined, mode: string, params: Readonly<Record<string, unknown>>): boolean {
   const spec = model?.params?.[PANEL_EDITOR_PARAM];
-  if (spec?.fill !== 'editor') return false;
-  return appliesInMode(spec, mode);
+  if (model === undefined || spec?.fill !== 'editor' || !appliesInMode(spec, mode)) return false;
+  return spec.when === undefined || gateHolds(spec.when, resolveParams(model, paramsForMode(params, model.params, mode)));
 }

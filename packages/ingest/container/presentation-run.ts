@@ -10,7 +10,6 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -340,22 +339,24 @@ export async function runPresentationProbe(body: PresentationProbeRequest, signa
 }
 
 /**
- * Serve the run path: one JSON probe request, answered when it ends.
- * @param request - Container-local HTTP request from the presentation DO.
- * @param response - Its response.
- * @returns Nothing after answering.
- * @throws {never} Failures are logged and answered 500.
+ * The run path: one JSON probe request, answered when it ends.
+ * @param text - The request body, from the presentation object.
+ * @returns The plan or failure as JSON; 400 for a body that is not a probe.
+ * @throws {Error} When the probe fails outside its failure codes; the listener answers 500.
  */
-export async function handlePresentationRun(request: IncomingMessage, response: ServerResponse): Promise<void> {
+export async function presentationRoute(text: string): Promise<Response> {
+  let body: PresentationRunBody;
   try {
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(Buffer.from(chunk as Uint8Array));
-    const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as PresentationRunBody;
-    if (body.action !== 'probe') { response.writeHead(400).end(); return; }
-    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await runPresentationProbe(body)));
+    body = JSON.parse(text) as PresentationRunBody;
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  if (body?.action !== 'probe') return new Response(null, { status: 400 });
+  try {
+    return Response.json(await runPresentationProbe(body));
   } catch (err) {
     console.error('presentation_run_failed', { err });
-    response.writeHead(500).end();
+    throw err;
   }
 }
 

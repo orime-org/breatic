@@ -252,7 +252,7 @@ export const ProposalCard = React.memo(function ProposalCard({
 
   // A proposal on nodes already on a canvas goes to that canvas, with no menu (inner#2039).
   const boundTo = proposal.spaceId;
-  const edits = React.useMemo(() => editsOf(proposal), [proposal]);
+  const edits = React.useMemo(() => editsOf(proposal, catalog), [proposal, catalog]);
   // Apply and run is offered only when the card has something to generate, as Run sends what runsOnRun picks.
   const generates = React.useMemo(() => proposal.nodes.some(runsOnRun), [proposal]);
   const applyPress = React.useCallback((kind: PressKind): void => {

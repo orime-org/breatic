@@ -143,6 +143,14 @@ encoding:
     # Picture pixels per second YuNet searches in the lip-sync faces step, one detector thread: a maintainer-machine reading
     # (arm64 Docker at standard-4 limits, 1080p frames), to be replaced by a Cloudflare standard-4 measurement.
     face_detect_pixels_per_second: 13000000
+    # Output pixels per second a container video tool encodes for a transparent source (inner#2261): VP9 with alpha and
+    # ProRes 4444, native FFmpeg 8.0.1 at four threads on a maintainer machine (1080p), to be replaced by measurements on
+    # Cloudflare standard-4.
+    vp9_alpha_encode_pixels_per_second: 9000000
+    prores_4444_encode_pixels_per_second: 26000000
+    # ProRes 4444 bits per pixel of each frame for a transparent HDR result's size, against the single-video cap: Apple's
+    # 1080p target is about 5.3 and a complex picture measured 6.3.
+    prores_alpha_bits_per_pixel: 8
   # Source pixels per second each edit-file tier decodes when a tool reads the edit file; provisional until measured
   # on Cloudflare standard-4.
   decoder:
@@ -181,10 +189,10 @@ presentation:
   preset: "medium"
   # The edit file tools read when the original cannot be read frame-accurately: all-intra H.264 or ProRes 4444.
   # bytes_per_pixel estimates its size before it is written; it is provisional until measured.
-  # max_edit_bytes comes from the standard-4 disk (classes.MiniToolContainerStd4.disk_gb, 20 GB, decimal) less a
-  # 4 GB working margin. The edit stitch downloads every edit chunk, so the encoder class holds this cap plus the margin;
-  # the margin holds the container image, which shares the instance disk, and the stitch's records. Video executions and
-  # analyses read the tool source in place through the loopback reader and hold one output at a time.
+  # max_edit_bytes caps the edit file at 16 GB. The edit file is uploaded in chunks as it is written, and the edit stitch
+  # reads its chunks from storage through the loopback reader, so the instance disk holds only the stitch's list and
+  # progress files, not the chunks. Video executions and analyses read the tool source in place through the loopback
+  # reader and hold one output at a time.
   max_edit_bytes: 16000000000
   edit:
     crf: 15

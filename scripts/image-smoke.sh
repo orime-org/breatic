@@ -29,7 +29,7 @@ case "$IMAGE_KIND" in
   web)
     container=$(docker run -d --network none --add-host server:127.0.0.1 --add-host collab:127.0.0.1 "$TEST_IMAGE")
     trap 'docker rm -f "$container" >/dev/null' EXIT
-    for attempt in {1..20}; do
+    for _ in {1..20}; do
       if docker exec "$container" wget -qO- http://127.0.0.1/app-version.json > served-info.json; then break; fi
       sleep 1
     done
@@ -43,7 +43,8 @@ case "$IMAGE_KIND" in
     ;;
   ingestWebReader)
     docker run --rm --entrypoint sh "$TEST_IMAGE" -c 'test -s /usr/share/doc/breatic/THIRD-PARTY.md'
-    docker run --rm --network none -v "$PWD/scripts/ingest-web-reader-smoke.mjs:/tmp/web-reader-smoke.mjs:ro" --entrypoint node "$TEST_IMAGE" /tmp/web-reader-smoke.mjs
+    # As WebReaderContainer starts it (packages/ingest/src/web-reader-container.ts): the platform handles egress.
+    docker run --rm --network none -e READER_EGRESS=platform -v "$PWD/scripts/ingest-web-reader-smoke.mjs:/tmp/web-reader-smoke.mjs:ro" --entrypoint node "$TEST_IMAGE" /tmp/web-reader-smoke.mjs
     ;;
   ingestWebAnimation)
     docker run --rm --network none -v "$PWD/scripts/ingest-web-animation-smoke.mjs:/tmp/web-animation-smoke.mjs:ro" --entrypoint node "$TEST_IMAGE" /tmp/web-animation-smoke.mjs

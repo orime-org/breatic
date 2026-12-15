@@ -305,7 +305,7 @@ function audioRequest(input: NodeTaskRequestInput, graph: Graph): TaskCreateInpu
       ? serializePromptFragment(fragment, references, fresh.mentionTokens)
       : serializeDialogueFragment(fragment, references, fresh.dialogueNames, fresh.mentionTokens);
   }
-  const lyricsFragment = modelTakesLyrics(modelEntry, mode) ? getLyricsFragment(projectId, spaceId, nodeId, mode) : undefined;
+  const lyricsFragment = modelTakesLyrics(modelEntry, mode, fresh.params) ? getLyricsFragment(projectId, spaceId, nodeId, mode) : undefined;
   const lyricsText = lyricsFragment === undefined
     ? undefined
     : lyricsFragment ? serializePromptFragment(lyricsFragment, references, NO_MENTION_TOKENS, LYRICS_BLOCK_SEPARATOR) : '';

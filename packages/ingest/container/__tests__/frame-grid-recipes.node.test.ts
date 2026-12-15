@@ -270,6 +270,8 @@ describe.concurrent("chunk_encode and stitch: the playback file (§5.4, §7.17)"
     else expect(Number(audio!.duration)).toBeCloseTo(Math.round((facts.grid.frameCount / fps) * 48000) / 48000, 4);
   }, 180_000);
 
+  // It encodes the playback file, decodes it and the original whole and renders five frames: about 170 s in the amd64 image
+  // under emulation on an arm64 machine.
   it("R02 a frame decoded from a mid-GOP keyframe is the playback file's frame at the same slot (§1.2)", async () => {
     const name = "negcts.mp4";
     const { path, facts } = sample(name);
@@ -283,7 +285,7 @@ describe.concurrent("chunk_encode and stitch: the playback file (§5.4, §7.17)"
       expectSlot(picture, oracle, slots[at]!, `frame ${slots[at]}`);
       expect(mad(picture, played[slots[at]!]!), `frame ${slots[at]} matches the playback file`).toBeLessThanOrEqual(NOISE);
     }
-  }, 180_000);
+  }, 300_000);
 });
 
 describe.concurrent("R08 the playback file's video packets (§4.3 不透明 row)", () => {

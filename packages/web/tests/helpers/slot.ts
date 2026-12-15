@@ -49,7 +49,7 @@ export function stateFile(account: Account, at: number = slot()): string {
  * Record every `upload:ended` message the page's collab sockets receive in `window.__breaticUploadEndings`. Runs in
  * the page before its scripts.
  */
-function recordUploadEndings(): void {
+export function recordUploadEndings(): void {
   const told: unknown[] = [];
   (window as unknown as { __breaticUploadEndings: unknown[] }).__breaticUploadEndings = told;
   const Native = window.WebSocket;

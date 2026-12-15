@@ -8,11 +8,10 @@
  * and lives in `@breatic/shared`.
  */
 
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 /** Schema for `config/idempotency.yaml`. */
 export const idempotencyConfigSchema = z.object({
@@ -33,8 +32,7 @@ const cached = new Map<string, z.infer<typeof idempotencyConfigSchema>>();
 function loadConfig(configDir: string): z.infer<typeof idempotencyConfigSchema> {
   const hit = cached.get(configDir);
   if (hit) return hit;
-  const raw = readFileSync(resolve(configDir, "idempotency.yaml"), "utf-8");
-  const parsed = idempotencyConfigSchema.parse(parse(raw) as unknown);
+  const parsed = idempotencyConfigSchema.parse(readConfigYaml("idempotency", configDir));
   cached.set(configDir, parsed);
   return parsed;
 }

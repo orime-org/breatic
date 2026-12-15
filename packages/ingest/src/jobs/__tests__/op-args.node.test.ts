@@ -46,6 +46,16 @@ describe("opRuns", () => {
     expect(after(slow!, "-filter:a")).toBe("atempo=0.500000,atempo=0.500000");
   });
 
+  it("holds a transparent speed-up to the rate admission froze, and leaves a slow-down and an opaque run as they were", () => {
+    const transparent = { output_format: "webm", output_crf: 18, output_fps: 30 };
+    const [fast] = opRuns("speed", { rate: 4, ...transparent }, IN, OUT, WORK, videoProbe());
+    expect(after(fast!, "-filter:v")).toBe(`${EVEN},setpts=PTS/4.000000,fps=30`);
+    const [slow] = opRuns("speed", { rate: 0.5, ...transparent }, IN, OUT, WORK, videoProbe());
+    expect(after(slow!, "-filter:v")).toBe(`${EVEN},setpts=PTS/0.500000`);
+    const [opaque] = opRuns("speed", { rate: 4 }, IN, OUT, WORK, videoProbe());
+    expect(after(opaque!, "-filter:v")).toBe(`${EVEN},setpts=PTS/4.000000`);
+  });
+
   // A cut reads the file's start time, then where its seek lands, moving the seek back while it lands on a keyframe
   // presented after the cut's start (an MP4 with B-frames and no edit list), and drops the frames between them.
   it("cuts the range the panel set, from a seek that lands no later than its start", () => {

@@ -17,11 +17,12 @@ export const GLOSSARY_SYNONYMS: ReadonlyMap<string, ReadonlyMap<string, string>>
 /**
  * Multi-word names a translated catalog keeps whole: a model or a standard
  * named the same in every language, and the slug examples, which a slug's
- * rules keep in lower-case Latin letters. A name is listed here only when one
+ * rules keep in lower-case Latin letters, and the lyric section tag a lyrics
+ * hint shows, which the music model reads in English. A name is listed here only when one
  * of its words is not kept on its own (Pro is also a membership tier, which is
  * translated).
  */
-export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "your-slug", "my-studio", "Global Privacy Control", "E = mc^2"];
+export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "your-slug", "my-studio", "Global Privacy Control", "E = mc^2", "[Verse]"];
 
 /**
  * English words a translated catalog may keep, compared case-sensitively:
@@ -31,7 +32,7 @@ export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "your
  * single letter.
  */
 export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
-  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "EBU", "ATSC", "OpenAI", "HappyWan", "Prime", "Finder", "Word", "Markdown", "LaTeX",
+  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "EBU", "ATSC", "OpenAI", "HappyWan", "Suno", "Prime", "Finder", "Word", "Markdown", "LaTeX",
   "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
   "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
   "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",

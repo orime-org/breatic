@@ -19,7 +19,7 @@ vi.mock("@breatic/domain", async (original) => ({
 }));
 vi.mock("@breatic/core", async (original) => ({
   ...await original<typeof coreModule>(), logger: { ...(await original<typeof coreModule>()).logger, warn, error: vi.fn() },
-  env: { INGEST_BASE_URL: "https://ingest.test.invalid", INGEST_SHARED_SECRET: "test-secret" },
+  env: { INGEST_BASE_URL: "https://ingest.test.invalid", INGEST_SHARED_SECRET: "test-secret", CLOUD_PROVIDER: "cloudflare" },
   // Prices are frozen with the consumption, never read live.
   getMiniToolsConfig: () => ({ report_grace_ms: 10_000,
     get prices(): never { throw new Error("Lookup must use frozen prices"); }, get classes(): never { throw new Error("Lookup must use frozen prices"); } }),
@@ -241,5 +241,26 @@ describe("a model step's cost lookup (execution design §11.4, §12.4)", () => {
     const error = new Error("network down");
     costLookup.mockRejectedValue(error);
     await expect(lookupMiniToolConsumption({ consumption: step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "deployment") }]), lastAttempt: false, keyId: null }, bound)).rejects.toBe(error);
+  });
+});
+
+describe("PS-18: the lookup prices a report by the Cloudflare rule of the domain cloud plug point", () => {
+  it("PS-18 a done 10 s report with 2 s of CPU on Std1 at main's prices costs what PS-16's rule gives", async () => {
+    const prices = { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 };
+    const size = { vcpu: 0.5, memory_gib: 4, disk_gb: 8 };
+    const usage = { wallMs: 10_000, cpuUsec: 2_000_000 };
+    const consumption = { ...container, containerPricing: { configVersion: "main", size, prices } };
+    read.mockResolvedValue({ schemaVersion: 2, state: "done", outputs: [], usage });
+
+    const found = await lookupMiniToolConsumption({ consumption, plan }, bound) as { state: string; costUsd: number };
+
+    // Main's containerCostUsd (domain/src/credit/container-cost.ts:35-42), in its order of operations.
+    const wallSeconds = usage.wallMs / 1000;
+    const cpuSeconds = usage.cpuUsec / 1_000_000;
+    const main = wallSeconds * (size.memory_gib * prices.memory_gib_second_usd + size.disk_gb * prices.disk_gb_second_usd) +
+      cpuSeconds * prices.vcpu_second_usd;
+    expect(found.state).toBe("known");
+    expect(found.costUsd).toBeCloseTo(0.0001456, 15);
+    expect(Object.is(found.costUsd, main)).toBe(true);
   });
 });

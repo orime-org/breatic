@@ -220,6 +220,16 @@ describe('ownControlSummary', () => {
     expect(ownControlSummary(OWN, 't2i', resolveParamsForModel(OWN, {}), nameOf)).toEqual(['Low', '20']);
   });
 
+  // inner#2370: Suno's vocal gender belongs to composing from the user's own lyrics.
+  it('leaves out a control whose condition does not hold', () => {
+    const suno = model({
+      mode: { description: '', label: 'Compose from', values: ['description', 'lyrics'], value_labels: { description: 'Description', lyrics: 'Own lyrics' }, default: 'description', fill: 'panel' },
+      vocal_gender: { description: '', label: 'Vocal gender', values: ['auto', 'male'], default: 'auto', fill: 'panel', when: { equals: { mode: 'lyrics' } } },
+    });
+    expect(ownControlSummary(suno, 't2m', { mode: 'description', vocal_gender: 'auto' }, nameOf)).toEqual(['Description']);
+    expect(ownControlSummary(suno, 't2m', { mode: 'lyrics', vocal_gender: 'auto' }, nameOf)).toEqual(['Own lyrics', 'Auto']);
+  });
+
   it('names a text param only while it holds something', () => {
     expect(ownControlSummary(OWN, 't2i', { quality: 'low', chaos: 5, negative_prompt: 'blur' }, nameOf)).toEqual([
       'Low',

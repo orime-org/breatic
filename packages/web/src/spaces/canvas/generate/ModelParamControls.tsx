@@ -24,7 +24,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { cn } from '@web/lib/utils';
-import { modelControls, type LanguageOption, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { conditionHolds, modelControls, type LanguageOption, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { languageName } from '@web/spaces/canvas/generate/audio-settings';
 import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -122,11 +122,11 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   // Value names and switch hints read the active locale, so the list is rebuilt when it changes.
   const locale = getLocale();
   const controls = React.useMemo(() => {
-    const shown = (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true);
+    const shown = (given ?? modelControls(model, mode)).filter((control) => (include?.(control) ?? true) && conditionHolds(model, control, value));
     // Whether relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
     return [...shown.filter((control) => control.name !== RELAXED_MODERATION), ...shown.filter((control) => control.name === RELAXED_MODERATION)];
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
-  }, [given, model, mode, include, locale]);
+  }, [given, model, mode, include, value, locale]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;
   const tint = React.useMemo(
     () => lightTintOf({ light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity }),
@@ -308,6 +308,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           onSelect={(next) => onChange({ [control.name]: next })}
           testIdPrefix={`${prefix}-option`}
           even={even}
+          stack={control.stack === true}
           onLocked={lockNotice(lockedReason)}
         />
       );

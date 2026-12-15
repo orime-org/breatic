@@ -9,7 +9,9 @@
  * its answers (an MP3's LAME end padding is no longer trimmed). So the program reads a loopback server of this process,
  * which serves exactly the one object with its length and byte ranges, fetches each asked range from the Worker,
  * resumes a dropped upstream answer with a Range request (the object is immutable), and counts each answer to its end: an
- * answer it cannot complete is cut off and fails the whole read, whatever the program's exit says.
+ * answer it cannot complete is cut off and fails the whole read, whatever the program's exit says. The first bytes it
+ * fetched (up to `HEAD_KEPT`) are kept, so a second read from byte 0 (a stitch's codec-header check, then its concat)
+ * fetches them only once (inner#2181 design 4.7.5, DD H12).
  */
 
 import { once } from "node:events";
@@ -17,6 +19,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { PROBE_MAX_BYTES, probeArgs } from "@ingest/probe-command.js";
 import { runTool } from "@ingest/container/run-tool.js";
+
+/** The most of an object's first bytes one read keeps for a reader that starts again from the start. */
+const HEAD_KEPT = 8 * 1024 * 1024;
 
 /**
  * Run one read of a served object through a loopback server that keeps the reader's seeks and fails the read when any
@@ -37,6 +42,9 @@ export async function readServedObject<T>(url: string, signal: AbortSignal, read
   const lifetime = AbortSignal.any([signal, ended.signal]);
   // The object keeps its path, whose extension (the upload's filename) FFmpeg's format probe weighs.
   const path = new URL(url).pathname;
+  // The object's first bytes as fetched, in order; `headEnd` is how many.
+  const head: Uint8Array[] = [];
+  let headEnd = 0;
 
   /**
    * Open the upstream object at one byte: the whole object first, which tells its length and whether it offers byte
@@ -101,6 +109,23 @@ export async function readServedObject<T>(url: string, signal: AbortSignal, read
         return;
       }
       let at = start;
+      if (resumable && at === 0 && headEnd > 0) {
+        // A reader starting again from the start is sent the bytes already fetched; the upstream continues past them.
+        if (upstream !== null) {
+          await upstream.body?.cancel();
+          upstream = null;
+        }
+        let offset = 0;
+        for (const kept of head) {
+          const from = Math.max(at - offset, 0);
+          const to = Math.min(kept.byteLength, stop - offset);
+          offset += kept.byteLength;
+          if (from >= to) continue;
+          at += to - from;
+          if (!response.write(kept.subarray(from, to))) await once(response, "drain", { signal: gone.signal });
+          if (at === stop) break;
+        }
+      }
       while (at < stop) {
         const before = at;
         upstream ??= await open(at, gone.signal);
@@ -108,6 +133,10 @@ export async function readServedObject<T>(url: string, signal: AbortSignal, read
           if (upstream.body !== null) {
             for await (const chunk of upstream.body) {
               const part = chunk.byteLength > stop - at ? chunk.subarray(0, stop - at) : chunk;
+              if (at === headEnd && headEnd + part.byteLength <= HEAD_KEPT) {
+                head.push(part.slice());
+                headEnd += part.byteLength;
+              }
               at += part.byteLength;
               if (!response.write(part)) await once(response, "drain", { signal: gone.signal });
               if (at === stop) break;

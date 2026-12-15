@@ -28,8 +28,10 @@ RUN node -e 'const d = require("./package.json").dependencies; \
   for (const n of names) if (!d[n]) throw new Error(`${n} is not a dependency of packages/ingest`); \
   require("fs").writeFileSync("/out/runtime-libs.txt", names.map((n) => `${n}@${d[n]}`).join(" "));'
 # Pinned so the image builds the same way on every machine, as the media
-# container's esbuild is; zod at the version the workspace catalog resolves.
-RUN npm install --prefix /src/packages/shared --no-audit --no-fund --no-save zod@4.4.3 \
+# container's esbuild is; zod and ipaddr.js (the egress proxy's address
+# judgement, shared's isReachableAddress) at the versions the workspace
+# catalog resolves.
+RUN npm install --prefix /src/packages/shared --no-audit --no-fund --no-save zod@4.4.3 ipaddr.js@2.5.0 \
   && npm install --no-audit --no-fund --global esbuild@0.25.12 \
   && esbuild web-reader/src/server.ts \
     --bundle --platform=node --format=esm --target=node24 \

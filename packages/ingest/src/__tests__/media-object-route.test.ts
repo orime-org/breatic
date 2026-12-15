@@ -18,6 +18,7 @@ import {
   serveOneObject,
 } from "@ingest/media-object-route.js";
 import { IDLE_BEFORE_STOP } from "@ingest/media-container.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 const KEY = "video/2026-09-10/1_probe.mp4";
 const BYTES = new Uint8Array(1024).map((_, i) => i % 256);
@@ -38,7 +39,7 @@ async function ask(path: string, range?: string): Promise<Response> {
     new Request(`http://r2.local/${path}`, {
       ...(range !== undefined && { headers: { range } }),
     }),
-    env.BUCKET,
+    cloudflareObjectStore(env.BUCKET),
     KEY,
   );
 }
@@ -127,7 +128,7 @@ describe("a range the object cannot satisfy", () => {
       new Request(`http://r2.local/${key}`, {
         headers: { range: "bytes=500-600" },
       }),
-      env.BUCKET,
+      cloudflareObjectStore(env.BUCKET),
       key,
     );
 
@@ -152,7 +153,7 @@ describe("a key whose characters mean something in a URL", () => {
 
     const response = await serveOneObject(
       new Request(mediaObjectUrl(key)),
-      env.BUCKET,
+      cloudflareObjectStore(env.BUCKET),
       key,
     );
 

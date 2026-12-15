@@ -12,43 +12,18 @@
  * plain unauthenticated GETs, and link-local is one of the ranges that never
  * enters the allow set below.
  *
- * Which ranges an address falls in is `ipaddr.js`'s answer, not ours. It
- * classifies both families, sees through the v4-mapped v6 form, and knows the
- * ranges a hand-written table forgets — carrier-grade NAT, reserved, benchmark.
+ * Which ranges an address falls in is answered once, by `isReachableAddress`
+ * in `@breatic/shared` (`ipaddr.js` letting only `unicast` through), so every
+ * place that judges an address judges it the same way.
  *
  * What is ours is the second half: a name is free to point at 127.0.0.1, so
  * names are resolved and every address they answer with has to pass. One
  * public record beside a private one is still a way in.
  */
 
-import ipaddr from "ipaddr.js";
+import { isReachableAddress } from "@breatic/shared";
 import { lookup } from "node:dns/promises";
-
-/**
- * The ranges this server may be sent to.
- *
- * Stated as what is allowed rather than what is refused: a range nobody
- * thought of then defaults to "no", which is the direction a gate should fail
- * in. `unicast` is the ordinary public internet.
- */
-const REACHABLE_RANGES = new Set(["unicast"]);
-
-/**
- * Whether one parsed address is somewhere we will go.
- *
- * A v4 address written in the v6-mapped form is a v4 address and reaches the
- * same host, so it is judged as one — `::ffff:127.0.0.1` is loopback however
- * it is spelled.
- * @param address - The address as `ipaddr.js` parsed it.
- * @returns True when its range is one we reach.
- */
-function allowed(address: ipaddr.IPv4 | ipaddr.IPv6): boolean {
-  if (address.kind() === "ipv6") {
-    const v6 = address as ipaddr.IPv6;
-    if (v6.isIPv4MappedAddress()) return allowed(v6.toIPv4Address());
-  }
-  return REACHABLE_RANGES.has(address.range());
-}
+import { isIP } from "node:net";
 
 /**
  * Whether this server may be sent to fetch the given address.
@@ -72,9 +47,8 @@ export async function reachable(url: string): Promise<boolean> {
   // as `127.0.0.1`, because the URL parser settles that before we see it.
   const bare = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 
-  if (ipaddr.isValid(bare)) {
-    return allowed(ipaddr.parse(bare));
-  }
+  if (isReachableAddress(bare)) return true;
+  if (isIP(bare) !== 0) return false;
 
   let records: Array<{ address: string; family: number }>;
   try {
@@ -87,5 +61,5 @@ export async function reachable(url: string): Promise<boolean> {
   }
   if (records.length === 0) return true;
 
-  return records.every(({ address }) => ipaddr.isValid(address) && allowed(ipaddr.parse(address)));
+  return records.every(({ address }) => isReachableAddress(address));
 }

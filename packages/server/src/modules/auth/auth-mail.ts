@@ -28,8 +28,8 @@ export interface PasswordResetMailInput {
 }
 
 /**
- * Build the password-reset mail. The button is labelled with words: Aliyun
- * DirectMail refuses a message whose link text is the bare address
+ * Build the password-reset mail. The button is labelled with words: a
+ * DirectMail sender refuses a message whose link text is the bare address
  * ("554 Reject by content spam").
  * @param input - The account's language and address, the token link, and its lifetime.
  * @returns The laid-out mail (to / subject / html / text) for `sendMail`.

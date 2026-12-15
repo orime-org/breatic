@@ -130,11 +130,16 @@ audio:
       description: >
         Generate sound effects or ambient audio from a text description.
         Short-form audio clips for Foley, UI sounds, or environmental audio.
+    extend:
+      label: Music Extension
+      description: >
+        Continue an existing song from a chosen point, singing new lyrics
+        in its sound.
     separate:
       description: >
         Split an audio track into its parts: the vocals and the
-        instrumental, or speech, sound effects and music, each into its
-        own output.
+        instrumental, speech, sound effects and music, or each instrument
+        group, each into its own output.
 
 tts:
   modes:

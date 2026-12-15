@@ -13,6 +13,8 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
+import { isModelTool, miniToolById } from "@breatic/shared/mini-tools";
+
 import { getFullModelConfig, getModelCatalog, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import { restoreProcessEnv, useFullCatalog } from "./catalog-env.js";
 
@@ -68,14 +70,48 @@ describe("Lyria 3 Pro", () => {
   });
 });
 
-describe("every music model runs on WaveSpeed first", () => {
+describe("Suno (inner#2370)", () => {
+  it.each(["suno-generate-song", "suno-cover"])("%s makes two songs a request and runs on the gateway alone", (name) => {
+    const entry = getModelCatalog().audio.find((m) => m.name === name);
+    expect(entry?.outputs_per_run).toBe(2);
+    expect(entry?.availability.upstreams.map((u) => u.upstream)).toEqual(["orime"]);
+  });
+
+  it.each(["suno-generate-song", "suno-cover"])("%s names its description box Song description", (name) => {
+    expect(getModelCatalog().audio.find((m) => m.name === name)?.prompt_label).toBe("songDescription");
+  });
+
+  it("collects lyrics in the lyrics editor, in the own-lyrics way only", () => {
+    expect(audioEntry("suno-generate-song").params?.lyrics).toMatchObject({ fill: "editor", when: { equals: { mode: "lyrics" } } });
+  });
+});
+
+describe("every music model a reseller serves runs on WaveSpeed first", () => {
   it("puts WaveSpeed before every other upstream", () => {
     const music = getModelCatalog().audio.filter((m) =>
       (Array.isArray(m.mode) ? m.mode : [m.mode]).some((x) => x === "t2m" || x === "a2m"),
     );
     expect(music.length).toBeGreaterThan(0);
-    for (const model of music) {
+    // A model only our gateway serves has no reseller to put first (inner#2370).
+    for (const model of music.filter((m) => m.availability.upstreams.some((u) => u.upstream !== "orime"))) {
       expect(model.availability.upstreams[0]?.upstream, model.name).toBe("wavespeed");
     }
+  });
+});
+
+// inner#2370: a setting Suno's song, Cover and Extend share stands in the same place among the others on each.
+describe("Suno's shared settings", () => {
+  it("come in one order on the song, Cover and Extend", () => {
+    const order = (name: string): string[] => Object.keys(audioEntry(name).params ?? {});
+    const song = order("suno-generate-song");
+    for (const name of ["suno-cover", "suno-extend"]) {
+      const own = order(name);
+      const shared = song.filter((key) => own.includes(key));
+      expect(own.filter((key) => song.includes(key)), name).toEqual(shared);
+    }
+    const extend = miniToolById("audio.extend");
+    const panel = extend !== undefined && isModelTool(extend) ? extend.params.map((param) => param.key) : [];
+    expect(panel.filter((key) => song.includes(key))).toEqual(song.filter((key) => panel.includes(key)));
+    expect(song.indexOf("max_mode")).toBeLessThan(song.indexOf("title"));
   });
 });

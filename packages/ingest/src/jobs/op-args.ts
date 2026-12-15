@@ -10,7 +10,7 @@
  * the same way it carries the probe's arguments.
  */
 
-import type { ContainerFailure, ContainerOp } from "@shared/mini-tools/types.js";
+import type { ContainerFailure, ContainerOp, TransparentVideoContainer } from "@shared/mini-tools/types.js";
 // The runtime pieces of shared the container needs, each taken from its own
 // file: the container's bundle is built without shared's dependencies, and
 // these files have none.
@@ -20,7 +20,7 @@ import { buildCompressorFilter, type DynamicsValue } from "@shared/audio-dynamic
 import { PEAK_LIMITER, buildEqFilter } from "@shared/audio-eq.js";
 import { shownFilters } from "@ingest/shown-picture.js";
 import { pickMediaMetadata, realVideoStream, type ProbeReport } from "@ingest/media-metadata.js";
-import { ffmpegSeconds, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
+import { alphaDecoderArgs, ffmpegSeconds, vp9EncoderArgs, landingDemuxer, readMicroseconds, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
 
 /** The container's run endpoint, which the Durable Object posts a job to. */
 export const RUN_PATH = "/run";
@@ -42,6 +42,64 @@ const MP4_AUDIO: ReadonlySet<string> = new Set(["aac", "mp3", "opus"]);
 
 /** Lets a player start before the whole file has arrived. */
 const FASTSTART = ["-movflags", "+faststart"];
+
+/**
+ * What a transparent run writes, frozen into its params at admission (inner#2261): VP9 with alpha in WebM at the
+ * presentation's quality, as every other transparent result is, or ProRes 4444 in MOV for HDR, the one format that holds
+ * a 10-bit picture with alpha. Null for an opaque run, which writes H.264 MP4.
+ */
+type TransparentOut = { format: Extract<TransparentVideoContainer, "webm">; crf: number } | { format: Extract<TransparentVideoContainer, "mov"> } | null;
+
+/**
+ * A run's frozen transparent output.
+ * @param params - The op's params.
+ * @returns The output, or null for an opaque run.
+ * @throws {Error} When a WebM run carries no quality.
+ */
+function transparentOf(params: Record<string, unknown>): TransparentOut {
+  if (params.output_format === "mov") return { format: "mov" };
+  return params.output_format === "webm" ? { format: "webm", crf: numberOf(params, "output_crf") } : null;
+}
+
+/**
+ * The picture encoder of a run.
+ * @param out - Its transparent output, or null.
+ * @returns The video arguments.
+ */
+function videoEncode(out: TransparentOut): string[] {
+  if (out === null) return H264;
+  if (out.format === "mov") return ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"];
+  return vp9EncoderArgs(out.crf, true);
+}
+
+/**
+ * The sound encoder of a run that re-encodes its sound: Opus in WebM, AAC otherwise.
+ * @param out - Its transparent output, or null.
+ * @returns The audio arguments.
+ */
+function soundEncode(out: TransparentOut): string[] {
+  return out?.format === "webm" ? ["-c:a", "libopus", "-ar", "48000"] : AAC;
+}
+
+/**
+ * The muxer options a run ends with: a WebM has no moov to move.
+ * @param out - Its transparent output, or null.
+ * @returns The options.
+ */
+function muxTail(out: TransparentOut): string[] {
+  return out?.format === "webm" ? [] : FASTSTART;
+}
+
+/**
+ * The decoder options the source's picture needs before `-i`: libvpx for a VP8 or VP9 stream with alpha, whose alpha
+ * FFmpeg's own decoders skip.
+ * @param source - The source's probe.
+ * @returns The options.
+ */
+function sourceDecoder(source: ProbeReport): string[] {
+  const video = realVideoStream(source);
+  return video === undefined ? [] : alphaDecoderArgs(video.codecName, video.alphaMode);
+}
 
 /**
  * The source is the copy the container downloaded before any run, so ffmpeg
@@ -120,12 +178,13 @@ function zscaleName(tag: string | undefined, known: ReadonlySet<string>): string
 
 /**
  * The HDR filter: into linear light as the source's own tags describe it, then
- * out to BT.2020 at the chosen transfer.
+ * out to BT.2020 at the chosen transfer; a transparent run carries the alpha through both steps (inner#2261).
  * @param transfer - The output transfer.
  * @param source - The source's probe.
+ * @param alpha - Whether the run keeps the source's alpha.
  * @returns The filter chain.
  */
-function hdrFilter(transfer: string, source: ProbeReport): string {
+function hdrFilter(transfer: string, source: ProbeReport, alpha = false): string {
   const video = realVideoStream(source);
   const tin = zscaleName(video?.colorTransfer, ZSCALE_TRANSFERS);
   const pin = zscaleName(video?.colorPrimaries, ZSCALE_PRIMARIES);
@@ -134,9 +193,21 @@ function hdrFilter(transfer: string, source: ProbeReport): string {
   // zimg reads the peak on the step that writes the HDR transfer. The linear
   // step names its output primaries: with them unknown zimg finds no path.
   return (
-    `${EVEN},zscale=tin=${tin}:pin=${pin}:min=${min}:t=linear:npl=203:p=bt709,format=gbrpf32le,` +
-    `zscale=p=bt2020:t=${transfer}:m=bt2020nc:r=tv:npl=203,format=yuv420p10le`
+    `${EVEN},zscale=tin=${tin}:pin=${pin}:min=${min}:t=linear:npl=203:p=bt709,format=${alpha ? "gbrapf32le" : "gbrpf32le"},` +
+    `zscale=p=bt2020:t=${transfer}:m=bt2020nc:r=tv:npl=203,format=${alpha ? "yuva444p10le" : "yuv420p10le"}`
   );
+}
+
+/**
+ * An adjust chain that keeps the alpha (inner#2261): the colour filters work on the picture alone, since some of them
+ * drop the alpha plane (vignette) or add noise to it (noise), and the blur, which softens the whole layer, is applied to
+ * the alpha too before the two are merged back.
+ * @param chain - The adjust's filter chain.
+ * @returns The filter graph, one input and one output.
+ */
+function alphaKept(chain: string): string {
+  const blur = chain.split(",").find((filter) => filter.startsWith("gblur="));
+  return `split[colour][layer];[layer]alphaextract${blur === undefined ? "" : `,${blur}`}[alpha];[colour]${chain}[graded];[graded][alpha]alphamerge`;
 }
 
 /**
@@ -153,27 +224,35 @@ function shown(source: ProbeReport, filters: string): string {
 }
 
 /**
- * The source's picture into the output: copied when an mp4 plays it as it is,
- * otherwise encoded as H.264 on even sides.
+ * The source's picture into the output. Opaque: copied when an mp4 plays it as it is, otherwise encoded as H.264 on even
+ * sides. Transparent: a VP8 or VP9 stream is copied into a WebM, anything else encoded as the frozen format.
  * @param source - The source's probe.
+ * @param out - A transparent run's output, null for an opaque one.
  * @returns The video arguments.
  */
-function videoOut(source: ProbeReport): string[] {
+function videoOut(source: ProbeReport, out: TransparentOut = null): string[] {
   const codec = realVideoStream(source)?.codecName ?? "";
+  // A transparent WebM takes a VP8 or VP9 stream as it is, alpha and all; any other picture is encoded.
+  if (out !== null) return out.format === "webm" && (codec === "vp8" || codec === "vp9") ? ["-c:v", "copy"] : ["-vf", shown(source, EVEN), ...videoEncode(out)];
   if (!MP4_VIDEO.has(codec)) return ["-vf", shown(source, EVEN), ...H264];
   // An HEVC stream copied into mp4 is tagged hev1 by default, which Safari does not open.
   return codec === "hevc" ? ["-c:v", "copy", "-tag:v", "hvc1"] : ["-c:v", "copy"];
 }
 
 /**
- * The source's sound into the output: copied when an mp4 plays it as it is,
- * otherwise encoded as AAC.
+ * The source's sound into the output: copied when the output's container plays it as it is (an mp4's sound, Opus or
+ * Vorbis in a WebM, AAC or MP3 in a MOV), otherwise encoded as AAC, or Opus in a WebM.
  * @param source - The source's probe.
+ * @param out - A transparent run's output, null for an opaque one.
  * @returns The audio arguments.
  */
-export function audioOut(source: ProbeReport): string[] {
+export function audioOut(source: ProbeReport, out: TransparentOut = null): string[] {
   const audio = source.streams.find((stream) => stream.codecType === "audio");
-  return audio === undefined || MP4_AUDIO.has(audio.codecName ?? "") ? ["-c:a", "copy"] : AAC;
+  if (audio === undefined) return ["-c:a", "copy"];
+  // A WebM carries Opus and Vorbis; a MOV is opened by players that take AAC and MP3.
+  if (out?.format === "webm") return audio.codecName === "opus" || audio.codecName === "vorbis" ? ["-c:a", "copy"] : soundEncode(out);
+  if (out?.format === "mov") return audio.codecName === "aac" || audio.codecName === "mp3" ? ["-c:a", "copy"] : AAC;
+  return MP4_AUDIO.has(audio.codecName ?? "") ? ["-c:a", "copy"] : AAC;
 }
 
 /** An operation on an audio source that writes audio (inner#1305). */
@@ -213,12 +292,14 @@ export function mediumOf(op: ContainerOp): "audio" | "video" {
 
 /**
  * The name of the file an operation writes; its extension picks the muxer,
- * and `.m4a` is the one that brands the file as audio.
+ * and `.m4a` is the one that brands the file as audio; a transparent video run writes the WebM or MOV it was frozen with.
  * @param op - The operation.
+ * @param params - Its params.
  * @returns The file name.
  */
-export function outputFileName(op: ContainerOp): string {
-  return mediumOf(op) === "audio" ? "out.m4a" : "out.mp4";
+export function outputFileName(op: ContainerOp, params: Record<string, unknown> = {}): string {
+  if (mediumOf(op) === "audio") return "out.m4a";
+  return `out.${transparentOf(params)?.format ?? "mp4"}`;
 }
 
 /**
@@ -301,13 +382,15 @@ export function opRuns(
   workDir: string,
   source: ProbeReport,
 ): string[][] {
-  const head = [...QUIET, ...SOURCE, "-i", input];
+  const head = [...QUIET, ...SOURCE, ...sourceDecoder(source), "-i", input];
+  const out = transparentOf(params);
+  const tail = [...muxTail(out), output];
   switch (op) {
     case "crop": {
       const rect = params.rect as { x: number; y: number; w: number; h: number } | null;
-      if (rect === null) return [[...head, ...videoOut(source), ...audioOut(source), ...FASTSTART, output]];
+      if (rect === null) return [[...head, ...videoOut(source, out), ...audioOut(source, out), ...tail]];
       const crop = `crop=${even(rect.w)}:${even(rect.h)}:${Math.floor(rect.x)}:${Math.floor(rect.y)}`;
-      return [[...head, "-vf", shown(source, crop), ...H264, ...audioOut(source), ...FASTSTART, output]];
+      return [[...head, "-vf", shown(source, crop), ...videoEncode(out), ...audioOut(source, out), ...tail]];
     }
     case "speed": {
       const rate = numberOf(params, "rate");
@@ -315,20 +398,23 @@ export function opRuns(
         [
           ...head,
           "-filter:v",
-          shown(source, `${EVEN},setpts=PTS/${rate.toFixed(6)}`),
+          // A transparent speed-up is written at the rate admission estimated it at (inner#2261); left to the encoder's time
+          // base, a variable-rate source keeps every frame its probed rate can tell apart.
+          shown(source, `${EVEN},setpts=PTS/${rate.toFixed(6)}${rate > 1 && typeof params.output_fps === "number" ? `,fps=${params.output_fps}` : ""}`),
           "-filter:a",
           atempoChain(rate),
-          ...H264,
-          ...AAC,
-          ...FASTSTART,
-          output,
+          ...videoEncode(out),
+          ...soundEncode(out),
+          ...tail,
         ],
       ];
     }
-    case "adjust":
-      return [[...head, "-vf", shown(source, `${EVEN},${buildAdjustVideoFilter(parseAdjustValue(params.value))}`), ...H264, ...audioOut(source), ...FASTSTART, output]];
+    case "adjust": {
+      const chain = buildAdjustVideoFilter(parseAdjustValue(params.value));
+      return [[...head, "-vf", shown(source, `${EVEN},${out === null ? chain : alphaKept(chain)}`), ...videoEncode(out), ...audioOut(source, out), ...tail]];
+    }
     case "audio_denoise":
-      return [[...head, ...videoOut(source), "-af", denoiseFilter(numberOf(params, "intensity")), ...AAC, ...FASTSTART, output]];
+      return [[...head, ...videoOut(source, out), "-af", denoiseFilter(numberOf(params, "intensity")), ...soundEncode(out), ...tail]];
     case "stabilize": {
       const transforms = `${workDir}/transforms.trf`;
       return [
@@ -337,17 +423,20 @@ export function opRuns(
           ...head,
           "-vf",
           shown(source, `${EVEN},vidstabtransform=smoothing=${numberOf(params, "smoothing")}:input=${transforms}`),
-          ...H264,
-          ...audioOut(source),
-          ...FASTSTART,
-          output,
+          ...videoEncode(out),
+          ...audioOut(source, out),
+          ...tail,
         ],
       ];
     }
     case "hdr": {
       const transfer = TRANSFER[params.transfer as keyof typeof TRANSFER];
       if (transfer === undefined) throw new Error("transfer is not pq or hlg");
-      const filter = shown(source, hdrFilter(transfer, source));
+      const filter = shown(source, hdrFilter(transfer, source, out !== null));
+      if (out !== null) {
+        return [[...head, "-vf", filter, ...videoEncode(out), "-color_primaries", "bt2020", "-color_trc", transfer, "-colorspace", "bt2020nc",
+          ...audioOut(source, out), ...tail]];
+      }
       return [
         [
           ...head,
@@ -735,8 +824,15 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
   const w = even(first.width);
   const h = even(first.height);
   // ponytail: a first clip whose rate ffprobe could not read is written at 30.
-  const fps = Math.round((realVideoStream(clips[0]!.probe)?.frameRate ?? 30) * 1_000_000) / 1_000_000;
+  const probed = realVideoStream(clips[0]!.probe)?.frameRate ?? 30;
+  // A transparent join is held to the rate admission estimated it at (inner#2261), which a probed rate the clip does not
+  // have (a variable-rate or millisecond-stamped WebM) would pass.
+  const cap = typeof params.output_fps === "number" ? params.output_fps : Infinity;
+  const fps = Math.round(Math.min(probed, cap) * 1_000_000) / 1_000_000;
   const crossfade = numberOf(params, "crossfade");
+  const out = transparentOf(params);
+  // A transparent join pads with transparency and gives an opaque clip a full alpha (inner#2261).
+  const [padColour, pixels] = out === null ? ["", "yuv420p"] : [":color=black@0", "yuva420p"];
   const graph: string[] = [];
   clips.forEach((clip, i) => {
     const length = seconds(lengthOf(clip.probe));
@@ -744,8 +840,8 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     // the same length its sound is padded or cut to below, so the crossfade
     // offsets read off that length meet both streams where they end.
     graph.push(
-      `[${i}:v:0]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,` +
-        `setsar=1,fps=${fps},format=yuv420p,setpts=PTS-STARTPTS,` +
+      `[${i}:v:0]scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2${padColour},` +
+        `setsar=1,fps=${fps},format=${pixels},setpts=PTS-STARTPTS,` +
         `tpad=stop_mode=clone:stop_duration=${length},trim=duration=${length}[v${i}]`,
     );
     const sounded = clip.probe.streams.some((stream) => stream.codecType === "audio");
@@ -772,12 +868,12 @@ function joinVideoSteps(params: Record<string, unknown>, clips: readonly ExtraIn
     graph.push(...chainOf(video, fades, (fade, i) => `xfade=transition=fade:duration=${seconds(fade)}:offset=${seconds(offsets[i - 1]!)}`, "v"));
     graph.push(...chainOf(sound, fades, (fade) => `acrossfade=d=${seconds(fade)}`, "a"));
   }
-  const inputs = clips.flatMap((clip) => [...SOURCE, "-i", clip.path]);
+  const inputs = clips.flatMap((clip) => [...SOURCE, ...sourceDecoder(clip.probe), "-i", clip.path]);
   return [
     {
       kind: "run",
       program: "ffmpeg",
-      args: [...QUIET, ...inputs, "-filter_complex", graph.join(";"), "-map", "[v]", "-map", "[a]", ...H264, ...AAC, ...FASTSTART, output],
+      args: [...QUIET, ...inputs, "-filter_complex", graph.join(";"), "-map", "[v]", "-map", "[a]", ...videoEncode(out), ...soundEncode(out), ...muxTail(out), output],
     },
   ];
 }
@@ -862,6 +958,7 @@ export function opSteps(
  */
 function cutSteps(params: Record<string, unknown>, input: string, output: string, source: ProbeReport): RunStep[] {
   const range = params.range as { start: number; end: number };
+  const out = transparentOf(params);
   const [fromUs, toUs] = [range.start, range.end].map((seconds) => BigInt(seconds.toFixed(3).replace(".", "")) * 1000n) as [bigint, bigint];
   // ffprobe writes its answer to stderr, which is what a measuring step hands on.
   const answer = (args: string[]): string[] => [...args, "-o", "pipe:2"];
@@ -875,9 +972,9 @@ function cutSteps(params: Record<string, unknown>, input: string, output: string
       return [{
         kind: "run",
         program: "ffmpeg",
-        args: [...QUIET, "-seek_timestamp", "1", "-ss", ffmpegSeconds(seekUs), ...SOURCE, ...landingDemuxer(stderr), "-i", input,
+        args: [...QUIET, "-seek_timestamp", "1", "-ss", ffmpegSeconds(seekUs), ...SOURCE, ...landingDemuxer(stderr), ...sourceDecoder(source), "-i", input,
           ...(seekUs < targetUs ? ["-ss", ffmpegSeconds(targetUs - seekUs)] : []), "-t", ffmpegSeconds(toUs - fromUs),
-          "-vf", shown(source, EVEN), ...H264, ...AAC, ...FASTSTART, output],
+          "-vf", shown(source, EVEN), ...videoEncode(out), ...soundEncode(out), ...muxTail(out), output],
       }];
     },
   });

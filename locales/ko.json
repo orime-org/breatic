@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "이 모델은 현재 설정에서 스타일을 받지 않습니다. 스타일을 제거한 뒤 생성하세요.",
+      "output_count_not_offered": "{model}에서 지원하는 결과 개수를 선택하세요: {counts}.",
       "model_requires_source": "이 모델에는 원본 입력이 필요합니다. 이미지, 동영상 또는 오디오 노드를 연결하세요",
       "too_many_inputs": "이 모델은 이런 종류의 입력을 최대 {limit}개까지 받지만 {actual}개가 전달되었습니다",
       "param_too_short": "{name}을(를) 입력하세요",
@@ -240,6 +241,9 @@
       "clipsTooLarge": "이 클립들은 합친 크기가 너무 커서 이어 붙일 수 없습니다.",
       "joinClipCount": "이어 붙이기는 클립 2~{max}개까지 할 수 있습니다.",
       "runTooLong": "이 동영상은 한 번의 실행으로 처리하기에 너무 깁니다(인코딩 작업이 {max}개를 넘습니다). 출력 수를 줄이거나 더 짧게 해 주세요.",
+      "alphaRunTooLong": "이 투명 동영상은 너무 길어서 한 번의 실행으로 처리할 수 없습니다. 컷으로 짧게 자른 뒤 다시 시도하세요.",
+      "hdrAlphaTooLong": "이 투명 동영상은 이 크기의 HDR로 처리하기에 너무 깁니다. 결과는 최대 약 {seconds}초입니다. 컷으로 짧게 자른 뒤 다시 시도하세요.",
+      "sourceUnsupported": "이 도구는 아직 이 동영상을 지원하지 않습니다.",
       "tooManyOutputs": "한 번 실행에 결과를 최대 {max}개까지 만들 수 있습니다.",
       "eraseRange": "지우기 구간은 {min}~{max}초여야 합니다.",
       "anchorOutsideRange": "선택한 프레임이 지우기 구간 밖에 있습니다. 구간 안의 프레임에서 선택하세요.",
@@ -306,6 +310,7 @@
         "prompt": "텍스트",
         "negative_prompt": "네거티브 프롬프트",
         "lyrics": "가사",
+        "style": "스타일",
         "video": "동영상",
         "audio": "오디오"
       }
@@ -993,6 +998,9 @@
       "musicLyricsPlaceholder": "가사를 적으세요",
       "musicStyleLabel": "스타일",
       "musicLyricsLabel": "가사",
+      "promptLabel": {
+        "songDescription": "곡 설명"
+      },
       "lyricsMissing": "먼저 가사를 적으세요",
       "refuseExecuteNoStyle": "먼저 스타일을 적으세요",
       "refuseExecuteNoReference": "전체 곡이나 보컬을 먼저 선택하세요",
@@ -1078,7 +1086,16 @@
         "background_mode": "배경",
         "instructions": "말투 지시",
         "glossaries": "용어집",
-        "split": "분리 방식"
+        "split": "분리 방식",
+        "mode": "생성 기준",
+        "instrumental": "연주곡",
+        "version": "버전",
+        "title": "곡 제목",
+        "style": "스타일",
+        "negative_tags": "제외할 스타일",
+        "vocal_gender": "보컬 성별",
+        "max_mode": "최고 음질 모드",
+        "continue_at": "이어서 시작할 위치"
       },
       "paramField": {
         "speaker": "이름",
@@ -1520,11 +1537,17 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "연장",
+          "prompt": "이어서 부를 가사, 예: [Verse] …"
+        },
         "separate": {
           "label": "트랙 분리",
           "variant": {
             "vocals": "보컬 / 반주",
-            "stems": "음성 / 효과음 / 음악"
+            "stems": "음성 / 효과음 / 음악",
+            "suno_vocals": "보컬 / 반주(Suno)",
+            "suno_instruments": "악기 스템 분리(Suno)"
           }
         },
         "denoise": {
@@ -1703,6 +1726,7 @@
         "joinTotal": "≈ {seconds}초",
         "joinNeedsClip": "클립을 하나 더 추가하면 실행할 수 있습니다.",
         "joinTooMany": "클립은 최대 {n}개까지",
+        "hdrAlphaTooLong": "이 투명 동영상은 이 크기의 HDR로 처리하기에 너무 깁니다. 결과는 최대 약 {seconds}초입니다. 컷으로 짧게 자른 뒤 다시 시도하세요.",
         "outputsNote": "결과는 새 노드 {count}개에 배치됩니다: {names}"
       },
       "adjust": {

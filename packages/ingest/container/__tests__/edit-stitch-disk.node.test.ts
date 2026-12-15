@@ -4,10 +4,10 @@
 /**
  * ING-3: the edit stitch's disk (frames-split design §4.2 size cap row, §5.4 stitching row, §7.17 stitch row).
  *
- * The edit stitch runs on standard-4, whose 20 GB disk also holds the downloaded edit chunks; a stitched copy written beside
- * them would double what the disk must hold. The stitched edit file goes to its upload while FFmpeg writes it, so the run
- * directory never holds more than the chunks and small records. The job runs through `runPlanJob` with real FFmpeg; the run
- * directory is the only one under a temporary root this file's `tmpdir` names.
+ * The edit stitch reads its chunks from storage by address (inner#2181 design 4.7.5, DD H12) and its stitched edit file goes
+ * to its upload while FFmpeg writes it, so the run directory never holds a chunk or a copy of the edit file: only the concat
+ * list and the progress file. The job runs through `runPlanJob` with real FFmpeg; the run directory is the only one under a
+ * temporary root this file's `tmpdir` names.
  */
 import type * as os from 'node:os';
 import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -59,7 +59,7 @@ async function sizeOf(root: string): Promise<number> {
 }
 
 describe('the edit stitch holds no second copy of the edit file (ING-3; §4.2, §5.4)', () => {
-  it.each(TIERS)('ES01 $profile: the stitched edit file is uploaded while it is written, beside only its chunks', async (tier) => {
+  it.each(TIERS)('ES01 $profile: the stitched edit file is uploaded while it is written, with no chunk on disk', async (tier) => {
     const { path, facts } = sources.get(tier.profile)!;
     const end = facts.grid.frameCount;
     const edit = (start: number, stop: number): Record<string, unknown> => ({
@@ -70,7 +70,6 @@ describe('the edit stitch holds no second copy of the edit file (ING-3; §4.2, �
     const parts = [join(dir, `${tier.profile}-a.${tier.ext}`), join(dir, `${tier.profile}-b.${tier.ext}`)];
     await writeFile(parts[0]!, a!);
     await writeFile(parts[1]!, b!);
-    const chunkBytes = a!.byteLength + b!.byteLength;
 
     const root = await mkdtemp(join(dir, 'run-root-'));
     let peak = 0;
@@ -94,7 +93,7 @@ describe('the edit stitch holds no second copy of the edit file (ING-3; §4.2, �
     } finally { box.root = undefined; }
 
     expect(peak, 'the upload was measured while it ran').toBeGreaterThan(0);
-    expect(peak, 'the run directory held the chunks and small records only').toBeLessThan(chunkBytes + 512 * 1024);
+    expect(peak, 'the run directory held no chunk, only small records').toBeLessThan(512 * 1024);
     const file = join(dir, `${tier.profile}-edit.${tier.ext}`);
     await writeFile(file, stitched!);
     const { stdout } = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', file]);

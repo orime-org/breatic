@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What one container run cost (inner#888 §9): memory and disk for the wall
- * time Cloudflare bills the instance for, and CPU for the time the container
- * measured itself using. A pure function of the job's report, so every
- * attempt that reads the same report charges the same number.
+ * What one container run cost (inner#888 §9), by the billing rule of the
+ * cloud the deployment runs on (inner#2181). A pure function of the job's
+ * report, so every attempt that reads the same report charges the same number.
  */
 
+import { env } from "@breatic/core";
 import type { ContainerUsage } from "@breatic/shared";
+import { installedClouds } from "@domain/cloud/editions.js";
+import type { DomainCloud } from "@domain/cloud/types.js";
 
 /** The size of the instance type a container class runs on. */
 export interface ContainerSize {
@@ -25,18 +27,25 @@ export interface ContainerPrices {
 }
 
 /**
- * The cost of one run in USD. Without a CPU reading the class's full vCPU is
- * billed for the wall time, which is the most the instance can have used.
+ * The installed cloud the deployment's `CLOUD_PROVIDER` names.
+ * @returns Its part of domain.
+ * @throws {Error} When this build of domain does not install that cloud; core refuses such a deployment at startup.
+ */
+export function deploymentCloud(): DomainCloud {
+  const name = env.CLOUD_PROVIDER;
+  const cloud = Object.hasOwn(installedClouds, name) ? installedClouds[name] : undefined;
+  if (cloud === undefined) throw new Error(`CLOUD_PROVIDER=${name} is not installed in this build of @breatic/domain`);
+  return cloud;
+}
+
+/**
+ * The cost of one run in USD on the deployment's cloud.
  * @param usage - The run's report.
  * @param size - The class's instance size.
  * @param prices - The published prices.
  * @returns The cost in USD.
+ * @throws {Error} When the deployment's cloud is not installed.
  */
 export function containerCostUsd(usage: ContainerUsage, size: ContainerSize, prices: ContainerPrices): number {
-  const wallSeconds = usage.wallMs / 1000;
-  const cpuSeconds = usage.cpuUsec === null ? wallSeconds * size.vcpu : usage.cpuUsec / 1_000_000;
-  return (
-    wallSeconds * (size.memory_gib * prices.memory_gib_second_usd + size.disk_gb * prices.disk_gb_second_usd) +
-    cpuSeconds * prices.vcpu_second_usd
-  );
+  return deploymentCloud().containerCostUsd(usage, size, prices);
 }

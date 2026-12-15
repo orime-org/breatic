@@ -247,9 +247,10 @@ export interface MiniToolModelParam {
    * row of colours; `swatchCustom` the colour picked by hand, drawn as the
    * last cell of that row; `lightAngle` the light sphere, which takes the two
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
-   * whole percentage.
+   * whole percentage; `point` one time on the source's waveform, in seconds, null until the panel reads the source's
+   * length.
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point";
 }
 
 /** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
@@ -293,13 +294,19 @@ export interface MiniToolSlot {
   readonly titleKey?: string;
 }
 
+/** The containers a transparent container video result is stored in (inner#2261): VP9 with alpha in WebM, ProRes 4444 in MOV. */
+export type TransparentVideoContainer = "webm" | "mov";
+
 /** One result node the tool produces. */
 export interface MiniToolOutput {
   readonly modality: MiniToolMedium | "text";
   /** Upper-case prefix of the new node's name, as in `CROP-IMAGE-1`. */
   readonly namePrefix: string;
-  /** A video stored as WebM rather than MP4: a transparent split output, VP9 with alpha (§93 D5-12). */
-  readonly container?: "webm";
+  /**
+   * A video stored outside MP4: WebM for a transparent output, VP9 with alpha (§93 D5-12, inner#2261), or MOV for a
+   * transparent HDR result, ProRes 4444.
+   */
+  readonly container?: TransparentVideoContainer;
   /**
    * The label the upstream gives this result (an OpenRouter separated track's type): the run's outputs are matched to
    * result nodes by it, and a node whose label the answer lacks fails on its own (inner#2082).
@@ -353,9 +360,15 @@ interface MiniToolBase {
    * Present on a model tool whose pinned model takes a prompt. `defaultText`,
    * when given, is sent in place of an empty prompt, so the user may leave
    * it empty. `preamble`, when given, is always sent, with what the user
-   * wrote after it.
+   * wrote after it. `labelKey`, when given, heads the box, for a prompt
+   * that sits among headed settings.
    */
-  readonly prompt?: { readonly placeholderKey: string; readonly defaultText?: string; readonly preamble?: string };
+  readonly prompt?: {
+    readonly placeholderKey: string;
+    readonly defaultText?: string;
+    readonly preamble?: string;
+    readonly labelKey?: string;
+  };
   /** A line the panel shows under the controls, saying what the tool fixes for the user. */
   readonly noteKey?: string;
   /**

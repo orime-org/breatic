@@ -1005,7 +1005,7 @@ export function renderProductGuide(): string {
       `of the node's words in its history (words it already holds are not listed again; a snapshot row shows ` +
       `its words) and shows ${quoted(t("canvas.history.snapshotKept"))}`,
     `- On a picture, video or sound node, ${quoted(t("canvas.nodeMenu.download"))}, which saves the file (on a deployment whose ` +
-      "files are served from an r2.dev address it opens the file in a new tab instead; in the desktop client the system asks where " +
+      "files are served from a domain without a download rule it opens the file in a new tab instead; in the desktop client the system asks where " +
       `to save it, and the download then shows in a ${quoted(t("desktopDownloads.title"))} panel at the bottom left of the page's ` +
       "working area, which the user can drag anywhere in the window by its title bar and which stays where it was dragged: " +
       "its title bar says how many are downloading or failed, each row shows the file's name and progress, " +
@@ -1194,9 +1194,9 @@ export function renderProductGuide(): string {
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
     "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
-      `1, 2 and 4, how many results the run makes as one task; ${modeName("tts")} and ${modeName("voice_clone")} make one result each run, with ` +
-      "no such pill. The price is " +
-      "that many times one result's; a failed result is not charged. After a run of more than one, the node shows the " +
+      `1, 2 and 4, how many results the run makes as one task (Suno, two songs a request, starts at 2 and offers ` +
+      `2 and 4); ${modeName("tts")} and ${modeName("voice_clone")} make one result each run, with no such pill. The price is one request's ` +
+      "price per request the count needs; a failed result is not charged. After a run of more than one, the node shows the " +
       "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
       "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +
       "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
@@ -1353,7 +1353,9 @@ export function renderProductGuide(): string {
       `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
       `labelled ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} under it. Only one of the two is open at a ` +
       "time: the other is a row with its name and the first line of its words, and clicking that row opens it " +
-      "and folds the open one. The style box is the open one when the panel opens.",
+      "and folds the open one. The style box is the open one when the panel opens. Suno shows one box: " +
+      `${quoted(t("canvas.generatePanel.promptLabel.songDescription"))} while ${quoted(t("canvas.generatePanel.param.mode"))} ` +
+      `is ${modelValueName("Description")}, ${quoted(t("canvas.generatePanel.musicLyricsLabel"))} while it is ${modelValueName("Own lyrics")}.`,
     `The bottom row, left to right: the mode (for example ${modeName("t2i")}); the ` +
       `model's maker icon and name; a pill showing the current settings (for example 1K · 1:1 · ${modelValueName("Medium")}, or ` +
       `${quoted(t("canvas.generatePanel.videoParams"))} or ${quoted(t("canvas.generatePanel.audioSettings"))} ` +
@@ -1691,8 +1693,17 @@ export function renderProductGuide(): string {
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
       `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
-      `${quoted(t("canvas.miniTool.audio.separate.variant.vocals"))} makes two new nodes and ${quoted(t("canvas.miniTool.audio.separate.variant.stems"))} three, a line under the choice naming them; ` +
-      "a node whose kind of sound the clip does not have says so and the others still get theirs. " +
+      `${quoted(t("canvas.miniTool.audio.separate.variant.vocals"))} makes two new nodes, ${quoted(t("canvas.miniTool.audio.separate.variant.stems"))} three, ` +
+      `${quoted(t("canvas.miniTool.audio.separate.variant.suno_vocals"))} two and ` +
+      `${quoted(t("canvas.miniTool.audio.separate.variant.suno_instruments"))} twelve, one for each instrument group, a group the song does not use arriving as a near-silent ` +
+      "track, a line under the choice naming them; on the other splits a node whose kind of sound the clip does not have " +
+      "says so and the others still get theirs. " +
+      `${quoted(t("canvas.miniTool.audio.extend.label"))} continues a song: a line on its waveform marks ` +
+      `${quoted(t("canvas.generatePanel.param.continue_at"))}, ten seconds before the end (halfway on a song shorter than twenty seconds) ` +
+      "until dragged, with that time and " +
+      "the whole length under it, and the part after the line dimmed; the box under it, " +
+      `headed ${quoted(t("canvas.generatePanel.musicLyricsLabel"))}, takes the lyrics the continuation sings ` +
+      "and must be filled, followed by the version, Max mode, title, style and styles to leave out. It makes two new nodes. " +
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
       `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
@@ -1707,7 +1718,20 @@ export function renderProductGuide(): string {
       "Once every clip's length is known, the bottom line starts with how long the joined result runs, which follows the crossfade. " +
       `With one clip the panel says ${quoted(t("canvas.miniTool.panel.joinNeedsClip"))} and the upward-arrow button stays greyed out. ` +
       `Opened on more clips than a join takes, it says how many it takes, such as ${quoted(t("canvas.miniTool.panel.joinTooMany", { n: joinCap }))}, under the row and again on pressing the upward-arrow button, until clips are taken out. The result is ` +
-      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
+      "one new node to the right of the clip furthest right, connected to every clip still on the canvas. " +
+      `On a video with transparency, such as a background removal result, ${quoted(t("canvas.miniTool.video.cut.label"))}, ` +
+      `${quoted(t("canvas.miniTool.video.join.label"))}, ${quoted(t("canvas.miniTool.video.crop.label"))}, ` +
+      `${quoted(t("canvas.miniTool.video.speed.label"))}, ${quoted(t("canvas.miniTool.video.adjust.label"))}, ` +
+      `${quoted(t("canvas.miniTool.video.audio-denoise.label"))}, ${quoted(t("canvas.miniTool.video.stabilize.label"))} and ` +
+      `${quoted(t("canvas.miniTool.video.hdr.label"))} keep the transparency, and a join with one transparent clip comes out transparent; ` +
+      "the transparent HDR result is a ProRes file, previewed on the canvas like any HDR result. These eight tools wait for the video to be prepared: " +
+      `the upward-arrow button is greyed out and a line above the bottom line says ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}, or ` +
+      `${quoted(t("canvas.miniTool.videoUI.preparationFailed"))} with ${quoted(t("canvas.task.action.retry"))} beside it; ` +
+      `a transparent video too large to be prepared says ${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))}. On a transparent video, ` +
+      `${quoted(t("canvas.miniTool.video.hdr.label"))} greys out the upward-arrow button when the result would be longer than it may be at that size, and pressing it says so, such as ` +
+      `${quoted(t("canvas.miniTool.panel.hdrAlphaTooLong", { seconds: 34 }))} A run too long to finish at once is refused with ` +
+      `${quoted(t("server.mini_tool.alphaRunTooLong"))} ` +
+      "The bottom line says what it costs: the picture tools crop, rotate, adjust and " +
       `grid split are free, ${quoted(t("canvas.miniTool.video.extract-frames.label"))} uses no credits and its bottom line shows ` +
       `${quoted(t("canvas.miniTool.panel.free"))}, the tools marked (${BILLED_BY_RUN_TIME}) in this section's list are billed that way, ` +
       "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel. " +

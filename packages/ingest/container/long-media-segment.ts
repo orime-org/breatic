@@ -1,21 +1,38 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { Readable } from "node:stream";
+
 import type { LongMediaJobRequest } from "@shared/media/long-media-job-types.js";
 import { landingDemuxer, longMediaSegmentArgs, PROBE_MAX_BYTES, seekBeforeLanding, seekLandingArgs } from "@ingest/probe-command.js";
 import { runToolBounded } from "./run-tool.js";
 import { readServedObject } from "@ingest/container/served-object-read.js";
+import { writeParts, type WriteTarget } from "@ingest/container/mini-tool-run.js";
 
 /** The Container's request to encode and write one source-time segment. */
 export interface LongMediaSegmentRunRequest {
   objectUrl: string;
-  outputUrl: string;
+  /** One PUT address (Cloudflare), or a part-write target on a platform whose gateway caps request bodies (inner#2181 design 4.7.3). */
+  outputUrl: WriteTarget;
   reportUrl: string;
   mediaKind: "audio" | "video";
   interval: { startUs: string; endUs: string };
   profile: LongMediaJobRequest["encodingProfile"];
   maxOutputBytes: number;
   deadlineAt: number;
+}
+
+/**
+ * Whether a value is a write target: an address, or a part-write target.
+ * @param value - The untrusted value.
+ * @returns True for either shape.
+ */
+function isWriteTarget(value: unknown): boolean {
+  if (typeof value === "string") return true;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const target = value as Record<string, unknown>;
+  return Object.keys(target).length === 2 && typeof target.parts === "string" &&
+    Number.isSafeInteger(target.partSize) && (target.partSize as number) > 0;
 }
 
 /**
@@ -31,7 +48,7 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
     "objectUrl", "outputUrl", "reportUrl", "mediaKind", "interval", "profile", "maxOutputBytes", "deadlineAt",
   ];
   if (Object.keys(sent).length !== expectedKeys.length || expectedKeys.some((key) => !(key in sent))) return null;
-  if (typeof sent.objectUrl !== "string" || typeof sent.outputUrl !== "string" || typeof sent.reportUrl !== "string" ||
+  if (typeof sent.objectUrl !== "string" || !isWriteTarget(sent.outputUrl) || typeof sent.reportUrl !== "string" ||
       (sent.mediaKind !== "audio" && sent.mediaKind !== "video") ||
       !Number.isSafeInteger(sent.maxOutputBytes) || (sent.maxOutputBytes as number) < 1 ||
       !Number.isSafeInteger(sent.deadlineAt) || (sent.deadlineAt as number) < 1) return null;
@@ -53,7 +70,7 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
 
   return {
     objectUrl: sent.objectUrl,
-    outputUrl: sent.outputUrl,
+    outputUrl: sent.outputUrl as WriteTarget,
     reportUrl: sent.reportUrl,
     mediaKind: sent.mediaKind,
     interval: { startUs: interval.startUs, endUs: interval.endUs },
@@ -81,7 +98,7 @@ export interface LongMediaSegmentRunDeps {
     maxOutputBytes: number,
     signal: AbortSignal,
   ): Promise<Buffer | "over_cap" | null>;
-  write(outputUrl: string, bytes: Buffer, signal: AbortSignal): Promise<number>;
+  write(outputUrl: WriteTarget, bytes: Buffer, signal: AbortSignal): Promise<number>;
   report(reportUrl: string, result: "oversize" | "failed"): Promise<void>;
 }
 
@@ -175,6 +192,7 @@ const LONG_MEDIA_SEGMENT_DEPS: LongMediaSegmentRunDeps = {
     });
   },
   write: async (outputUrl, bytes, signal) => {
+    if (typeof outputUrl !== "string") return writeParts(outputUrl, Readable.from([bytes]), signal);
     const response = await fetch(outputUrl, { method: "PUT", body: bytes, signal });
     await response.body?.cancel();
     return response.status;

@@ -31,6 +31,9 @@ const CONFIG = {
     audio_join: { container_class: "MiniToolContainerStd4", precheck_seconds: 600 },
   },
   join_max_clips: 20,
+  // A video join reads its clips' presentations (inner#2261); these clips name none and are opaque.
+  presentation: { policy_version: 1, max_fps: 120 },
+  encoding: { chunk_share: 0.5, encoder: { container_class: "MiniToolContainerStd4", start_seconds: 3, decode_convert_pixels_per_second: { sdr_8bit: 910_000_000 } } },
   waveform_max_seconds: 600,
   waveform_max_bytes: 200_000_000,
 };
@@ -39,7 +42,7 @@ const BUCKET = "https://assets.example.com/";
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof coreModule>()),
-  env: { CREDIT_MULTIPLIER: 1 },
+  env: { CREDIT_MULTIPLIER: 1, CLOUD_PROVIDER: "cloudflare" },
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   getMiniToolsConfig: () => CONFIG,
   getStorageAdapter: async () => ({
@@ -54,6 +57,7 @@ vi.mock("@breatic/domain", async () => ({
   MIN_TASK_CREDIT_COST: 5,
   estimateTaskCredits: vi.fn().mockResolvedValue(5),
   modelCatalog: { getModelCatalog: vi.fn().mockReturnValue({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
+  readPresentation: vi.fn().mockResolvedValue({ presentation: null, preparation: null }),
   assetRepo: {
     findLiveByStorageKey: vi.fn(async (key: string) => {
       const asset = h.assets.get(key);

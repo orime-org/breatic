@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "這個模型在目前設定下不接受風格。移除風格後再生成。",
+      "output_count_not_offered": "請選擇 {model} 支援的結果數量：{counts}。",
       "model_requires_source": "這個模型需要來源輸入，請先連接一個圖片、影片或音訊節點",
       "too_many_inputs": "這個模型這類輸入最多接受 {limit} 個，實際給了 {actual, number} 個",
       "param_too_short": "先輸入{name}",
@@ -240,6 +241,9 @@
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
       "runTooLong": "這個影片太長，一次執行處理不了（需要超過 {max} 個編碼作業）。請選擇較少或較短的輸出。",
+      "alphaRunTooLong": "這段透明影片太長，一次執行處理不完，請先用剪切把它剪短再試。",
+      "hdrAlphaTooLong": "這段透明影片太長：這個尺寸的 HDR 結果最長約 {seconds} 秒，請先用剪切把它剪短再試。",
+      "sourceUnsupported": "這個工具暫不支援此影片。",
       "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
       "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
       "anchorOutsideRange": "你選取時所在的影格不在擦除區間內。請在區間內的影格上選取。",
@@ -306,6 +310,7 @@
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
         "lyrics": "歌詞",
+        "style": "風格",
         "video": "影片",
         "audio": "音訊"
       }
@@ -993,6 +998,9 @@
       "musicLyricsPlaceholder": "寫下歌詞",
       "musicStyleLabel": "風格",
       "musicLyricsLabel": "歌詞",
+      "promptLabel": {
+        "songDescription": "歌曲描述"
+      },
       "lyricsMissing": "先寫下歌詞",
       "refuseExecuteNoStyle": "先寫下風格",
       "refuseExecuteNoReference": "先選一段整曲或人聲",
@@ -1078,7 +1086,16 @@
         "background_mode": "背景",
         "instructions": "表達指示",
         "glossaries": "術語表",
-        "split": "拆成"
+        "split": "拆成",
+        "mode": "生成依據",
+        "instrumental": "純音樂",
+        "version": "版本",
+        "title": "歌名",
+        "style": "風格",
+        "negative_tags": "排除風格",
+        "vocal_gender": "人聲性別",
+        "max_mode": "最高音質模式",
+        "continue_at": "續寫起點"
       },
       "paramField": {
         "speaker": "名字",
@@ -1520,11 +1537,17 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "延長",
+          "prompt": "接著唱的歌詞，例如 [Verse] …"
+        },
         "separate": {
           "label": "音軌分離",
           "variant": {
             "vocals": "人聲 / 伴奏",
-            "stems": "語音 / 音效 / 音樂"
+            "stems": "語音 / 音效 / 音樂",
+            "suno_vocals": "人聲 / 伴奏（Suno）",
+            "suno_instruments": "樂器分軌（Suno）"
           }
         },
         "denoise": {
@@ -1703,6 +1726,7 @@
         "joinTotal": "≈ {seconds} 秒",
         "joinNeedsClip": "再新增一個片段才能執行。",
         "joinTooMany": "最多 {n} 個片段",
+        "hdrAlphaTooLong": "這段透明影片太長：這個尺寸的 HDR 結果最長約 {seconds} 秒，請先用剪切把它剪短再試。",
         "outputsNote": "結果將放置在 {count} 個新節點中：{names}"
       },
       "adjust": {
@@ -1781,7 +1805,7 @@
         "expandPrompt": "寫下要補畫什麼，留空就依影片內容自然外擴",
         "first": "首影格",
         "last": "末影格",
-        "ledgerUnsupported": "此影片暫不支援此工具",
+        "ledgerUnsupported": "此工具暫不支援此影片",
         "mediaError": "媒體無法使用",
         "rangeEnd": "結束",
         "rangeStart": "開始",

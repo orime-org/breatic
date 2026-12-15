@@ -250,6 +250,8 @@ async function start(run: Run): Promise<void> {
     for (let i = 0; i < keys.times; i += 1) await thumb.press(keys.key);
   }
   const before = new Set((await documentNodes()).map((n) => n.id));
+  // A container video tool holds Run until its source's presentation is prepared (inner#2261).
+  await expect(page.getByTestId('mini-tool-run')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10 * 60_000 });
   await page.getByTestId('mini-tool-run').click();
   let made: string[] = [];
   await expect
@@ -326,7 +328,11 @@ const RUNS: Run[] = [
   { label: 'denoise', tool: 'video.audio-denoise', source: 'short720.mp4', outputs: 1 },
   { label: 'stabilize', tool: 'video.stabilize', source: 'shaky.mp4', outputs: 1 },
   { label: 'hdr', tool: 'video.hdr', source: 'short720.mp4', outputs: 1 },
-  { label: 'speed a minute of 1080p', tool: 'video.speed', source: 'long1080.mp4', outputs: 1 },
+  // Four steps of 0.25 from the default 1× play the minute at 2×, so the result runs about 30 s.
+  {
+    label: 'speed a minute of 1080p', tool: 'video.speed', source: 'long1080.mp4',
+    keys: [{ slider: 'mini-tool-param-rate-slider', key: 'ArrowRight', times: 4 }], outputs: 1,
+  },
   { label: 'denoise a silent video', tool: 'video.audio-denoise', source: 'silent.mp4', outputs: 1, fails: 'no_audio_track' },
 ];
 

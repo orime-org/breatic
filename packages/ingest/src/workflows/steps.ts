@@ -7,13 +7,18 @@
  * what a failed step said.
  */
 
-import type { WorkflowStep } from "cloudflare:workers";
-import { NonRetryableError } from "cloudflare:workflows";
+import type { WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
 import { workflowInstanceId, type CompletionWaiter } from "@breatic/shared";
-import type { Env } from "@ingest/index.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
+import type { BackgroundTasks, Outbox, PlatformEnv } from "@ingest/platform/types.js";
 import { announce } from "@ingest/workflows/announce.js";
+
+/**
+ * What a run reads: the bindings, and the platform's object store, outboxes
+ * and background tasks, which each branch hands in (inner#2181 design 3.1, 4.6).
+ */
+export type RunEnv = PlatformEnv & { outbox: Outbox; tasks: BackgroundTasks };
 
 /** A message body as a Workflow writes it. */
 export type MessageBody = { waiter?: CompletionWaiter; kind: string; status: string } & Record<string, unknown>;
@@ -34,13 +39,41 @@ const REFUSED = "refused:";
 const FAILED = "failed:";
 
 /**
+ * A refusal no retry changes. The Workflows engine tells one apart by its
+ * name, `NonRetryableError`; this class lets the shared steps load on Node,
+ * where `cloudflare:workflows` does not exist.
+ */
+class NonRetryable extends Error {
+  /**
+   * @param message - The refusal and its reason.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = "NonRetryableError";
+  }
+}
+
+/** The class a refusal is thrown as; the Cloudflare branch hands in the platform's own. */
+let refusalClass: new (message: string) => Error = NonRetryable;
+
+/**
+ * Throw refusals as the platform's own class (`platform/cloudflare/workflow-errors.ts`
+ * hands in `cloudflare:workflows`' `NonRetryableError`).
+ * @param errorClass - The class.
+ * @returns Nothing.
+ */
+export function useRefusalClass(errorClass: new (message: string) => Error): void {
+  refusalClass = errorClass;
+}
+
+/**
  * A refusal no retry can change, naming its reason. The reason travels in the
  * message, which is what survives a step boundary.
  * @param reason - Why.
  * @returns The error to throw from a step.
  */
-export function refusedError(reason: string): NonRetryableError {
-  return new NonRetryableError(`${REFUSED}${reason}`);
+export function refusedError(reason: string): Error {
+  return new refusalClass(`${REFUSED}${reason}`);
 }
 
 /**
@@ -106,11 +139,11 @@ export function untilDeadline(deadlineAt: number): number {
  */
 export async function announceStep(
   step: WorkflowStep,
-  env: Env,
+  env: RunEnv,
   message: { instanceId: string; body: MessageBody; suffix?: string; retentionMs?: number },
 ): Promise<void> {
   await step.do(`announce${message.suffix ?? ""}`, { retries: STEP_RETRIES }, async () => {
-    await announce(env, {
+    await announce(env.outbox, {
       dedupeKey: `${message.instanceId}:${message.body.kind}`,
       body: message.body,
       ...(message.retentionMs !== undefined && { retentionMs: message.retentionMs }),
@@ -142,6 +175,19 @@ export function alreadyExists(err: unknown): boolean {
   if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === 10405) return true;
   const message = err instanceof Error ? err.message : String(err);
   return message.includes("10405") || message.includes("already_exists");
+}
+
+/** A terminate the platform refused while the task still runs; a route answers 503. */
+export class TaskNotEndedError extends Error {
+  /**
+   * @param id - The task.
+   * @param status - What it was left in.
+   * @param cause - What the platform threw.
+   */
+  constructor(id: string, status: string, cause: unknown) {
+    super(`task ${id} is still ${status}`, { cause });
+    this.name = "TaskNotEndedError";
+  }
 }
 
 /** The statuses in which an instance has ended. */
@@ -195,12 +241,12 @@ export function isAudio(contentType: string): boolean {
  */
 export async function startPeaksStep(
   step: WorkflowStep,
-  env: Env,
+  env: RunEnv,
   audio: { storageKey: string; contentType: string; budgetMs: number },
 ): Promise<void> {
   try {
     await step.do("start-peaks", { retries: STEP_RETRIES }, async () => {
-      await createInstance(env.PEAKS_WORKFLOW, await workflowInstanceId("pk", audio.storageKey), audio);
+      await env.tasks.create(await workflowInstanceId("pk", audio.storageKey), "pk", audio);
     });
   } catch (err) {
     noteFailure("ingest_peaks_start_failed", { storageKey: audio.storageKey }, err);

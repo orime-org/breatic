@@ -20,7 +20,9 @@ import {
   CAMERA_ANGLE_AXES,
   CAMERA_ANGLE_GRID,
   appliesInMode,
+  gateHolds,
   nearestCameraAngle,
+  resolveParams,
   type AngleGrid,
   type CameraAngle,
   type CameraAngleParams,
@@ -44,7 +46,8 @@ export type ItemFieldControl =
 export type ModelControl =
   /** `hint` says under a switch that runs another model what turning it on does. */
   | { kind: 'toggle'; name: string; hint?: string }
-  | { kind: 'choice'; name: string; options: ParamOption[] }
+  /** `stack` lists the options one to a row, for long names that tell apart by their end. */
+  | { kind: 'choice'; name: string; options: ParamOption[]; stack?: boolean }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' }
   | { kind: 'text'; name: string }
   | { kind: 'integer'; name: string }
@@ -67,7 +70,7 @@ export interface LanguageOption extends ParamOption {
 }
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -201,7 +204,7 @@ export function modelControls(model: ModelEntry, mode: string): ModelControl[] {
  * The model's camera pose and the params the registry marks as the light
  * sphere are each one sphere, drawn where the first of its params is listed;
  * a param marked as swatches is a row of colours, whose last cell writes the
- * param marked as swatchCustom.
+ * param marked as swatchCustom; a param marked as a point is left to the panel.
  * @param model - The pinned model.
  * @param keys - The params the tool lists.
  * @param display - How the registry asks a listed param to be drawn.
@@ -231,7 +234,8 @@ export function controlsForKeys(
       }
       continue;
     }
-    if (name === custom) continue;
+    // A point is drawn on the source's waveform by the mini-tool panel itself.
+    if (name === custom || display[name] === 'point') continue;
     const control = controlFor(name, spec, model.name);
     if (control?.kind === 'choice' && display[name] === 'languages') {
       /**
@@ -288,6 +292,19 @@ export function ownControlValues(
 }
 
 /**
+ * Whether a control's condition holds on the values as they resolve, so it is drawn and summarised (inner#2370: Suno's
+ * title, style and vocal gender belong to composing from the user's own lyrics); as the 3D dialog decides its own.
+ * @param model - The active model.
+ * @param control - One of its controls.
+ * @param params - What the node holds for it.
+ * @returns True when the control's param has no condition or the condition holds.
+ */
+export function conditionHolds(model: ModelEntry, control: ModelControl, params: Readonly<Record<string, unknown>>): boolean {
+  const when = model.params[control.name]?.when;
+  return when === undefined || gateHolds(when, resolveParams(model, params));
+}
+
+/**
  * What the model's own controls stand on, as the settings pill shows it: a
  * choice by its option's name, a range by its step's `value_labels` name or
  * else its number, a switch by its name
@@ -315,7 +332,7 @@ export function ownControlSummary(
 ): string[] {
   const parts: string[] = [];
   for (const control of modelControls(model, mode)) {
-    if (include && !include(control)) continue;
+    if ((include && !include(control)) || !conditionHolds(model, control, params)) continue;
     const shown = params[control.name];
     if ((control.kind === 'choice' && (typeof shown === 'string' || typeof shown === 'number')) || (control.kind === 'range' && typeof shown === 'number')) {
       const value = optionLabel(model.params[control.name] ?? {}, shown);

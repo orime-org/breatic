@@ -493,3 +493,23 @@ describe('batch-four tools', () => {
     expect(readsShownSize(tool('image.remove-bg'))).toBe(false);
   });
 });
+
+// inner#2370: Suno Extend continues from a point picked on the waveform, ten seconds before the end until moved.
+describe('a point on the source', () => {
+  const extend = tool('audio.extend');
+
+  it('starts ten seconds before the end, or halfway through a source shorter than twenty seconds', () => {
+    expect(resolvedParams(extend, undefined, {}, { duration: 95.2 }).continue_at).toBe(85.2);
+    expect(resolvedParams(extend, undefined, {}, { duration: 8 }).continue_at).toBe(4);
+  });
+
+  it('sends the point the user moved', () => {
+    expect(resolvedParams(extend, undefined, { continue_at: 30 }, { duration: 95.2 }).continue_at).toBe(30);
+  });
+
+  it('holds the run while the source length is unknown', () => {
+    const run = { spec: extend, entry: undefined, prompt: 'la la', slots: {}, sourceShown: true, exporting: false };
+    expect(miniToolRefusal({ ...run, source: {} })).toBe('sourceMissing');
+    expect(miniToolRefusal({ ...run, source: { duration: 12 } })).toBeNull();
+  });
+});

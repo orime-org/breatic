@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   readMiniToolJob: vi.fn(),
   submitMiniToolJob: vi.fn(),
   recordServiceCall: vi.fn(),
+  settle: vi.fn(async () => 0),
   now: { value: 0 },
 }));
 
@@ -35,14 +36,14 @@ vi.mock("node:timers/promises", () => ({
 vi.mock("@breatic/core", async (importOriginal) => ({
   // The real side-effect event table imports the asset repository compatibility exports.
   ...(await importOriginal<typeof coreModule>()),
-  env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "s", CREDIT_MULTIPLIER: 2 },
+  env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "s", CREDIT_MULTIPLIER: 2, CLOUD_PROVIDER: "cloudflare" },
   logger: { warn: vi.fn(), error: vi.fn() },
   // The real getter reads core's own config, not this mock's.
   reportGraceMs: () => 2000,
   getMiniToolsConfig: () => ({
     report_grace_ms: 2000,
     prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
-    classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
+    classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 }, Std4: { instance_type: "standard-4", vcpu: 4, memory_gib: 12, disk_gb: 20 } },
     ops: {
       cut: { container_class: "Std1", precheck_seconds: 300 },
       join: { container_class: "Std1", precheck_seconds: 600 },
@@ -57,8 +58,9 @@ vi.mock("@breatic/domain", async () => ({
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   // The billing formula itself, so the charge these cases assert is the real one.
   containerCostUsd: (await import("@domain/credit/container-cost.js")).containerCostUsd,
+  deploymentCloud: (await import("@domain/credit/container-cost.js")).deploymentCloud,
   creditsForUsd: (usd: number, multiplier: number) => usd * 100 * multiplier,
-  createUsageRecorder: () => ({ recordServiceCall: h.recordServiceCall, settle: async () => 0 }),
+  createUsageRecorder: () => ({ recordServiceCall: h.recordServiceCall, settle: h.settle }),
   ingestReportService: { applyIngestReport: h.applyIngestReport },
   openContainerOutputs: h.openContainerOutputs,
   upstreamStepRepo: {
@@ -309,12 +311,51 @@ describe("runContainerJob", () => {
     expect(h.submitMiniToolJob).toHaveBeenCalledOnce();
   });
 
+  // A 503 to the submit is the ingest service refusing it, a container that could not start among the reasons;
+  // the ingest service logs which, so the worker names the failed submit and its status.
+  it("logs a refused submit as a failed submit carrying its status", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ status: 503 }), "mini_tool_job_submit_failed");
+    expect(logger.error).not.toHaveBeenCalledWith(expect.anything(), "mini_tool_container_start_refused");
+  });
+
   it("charges nothing for a failed job, and still writes its usage row", async () => {
     h.readMiniToolJob.mockResolvedValueOnce({ state: "failed", reason: "tool_failed", usage: USAGE });
 
     await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(ContainerJobFailed);
     expect(h.recordServiceCall).toHaveBeenCalledTimes(1);
     expect(h.markFailed).toHaveBeenCalledWith("s1", "tool_failed");
+  });
+
+  // inner#2181 design 5.2.3 row 25: a legacy job whose container never reported ends failed internal with no usage.
+  it("USG-02: a failed internal report with usage null writes no cost row, marks the step failed internal and fails internal", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce({ state: "failed", reason: "internal", usage: null });
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(h.recordServiceCall).not.toHaveBeenCalled();
+    expect(h.settle).not.toHaveBeenCalled();
+    expect(h.markFailed).toHaveBeenCalledOnce();
+    expect(h.markFailed).toHaveBeenCalledWith("s1", "internal");
+  });
+
+  it.each(["internal", "tool_failed", "expired"])("USG-03, USG-04: a failed %s report that carries usage writes one cost row and fails with that reason", async (reason) => {
+    h.readMiniToolJob.mockResolvedValueOnce({ state: "failed", reason, usage: USAGE });
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed(reason));
+    expect(h.recordServiceCall).toHaveBeenCalledOnce();
+    expect(h.settle).toHaveBeenCalledOnce();
+    expect(h.markFailed).toHaveBeenCalledWith("s1", reason);
+  });
+
+  it("USG-03: a done report writes one cost row", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce({ state: "done", outputs: [MEASURED], usage: USAGE });
+
+    await runContainerJob(CUT, "cut", INPUT);
+    expect(h.recordServiceCall).toHaveBeenCalledOnce();
+    expect(h.settle).toHaveBeenCalledOnce();
   });
 
   // §8.3: a cause the job names, such as a silent source, reaches the task row.
@@ -349,5 +390,38 @@ describe("runContainerJob", () => {
 
     const err = await runContainerJob(CUT, "cut", INPUT).catch((e: unknown) => e);
     expect(err).toEqual(new ContainerJobFailed("internal"));
+  });
+});
+
+describe("runContainerJob — a transparent run (inner#2261)", () => {
+  it("opens a WebM output and submits to the class admission froze", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+    const params = { range: { start: 0, end: 2 }, output_format: "webm", container_class: "Std4" };
+
+    await expect(runContainerJob(CUT, "cut", { ...INPUT, params })).rejects.toBeInstanceOf(StillRunning);
+
+    expect(h.openContainerOutputs.mock.calls[0]![0].outputs).toEqual([{ modality: "video", namePrefix: CUT.outputs![0]!.namePrefix, container: "webm" }]);
+    expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ containerClass: "Std4", params });
+  });
+
+  it("opens a MOV output for a transparent HDR result", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+    const hdr = miniToolById("video.hdr") as MiniToolSpec;
+
+    await expect(runContainerJob(hdr, "hdr", { ...INPUT, params: { transfer: "pq", output_format: "mov", container_class: "Std4" } })).rejects.toBeInstanceOf(StillRunning);
+
+    expect(h.openContainerOutputs.mock.calls[0]![0].outputs).toEqual([{ modality: "video", namePrefix: hdr.outputs![0]!.namePrefix, container: "mov" }]);
+  });
+
+  it("keeps a run queued before the change on its op's class and MP4", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(h.openContainerOutputs.mock.calls[0]![0].outputs).toEqual([{ modality: "video", namePrefix: CUT.outputs![0]!.namePrefix }]);
+    expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ containerClass: "Std1" });
   });
 });

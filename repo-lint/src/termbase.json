@@ -275,7 +275,7 @@
   {
     "id": "track",
     "sense": "track: a lane on the Timeline",
-    "en": "(?<!\\{)(?<!main )(?<!audio )(?<!backing )(?<!separate )(?<!on )(?<!to )\\btracks?\\b(?![},]| of this kind| again| selection| (the|a|it)\\b)",
+    "en": "(?<!\\{)(?<!main )(?<!audio )(?<!instrument )(?<!backing )(?<!separate )(?<!on )(?<!to )\\btracks?\\b(?![},]| of this kind| again| selection| (the|a|it)\\b)",
     "approved": {
       "zh-CN": "轨道",
       "zh-TW": "軌道",
@@ -288,7 +288,7 @@
   {
     "id": "track-2",
     "sense": "audio track: a sound stream inside a media file (no audio track, separate tracks)",
-    "en": "\\b(no audio|separate) tracks?\\b|\\btrack of this kind\\b",
+    "en": "\\b(no audio|separate) tracks?\\b|\\btrack of this kind\\b|\\binstrument tracks\\b",
     "approved": {
       "zh-CN": "音轨",
       "zh-TW": "音軌",
@@ -1818,6 +1818,7 @@
       "canvas.task.failure.model_not_configured",
       "canvas.task.failure.upstream_not_offered",
       "canvas.template.fight-duel-locked.description",
+      "server.canvas.output_count_not_offered",
       "server.model.input_limit.bytes_max",
       "server.model.input_limit.characters_max",
       "server.model.input_limit.characters_min",
@@ -2338,7 +2339,7 @@
   },
   {
     "id": "extend",
-    "sense": "extend: make a video longer (Extend tool and mode)",
+    "sense": "extend: make a video or a song longer (Extend tool and mode)",
     "en": "\\bextend\\b(?! the (picture|video) naturally)",
     "approved": {
       "zh-CN": "延长",
@@ -4473,7 +4474,10 @@
       "ko": "반주"
     },
     "forbidden": {},
-    "family": "instrumental"
+    "family": "instrumental",
+    "except": [
+      "canvas.generatePanel.param.instrumental"
+    ]
   },
   {
     "id": "instrumental-2",
@@ -6266,6 +6270,7 @@
     "sense": "Cut: the mini tool that trims audio or video (Tools → Cut)",
     "keys": [
       "canvas.miniTool.audio.cut.label",
+      "canvas.miniTool.panel.hdrAlphaTooLong",
       "canvas.miniTool.video.cut.label",
       "canvas.nodeNamePrefix.CUT",
       "canvas.template.beat-synced-music-clip.input.song.note",
@@ -6277,7 +6282,9 @@
       "canvas.template.property-full-tour.step.trim",
       "canvas.template.section-mapped-score.step.join",
       "canvas.template.section-mapped-score.step.trim",
-      "canvas.template.underscore-bgm.step.trim"
+      "canvas.template.underscore-bgm.step.trim",
+      "server.mini_tool.alphaRunTooLong",
+      "server.mini_tool.hdrAlphaTooLong"
     ],
     "approved": {
       "zh-CN": "剪切",
@@ -6657,6 +6664,7 @@
     "keys": [
       "canvas.generatePanel.errorNoMusicSong",
       "canvas.generatePanel.musicSongTip",
+      "canvas.generatePanel.promptLabel.songDescription",
       "canvas.generatePanel.selectCoverSongFromCanvas",
       "canvas.generatePanel.selectMusicSongFromCanvas",
       "canvas.template.beat-synced-music-clip.description",
@@ -6670,6 +6678,11 @@
       "canvas.template.song-cover.input.song.name",
       "canvas.template.song-with-lyrics.description",
       "canvas.template.song-with-lyrics.name",
+      "model-catalog:descriptions.suno-cover",
+      "model-catalog:descriptions.suno-extend",
+      "model-catalog:descriptions.suno-generate-song",
+      "model-catalog:descriptions.suno-stems",
+      "model-catalog:descriptions.suno-stems-all",
       "model-catalog:values.Song"
     ],
     "approved": {
@@ -7333,6 +7346,7 @@
       "canvas.task.failure.account_key_failed",
       "canvas.task.failure.declined",
       "chat.tool.failure.refused",
+      "model-catalog:descriptions.suno-generate-song",
       "server.error.payload_too_large",
       "server.error.rate_limited",
       "server.idempotency.in_progress",
@@ -8671,6 +8685,7 @@
       "project.leaveGuard.description",
       "server.byok.model_choice_refused",
       "server.credit.agent_tools_need_credits",
+      "server.mini_tool.alphaRunTooLong",
       "server.mini_tool.lipSyncAnchorTooLate",
       "server.mini_tool.lipSyncStepTooLong",
       "server.mini_tool.runTooLong",
@@ -9368,6 +9383,7 @@
       "canvas.task.failure.account_key_failed",
       "canvas.task.failure.declined",
       "chat.tool.failure.refused",
+      "model-catalog:descriptions.suno-generate-song",
       "server.error.payload_too_large",
       "server.error.rate_limited",
       "server.idempotency.in_progress",

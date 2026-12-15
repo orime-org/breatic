@@ -13,7 +13,7 @@ import {
   extractPromptText,
   neutralReference,
   OUTPUT_COUNT_TASK_TYPES,
-  OUTPUT_COUNTS,
+  outputCountsFor,
   PANEL_EDITOR_PARAM,
   promptPlainText,
   promptTaken,
@@ -119,10 +119,14 @@ function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel, sen
   const values = checkParams(chosen, node, at, sentParams);
   if (!values.ok) return values;
   // The count control is on the picture, video, music and sound-effect panels only, with these counts (inner#2037); a
-  // sound node's speech models make one result, so the model's modality decides.
-  const counts: readonly number[] = OUTPUT_COUNT_TASK_TYPES.includes(proposalModelEntry(node)?.modality ?? node.type) ? OUTPUT_COUNTS : [1];
+  // sound node's speech models make one result, so the model's modality decides. A model whose one request makes
+  // several results offers only multiples of them (inner#2370).
+  const entry = proposalModelEntry(node);
+  const perRun = entry?.outputs_per_run;
+  const counts: readonly number[] = OUTPUT_COUNT_TASK_TYPES.includes(entry?.modality ?? node.type) ? outputCountsFor(perRun).counts : [1];
   if (node.outputCount !== undefined && !counts.includes(node.outputCount)) {
-    return refuse("output-count-not-offered", `outputCount ${node.outputCount} is not a count the ${node.type} panel offers; it takes ${counts.join(", ")}.`, fixOn(at, `set outputCount to one of ${counts.join(", ")}.`));
+    const on = perRun === undefined ? "" : ` on "${node.model}", which makes ${perRun} results a request`;
+    return refuse("output-count-not-offered", `outputCount ${node.outputCount} is not a count the ${node.type} panel offers${on}; it takes ${counts.join(", ")}.`, fixOn(at, `set outputCount to one of ${counts.join(", ")}.`));
   }
   // Defined for a model that takes shots in the node's mode; a node carrying
   // shots is a multi-shot node (inner#2192).

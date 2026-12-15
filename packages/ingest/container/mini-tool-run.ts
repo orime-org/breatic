@@ -36,7 +36,7 @@ export interface RunBody {
   input: string;
   /** The inputs after the source, in order: a join's further clips (inner#1825 §6.4). */
   extra?: string[];
-  outputs: { url: string; key: string; coverUrl?: string }[];
+  outputs: { url: WriteTarget; key: string; coverUrl?: WriteTarget }[];
   reportUrl: string;
 }
 
@@ -44,35 +44,117 @@ export interface RunBody {
 const COVER_MAX_BYTES = 10 * 1024 * 1024;
 
 /**
- * Send a local file to the Worker.
- * @param url - Where it goes.
+ * Where an output is written: one address (Cloudflare, one PUT of the whole
+ * output), or a part-write target on a platform whose gateway caps request
+ * bodies (inner#2181 design 4.7.3), where each part's presigned address is
+ * asked of ingest at `${parts}/parts/<n>`, the part goes straight to the
+ * object store, and `${parts}/complete` takes the parts' ETags.
+ */
+export type WriteTarget = string | { parts: string; partSize: number };
+
+/**
+ * Send a local file to where the run body says.
+ * @param target - Where it goes.
  * @param file - The file.
  * @param signal - The original planned deadline, when the caller carries one.
  * @returns Nothing.
- * @throws {Error} When the Worker does not take it.
+ * @throws {Error} When the write is not taken.
  */
-export async function put(url: string, file: string, signal?: AbortSignal): Promise<void> {
+export async function put(target: WriteTarget, file: string, signal?: AbortSignal): Promise<void> {
+  if (typeof target !== "string") return putParts(target, createReadStream(file), signal);
   const size = (await stat(file)).size;
-  const answered = await fetch(url, {
+  const answered = await fetch(target, {
     method: "PUT",
     signal,
     headers: { "content-length": String(size) },
     body: Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>,
     duplex: "half",
   });
-  if (!answered.ok) throw new Error(`the write of ${url} was answered ${answered.status}`);
+  if (!answered.ok) throw new Error(`the write of ${target} was answered ${answered.status}`);
 }
 
 /**
- * Send a stream to the Worker while its producer still writes it; its length is known only once it ends.
- * @param url - Where it goes.
+ * Send a stream while its producer still writes it; its length is known only once it ends.
+ * @param target - Where it goes.
  * @param body - The stream.
  * @param signal - The original planned deadline.
- * @throws {Error} When the write is not answered 200 or the stream fails.
+ * @throws {Error} When the write is not taken or the stream fails.
  */
-export async function putStream(url: string, body: Readable, signal: AbortSignal): Promise<void> {
-  const answered = await fetch(url, { method: "PUT", signal, body: Readable.toWeb(body) as ReadableStream<Uint8Array>, duplex: "half" });
-  if (!answered.ok) throw new Error(`the write of ${url} was answered ${answered.status}`);
+export async function putStream(target: WriteTarget, body: Readable, signal: AbortSignal): Promise<void> {
+  if (typeof target !== "string") return putParts(target, body, signal);
+  const answered = await fetch(target, { method: "PUT", signal, body: Readable.toWeb(body) as ReadableStream<Uint8Array>, duplex: "half" });
+  if (!answered.ok) throw new Error(`the write of ${target} was answered ${answered.status}`);
+}
+
+/**
+ * Write an output part by part to a part-write target: each full part is
+ * asked for, sent and dropped before the next is read, so the output is never
+ * held whole; an empty output sends no part and ingest writes the empty object.
+ * @param target - The part-write target.
+ * @param source - The output's bytes.
+ * @param signal - The deadline.
+ * @param metadata - What the stored object carries beside its bytes (an upright copy's pixel size), sent with each part's ask.
+ * @returns The status of the refusal that stopped the write, or of ingest's answer to the completion.
+ * @throws {Error} When a part's upload to storage fails or the source fails.
+ */
+export async function writeParts(
+  target: { parts: string; partSize: number },
+  source: AsyncIterable<Uint8Array>,
+  signal?: AbortSignal,
+  metadata?: Record<string, string>,
+): Promise<number> {
+  const sent: { partNumber: number; etag: string }[] = [];
+  let held: Buffer[] = [];
+  let heldBytes = 0;
+  const send = async (bytes: Buffer): Promise<number | null> => {
+    const partNumber = sent.length + 1;
+    const asked = await fetch(`${target.parts}/parts/${partNumber}`, {
+      method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ sizeBytes: bytes.length, ...(metadata !== undefined && { metadata }) }),
+    });
+    if (!asked.ok) {
+      await asked.body?.cancel();
+      return asked.status;
+    }
+    const { url } = (await asked.json()) as { url: string };
+    const uploaded = await fetch(url, { method: "PUT", signal, body: bytes });
+    await uploaded.body?.cancel();
+    if (!uploaded.ok) throw new Error(`the upload of part ${partNumber} of ${target.parts} was answered ${uploaded.status}`);
+    sent.push({ partNumber, etag: uploaded.headers.get("etag") ?? "" });
+    return null;
+  };
+  for await (const chunk of source) {
+    held.push(Buffer.from(chunk));
+    heldBytes += chunk.length;
+    while (heldBytes >= target.partSize) {
+      const all = Buffer.concat(held);
+      const refused = await send(all.subarray(0, target.partSize));
+      if (refused !== null) return refused;
+      held = [all.subarray(target.partSize)];
+      heldBytes = all.length - target.partSize;
+    }
+  }
+  if (heldBytes > 0) {
+    const refused = await send(Buffer.concat(held));
+    if (refused !== null) return refused;
+  }
+  const completed = await fetch(`${target.parts}/complete`, {
+    method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ parts: sent }),
+  });
+  await completed.body?.cancel();
+  return completed.status;
+}
+
+/**
+ * Write an output part by part, failing on any refusal.
+ * @param target - The part-write target.
+ * @param source - The output's bytes.
+ * @param signal - The deadline.
+ * @returns Nothing, once ingest has taken the completed output.
+ * @throws {Error} When a part or the completion is refused, or the source fails.
+ */
+async function putParts(target: { parts: string; partSize: number }, source: AsyncIterable<Uint8Array>, signal?: AbortSignal): Promise<void> {
+  const status = await writeParts(target, source, signal);
+  if (status < 200 || status >= 300) throw new Error(`the write of ${target.parts} was answered ${status}`);
 }
 
 /** The operations that lay clips end to end by their lengths. */
@@ -148,7 +230,7 @@ export async function runJob(job: RunBody): Promise<void> {
       extra.push({ path, probe: await fetched(url, path, false) });
     }
     for (const output of job.outputs) {
-      const file = join(dir, outputFileName(job.op));
+      const file = join(dir, outputFileName(job.op, job.params));
       // An operation runs as long as its job's deadline allows; the Durable
       // Object destroys the container when that passes.
       await runSteps(opSteps(job.op, job.params, input, file, dir, source, extra));

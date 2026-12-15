@@ -17,6 +17,8 @@
  * language (inner#2384); the picker reads it through `generationModeKey`.
  */
 
+import type { ModelEntry } from '@breatic/shared';
+
 import type { AudioSlot } from '@web/spaces/canvas/generate/audio-slots';
 import type { ModeOption } from '@web/spaces/canvas/generate/ModeToggle';
 
@@ -93,6 +95,17 @@ const NOT_OURS: AudioModeOption = {
   slots: [],
   placeholderKey: 'canvas.generatePanel.audioPromptPlaceholder',
 };
+
+/**
+ * The i18n key naming the prompt box: the model's own when its prompt asks for something other than the mode's brief
+ * (inner#2370), else the mode's.
+ * @param option - The active mode's option.
+ * @param entry - The active model.
+ * @returns The key, or undefined for a box with no name.
+ */
+export function promptLabelKeyOf(option: AudioModeOption, entry: Pick<ModelEntry, 'prompt_label'> | undefined): string | undefined {
+  return entry?.prompt_label === undefined ? option.promptLabelKey : `canvas.generatePanel.promptLabel.${entry.prompt_label}`;
+}
 
 /**
  * The option behind a mode string.

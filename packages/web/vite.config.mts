@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite';
 import { buildInfo } from '../../scripts/release.mjs';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -15,6 +16,24 @@ import { everyLocaleMessages } from './every-locale-messages.mjs';
 
 const LOCALES_DIR = path.resolve(__dirname, '../../locales');
 
+/** Where to ask for another cloud's edition. */
+const EDITIONS_CONTACT = 'contact@breatic.ai';
+
+/**
+ * The clouds this build installs: the keys of `installedClouds` in
+ * `src/cloud/editions.ts` (inner#2181), which another edition's build
+ * replaces. Read as text because the config bundler cannot follow the
+ * `@web/*` imports that module makes.
+ * @returns The cloud names, in the order listed.
+ * @throws {Error} When the module declares no `installedClouds` object.
+ */
+function installedCloudNames(): string[] {
+  const source = readFileSync(path.resolve(__dirname, 'src/cloud/editions.ts'), 'utf8');
+  const list = /export const installedClouds\b[^=]*=\s*\{([^}]*)\}/.exec(source)?.[1];
+  if (list === undefined) throw new Error('src/cloud/editions.ts declares no installedClouds object');
+  return list.split(',').map((entry) => entry.replace(/:.*$/s, '').trim()).filter(Boolean);
+}
+
 export default defineConfig(({ command, mode }) => {
   // Load .env from the monorepo root (shared by backend + frontend). The third
   // arg is an empty prefix, which makes loadEnv return EVERY var rather than
@@ -24,6 +43,17 @@ export default defineConfig(({ command, mode }) => {
   const sentryAuthToken = env.VITE_SENTRY_AUTH_TOKEN;
   // COOKIE_DOMAIN normalised as cookieDomainHost() does on the server.
   const siteDomain = (env.COOKIE_DOMAIN ?? '').trim().replace(/^\.+/, '').toLowerCase();
+  // The cloud serving this build (inner#2181), the deployment's one
+  // CLOUD_PROVIDER: a cloud this build does not install would ship a build
+  // that asks for the visitor's country where nothing answers.
+  const cloud = (env.CLOUD_PROVIDER ?? '').trim() || 'cloudflare';
+  const installed = installedCloudNames();
+  if (!installed.includes(cloud)) {
+    throw new Error(
+      `CLOUD_PROVIDER=${cloud} is not available in this edition. Supported: ${installed.join(', ')}. ` +
+      `For other cloud editions, contact ${EDITIONS_CONTACT}.`,
+    );
+  }
 
   // Dev-server port + proxy targets, derived from .env so several worktrees can
   // run `pnpm dev` at once without fighting over the same ports (#1831).
@@ -51,6 +81,8 @@ export default defineConfig(({ command, mode }) => {
       '__EVERY_LOCALE_MESSAGES__': JSON.stringify(
         everyLocaleMessages(LOCALES_DIR),
       ),
+      // Picks the visitor-country lookup (`consent-decision.ts`).
+      '__CLOUD_PROVIDER__': JSON.stringify(cloud),
     },
     plugins: [
       react(),

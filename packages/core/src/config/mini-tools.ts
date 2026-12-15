@@ -9,14 +9,11 @@
  * published prices a run's seconds are charged at.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import { MINI_TOOL_JOB_MAX_EXTRA_INPUTS } from "@breatic/shared";
 import { CONTAINER_OPS, type ContainerOp } from "@breatic/shared/mini-tools";
 import { MINI_TOOL_JOB_MAX_OUTPUTS, SOURCE_DECODE_KEYS, miniToolPlanLimitsSchema, type SourceDecodeKey } from "@breatic/shared";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 const classSchema = z.object({
   instance_type: z.string().min(1),
@@ -107,6 +104,14 @@ const encoderDefaults = {
   // Picture pixels per second YuNet searches in the lip-sync faces step, one detector thread: a maintainer reading held to
   // standard-4 limits, to be replaced by a Cloudflare standard-4 measurement.
   face_detect_pixels_per_second: 13_000_000,
+  // Output pixels per second a container video tool encodes for a transparent source (inner#2261): VP9 with alpha and
+  // ProRes 4444, native FFmpeg 8.0.1 at four threads on a maintainer machine (1080p, 2026-12-13), to be replaced by
+  // Cloudflare standard-4 measurements.
+  vp9_alpha_encode_pixels_per_second: 9_000_000,
+  prores_4444_encode_pixels_per_second: 26_000_000,
+  // ProRes 4444 bits per pixel of each frame for a transparent HDR result's size: Apple's 1080p target is about 5.3 and a
+  // complex picture measured 6.3.
+  prores_alpha_bits_per_pixel: 8,
 };
 // Source pixels per second each edit-file tier decodes; provisional until measured on standard-4 (§5.4).
 const decoderDefaults = {
@@ -140,6 +145,9 @@ const encodingSchema = z.strictObject({
     tonemap_pixels_per_second: pixelRate.default(encoderDefaults.tonemap_pixels_per_second),
     aac_encode_seconds_per_second: z.number().positive().finite().default(encoderDefaults.aac_encode_seconds_per_second),
     face_detect_pixels_per_second: pixelRate.default(encoderDefaults.face_detect_pixels_per_second),
+    vp9_alpha_encode_pixels_per_second: pixelRate.default(encoderDefaults.vp9_alpha_encode_pixels_per_second),
+    prores_4444_encode_pixels_per_second: pixelRate.default(encoderDefaults.prores_4444_encode_pixels_per_second),
+    prores_alpha_bits_per_pixel: z.number().positive().finite().default(encoderDefaults.prores_alpha_bits_per_pixel),
   }).default(encoderDefaults),
   decoder: tierRates.default(decoderDefaults),
 });
@@ -338,8 +346,7 @@ let _cached: Readonly<MiniToolsConfig> | null = null;
 export function getMiniToolsConfig(): Readonly<MiniToolsConfig> {
   if (_cached) return _cached;
 
-  const raw = readFileSync(resolve(MONOREPO_ROOT, "config/mini-tools.yaml"), "utf-8");
-  _cached = Object.freeze(miniToolsConfigSchema.parse(parse(raw) as unknown));
+  _cached = Object.freeze(miniToolsConfigSchema.parse(readConfigYaml("mini-tools")));
   return _cached;
 }
 

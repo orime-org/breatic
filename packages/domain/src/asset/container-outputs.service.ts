@@ -24,8 +24,8 @@ const STORED_AS: Readonly<Record<MiniToolOutput["modality"], { ext: string; cont
   audio: { ext: ".m4a", contentType: "audio/mp4" },
   text: { ext: ".txt", contentType: "text/plain" },
 };
-/** A video stored as WebM (§93 D5-12). */
-const WEBM = { ext: ".webm", contentType: "video/webm" };
+/** A video stored as WebM (§93 D5-12), or as QuickTime: a transparent HDR result's ProRes 4444 (inner#2261). */
+const VIDEO_CONTAINERS = { webm: { ext: ".webm", contentType: "video/webm" }, mov: { ext: ".mov", contentType: "video/quicktime" } } as const;
 
 /** One output a run writes: the node type it lands on and what it is stored as. */
 export interface AigcOutputKind {
@@ -95,7 +95,7 @@ export function openContainerOutputs(params: {
     ...params,
     outputs: params.outputs.map((output) => ({
       taskType: output.modality,
-      ...(output.modality === "video" && output.container === "webm" ? WEBM : STORED_AS[output.modality]),
+      ...(output.modality === "video" && output.container !== undefined ? VIDEO_CONTAINERS[output.container] : STORED_AS[output.modality]),
     })),
   });
 }

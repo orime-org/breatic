@@ -4,10 +4,12 @@
  * Like @breatic/core, domain no longer reads `process.env` itself — the
  * application entry injects validated config via `initCore()`. In tests
  * there is no entry, so this file guarantees the two no-default required
- * vars are present, so a test that calls `initCore()` itself passes the
- * schema validation (a test that needs a specific env var injects it
- * and calls initCore in beforeAll). Unlike core's setup it does NOT call
- * initCore — initCore is single-shot and that test owns the call.
+ * vars are present and runs `initCore(process.env)` once, so library code
+ * that reads the deployment's configuration (the mini-tool loader answers
+ * the `CLOUD_PROVIDER`'s prices and classes, inner#2181) works in a test
+ * that never names one. A test that needs a specific env var injects it and
+ * calls initCore again in beforeAll; the later call replaces this one.
+ * Unlike core's setup it loads no `.env`, so a local run sees what CI sees.
  *
  * The values only need to satisfy the schema (URL shape + non-empty);
  * these unit tests never open a real connection.
@@ -19,8 +21,10 @@
  */
 
 import { afterAll, vi } from "vitest";
+import { initCore } from "@breatic/core";
 
 process.env.DATABASE_URL ??= "postgres://localhost:5432/breatic_test";
+initCore(process.env);
 
 // A file's stubbed globals end with the file. Every file in this package runs
 // in one process, and a stub left standing reaches the next file as it imports

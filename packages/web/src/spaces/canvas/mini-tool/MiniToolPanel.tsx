@@ -45,7 +45,7 @@ import { CanvasPanel } from '@web/spaces/canvas/_shared/CanvasPanel';
 import { PanelRunFooter } from '@web/spaces/canvas/_shared/PanelRunFooter';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { SlotTool, type SlotPick } from '@web/spaces/canvas/generate/generate-tools';
-import { controlParams, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { controlParams, paramLabelKey, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { PARAM_OPTION_CLASS, ParamOptionGroup } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
@@ -67,6 +67,7 @@ import {
   setRectSide,
   hiddenParams,
   slotOptional,
+  pointParamKeys,
   type CropRect,
   type MiniToolRefusal,
   type MiniToolSourceInfo,
@@ -119,6 +120,8 @@ export interface MiniToolPanelProps {
   refusal: MiniToolRefusal;
   /** Why Run cannot run now although its inputs are there; a press shows it (packages/web/AGENTS.md#disabled-controls). */
   runBlockedReason?: string;
+  /** A line at the body's end saying why Run waits, such as a video's preparation and its Retry (inner#2261). */
+  notice?: React.ReactNode;
   onRun: () => void;
   onClose: () => void;
   /** An expand tool's ratio presets: the one in use, which fit under the model's cap, and the setter. */
@@ -337,6 +340,72 @@ function joinSeconds(seconds: number): string {
   return String(Math.round(seconds * 10) / 10);
 }
 
+/** A point's step on the source, in seconds, and how far it stays off either end. */
+const POINT_STEP = 0.1;
+
+/**
+ * One time on an audio source, picked on its waveform: a line where it stands, the part after it dimmed, and where it
+ * stands of the whole (inner#2370). Drawn once the source's length is known.
+ * @param root0 - Component props.
+ * @param root0.name - The param it writes.
+ * @param root0.label - The control's name.
+ * @param root0.value - The time it holds, in seconds.
+ * @param root0.source - The source as the panel knows it.
+ * @param root0.onParams - Writes the time picked.
+ * @returns The band, or null while the length is unknown.
+ */
+function PointBand({
+  name,
+  label,
+  value,
+  source,
+  onParams,
+}: {
+  name: string;
+  label: string;
+  value: unknown;
+  source: MiniToolSourceInfo;
+  onParams: (patch: Record<string, unknown>) => void;
+}): React.JSX.Element | null {
+  const duration = source.duration;
+  if (duration === undefined || duration <= 0) return null;
+  // The point falls inside the source, a step off either end, as a continuation from its very start or end is refused.
+  const min = POINT_STEP;
+  const max = Math.max(min, duration - POINT_STEP);
+  const at = typeof value === 'number' ? value : min;
+  // The line is the slider's thumb, so it stands where Radix puts the thumb;
+  // a 1px thumb keeps Radix's in-bounds shift under half a pixel, and the
+  // dimmed part starts at the same fraction of the slider's range.
+  const left = `${((at - min) / (max - min || 1)) * 100}%`;
+  return (
+    <div className='flex flex-col gap-1.5'>
+      <span className='text-xs font-medium text-muted-foreground'>{label}</span>
+      <div data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
+        {source.url !== undefined ? <AudioBandWaveform url={source.url} duration={duration} sizeBytes={source.sizeBytes} /> : null}
+        <div data-part='after' className='absolute inset-y-0 right-0 bg-background/70' style={{ left }} />
+        <Slider
+          data-testid='mini-tool-point'
+          aria-label={label}
+          min={min}
+          max={max}
+          step={POINT_STEP}
+          value={[at]}
+          onValueChange={([next]) => {
+            if (next !== undefined) onParams({ [name]: next });
+          }}
+          className='absolute inset-0 h-full py-0 text-foreground'
+          trackClassName='opacity-0'
+          thumbClassName='relative h-9 w-px rounded-none shadow-none hover:scale-100'
+          thumbChildren={<span data-part='mark' className='absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current' />}
+        />
+      </div>
+      <div data-testid='mini-tool-point-reading' className='text-xs tabular-nums text-muted-foreground'>
+        <span className='text-foreground'>{clock(at)}</span> / {clock(duration)}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The parameter panel of one mini-tool (inner#888 §7.6): the tool's controls,
  * its slots and prompt, and a footer with the cost and Run.
@@ -363,6 +432,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     creditAlso,
     refusal,
     runBlockedReason,
+    notice,
     onRun,
     onClose,
   } = props;
@@ -372,7 +442,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   // A prompt that may stay empty is an addition, drawn last across the panel;
   // one that holds Run back is the tool's main input, drawn before the params.
   const promptFirst = spec.prompt?.defaultText === undefined;
-  const promptBox = spec.prompt !== undefined ? (
+  const promptArea = spec.prompt !== undefined ? (
     <Textarea
       data-testid='mini-tool-prompt'
       value={prompt}
@@ -382,6 +452,12 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       className='resize-none text-sm'
     />
   ) : null;
+  const promptBox = spec.prompt?.labelKey === undefined ? promptArea : (
+    <label className='flex flex-col gap-1.5'>
+      <span data-testid='mini-tool-prompt-label' className='text-xs font-medium text-muted-foreground'>{t(spec.prompt.labelKey)}</span>
+      {promptArea}
+    </label>
+  );
   const columns = spec.panel?.columns;
   const filledRule = spec.panel?.whenSlotFilled;
   const hidden = new Set(hiddenParams(spec, slots));
@@ -509,8 +585,12 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     );
   // A model tool's slots, main prompt, sizes and controls: the whole panel, or
   // its right column; without columns every control is on the right.
+  const pointBands = pointParamKeys(spec).map((key) => (
+    <PointBand key={key} name={key} label={t(paramLabelKey(key))} value={params[key]} source={props.source} onParams={onParams} />
+  ));
   const modelBody = (
     <>
+      {pointBands}
       {slotTiles}
       {promptFirst ? promptBox : null}
       {sizeTierGroups}
@@ -610,6 +690,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
           ) : null}
           {promptFirst ? null : promptBox}
         </>}
+        {notice}
       </div>
       <PanelRunFooter
         creditText={creditText}

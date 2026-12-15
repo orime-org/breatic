@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { loadLocales } from "@breatic/core";
-import { GENERATION_NODE_MODES, isGenerationNodeType, paramsForMode, setLocale, storyboardSpec, wireParams, type ProposalAnswer, type ReadCanvas, type ReadGeneration } from "@breatic/shared";
+import { GENERATION_NODE_MODES, isGenerationNodeType, outputCountsFor, paramsForMode, setLocale, storyboardSpec, wireParams, type ProposalAnswer, type ReadCanvas, type ReadGeneration } from "@breatic/shared";
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
@@ -105,8 +105,14 @@ describe.each(served())("a $type node on $model in $mode", (one) => {
     expect(await refusalOf(await canvasOf(one), one.type, { rerun: true })).toBeUndefined();
   });
 
-  it("takes a count back to one", async () => {
-    expect(await refusalOf(await canvasOf(one, { outputCount: 4 }), one.type, { outputCount: 1 })).toBeUndefined();
+  it("takes a count back to the model's first, one request's worth (inner#2370)", async () => {
+    const first = outputCountsFor(proposalModelEntry({ model: one.model })?.outputs_per_run).initial;
+    expect(await refusalOf(await canvasOf(one, { outputCount: 4 }), one.type, { outputCount: first })).toBeUndefined();
+  });
+
+  // A count another model left that this one does not offer runs as the panel shows it: the model's first (inner#2370).
+  it("runs again holding a count of one another model of its type left on it", async () => {
+    expect(await refusalOf(await canvasOf(one, { outputCount: 1 }), one.type, { rerun: true })).toBeUndefined();
   });
 
   it("runs again holding what another model or mode of its type left on it", async () => {

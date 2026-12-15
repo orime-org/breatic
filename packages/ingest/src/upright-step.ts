@@ -14,6 +14,7 @@
 import { previewKeyFor, uprightKeyFor, type MediaLimits, type UprightCopy } from "@breatic/shared";
 import { readImageOrientation, type RangeReader } from "@ingest/image-orientation.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
+import type { ObjectStore } from "@ingest/platform/types.js";
 import { noted, noteFailure } from "@ingest/error-monitoring.js";
 import { uprightObjectUrl } from "@ingest/upright-run.js";
 
@@ -49,15 +50,15 @@ export type UprightStep =
 
 /**
  * Ranged reads of a stored object.
- * @param bucket - Where it is stored.
+ * @param store - Where it is stored.
  * @param storageKey - Its key.
  * @returns The reader.
  */
-function rangeReaderOf(bucket: R2Bucket, storageKey: string): RangeReader {
+function rangeReaderOf(store: ObjectStore, storageKey: string): RangeReader {
   return async (offset, length) => {
-    const object = await bucket.get(storageKey, { range: { offset, length } });
+    const object = await store.get(storageKey, { range: { offset, length } });
     if (object === null) throw new Error(`no object at ${storageKey}`);
-    return new Uint8Array(await object.arrayBuffer());
+    return new Uint8Array(await new Response(object.body).arrayBuffer());
   };
 }
 
@@ -74,12 +75,12 @@ function pixelsOf(written: string | undefined): number | null {
 
 /**
  * The upright copy standing at `uprightKey`, when there is one.
- * @param bucket - Where it is stored.
+ * @param store - Where it is stored.
  * @param uprightKey - Its key.
  * @returns The copy as the answer states it, or null.
  */
-async function standingCopy(bucket: R2Bucket, uprightKey: string): Promise<UprightCopy | null> {
-  const head = await bucket.head(uprightKey).catch(noted("ingest_upright_head_failed", { uprightKey }));
+async function standingCopy(store: ObjectStore, uprightKey: string): Promise<UprightCopy | null> {
+  const head = await store.head(uprightKey).catch(noted("ingest_upright_head_failed", { uprightKey }));
   if (head === null) return null;
   const written = head.customMetadata ?? {};
   return {
@@ -99,11 +100,11 @@ async function standingCopy(bucket: R2Bucket, uprightKey: string): Promise<Uprig
  * @returns The preview to store, or null when one stands or none was cut.
  */
 async function missingPreview(
-  env: MediaEnv,
+  env: MediaEnv & { store: ObjectStore },
   about: StoredPicture,
   uprightKey: string,
 ): Promise<Uint8Array | null> {
-  if (about.deadlineAt === null || (await env.BUCKET.head(previewKeyFor(uprightKey))) !== null) return null;
+  if (about.deadlineAt === null || (await env.store.head(previewKeyFor(uprightKey))) !== null) return null;
   const read = await readMediaAtEdge(env, {
     storageKey: uprightKey,
     contentType: about.contentType,
@@ -121,7 +122,7 @@ async function missingPreview(
  * @returns What was decided; a failure is written down here.
  */
 export async function turnUprightIfTagged(
-  env: MediaEnv,
+  env: MediaEnv & { store: ObjectStore },
   about: StoredPicture,
 ): Promise<UprightStep> {
   const step = await decide(env, about);
@@ -138,14 +139,14 @@ export async function turnUprightIfTagged(
  * @returns What was decided.
  */
 async function decide(
-  env: MediaEnv,
+  env: MediaEnv & { store: ObjectStore },
   about: StoredPicture,
 ): Promise<UprightStep> {
   const { storageKey, contentType } = about;
   if (!contentType.startsWith("image/")) return { kind: "as_is" };
 
   const header = await readImageOrientation(
-    rangeReaderOf(env.BUCKET, storageKey),
+    rangeReaderOf(env.store, storageKey),
     contentType,
     about.sizeBytes,
   ).catch(noted("ingest_orientation_unread", { storageKey }));
@@ -159,7 +160,7 @@ async function decide(
 
   // An earlier delivery of this finish already turned it.
   const uprightKey = uprightKeyFor(storageKey);
-  const standing = await standingCopy(env.BUCKET, uprightKey);
+  const standing = await standingCopy(env.store, uprightKey);
   if (standing !== null) {
     return { kind: "upright", copy: standing, preview: await missingPreview(env, about, uprightKey) };
   }
@@ -189,7 +190,7 @@ async function decide(
   if (read.upright?.state !== "written") {
     return { kind: "failed", reason: read.upright?.step === "write" ? "write_failed" : "turn_failed" };
   }
-  const copy = await standingCopy(env.BUCKET, uprightKey);
+  const copy = await standingCopy(env.store, uprightKey);
   if (copy === null) return { kind: "failed", reason: "write_failed" };
   return { kind: "upright", copy, preview: read.preview };
 }

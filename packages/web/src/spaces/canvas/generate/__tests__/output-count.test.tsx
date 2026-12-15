@@ -270,3 +270,30 @@ describe('the price of a run is the single estimate times the count', () => {
     expect(video).toMatchObject({ outputCount: 2 });
   });
 });
+
+describe('a model whose one request makes two results (inner#2370)', () => {
+  it('runs a node at one request\'s two results unless it holds a count the model offers', async () => {
+    const { outputCountOf } = await import('@web/spaces/canvas/generate/output-count');
+    expect(outputCountOf(undefined, 2)).toBe(2);
+    expect(outputCountOf({ outputCount: 1 }, 2)).toBe(2);
+    expect(outputCountOf({ outputCount: 4 }, 2)).toBe(4);
+    expect(outputCountOf({ outputCount: 4 })).toBe(4);
+  });
+
+  it('lists only the counts the model offers', async () => {
+    const { OutputCountControl } = await import('@web/spaces/canvas/generate/OutputCountControl');
+    render(<TooltipProvider><OutputCountControl value={2} perRun={2} onChange={() => {}} /></TooltipProvider>);
+    fireEvent.click(screen.getByTestId('generate-output-count'));
+    expect(await screen.findByTestId('generate-output-count-4')).toBeInTheDocument();
+    expect(screen.getByTestId('generate-output-count-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('generate-output-count-1')).toBeNull();
+  });
+
+  it('quotes two results as one request and four as two', async () => {
+    const pair = { ...PRICED, outputs_per_run: 2 } as ModelEntry;
+    for (const [count, credits] of [[2, 10], [4, 20]] as const) {
+      const { result } = renderHook(() => useRunAnswer(pair, { params: {}, outputCount: count }, 1).estimate);
+      await waitFor(() => expect(result.current).toEqual({ credits, bound: 'exact' }));
+    }
+  });
+});

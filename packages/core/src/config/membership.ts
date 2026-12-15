@@ -33,9 +33,6 @@
  * block bolted onto this one.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parse } from "yaml";
 import { z } from "zod";
 import {
   CONFIGURED_MEMBERSHIP_TIERS,
@@ -44,7 +41,7 @@ import {
   type MembershipLimits,
 } from "@breatic/shared";
 import type { SituationClock } from "@core/auth/subscription-state.js";
-import { MONOREPO_ROOT } from "@core/config/env.js";
+import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
 // The shape of one tier's ceilings moved to `@breatic/shared` when the
 // membership panel gave web a reason to render it (#90). What stays here is
@@ -114,10 +111,7 @@ let _cached: Readonly<MembershipConfig> | null = null;
 export function getMembershipConfig(): Readonly<MembershipConfig> {
   if (_cached) return _cached;
 
-  const configPath = resolve(MONOREPO_ROOT, "config/membership.yaml");
-  const raw = readFileSync(configPath, "utf-8");
-  const parsed = parse(raw) as unknown;
-  _cached = Object.freeze(membershipConfigSchema.parse(parsed));
+  _cached = Object.freeze(membershipConfigSchema.parse(readConfigYaml("membership")));
   return _cached;
 }
 
