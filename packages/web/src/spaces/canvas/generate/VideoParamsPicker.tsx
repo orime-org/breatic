@@ -287,17 +287,16 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
       ? t('canvas.generatePanel.durationSeconds', { n: value.duration })
       : undefined;
   const resolutionLabel = resolutions.length > 0 && value.resolution !== undefined ? optionLabel(resolutionSpec, value.resolution) : undefined;
-  // A draft's run is the draft and its 480p, which is all the pill says of it (inner#2410).
-  const label = (params[DRAFT] === true
-    ? [t(`canvas.generatePanel.param.${DRAFT}`), resolutionLabel]
-    : [
-      ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
-      resolutionLabel,
-      durations.length > 0 ? durationLabel : undefined,
-      shots === 'multi' ? shotsMulti : undefined,
-      audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
-      ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`)),
-    ])
+  // A draft leads the pill, since the popover draws it first; the rest still shows what its final keeps (inner#2410).
+  const label = [
+    params[DRAFT] === true ? t(`canvas.generatePanel.param.${DRAFT}`) : undefined,
+    ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
+    resolutionLabel,
+    durations.length > 0 ? durationLabel : undefined,
+    shots === 'multi' ? shotsMulti : undefined,
+    audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
+    ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`), isNotDraftControl),
+  ]
     .filter(Boolean)
     .join(' · ') || t('canvas.generatePanel.videoParams');
   const sharedShown =
