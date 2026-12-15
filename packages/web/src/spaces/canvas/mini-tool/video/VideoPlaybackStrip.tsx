@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
+import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
@@ -27,15 +28,24 @@ export interface PlaybackStripProps {
   liveClock?: VideoPlaybackLiveClock;
   /** Seeks the source player; without it the strip only shows. */
   onSeek?: (time: number) => void;
-  /** A range to highlight: outside it is dimmed, inside it is outlined, and the row below reads its length; the panel's Start and End fields hold its ends. */
+  /** A range to highlight: outside it is dimmed, inside it is outlined, and the row below reads its length. */
   range?: { start: number; end: number };
-  /** Edits the range with a two-thumb slider under the strip, committed once a thumb is released. */
+  /**
+   * Edits the range: a bar at each end sits on the track and is dragged, and Start and End fields under the track take a
+   * typed time. A drag is shown locally and committed once, on release; a typed time is snapped to `rangeStep`.
+   */
   onRangeChange?: (range: { start: number; end: number }) => void;
-  /** Names the range in the row below and on the slider. */
+  /** Names the range in the row below and on the bars. */
   rangeLabel?: string;
-  /** Seconds one range slider step moves: one grid frame when the grid is known, so an arrow key moves a whole frame. */
+  /** Seconds one range step moves: one grid frame when the grid is known, so an arrow key or a typed time lands on a frame. */
   rangeStep?: number;
-  /** Whether the range slider takes edits. */
+  /** The latest time the End field takes; the duration when left out. */
+  rangeEndMax?: number;
+  /** Reports a range field whose text is not a time it takes, keyed by the field's test id. */
+  onRangeInvalidChange?: (key: string, invalid: boolean, overMax?: boolean) => void;
+  /** Marks both range fields invalid whatever they hold, as a range found outside the selected version is. */
+  rangeMarked?: boolean;
+  /** Whether the range takes edits. */
   disabled?: boolean;
   /** How the labels under the strip write a time; seconds (`secondsLabel`) when left out. */
   formatTime?: (seconds: number) => string;
@@ -46,12 +56,10 @@ export interface PlaybackStripProps {
    * mark at either end of this row is drawn whole. Placed by the same share of the duration as the head.
    */
   marks?: React.ReactNode;
-  /**
-   * Reports a range dragged out along the track, from the press to where the
-   * pointer is, while the drag goes on; a press that does not move seeks.
-   */
-  onDragRange?: (range: { start: number; end: number }) => void;
 }
+
+/** A span being dragged out along the track, released with whether a press that did not move seeks. */
+interface DragOut { release: (seek: boolean) => void }
 
 /** A video's playback strip: the filmstrip under the head. */
 export interface VideoPlaybackStripProps extends Omit<PlaybackStripProps, 'background'> {
@@ -145,22 +153,68 @@ export function VideoPlaybackStrip({ src, source, aspect, ...strip }: VideoPlayb
 }
 
 /**
- * A medium's track with the shared playhead: pressing the track seeks the source player, dragging along it reports a
- * range when the caller takes one, and the row below reads the start, the playhead time and the end, or a range's length.
+ * A medium's track with the shared playhead, the one time strip of every tool that picks a span (inner#2263): pressing
+ * the track seeks the source player, dragging along it reports a range when the caller takes one, the range's two bars
+ * sit on the track and alone take the pointer there, and the rows below read the range's Start, End and length, or the
+ * start, the playhead time and the end.
  * @param props - What the track shows, the source's clock and the seek command.
  * @returns The strip.
  * @throws {never} Never.
  */
 export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
-  const { background, duration, onSeek, onRangeChange, onDragRange, rangeLabel, children } = props;
+  const { background, duration, onSeek, onRangeChange, rangeLabel, children } = props;
   const t = useTranslation();
   const presentedTime = useShownTime(props.liveClock, props.presentedTime);
   const track = React.useRef<HTMLDivElement>(null);
   // A thumb being dragged is shown locally and committed once on release, so a drag is one edit.
   const [dragged, setDragged] = React.useState<{ start: number; end: number } | null>(null);
   React.useEffect(() => setDragged(null), [props.range?.start, props.range?.end]);
+  // A keyboard step commits inside Radix's value updater, before the same values arrive as a change (react-slider 1.4.7
+  // updateValues), so the change right after a commit is the commit itself and is not shown as a drag.
+  const committed = React.useRef<string | null>(null);
   const range = dragged ?? props.range;
   const label = props.formatTime ?? secondsLabel;
+  const step = props.rangeStep;
+  /**
+   * A time on the range step, written to six places so a frame time compares equal to the one it names.
+   * @param time - The time.
+   * @returns The snapped time.
+   * @throws {never} Never.
+   */
+  const snap = (time: number): number => (step === undefined || step <= 0 ? time : Number((Math.round(time / step) * step).toFixed(6)));
+  const endMax = props.rangeEndMax ?? duration;
+  /**
+   * A span as it may be kept (design §5.4.2): the end the user set on the step, the media's end kept as it is, both inside
+   * the media and at least one step apart. A typed end that comes too close stops one step from the other, so the field
+   * shows what is stored; a dragged span that is too short is null and not committed.
+   * @param start - The start.
+   * @param end - The end.
+   * @param moved - Which end the user set; both for a span dragged out.
+   * @returns The span, or null.
+   * @throws {never} Never.
+   */
+  const spanOf = (start: number, end: number, moved: 'start' | 'end' | 'both'): { start: number; end: number } | null => {
+    const gap = step !== undefined && step > 0 ? step : 0;
+    /**
+     * Whether two ends are closer than a step; times are written to six places (`snap`), so within that.
+     * @param a - The start.
+     * @param b - The end.
+     * @returns Whether they are too close.
+     * @throws {never} Never.
+     */
+    const short = (a: number, b: number): boolean => b - a < gap - 1e-6;
+    let a = Math.max(0, moved === 'end' ? start : snap(start));
+    let b = Math.min(endMax, moved === 'start' || end >= endMax - 1e-6 ? end : snap(end));
+    if (moved === 'start' && short(a, b)) a = Number((b - gap).toFixed(6));
+    if (moved === 'end' && short(a, b)) b = Math.min(endMax, Number((a + gap).toFixed(6)));
+    return a >= 0 && b > a && !short(a, b) ? { start: a, end: b } : null;
+  };
+  // The span being dragged out along the track: a release or an unmount keeps it, a cancelled pointer, Escape or
+  // leaving the window drops it (design §5.4.1).
+  const drag = React.useRef<DragOut | null>(null);
+  const latest = React.useRef(props);
+  latest.current = props;
+  React.useEffect(() => () => drag.current?.release(false), []);
   /**
    * The time under a pointer on the track as it is laid out on screen.
    * @param clientX - The pointer's x.
@@ -180,25 +234,53 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
    */
   const seekAt = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
+    // A press on a range bar is the bar's drag.
+    if (event.target instanceof Element && event.target.closest('[role="slider"]') !== null) return;
     const from = timeAt(event.clientX);
     if (from === null) return;
-    if (onDragRange === undefined) {
+    if (onRangeChange === undefined || drag.current !== null) {
       onSeek?.(from);
       return;
     }
+    const { pointerId } = event;
     const startX = event.clientX;
     let dragging = false;
-    const listeners = new AbortController();
+    let last: { start: number; end: number } | null = null;
+    const ends = new AbortController();
+    /**
+     * Ends the drag; a release keeps the span dragged out, or seeks for a press that did not move.
+     * @param keep - Whether the span is kept.
+     * @param seek - Whether a press that did not move seeks.
+     * @throws {never} Never.
+     */
+    const end = (keep: boolean, seek: boolean): void => {
+      ends.abort();
+      drag.current = null;
+      setDragged(null);
+      if (!keep) return;
+      if (!dragging) { if (seek) onSeek?.(from); return; }
+      const span = last === null ? null : spanOf(last.start, last.end, 'both');
+      if (span !== null) latest.current.onRangeChange?.(span);
+    };
+    drag.current = { release: (seek) => end(true, seek) };
     window.addEventListener('pointermove', (move) => {
+      if (move.pointerId !== pointerId) return;
       if (!dragging && Math.abs(move.clientX - startX) < DRAG_RANGE_MIN_PX) return;
       dragging = true;
       const to = timeAt(move.clientX);
-      if (to !== null) onDragRange({ start: Math.min(from, to), end: Math.max(from, to) });
-    }, { signal: listeners.signal });
-    window.addEventListener('pointerup', () => {
-      listeners.abort();
-      if (!dragging) onSeek?.(from);
-    }, { signal: listeners.signal });
+      if (to === null) return;
+      last = { start: snap(Math.min(from, to)), end: snap(Math.max(from, to)) };
+      setDragged(last);
+    }, { signal: ends.signal });
+    window.addEventListener('pointerup', (up) => { if (up.pointerId === pointerId) end(true, true); }, { signal: ends.signal });
+    window.addEventListener('pointercancel', (up) => { if (up.pointerId === pointerId) end(false, false); }, { signal: ends.signal });
+    window.addEventListener('blur', () => end(false, false), { signal: ends.signal });
+    // While the drag runs only Escape counts, and it drops the span; no other key reaches the canvas or the panel.
+    window.addEventListener('keydown', (key) => {
+      key.stopPropagation();
+      key.preventDefault();
+      if (key.key === 'Escape') end(false, false);
+    }, { signal: ends.signal, capture: true });
   };
   return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
     {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-6'>{props.marks}</div>}
@@ -210,15 +292,46 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
         <span data-testid='video-playback-range' className='pointer-events-none absolute inset-y-0 border border-status-selected' style={{ left: percent(range.start, duration), width: percent(range.end - range.start, duration) }} />
       </>}
       {/* The track clips at its padding edge: the head moves over a layer one pixel narrower, so its 1px line is drawn
-          at any time, the end included. */}
-      {presentedTime === null ? null : <span className='pointer-events-none absolute inset-y-0 left-0 right-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }}><span className='absolute -left-1 top-0 size-2 bg-primary' /></span></span>}
+          at any time, the end included, and its cap over a layer inset by half the cap, so the cap is drawn whole. */}
+      {presentedTime === null ? null : <>
+        <span className='pointer-events-none absolute inset-y-0 left-0 right-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+        <span className='pointer-events-none absolute inset-x-1 top-0 h-2'><span data-testid='video-playback-cap' className='absolute -ml-1 size-2 bg-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+      </>}
       {children}
+      {/* The bars sit on the track. Only they take the pointer: Radix moves the nearest thumb to any press on its root
+          (onSlideStart), and a press on the bare track seeks or drags out a range. */}
+      {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={step ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}
+        className='pointer-events-none absolute inset-0 h-full py-0' trackClassName='opacity-0'
+        // The bar takes presses across 24px, as the selection frame's handles do (selection-frame.css): its 4px inside
+        // plus 10px either side.
+        thumbClassName="pointer-events-auto relative h-11 w-1.5 cursor-ew-resize rounded-chrome-sm border border-background bg-status-selected text-status-selected after:absolute after:inset-y-0 after:-inset-x-[10px] after:content-[''] hover:scale-100"
+        onValueChange={([start, end]) => {
+          if (committed.current === `${start}:${end}`) return;
+          setDragged({ start: start!, end: end! });
+        }}
+        onValueCommit={([start, end]) => {
+          committed.current = `${start}:${end}`;
+          queueMicrotask(() => { committed.current = null; });
+          setDragged(null);
+          const span = spanOf(start!, end!, start === props.range?.start ? 'end' : end === props.range?.end ? 'start' : 'both');
+          if (span !== null) onRangeChange(span);
+        }} />}
     </div>
-    {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={props.rangeStep ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}
-      onValueChange={([start, end]) => setDragged({ start: start!, end: end! })} onValueCommit={([start, end]) => { setDragged(null); onRangeChange({ start: start!, end: end! }); }} />}
-    <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
+    {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
+      <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
+        <VideoNumericInput value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={0} max={fieldSeconds(range.end)} exclusiveMax
+          storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
+          onChange={(start) => { const span = spanOf(start, range.end, 'start'); if (span !== null) onRangeChange(span); }} /></label>
+      <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeEnd')}</span>
+        <VideoNumericInput value={fieldSeconds(range.end)} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' min={fieldSeconds(range.start)} exclusiveMin max={fieldSeconds(props.rangeEndMax ?? duration)}
+          storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
+          onChange={(end) => { const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }} /></label>
+      {/* The length closes the fields' row, at their precision (the approved demo). */}
+      <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
+    </div>}
+    {range !== undefined && onRangeChange !== undefined ? null : <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
       {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
         : <><span>{label(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${label(presentedTime)}`}</span><span>{label(duration)}</span></>}
-    </div>
+    </div>}
   </div>;
 }

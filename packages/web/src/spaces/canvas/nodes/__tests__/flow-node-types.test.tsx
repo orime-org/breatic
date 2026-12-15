@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { screen, fireEvent, act } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { ReactFlowProvider, useStoreApi, type NodeProps } from '@xyflow/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -408,7 +408,7 @@ function StoreGrabber(): null {
  * @param zoom - Canvas zoom to put in the xyflow store; its default when absent.
  * @returns Nothing; assert against the screen.
  */
-function renderImage(data: Record<string, unknown>, zoom?: number, selected = false, type: 'image' | 'audio' = 'image'): void {
+function renderImage(data: Record<string, unknown>, zoom?: number, selected = false, type: 'image' | 'audio' | 'video' = 'image'): void {
   const Image = FLOW_NODE_TYPES[type];
   render(
     // The app hangs one tooltip provider at its root; the counts column
@@ -560,10 +560,32 @@ describe('the counts while a tool is open on the node', () => {
     expect(screen.queryAllByTestId('handle-dot')).toHaveLength(0);
   });
 
-  it('keeps the node’s edge and grips beside a tool that keeps to the node', () => {
+  // The crop frame's handles sit on the picture's edges, where the connection
+  // dots stand (inner#2263 visual adversary item 9); the selected border stays.
+  it('leaves the grips to the crop frame and keeps the selected border', () => {
     canvasSessions.of('').getState().openMiniTool('n1', 'image.crop', { sourceContent: ONE_OF_EACH.content, params: {} });
     renderImage(ONE_OF_EACH, undefined, true);
     expect(document.querySelector('[data-selected]')).toHaveAttribute('data-selected', 'true');
+    expect(screen.queryAllByTestId('handle-dot')).toHaveLength(0);
+  });
+
+  // The live video's checkered bands lie under the node, so the card's fill and
+  // border give way and the bands meet the picture (inner#2263 visual adversary item 10).
+  it('clears the video card around a live expand and keeps it otherwise', () => {
+    renderImage({ content: 'https://cdn.invalid/a.mp4' }, undefined, true, 'video');
+    const shell = screen.getByTestId('video-node');
+    expect(shell.className).toContain('group-data-[live-expand=true]/node:bg-transparent');
+    expect(shell.className).toContain('group-data-[live-expand=true]/node:border-transparent');
+    expect(shell.closest('[data-live-expand]')).toHaveAttribute('data-live-expand', 'false');
+    cleanup();
+    canvasSessions.of('').getState().openMiniTool('n1', 'video.expand', { sourceContent: 'https://cdn.invalid/a.mp4', params: {} });
+    renderImage({ content: 'https://cdn.invalid/a.mp4' }, undefined, true, 'video');
+    expect(screen.getByTestId('video-node').closest('[data-live-expand]')).toHaveAttribute('data-live-expand', 'true');
+  });
+
+  it('keeps the grips beside a tool that draws no frame', () => {
+    canvasSessions.of('').getState().openMiniTool('n1', 'image.adjust', { sourceContent: ONE_OF_EACH.content, params: {} });
+    renderImage(ONE_OF_EACH, undefined, true);
     expect(screen.queryAllByTestId('handle-dot').length).toBeGreaterThan(0);
   });
 });
@@ -788,8 +810,9 @@ describe('the plus on a lone selected node’s handles', () => {
     expect(screen.queryAllByTestId('handle-plus')).toHaveLength(0);
   });
 
+  // A tool that frames the picture hides the dots altogether (inner#2263); one that does not keeps them.
   it('keeps the dot while a mini tool is open on the node', () => {
-    canvasSessions.of('').getState().openMiniTool('n1', 'image.crop', { sourceContent: 'https://cdn.invalid/a.png', params: {} });
+    canvasSessions.of('').getState().openMiniTool('n1', 'image.adjust', { sourceContent: 'https://cdn.invalid/a.png', params: {} });
     renderSelected('n1');
     expect(screen.queryAllByTestId('handle-plus')).toHaveLength(0);
     expect(screen.getAllByTestId('handle-dot')).toHaveLength(2);

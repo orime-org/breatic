@@ -16,6 +16,9 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
+// The erase overlay lays its selection out in its own pixels (300 x 300 here, as the root is measured), which jsdom does not measure.
+vi.mock('@web/lib/use-box-size', () => ({ useBoxSize: () => ({ width: 300, height: 300 }) }));
 vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -124,7 +127,7 @@ async function mount(clock: { mediaTime: number }): Promise<{ element: HTMLVideo
  * @returns Its CSS left.
  */
 function boxLeft(): string {
-  return screen.getByTestId('video-tool-region-box').style.left;
+  return screen.getByTestId('video-tool-region-rect').style.left;
 }
 
 describe('the tracked box while the source plays (execution design §10.3)', () => {
@@ -132,26 +135,26 @@ describe('the tracked box while the source plays (execution design §10.3)', () 
     const clock = { mediaTime: 0.2 };
     const { element, setPaused } = await mount(clock);
     // Paused on frame 5: the object at column 1.
-    await vi.waitFor(() => expect(boxLeft()).toBe(`${(1 / 3) * 100}%`));
+    await vi.waitFor(() => expect(boxLeft()).toBe(`${(1 / 3) * 300}px`));
     setPaused(false);
     fireEvent(element, new Event('play'));
     // Playing on to 1 s, frame 25: the object at column 2, with nothing else re-rendering the panel.
     clock.mediaTime = 1;
     tick();
     tick();
-    expect(boxLeft()).toBe(`${(2 / 3) * 100}%`);
+    expect(boxLeft()).toBe(`${(2 / 3) * 300}px`);
   });
 
   it('follows playback without re-rendering the panel every animation frame', async () => {
     const clock = { mediaTime: 0.2 };
     const { element, setPaused } = await mount(clock);
-    await vi.waitFor(() => expect(boxLeft()).toBe(`${(1 / 3) * 100}%`));
+    await vi.waitFor(() => expect(boxLeft()).toBe(`${(1 / 3) * 300}px`));
     setPaused(false);
     fireEvent(element, new Event('play'));
     tick();
     const before = panelRenders.count;
     for (const mediaTime of [0.6, 1, 1.4]) { clock.mediaTime = mediaTime; tick(); }
-    expect(boxLeft()).toBe(`${(2 / 3) * 100}%`);
+    expect(boxLeft()).toBe(`${(2 / 3) * 300}px`);
     expect(panelRenders.count).toBe(before);
   });
 });

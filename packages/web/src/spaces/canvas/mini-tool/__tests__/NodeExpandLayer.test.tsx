@@ -6,7 +6,8 @@
  * picture, and once grown the picture can be moved inside it. The node sits at
  * the canvas's origin, which is on screen at 100,50, so its picture shows
  * 400×300 at 100,50; the source is 1600×1000 pixels. The frame is drawn in the
- * canvas's viewport, the cover in the node.
+ * canvas's viewport, the cover in the node. The frame is the shared selection frame (inner#2263): its handles are
+ * react-moveable's, driven here through the Moveable test double, and its rect sits in the moved picture's layer.
  */
 
 import type { ModelCatalog, ModelEntry } from '@breatic/shared';
@@ -22,6 +23,9 @@ import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { UNIT_FRAME } from '@web/stores/expand-draft';
+import { gesture, pointerGesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+
+vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
 
 const NODE = { id: 'n1', kind: 'img' as const, src: 'https://cdn/a.png' };
 
@@ -40,6 +44,7 @@ let client: QueryClient;
 beforeEach(() => {
   installLayout();
   canvasSessions.clear();
+  resetMoveableMock();
   // The catalog arrives only when a test puts it in the cache.
   vi.spyOn(modelsApi, 'list').mockReturnValue(new Promise(() => {}));
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -116,17 +121,39 @@ function drag(target: Element, from: [number, number], to: [number, number]): vo
   fireEvent.pointerUp(target, { clientX: to[0], clientY: to[1], pointerId: 1 });
 }
 
+/**
+ * The frame's left edge on the canvas: its layer, at the moved picture, plus the rect inside it.
+ * @returns The left in canvas pixels.
+ */
+function frameLeft(): number {
+  return parseFloat(screen.getByTestId('mini-tool-expand-layer').style.left) + parseFloat(screen.getByTestId('mini-tool-expand-rect').style.left);
+}
+
+/**
+ * Pulls the east or west handle until that edge of the frame sits at the given place, in the moved picture's pixels: the
+ * pointer goes there on screen (the 100,50 pan plus the picture's shift), as a mouse on the handle would.
+ * @param side - The handle.
+ * @param edge - Where the pulled edge goes.
+ */
+function pull(side: 'e' | 'w', edge: number): void {
+  const shifted = parseFloat(screen.getByTestId('mini-tool-expand-layer').style.left);
+  const direction = side === 'e' ? [1, 0] as const : [-1, 0] as const;
+  const at = [100 + shifted + edge, 200] as const;
+  pointerGesture.resizeStart(direction, at);
+  pointerGesture.resize(direction, at);
+  pointerGesture.resizeEnd();
+}
+
 describe('NodeExpandLayer', () => {
   it('shows a frame at the picture only while the expand tool is open', () => {
     mount('image.crop');
-    expect(screen.queryByTestId('mini-tool-expand-frame')).toBeNull();
+    expect(screen.queryByTestId('mini-tool-expand-rect')).toBeNull();
     act(() => {
       store().openMiniTool('n1', 'image.expand', { sourceContent: NODE.src, params: {} });
       store().setMiniToolSourceSize({ width: 1600, height: 1000 });
     });
-    const frame = screen.getByTestId('mini-tool-expand-frame');
-    expect(frame.style.left).toBe('0px');
-    expect(frame.style.width).toBe('400px');
+    expect(frameLeft()).toBe(0);
+    expect(screen.getByTestId('mini-tool-expand-rect').style.width).toBe('400px');
   });
 
   // The handles stop at the long-side cap (A5), so there is no frame to drag
@@ -138,16 +165,16 @@ describe('NodeExpandLayer', () => {
       store().openMiniTool('n1', 'image.expand', { sourceContent: NODE.src, params: {} });
       store().setMiniToolSourceSize({ width: 1600, height: 1000 });
     });
-    expect(screen.queryByTestId('mini-tool-expand-frame')).toBeNull();
+    expect(screen.queryByTestId('mini-tool-expand-rect')).toBeNull();
     act(() => client.setQueryData(modelCatalogQuery().queryKey, CATALOG));
-    expect(await screen.findByTestId('mini-tool-expand-frame')).toBeTruthy();
+    expect(await screen.findByTestId('mini-tool-expand-rect')).toBeTruthy();
   });
 
   // The canvas unmounts a node whose own box is off screen, while the frame
   // reaches past it: the frame is drawn in the viewport, outside the node.
   it('draws the frame in the canvas’s viewport, outside the node', () => {
     mount();
-    const frame = screen.getByTestId('mini-tool-expand-frame');
+    const frame = screen.getByTestId('mini-tool-expand-rect');
     expect(frame.closest('.react-flow__node')).toBeNull();
     expect(frame.closest('.react-flow__viewport-portal')).not.toBeNull();
     expect(screen.getByTestId('mini-tool-expand-cover').closest('.react-flow__node')).not.toBeNull();
@@ -157,20 +184,19 @@ describe('NodeExpandLayer', () => {
     const { unmount } = mount();
     act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' }));
     drag(screen.getByTestId('mini-tool-expand-source'), [300, 200], [340, 200]);
-    const left = screen.getByTestId('mini-tool-expand-frame').style.left;
+    const left = frameLeft();
     unmount();
     render(canvas());
-    expect(screen.getByTestId('mini-tool-expand-frame').style.left).toBe(left);
+    expect(frameLeft()).toBe(left);
     expect(store().miniTool?.expand?.frame).toEqual({ x: -0.6, y: 0, width: 2, height: 1 });
   });
 
   it('keeps the canvas marquee and node clicks off its frame', () => {
     mount();
-    const frame = screen.getByTestId('mini-tool-expand-frame');
-    expect(frame).toHaveClass('nokey');
+    expect(screen.getByTestId('mini-tool-expand-layer')).toHaveClass('nokey');
     const reached = vi.fn();
     document.addEventListener('click', reached);
-    fireEvent.click(frame, { metaKey: true });
+    fireEvent.click(screen.getByTestId('mini-tool-expand-rect'), { metaKey: true });
     document.removeEventListener('click', reached);
     // React stops it at the frame: nothing above it, the node included, sees it.
     expect(reached).not.toHaveBeenCalled();
@@ -178,8 +204,20 @@ describe('NodeExpandLayer', () => {
 
   it('grows the frame from a handle past the picture', () => {
     mount();
-    drag(screen.getByTestId('mini-tool-expand-handle-e'), [500, 200], [700, 200]);
+    pull('e', 600);
     expect(store().miniTool?.expand?.frame).toEqual({ x: 0, y: 0, width: 1.5, height: 1 });
+  });
+
+  // The frame's own writes, which the store copies, do not count as a write made elsewhere: the gesture goes on.
+  it('follows a handle through every move of one gesture', () => {
+    mount();
+    pointerGesture.resizeStart([1, 0], [500, 200]);
+    pointerGesture.resize([1, 0], [300, 200]);
+    expect(store().miniTool?.expand?.frame.width).toBe(1);
+    pointerGesture.resize([1, 0], [700, 200]);
+    pointerGesture.resize([1, 0], [800, 200]);
+    pointerGesture.resizeEnd();
+    expect(store().miniTool?.expand?.frame).toEqual({ x: 0, y: 0, width: 1.75, height: 1 });
   });
 
   // The handle stops at the long side the model's catalog entry gives (A5).
@@ -187,7 +225,7 @@ describe('NodeExpandLayer', () => {
     const capped = { ...CATALOG, image: [{ ...CATALOG.image[0]!, max_output_side: 2000 }] } as ModelCatalog;
     client.setQueryData(modelCatalogQuery().queryKey, capped);
     mount();
-    drag(screen.getByTestId('mini-tool-expand-handle-e'), [500, 200], [900, 200]);
+    pull('e', 800);
     expect(store().miniTool?.expand?.frame.width).toBeCloseTo(2000 / 1600, 9);
   });
 
@@ -205,8 +243,7 @@ describe('NodeExpandLayer', () => {
     act(() => store().setExpand({ frame: { x: -0.25, y: 0, width: 1.5, height: 1 }, ratio: '16:9' }));
     // The frame wraps the picture where the node shows it: the picture's copy
     // sits at the node's own picture, 0px from it (−100 + the 1px border + 99).
-    const frame = screen.getByTestId('mini-tool-expand-frame');
-    expect(frame.style.left).toBe('-100px');
+    expect(frameLeft()).toBe(-100);
     expect(screen.getByTestId('mini-tool-expand-source').style.left).toBe('99px');
   });
 
@@ -216,9 +253,8 @@ describe('NodeExpandLayer', () => {
     mount();
     act(() => store().setExpand({ frame: { x: 0, y: 0, width: 2, height: 1 }, ratio: 'free' }));
     drag(screen.getByTestId('mini-tool-expand-source'), [200, 150], [400, 150]);
-    drag(screen.getByTestId('mini-tool-expand-handle-w'), [200, 150], [400, 150]);
-    const frame = screen.getByTestId('mini-tool-expand-frame');
-    expect(parseFloat(frame.style.left)).toBeGreaterThan(0);
+    pull('w', 100);
+    expect(frameLeft()).toBeGreaterThan(0);
     const cover = screen.getByTestId('mini-tool-expand-cover');
     expect([cover.style.left, cover.style.top, cover.style.width, cover.style.height]).toEqual(['0px', '0px', '400px', '300px']);
   });
@@ -227,9 +263,9 @@ describe('NodeExpandLayer', () => {
     mount();
     act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: '16:9' }));
     drag(screen.getByTestId('mini-tool-expand-source'), [300, 200], [340, 200]);
-    const left = screen.getByTestId('mini-tool-expand-frame').style.left;
+    const left = frameLeft();
     act(() => store().setExpand({ frame: store().miniTool!.expand!.frame, ratio: 'free' }));
-    expect(screen.getByTestId('mini-tool-expand-frame').style.left).toBe(left);
+    expect(frameLeft()).toBe(left);
   });
 
   it('starts a new opening with the picture over the node', () => {
@@ -237,15 +273,24 @@ describe('NodeExpandLayer', () => {
     act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' }));
     drag(screen.getByTestId('mini-tool-expand-source'), [300, 200], [340, 200]);
     // Pull both sides back in to the picture: the frame is the picture's size again.
-    drag(screen.getByTestId('mini-tool-expand-handle-w'), [-160, 150], [600, 150]);
-    drag(screen.getByTestId('mini-tool-expand-handle-e'), [600, 150], [-600, 150]);
+    pull('w', 460);
+    pull('e', -740);
     expect(store().miniTool?.expand?.frame).toEqual(UNIT_FRAME);
     act(() => {
       store().closeActivePanel();
       store().openMiniTool('n1', 'image.expand', { sourceContent: NODE.src, params: {} });
       store().setMiniToolSourceSize({ width: 1600, height: 1000 });
     });
-    expect(screen.getByTestId('mini-tool-expand-frame').style.left).toBe('0px');
+    expect(frameLeft()).toBe(0);
+  });
+
+  // An arrow moves the source as a drag does: ArrowRight takes it right inside the frame, 0.5% of the picture.
+  it('moves the source inside a grown frame with an arrow, in the arrow’s direction', () => {
+    mount();
+    act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' }));
+    fireEvent.keyDown(screen.getByTestId('mini-tool-expand-frame'), { key: 'ArrowRight' });
+    expect(store().miniTool?.expand?.shift.x).toBeCloseTo(0.005, 9);
+    expect(store().miniTool?.expand?.frame.x).toBeCloseTo(-0.505, 9);
   });
 
   it('does not move the picture while the frame is the picture itself', () => {
@@ -256,17 +301,16 @@ describe('NodeExpandLayer', () => {
 
   it('ends a drag when something else writes the frame', () => {
     mount();
-    const handle = screen.getByTestId('mini-tool-expand-handle-e');
-    fireEvent.pointerDown(handle, { clientX: 500, clientY: 200, button: 0, pointerId: 1 });
+    gesture.resizeStart([1, 0]);
     act(() => store().setExpand({ frame: UNIT_FRAME, ratio: '1:1' }));
-    fireEvent.pointerMove(handle, { clientX: 700, clientY: 200, pointerId: 1 });
+    gesture.resize([600, 300], [1, 0], [0, 0]);
     expect(store().miniTool?.expand).toMatchObject({ frame: UNIT_FRAME, ratio: '1:1' });
   });
 
   // The handles follow the pointer, not the grid nodes snap to.
-  it('grows the frame by exactly the pointer’s move with grid snapping on', () => {
+  it('grows the frame by exactly the handle’s move with grid snapping on', () => {
     mount('image.expand', 1, true);
-    drag(screen.getByTestId('mini-tool-expand-handle-e'), [500, 200], [510, 200]);
+    pull('e', 410);
     expect(store().miniTool?.expand?.frame.width).toBeCloseTo(1.025, 9);
   });
 
@@ -289,13 +333,13 @@ describe('NodeExpandLayer', () => {
   // ends with the opening; the next opening's handles answer.
   it('drops a drag cut short by closing the panel, so the next opening drags', () => {
     mount();
-    fireEvent.pointerDown(screen.getByTestId('mini-tool-expand-handle-e'), { clientX: 500, clientY: 200, button: 0, pointerId: 1 });
+    gesture.resizeStart([1, 0]);
     act(() => store().closeActivePanel());
     act(() => {
       store().openMiniTool('n1', 'image.expand', { sourceContent: NODE.src, params: {} });
       store().setMiniToolSourceSize({ width: 1600, height: 1000 });
     });
-    drag(screen.getByTestId('mini-tool-expand-handle-w'), [100, 200], [0, 200]);
+    pull('w', -100);
     expect(store().miniTool?.expand?.frame.x).toBeCloseTo(-0.25, 9);
   });
 
@@ -304,15 +348,15 @@ describe('NodeExpandLayer', () => {
   // handles answer once it is back and a pointer only passing over moves nothing.
   it('drops a drag whose frame was taken off the page by a source reset', () => {
     mount();
-    fireEvent.pointerDown(screen.getByTestId('mini-tool-expand-handle-e'), { clientX: 500, clientY: 200, button: 0, pointerId: 1 });
+    gesture.resizeStart([1, 0]);
     act(() => store().resetMiniToolSource(NODE.src, {}));
     act(() => {
       store().setMiniToolSourceSize({ width: 1600, height: 1000 });
     });
     const before = store().miniTool?.expand?.frame;
-    fireEvent.pointerMove(screen.getByTestId('mini-tool-expand-handle-w'), { clientX: 700, clientY: 200, pointerId: 1, buttons: 0 });
+    gesture.resize([600, 300], [-1, 0], [300, 0]);
     expect(store().miniTool?.expand?.frame).toEqual(before);
-    drag(screen.getByTestId('mini-tool-expand-handle-w'), [100, 200], [0, 200]);
+    pull('w', -100);
     expect(store().miniTool?.expand?.frame.x).toBeCloseTo(-0.25, 9);
   });
 
@@ -325,7 +369,8 @@ describe('NodeExpandLayer', () => {
   });
 
   // §6.2: a tool layer keeps the node's menu, as it does inside the node.
-  it.each(['mini-tool-expand-frame', 'mini-tool-expand-handle-e'])(
+  // Moveable's handles sit inside the frame's layer, which takes the right-click.
+  it.each(['mini-tool-expand-rect', 'mini-tool-expand-layer'])(
     'opens the host node’s menu on a right-click on %s',
     (testId) => {
       mount();
@@ -338,6 +383,16 @@ describe('NodeExpandLayer', () => {
 
   it('keeps presses inside the frame off the canvas', () => {
     mount();
-    expect(screen.getByTestId('mini-tool-expand-frame')).toHaveClass('nodrag', 'nopan');
+    expect(screen.getByTestId('mini-tool-expand-layer')).toHaveClass('nodrag', 'nopan');
+  });
+  // The key pulls the right edge in the frame's own space, the same space a handle's pointer is read in.
+  it('grows the frame with Ctrl and an arrow after the picture moved inside it', () => {
+    mount();
+    act(() => store().setExpand({ frame: { x: -0.5, y: 0, width: 2, height: 1 }, ratio: 'free' }));
+    drag(screen.getByTestId('mini-tool-expand-source'), [300, 200], [340, 200]);
+    fireEvent.keyDown(screen.getByTestId('mini-tool-expand-frame'), { key: 'ArrowRight', ctrlKey: true });
+    const frame = store().miniTool?.expand?.frame;
+    expect(frame?.x).toBeCloseTo(-0.6, 9);
+    expect(frame?.width).toBeCloseTo(2.005, 9);
   });
 });

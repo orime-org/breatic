@@ -7,7 +7,9 @@ import type { AudioNodeView } from '@web/data/yjs/node-view';
 import { ContentNodeFrame } from '@web/spaces/canvas/nodes/_shared/ContentNodeFrame';
 import { NodeContent } from '@web/spaces/canvas/nodes/_shared/NodeContent';
 import { NodePlaceholder } from '@web/spaces/canvas/nodes/_shared/NodePlaceholder';
-import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { MediaPlayer, type MediaPlaybackState, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context';
+import { useCanvasActions } from '@web/spaces/canvas/canvas-actions';
 import { usePauseWhenAnnotated } from '@web/spaces/canvas/nodes/_shared/use-pause-when-annotated';
 import { MediaAnnotationBadge } from '@web/spaces/canvas/media-annotation/MediaAnnotationBadge';
 import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
@@ -42,6 +44,18 @@ export const AudioNode = React.memo(function AudioNode({
   const hasContent = Boolean(data.content);
   const player = React.useRef<MediaPlayerHandle>(null);
   usePauseWhenAnnotated(player);
+  // A tool open on this node reads its playhead from this player and seeks it (inner#2263 audio time strip).
+  const nodeId = React.useContext(NodeIdContext);
+  const { onAudioPlayback } = useCanvasActions();
+  /**
+   * Reports where the player stands to the canvas.
+   * @param state - The player's state.
+   * @throws {never} Never.
+   */
+  const onPlayback = React.useCallback((state: MediaPlaybackState): void => {
+    if (nodeId) onAudioPlayback?.(nodeId, { state, seek: (seconds) => player.current?.seek(seconds) });
+  }, [nodeId, onAudioPlayback]);
+  React.useEffect(() => () => { if (nodeId) onAudioPlayback?.(nodeId, null); }, [nodeId, onAudioPlayback]);
   return (
     <ContentNodeFrame
       modality='audio'
@@ -70,6 +84,7 @@ export const AudioNode = React.memo(function AudioNode({
               modality='audio'
               src={data.content ?? ''}
               duration={data.duration}
+              onPlayback={onPlayback}
             />
           </div>
         }

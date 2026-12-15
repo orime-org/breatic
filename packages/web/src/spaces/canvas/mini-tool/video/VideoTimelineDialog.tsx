@@ -17,7 +17,7 @@ import { useBoxSize } from '@web/lib/use-box-size';
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
 import { plannedRunRefusalText } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
-import { VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
+import { VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
 import { ratesOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import {
   TRANSITION_TRACK_IDS, transitionTimelineDocument, VideoTimelinePreview, type VideoTimelineFormat,

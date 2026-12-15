@@ -1031,7 +1031,7 @@ test('erase: a tracked box over a short range gives one video as long as the sou
     await end.fill('2');
     await end.press('Tab');
     await expect(end).toHaveValue('2');
-    const area = nodeOf(c, 'driving3.mp4').getByTestId('video-tool-region-gesture');
+    const area = nodeOf(c, 'driving3.mp4').getByTestId('video-tool-region-layer');
     await expect(area).toBeVisible({ timeout: 60_000 });
     const box = await area.boundingBox();
     if (box === null) throw new Error('the region area has no box');

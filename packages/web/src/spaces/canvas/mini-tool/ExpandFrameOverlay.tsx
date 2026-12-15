@@ -5,36 +5,36 @@ import { useQuery } from '@tanstack/react-query';
 import { useInternalNode, useReactFlow, useStore, type Node } from '@xyflow/react';
 import * as React from 'react';
 
-import { catalogEntryOf, isModelTool, miniToolById, videoExpandLayout } from '@breatic/shared/mini-tools';
+import { catalogEntryOf, isModelTool, miniToolById } from '@breatic/shared/mini-tools';
 
-import type { CropHandle } from '@web/lib/crop-math';
+import type { CropHandle, CropRect } from '@web/lib/crop-math';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { expandCapOf } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import { miniToolOpenOn } from '@web/stores/canvas-session';
 import { handleScale } from '@web/spaces/canvas/crop/crop-geometry';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
-import { CROP_HANDLES } from '@web/spaces/canvas/crop/crop-source';
-import { TOOL_LAYER_CLASS, stopNodeClick } from '@web/spaces/canvas/mini-tool/tool-layer-input';
 import { VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import {
   isExpanded,
   moveFrame,
   moveSource,
+  ratioValue,
   resizeFrame,
   type ExpandFrame,
   type ExpandRatio,
 } from '@web/spaces/canvas/mini-tool/expand-frame';
-import { formatResolution } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
+import { SelectionFrame, type BoxPoint } from '@web/spaces/canvas/selection/SelectionFrame';
+import { useWrittenElsewhere } from '@web/spaces/canvas/selection/use-written-elsewhere';
 
 /**
- * An in-progress drag, with the frame and ratio as they stood when it began
- * and the frame it last wrote: a frame written by anyone else ends the drag.
+ * The frame, shift and ratio as they stood when a resize or a content move began, the draft revision it edits and the
+ * count of writes made elsewhere then: what a cancel puts back and what a video commit is judged against.
  */
-type Gesture = { pointerId: number; frame: ExpandFrame; ratio: ExpandRatio; last: ExpandFrame; revision?: string; sourceEpoch?: number; seekEpoch?: number } & (
-  | { type: 'resize'; handle: CropHandle }
-  | { type: 'move'; start: { x: number; y: number } }
-);
+type Began = { frame: ExpandFrame; shift: { x: number; y: number }; ratio: ExpandRatio; revision?: string; writes: number };
+
+/** The frame of an expansion that adds nothing: the source's own size. */
+const ORIGINAL_FRAME: ExpandFrame = { x: 0, y: 0, width: 1, height: 1 };
 
 export interface ExpandFrameOverlayProps {
   /** Keep the node's own canonical video and its controls visible and live inside the node (video expansion). */
@@ -64,12 +64,13 @@ export interface ExpandFrameOverlayProps {
  *
  * The frame stays put on the canvas: its handles grow it past the picture, and
  * once it is grown the picture can be dragged inside it, shown as a copy over
- * the frame's fill so the card's clip does not cut it. A drag ends on release,
- * on cancel, or when the frame is written by anyone else (a ratio preset, a
- * reset). Pointers are read in canvas pixels, without the grid nodes snap to,
- * so a zoom mid-drag keeps the grabbed point under the pointer. A right-click
- * opens the host's menu, as it does on the node. Rendered inside a
- * `ViewportPortal`.
+ * the frame's fill so the card's clip does not cut it. Every gesture is the
+ * shared selection frame's (inner#2263): it ends on release, on Escape or
+ * leaving the window, or when the frame is written by anyone else (a ratio
+ * preset, a reset). Pointers are read in the frame's own space, canvas pixels
+ * from the picture as it stood when the gesture began, without the grid nodes
+ * snap to, so a pan or zoom mid-drag keeps the grabbed point under the pointer. A right-click opens the host's menu, as it
+ * does on the node. Rendered inside a `ViewportPortal`.
  *
  * A video expansion keeps the node's own video and controls live (canvas design §4 expand row): the source and its place
  * stay fixed, the frame is moved around it by dragging the four background bands outside the source, and the frame is
@@ -94,28 +95,10 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
   const zoom = useStore((s) => (expand === null ? 1 : s.transform[2]));
   const node = useInternalNode(hostId ?? '');
   const { screenToFlowPosition } = useReactFlow();
-  const gesture = React.useRef<Gesture | null>(null);
-  // A video gesture ended by a change it did not make puts the frame back where it began, after the render that ended it.
-  const cancelledVideoGesture = React.useRef<Gesture | null>(null);
-  React.useEffect(() => {
-    const cancelled = cancelledVideoGesture.current;
-    cancelledVideoGesture.current = null;
-    if (cancelled !== null && store.getState().miniTool?.toolId === 'video.expand') store.getState().setExpand({ frame: cancelled.frame, ratio: cancelled.ratio });
-  });
-  React.useEffect(() => {
-    /**
-     * Cancels only the current video gesture when its document loses focus.
-     * @throws {never} Never.
-     */
-    function cancel(): void {
-      const held = gesture.current;
-      if (held === null || held.revision === undefined || store.getState().miniTool?.toolId !== 'video.expand') return;
-      gesture.current = null;
-      if (held.revision === videoRevision) store.getState().setExpand({ frame: held.frame, ratio: held.ratio });
-    }
-    window.addEventListener('blur', cancel);
-    return () => window.removeEventListener('blur', cancel);
-  }, [store, videoRevision]);
+  // Where a resize or a content move began; null outside one.
+  const began = React.useRef<Began | null>(null);
+  // Compared by value: the store copies each frame it is given.
+  const writes = useWrittenElsewhere<string>(JSON.stringify(expand?.frame ?? null));
   const liveVideo = videoLiveSource === true && draft?.toolId === 'video.expand';
   const sourceSize = draft?.sourceSize ?? null;
   const view = expand?.view ?? null;
@@ -128,21 +111,6 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
   const cap = spec?.id === 'video.expand' ? Infinity : entry === undefined ? null : expandCapOf(entry);
   const drawn =
     expand !== null && view !== null && sourceSize !== null && cap !== null && draft !== null && node !== undefined && (!liveVideo || videoCanonicalURL === undefined || view.src === videoCanonicalURL);
-  // A frame not drawn holds no handle to release a drag on: a panel closed
-  // under it, a host gone, a source reset. A new opening starts with no view
-  // and no source size, so it ends a drag begun in the one before. Nor is it
-  // drawn before the model's catalog gives the long-side cap the handles stop at.
-  if (
-    gesture.current !== null &&
-    (!drawn ||
-      videoDisabled === true ||
-      (draft.toolId === 'video.expand' && (gesture.current.revision !== videoRevision || gesture.current.sourceEpoch !== videoSourceEpoch || gesture.current.seekEpoch !== videoSeekEpoch)) ||
-      expand.ratio !== gesture.current.ratio ||
-      JSON.stringify(expand.frame) !== JSON.stringify(gesture.current.last))
-  ) {
-    if (gesture.current.revision !== undefined && gesture.current.revision === videoRevision) cancelledVideoGesture.current = gesture.current;
-    gesture.current = null;
-  }
   if (!drawn) return null;
   const { frame, ratio, shift } = expand;
   const { box } = view;
@@ -153,160 +121,183 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
   };
   const exporting = draft.exporting;
 
-  /**
-   * A screen point on the canvas, off the grid nodes snap to.
-   * @param e - The pointer event.
-   * @returns The point in canvas pixels.
-   */
-  const onCanvas = (e: React.PointerEvent): { x: number; y: number } =>
-    screenToFlowPosition({ x: e.clientX, y: e.clientY }, { snapToGrid: false });
-
-  /**
-   * A canvas point as shares of the picture where its copy is drawn now.
-   * @param at - The point in canvas pixels.
-   * @param at.x - Across.
-   * @param at.y - Down.
-   * @returns The point.
-   */
-  const toShare = (at: { x: number; y: number }): { x: number; y: number } => ({
-    x: (at.x - origin.x) / box.width - shift.x,
-    y: (at.y - origin.y) / box.height - shift.y,
-  });
-
-  /**
-   * Write the frame and remember it as this drag's own.
-   * @param next - The frame.
-   * @param nextShift - How far the picture has moved.
-   * @param nextShift.x - Across, as a share of it.
-   * @param nextShift.y - Down, as a share of it.
-   */
-  const write = (next: ExpandFrame, nextShift: { x: number; y: number }): void => {
-    if (gesture.current !== null) gesture.current.last = next;
-    store.getState().setExpand({ frame: next, ratio, shift: nextShift });
-  };
-
-  /**
-   * Begin a drag.
-   * @param e - The pointer-down event.
-   * @param start - What the drag does.
-   */
-  const begin = (
-    e: React.PointerEvent,
-    start: { type: 'resize'; handle: CropHandle } | { type: 'move'; start: { x: number; y: number } },
-  ): void => {
-    if (e.button !== 0 || gesture.current !== null || exporting || videoDisabled === true) return;
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    gesture.current = { pointerId: e.pointerId, frame, ratio, last: frame, revision: videoRevision, sourceEpoch: videoSourceEpoch, seekEpoch: videoSeekEpoch, ...start };
-  };
-
-  /**
-   * Follow the pointer with the drag it began.
-   * @param e - The pointer-move event.
-   */
-  const onMove = (e: React.PointerEvent): void => {
-    const held = gesture.current;
-    if (held === null || e.pointerId !== held.pointerId) return;
-    if (held.type === 'resize') {
-      write(resizeFrame(held.frame, held.handle, toShare(onCanvas(e)), held.ratio, sourceSize, cap), shift);
-      return;
-    }
-    const at = onCanvas(e);
-    const delta = { x: (at.x - held.start.x) / box.width, y: (at.y - held.start.y) / box.height };
-    // A video's source stays put, so its frame moves around it (canvas design §4 expand row).
-    if (draft.toolId === 'video.expand') { write(moveFrame(held.frame, delta), shift); return; }
-    const next = moveSource(held.frame, delta);
-    write(next, { x: shift.x + (frame.x - next.x), y: shift.y + (frame.y - next.y) });
-  };
-
-  /**
-   * End the drag its own pointer began.
-   * @param e - The pointer-up or cancel event.
-   */
-  const onUp = (e: React.PointerEvent): void => {
-    const held = gesture.current;
-    if (held === null || e.pointerId !== held.pointerId) return;
-    gesture.current = null;
-    if (draft.toolId !== 'video.expand') return;
-    if (e.type === 'pointercancel') store.getState().setExpand({ frame: held.frame, ratio: held.ratio });
-    // A drag that ends on a frame equal to its start is no edit, though each move wrote a new frame object: committing
-    // it would add the unchanged frame as one more undo step.
-    else if (JSON.stringify(held.last) !== JSON.stringify(held.frame) && held.revision !== undefined && hostId !== null) onVideoFrameCommit?.(hostId, held.last, held.ratio, held.revision);
-  };
-
   const scale = handleScale(zoom);
   const grown = isExpanded(frame, sourceSize);
-  // A video expansion's label names the ratio in use, value names in English, then the size (demo outpaint-controls.tsx).
-  const target = spec?.id === 'video.expand' ? videoExpandLayout(frame, sourceSize, Infinity) : null;
-  const sourceLeft = -frame.x * box.width - scale; const sourceTop = -frame.y * box.height - scale;
-  const innerWidth = frame.width * box.width - 2 * scale; const innerHeight = frame.height * box.height - 2 * scale;
-  // The four outside bands of a live video, which leave the source box an unpainted hole the video's controls show through.
+  const isVideo = draft.toolId === 'video.expand';
+  // The picture the frame is measured from: the node's picture for a video, the moved copy for an image.
+  const at = { x: origin.x + shift.x * box.width, y: origin.y + shift.y * box.height };
+  /**
+   * A frame as the selection draws it, in the picture's pixels.
+   * @param next - The frame in shares of the source.
+   * @returns The rect.
+   */
+  const toRect = (next: ExpandFrame): CropRect => ({ x: next.x * box.width, y: next.y * box.height, width: next.width * box.width, height: next.height * box.height });
+  /**
+   * A selection back as a frame in shares of the source.
+   * @param rect - The rect in the picture's pixels.
+   * @returns The frame.
+   */
+  const toFrame = (rect: CropRect): ExpandFrame => ({ x: rect.x / box.width, y: rect.y / box.height, width: rect.width / box.width, height: rect.height / box.height });
+  /**
+   * The pointer in canvas pixels from the picture as it stood when the running gesture began, off the grid nodes snap to:
+   * the frame's own space, held still while a content move shifts the picture's copy.
+   * @param clientX - The pointer's x.
+   * @param clientY - The pointer's y.
+   * @returns The point.
+   */
+  const toBoxPoint = (clientX: number, clientY: number): BoxPoint => {
+    const p = screenToFlowPosition({ x: clientX, y: clientY }, { snapToGrid: false });
+    const held = began.current?.shift ?? shift;
+    return { x: p.x - origin.x - held.x * box.width, y: p.y - origin.y - held.y * box.height };
+  };
+  /**
+   * Writes a frame to the session as this frame's own write.
+   * @param next - The frame.
+   * @param nextRatio - Its preset.
+   * @param nextShift - How far the picture has moved, as shares of it.
+   * @param nextShift.x - Across.
+   * @param nextShift.y - Down.
+   */
+  const write = (next: ExpandFrame, nextRatio: ExpandRatio, nextShift: { x: number; y: number }): void => {
+    writes.wrote(JSON.stringify(next));
+    store.getState().setExpand({ frame: next, ratio: nextRatio, shift: nextShift });
+  };
+  /**
+   * Where the running resize or move began, taken at its first step.
+   * @returns The start.
+   */
+  const start = (): Began => {
+    began.current ??= { frame, shift, ratio, revision: videoRevision, writes: writes.count };
+    return began.current;
+  };
+  /**
+   * Commits a video's frame to its draft when it changed since the gesture or key began, on the revision it began on.
+   * @param from - Where it began.
+   * @param next - The frame now.
+   * @param nextRatio - Its preset.
+   */
+  const commitVideo = (from: Began, next: ExpandFrame, nextRatio: ExpandRatio): void => {
+    // A drag that ends on its start is no edit, though each move wrote a new frame object: committing it would add the
+    // unchanged frame as one more undo step.
+    if (!isVideo || from.revision === undefined || hostId === null || JSON.stringify(next) === JSON.stringify(from.frame)) return;
+    if (store.getState().miniTool?.toolId !== 'video.expand') return;
+    onVideoFrameCommit?.(hostId, next, nextRatio, from.revision);
+  };
+  /**
+   * A handle pulled to the pointer, held to the expand's rules: the frame wraps the source, keeps the preset and stays
+   * within the long-side cap (`resizeFrame`, as the handles always were).
+   * @param from - The frame at the press, in the picture's pixels.
+   * @param handle - The handle.
+   * @param pointer - The pointer in the frame's space.
+   * @returns The frame allowed, in the picture's pixels.
+   */
+  const resizeTo = (from: CropRect, handle: CropHandle, pointer: BoxPoint): CropRect =>
+    toRect(resizeFrame(toFrame(from), handle, { x: pointer.x / box.width, y: pointer.y / box.height }, ratio, sourceSize, cap));
+  /**
+   * Shows a resize as it runs.
+   * @param rect - The frame now; null never comes from a resize.
+   */
+  const onPreview = (rect: CropRect | null): void => {
+    if (rect === null) return;
+    start();
+    write(toFrame(rect), ratio, shift);
+  };
+  /**
+   * Keeps a finished resize or key resize; Delete takes the frame back to the source's own size.
+   * @param rect - The frame, or null for the source's own size.
+   */
+  const onCommit = (rect: CropRect | null): void => {
+    const from = start();
+    began.current = null;
+    const next = rect === null ? ORIGINAL_FRAME : toFrame(rect);
+    const nextRatio: ExpandRatio = rect === null ? 'free' : ratio;
+    write(next, nextRatio, rect === null ? { x: 0, y: 0 } : shift);
+    commitVideo(from, next, nextRatio);
+  };
+  /**
+   * Moves the content as it is dragged or stepped: the image's source inside its frame, or the frame around a live video,
+   * by the distance from the press; done keeps it.
+   * @param dx - Across, in canvas pixels.
+   * @param dy - Down, in canvas pixels.
+   * @param done - Whether the move ended.
+   */
+  const onMoveBy = (dx: number, dy: number, done: boolean): void => {
+    if (!grown) return;
+    const from = start();
+    if (done) began.current = null;
+    const delta = { x: dx / box.width, y: dy / box.height };
+    // A video's source stays put, so its frame moves around it (canvas design §4 expand row).
+    if (isVideo) {
+      const next = moveFrame(from.frame, delta);
+      write(next, from.ratio, from.shift);
+      if (done) commitVideo(from, next, from.ratio);
+      return;
+    }
+    const next = moveSource(from.frame, delta);
+    write(next, from.ratio, { x: from.shift.x + (from.frame.x - next.x), y: from.shift.y + (from.frame.y - next.y) });
+  };
+  /**
+   * Ends a resize or move that did not commit. Escape, leaving the window or being disabled puts the frame back; so does a
+   * video's change of source or seek, whose frame was only previewed, while a frame or revision written elsewhere stays.
+   * @param restore - Whether the selection frame asks for it back.
+   */
+  const onCancel = (restore: boolean): void => {
+    const from = began.current;
+    began.current = null;
+    if (from === null) return;
+    const untouched = writes.count === from.writes && from.revision === videoRevision;
+    if (restore || (isVideo && untouched)) write(from.frame, from.ratio, from.shift);
+  };
+  // The four outside bands of a live video, from the frame's corner in canvas pixels, which leave the source an unpainted hole its controls show through.
+  const frameWidth = frame.width * box.width; const frameHeight = frame.height * box.height;
+  const sourceLeft = -frame.x * box.width; const sourceTop = -frame.y * box.height;
   const bands = [
-    { side: 'top', left: 0, top: 0, width: innerWidth, height: sourceTop },
-    { side: 'bottom', left: 0, top: sourceTop + box.height, width: innerWidth, height: innerHeight - sourceTop - box.height },
+    { side: 'top', left: 0, top: 0, width: frameWidth, height: sourceTop },
+    { side: 'bottom', left: 0, top: sourceTop + box.height, width: frameWidth, height: frameHeight - sourceTop - box.height },
     { side: 'left', left: 0, top: sourceTop, width: sourceLeft, height: box.height },
-    { side: 'right', left: sourceLeft + box.width, top: sourceTop, width: innerWidth - sourceLeft - box.width, height: box.height },
+    { side: 'right', left: sourceLeft + box.width, top: sourceTop, width: frameWidth - sourceLeft - box.width, height: box.height },
   ];
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the click is only kept from the canvas
-    <div
-      data-testid='mini-tool-expand-frame'
-      // `pointer-events-auto` because the viewport hands pointer events back per node only.
-      className={`${TOOL_LAYER_CLASS} ${liveVideo ? 'pointer-events-none' : 'pointer-events-auto'} absolute touch-none border-solid border-background outline outline-foreground`}
-      onClick={stopNodeClick}
-      style={{
-        left: origin.x + (frame.x + shift.x) * box.width,
-        top: origin.y + (frame.y + shift.y) * box.height,
-        width: frame.width * box.width,
-        height: frame.height * box.height,
-        borderWidth: scale,
-        outlineWidth: scale,
-        // The background starts inside the border; a live video's is drawn by its bands, its outline above the node.
-        ...(liveVideo ? { borderColor: 'transparent', outlineStyle: 'none' as const } : checkerboardStyle(scale, { x: -(frame.x + shift.x) * box.width - scale, y: -(frame.y + shift.y) * box.height - scale })),
-      }}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-      onContextMenu={(e) => {
-        e.stopPropagation();
-        onNodeContextMenu(e, node.internals.userNode);
-      }}
+    <SelectionFrame
+      testIdPrefix='mini-tool-expand'
+      at={at}
+      box={box}
+      rect={toRect(frame)}
+      ratio={ratio === 'free' ? null : ratioValue(ratio)}
+      zoom={zoom}
+      outside={liveVideo ? 'none' : 'checker'}
+      tone='selected'
+      drawable={false}
+      toBoxPoint={toBoxPoint}
+      resizeTo={resizeTo}
+      onMoveBy={onMoveBy}
+      onPreview={onPreview}
+      onCommit={onCommit}
+      onCancel={onCancel}
+      writtenElsewhere={`${writes.count}|${videoRevision ?? ''}|${videoSourceEpoch ?? ''}|${videoSeekEpoch ?? ''}|${ratio}`}
+      disabled={exporting || videoDisabled === true}
+      passThrough={liveVideo}
+      zIndex={liveVideo ? VIEWPORT_TOP_Z : undefined}
+      onContextMenu={(event) => { event.stopPropagation(); onNodeContextMenu(event, node.internals.userNode); }}
+      behind={liveVideo ? (startMove) => (
+        // `pointer-events-auto` on the bands because the viewport hands pointer events back per node only.
+        <div data-testid='video-expand-background' className='pointer-events-none absolute' style={{ left: frame.x * box.width, top: frame.y * box.height, width: frameWidth, height: frameHeight }}>
+          {bands.filter((band) => band.width > 0 && band.height > 0).map(({ side, ...band }) => <div key={side} data-testid={`video-expand-background-${side}`} role='presentation' className={`pointer-events-auto absolute ${grown && !exporting ? 'cursor-move' : ''}`} style={{ ...band, zIndex: node.internals.z - 1, ...checkerboardStyle(scale, { x: sourceLeft - band.left, y: sourceTop - band.top }) }} onPointerDown={(event) => { if (grown) startMove(event); }} />)}
+        </div>
+      ) : undefined}
     >
-      {liveVideo ? <>
-        <div className='pointer-events-none absolute border-solid border-background outline outline-foreground' style={{ left: -scale, top: -scale, width: frame.width * box.width, height: frame.height * box.height, borderWidth: scale, outlineWidth: scale, zIndex: VIEWPORT_TOP_Z }} />
-        {bands.filter((band) => band.width > 0 && band.height > 0).map(({ side, ...band }) => <div key={side} data-testid={`video-expand-background-${side}`} className={`pointer-events-auto absolute ${grown && !exporting ? 'cursor-move' : ''}`} style={{ ...band, zIndex: node.internals.z - 1, ...checkerboardStyle(scale, { x: sourceLeft - band.left, y: sourceTop - band.top }) }} onPointerDown={(event) => { if (grown) begin(event, { type: 'move', start: onCanvas(event) }); }} />)}
-      </> : null}
-      {spec?.id === 'video.expand' || view.src === null ? null : (
+      {isVideo || view.src === null ? undefined : (startMove) => (
         <img
           data-testid='mini-tool-expand-source'
-          src={view.src}
+          src={view.src ?? undefined}
           alt=''
           draggable={false}
-          className={`absolute select-none ${grown && !exporting ? 'cursor-move' : ''}`}
-          // Placed from inside the frame's border, so the border is taken off
-          // to keep the copy at the picture's own place.
-          style={{
-            left: -frame.x * box.width - scale,
-            top: -frame.y * box.height - scale,
-            width: box.width,
-            height: box.height,
-          }}
-          onPointerDown={(e) => {
-            if (grown) begin(e, { type: 'move', start: onCanvas(e) });
-          }}
+          className={`absolute touch-none select-none ${grown && !exporting ? 'cursor-move' : ''}`}
+          // Placed from inside the frame's border, so the border is taken off to keep the copy at the picture's own place.
+          style={{ left: -frame.x * box.width - scale, top: -frame.y * box.height - scale, width: box.width, height: box.height }}
+          onPointerDown={(e) => { if (grown) startMove(e); }}
         />
       )}
-      {target !== null ? <span data-testid='mini-tool-expand-size' className='pointer-events-none absolute left-1 top-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'top left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? 'Free' : ratio} · ${formatResolution(target.width, target.height)}`}</span> : null}
-      {CROP_HANDLES.map(({ id, className }) => (
-        <div
-          key={id}
-          data-testid={`mini-tool-expand-handle-${id}`}
-          // Round while the frame is free, square while a ratio holds it.
-          className={`${liveVideo ? 'pointer-events-auto ' : ''}absolute h-2 w-2 border border-foreground bg-background ${ratio === 'free' ? 'rounded-full ' : ''}${className}`}
-          style={{ scale: String(scale), zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}
-          onPointerDown={(e) => begin(e, { type: 'resize', handle: id })}
-        />
-      ))}
-    </div>
+    </SelectionFrame>
   );
 }
