@@ -97,7 +97,7 @@ export function ChatEmpty({
               size={null}
               disabled={frozen}
               onClick={() => onQuickAction?.(label)}
-              className='flex min-h-[var(--btn-inline)] items-center whitespace-normal rounded-full border border-border bg-transparent px-3 py-1 text-xs text-foreground transition-colors hover-enabled:bg-accent'
+              className='flex min-h-[var(--btn-inline)] items-center whitespace-normal rounded-full border border-border bg-transparent px-3 py-1 text-xs text-foreground transition-colors hover-enabled:bg-accent [word-break:auto-phrase]'
               data-testid={`chat-empty-qa-${id}`}
             >
               {label}
