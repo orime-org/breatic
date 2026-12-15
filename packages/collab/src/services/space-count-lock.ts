@@ -33,10 +33,8 @@
  * under a second); a stall past the TTL means the whole system is already
  * severely degraded. This is the standard TTL-lock tradeoff.
  */
-import { randomUUID } from "node:crypto";
-import { createLogger, getCollabRedis, env } from "@breatic/core";
-
-const logger = createLogger("space-count-lock");
+import { env } from "@breatic/core";
+import { withCollabLock } from "@collab/services/collab-lock.js";
 
 /**
  * Lock time-to-live (seconds) — crash safety net so a holder that dies
@@ -48,12 +46,6 @@ const logger = createLogger("space-count-lock");
  */
 const LOCK_TTL_SECONDS = 30;
 
-/**
- * Check-and-del release: DEL the lock ONLY if it still holds our token,
- * so an expired-then-reacquired lock is never deleted by its old holder.
- */
-const RELEASE_SCRIPT =
-  "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 /**
  * Default acquire attempts before giving up. With the 100 ms delay this waits
  * about five seconds, so creates, restores and deletes that collaborators fire
@@ -90,15 +82,6 @@ export function spaceCountLockKey(projectId: string): string {
 }
 
 /**
- * Sleep for `ms` milliseconds.
- * @param ms - Delay in milliseconds.
- * @returns Resolves after the delay.
- */
-function delay(ms: number): Promise<void> {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
-/**
  * Run `fn` while holding a per-project distributed lock so the Space RPCs that
  * change the Space count are serialized across collab instances.
  *
@@ -120,45 +103,14 @@ export async function withSpaceCountLock<T>(
   fn: () => Promise<T>,
   opts?: { ttlSeconds?: number; retryAttempts?: number; retryDelayMs?: number },
 ): Promise<T> {
-  const ttl = opts?.ttlSeconds ?? LOCK_TTL_SECONDS;
-  const attempts = opts?.retryAttempts ?? DEFAULT_RETRY_ATTEMPTS;
-  const retryDelayMs = opts?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
-  const redis = getCollabRedis();
-  const key = spaceCountLockKey(projectId);
-  const token = randomUUID();
-
-  let acquired = false;
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    const res = await redis.set(key, token, "EX", ttl, "NX");
-    if (res === "OK") {
-      acquired = true;
-      break;
-    }
-    if (attempt < attempts - 1) {
-      await delay(retryDelayMs);
-    }
-  }
-  if (!acquired) {
-    throw new SpaceCountLockBusyError(projectId);
-  }
-
-  try {
-    return await fn();
-  } finally {
-    // Fenced release: only DEL if we still own the lock (see RELEASE_SCRIPT).
-    //
-    // Swallowed on purpose. A throw inside `finally` REPLACES whatever the
-    // critical section returned, so an unreachable Redis would turn a change
-    // that already broadcast into an internal error carrying Redis's own
-    // words. The lock's TTL means a release that never happened costs a
-    // short wait, not correctness — which is the cheaper of the two.
-    try {
-      await redis.eval(RELEASE_SCRIPT, 1, key, token);
-    } catch (releaseError) {
-      logger.warn(
-        { err: releaseError, projectId, key },
-        "space_count_lock_release_failed",
-      );
-    }
-  }
+  return await withCollabLock(
+    spaceCountLockKey(projectId),
+    fn,
+    {
+      ttlSeconds: opts?.ttlSeconds ?? LOCK_TTL_SECONDS,
+      retryAttempts: opts?.retryAttempts ?? DEFAULT_RETRY_ATTEMPTS,
+      retryDelayMs: opts?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS,
+    },
+    () => new SpaceCountLockBusyError(projectId),
+  );
 }
