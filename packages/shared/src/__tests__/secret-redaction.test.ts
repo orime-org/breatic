@@ -184,23 +184,20 @@ describe("redactText", () => {
   });
 
   it("grows linearly on long runs shaped like tokens and key blocks", () => {
-    const timed = (times: number): number => {
-      const started = performance.now();
-      redactText("eyJ-".repeat(6_250 * times));
-      redactText("-----BEGIN PRIVATE KEY-----".repeat(1_000 * times));
-      return performance.now() - started;
+    // The fastest of three runs at each size, so a busy machine's pauses do not count.
+    const fastest = (times: number): number => {
+      let best = Infinity;
+      for (let run = 0; run < 3; run++) {
+        const started = performance.now();
+        redactText("eyJ-".repeat(6_250 * times));
+        redactText("-----BEGIN PRIVATE KEY-----".repeat(1_000 * times));
+        best = Math.min(best, performance.now() - started);
+      }
+      return best;
     };
-    // Both sizes are timed in turn within each round, so a busy machine slows them alike, and the fastest of five
-    // rounds at each size counts.
-    let small = Infinity;
-    let large = Infinity;
-    for (let round = 0; round < 5; round++) {
-      small = Math.min(small, timed(1));
-      large = Math.min(large, timed(16));
-    }
     // Sixteen times the text measured about 26 times the time, and a quadratic scan about 270. The bound sits about
     // three times from each, so a busy runner's noise crosses neither.
-    expect(large).toBeLessThan(small * 80);
+    expect(fastest(16)).toBeLessThan(fastest(1) * 80);
   });
 
   it("keeps the lines after a credential header whose value is empty", () => {
