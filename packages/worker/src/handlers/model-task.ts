@@ -13,14 +13,14 @@
 
 import { getStorageAdapter, getUnderstandConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
-  assetRepo, assetService, createUsageRecorder, draftRefOf, keysById, provider, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
+  assetRepo, assetService, createUsageRecorder, draftRefOf, keysById, provider, RESULT_STEP, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
 } from "@breatic/domain";
 import { DRAFT_FINAL_MODEL, draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
-import { cellStep, RESULT_STEP } from "@worker/handlers/result-step.js";
+import { cellStep } from "@worker/handlers/result-step.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";

@@ -3,8 +3,6 @@
 
 import { RESULT_STEP, upstreamStepRepo } from "@breatic/domain";
 
-export { RESULT_STEP };
-
 /**
  * A cell's result step.
  * @param taskId - The task.
