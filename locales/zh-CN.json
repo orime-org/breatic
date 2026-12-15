@@ -110,6 +110,7 @@
     },
     "canvas": {
       "prompt_not_taken": "这个模型在当前设置下不接受风格。去掉风格后再生成。",
+      "output_count_not_offered": "请选择 {model} 支持的结果个数：{counts}。",
       "model_requires_source": "这个模型需要源输入，请先连接一个图片、视频或音频节点",
       "too_many_inputs": "这个模型这类输入最多接受 {limit} 个，实际给了 {actual, number} 个",
       "param_too_short": "先填写{name}",
@@ -309,6 +310,7 @@
         "prompt": "文本",
         "negative_prompt": "反向提示词",
         "lyrics": "歌词",
+        "style": "风格",
         "video": "视频",
         "audio": "音频"
       }
@@ -994,6 +996,9 @@
       "musicLyricsPlaceholder": "写下歌词",
       "musicStyleLabel": "风格",
       "musicLyricsLabel": "歌词",
+      "promptLabel": {
+        "songDescription": "歌曲描述"
+      },
       "lyricsMissing": "先写下歌词",
       "refuseExecuteNoStyle": "先写下风格",
       "refuseExecuteNoReference": "先挑一段整曲或人声",
@@ -1079,7 +1084,16 @@
         "background_mode": "背景",
         "instructions": "表达指示",
         "glossaries": "术语表",
-        "split": "拆成"
+        "split": "拆成",
+        "mode": "生成依据",
+        "instrumental": "纯音乐",
+        "version": "版本",
+        "title": "歌名",
+        "style": "风格",
+        "negative_tags": "排除风格",
+        "vocal_gender": "人声性别",
+        "max_mode": "Max 模式",
+        "continue_at": "续写起点"
       },
       "paramField": {
         "speaker": "名字",
@@ -1483,6 +1497,10 @@
         }
       },
       "audio": {
+        "extend": {
+          "label": "续写",
+          "prompt": "接着唱的歌词，例如 [Verse] …"
+        },
         "separate": {
           "label": "音轨分离"
         },

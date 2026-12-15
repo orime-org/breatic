@@ -91,6 +91,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // No model here makes several results a request.
+  modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   // The real job name the worker routes run steps by.
   RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   // The real wake-up time, driven by the config mock above.

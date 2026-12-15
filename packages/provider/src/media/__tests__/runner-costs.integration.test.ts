@@ -1385,6 +1385,8 @@ describe("a run's billed answers on OpenRouter's synchronous image and speech AP
         const billedAs: string[] = [];
         let anonymous = 0;
         let settleAll = false;
+        // A lookup whose last answer was busy failed after the transport's sends: its cost is missing, not asked again.
+        const billingFailed = new Map<string, boolean>();
         const usdOf = (id: string): number => 2 ** -Number(id.replace(/^\D+/, ""));
         const bill = (prefix: string): string => {
           const id = `${prefix}${++n}`;
@@ -1395,6 +1397,7 @@ describe("a run's billed answers on OpenRouter's synchronous image and speech AP
           if (path === "/api/v1/generation") {
             const id = new URLSearchParams(query).get("id") ?? "";
             const next = settleAll ? "settled" : s.generations[at.generations++] ?? "settled";
+            billingFailed.set(id, next === "busy");
             if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
             return { status: 200, body: { data: { id, total_cost: next === "settled" ? usdOf(id) : null } } };
           }
@@ -1489,8 +1492,9 @@ describe("a run's billed answers on OpenRouter's synchronous image and speech AP
           expect(cost.upstream).toBe(id!.startsWith("gen-") ? "openrouter" : "ws");
           identified.push(id!);
         }
-        expect(identified.sort()).toEqual([...billedAs].sort());
-        expect(missing).toBe(anonymous);
+        const unread = billedAs.filter((id) => billingFailed.get(id) === true);
+        expect(identified.sort()).toEqual(billedAs.filter((id) => !unread.includes(id)).sort());
+        expect(missing).toBe(anonymous + unread.length);
         // A lookup left pending is rated the same way, once, when OpenRouter or WaveSpeed answers it.
         settleAll = true;
         for (const cost of pending) {

@@ -10,7 +10,7 @@
  * display name.
  */
 
-import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, proposalMarkSegments, runsOnRun, slotEdgesInto } from '@breatic/shared';
+import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, outputCountFor, proposalMarkSegments, runsOnRun, slotEdgesInto } from '@breatic/shared';
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
 
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
@@ -370,10 +370,11 @@ function wordsOf(segments: readonly PromptSegment[], names: readonly string[]): 
  * changes with the settings and words that change, the nodes it generates
  * again with nothing changed, and the nodes and edges it deletes.
  * @param proposal - The proposal the card draws.
+ * @param catalog - The model catalog, which says the count a node setting none runs at; undefined while it loads.
  * @returns The edits.
  * @throws {never} Never.
  */
-export function editsOf(proposal: CanvasProposal): CanvasEdits {
+export function editsOf(proposal: CanvasProposal, catalog?: ModelCatalog): CanvasEdits {
   const names = proposal.nodes.map((node) => node.name);
   /**
    * The lyrics the proposal writes into a node: one @ per text node wired into its lyrics box, a line each.
@@ -409,8 +410,8 @@ export function editsOf(proposal: CanvasProposal): CanvasEdits {
       const held = slot === undefined ? [] : readSlotPicks(slot, was?.slots?.[endsOn]?.[param]);
       settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: held.map(({ url }) => url.split('/').pop() ?? url).join(', ') || NOTHING, after: after.join(', ') || NOTHING });
     }
-    // A node that sets no count asks for one.
-    const count = was?.outputCount ?? 1;
+    // A node runs at the count it holds when its model offers it, else at one request's worth (inner#2370).
+    const count = outputCountFor(was?.outputCount, entryOf(catalog, was?.model)?.outputs_per_run);
     if (node.outputCount !== undefined && count !== node.outputCount) settings.push({ field: 'outputCount', before: shown(count), after: shown(node.outputCount) });
     // One prompt or shots sent to a clip turn Multi-shot off or on.
     const multiShot = node.shots !== undefined;

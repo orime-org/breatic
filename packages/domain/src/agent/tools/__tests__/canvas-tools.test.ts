@@ -572,6 +572,12 @@ describe("what the rendered answer tells the model", () => {
     expect(renderGenerationModelsForModel(answer)).toMatch(/credits per 1000 characters of prompt/);
   });
 
+  it("says how many results one request of a model makes and the counts it takes (inner#2370)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "t2m" }));
+    expect(said).toMatch(/\(suno-generate-song\)[^\n]*Makes 2 results a request, so outputCount takes 2 or 4; 2 when left out\./);
+    expect(said).not.toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*results a request/);
+  });
+
   it("names a model's vendor limit on the prompt, so a long script goes to a model that takes it (inner#2160)", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
     expect(renderGenerationModelsForModel(answer)).toMatch(/\(gemini-3\.8-flash-text-to-speech\)[^\n]*takes at most 4000 bytes \(UTF-8\) in the prompt/);

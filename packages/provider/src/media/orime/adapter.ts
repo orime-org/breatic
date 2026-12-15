@@ -186,6 +186,7 @@ const STEPS: MediaAdapter["steps"] = {
   upload_reference: upload,
   upload_melody: upload,
   vocal: upload,
+  suno_task: upload,
   voice: {
     // The run's own call registers the voice under the name the run gave it; the gateway answers its reference.
     body: (context) => ({ ...buildBody(context.binding, { params: context.params, prompt: "" }), custom_voice_id: context.customVoiceId }),
@@ -208,6 +209,7 @@ const STEP_MODELS: MediaAdapter["stepModels"] = {
   vocal: "mureka-vocal-clone",
   speak: "minimax-speech-2.8-hd",
   rig: "tripo-rig",
+  suno_task: "suno-upload-task",
 };
 
 /** Our gateway, as the runner and cost lookups reach it. */

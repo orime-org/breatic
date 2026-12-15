@@ -1,0 +1,33 @@
+{
+  "model": "suno-stems-all",
+  "upstream": "orime",
+  "model_id": "suno-stems-all",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "suno-stems-all",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "orf_00000000000000000000000000000001"
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "kind": "suno_task",
+      "endpoint": "suno-upload-task",
+      "body": {
+        "model": "suno-upload-task",
+        "input": {
+          "audio": "https://example.com/audio.mp3"
+        }
+      },
+      "run": 0
+    }
+  ]
+}

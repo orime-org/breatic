@@ -76,6 +76,7 @@ const MUSE = "muse-image-edit";
 const HEAD = "omnihuman-1.5";
 const SCORE = "sonilo-video-to-music";
 const SONG = "mureka-v9.5-generate-song";
+const SUNO = "suno-generate-song";
 const TTS = "realtime-tts-2";
 const SHOTS = "kling-v4.0-text-to-video";
 const VID = "minimax-h3-image-to-video";
@@ -630,6 +631,11 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     meets: group([gen("image", "t2i", T2I, { outputCount: 3 })]),
     states: ["outputCount 3 is not a count the image panel offers; it takes 1, 2, 4."],
     fix: group([gen("image", "t2i", T2I, { outputCount: 2 })]),
+  }, {
+    // Suno makes two songs a request, so it takes multiples of two (inner#2370).
+    meets: group([gen("audio", "t2m", SUNO, { outputCount: 1 })]),
+    states: [`outputCount 1 is not a count the audio panel offers on "${SUNO}", which makes 2 results a request; it takes 2, 4.`],
+    fix: group([gen("audio", "t2m", SUNO, { outputCount: 2 })]),
   }],
   "lines-missing": [{
     meets: group([gen("audio", "tts", DUO, { params: { speakers: PAIR }, prompt: [{ text: "Ava: Hi.\nLeo: Hello." }] })]),

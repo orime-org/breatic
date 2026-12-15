@@ -46,7 +46,10 @@ export interface EstimateInput {
    * slots are `fill: tool`).
    */
   readonly sources?: readonly string[];
-  /** How many results the run asks for (inner#2037); one when absent. Each is its own request, priced the same. */
+  /**
+   * How many results the run asks for (inner#2037); one request's worth when absent. Each request is priced the same,
+   * and makes one result or, on a model with `outputs_per_run`, that many.
+   */
   readonly outputCount?: number;
 }
 
@@ -190,13 +193,16 @@ export function sumEstimates(prices: readonly (CreditEstimate | undefined)[]): E
 }
 
 /**
- * An estimate of one result scaled to the results a run asks for (inner#2037): every result is one more request
- * priced like the first, rounded up to the cent once on the total.
- * @param estimate - The estimate of one result, or undefined without one.
- * @param outputCount - How many results the run asks for; one when absent.
+ * An estimate of one request scaled to the results a run asks for (inner#2037): each request after the first is priced
+ * like it, rounded up to the cent once on the total. A request makes one result, or `perRun` of them on a model that
+ * makes several (inner#2370: Suno's two songs), so a run asks for `outputCount / perRun` requests, rounded up.
+ * @param estimate - The estimate of one request, or undefined without one.
+ * @param outputCount - How many results the run asks for; one request's worth when absent.
+ * @param perRun - How many results one request makes; one when absent.
  * @returns The estimate of the whole run, or undefined without one.
  */
-export function estimateForResults(estimate: CreditEstimate | undefined, outputCount: number | undefined): CreditEstimate | undefined {
-  if (estimate === undefined || outputCount === undefined || outputCount === 1) return estimate;
-  return { credits: ceilToCreditCent(estimate.credits * outputCount), bound: estimate.bound };
+export function estimateForResults(estimate: CreditEstimate | undefined, outputCount: number | undefined, perRun?: number): CreditEstimate | undefined {
+  const requests = outputCount === undefined ? 1 : Math.ceil(outputCount / (perRun ?? 1));
+  if (estimate === undefined || requests === 1) return estimate;
+  return { credits: ceilToCreditCent(estimate.credits * requests), bound: estimate.bound };
 }

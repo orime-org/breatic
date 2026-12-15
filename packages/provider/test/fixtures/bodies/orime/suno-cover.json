@@ -1,0 +1,27 @@
+{
+  "model": "suno-cover",
+  "upstream": "orime",
+  "model_id": "suno-cover",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "mode": "description",
+        "instrumental": false,
+        "version": "v6"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "suno-cover",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "mode": "description",
+          "instrumental": false,
+          "version": "v6"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

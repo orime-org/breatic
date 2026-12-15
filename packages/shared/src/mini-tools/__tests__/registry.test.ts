@@ -84,6 +84,8 @@ const BATCH_ONE = {
     "audio.reverb",
     "audio.voice",
     "audio.pitch",
+    // inner#2370: Suno's continuation, before the split.
+    "audio.extend",
     "audio.separate",
   ],
 } as const;

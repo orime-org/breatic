@@ -39,6 +39,7 @@ import {
   RELAXED_MODERATION,
   encodeTaskFailure,
   extractPromptText,
+  outputCountsFor,
   t,
   type ConsentSnapshot,
   type TaskCreateInput,
@@ -155,6 +156,17 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   }
   // A model no upstream here can serve, or a route through one it is not offered on.
   const entry = model === undefined ? undefined : catalogEntryOf(getModelCatalog(), model);
+  // A model whose one request makes several results takes only multiples of them, from one request's worth (inner#2370).
+  const offered = outputCountsFor(entry?.outputs_per_run);
+  if (entry !== undefined && outputCount !== undefined && !(offered.counts as readonly number[]).includes(outputCount)) {
+    return {
+      reason: "input_refused",
+      detail: { model: entry.display_name },
+      error: new ValidationError(t("server.canvas.output_count_not_offered", { model: entry.display_name, counts: offered.counts.join(", ") })),
+      log: { reason: "output_count_not_offered", outputCount, offered: offered.counts },
+    };
+  }
+  const counts = outputCount ?? offered.initial;
   // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
   const keys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name);
   const route = keys === null ? asked : runRoute(keys, asked);
@@ -176,7 +188,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
     };
   }
   // #1521: a run no upstream here takes (too long a text, too many lines) is refused naming the limit.
-  const estimateInput = { params, prompt: extractPromptText(params.prompt ?? params.text), outputCount: outputCount ?? 1 };
+  const estimateInput = { params, prompt: extractPromptText(params.prompt ?? params.text), outputCount: counts };
   if (entry !== undefined) {
     const refused = await inputRefusalFor(entry.name, estimateInput, route, onAccount);
     if (refused !== null) {
@@ -198,8 +210,9 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
     return refusal;
   }
   // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-  // The count rides to the worker, which sends one request per result (inner#2037).
-  const counted = outputCount === undefined ? params : { ...params, output_count: outputCount };
+  // The count rides to the worker, which sends one request per result, or per `outputs_per_run` results on a model
+  // that makes several a request (inner#2037, inner#2370).
+  const counted = outputCount === undefined && counts === 1 ? params : { ...params, output_count: counts };
   return { runParams: route === undefined ? counted : { ...counted, route }, keys, credits };
 }
 

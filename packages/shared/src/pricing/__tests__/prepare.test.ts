@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { extractPromptText } from "@shared/agent/extract-prompt";
-import { creditEstimateOf, prepareRunParams, type PreparableModel } from "@shared/pricing";
+import { creditEstimateOf, estimateForResults, prepareRunParams, type PreparableModel } from "@shared/pricing";
 
 const PANEL: PreparableModel = {
   takes_prompt: true,
@@ -130,5 +130,19 @@ describe("creditEstimateOf", () => {
 
   it("is no estimate when no upstream can serve the run", () => {
     expect(creditEstimateOf(null, 1)).toBeUndefined();
+  });
+});
+
+describe("estimateForResults", () => {
+  const one = { credits: 5, bound: "exact" as const };
+
+  it("prices each result as a request of its own on a model that makes one a request", () => {
+    expect(estimateForResults(one, 4)).toEqual({ credits: 20, bound: "exact" });
+  });
+
+  it("prices the requests a count needs on a model that makes two a request (inner#2370)", () => {
+    expect(estimateForResults(one, 2, 2)).toEqual(one);
+    expect(estimateForResults(one, 4, 2)).toEqual({ credits: 10, bound: "exact" });
+    expect(estimateForResults(one, undefined, 2)).toEqual(one);
   });
 });

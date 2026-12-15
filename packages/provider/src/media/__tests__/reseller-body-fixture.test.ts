@@ -25,7 +25,7 @@ interface BodySample {
 const BODIES = resolve(__dirname, "../../../test/fixtures/bodies");
 const config = shipped();
 const catalogModels = catalog().models;
-const offered = new Map(catalogModels.map((m) => [m.name, m.params as Record<string, { values?: unknown[]; min?: number; max?: number; accepts?: string; fill?: string }>]));
+const offered = new Map(catalogModels.map((m) => [m.name, m.params as Record<string, { values?: unknown[]; min?: number; max?: number; accepts?: string; fill?: string; when?: unknown }>]));
 /** Per model, the params of which a run must carry at least one, per mode, as the catalog lists them. */
 const sourceGroups = new Map(catalogModels.map((m) => [m.name, m.source_groups ?? []] as const));
 const resellers = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream !== "wavespeed").map((binding) => ({ model, binding, schema: true })));
@@ -76,9 +76,10 @@ describe.each(cases)("the request bodies of $model on $binding.upstream", ({ mod
     expect(await takes(model, binding, { ...first.params, [seeded]: [`https://example.com/${seeded}`] }, first.prompt), JSON.stringify(group)).toBe(false);
   });
 
+  // An editor box under a condition (Suno's own lyrics, inner#2370) is drawn, and sent, only while it holds.
   it("start from a run carrying each param the panel always sends, the text the editor holds", () => {
     const first = sample.runs[0]!.params;
-    const editor = Object.entries(offered.get(model) ?? {}).filter(([, p]) => p.fill === "editor").map(([name]) => name);
+    const editor = Object.entries(offered.get(model) ?? {}).filter(([, p]) => p.fill === "editor" && p.when === undefined).map(([name]) => name);
     expect(editor.filter((name) => typeof first[name] !== "string" || first[name] === "")).toEqual([]);
   });
 
