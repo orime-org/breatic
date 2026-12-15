@@ -534,7 +534,6 @@ function OpenMiniToolPanel({
   // Escape closes the panel; a running pick takes the press first.
   useEscapeInSpace(pickSession === null, closeActivePanel);
 
-  // A draft lands on the tool's new node, whose generation panel makes its final (inner#2410).
   // A draft lands on a new node, whose generation panel makes its final (inner#2410); the sentence is read by value so a
   // locale switch rebuilds it.
   const draftNote = params.draft === true ? t('canvas.generatePanel.draft.toolNote') : undefined;
