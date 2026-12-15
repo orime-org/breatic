@@ -403,7 +403,7 @@ describe("a value the gateway answers beside the files (inner#2410)", () => {
     });
     const { run } = runner();
     const { answer } = await driven(run, await plan(run, "image", { prompt: "a fox", params: { ratio: "16:9" } }), { bounds: live });
-    const done = expectState(answer, "done") as Extract<MediaAnswer, { state: "done" }> & { values?: string[] };
+    const done = expectState(answer, "done");
     expect(done.outputs).toEqual([{ kind: "url", url: "https://gw.test/files/task_draft/0" }]);
     expect(done.values).toEqual([DRAFT_REF]);
   });
@@ -416,7 +416,7 @@ describe("a value the gateway answers beside the files (inner#2410)", () => {
     });
     const { run } = runner();
     const { answer } = await driven(run, await plan(run, "image", { prompt: "a fox" }), { bounds: live });
-    const done = expectState(answer, "done") as Extract<MediaAnswer, { state: "done" }> & { values?: string[] };
+    const done = expectState(answer, "done");
     expect(done.outputs).toEqual([{ kind: "url", url: "https://gw.test/files/task_plain/0" }]);
     expect(done.values ?? []).toEqual([]);
   });
