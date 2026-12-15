@@ -721,7 +721,7 @@ function RectSideInput({ side, value, onCommit }: RectSideInputProps): React.JSX
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
       }}
-      className='h-8 min-w-0 flex-1 text-xs tabular-nums md:text-xs'
+      className='h-[var(--control-height)] min-w-0 flex-1 text-xs tabular-nums md:text-xs'
     />
   );
 }

@@ -137,6 +137,8 @@ describe('MiniToolPanel', () => {
   it('names the two size fields width and height in the user language, with nothing between them', () => {
     mount({ spec: tool('image.crop'), params: { aspect: 'free', rect: null } });
     expect(screen.getByLabelText('W')).toBe(screen.getByTestId('mini-tool-rect-w'));
+    // One field height across the mini-tool panels (inner#2263 visual adversary item 7).
+    expect(screen.getByTestId('mini-tool-rect-w')).toHaveClass('h-[var(--control-height)]');
     expect(screen.getByLabelText('H')).toBe(screen.getByTestId('mini-tool-rect-h'));
     expect(screen.queryByText('×')).toBeNull();
     cleanupAll();
