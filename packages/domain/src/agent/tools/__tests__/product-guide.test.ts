@@ -102,6 +102,7 @@ function messageCalls(): MessageCall[] {
     joinCap: getMiniToolsConfig().join_max_clips,
     sampleCanvas: "Board",
     sampleNode: "Hero",
+    sampleAgent: "Scout",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
