@@ -77,3 +77,21 @@ describe('the draft badge on a read-only canvas', () => {
     expect(session.panelKind).toBe('generateVideo');
   });
 });
+
+describe('the draft badge on a node that is not selected', () => {
+  it('reads at full strength as a button, never muted', async () => {
+    renderBadge(false);
+    const badge = await screen.findByTestId('draft-badge');
+    expect(badge.tagName).toBe('BUTTON');
+    expect(badge).toHaveClass('text-foreground');
+    expect(badge).not.toHaveClass('text-muted-foreground');
+  });
+
+  it('reads at full strength as text on a read-only canvas, never muted', async () => {
+    renderBadge(true);
+    const badge = await screen.findByTestId('draft-badge');
+    expect(badge.tagName).toBe('SPAN');
+    expect(badge).toHaveClass('text-foreground');
+    expect(badge).not.toHaveClass('text-muted-foreground');
+  });
+});

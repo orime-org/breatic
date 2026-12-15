@@ -318,11 +318,11 @@ describe('a draft holds the resolution at 480p (acceptance 1; design 5.4 forced 
     expect(estimated.filter((e) => e.model === SEEDANCE.name).at(-1)?.params.draft).toBe(true);
   });
 
-  it('says only the draft and 480p on the params pill, nothing of the ratio, the duration or the audio', async () => {
+  it('names the draft first on the params pill, then the ratio, 480p and the duration', async () => {
     await openPanel(seedanceNode({ draft: true, resolution: '1080p', aspect_ratio: '9:16', duration: 8 }));
     const pill = screen.getByTestId('generate-video-params-trigger');
     await waitFor(() => expect(pill.textContent).toContain('480p'));
-    expect(pill.textContent).toBe('Draft · 480p');
+    expect(pill.textContent).toBe('Draft · 9:16 · 480p · 8s');
   });
 
   it('puts the draft switch before the resolution in the params popover', async () => {
