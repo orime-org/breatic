@@ -2130,7 +2130,10 @@
       "ko": "키"
     },
     "forbidden": {},
-    "family": "key"
+    "family": "key",
+    "except": [
+      "canvas.nodeNamePrefix.KEYS"
+    ]
   },
   {
     "id": "stopped",

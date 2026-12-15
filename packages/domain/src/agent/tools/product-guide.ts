@@ -1194,8 +1194,8 @@ export function renderProductGuide(): string {
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
     "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
-      `1, 2 and 4, how many results the run makes as one task (Suno, two songs a request, starts at 2 and offers ` +
-      `2 and 4); ${modeName("tts")} and ${modeName("voice_clone")} make one result each run, with no such pill. The price is one request's ` +
+      `1, 2 and 4, how many results a run makes as one task (Suno, two songs a request: 2 by default, or 4); ` +
+      `${modeName("tts")} and ${modeName("voice_clone")} make one result each run, with no such pill. The price is one request's ` +
       "price per request the count needs; a failed result is not charged. After a run of more than one, the node shows the " +
       "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
       "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +

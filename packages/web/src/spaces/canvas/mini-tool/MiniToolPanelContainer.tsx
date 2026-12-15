@@ -398,7 +398,8 @@ function OpenMiniToolPanel({
         </Button>
       </div>
     );
-  }, [gateKind, retryUrl, repairing, repair, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice reads the active locale
+  }, [gateKind, retryUrl, repairing, repair, t, locale]);
   const snapshot = React.useMemo<MiniToolSnapshot>(() => {
     if (inputUrls.length === 0) return { params, prompt, source: sent.source, slots: sent.slots };
     /**
