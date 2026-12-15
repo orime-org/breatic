@@ -171,7 +171,7 @@ export const VideoNode = React.memo(function VideoNode({
       onRename={onRename}
       testId='video-node'
       resolution={resolution}
-      headerBadge={data.draft === undefined ? undefined : <DraftBadge draft={data.draft} selected={selected} />}
+      headerBadge={data.draft === undefined ? undefined : <DraftBadge draft={data.draft} />}
     >
       <NodeContent
         hasContent={hasContent}

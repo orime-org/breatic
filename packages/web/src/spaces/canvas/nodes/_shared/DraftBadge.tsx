@@ -23,10 +23,9 @@ import { NodeIdContext } from '@web/spaces/canvas/nodes/_shared/node-id-context'
  * The badge.
  * @param root0 - Props.
  * @param root0.draft - The draft the node shows.
- * @param root0.selected - Whether the node is selected, which brightens it as it does the size beside it.
  * @returns The badge, or null until the catalog says how long a draft lasts.
  */
-export const DraftBadge = React.memo(function DraftBadge({ draft, selected = false }: { draft: DraftInfo; selected?: boolean }): React.JSX.Element | null {
+export const DraftBadge = React.memo(function DraftBadge({ draft }: { draft: DraftInfo }): React.JSX.Element | null {
   const t = useTranslation();
   const nodeId = React.useContext(NodeIdContext);
   const { readOnly } = useCanvasContext();
@@ -40,7 +39,7 @@ export const DraftBadge = React.memo(function DraftBadge({ draft, selected = fal
   const text = left === 0 ? t('canvas.generatePanel.draft.badgeExpired') : t('canvas.generatePanel.draft.badge', { days: left });
   if (readOnly) {
     return (
-      <span data-testid='draft-badge' className={cn('whitespace-nowrap px-1 text-xs', selected ? 'text-foreground' : 'text-muted-foreground')}>
+      <span data-testid='draft-badge' className='whitespace-nowrap px-1 text-xs text-foreground'>
         {text}
       </span>
     );
@@ -53,8 +52,7 @@ export const DraftBadge = React.memo(function DraftBadge({ draft, selected = fal
       data-testid='draft-badge'
       onClick={onOpen}
       className={cn(
-        'nodrag whitespace-nowrap rounded-chrome-sm px-1 text-xs transition-colors hover-enabled:bg-accent',
-        selected ? 'text-foreground' : 'text-muted-foreground',
+        'nodrag whitespace-nowrap rounded-chrome-sm px-1 text-xs text-foreground transition-colors hover-enabled:bg-accent',
       )}
     >
       {text}
