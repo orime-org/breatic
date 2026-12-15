@@ -1394,7 +1394,7 @@ export function renderProductGuide(): string {
       `the top of their settings, with ${quoted(t("canvas.generatePanel.draft.hint", { days: draftDays }))} under it; it is ` +
       "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
-      "heading and clicking a dimmed one says the same, the settings pill reads only the draft and 480p, and the " +
+      "heading and clicking a dimmed one says the same, the settings pill starts with the draft and still lists the ratio, 480p, the length and the rest, and the " +
       "estimate is the 480p one. A node showing a draft has " +
       `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
       `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
