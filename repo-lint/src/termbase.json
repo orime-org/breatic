@@ -2147,12 +2147,7 @@
         "종료"
       ]
     },
-    "family": "stopped",
-    "exceptIn": {
-      "ja": [
-        "canvas.shortcuts.row.exitPick"
-      ]
-    }
+    "family": "stopped"
   },
   {
     "id": "range",

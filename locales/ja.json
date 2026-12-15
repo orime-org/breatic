@@ -3724,7 +3724,7 @@
         "zoom": "ズーム",
         "brushSize": "ブラシのサイズ",
         "closePanel": "パネルを閉じる",
-        "exitPick": "選ぶのをやめる",
+        "exitPick": "選ぶのを停止",
         "cancelNote": "注釈の配置をキャンセル"
       },
       "gesture": {
