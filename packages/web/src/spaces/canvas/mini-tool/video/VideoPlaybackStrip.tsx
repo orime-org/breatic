@@ -292,14 +292,18 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
         <span data-testid='video-playback-range' className='pointer-events-none absolute inset-y-0 border border-status-selected' style={{ left: percent(range.start, duration), width: percent(range.end - range.start, duration) }} />
       </>}
       {/* The track clips at its padding edge: the head moves over a layer one pixel narrower, so its 1px line is drawn
-          at any time, the end included. */}
-      {presentedTime === null ? null : <span className='pointer-events-none absolute inset-y-0 left-0 right-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }}><span className='absolute -left-1 top-0 size-2 bg-primary' /></span></span>}
+          at any time, the end included, and its cap over a layer inset by half the cap, so the cap is drawn whole. */}
+      {presentedTime === null ? null : <>
+        <span className='pointer-events-none absolute inset-y-0 left-0 right-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+        <span className='pointer-events-none absolute inset-x-1 top-0 h-2'><span data-testid='video-playback-cap' className='absolute -ml-1 size-2 bg-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+      </>}
       {children}
       {/* The bars sit on the track. Only they take the pointer: Radix moves the nearest thumb to any press on its root
           (onSlideStart), and a press on the bare track seeks or drags out a range. */}
       {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={step ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}
         className='pointer-events-none absolute inset-0 h-full py-0' trackClassName='opacity-0'
-        thumbClassName='pointer-events-auto h-11 w-1.5 cursor-ew-resize rounded-chrome-sm border border-background bg-status-selected text-status-selected hover:scale-100'
+        // The bar takes presses 9px either side of what it draws, as the selection frame's handles do (selection-frame.css).
+        thumbClassName="pointer-events-auto relative h-11 w-1.5 cursor-ew-resize rounded-chrome-sm border border-background bg-status-selected text-status-selected after:absolute after:inset-y-0 after:-inset-x-[9px] after:content-[''] hover:scale-100"
         onValueChange={([start, end]) => {
           if (committed.current === `${start}:${end}`) return;
           setDragged({ start: start!, end: end! });
@@ -312,7 +316,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           if (span !== null) onRangeChange(span);
         }} />}
     </div>
-    {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-2 gap-2'>
+    {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
         <VideoNumericInput value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={0} max={fieldSeconds(range.end)} exclusiveMax
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
@@ -321,10 +325,12 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
         <VideoNumericInput value={fieldSeconds(range.end)} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' min={fieldSeconds(range.start)} exclusiveMin max={fieldSeconds(props.rangeEndMax ?? duration)}
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
           onChange={(end) => { const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }} /></label>
+      {/* The length closes the fields' row, at their precision (the approved demo). */}
+      <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
     </div>}
-    <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
+    {range !== undefined && onRangeChange !== undefined ? null : <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
       {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
         : <><span>{label(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${label(presentedTime)}`}</span><span>{label(duration)}</span></>}
-    </div>
+    </div>}
   </div>;
 }

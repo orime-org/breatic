@@ -41,7 +41,8 @@ describe('the erase range strip (D1)', () => {
     expect(screen.getByTestId('video-playback-range').style).toMatchObject({ left: '20%', width: '40%' });
     expect(screen.getByTestId('video-playback-head')).toBeInTheDocument();
     // Visual adversary round 1 item 14: the Start and End fields hold the ends, so the strip reads only the length.
-    expect(screen.getByTestId('video-playback-times').textContent).toBe(`${t('canvas.miniTool.videoUI.timeRange')} · 2.00 s`);
+    // Visual adversary items 4 and 6: the length closes the fields' row, at the fields' precision.
+    expect(screen.getByTestId('video-range-length').textContent).toBe('2 s');
   });
 
   it('seeks when the strip is pressed', () => {

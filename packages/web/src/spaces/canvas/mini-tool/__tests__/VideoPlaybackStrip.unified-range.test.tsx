@@ -113,7 +113,10 @@ describe('PlaybackStrip range fields', () => {
     expect(strip).toContainElement(end);
     expect(start).toHaveValue('2');
     expect(end).toHaveValue('6');
-    expect(screen.getByTestId('video-playback-times')).toHaveTextContent('4.00');
+    // Visual adversary item 6: the length closes the fields' row, at the fields' precision (item 4), with no label.
+    expect(screen.getByTestId('video-range-fields')).toContainElement(screen.getByTestId('video-range-length'));
+    expect(screen.getByTestId('video-range-length')).toHaveTextContent(/^4 s$/);
+    expect(screen.queryByTestId('video-playback-times')).toBeNull();
   });
 
   it('commits a typed start snapped to the step, keeping the end', () => {
@@ -217,5 +220,26 @@ describe('PlaybackStrip drag-out ends', () => {
     pointer('pointerup', 100);
     expect(onSeek).not.toHaveBeenCalled();
     expect(onRangeChange).toHaveBeenCalledOnce();
+  });
+});
+
+// inner#2263 visual adversary items 1, 2 and 4.
+describe('PlaybackStrip look', () => {
+  it('lets each bar take presses 9px either side of what it draws, as the frame handles do', () => {
+    mountStrip();
+    for (const thumb of screen.getAllByRole('slider')) expect(thumb.className).toContain('after:-inset-x-[9px]');
+  });
+
+  it('keeps the playhead cap whole at the start and the end, over a layer inset by half the cap', () => {
+    mountStrip({ presentedTime: 0 });
+    const cap = screen.getByTestId('video-playback-cap');
+    expect(cap.parentElement).toHaveClass('inset-x-1');
+    expect(cap.style.left).toBe('0%');
+  });
+
+  it('writes the length at the fields\' precision', () => {
+    mountStrip({ duration: 12, range: { start: 0, end: 6.144 }, rangeStep: 0.001 });
+    expect(screen.getByTestId('video-range-end')).toHaveValue('6.144');
+    expect(screen.getByTestId('video-range-length')).toHaveTextContent(/^6\.144 s$/);
   });
 });
