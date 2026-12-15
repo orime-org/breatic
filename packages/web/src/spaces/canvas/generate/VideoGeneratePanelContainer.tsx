@@ -1084,6 +1084,7 @@ function VideoGeneratePanelBody({
       onSelectModel={onSelectModel}
       onChangeParams={onChangeParams}
       outputCount={vm.outputCount}
+      outputsPerRun={vm.outputsPerRun}
       onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />

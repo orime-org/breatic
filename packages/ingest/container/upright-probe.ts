@@ -26,7 +26,10 @@ import {
   uprightArgs,
   type UprightOrder,
   type UprightOutcome,
+  type UprightWriteTarget,
 } from "@ingest/upright-run.js";
+import { writeParts } from "@ingest/container/mini-tool-run.js";
+import { Readable } from "node:stream";
 import type { ToolRun } from "./run-tool.js";
 
 /** What one upright run reaches out to. */
@@ -37,8 +40,8 @@ export interface UprightDeps {
   runTool: (program: string, args: string[], run: ToolRun) => Promise<Buffer | null>;
   /** Put bytes in a file of the container's own, for ffprobe to read. */
   writeTemp: (bytes: Uint8Array) => Promise<{ path: string; remove: () => Promise<void> }>;
-  /** PUT the turned picture; answers the status. */
-  put: (url: string, headers: Record<string, string>, body: Uint8Array) => Promise<number>;
+  /** Write the turned picture; answers the status. */
+  put: (target: UprightWriteTarget, headers: Record<string, string>, body: Uint8Array) => Promise<number>;
 }
 
 /** What one upright run answers with. */
@@ -116,5 +119,37 @@ export async function runUpright(
     };
   } finally {
     await file.remove();
+  }
+}
+
+/**
+ * Write the turned picture where the order says: one PUT of the whole copy
+ * with its pixel size in headers (Cloudflare), or in parts straight to the
+ * object store (inner#2181 design 4.7.3), its pixel size going with the parts'
+ * asks as the object's metadata, on a platform whose gateway caps request
+ * bodies.
+ * @param target - Where it goes.
+ * @param headers - The pixel size, as `UPRIGHT_WIDTH_HEADER` and `UPRIGHT_HEIGHT_HEADER`.
+ * @param body - The turned picture.
+ * @returns The status of the write, 0 when nothing answered.
+ */
+export async function putUpright(target: UprightWriteTarget, headers: Record<string, string>, body: Uint8Array): Promise<number> {
+  try {
+    let status: number;
+    if (typeof target === "string") {
+      const answered = await fetch(target, { method: "PUT", headers, body });
+      await answered.body?.cancel();
+      status = answered.status;
+    } else {
+      const width = headers[UPRIGHT_WIDTH_HEADER];
+      const height = headers[UPRIGHT_HEIGHT_HEADER];
+      const metadata = { ...(width !== undefined && { width }), ...(height !== undefined && { height }) };
+      status = await writeParts(target, Readable.from([body]), undefined, metadata);
+    }
+    if (status !== 200) console.error("media_upright_write_refused", { status });
+    return status;
+  } catch (err) {
+    console.error("media_upright_write_failed", { err: err instanceof Error ? err.message : String(err) });
+    return 0;
   }
 }

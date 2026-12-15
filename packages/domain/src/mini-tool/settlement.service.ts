@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { db } from "@breatic/core";
+import { db, env } from "@breatic/core";
 import { toChargeCredits } from "@domain/credit/credit-math.js";
 import * as creditHoldRepo from "@domain/credit/creditHold.repo.js";
 import { requestCharge, settleCharge, type ChargeOutcome } from "@domain/credit/creditLot.service.js";
@@ -56,7 +56,7 @@ export async function settleMiniToolCharge(taskId: string): Promise<MiniToolChar
         kind: "task", projectId: task.projectId, actorUserId: task.userId, amount: credits,
         referenceId: taskId, releaseHold: taskId, description: "Video mini-tool",
         model: task.model ?? undefined,
-        provider: chargeProvider(consumptions),
+        provider: chargeProvider(consumptions, env.CLOUD_PROVIDER),
       }, tx);
       if (requestId === null) throw new Error("Mini-tool charge request already exists for a task whose billing guard was open");
     } else {
@@ -81,11 +81,12 @@ export async function settleMiniToolCharge(taskId: string): Promise<MiniToolChar
 
 /**
  * Who a run's charge names (inner#1306 execution design §11.4 recording row): the upstream that served its model steps,
- * `cloudflare` for its container work, `mixed` when more than one took part.
+ * the deployment's cloud for its container work, `mixed` when more than one took part.
  * @param consumptions - The run's recorded consumptions.
+ * @param cloud - The deployment's `CLOUD_PROVIDER`, which ran the container work.
  * @returns The provider the charge request carries.
  */
-function chargeProvider(consumptions: readonly MiniToolConsumptionRecord[]): string {
-  const servers = new Set(consumptions.map((consumption) => (consumption.identity.kind === "provider" ? consumption.servedBy ?? "mixed" : "cloudflare")));
+function chargeProvider(consumptions: readonly MiniToolConsumptionRecord[], cloud: string): string {
+  const servers = new Set(consumptions.map((consumption) => (consumption.identity.kind === "provider" ? consumption.servedBy ?? "mixed" : cloud)));
   return servers.size === 1 ? [...servers][0]! : "mixed";
 }

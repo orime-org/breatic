@@ -66,8 +66,9 @@ export function useRunAnswer(
           estimateCost(rules, model.availability, prepared, asked.route),
           inputRefusal(rules, model.availability, prepared, asked.route),
         ]);
-        // A run of several results is that many requests priced like one (inner#2037).
-        const estimate = estimateForResults(creditEstimateOf(cost, creditMultiplier), asked.input.outputCount);
+        // A run of several results is that many requests priced like one (inner#2037), a request making several on a
+        // model that says so (inner#2370).
+        const estimate = estimateForResults(creditEstimateOf(cost, creditMultiplier), asked.input.outputCount, model.outputs_per_run);
         return { estimate, refusal: refusal ?? undefined };
       })
       .then(

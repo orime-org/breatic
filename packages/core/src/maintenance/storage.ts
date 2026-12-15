@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Direct R2 API operations exposed exclusively to the maintenance executor.
+ * Direct bucket API operations (the deployment's bucket, R2 on Cloudflare) exposed exclusively to the maintenance executor.
  */
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { r2ConfigFromEnv, type S3CompatibleConfig } from "@core/infra/storage/s3.js";
+import { s3ClientBase, storageConfigFromEnv, type S3CompatibleConfig } from "@core/infra/storage/s3.js";
 
 /**
  * Minimal exact-key physical executor port.
@@ -37,16 +37,12 @@ export class MaintenanceDeleteError extends Error {
 /**
  * Build direct signed HEAD/GET/DELETE operations; no CDN or suffix expansion.
  * @param timeoutMs - Deadline for each physical API call.
- * @param config - Explicit compatible endpoint, or the production R2 environment.
+ * @param config - Explicit compatible endpoint, or the deployment's storage environment.
  * @returns Maintenance-only storage operations.
- * @throws {Error} When R2 credentials are absent.
+ * @throws {Error} When a storage setting is absent.
  */
-export function createR2MaintenanceStorage(timeoutMs: number, config:S3CompatibleConfig=r2ConfigFromEnv()): MaintenanceStorage {
-  const client = new S3Client({
-    region: config.region, endpoint: config.endpoint, credentials: {
-      accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey
-    }, maxAttempts: 1, retryMode: "standard"
-  });
+export function createMaintenanceStorage(timeoutMs: number, config:S3CompatibleConfig=storageConfigFromEnv()): MaintenanceStorage {
+  const client = new S3Client({ ...s3ClientBase(config), maxAttempts: 1, retryMode: "standard" });
   return {
     close():void {client.destroy();},
     async head(key: string): Promise<"missing" | "present"> {

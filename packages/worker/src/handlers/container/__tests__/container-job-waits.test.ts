@@ -57,6 +57,7 @@ vi.mock("@breatic/domain", async () => ({
   ...(await import("@domain/agent/completion-waits.js")),
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   containerCostUsd: (await import("@domain/credit/container-cost.js")).containerCostUsd,
+  deploymentCloud: (await import("@domain/credit/container-cost.js")).deploymentCloud,
   creditsForUsd: (usd: number) => usd,
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), settle: async () => 0 }),
   ingestReportService: { applyIngestReport: vi.fn() },

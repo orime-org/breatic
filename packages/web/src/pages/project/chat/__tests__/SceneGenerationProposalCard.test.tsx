@@ -159,7 +159,8 @@ describe('what the card shows', () => {
   });
 
   it('keeps each setting\'s name and value on one line, wrapping only between settings', async () => {
-    draw({ ...TEXT_TO_3D, params: { ...TEXT_TO_3D.params, texture: false, pbr: false } }, true);
+    // Texture stays on: its quality is a setting only while texture is on (inner#2370), as the 3D dialog draws it.
+    draw({ ...TEXT_TO_3D, params: { ...TEXT_TO_3D.params, pbr: false } }, true);
 
     const summary = await screen.findByTestId('scene-proposal-settings');
     const parts = [...summary.querySelectorAll('span')];

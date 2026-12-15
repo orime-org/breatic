@@ -38,6 +38,9 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
   /** Carries that to HTTPS as well. */
   interceptHttps = true;
 
+  /** The platform handles the container's egress, so the reader starts Chromium without its local proxy. */
+  envVars = { READER_EGRESS: "platform" };
+
   /** Ends the read in progress, when one is. */
   private endRead: ((reason: Error) => void) | undefined;
 

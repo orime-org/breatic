@@ -57,6 +57,8 @@ export interface WaitingCost {
   recordAs?: RecordAs;
   /** The result of a run of several that made the call (inner#2037), whose history row its cost is billed on. */
   cell?: number;
+  /** The results one request of a run landed (inner#2370), whose history rows share its cost evenly. */
+  cells?: number[];
 }
 
 /** The account key sets a task's lookups are asked with: its media keys and its language-model keys. */
@@ -242,6 +244,7 @@ export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingC
       ...(entry.cost === undefined ? {} : { cost: costSchema.parse(entry.cost) }),
       ...(entry.recordAs === undefined ? {} : { recordAs: entry.recordAs }),
       ...(typeof entry.cell === "number" && { cell: entry.cell }),
+      ...(Array.isArray(entry.cells) && entry.cells.every((index) => typeof index === "number") && { cells: entry.cells }),
     });
   }
   const wait: CostWait = {
@@ -332,6 +335,10 @@ export function billedCredits(taskId: string, wait: CostWait, pending: readonly 
  */
 export function cellBilledCredits(cell: { index: number; credits: number }, pending: readonly WaitingCost[]): number {
   let usd = 0;
-  for (const { cell: at, cost } of pending) if (at === cell.index && cost?.state === "known" && ours(cost)) usd += cost.usd;
+  for (const { cell: at, cells, cost } of pending) {
+    if (cost?.state !== "known" || !ours(cost)) continue;
+    if (cells !== undefined) usd += cells.includes(cell.index) ? cost.usd / cells.length : 0;
+    else if (at === cell.index) usd += cost.usd;
+  }
   return cell.credits + creditsFor(usd);
 }

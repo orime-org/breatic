@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import type { CompletionsEnv } from "@ingest/completions/routes.js";
 import type { AnnounceStorage } from "@ingest/completions/source-announcer.js";
 import { announceChange, retryAnnouncement } from "@ingest/completions/source-announcer.js";
+import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
 
 const ABOUT = { source: "do-1", scope: "" };
 const WAITER = { queue: "aigc", jobId: "task-1" };
@@ -108,9 +109,9 @@ describe("a retried write that settles after a newer change", () => {
     const { storage, read, seqs } = storageWith({ state: { phase: "due", seq: N }, body: OLD_BODY });
     const outbox = heldOutbox();
 
-    const retry = retryAnnouncement(storage, outbox.env, ABOUT);
+    const retry = retryAnnouncement(storage, cloudflareOutbox(outbox.env), ABOUT);
     await vi.waitFor(() => expect(outbox.append).toHaveBeenCalledTimes(1));
-    await expect(announceChange(storage, outbox.env, ABOUT, { body: NEW_BODY })).resolves.toBe(true);
+    await expect(announceChange(storage, cloudflareOutbox(outbox.env), ABOUT, { body: NEW_BODY })).resolves.toBe(true);
     expect(read()).toEqual({ state: { phase: "announced", seq: N + 1 }, body: NEW_BODY });
 
     outbox.release();
@@ -124,9 +125,9 @@ describe("a retried write that settles after a newer change", () => {
     const { storage, read, seqs } = storageWith({ state: { phase: "due", seq: N }, body: OLD_BODY });
     const outbox = heldOutbox();
 
-    const retry = retryAnnouncement(storage, outbox.env, ABOUT);
+    const retry = retryAnnouncement(storage, cloudflareOutbox(outbox.env), ABOUT);
     await vi.waitFor(() => expect(outbox.append).toHaveBeenCalledTimes(1));
-    await expect(announceChange(storage, outbox.env, ABOUT, { body: NEW_BODY })).resolves.toBe(true);
+    await expect(announceChange(storage, cloudflareOutbox(outbox.env), ABOUT, { body: NEW_BODY })).resolves.toBe(true);
 
     outbox.fail(new Error("outbox unreachable"));
     await expect(retry).resolves.toBe(true);
@@ -161,10 +162,10 @@ describe("a message whose write keeps failing", () => {
     const { storage, read } = storageWith({ state: { phase: "announced", seq: N }, body: OLD_BODY });
     const outbox = downOutbox();
 
-    await expect(announceChange(storage, outbox.env, ABOUT, { body: NEW_BODY })).resolves.toBe(false);
-    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(false);
-    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(true);
-    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(true);
+    await expect(announceChange(storage, cloudflareOutbox(outbox.env), ABOUT, { body: NEW_BODY })).resolves.toBe(false);
+    await expect(retryAnnouncement(storage, cloudflareOutbox(outbox.env), ABOUT)).resolves.toBe(false);
+    await expect(retryAnnouncement(storage, cloudflareOutbox(outbox.env), ABOUT)).resolves.toBe(true);
+    await expect(retryAnnouncement(storage, cloudflareOutbox(outbox.env), ABOUT)).resolves.toBe(true);
 
     expect(outbox.append).toHaveBeenCalledTimes(3);
     expect(loggedLabels().filter((label) => label === "ingest_completion_write_abandoned")).toHaveLength(1);
@@ -176,8 +177,8 @@ describe("a message whose write keeps failing", () => {
     const { storage } = storageWith({ state: { phase: "abandoned", seq: N, failures: 3 }, body: OLD_BODY });
     const outbox = downOutbox();
 
-    await expect(announceChange(storage, outbox.env, ABOUT, { body: NEW_BODY })).resolves.toBe(false);
-    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(false);
+    await expect(announceChange(storage, cloudflareOutbox(outbox.env), ABOUT, { body: NEW_BODY })).resolves.toBe(false);
+    await expect(retryAnnouncement(storage, cloudflareOutbox(outbox.env), ABOUT)).resolves.toBe(false);
 
     expect(outbox.append).toHaveBeenCalledTimes(2);
   });

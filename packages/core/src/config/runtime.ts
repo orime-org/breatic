@@ -97,6 +97,16 @@ export function getConfig(): CoreConfig {
 }
 
 /**
+ * The validated configuration when {@link initCore} has run, without
+ * {@link getConfig}'s refusal: for a reader that has a meaning before it, such
+ * as a config file read in a test that never started core.
+ * @returns The validated config, or null before {@link initCore} ran.
+ */
+export function configIfInitialized(): CoreConfig | null {
+  return _config;
+}
+
+/**
  * Read a single raw environment variable by name - for dynamic
  * lookups that aren't in the typed schema. Returns `undefined` if not set or before
  * {@link initCore} runs (callers treat absence as "not configured").

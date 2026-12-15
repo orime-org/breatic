@@ -24,6 +24,8 @@
 
 import { z } from "zod";
 import { DEFAULT_API_PORT, DEFAULT_COLLAB_PORT, isDesktopAppScheme } from "@breatic/shared";
+import { installedClouds } from "@core/cloud/editions.js";
+import type { CoreCloud } from "@core/cloud/types.js";
 
 /**
  * Normalise a blank env value to undefined so `.default()` / `.optional()` fire.
@@ -92,6 +94,52 @@ function numeric<T extends z.ZodTypeAny>(
   return z.preprocess(blankToUndefined, schema);
 }
 
+/** The cloud a deployment runs on when `CLOUD_PROVIDER` is unset or blank. */
+const DEFAULT_CLOUD = "cloudflare";
+
+/** Where to ask for another cloud's edition. */
+const EDITIONS_CONTACT = "contact@breatic.ai";
+
+/**
+ * The cloud a `CLOUD_PROVIDER` value names, when this build installs it.
+ * @param name - The value; case matters.
+ * @returns The installed cloud.
+ * @throws {Error} When this build does not install a cloud of that name, naming the ones it does.
+ */
+export function installedCloud(name: string): CoreCloud {
+  const cloud = Object.hasOwn(installedClouds, name) ? installedClouds[name] : undefined;
+  if (cloud === undefined) {
+    throw new Error(
+      `CLOUD_PROVIDER=${name} is not available in this edition. Supported: ${Object.keys(installedClouds).join(", ")}. ` +
+      `For other cloud editions, contact ${EDITIONS_CONTACT}.`,
+    );
+  }
+  return cloud;
+}
+
+/**
+ * Refuse a deployment missing any setting its cloud requires, one issue per
+ * missing setting so the refusal names exactly those.
+ * @param config - The parsed fields, the clouds' own settings included.
+ * @param config.CLOUD_PROVIDER - The deployment's cloud.
+ * @param ctx - Where the issues go.
+ * @throws {Error} When `CLOUD_PROVIDER` names a cloud this build does not install.
+ */
+function checkCloudSettings(config: { CLOUD_PROVIDER: string }, ctx: z.RefinementCtx): void {
+  const fields = config as Readonly<Record<string, unknown>>;
+  for (const key of installedCloud(config.CLOUD_PROVIDER).requiredSettings) {
+    if (fields[key] === undefined || fields[key] === "") {
+      ctx.addIssue({ code: "custom", path: [key], message: `required when CLOUD_PROVIDER=${config.CLOUD_PROVIDER}` });
+    }
+  }
+}
+
+/**
+ * Every installed cloud's own settings. Typed as no fields: each cloud reads
+ * its own settings by name, and the rest of core never names them.
+ */
+const cloudSettings = Object.assign({}, ...Object.values(installedClouds).map((cloud) => cloud.envShape)) as Record<never, never>;
+
 /**
  * The core configuration schema. Plain Zod - `.parse()` coerces /
  * applies defaults / strips unknown keys.
@@ -107,7 +155,7 @@ function numeric<T extends z.ZodTypeAny>(
  *
  * The other field kinds behave differently, and only the last one is
  * actually forgiving:
- *   - `z.enum(...)` (ENV, STORAGE_PROVIDER, EMAIL_BACKEND) — a blank
+ *   - `z.enum(...)` (ENV, EMAIL_BACKEND) — a blank
  *     value fails the enum and refuses to boot, `.default()` and all.
  *   - `.url()` (REDIS_URL &c.) — same: blank fails URL validation.
  *   - plain `z.string()` (SMTP_HOST, SMTP_USER &c.) — blank is kept as
@@ -367,14 +415,14 @@ export const coreConfigSchema = z.object({
   // requests, so a URL built on it is unreadable by a browser. This is
   // the URL that lands in nodes, in node_history, and in the worker's
   // ffmpeg input.
-  // One member, so a deployment carrying any other value fails at parse
-  // instead of falling back — bytes landing in a store nothing else knows
-  // about is worse than refusing to boot. Nothing reads the parsed value:
-  // rejecting a name that no longer resolves to anything IS the whole job,
-  // and it is why a config copied from before #174 stops at the door instead
-  // of quietly writing R2 while its author believes otherwise.
-  STORAGE_PROVIDER: z.enum(["r2"]).default("r2"),
   UPLOAD_BASE_URL: z.string().default(""),
+
+  // ── Cloud (inner#2181) ───────────────────────────
+  // Where storage, the ingest layer and containers run, and the only setting
+  // that picks the store. One of the clouds this build installs
+  // (`@core/cloud/editions.js`); case matters, and any other value refuses to
+  // start rather than falling back (`parseConfig`).
+  CLOUD_PROVIDER: z.preprocess(blankToUndefined, z.string().default(DEFAULT_CLOUD)),
 
   // ── R2 and the ingest Worker ─────────────────────
   // R2 speaks the S3 API, so the backend reaches it through the same client as
@@ -441,6 +489,8 @@ export const coreConfigSchema = z.object({
   // the legacy SMTP_USER sender; authentication always uses SMTP_USER.
   SMTP_FROM: z.string().trim().default(""),
 })
+  .extend(cloudSettings)
+  .superRefine(checkCloudSettings)
   // Resolve `REDIS_KEY_PREFIX` here rather than at each call site: a
   // fallback repeated at every consumer is a fallback that eventually
   // disagrees with itself. Downstream code reads a plain `string`.
@@ -504,11 +554,16 @@ function assertProviderKeySecrets(config: CoreConfig): void {
  *   function only processes the map it is handed).
  * @returns The validated, typed, default-applied configuration.
  * @throws {z.ZodError} if a required variable is missing / malformed.
- * @throws {Error} if the internal API is enabled without its secret, the billing service is
+ * @throws {Error} if `CLOUD_PROVIDER` names a cloud this build does not install, if the internal API is enabled without its secret, the billing service is
  *   configured without charging, its secret or the internal listener, or the provider key
  *   master keys are set half or malformed.
  */
 export function parseConfig(rawEnv: Record<string, string | undefined>): CoreConfig {
+  // A cloud this build does not install is refused before anything else, so
+  // the refusal is the one sentence naming the installed clouds and never a
+  // missing setting of a cloud the build cannot run on.
+  const cloud = blankToUndefined(rawEnv["CLOUD_PROVIDER"]);
+  installedCloud(typeof cloud === "string" ? cloud : DEFAULT_CLOUD);
   const config = coreConfigSchema.parse(rawEnv);
 
   // Selling without charging would take money for credits nothing deducts; a

@@ -824,7 +824,7 @@ export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/s
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
-export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, type OutputCount } from "@shared/output-count.js";
+export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
@@ -965,6 +965,7 @@ export { reasonOf } from "@shared/http/reason.js";
 // parameter already had, said out loud.
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
+export { isReachableAddress } from "@shared/http/reachable-address.js";
 export {
   clearRegisteredSecrets,
   redactErrorInPlace,

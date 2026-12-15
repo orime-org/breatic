@@ -28,6 +28,7 @@ import { pullIntoUpload, type PullOutcome } from "@ingest/fetch-into-upload.js";
 import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
 import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
+import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { head, type Sample } from "./helpers/encoder-heads.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
 import { answer, answerWith, assertAllAnswered, stubFetch } from "./helpers/fetch-stub.js";
@@ -108,7 +109,7 @@ async function pull(
     deadlineAt: Date.now() + 7_200_000,
     ...over,
   };
-  const e = run === undefined ? env : { ...env, MEDIA: run.media };
+  const e = { ...env, ...(run !== undefined && { MEDIA: run.media }), store: cloudflareObjectStore(env.BUCKET) };
   const pulled = await pullIntoUpload(e, ticket, url);
   if (!pulled.ok) return { outcome: pulled, storageKey };
   const outcome = await finishUpload(e, {

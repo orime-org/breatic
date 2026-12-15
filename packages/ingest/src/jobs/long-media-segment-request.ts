@@ -3,7 +3,7 @@
 
 import type { LongMediaJobRequest } from "@breatic/shared";
 import { objectUrlOn } from "@ingest/object-url.js";
-import type { LongMediaSegmentSnapshot } from "@ingest/jobs/long-media-container.js";
+import type { LongMediaSegmentSnapshot } from "@ingest/jobs/long-media-store.js";
 
 /** One authenticated-by-interception request for a planned segment. */
 export interface LongMediaSegmentContainerRequest {

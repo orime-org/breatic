@@ -804,3 +804,49 @@ describe('the batch-five panels', () => {
     });
   });
 });
+
+// inner#2370: Extend's point sits on the waveform as one line, the part after it dimmed, with where it stands of the whole.
+describe('the point on the waveform', () => {
+  const AUDIO = { duration: 100, url: 'https://cdn/a.m4a', sizeBytes: 4_000_000 };
+
+  it('draws the point as a line on the waveform, the part after it dimmed', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const band = screen.getByTestId('mini-tool-point-band');
+    const thumb = within(band).getByRole('slider');
+    // The line and its dot are the handle, and the dimmed part starts where Radix places the handle.
+    expect(thumb.querySelector('[data-part="mark"]')).not.toBeNull();
+    const after = band.querySelector<HTMLElement>('[data-part="after"]')!.style.left;
+    expect(after).toMatch(/^80\.0\d+%$/);
+    expect(Number.parseFloat(thumb.parentElement!.style.left.replace('calc(', ''))).toBeCloseTo(Number.parseFloat(after), 3);
+    expect(within(band).getByTestId('mini-tool-waveform')).toBeInTheDocument();
+    const reading = screen.getByTestId('mini-tool-point-reading');
+    expect(reading).toHaveTextContent('01:20.0 / 01:40.0');
+    expect(within(reading).getByText('01:20.0')).toHaveClass('text-foreground');
+    expect(screen.getByText('Continue from')).toBeInTheDocument();
+  });
+
+  it('heads the lyrics box like the settings below it, and leaves a tool\'s plain prompt unheaded', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    expect(screen.getByTestId('mini-tool-prompt-label')).toHaveTextContent('Lyrics');
+    expect(screen.getByLabelText('Lyrics')).toBe(screen.getByTestId('mini-tool-prompt'));
+  });
+
+  it('moves the point with its handle', () => {
+    const props = mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    fireEvent.keyDown(within(screen.getByTestId('mini-tool-point')).getByRole('slider'), { key: 'ArrowRight' });
+    expect(props.onParams).toHaveBeenLastCalledWith({ continue_at: 80.1 });
+  });
+
+  // inner#2370: the start falls inside the song, never on either end, which Suno refuses.
+  it('keeps the point inside the source, off both ends', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const thumb = within(screen.getByTestId('mini-tool-point')).getByRole('slider');
+    expect(thumb).toHaveAttribute('aria-valuemin', '0.1');
+    expect(thumb).toHaveAttribute('aria-valuemax', '99.9');
+  });
+
+  it('draws nothing until the source length is known', () => {
+    mount({ spec: tool('audio.extend'), params: {}, source: { url: 'https://cdn/a.m4a' } });
+    expect(screen.queryByTestId('mini-tool-point-band')).toBeNull();
+  });
+});

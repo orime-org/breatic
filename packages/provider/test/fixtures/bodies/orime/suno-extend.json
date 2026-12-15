@@ -1,0 +1,25 @@
+{
+  "model": "suno-extend",
+  "upstream": "orime",
+  "model_id": "suno-extend",
+  "runs": [
+    {
+      "params": {
+        "audio": "https://example.com/audio.mp3",
+        "version": "v6",
+        "max_mode": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "suno-extend",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "audio": "https://example.com/audio.mp3",
+          "version": "v6",
+          "max_mode": false
+        }
+      }
+    }
+  ],
+  "steps": []
+}

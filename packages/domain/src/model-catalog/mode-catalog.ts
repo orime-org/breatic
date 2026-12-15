@@ -201,6 +201,8 @@ export interface ModelInfo {
    * here are indistinguishable to a user choosing on script length.
    */
   maxInputChars?: number;
+  /** How many results one request makes, for a model that makes several (inner#2370). */
+  outputsPerRun?: number;
   /** The limits its vendor puts on a run, held on every upstream that serves it. */
   inputLimits?: InputLimit[];
   /**
@@ -630,6 +632,7 @@ function modelsIn(
       ...(entry.max_input_chars !== undefined
         ? { maxInputChars: entry.max_input_chars }
         : {}),
+      ...(entry.outputs_per_run !== undefined ? { outputsPerRun: entry.outputs_per_run } : {}),
       ...(vendorLimits.length > 0 ? { inputLimits: vendorLimits } : {}),
       takesPrompt: entry.takes_prompt,
       // A condition on a setting this mode does not have never holds back the

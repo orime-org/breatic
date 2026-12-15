@@ -42,7 +42,7 @@ const BUCKET = "https://assets.example.com/";
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof coreModule>()),
-  env: { CREDIT_MULTIPLIER: 1 },
+  env: { CREDIT_MULTIPLIER: 1, CLOUD_PROVIDER: "cloudflare" },
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   getMiniToolsConfig: () => CONFIG,
   getStorageAdapter: async () => ({

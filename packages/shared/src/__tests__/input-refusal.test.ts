@@ -48,6 +48,9 @@ describe("inputRefusalText", () => {
       .toBe("Gemini 3.8 Flash TTS takes at most 255 characters in the negative prompt.");
     expect(inputRefusalText({ reason: "r", limit: { field: "lyrics", measure: "characters", max: 5000 } }, model))
       .toBe("Gemini 3.8 Flash TTS takes at most 5,000 characters in the lyrics.");
+    // inner#2370: Suno's style tags are a box of their own.
+    expect(inputRefusalText({ reason: "r", limit: { field: "style", measure: "characters", max: 1000 } }, model))
+      .toBe("Gemini 3.8 Flash TTS takes at most 1,000 characters in the style.");
     expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "chinese_characters", max: 2500 } }, model))
       .toBe("Gemini 3.8 Flash TTS takes at most 2,500 Chinese characters in the text.");
     expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "bytes", max: 4000 } }, model))

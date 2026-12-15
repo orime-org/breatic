@@ -25,7 +25,7 @@ import {
   type AgentPictureSpec,
   type PreviewOutcome,
 } from "@breatic/shared";
-import type { Env } from "@ingest/index.js";
+import type { ObjectHead, ObjectStore, PlatformEnv } from "@ingest/platform/types.js";
 import { noted, noteFailure } from "@ingest/error-monitoring.js";
 import { readMediaAtEdge, readMediaWith, type MediaReader } from "@ingest/media-read.js";
 import { turnUprightIfTagged } from "@ingest/upright-step.js";
@@ -77,7 +77,8 @@ export function refusal(code: IngestFailureCode, message: string, status: number
  * @param env - The Worker's bindings.
  * @param upload - What was written.
  * @param upload.storageKey - The key it was written to.
- * @param upload.uploadId - R2's id for the multipart upload.
+ * @param upload.uploadId - R2's id for the multipart upload, or null for an
+ *   empty pulled source, which stands whole and is only measured.
  * @param upload.contentType - What the ticket signed for these bytes.
  * @param upload.parts - Every part R2 accepted.
  * @param upload.coverKey - Where to write a cut frame, when the caller wants
@@ -95,10 +96,11 @@ export function refusal(code: IngestFailureCode, message: string, status: number
  * @returns What was measured, or why this could not finish.
  */
 export async function finishUpload(
-  env: Env,
+  env: PlatformEnv,
   upload: {
     storageKey: string;
-    uploadId: string;
+    /** Null for an empty pulled source, written whole with no upload (inner#2181 design 4.3 row 9). */
+    uploadId: string | null;
     contentType: string;
     parts: RecordedPart[];
     coverKey?: string;
@@ -109,7 +111,12 @@ export async function finishUpload(
 ): Promise<FinishOutcome> {
   const { storageKey, uploadId, parts } = upload;
 
-  const assembled = await assembleObject(env.BUCKET, storageKey, uploadId, parts)
+  const assembled = await (uploadId === null
+    ? env.store.head(storageKey).then((stored) => {
+      if (stored === null) throw new Error(`the empty object ${storageKey} is missing`);
+      return stored.size;
+    })
+    : assembleObject(env.store, storageKey, uploadId, parts))
     .then((sizeBytes) => ({ sizeBytes }))
     .catch(noted("ingest_assemble_failed", {
       storageKey,
@@ -140,7 +147,7 @@ export async function finishUpload(
  * @returns What was measured, or why this could not finish.
  */
 export async function finishStored(
-  env: Env,
+  env: PlatformEnv,
   stored: {
     storageKey: string;
     contentType: string;
@@ -152,7 +159,7 @@ export async function finishStored(
   },
 ): Promise<FinishOutcome> {
   const { storageKey, contentType, sizeBytes, deadlineAt } = stored;
-  const sha256 = await hashStoredObject(env.BUCKET, storageKey).catch(
+  const sha256 = await hashStoredObject(env.store, storageKey).catch(
     noted("ingest_hash_failed", { storageKey }),
   );
   if (sha256 === null) {
@@ -176,7 +183,7 @@ export async function finishStored(
   const sniffed =
     sizeBytes === 0
       ? null
-      : await sniffStoredObject(env.BUCKET, storageKey).catch(
+      : await sniffStoredObject(env.store, storageKey).catch(
           noted("ingest_stored_type_unread", { storageKey, signed: contentType }),
         );
   // One spelling, whether it came off the bytes or off the ticket: a format
@@ -335,14 +342,12 @@ function wantsPreview(contentType: string, coverKey: string | undefined): boolea
  * @returns Whether it was stored.
  */
 export async function storePreview(
-  env: Env,
+  env: PlatformEnv,
   sourceKey: string,
   bytes: Uint8Array,
 ): Promise<boolean> {
   const previewKey = previewKeyFor(sourceKey);
-  const stored = await env.BUCKET.put(previewKey, bytes, {
-    httpMetadata: { contentType: PREVIEW_CONTENT_TYPE },
-  }).catch(noted("ingest_preview_store_failed", { previewKey }));
+  const stored = await env.store.put(previewKey, bytes, { contentType: PREVIEW_CONTENT_TYPE }).catch(noted("ingest_preview_store_failed", { previewKey }));
   return stored !== null;
 }
 
@@ -353,11 +358,9 @@ export async function storePreview(
  * @param bytes - The peaks file.
  * @returns Whether they landed.
  */
-export async function storePeaks(env: Env, audioKey: string, bytes: Uint8Array): Promise<boolean> {
+export async function storePeaks(env: PlatformEnv, audioKey: string, bytes: Uint8Array): Promise<boolean> {
   const peaksKey = peaksKeyFor(audioKey);
-  const stored = await env.BUCKET.put(peaksKey, bytes, {
-    httpMetadata: { contentType: PEAKS_CONTENT_TYPE },
-  }).catch(noted("ingest_peaks_store_failed", { peaksKey }));
+  const stored = await env.store.put(peaksKey, bytes, { contentType: PEAKS_CONTENT_TYPE }).catch(noted("ingest_peaks_store_failed", { peaksKey }));
   return stored !== null;
 }
 
@@ -411,7 +414,7 @@ interface StoredCover {
  * @returns The numbers and the cover, each absent when there is none.
  */
 export async function measureMedia(
-  env: Env,
+  env: PlatformEnv,
   about: {
     storageKey: string;
     contentType: string;
@@ -477,33 +480,41 @@ export async function measureMedia(
  * @returns The earlier answer, or null when no frame stands there.
  */
 async function readStandingCover(
-  env: Env,
+  env: PlatformEnv,
   coverKey: string,
 ): Promise<MediaAnswer | null> {
-  const head = await env.BUCKET.head(coverKey).catch(
+  const head = await env.store.head(coverKey).catch(
     noted("ingest_cover_head_failed", { coverKey }),
   );
   if (head === null) return null;
-  const sha256 = await hashStoredObject(env.BUCKET, coverKey).catch(
+  const sha256 = await hashStoredObject(env.store, coverKey).catch(
     noted("ingest_cover_rehash_failed", { coverKey }),
   );
   if (sha256 === null) return null;
-  const written = head.customMetadata ?? {};
+  const stored = head.customMetadata ?? {};
+  // Written lowercase since some stores read keys back lowercased (inner#2181 design
+  // 4.3 row 4); a cover written before then carries the old spelling.
+  /**
+   * One value off the cover, under its lowercase key or else the old spelling.
+   * @param name - The key as first spelled.
+   * @returns The value, or undefined.
+   */
+  const written = (name: string): string | undefined => stored[name.toLowerCase()] ?? stored[name];
   return {
     media: {
-      width: numberOrNull(written["width"]),
-      height: numberOrNull(written["height"]),
-      durationSeconds: numberOrNull(written["durationSeconds"]),
+      width: numberOrNull(written("width")),
+      height: numberOrNull(written("height")),
+      durationSeconds: numberOrNull(written("durationSeconds")),
     },
     cover: {
       storageKey: coverKey,
       sha256,
       sizeBytes: head.size,
       contentType: COVER_CONTENT_TYPE,
-      width: numberOrNull(written["coverWidth"]),
-      height: numberOrNull(written["coverHeight"]),
+      width: numberOrNull(written("coverWidth")),
+      height: numberOrNull(written("coverHeight")),
     },
-    contentType: written["sourceType"] ?? "application/octet-stream",
+    contentType: written("sourceType") ?? "application/octet-stream",
   };
 }
 
@@ -536,7 +547,7 @@ function numberOrNull(written: string | undefined): number | null {
  * @returns What was stored, or null when it could not be.
  */
 async function settleCover(
-  env: Env,
+  env: PlatformEnv,
   coverKey: string,
   bytes: Uint8Array,
   media: MediaMetadata,
@@ -544,7 +555,7 @@ async function settleCover(
 ): Promise<StoredCover | null> {
   const frame = pngSize(bytes);
   const stored = await storeWholeObject(
-    env.BUCKET,
+    env.store,
     coverKey,
     bytes,
     COVER_CONTENT_TYPE,
@@ -557,7 +568,7 @@ async function settleCover(
       // What this upload was settled as, so the standing answer a re-delivery
       // reads is the whole of it rather than numbers with a type derived
       // alongside them.
-      sourceType: contentType,
+      sourcetype: contentType,
     },
   ).catch(noted("ingest_cover_store_failed", { coverKey }));
   if (stored === null) return null;
@@ -576,7 +587,8 @@ async function settleCover(
  * Only what was measured is written: a key absent reads back as no such
  * number, which is what it is. The frame's own size rides here with the
  * video's, because a re-delivery answers out of this object and has to give
- * the same account of both.
+ * the same account of both. Keys are lowercase, the one spelling every store keeps
+ * (inner#2181 design 4.3 row 4).
  * @param numbers - What the container measured, and the frame it cut.
  * @returns The pairs to store.
  */
@@ -584,7 +596,7 @@ function numbersToWrite(numbers: Record<string, number | null>): Record<string, 
   return Object.fromEntries(
     Object.entries(numbers)
       .filter(([, value]) => value !== null)
-      .map(([name, value]) => [name, String(value)]),
+      .map(([name, value]) => [name.toLowerCase(), String(value)]),
   );
 }
 
@@ -613,7 +625,7 @@ export function foundNothing(report: ProbeReport): boolean {
  *   nothing, which the pk_ instance's step tries again.
  */
 export async function peaksOutcome(
-  env: Env,
+  env: PlatformEnv,
   storageKey: string,
   standing: boolean,
   read: { answered: boolean; report: ProbeReport; peaks: Uint8Array | null },
@@ -642,7 +654,7 @@ export async function peaksOutcome(
  *   a preview and for a read that found nothing.
  */
 export async function previewOutcome(
-  env: Env,
+  env: PlatformEnv,
   storageKey: string,
   standing: boolean,
   read: { answered: boolean; report: ProbeReport; preview: Uint8Array | null },
@@ -672,11 +684,11 @@ export interface DeferredMediaRead {
  * @returns The numbers, each one the read could not answer as null.
  */
 export async function readDeferredMedia(
-  env: Env,
+  env: PlatformEnv,
   about: { storageKey: string; contentType: string; deadlineAt: number },
 ): Promise<DeferredMediaRead> {
   const askedForPreview = about.contentType.startsWith("image/");
-  const standing = askedForPreview && (await env.BUCKET.head(previewKeyFor(about.storageKey))) !== null;
+  const standing = askedForPreview && (await env.store.head(previewKeyFor(about.storageKey))) !== null;
   const read = await readMediaAtEdge(env, {
     storageKey: about.storageKey,
     contentType: about.contentType,
@@ -692,20 +704,20 @@ export async function readDeferredMedia(
 
 /**
  * Read measured facts from an existing immutable derived JPEG.
- * @param object - R2's actual object metadata.
+ * @param object - The stored object's head.
  * @param outcome - Whether this request created it or found it.
  * @returns Valid JPEG facts, or a failed preparation.
  * @throws {never} Never.
  */
-export function pictureFacts(object: R2Object | null, outcome: "generated" | "existing"): AgentPictureRead {
-  return object !== null && object.size > 0 && object.httpMetadata?.contentType === "image/jpeg"
+export function pictureFacts(object: ObjectHead | null, outcome: "generated" | "existing"): AgentPictureRead {
+  return object !== null && object.size > 0 && object.contentType === "image/jpeg"
     ? { outcome, sizeBytes: object.size, mediaType: "image/jpeg" }
     : { outcome: "failed" };
 }
 
 /**
  * Create a JPEG once and reread the winner's facts after concurrent creation.
- * @param env - Worker storage bindings.
+ * @param store - The platform's object store.
  * @param storageKey - Registered canonical source key.
  * @param spec - Requested versioned encoding specification.
  * @param standing - Object present before the container ran.
@@ -714,10 +726,10 @@ export function pictureFacts(object: R2Object | null, outcome: "generated" | "ex
  * @throws {never} Storage failures are reported at this application boundary.
  */
 export async function settleAgentPicture(
-  env: { BUCKET: R2Bucket },
+  store: ObjectStore,
   storageKey: string,
   spec: AgentPictureSpec,
-  standing: R2Object | null,
+  standing: ObjectHead | null,
   read: { agentPicture: Uint8Array | null; answered: boolean; report: ProbeReport },
 ): Promise<AgentPictureRead> {
   if (standing !== null) return pictureFacts(standing, "existing");
@@ -726,11 +738,8 @@ export async function settleAgentPicture(
   }
   const key = agentPictureKeyFor(storageKey, spec);
   try {
-    const created = await env.BUCKET.put(key, read.agentPicture, {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: { contentType: "image/jpeg" },
-    });
-    return pictureFacts(await env.BUCKET.head(key), created === null ? "existing" : "generated");
+    const created = await store.putIf(key, read.agentPicture, { ifAbsent: true }, { contentType: "image/jpeg" });
+    return pictureFacts(await store.head(key), created === null ? "existing" : "generated");
   } catch (err) {
     noteFailure("ingest_agent_picture_write_failed", { storageKey, err: err instanceof Error ? err.message : String(err) });
     return { outcome: "failed" };
@@ -741,8 +750,7 @@ export async function settleAgentPicture(
  * An Agent read of one stored object (inner#2072 design 4.5): its numbers, and the
  * static JPEG a picture request asks for, created once and never overwritten.
  * It runs inside the object's MediaContainer, through the object itself.
- * @param env - The bucket.
- * @param env.BUCKET - The bucket.
+ * @param store - The platform's object store.
  * @param reader - The media object.
  * @param about - What to read.
  * @param about.storageKey - Its key.
@@ -752,12 +760,12 @@ export async function settleAgentPicture(
  * @returns The numbers and the JPEG's facts.
  */
 export async function readForAgent(
-  env: { BUCKET: R2Bucket },
+  store: ObjectStore,
   reader: MediaReader,
   about: { storageKey: string; contentType: string; deadlineAt: number; agentPicture?: AgentPictureSpec },
 ): Promise<MediaMetadata & { agentPicture?: AgentPictureRead }> {
   const { storageKey, contentType, deadlineAt, agentPicture } = about;
-  const standing = agentPicture === undefined ? null : await env.BUCKET.head(agentPictureKeyFor(storageKey, agentPicture));
+  const standing = agentPicture === undefined ? null : await store.head(agentPictureKeyFor(storageKey, agentPicture));
   if (agentPicture !== undefined && standing !== null) {
     return { width: null, height: null, durationSeconds: null, agentPicture: pictureFacts(standing, "existing") };
   }
@@ -771,6 +779,6 @@ export async function readForAgent(
   const numbers = mediaNumbersFor(typeCorrectedByReport(contentType, read.report), read.report);
   return {
     ...numbers,
-    ...(agentPicture !== undefined && { agentPicture: await settleAgentPicture(env, storageKey, agentPicture, standing, read) }),
+    ...(agentPicture !== undefined && { agentPicture: await settleAgentPicture(store, storageKey, agentPicture, standing, read) }),
   };
 }

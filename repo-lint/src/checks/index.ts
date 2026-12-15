@@ -21,10 +21,12 @@ import { noDisabledInvariant } from "#repo-lint/checks/no-disabled-invariant";
 import { noFfmpegBindingDeps } from "#repo-lint/checks/no-ffmpeg-binding-deps";
 import { noGplBlocknoteAddons } from "#repo-lint/checks/no-gpl-blocknote-addons";
 import { noHardcodedSecrets } from "#repo-lint/checks/no-hardcoded-secrets";
+import { noOverlayReference } from "#repo-lint/checks/no-overlay-reference";
 import { noPrivateRepoPath } from "#repo-lint/checks/no-private-repo-path";
 import { noBillingInProduct } from "#repo-lint/checks/no-billing-in-product";
 import { noticeCoversDependencies } from "#repo-lint/checks/notice-covers-dependencies";
 import { noticeTravelsWithTheBundle } from "#repo-lint/checks/notice-travels-with-the-bundle";
+import { publicEditionOnly } from "#repo-lint/checks/public-edition-only";
 import { noSilentSkip } from "#repo-lint/checks/no-silent-skip";
 import { noSubagentResidue } from "#repo-lint/checks/no-subagent-residue";
 import { noTranslatedProductNoun } from "#repo-lint/checks/no-translated-product-noun";
@@ -65,6 +67,7 @@ export const CHECKS: readonly Check[] = [
   noFfmpegBindingDeps,
   noGplBlocknoteAddons,
   noHardcodedSecrets,
+  noOverlayReference,
   noPrivateRepoPath,
   noBillingInProduct,
   noticeCoversDependencies,
@@ -76,6 +79,7 @@ export const CHECKS: readonly Check[] = [
   noTrojanSource,
   noUpstreamFieldInCatalog,
   noUnresolvedAliasInDist,
+  publicEditionOnly,
   serviceEntriesPresent,
   sharedDepsInCatalog,
   storageKeyPrefixHtml,

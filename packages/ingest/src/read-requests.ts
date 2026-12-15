@@ -11,6 +11,7 @@
 
 import type { CompletionWaiter } from "@breatic/shared";
 import type { CompletionsEnv } from "@ingest/completions/routes.js";
+import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
 import {
   ANNOUNCE_RETRY_SECONDS,
   announceChange,
@@ -158,7 +159,7 @@ export class ReadRequests {
    * @returns Nothing.
    */
   async retryAnnounce(requestId: string): Promise<void> {
-    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.source(requestId), scope: requestId });
+    const settled = await retryAnnouncement(this.ctx.storage, cloudflareOutbox(this.env), { source: this.source(requestId), scope: requestId });
     if (!settled) await this.hooks.schedule(ANNOUNCE_RETRY_SECONDS * 1_000 + Date.now(), "readAnnounceRetry", { requestId });
   }
 
@@ -173,7 +174,7 @@ export class ReadRequests {
     if (waiter === null) return;
     const written = await announceChange(
       this.ctx.storage,
-      this.env,
+      cloudflareOutbox(this.env),
       { source: this.source(record.requestId), scope: record.requestId },
       {
         body: {

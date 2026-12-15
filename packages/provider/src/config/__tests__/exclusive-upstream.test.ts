@@ -202,7 +202,8 @@ describe("an exclusive upstream (inner#2339)", () => {
     const sent: string[] = [];
     for (const model of catalog().models) {
       const bindings = models[model.name];
-      if (bindings === undefined) continue;
+      // A gateway-only model's catalog is written by hand on the gateway, every param in it (inner#2370).
+      if (bindings === undefined || bindings.length === 0) continue;
       const params = model.params as Record<string, { when?: CatalogGate; bounds?: { when: CatalogGate }[]; joins?: string; fill?: string }>;
       const read = new Set([
         ...Object.values(params).flatMap((p) => [...gateNames(p.when), ...(p.bounds ?? []).flatMap((b) => gateNames(b.when))]),

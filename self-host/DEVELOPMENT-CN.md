@@ -2,6 +2,8 @@
 
 [English](DEVELOPMENT.md) | **简体中文**
 
+本版本部署在 Cloudflare 上。我们另有其他云的版本，需要请联系 contact@breatic.ai。
+
 本文面向修改源码、调试或提交贡献的开发者。只想安装使用，请阅读 [个人与局域网部署](LOCAL-CN.md)。命令默认在仓库根目录执行；标明“另一个终端”的命令请另开窗口执行。
 
 **本文采用源码运行方式**：Node.js 运行应用，Docker 运行 PostgreSQL、Redis 和上传服务需要的媒体容器，Wrangler 在本机运行上传 Worker。访问入口是 `http://localhost:8000`，不需要域名和 HTTPS 证书，也不需要先部署 Cloudflare Worker。
@@ -103,7 +105,7 @@ EMAIL_BACKEND=disabled
 在根目录 `.env` 中填写：
 
 ```dotenv
-STORAGE_PROVIDER=r2
+CLOUD_PROVIDER=cloudflare
 R2_BUCKET=breatic-local-yourname
 R2_ACCESS_KEY=YOUR_R2_ACCESS_KEY_ID
 R2_SECRET_KEY=YOUR_R2_SECRET_ACCESS_KEY

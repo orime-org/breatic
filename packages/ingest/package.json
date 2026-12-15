@@ -14,11 +14,12 @@
     "@breatic/provider": "workspace:*",
     "@breatic/shared": "workspace:*",
     "@cloudflare/containers": "0.3.7",
-    "@sentry/cloudflare": "catalog:",
     "@mozilla/readability": "0.6.0",
+    "@sentry/cloudflare": "catalog:",
     "playwright-core": "1.62.1",
     "turndown": "7.2.0",
     "unpdf": "1.1.0",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

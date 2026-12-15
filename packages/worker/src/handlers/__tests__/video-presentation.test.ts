@@ -30,7 +30,8 @@ import { StillRunning } from '@worker/handlers/still-running.js';
 import { chunkInputId, SOURCE_INPUT_ID } from '@worker/handlers/video-presentation-recipes.js';
 import { frozenVersion, planDigest } from '@worker/handlers/mini-tool/__tests__/frozen-presentation.js';
 
-const { findById, createUsageRecorder, recordServiceCall, settle, syncPresentationPins, logger, listProjectsReferencingStorageKey, publishVideoPresentationChanged, redisStore, redisGet, redisSet } = vi.hoisted(() => ({
+const { testEnv, findById, createUsageRecorder, recordServiceCall, settle, syncPresentationPins, logger, listProjectsReferencingStorageKey, publishVideoPresentationChanged, redisStore, redisGet, redisSet } = vi.hoisted(() => ({
+  testEnv: { INGEST_BASE_URL: 'https://ingest.example.test', INGEST_SHARED_SECRET: 'secret', CLOUD_PROVIDER: 'cloudflare' },
   findById: vi.fn(), createUsageRecorder: vi.fn(), recordServiceCall: vi.fn(), settle: vi.fn(), syncPresentationPins: vi.fn(),
   listProjectsReferencingStorageKey: vi.fn(), publishVideoPresentationChanged: vi.fn(),
   // The Redis keys the handler keeps, in memory, and its calls.
@@ -43,7 +44,7 @@ vi.mock('@breatic/core', async (original) => {
   const actual = await original<typeof coreModule>();
   return {
     ...actual,
-    env: { INGEST_BASE_URL: 'https://ingest.example.test', INGEST_SHARED_SECRET: 'secret' },
+    env: testEnv,
     logger,
     getStorageAdapter: async () => ({ publicUrl: (key: string): string => `https://assets.example.test/${key}` }),
     publishVideoPresentationChanged,
@@ -529,7 +530,7 @@ describe('attempt results, retries and usage (inner#1306 §7.1.1, §7.6, E2-7)',
     expect(chunkReports.every((report) => report.attempt === 1)).toBe(true);
     expect(createUsageRecorder).toHaveBeenCalledTimes(1);
     expect(createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: subJob('chunk', 1, 0), multiplier: 0, actorUserId: ACTOR, projectId: null }));
-    expect(recordServiceCall).toHaveBeenCalledWith(expect.objectContaining({ source: 'container',
+    expect(recordServiceCall).toHaveBeenCalledWith(expect.objectContaining({ source: 'container', provider: 'cloudflare',
       costUsd: containerCostUsd(usage, PRICING.standard4.size, PRICING.standard4.prices), costSource: 'computed' }));
     const rec = indexOf((call) => call.body?.action === 'report_chunk' && (call.body.report as { kind: string }).kind === 'Rec');
     expect(settle.mock.invocationCallOrder[0]).toBeLessThan((vi.mocked(fetch).mock.invocationCallOrder[rec])!);
@@ -1074,5 +1075,21 @@ describe('the preparation waits for completion messages (inner#2072 design 4.14,
     expect(logger.error).toHaveBeenCalled();
     // The transport's own three sends, and none on top of them.
     expect(actions('abandon')).toHaveLength(3);
+  });
+});
+
+describe('the usage row of a presentation attempt on Cloudflare, through the cloud plug point (inner#2181 test spec PS-15)', () => {
+  it('PS-15 names service video-presentation and provider cloudflare', async () => {
+    answer = prepareAnswer({
+      units: { [`video-presentation:${JOB}:chunk:0`]: unit(subJob('chunk', 1, 0), 'open', 'pending'), [`video-presentation:${JOB}:chunk:1`]: unit(subJob('chunk', 1, 1), 'open', 'pending') },
+      preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'encode', failure: null },
+    });
+    reports.set(subJob('chunk', 1, 0), finished(subJob('chunk', 1, 0), 'done', { wallMs: 90_000, cpuUsec: 300_000_000 }));
+    reports.set(subJob('chunk', 1, 1), { schemaVersion: 2, state: 'running' });
+    await expect(advance()(data)).rejects.toBeInstanceOf(StillRunning);
+    expect(recordServiceCall).toHaveBeenCalledTimes(1);
+    const row = recordServiceCall.mock.calls[0]![0] as { service: string; provider: string };
+    expect(row.service).toBe('video-presentation');
+    expect(row.provider).toBe('cloudflare');
   });
 });

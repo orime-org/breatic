@@ -8,9 +8,13 @@
  * the write is tried; a write that fails stays due and the object schedules a
  * retry, which rewrites the latest body under the same sequence so the outbox
  * keeps one copy. The third failed write of one message gives it up.
+ *
+ * Every platform: a source's state and the outbox never commit together. A
+ * Durable Object keeps the announcement in its own storage; on another
+ * platform a source keeps it beside its state in the same local transaction and writes it once
+ * that commits, through `retryAnnouncement` (inner#2181 design 4.5).
  */
 
-import type { CompletionsEnv } from "@ingest/completions/routes.js";
 import {
   NOT_ANNOUNCED,
   completionDedupeKey,
@@ -19,6 +23,7 @@ import {
   type AnnounceState,
 } from "@ingest/completions/announcer.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
+import type { Outbox } from "@ingest/platform/types.js";
 import { announce, type Announcement } from "@ingest/workflows/announce.js";
 
 /** The storage an object announces from. */
@@ -50,7 +55,7 @@ function keyFor(scope: string): string {
 /**
  * Apply an event and carry out its write.
  * @param storage - The object's storage.
- * @param env - The bindings.
+ * @param outbox - The outboxes the message goes to.
  * @param about - The source and the stored announcement key.
  * @param about.source - The source id the dedupe key names.
  * @param about.scope - The request id, or empty.
@@ -60,7 +65,7 @@ function keyFor(scope: string): string {
  */
 async function step(
   storage: AnnounceStorage,
-  env: Pick<CompletionsEnv, "COMPLETIONS">,
+  outbox: Outbox,
   about: { source: string; scope: string },
   event: AnnounceEvent,
   fresh?: { body: Announcement["body"]; retentionMs?: number },
@@ -74,7 +79,7 @@ async function step(
   if (write === undefined || write.type !== "write" || record.body === null) return next.state.phase !== "due";
   let outcome: "written" | "writeFailed" = "written";
   try {
-    await announce(env, {
+    await announce(outbox, {
       dedupeKey: completionDedupeKey(about.source, write.seq),
       body: record.body,
       ...(record.retentionMs !== undefined && { retentionMs: record.retentionMs }),
@@ -97,7 +102,7 @@ async function step(
 /**
  * Record a state change and write its message.
  * @param storage - The object's storage.
- * @param env - The bindings.
+ * @param outbox - The outboxes the message goes to.
  * @param about - The source and the scope its announcement is kept under.
  * @param about.source - The source id.
  * @param about.scope - The request id, or empty.
@@ -108,17 +113,17 @@ async function step(
  */
 export function announceChange(
   storage: AnnounceStorage,
-  env: Pick<CompletionsEnv, "COMPLETIONS">,
+  outbox: Outbox,
   about: { source: string; scope: string },
   message: { body: Announcement["body"]; retentionMs?: number },
 ): Promise<boolean> {
-  return step(storage, env, about, { type: "changed" }, message);
+  return step(storage, outbox, about, { type: "changed" }, message);
 }
 
 /**
  * Try a due write again.
  * @param storage - The object's storage.
- * @param env - The bindings.
+ * @param outbox - The outboxes the message goes to.
  * @param about - The source and the scope.
  * @param about.source - The source id.
  * @param about.scope - The request id, or empty.
@@ -126,10 +131,10 @@ export function announceChange(
  */
 export function retryAnnouncement(
   storage: AnnounceStorage,
-  env: Pick<CompletionsEnv, "COMPLETIONS">,
+  outbox: Outbox,
   about: { source: string; scope: string },
 ): Promise<boolean> {
-  return step(storage, env, about, { type: "retryDue" });
+  return step(storage, outbox, about, { type: "retryDue" });
 }
 
 /**

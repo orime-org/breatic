@@ -93,7 +93,6 @@ export async function setup({ provide }: ProvideContext): Promise<void> {
   // read when a storage adapter is built, and nothing here builds one.
   // ENV must be "dev" | "staging" | "prod" (see core/config/env.ts)
   process.env.ENV = "dev";
-  process.env.STORAGE_PROVIDER = "r2";
   process.env.ALLOWED_ORIGINS = "http://localhost:8000";
 
   // Run migrations against the fresh PG container before any test runs.

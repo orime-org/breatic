@@ -13,6 +13,7 @@ import {
   cameraCommandBracket,
   formatCredits,
   GENERATION_NODE_MODES,
+  outputCountsFor,
   PANEL_EDITOR_PARAM,
   STATIC_SHOT,
   standInOf,
@@ -305,10 +306,14 @@ function renderModel(model: PricedModelInfo): string {
     model.takesPrompt && !mediaToAt
       ? " Nothing wired in but a text node can be @'d here, so a ref can only @ words."
       : "";
+  // A model whose one request makes several results takes only multiples of them (inner#2370).
+  const perRun = model.outputsPerRun === undefined
+    ? ""
+    : ((offered) => ` Makes ${model.outputsPerRun} results a request, so outputCount takes ${offered.counts.join(" or ")}; ${offered.initial} when left out.`)(outputCountsFor(model.outputsPerRun));
   const notHere = model.missingKeys === undefined
     ? ""
     : ` Not set up on this deployment: a run of it is refused until ${model.missingKeys.join(" or ")} is set.`;
-  const head = `- ${model.displayName} (${model.name}) (${price}up to ${model.seconds}s${cap}): ${model.what}${notHere}${prompt}${unreachable}${also}${routing}${renderNeeds(model)}${wordsOnly}${renderStoryboard(model)}${renderDialogue(model)}${renderCameraCommands(model)}`;
+  const head = `- ${model.displayName} (${model.name}) (${price}up to ${model.seconds}s${cap}): ${model.what}${perRun}${notHere}${prompt}${unreachable}${also}${routing}${renderNeeds(model)}${wordsOnly}${renderStoryboard(model)}${renderDialogue(model)}${renderCameraCommands(model)}`;
   const params = Object.entries(model.params).filter(([, spec]) => !spec.fromStoryboard).map(([name, spec]) => {
     // Shape and cap belong to the parameter, so they are stated whatever else
     // it says about itself -- including for a slot, where together they are
