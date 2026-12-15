@@ -35,6 +35,7 @@ import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
 import type { NodeMediaFields } from "@shared/canvas/node-media.js";
 import { currentModelName } from "@shared/canvas/retired-models.js";
+import { annotationChipSnapshotSchema } from "@shared/annotation-assignment.js";
 
 // ── Auth ─────────────────────────────────────────────────────────────
 
@@ -278,15 +279,24 @@ const ATTACHED_CHIP_ID_MAX = 128;
  * snapshot is taken when it is attached; later edits to the Space do not
  * reach it.
  */
-export const chatAttachedChipSchema = z.object({
-  /** Made up for the item: from the picked node ids, or fresh for a file. */
-  id: z.string().max(ATTACHED_CHIP_ID_MAX),
-  type: z.enum(["canvas", "image", "video", "audio", "text"]),
-  /** Display name for the chip; LLM context renders this as the section title. Same cap as an upload's file name. */
-  name: z.string().max(255),
-  /** A canvas piece's `{ nodes, edges }`; a file's `{ url }` or `{ text }`; a Document's text as `{ text }`, or its picture, video or audio as `{ url, name?, caption? }`. */
-  data_snapshot: z.record(z.string(), z.unknown()),
-});
+export const chatAttachedChipSchema = z
+  .object({
+    /** Made up for the item: from the picked node ids, or fresh for a file. */
+    id: z.string().max(ATTACHED_CHIP_ID_MAX),
+    type: z.enum(["canvas", "image", "video", "audio", "text", "annotation"]),
+    /** Display name for the chip; LLM context renders this as the section title. Same cap as an upload's file name. */
+    name: z.string().max(255),
+    /** A canvas piece's `{ nodes, edges }`; a file's `{ url }` or `{ text }`; a Document's text as `{ text }`, or its picture, video or audio as `{ url, name?, caption? }`; an annotation's `AnnotationChipSnapshot` (inner#2413). */
+    data_snapshot: z.record(z.string(), z.unknown()),
+  })
+  .superRefine((chip, ctx) => {
+    // Only the annotation snapshot has a shape both sides read: the page opens the annotation from it again.
+    if (chip.type !== "annotation") return;
+    const parsed = annotationChipSnapshotSchema.safeParse(chip.data_snapshot);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) ctx.addIssue({ code: "custom", path: ["data_snapshot", ...issue.path], message: issue.message });
+    }
+  });
 export type ChatAttachedChip = z.infer<typeof chatAttachedChipSchema>;
 
 /** One of the project's Spaces, as the agent is told about it (inner#1413). */
