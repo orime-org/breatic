@@ -103,8 +103,8 @@ describe('NodeGridLayer tile picking', () => {
     expect(store().miniTool?.params.skip).toEqual([1]);
     expect(ticks()).toEqual([true, false, true, true]);
     expect(tile.dataset.picked).toBe('false');
-    // The same black the crop frame darkens outside its box with, in both themes.
-    expect(getComputedStyle(tile).backgroundColor).toBe('rgba(0, 0, 0, 0.4)');
+    // The shade the crop frame darkens outside its box with, darker in the dark theme (tokens.css --frame-outside-shade).
+    expect(tile.style.backgroundColor).toBe('var(--frame-outside-shade)');
     fireEvent.click(tile);
     expect(store().miniTool?.params.skip).toEqual([]);
     expect(tile.style.backgroundColor).toBe('');

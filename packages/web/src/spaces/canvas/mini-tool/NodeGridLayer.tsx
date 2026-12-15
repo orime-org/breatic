@@ -9,7 +9,7 @@ import { gridShapeOf, miniToolById, pickedCellsOf } from '@breatic/shared/mini-t
 import { Checkbox } from '@web/components/ui/checkbox';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { miniToolOpenOn } from '@web/stores/canvas-session';
-import { OUTSIDE_DIM, handleScale } from '@web/spaces/canvas/crop/crop-geometry';
+import { handleScale } from '@web/spaces/canvas/crop/crop-geometry';
 
 /** A frame inside the tile whose checkbox has the keyboard focus, one line wide in each tone. */
 const FOCUS_FRAME = [
@@ -136,7 +136,7 @@ export function NodeGridLayer({ nodeId, wrapper }: NodeGridLayerProps): React.JS
             // cut lines' two tones, inset from the cuts so the two never
             // overlap, and the focus shows on any picture.
             className={`nodrag nopan relative cursor-pointer ${FOCUS_FRAME}`}
-            style={on ? undefined : { backgroundColor: OUTSIDE_DIM }}
+            style={on ? undefined : { backgroundColor: 'var(--frame-outside-shade)' }}
             onClick={() => toggle(cell)}
           >
             {roomy ? (
@@ -146,7 +146,7 @@ export function NodeGridLayer({ nodeId, wrapper }: NodeGridLayerProps): React.JS
                 onClick={(event) => event.stopPropagation()}
                 onCheckedChange={() => toggle(cell)}
                 // The mark sits on the picture, so it looks the same in both
-                // themes, as OUTSIDE_DIM does: picked is a dark disc with a
+                // themes: picked is a dark disc with a
                 // white tick, left out an empty white ring; both carry a
                 // shadow that lifts them off any pixel. The white ring is the
                 // same in both states, so it is no selected-state border.

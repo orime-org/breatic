@@ -92,9 +92,10 @@ describe('SelectionFrame handles', () => {
 });
 
 describe('SelectionFrame outside', () => {
-  it('dims outside a crop selection', () => {
+  it('dims outside a crop selection with the theme\'s outside shade', () => {
     showFrame({ outside: 'dim' });
     expect(screen.getByTestId('sel-dim')).toBeInTheDocument();
+    expect(screen.getByTestId('sel-dim').style.boxShadow).toContain('var(--frame-outside-shade)');
     expect(screen.queryByTestId('sel-tint')).toBeNull();
   });
 

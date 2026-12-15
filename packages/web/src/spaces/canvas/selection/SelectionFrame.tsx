@@ -6,7 +6,7 @@ import Moveable, { type OnDrag, type OnDragStart, type OnResize, type OnResizeSt
 
 import { captureResize, drawRect, moveRect, resizeFromCapture, type CapturedResize, type CropHandle, type CropRect } from '@web/lib/crop-math';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
-import { OUTSIDE_DIM, handleScale } from '@web/spaces/canvas/crop/crop-geometry';
+import { handleScale } from '@web/spaces/canvas/crop/crop-geometry';
 import { TOOL_LAYER_CLASS, stopNodeClick } from '@web/spaces/canvas/mini-tool/tool-layer-input';
 import '@web/spaces/canvas/selection/selection-frame.css';
 
@@ -378,7 +378,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
     >
       {props.outside === 'dim' && rect !== null ? (
         <div className='pointer-events-none absolute inset-0 overflow-hidden'>
-          <div data-testid={`${prefix}-dim`} className='absolute' style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, boxShadow: `0 0 0 100000px ${OUTSIDE_DIM}` }} />
+          <div data-testid={`${prefix}-dim`} className='absolute' style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, boxShadow: '0 0 0 100000px var(--frame-outside-shade)' }} />
         </div>
       ) : null}
       {props.behind?.(startMove)}
