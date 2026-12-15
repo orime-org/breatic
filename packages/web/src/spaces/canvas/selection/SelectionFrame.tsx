@@ -388,7 +388,7 @@ export function SelectionFrame(props: SelectionFrameProps): React.JSX.Element {
           <div
             ref={setProxy}
             data-testid={`${prefix}-rect`}
-            // A tracked selection takes the success colour on its line as on its tint (design §5.1 跟踪中).
+            // A tracked selection takes the success colour on its line as on its tint (design §5.1, the tracked state).
             className={`${props.passThrough === true ? 'pointer-events-none' : 'pointer-events-auto'} ${movable ? 'cursor-move' : ''} absolute border-solid border-background outline ${success ? 'outline-status-success' : 'outline-foreground'}`}
             style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, borderWidth: scale, outlineWidth: scale, zIndex: props.zIndex }}
             onPointerDown={() => frame.current?.focus({ preventScroll: true })}
