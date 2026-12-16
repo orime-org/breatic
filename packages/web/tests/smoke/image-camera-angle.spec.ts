@@ -192,6 +192,18 @@ test('lays every step name under the sliders out apart and inside the panel, and
       });
       expect({ lang, ...layout }).toEqual({ lang, poseCut: false, overlaps: [], outside: [] });
       await page.keyboard.press('Escape');
+      // Relight names its light's height on the same kind of slider.
+      await openTool(page, source, 'image.relight');
+      await expect(page.locator('[data-testid*="light_elevation-stop-"]').first()).toBeVisible({ timeout: 15_000 });
+      const lightOverlaps = await page.evaluate(() =>
+        ['light_azimuth', 'light_elevation'].flatMap((name) => {
+          const stops = [...document.querySelectorAll(`[data-testid*="${name}-stop-"]`)];
+          return stops.slice(1).flatMap((stop, i) =>
+            stop.getBoundingClientRect().left < stops[i]!.getBoundingClientRect().right ? [`${stops[i]!.textContent} | ${stop.textContent}`] : []);
+        }),
+      );
+      expect({ lang, lightOverlaps }).toEqual({ lang, lightOverlaps: [] });
+      await page.keyboard.press('Escape');
     }
   } finally {
     await page.getByTestId('lang-trigger').click();
