@@ -23,10 +23,17 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { yXmlFragmentToBlocks } from '@blocknote/core/yjs';
 import * as Y from 'yjs';
-import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable } from '@breatic/shared';
-import type { SharedSpace, SpaceRequestInput } from '@breatic/shared';
+import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable, t } from '@breatic/shared';
+import type { SharedSpace, SpaceRequestInput, TimelineUploadClip } from '@breatic/shared';
+import { readTimelineContent } from '@breatic/shared/space-content';
 
-import { createCollabSocket } from '@web/data/yjs/collab-socket';
+import { createCollabSocket, readDocProvider } from '@web/data/yjs/collab-socket';
+import { peekTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
+import { claimIn } from '@web/lib/upload-claims';
+import { readTimeline, type TimelineUploadStatus } from '@web/pages/project/chat/timeline-read';
+import { peekTimelineUploads } from '@web/spaces/timeline/timeline-uploads';
+import { timelineUploadView } from '@web/spaces/timeline/use-timeline-upload-views';
+import { resolveTimelineWeb } from '@web/spaces/timeline/use-timeline-web-resolution';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipDocument, fitCanvasContent, holdsSynced, readCanvas } from '@web/pages/project/chat/space-context';
@@ -116,6 +123,7 @@ async function readWhole(
   source: RequestedSpacesSource,
 ): Promise<Unpacked> {
   const head = { id: space.id, name: space.name, kind: space.type, state: 'read' as const };
+  if (space.type === 'timeline') return readTimelineSpace(doc, name, space, asked, source);
   if (space.type === 'canvas') {
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
@@ -147,6 +155,41 @@ async function readWhole(
       blocks_total: blocks.length,
       blocks: clipped.blocks,
     };
+  };
+}
+
+/**
+ * Read a synced Timeline (inner#1451): its web copies resolved as the Timeline resolves them, each upload placeholder
+ * in the state the screen shows, and the clip selected on this page marked.
+ * @param doc - Its synced document.
+ * @param name - Its document name.
+ * @param space - The Space.
+ * @param asked - What was asked of it.
+ * @param source - Where the read starts from.
+ * @returns It, read and waiting to be packed.
+ * @throws {Error} When its content is not a Timeline this page reads, or its web copies cannot be resolved.
+ */
+async function readTimelineSpace(doc: Y.Doc, name: string, space: ProjectSpace, asked: Asked, source: RequestedSpacesSource): Promise<Unpacked> {
+  const { document, damaged } = readTimelineContent(doc);
+  const web = await resolveTimelineWeb(source.queryClient, source.projectId, space.id, document);
+  const uploads = peekTimelineUploads(name);
+  const states = readDocProvider(name)?.awareness?.getStates() as ReadonlyMap<number, Record<string, unknown>> | undefined;
+  /**
+   * A placeholder's state as the screen shows it, or unknown when nothing on this page says.
+   * @param clip - The placeholder.
+   * @returns Its state.
+   */
+  const uploadState = (clip: TimelineUploadClip): TimelineUploadStatus => {
+    const entry = uploads?.entry(clip.upload.uploadId);
+    const claim = states === undefined ? null : claimIn(states, clip.upload.uploadId);
+    if (clip.upload.state === undefined && entry === undefined && claim === null && states === undefined) return 'unknown';
+    return timelineUploadView({ entry, claim, upload: clip.upload }).state;
+  };
+  const selectedClipId = peekTimelineEditSession(name)?.getSnapshot().selectedClipId ?? null;
+  const part = asked.seconds === undefined ? {} : { part: { seconds: asked.seconds } };
+  return (max) => {
+    const read = readTimeline({ document, damaged: damaged.clips, web, uploadState, selectedClipId, t }, max, asked.seconds);
+    return { id: space.id, name: space.name, kind: space.type, state: 'read', ...part, content: read.content, total_chars: read.total, timeline: read.record };
   };
 }
 
@@ -213,7 +256,9 @@ async function readOne(
   source: RequestedSpacesSource,
   socketOf: () => HocuspocusProviderWebsocket,
 ): Promise<SharedSpace | Unpacked> {
-  const part = asked.blocks !== undefined ? { part: { blocks: asked.blocks } } : asked.node_ids !== undefined ? { part: { node_ids: asked.node_ids } } : {};
+  const part = asked.blocks !== undefined
+    ? { part: { blocks: asked.blocks } }
+    : asked.node_ids !== undefined ? { part: { node_ids: asked.node_ids } } : asked.seconds !== undefined ? { part: { seconds: asked.seconds } } : {};
   const space = source.spaces.find((s) => s.id === asked.id);
   if (space === undefined) return { id: asked.id, state: 'gone', ...part };
   const base = { id: space.id, name: space.name, kind: space.type, ...part };
@@ -221,7 +266,7 @@ async function readOne(
   const name =
     space.type === 'canvas'
       ? docName.canvasSpace(source.projectId, space.id)
-      : docName.documentSpace(source.projectId, space.id);
+      : space.type === 'timeline' ? docName.timelineSpace(source.projectId, space.id) : docName.documentSpace(source.projectId, space.id);
   /**
    * Say it failed: told to the Agent as failed, written down for whoever looks into it.
    * @param failed - What reading or packing it threw.

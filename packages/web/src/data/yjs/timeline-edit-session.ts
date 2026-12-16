@@ -37,6 +37,10 @@ export interface TimelineEditSession {
   /** Undo or redo one step through the Space's size check; a refusal leaves the step on its stack. */
   historyStep: (direction: 'undo' | 'redo') => SpaceWriteResult;
   select: (clipId: string | null) => void;
+  /** The playhead frame, from 0 until the Timeline writes one (inner#1451). */
+  playhead: () => number;
+  /** Record the playhead frame; nobody is notified, since it moves every frame while playing. */
+  setPlayhead: (frame: number) => void;
   endHold: () => void;
   setCanWrite: (canWrite: boolean) => void;
   /** The current resolution of the document's web-animation references, which edits of web copies plan against. */
@@ -142,6 +146,7 @@ function createTimelineEditSession(doc: Y.Doc, name: string): TimelineEditSessio
   const history = withDestroyListenerCleanup(doc, () => new Y.UndoManager([doc.getMap('tracks'), doc.getMap('clips'), doc.getMap('sources'), doc.getMap('timeline')], { trackedOrigins: new Set([origin]), captureTimeout: 0 }));
   const listeners = new Set<() => void>();
   let selected: string | null = null;
+  let playheadFrame = 0;
   let snapshot: TimelineEditSessionSnapshot = { canUndo: false, canRedo: false, selectedClipId: null };
   let disposed = false;
 
@@ -252,6 +257,10 @@ function createTimelineEditSession(doc: Y.Doc, name: string): TimelineEditSessio
       selected = next;
       refresh();
     },
+    playhead: () => playheadFrame,
+    setPlayhead(frame) {
+      playheadFrame = frame;
+    },
     endHold() {
       holdStep = null;
     },
@@ -283,6 +292,16 @@ const sessions = createDocScopedCache<TimelineEditSession, string>((doc, name) =
  */
 export function getTimelineEditSession(doc: Y.Doc, name: string): TimelineEditSession {
   return sessions.get(doc, name, name);
+}
+
+/**
+ * The edit session of a Timeline this page has open, without creating one (inner#1451).
+ * @param name - Its canonical document name.
+ * @returns The session, or undefined when none is open.
+ * @throws {never} Never.
+ */
+export function peekTimelineEditSession(name: string): TimelineEditSession | undefined {
+  return sessions.peek(name);
 }
 
 /**

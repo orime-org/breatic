@@ -9,7 +9,7 @@ import {
   durationToFrames, getLocale, newId, TIMELINE_MAIN_TRACK_ID, timelineLayerBase, type TimelineFramePreset, timelineLayerContains, timelineLayerCorners, timelineLayerStyle,
   type TimelineClip, type TimelineDocumentV1, type TimelineLayerBox, type TimelineLayerTransform, type TimelineWebAnimationClip,
 } from '@breatic/shared';
-import { webAnimationDurationFrames, webAnimationExecutionFailed } from '@breatic/shared/space-content';
+import { webAnimationDurationFrames } from '@breatic/shared/space-content';
 import { arrangeTimelineClips, timelineClipSource, timelineWebSourceOf } from '@web/data/yjs/timeline-arrangement';
 import { isTimelineSizeRefusal } from '@web/data/yjs/timeline-document';
 import type { TimelineEditCommand, TimelineEditPlan } from '@web/data/yjs/timeline-edit';
@@ -59,7 +59,7 @@ import { preparationFailureKey, preparationRetryable } from '@web/spaces/canvas/
 import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { usePublishTimelineView } from '@web/spaces/timeline/use-publish-timeline-view';
 import { userMovedScroll, type TrackScroll } from '@web/spaces/timeline/timeline-follow-scroll';
-import type { TimelineWebClipView } from '@web/spaces/timeline/TimelineTrackArea';
+import { webClipView } from '@web/spaces/timeline/timeline-web-clip-view';
 import { TimelineWebAnimationPicker } from '@web/spaces/timeline/TimelineWebAnimationPicker';
 import type { PlayableRow } from '@web/spaces/web-animation/motion-parts';
 import { TimelineWebPreview, PreviewNote, type TimelineUploadNote, type TimelineWebEntry } from '@web/spaces/timeline/TimelineWebPreview';
@@ -67,7 +67,6 @@ import { useTimelineLimitsQuery, useTimelinePreviewLimits } from '@web/spaces/ti
 import { timelineApi, timelineMediaQueryKey } from '@web/data/api/timeline';
 import { useTimelineWebResolution } from '@web/spaces/timeline/use-timeline-web-resolution';
 import { endedSentenceKey } from '@web/spaces/web-animation/execution-text';
-import { requestTitle, type TitleTranslator } from '@web/spaces/web-animation/web-animation-title';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import type { TimelineWebLayer, WebAnimationPlayerElement } from '@web/spaces/timeline/web-animation-host';
 import { EMPTY_WEB_INSTANCE_POOL, allocateWebInstances } from '@web/spaces/timeline/web-instance-pool';
@@ -84,30 +83,6 @@ const PANEL = 'flex flex-col gap-2 rounded-chrome border border-border p-3 text-
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_IMAGE_STATES: ReadonlyMap<string, { state: TimelineImageState; size: { width: number; height: number } | null }> = new Map();
 
-/**
- * What a web copy on a track shows, named by the one title rule from what made it (#1490 design §8.1).
- * @param clip - The copy.
- * @param web - The resolution of its references.
- * @param t - The translator.
- * @returns Its view.
- * @throws {never} Never.
- */
-function webClipView(clip: TimelineWebAnimationClip, web: Parameters<typeof timelineWebSourceOf>[0], t: TitleTranslator): TimelineWebClipView {
-  const { operationId } = clip.contentBinding;
-  const sourceId = timelineWebSourceOf(web, clip);
-  const source = sourceId === null ? undefined : web.sources[sourceId];
-  const execution = operationId === null ? undefined : web.executions[operationId];
-  const origin = source ?? execution;
-  const named = origin === undefined ? { title: null, request: null, baseRequest: null, originExecutionId: null }
-    : { title: requestTitle(origin, t),
-      request: origin.request, baseRequest: origin.base?.request ?? null, originExecutionId: origin.executionId };
-  if (source !== undefined) return { state: 'ready', ...named, status: null, phase: null, failureReason: null };
-  if (execution === undefined) return { state: 'unresolved', ...named, status: null, phase: null, failureReason: null };
-  return {
-    state: webAnimationExecutionFailed(execution.status) ? 'failed' : 'pending', ...named,
-    status: execution.status, phase: execution.status === 'running' ? execution.phase : null, failureReason: execution.failureReason,
-  };
-}
 /** The selected clip's properties with whether its file could be read (inner#1709). */
 type TimelineSelectedPropertiesProps = Omit<React.ComponentProps<typeof TimelineClipProperties>, 'name' | 'media'> & {
   /** Whether its element or picture failed to load. */
@@ -231,6 +206,8 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
   const webLimits = limits?.webAnimation;
   // Edits of web copies plan against the extents this resolution gives.
   session.setWebResolution(web);
+  // What a message to the Agent says of where the user is on the Timeline.
+  session.setPlayhead(frame);
   const selectedId = history.selectedClipId;
   const selected = selectedId === null ? undefined : document.clips[selectedId];
   const visible = React.useMemo(() => visibleTimelineClipsAt(document, frame), [document, frame]);

@@ -14,13 +14,16 @@
  * document to its start, a canvas by level of detail.
  */
 
-import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
+import { isGenerationNodeType, spacesNewestFirst, t } from '@breatic/shared';
+import { readTimelineContent } from '@breatic/shared/space-content';
 import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
 
 import { readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
+import { arrangeTimelineClips, EMPTY_TIMELINE_WEB_RESOLUTION, timelineClipSource } from '@web/data/yjs/timeline-arrangement';
+import { peekTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
@@ -30,6 +33,7 @@ import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 import type { FitInput } from '@web/pages/project/chat/canvas-fit';
 import { canvasGraphs } from '@web/stores/canvas-graph';
+import { timelineClipKind, timelineClipName } from '@web/spaces/timeline/timeline-clip-name';
 import type { ReadBlock } from '@web/spaces/document/document-blocks-read';
 
 /** The user's Spaces as read at the press, before they are cut. */
@@ -40,6 +44,8 @@ export interface ReadSpaces {
   currentId?: string;
   /** The nodes selected on the current Space when it is a canvas this tab holds synced. */
   selected?: ChatSelectedNode[];
+  /** Where the user is on the current Space when it is a Timeline this tab has open (inner#1451). */
+  timelineView?: NonNullable<ChatSpaceContext['timeline_view']>;
 }
 
 /** Where the read starts from. */
@@ -252,6 +258,50 @@ function selectedNodesOn(projectId: string, space: ProjectSpace): ChatSelectedNo
     });
 }
 
+/** How long a selected clip's name a message carries, as a selected node's. */
+const SELECTED_CLIP_NAME_MAX = 255;
+
+/**
+ * Where the user is on a Timeline this tab has open (inner#1451): the playhead its edit session holds, and the
+ * selected clip at the length it plays, as the track names it.
+ * @param projectId - The project.
+ * @param space - The Timeline.
+ * @returns The view, or none while this tab has no edit session for it or its content cannot be read.
+ * @throws {never} Never.
+ */
+function timelineViewOn(projectId: string, space: ProjectSpace): ReadSpaces['timelineView'] {
+  const name = docName.timelineSpace(projectId, space.id);
+  const session = peekTimelineEditSession(name);
+  if (session === undefined || !hasDoc(name)) return undefined;
+  let document;
+  try {
+    document = readTimelineContent(getDoc(name)).document;
+  } catch {
+    // Content this page cannot read (not set up yet, or from a newer release) has no playhead to tell; the Space
+    // is still named as current.
+    return undefined;
+  }
+  const fps = document.settings.fps;
+  /**
+   * Frames as seconds, to the millisecond.
+   * @param frames - The frames.
+   * @returns The seconds.
+   */
+  const seconds = (frames: number): number => Math.round((frames * fps.den * 1000) / fps.num) / 1000;
+  const view = { playhead_seconds: seconds(session.playhead()) };
+  const id = session.getSnapshot().selectedClipId;
+  const clip = id === null ? undefined : arrangeTimelineClips(document, EMPTY_TIMELINE_WEB_RESOLUTION)[id] ?? document.clips[id];
+  if (clip === undefined) return view;
+  const clipName = timelineClipName(clip, { assetName: timelineClipSource(document.sources, clip)?.name ?? null, webTitle: null }, t);
+  return {
+    ...view,
+    selected_clip: {
+      id: clip.id, name: clipName.slice(0, SELECTED_CLIP_NAME_MAX), kind: timelineClipKind(clip),
+      seconds: [seconds(clip.startFrame), seconds(clip.startFrame + clip.durationFrames)],
+    },
+  };
+}
+
 /**
  * The user's Spaces as they stand at the press. Synchronous, and reads only
  * what this tab holds.
@@ -263,6 +313,10 @@ export function readSpaceContext(source: SpaceContextSource): ReadSpaces {
   const others = spacesNewestFirst(source.spaces).filter((s) => s.id !== current?.id).map(listed);
   if (current === undefined) return { spaces: others };
   const spaces = [listed(current), ...others];
+  if (current.type === 'timeline') {
+    const timelineView = timelineViewOn(source.projectId, current);
+    return { spaces, currentId: current.id, ...(timelineView === undefined ? {} : { timelineView }) };
+  }
   if (current.type !== 'canvas') return { spaces, currentId: current.id };
   return { spaces, currentId: current.id, selected: selectedNodesOn(source.projectId, current) };
 }
@@ -280,6 +334,7 @@ export function clipSpaceContext(read: ReadSpaces, limits: SpaceContextLimits): 
     spaces: read.spaces.slice(0, limits.spaceListMaxItems),
     spaces_total: read.spaces.length,
     ...(read.currentId === undefined ? {} : { current_space_id: read.currentId }),
+    ...(read.timelineView === undefined ? {} : { timeline_view: read.timelineView }),
   };
   const selected = read.selected ?? [];
   if (selected.length === 0) return out;
