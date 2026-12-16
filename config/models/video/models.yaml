@@ -2697,18 +2697,6 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
-      draft:
-        description: "A 480p draft to check the take before a 1080p or 4K final made from it"
-        default: false
-        values: [true, false]
-        fill: "tool"
-    # BytePlus ModelArk, Seedance 2.5 draft mode: "Only 480p Draft videos can be generated. Setting another resolution
-    # causes an error."
-    forces:
-      - id: "draft_480p"
-        when: { flag_on: "draft" }
-        set: { resolution: "480p" }
-        lock: true
 
   - name: "seedance-2.5-draft-final"
     display_name: "Seedance 2.5"

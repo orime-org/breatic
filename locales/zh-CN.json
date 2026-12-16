@@ -1153,8 +1153,7 @@
       "draft": {
         "hint": "480p，{days} 天内可出成片",
         "badge": "样片 · 剩 {days} 天",
-        "badgeExpired": "样片 · 已过期",
-        "toolNote": "样片落在新节点上，在那个节点的生成面板里出成片。"
+        "badgeExpired": "样片 · 已过期"
       },
       "draftFinal": {
         "title": "由样片出成片",

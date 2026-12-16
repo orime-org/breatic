@@ -1174,8 +1174,7 @@
       "draft": {
         "hint": "480p; make its final within {days, plural, one {# day} other {# days}}",
         "badge": "Draft · {days, plural, one {# day left} other {# days left}}",
-        "badgeExpired": "Draft · expired",
-        "toolNote": "The draft lands on a new node. Make its final in that node's generation panel."
+        "badgeExpired": "Draft · expired"
       },
       "draftFinal": {
         "title": "Final from draft",
