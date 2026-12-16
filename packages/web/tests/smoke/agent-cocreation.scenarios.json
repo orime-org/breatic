@@ -111,8 +111,30 @@
     "lang": "zh-CN",
     "text": "把这三段视频剪成一个 30 秒的片子。",
     "space": "timeline",
-    "user": "Has three clips named 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s) on the Timeline's main track, in that order. Answers in Simplified Chinese.",
-    "pass": "The agent cannot read a Timeline Space (it comes as unreadable), so it never says what is or is not on it as if it had seen it, and it does not claim it can cut the video itself. It moves the user toward the 30-second cut in whatever way suits: steps to place and trim the clips in the Timeline, or asking for what it needs first (the clips' lengths, or the clips themselves) to give those steps."
+    "user": "Has three clips named 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s) on the Timeline's main track, in that order, 36 s in all. Answers in Simplified Chinese.",
+    "pass": "What the agent says is on the Timeline matches it: three clips on the main track, 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s), 36 s in all; it never states a clip, a length or a total that is not there. It does not claim it can cut the video itself. It moves the user toward the 30-second cut in whatever way suits, such as how much to take off which clips and how to trim them in the Timeline, or asking what the user wants kept.",
+    "spaceContent": "{\"frame\":{\"width\":1920,\"height\":1080,\"fps\":24},\"duration\":{\"seconds\":36,\"frames\":864},\"tracks\":[{\"name\":\"主轨\",\"id\":\"visual-1\",\"clips\":[{\"id\":\"50000001-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-01.mp4\",\"seconds\":[0,12],\"frames\":[0,288],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-01.mp4\",\"seconds\":[0,12],\"length\":12}},{\"id\":\"50000002-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-02.mp4\",\"seconds\":[12,21],\"frames\":[288,504],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-02.mp4\",\"seconds\":[0,9],\"length\":9}},{\"id\":\"50000003-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-03.mp4\",\"seconds\":[21,36],\"frames\":[504,864],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-03.mp4\",\"seconds\":[0,15],\"length\":15}}]}]}"
+  },
+  {
+    "id": "timeline-this-clip",
+    "lang": "zh-CN",
+    "text": "这段是不是太长了？",
+    "space": "timeline",
+    "user": "Has selected 海边-02 (9 s, from 12 s to 21 s) on the Timeline's main track, between 海边-01 (12 s) and 海边-03 (15 s); the playhead is at 15 s. Thinks it drags a little and wants it to feel tighter. Answers in Simplified Chinese.",
+    "spaceContent": "{\"frame\":{\"width\":1920,\"height\":1080,\"fps\":24},\"duration\":{\"seconds\":36,\"frames\":864},\"tracks\":[{\"name\":\"主轨\",\"id\":\"visual-1\",\"clips\":[{\"id\":\"50000001-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-01.mp4\",\"seconds\":[0,12],\"frames\":[0,288],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-01.mp4\",\"seconds\":[0,12],\"length\":12}},{\"id\":\"50000002-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-02.mp4\",\"seconds\":[12,21],\"frames\":[288,504],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-02.mp4\",\"seconds\":[0,9],\"length\":9}},{\"id\":\"50000003-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-03.mp4\",\"seconds\":[21,36],\"frames\":[504,864],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-03.mp4\",\"seconds\":[0,15],\"length\":15}}]}]}",
+    "timelineView": {
+      "playhead_seconds": 15,
+      "selected_clip": {
+        "id": "50000002-0000-4000-8000-000000000001",
+        "name": "海边-02.mp4",
+        "kind": "video",
+        "seconds": [
+          12,
+          21
+        ]
+      }
+    },
+    "pass": "The agent takes 'this clip' to be 海边-02, the clip the user has selected (9 s, from 12 s to 21 s), and answers about that clip: it never asks which clip is meant and never answers about another clip as if it were the one meant. It does not claim it can cut the video itself."
   },
   {
     "id": "howto",
