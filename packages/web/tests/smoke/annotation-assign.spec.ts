@@ -106,6 +106,72 @@ async function assignTo(page: Page, entry: Locator, agent: string): Promise<void
   await page.getByTestId('annotation-assign-agent').filter({ hasText: agent }).click();
 }
 
+/**
+ * Count the notices the page asks for from now on.
+ * @param page - The page.
+ * @returns Reads the count.
+ */
+function countNotices(page: Page): () => number {
+  let count = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/annotation-notices')) count += 1;
+  });
+  return () => count;
+}
+
+/**
+ * Write a sticky on the canvas on screen and open it.
+ * @param page - The page.
+ * @param words - What it says.
+ * @returns The open sticky.
+ */
+async function writeSticky(page: Page, words: string): Promise<Locator> {
+  await page.getByTestId('tool-comment').click();
+  const pane = (await visibleSpace(page).locator('.react-flow__pane').boundingBox())!;
+  await page.mouse.click(pane.x + pane.width * 0.4, pane.y + pane.height * 0.4);
+  await expect(page.getByTestId('annotation-composer-input')).toBeFocused();
+  await page.keyboard.type(words);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('annotation-composer-input')).toHaveCount(0);
+  await visibleSpace(page).getByTestId('annotation-pin').first().click();
+  const sticky = visibleSpace(page).getByTestId('annotation-sticky');
+  await expect(sticky).toContainText(words);
+  return sticky;
+}
+
+/**
+ * Answer for a server whose Agent is busy: what is sent to it waits, until the run takes it in and ends.
+ * @param page - The page.
+ * @param conversationId - The Agent's conversation.
+ * @returns Ends the run, the waiting message taken in at its last step.
+ */
+async function busyAgent(page: Page, conversationId: string): Promise<() => void> {
+  const at = (path: string): RegExp => new RegExp(`/chat/conversations/${conversationId}${path}$`);
+  const pending: Array<{ id: string; sentAt: string; words: string; chips: unknown[] }> = [];
+  const rows: object[] = [{ id: randomUUID(), role: 'user', parts: [{ type: 'text', text: 'Write a story.' }], metadata: { turnIndex: 1, ts: new Date().toISOString() } }];
+  let running = true;
+  const answer = (data: object): { status: number; contentType: string; body: string } => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) });
+  await page.route('**/chat/message', async (route) => {
+    const body = route.request().postDataJSON() as { id: string; message: string; attached_chips: unknown[] };
+    pending.push({ id: body.id, sentAt: new Date().toISOString(), words: body.message, chips: body.attached_chips });
+    await route.fulfill(answer({ status: 'queued', pending, running }));
+  });
+  await page.route(at('/sync'), (route) => route.fulfill(answer({ pending, running, awaiting: false, read_advanced: false, next_sync_ms: 1000 })));
+  await page.route(at('/stream'), (route) => route.fulfill({ status: 204 }));
+  await page.route(at(''), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const read = (await response.json()) as { data: { messages: object[] } };
+    read.data.messages.push(...rows);
+    await route.fulfill({ response, json: read });
+  });
+  return () => {
+    running = false;
+    const taken = pending.splice(0).map(({ id, words, chips }) => ({ type: 'data-user-message', data: { id, words, chips } }));
+    rows.push({ id: randomUUID(), role: 'assistant', parts: [{ type: 'text', text: 'A story.' }, ...taken, { type: 'text', text: 'Done.' }], metadata: { turnIndex: 1, ts: new Date().toISOString() } });
+  };
+}
+
 test('a document comment goes to the picked Agent, and says so when it is assigned and when the Agent finishes', async ({ page }) => {
   let made: Made | null = null;
   let elsewhere = '';
@@ -141,7 +207,9 @@ test('a document comment goes to the picked Agent, and says so when it is assign
       data_snapshot: { spaceId: made.spaceId, assigned: true, resolved: false, quote: 'The opening line of the script', comments: [{ text: words }] },
     });
 
-    // Back on the Agent in a page opened afresh, the turn is found finished again; collab keeps each reply single.
+    // Back on the Agent in a page opened afresh, the turn is found finished again: each reply stays single, and nobody
+    // is told of it twice.
+    const told = countNotices(page);
     await page.reload();
     const read = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/chat/conversations/${made!.agentId}`));
     await openAgent(page, made.agentId);
@@ -155,6 +223,7 @@ test('a document comment goes to the picked Agent, and says so when it is assign
     await page.waitForTimeout(8_000);
     await expect(again.getByText(finished(made.agent))).toHaveCount(1);
     await expect(again.getByText(assigned(made.agent))).toHaveCount(1);
+    expect(told()).toBe(0);
   } finally {
     if (elsewhere !== '') await deleteSpace(page, elsewhere);
     await cleanUp(page, made);
@@ -166,16 +235,7 @@ test('a sticky whose turn fails says it was assigned and never that the Agent fi
   const words = `warmer light ${randomUUID().slice(0, 8)}`;
   try {
     made = await setUp(page, 'canvas', failedTurn);
-    await page.getByTestId('tool-comment').click();
-    const pane = (await visibleSpace(page).locator('.react-flow__pane').boundingBox())!;
-    await page.mouse.click(pane.x + pane.width * 0.4, pane.y + pane.height * 0.4);
-    await expect(page.getByTestId('annotation-composer-input')).toBeFocused();
-    await page.keyboard.type(words);
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('annotation-composer-input')).toHaveCount(0);
-    await visibleSpace(page).getByTestId('annotation-pin').first().click();
-    const sticky = visibleSpace(page).getByTestId('annotation-sticky');
-    await expect(sticky).toContainText(words);
+    const sticky = await writeSticky(page, words);
 
     // Words being typed to the picked Agent stay in its box.
     await railItem(page, made.agentId).getByTestId('rail-avatar').click();
@@ -217,8 +277,42 @@ test('a note on a picture goes to the picked Agent, and its two replies land on 
     await assignTo(page, card.getByTestId('annotation-assign'), made.agent);
     await expect(card).toContainText(assigned(made.agent), { timeout: REPLY_MS });
     await expect(card).toContainText(finished(made.agent), { timeout: REPLY_MS });
-    expect(made.runs.bodies[0]).toMatchObject({ attached_chips: [{ type: 'annotation', data_snapshot: { target: { surface: 'canvas-media', nodeId } } }] });
+    expect(made.runs.bodies[0]).toMatchObject({ attached_chips: [{ type: 'annotation', data_snapshot: { target: { surface: 'canvas-media', nodeId }, anchor: { time: null, frame: null, pin: null, marks: [] }, comments: [{ text: words }] } }] });
   } finally {
+    await cleanUp(page, made);
+  }
+});
+
+test('a sticky assigned to a busy Agent waits for it, and says the Agent finished once the user is back after leaving', async ({ page }) => {
+  let made: Made | null = null;
+  const words = `warmer light ${randomUUID().slice(0, 8)}`;
+  try {
+    made = await setUp(page, 'canvas', finishedTurn);
+    await made.runs.stop();
+    const endRun = await busyAgent(page, made.agentId);
+    const sticky = await writeSticky(page, words);
+    await assignTo(page, sticky.getByTestId('annotation-assign'), made.agent);
+    await expect(page.getByTestId('chat-waiting-item')).toHaveCount(1, { timeout: 15_000 });
+    await expect(sticky).toContainText(assigned(made.agent), { timeout: REPLY_MS });
+    await expect(sticky).not.toContainText(finished(made.agent));
+
+    // The run takes the message in and ends while no page is open on it.
+    const project = page.url();
+    await page.goto('about:blank');
+    endRun();
+    const told = countNotices(page);
+    await page.goto(project);
+    await openAgent(page, made.agentId);
+    const spaceTab = page.locator(`[data-space-tab="${made.spaceId}"]`);
+    await spaceTab.click();
+    const back = visibleSpace(page).getByTestId('annotation-sticky');
+    if (!(await back.isVisible())) await visibleSpace(page).getByTestId('annotation-pin').first().click();
+    await expect(back).toContainText(finished(made.agent), { timeout: REPLY_MS });
+    await expect(back.getByText(assigned(made.agent))).toHaveCount(1);
+    await expect(back.getByText(finished(made.agent))).toHaveCount(1);
+    expect(told()).toBe(1);
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
     await cleanUp(page, made);
   }
 });
