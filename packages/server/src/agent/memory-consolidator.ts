@@ -38,7 +38,7 @@ import {
   provider,
   resolveKeys,
 } from "@breatic/domain";
-import { gradeFailure, watchModelCalls, type UsageRecorder } from "@breatic/domain";
+import { gradeFailure, ModelStopped, watchModelCalls, type UsageRecorder } from "@breatic/domain";
 import { getAgentConfig, logger, MEMORY_CONTENT_MAX_CHARS, MEMORY_TITLE_MAX_CHARS } from "@breatic/core";
 import { memoryService } from "@server/modules";
 import type { ConsolidationInput } from "@server/modules/memory/memory.service.js";
@@ -404,6 +404,8 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
    * @returns How the fold ended.
    */
   async function foldWithModel(): Promise<ConsolidationOutcome> {
+    // Why the last answer stopped.
+    let stoppedFor = "stop";
     try {
       for (let attempt = 1; attempt <= config.consolidation_answer_attempts; attempt += 1) {
         // One call; provider retries and moves to the next upstream inside it.
@@ -439,8 +441,9 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
         // An answer cut off by the output limit is cut off again when asked
         // the same way; the fold fails here.
         if (result.finishReason === "length") {
-          throw new Error(`consolidation answer was cut off by the output limit at attempt ${String(attempt)}`);
+          throw new ModelStopped("length", `consolidation answer was cut off by the output limit at attempt ${String(attempt)}`);
         }
+        stoppedFor = result.finishReason;
 
         const read = readConsolidationAnswer(result.text, rules);
         if (read.ok) {
@@ -466,7 +469,9 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
         logger.warn({ ...where, attempt, errors }, "memory_consolidation_answer_refused");
         messages.push({ role: "assistant", content: result.text }, { role: "user", content: refusal(errors) });
       }
-      throw new Error(`consolidation answer failed its checks ${String(config.consolidation_answer_attempts)} times: ${errors.join("; ")}`);
+      const failedChecks = `consolidation answer failed its checks ${String(config.consolidation_answer_attempts)} times: ${errors.join("; ")}`;
+      // An answer the model stopped short of, a content filter's, fails as that stop (inner#2417).
+      throw stoppedFor === "stop" ? new Error(failedChecks) : new ModelStopped(stoppedFor, failedChecks);
     } catch (err) {
       if (userLeft(err)) return "aborted";
       // The watermark is where it was and nothing was written: the next fold

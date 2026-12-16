@@ -226,15 +226,32 @@ function laidOut(
 }
 
 /**
- * The results a mini-tool's model run writes, in node order, for the way its params chose (inner#2082).
+ * The model a mini-tool's model run is pinned to and the results it writes, in node order, for the way its params
+ * chose (inner#2082).
  * @param toolId - The mini-tool, when the run is one.
  * @param params - The run's params, which pick among a tool's ways to run.
- * @returns The results, or undefined for a run that is no model tool's.
+ * @returns The model and the results, or undefined for a run that is no model tool's.
  */
-export function miniToolOutputsOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): readonly MiniToolOutput[] | undefined {
+export function miniToolRunOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): { model: string; outputs: readonly MiniToolOutput[] } | undefined {
   const spec = toolId === undefined ? undefined : miniToolById(toolId);
-  if (spec === undefined || !isModelTool(spec)) return undefined;
-  return modelRunOf(spec, params).outputs;
+  return spec === undefined || !isModelTool(spec) ? undefined : modelRunOf(spec, params);
+}
+
+/**
+ * The catalog model a task's run went out on, and its modality: the job's own for a generation, the tool's pinned one
+ * for a model mini-tool's.
+ * @param data - The job's data.
+ * @param data.taskType - The task's type.
+ * @param data.model - The model the job names, when it names one.
+ * @param data.source - Where the task came from.
+ * @param data.toolId - The mini-tool, when the task is one.
+ * @param data.params - The run's params.
+ * @returns The model and its modality, or undefined for a run of no catalog model.
+ */
+function modelRunIn(data: { taskType: string; model?: string; source?: string; toolId?: string; params: Readonly<Record<string, unknown>> }): { modality: CatalogModality; model: string } | undefined {
+  if (data.model !== undefined && MODEL_TASK_TYPES.has(data.taskType)) return { modality: data.taskType as CatalogModality, model: data.model };
+  const run = data.source === "mini_tool" ? miniToolRunOf(data.toolId, data.params) : undefined;
+  return run === undefined ? undefined : { modality: run.outputs[0]!.modality as CatalogModality, model: run.model };
 }
 
 /**
@@ -959,18 +976,19 @@ async function runTaskBody(
     // function fresh.
     // A failure of the payer's own key names whose key it was; both of a task's rows belong to the one payer.
     const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(keyId ?? llmKeyId);
+    const ran = modelRunIn({ taskType, params, ...(model !== undefined && { model }), ...(source !== undefined && { source }), ...(toolId !== undefined && { toolId }) });
     const errorMsg = storedFailure(taskType, err, {
       ...(typeof params.source_url === "string" && { sourceUrl: params.source_url }),
       ...(isTranscription(params) && { reading: "transcribe" }),
       keyOwner,
-      ...(model !== undefined && MODEL_TASK_TYPES.has(taskType) && { model: displayNameOf(taskType as CatalogModality, model) }),
+      ...(ran !== undefined && { model: displayNameOf(ran.modality, ran.model) }),
     });
     // The error itself, beside what the row will hold. A reading stores a
     // code of ours, and `internal` says only that a part of this broke —
     // which part is what `err` carries, and the log is where it lands. How the
     // run ends says whose fault it is: a wait cut at the deadline is the deadline's.
     const { level, ...why } = gradeFailure(err);
-    logger[level]({ err: thrown, ...why, ...(model !== undefined && { model }), taskId, error: errorMsg }, "provider_call_failed");
+    logger[level]({ err: thrown, ...why, ...(ran !== undefined && { model: ran.model }), taskId, error: errorMsg }, "provider_call_failed");
     // Two ways this is the last word on the run: the queue has no attempts
     // left, or the failure itself settles now — a further attempt reaches the
     // same answer, or the failed call relies only on the transport's own
@@ -3335,7 +3353,7 @@ export async function runUnderstand(
     // word says which. A block was measured once in three sends of the same
     // audio, so a transcription takes it as one worth asking again.
     if (transcribing && err instanceof UnderstandRefused && err.blocked) {
-      throw new TranscriptionBlocked("content_blocked");
+      throw new TranscriptionBlocked("content_blocked", err);
     }
     throw err;
   }

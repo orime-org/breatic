@@ -24,6 +24,7 @@ import {
   type Cost,
   type KeySet,
   type Route,
+  upstreamWordsOf,
 } from "@breatic/provider";
 import { ticketState, type LegacyRows, type MediaAnswer, type MediaInput, type MediaOutput, type MediaRunner, type MediaTicket } from "@breatic/provider/media";
 import type { taskRepo, upstreamCloneRepo } from "@breatic/domain";
@@ -126,7 +127,8 @@ function failureMessage(reason: Error, displayName: string): string {
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
   if (reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected) {
-    const said = reason.upstreamError === undefined ? undefined : redactText(reason.upstreamError);
+    const words = upstreamWordsOf(reason);
+    const said = words === undefined ? undefined : redactText(words);
     return reason.reason === "content_blocked" ? encodeTaskFailure("content_blocked", { said }) : encodeTaskFailure("generation_failed", { model: displayName, said });
   }
   if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");

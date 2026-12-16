@@ -34,6 +34,11 @@ describe("gradeFailure", () => {
     expect(gradeFailure(error)).toMatchObject({ level, cause });
   });
 
+  it("reads the model and upstream under a stop that was read from a refusal", () => {
+    const refusal = new UpstreamRequestRejected("m", "up", "SAFETY", [], { status: 403 });
+    expect(gradeFailure(new ModelStopped("content-filter", "blocked", refusal))).toMatchObject({ cause: "content_blocked", model: "m", upstream: "up" });
+  });
+
   it("says which model and upstream the call was on", () => {
     expect(gradeFailure(new Error("run failed", { cause: new UpstreamRequestRejected("m", "up", "no", [], { status: 400 }) }))).toEqual({ level: "error", cause: "request_rejected", model: "m", upstream: "up" });
   });

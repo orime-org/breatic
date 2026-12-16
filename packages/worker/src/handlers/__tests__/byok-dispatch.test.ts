@@ -13,7 +13,7 @@
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { StoredAsset } from "@breatic/domain";
-import { UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
+import { SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import { readTaskFailure } from "@breatic/shared";
 
 const h = vi.hoisted(() => {
@@ -408,6 +408,18 @@ describe("a passing failure of the payer's own key", () => {
     expect(h.recordAttemptError).toHaveBeenCalledWith("task-1", expect.stringContaining("account_key_failed"));
     expect(h.markFailed).not.toHaveBeenCalled();
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
+  });
+});
+
+describe("a model mini-tool whose send was never taken (inner#2417)", () => {
+  it("stores the model not finishing, naming the tool's model and no upstream", async () => {
+    h.runModelTask.mockRejectedValue(new SendNotAccepted("orime", new Error("503")));
+
+    await runTask(jobOf({ source: "mini_tool", toolId: "image.remove-bg", model: undefined }, 2), "lock-token").catch(() => undefined);
+
+    const stored = h.markFailed.mock.calls.at(-1)![1] as string;
+    expect(stored).not.toContain("orime");
+    expect(readTaskFailure(stored)).toMatchObject({ reason: "generation_failed", model: expect.any(String) });
   });
 });
 

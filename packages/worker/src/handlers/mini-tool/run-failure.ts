@@ -8,7 +8,7 @@
  * one sentence; a lip-sync code about one person names that person's detection number.
  */
 import { causeOfFailure } from "@breatic/domain";
-import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
+import { NoUpstreamAvailable, upstreamWordsOf, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import { DeadlinePassed, encodeTaskFailure, redactText, type TaskFailureReason } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { storedKeyFailure } from "@worker/handlers/stored-failure.js";
@@ -112,8 +112,7 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
  */
 function modelWords(cause: VideoToolFailureCause): string | undefined {
   if (!("thrown" in cause) || !(cause.thrown instanceof MediaRunFailed)) return undefined;
-  const reason = cause.thrown.reason;
-  const said = reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected ? reason.upstreamError : undefined;
+  const said = upstreamWordsOf(cause.thrown.reason);
   return said === undefined ? undefined : redactText(said);
 }
 

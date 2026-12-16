@@ -40,7 +40,10 @@ export type SyncOutcome =
   /** The task's deadline passed before or during the send. */
   | { state: "deadline"; costs: Cost[] }
   /** The send went out and no answer came back; the sending mark stays for a recovery. */
-  | { state: "unanswered"; message: string; cause?: FailureCause; keyFailure?: AccountKeyFailureFacts; costs: Cost[] };
+  | { state: "unanswered"; message: string; cause?: FailureCause; keyFailure?: AccountKeyFailureFacts; costs: Cost[]; unlogged?: true };
+
+/** The reason BullMQ fails a job with once it stalled past its limit; no `failed` event is emitted for it (bullmq 5.81.3, `moveStalledJobsToWait`). */
+const STALLED = "job stalled more than allowable limit";
 
 /** What a provider-sync job is handed: the send to make and what the vendor-returned step needs of the task. */
 export interface ProviderSyncJobData {
@@ -141,7 +144,9 @@ async function childOutcome(job: Job, jobId: string): Promise<SyncOutcome | unde
   const failures = await job.getIgnoredChildrenFailures();
   const failed = Object.keys(failures).find((k) => k.endsWith(`:${jobId}`));
   if (failed === undefined) return undefined;
-  return { state: "unanswered", message: `the provider-sync job failed: ${failures[failed] ?? "unknown"}`, costs: [] };
+  const reason = failures[failed] ?? "unknown";
+  // A child that threw was logged by its worker's `failed` listener; one that stalled out was logged by nobody.
+  return { state: "unanswered", message: `the provider-sync job failed: ${reason}`, costs: [], ...(reason === STALLED && { unlogged: true as const }) };
 }
 
 /**
@@ -168,8 +173,10 @@ function thrownFor(
       return new SendNotAccepted(outcome.upstream, new Error("the provider-sync job's send was not accepted"));
     case "deadline":
       return new ProviderDeadlinePassed(about.deadlineAt, Object.assign(new Error("the provider-sync job's send was cut"), { costs: outcome.costs }));
-    case "unanswered":
-      return markTold(Object.assign(new Error(outcome.message), { costs: outcome.costs }, outcome.keyFailure ?? {}), outcome.cause);
+    case "unanswered": {
+      const lost = Object.assign(new Error(outcome.message), { costs: outcome.costs }, outcome.keyFailure ?? {});
+      return outcome.unlogged === true ? lost : markTold(lost, outcome.cause);
+    }
   }
 }
 

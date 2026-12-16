@@ -7,7 +7,7 @@
  * says at which level and why.
  */
 
-import { failedCallOf, failureCauseOf, isOurFault, type FailedCall, type FailureCause } from "@breatic/provider";
+import { chainOf, failedCallOf, failureCauseOf, isOurFault, type FailedCall, type FailureCause } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import { MediaUnavailable, UnderstandRefused } from "@domain/understand/types.js";
 
@@ -17,9 +17,10 @@ export class ModelStopped extends Error {
    * Record why it stopped.
    * @param finishReason - The reason it gave, in the AI SDK's words (`content-filter`, `length`).
    * @param message - What to say of it in the log.
+   * @param cause - The provider error the stop was read from, when there was one: it names the model and the upstream.
    */
-  constructor(readonly finishReason: string, message: string) {
-    super(message);
+  constructor(readonly finishReason: string, message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "ModelStopped";
   }
 }
@@ -44,17 +45,6 @@ const graded = new WeakSet<object>();
  */
 export function markTold<E extends Error>(error: E, cause: FailureCause | undefined): E {
   return Object.assign(error, { told: { cause } } satisfies Told);
-}
-
-/**
- * An error and its causes, outermost first, each once.
- * @param error - What was thrown.
- * @returns The chain; empty for a value that is no object.
- */
-function chainOf(error: unknown): object[] {
-  const chain: object[] = [];
-  for (let at = error; typeof at === "object" && at !== null && !chain.includes(at); at = (at as { cause?: unknown }).cause) chain.push(at);
-  return chain;
 }
 
 /**

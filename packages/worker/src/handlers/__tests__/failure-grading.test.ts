@@ -93,8 +93,9 @@ describe("a synchronous call that failed in its provider-sync job", () => {
     expect(gradeFailure(thrown)).toEqual({ level: "warn", cause: "upstream_unavailable" });
   });
 
-  it("reports a child job that crashed once, where it failed", async () => {
-    expect(gradeFailure(await thrownByParent("job stalled more than allowable limit"))).toEqual({ level: "warn", cause: undefined });
+  it("reports a child job that threw once, where it failed, and one BullMQ failed as stalled here, where nobody logged it", async () => {
+    expect(gradeFailure(await thrownByParent("task task-1 has no result step 0"))).toEqual({ level: "warn", cause: undefined });
+    expect(gradeFailure(await thrownByParent("job stalled more than allowable limit"))).toEqual({ level: "error", cause: undefined });
   });
 
   it("reads an outcome an older worker left without its cause", async () => {

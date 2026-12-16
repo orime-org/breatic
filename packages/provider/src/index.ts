@@ -17,7 +17,7 @@ export {
   type AccountKeyFailureReason,
   type UnavailableReason,
 } from "@provider/errors.js";
-export { failedCallOf, noteFailedCall, type FailedCall } from "@provider/failed-call.js";
+export { chainOf, failedCallOf, noteFailedCall, type FailedCall } from "@provider/failed-call.js";
 export { failureCauseOf, isOurFault, upstreamWordsOf, type FailureCause } from "@provider/failure-cause.js";
 export { ACCOUNT_LLM_UPSTREAM, MalformedKey, type KeySet } from "@provider/keys.js";
 export type { KeyBalance, KeyCheck, KeyUsage } from "@provider/check-key.js";

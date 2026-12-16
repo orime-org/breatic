@@ -88,9 +88,10 @@ export class TranscriptionBlocked extends ModelStopped {
   /**
    * Builds the error a blocked transcription throws.
    * @param how - The stop reason or error type the block arrived as.
+   * @param cause - The refusal it was read from, when it was one.
    */
-  public constructor(how: string) {
-    super("content-filter", `the transcription was blocked (${how})`);
+  public constructor(how: string, cause?: unknown) {
+    super("content-filter", `the transcription was blocked (${how})`, cause);
     this.name = "TranscriptionBlocked";
   }
 }
