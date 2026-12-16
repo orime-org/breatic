@@ -20,7 +20,7 @@ import { answerRuns, type FakeRuns, type RunFrames } from '../helpers/fake-run';
 import { seedNode } from '../helpers/mini-tool';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { test } from '../helpers/slot';
-import { createSpace, deleteSpace, DOCUMENT_EDITOR, openSpaceById, visibleSpace } from '../helpers/space';
+import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
 
 test.use({ viewport: { width: 1680, height: 950 } });
 
@@ -108,6 +108,7 @@ async function assignTo(page: Page, entry: Locator, agent: string): Promise<void
 
 test('a document comment goes to the picked Agent, and says so when it is assigned and when the Agent finishes', async ({ page }) => {
   let made: Made | null = null;
+  let elsewhere = '';
   const words = `make the opening shorter ${randomUUID().slice(0, 8)}`;
   try {
     made = await setUp(page, 'document', finishedTurn);
@@ -142,17 +143,20 @@ test('a document comment goes to the picked Agent, and says so when it is assign
 
     // Back on the Agent in a page opened afresh, the turn is found finished again; collab keeps each reply single.
     await page.reload();
-    await openSpaceById(page, made.spaceId);
     const read = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/chat/conversations/${made!.agentId}`));
     await openAgent(page, made.agentId);
     await read;
-    await page.getByTestId('message-bubble').getByText(words).first().click();
+    // From another Space, the annotation in the sent message opens the document at its comment.
+    elsewhere = await createSpace(page, 'canvas', `Elsewhere ${randomUUID().slice(0, 6)}`);
+    await page.getByTestId('message-attachments').getByText(words).click();
+    await expect(page.locator(`[data-space-tab="${made.spaceId}"]`)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
     const again = visibleSpace(page).getByTestId('doc-comment-card').filter({ hasText: words });
     await expect(again).toHaveAttribute('data-selected', 'true', { timeout: REPLY_MS });
     await page.waitForTimeout(8_000);
     await expect(again.getByText(finished(made.agent))).toHaveCount(1);
     await expect(again.getByText(assigned(made.agent))).toHaveCount(1);
   } finally {
+    if (elsewhere !== '') await deleteSpace(page, elsewhere);
     await cleanUp(page, made);
   }
 });

@@ -3,7 +3,7 @@
 
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import * as React from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -15,7 +15,7 @@ import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import type { TrayFailure, TrayStatus } from '@web/stores/chat-attachments';
 import { PreviewImg } from '@web/components/PreviewImg';
-import { useAnnotationOpenStore, type AnnotationOpenRequest } from '@web/features/annotation-mentions/annotation-open';
+import type { AnnotationOpenRequest } from '@web/features/annotation-mentions/annotation-open';
 
 interface AttachmentChipProps {
   /** Which item this is, handed back to `onRemove`. */
@@ -135,7 +135,9 @@ function AttachmentChipInner({
 }
 
 /**
- * An attachment's label that opens the annotation it carries.
+ * An attachment's label that opens the annotation it carries, through the
+ * navigation state a bell notice uses, so the page opens its Space or says it
+ * is gone.
  * @param root0 - The component props.
  * @param root0.request - Where the annotation is.
  * @param root0.className - Its layout.
@@ -144,8 +146,18 @@ function AttachmentChipInner({
  */
 const OpenAnnotationButton = React.forwardRef<HTMLButtonElement, { request: AnnotationOpenRequest; className?: string; children: React.ReactNode }>(
   function OpenAnnotationButton({ request, className, children, ...rest }, ref): React.JSX.Element {
+    const navigate = useNavigate();
+    const { pathname, search, hash } = useLocation();
     return (
-      <Button ref={ref} type='button' variant={null} size={null} className={`${className ?? ''} hover:underline`} {...rest} onClick={() => useAnnotationOpenStore.getState().request(request)}>
+      <Button
+        ref={ref}
+        type='button'
+        variant={null}
+        size={null}
+        className={`${className ?? ''} cursor-pointer text-xs font-normal hover-enabled:underline`}
+        {...rest}
+        onClick={() => navigate({ pathname, search, hash }, { replace: true, state: { annotationOpen: request } })}
+      >
         {children}
       </Button>
     );
