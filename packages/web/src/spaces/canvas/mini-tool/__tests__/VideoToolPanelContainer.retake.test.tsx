@@ -14,6 +14,7 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@web/lib/toast', () => ({
@@ -119,6 +120,45 @@ describe('the segment retake span (inner#2262 design §5)', () => {
     fireEvent.change(end, { target: { value: typed } });
     fireEvent.blur(end);
     expect(stored().range).toEqual(kept);
+  });
+
+  // Typed key by key: a field holds what is typed and the span moves to the nearest allowed one when it settles
+  // (adversary round 1: a keystroke used to be clamped before the next digit arrived).
+  it('keeps End 12 typed digit by digit and keeps the span until the field settles', async () => {
+    const user = userEvent.setup();
+    mount({ range: { start: 0, end: 200 }, prompt: '' }, { frameCount: 1000 });
+    const end = screen.getByTestId('video-range-end');
+    await user.clear(end);
+    await user.type(end, '1');
+    expect(end).toHaveValue('1');
+    expect(stored().range).toEqual({ start: 0, end: 200 });
+    await user.type(end, '2{Enter}');
+    expect(stored().range).toEqual({ start: 0, end: 300 });
+    expect(screen.getByTestId('video-range-end')).toHaveValue('12');
+  });
+
+  it.each([
+    ['End', '45', { start: 0, end: 750 }, ['0', '30']],
+    ['Start', '38', { start: 100, end: 200 }, ['4', '8']],
+  ] as const)('moves a %s typed at %s s, past the video or across the other end, to the nearest allowed span', async (field, typed, kept, shown) => {
+    const user = userEvent.setup();
+    mount({ range: { start: 0, end: 200 }, prompt: '' }, { frameCount: 1000 });
+    const input = screen.getByTestId(field === 'End' ? 'video-range-end' : 'video-range-start');
+    await user.clear(input);
+    await user.type(input, `${typed}{Enter}`);
+    expect(stored().range).toEqual(kept);
+    expect(screen.getByTestId('video-range-start')).toHaveValue(shown[0]);
+    expect(screen.getByTestId('video-range-end')).toHaveValue(shown[1]);
+    expect(screen.getByTestId('video-range-end')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  // Adversary round 1: rebuilding a draft for the node's current video opens the same span a first open does.
+  it('rebuilds a draft for the current video on 5 s from the playhead', () => {
+    mount(null, { presentedTime: 2 });
+    const old = createVideoToolDraft('video.retake', { nodeId, canonicalURL: 'https://assets.example.test/older.mp4', mediaInfo }, presentationRef, 500, { start: 0, end: 500 });
+    act(() => commitVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.retake', old));
+    act(() => screen.getByRole('button', { name: t('canvas.miniTool.videoUI.useCurrentSource') }).click());
+    expect(stored().range).toEqual({ start: 50, end: 175 });
   });
 
   it('writes the prompt to the draft', () => {

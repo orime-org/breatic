@@ -41,7 +41,8 @@ export interface PlaybackStripProps {
   rangeStep?: number;
   /**
    * Keeps a span the range may hold, given the end the user moved (a segment retake's shortest and longest, inner#2262):
-   * applied while a bar or a dragged-out span moves and to every span committed. Every span is kept when left out.
+   * applied while a bar or a dragged-out span moves and to every span committed; a typed Start or End is kept when its
+   * field settles (blur or Enter), so a limit never rewrites a number half typed. Every span is kept when left out.
    */
   rangeWithin?: (range: { start: number; end: number }, moved: 'start' | 'end') => { start: number; end: number };
   /** The latest time the End field takes; the duration when left out. */
@@ -173,6 +174,10 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   const track = React.useRef<HTMLDivElement>(null);
   // A thumb being dragged is shown locally and committed once on release, so a drag is one edit.
   const [dragged, setDragged] = React.useState<{ start: number; end: number } | null>(null);
+  // With `rangeWithin`, a field holds what is typed and the span is kept when the field settles (blur or Enter), so a
+  // limit never rewrites a number half typed; each settle remounts both fields on the span that was kept.
+  const typed = React.useRef<{ value: number; moved: 'start' | 'end' } | null>(null);
+  const [settles, setSettles] = React.useState(0);
   React.useEffect(() => setDragged(null), [props.range?.start, props.range?.end]);
   // A keyboard step commits inside Radix's value updater, before the same values arrive as a change (react-slider 1.4.7
   // updateValues), so the change right after a commit is the commit itself and is not shown as a drag.
@@ -223,6 +228,21 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     if (moved === 'start' && short(a, b)) a = Number((b - gap).toFixed(6));
     if (moved === 'end' && short(a, b)) b = Math.min(endMax, Number((a + gap).toFixed(6)));
     return a >= 0 && b > a && !short(a, b) ? within({ start: a, end: b }, moved === 'start' ? 'start' : 'end') : null;
+  };
+  const settling = props.rangeWithin !== undefined;
+  /**
+   * Keeps the span a typed field asks for once it settles, the typed end moved to the nearest the range may hold, and
+   * shows both fields on what was kept.
+   * @throws {never} Never.
+   */
+  const settle = (): void => {
+    const edit = typed.current;
+    typed.current = null;
+    if (edit !== null && props.range !== undefined && props.onRangeChange !== undefined) {
+      const span = edit.moved === 'start' ? spanOf(edit.value, props.range.end, 'start') : spanOf(props.range.start, edit.value, 'end');
+      if (span !== null) props.onRangeChange(span);
+    }
+    setSettles((count) => count + 1);
   };
   // The span being dragged out along the track: a release or an unmount keeps it, a cancelled pointer, Escape or
   // leaving the window drops it (design §5.4.1).
@@ -334,13 +354,17 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     </div>
     {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
-        <VideoNumericInput value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={0} max={fieldSeconds(range.end)} exclusiveMax
+        <VideoNumericInput key={`start-${settles}`} value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={0}
+          {...(settling ? {} : { max: fieldSeconds(range.end), exclusiveMax: true })}
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
-          onChange={(start) => { const span = spanOf(start, range.end, 'start'); if (span !== null) onRangeChange(span); }} /></label>
+          onChange={(start) => { if (settling) typed.current = { value: start, moved: 'start' }; else { const span = spanOf(start, range.end, 'start'); if (span !== null) onRangeChange(span); } }}
+          {...(settling ? { onSettle: settle } : {})} /></label>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeEnd')}</span>
-        <VideoNumericInput value={fieldSeconds(range.end)} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' min={fieldSeconds(range.start)} exclusiveMin max={fieldSeconds(props.rangeEndMax ?? duration)}
+        <VideoNumericInput key={`end-${settles}`} value={fieldSeconds(range.end)} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end'
+          {...(settling ? { min: 0, exclusiveMin: true } : { min: fieldSeconds(range.start), exclusiveMin: true, max: fieldSeconds(props.rangeEndMax ?? duration) })}
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
-          onChange={(end) => { const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }} /></label>
+          onChange={(end) => { if (settling) typed.current = { value: end, moved: 'end' }; else { const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); } }}
+          {...(settling ? { onSettle: settle } : {})} /></label>
       {/* The length closes the fields' row, at their precision (the approved demo). */}
       <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
     </div>}

@@ -768,8 +768,9 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     </div></NodePanelMount>;
   }
   if (current === null || source === null || current.source.canonicalURL !== source.canonicalURL) return <NodePanelMount nodeId={nodeId}><div className='nowheel nodrag rounded-overlay border border-border bg-popover p-3'><p className='text-xs'>{t(reading.state === 'unsupported' || reading.state === 'invalid' ? 'canvas.miniTool.videoUI.unsupportedDraft' : current !== null && source !== null ? 'canvas.miniTool.videoUI.sourceChanged' : 'canvas.miniTool.videoUI.sourceUnavailable')}</p>{source === null || disabled ? null : <Button variant='outline' size='sm' onClick={() => { store.getState().endPick(); store.getState().resetMiniToolSource(source.canonicalURL, {}); clearVideoToolDraft(doc, nodeId, toolId);
-    // Without a selected version yet, the draft starts once one is (frames-split §7.13 absent × Open).
-    if (selectedRef === undefined) initialized.current = false; else commitVideoToolDraft(doc, nodeId, toolId, createVideoToolDraft(toolId, source, selectedRef, gridFrames ?? undefined)); }}>{t(current !== null && source !== null ? 'canvas.miniTool.videoUI.useCurrentSource' : 'canvas.miniTool.videoUI.rebuildDraft')}</Button>}</div></NodePanelMount>;
+    // The draft a first open shows (a retake's span from the playhead included); until it can be built (no selected version
+    // or grid yet), the opening effect commits it once it can (frames-split §7.13 absent × Open).
+    if (initial?.presentationRef === undefined) initialized.current = false; else commitVideoToolDraft(doc, nodeId, toolId, initial); }}>{t(current !== null && source !== null ? 'canvas.miniTool.videoUI.useCurrentSource' : 'canvas.miniTool.videoUI.rebuildDraft')}</Button>}</div></NodePanelMount>;
   // The panel shows the worst of the current video and every picked input (frames-split §7.12 last paragraph).
   const shown = worstVideoToolPanelState([{ state: presentation?.panelState ?? 'usable', retrying: presentation?.retrying === true, onRetry: presentation?.onRetry },
     ...inputURLs.map((url) => ({ state: byURL.states.get(url) ?? 'waiting-presentation' as VideoToolPanelState, retrying: repairing.has(url), onRetry: (): void => repairInput(url) }))]);
