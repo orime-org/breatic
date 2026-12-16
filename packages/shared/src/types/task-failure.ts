@@ -169,6 +169,12 @@ export const TASK_FAILURE_REASONS = [
    */
   "retake_rejected",
   /**
+   * The segment retake's model ended without a result it could place, other than by a refusal (inner#2262): a task it
+   * failed after taking it, or a result of fewer than two frames; in the model's own words when it gave any. Running
+   * again may work.
+   */
+  "retake_model_failed",
+  /**
    * A person's lip-sync model step ended without a result, other than by a refusal (inner#2047), in the model's own words
    * when it gave any; running again or choosing another model may work.
    */

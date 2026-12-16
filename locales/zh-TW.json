@@ -1362,6 +1362,7 @@
         "erase_rejected": "模型不接受這段區間或選取範圍。換一個區間或選取範圍後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
         "retake_rejected": "模型不接受這段區間或提示詞。{said, select, none {} other {模型的原話：「{said}」。}}換一段區間或修改提示詞，然後再執行。",
+        "retake_model_failed": "模型沒能生成這段區間。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次。",
         "expand_rejected": "模型不接受這次外擴。改外擴區域或描述後再執行。",
         "tracking_empty": "影片裡沒有找到選取範圍內的物件。換個選取範圍或描述後再追蹤。",
         "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白列，或換一個影格重新偵測後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白列，或換一個影格重新偵測後再執行。}}",

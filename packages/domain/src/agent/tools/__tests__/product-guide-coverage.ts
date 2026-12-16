@@ -1345,6 +1345,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.erase_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.erase_mismatch": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.retake_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.retake_model_failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.expand_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.tracking_empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.tracking_rejected": { excluded: REASONS.SAYS_WHAT_HAPPENED },

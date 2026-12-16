@@ -1362,6 +1362,7 @@
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
         "retake_rejected": "模型不接受这段区间或提示词。{said, select, none {} other {模型的原话：「{said}」。}}换一段区间或修改提示词，然后再运行。",
+        "retake_model_failed": "模型没能生成这段区间。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。",
         "expand_rejected": "模型不接受这次外扩。修改外扩区域或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",

@@ -301,7 +301,8 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
 // inner#2047 execution design §13.6 转场 row: a transitions run fails as split and remove-background do, one sentence, no retry.
 // It has no model step, so its container reasons land on the frames runner's `failedResult` (run-transitions.test.ts).
 
-// inner#2262: Seedance refusing a retake is told in its own words, since the user can change the prompt it refused; any
+// inner#2262: Seedance refusing a retake is told in its own words, since the user can change the prompt it refused; the
+// model not finishing (a failed task, or a result too short to place) is told with its words and a Run again; any other
 // container reason the composite or a still gives is ours.
 describe("a segment retake's failure (inner#2262)", () => {
   it("RF30 Seedance refusing the request stores retake_rejected with the upstream's own words", () => {
@@ -315,7 +316,21 @@ describe("a segment retake's failure (inner#2262)", () => {
     expect(readTaskFailure(videoToolFailure("video.retake", "generate", { thrown: refused(400), category: "model_rejected" }).message)).toEqual({ reason: "retake_rejected" });
   });
 
-  it.each([["composite", "model_output_mismatch", "internal"], ["head", "tool_failed", "tool_failed"], ["generate", "expired", "expired"]] as const)("RF32 %s answering %s stores %s", (step, reason, code) => {
+  it.each([["head", "tool_failed", "tool_failed"], ["generate", "expired", "expired"]] as const)("RF32 %s answering %s stores %s", (step, reason, code) => {
     expect(videoToolFailure("video.retake", step, { reason }).message).toBe(code);
+  });
+
+  it("RF34 a task the model accepted and then failed stores retake_model_failed with its own words", () => {
+    const stored = videoToolFailure("video.retake", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", "output may contain sensitive content")) });
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "retake_model_failed", said: "output may contain sensitive content" });
+  });
+
+  it("RF35 a model failure with no words stores retake_model_failed alone", () => {
+    expect(readTaskFailure(videoToolFailure("video.retake", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", undefined)) }).message)).toEqual({ reason: "retake_model_failed" });
+  });
+
+  it("RF36 a result too short to place is retake_model_failed, the model not finishing", () => {
+    expect(readTaskFailure(videoToolFailure("video.retake", "composite", { reason: "model_output_mismatch" }).message)).toEqual({ reason: "retake_model_failed" });
   });
 });

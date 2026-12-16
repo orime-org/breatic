@@ -117,6 +117,22 @@ function modelWords(cause: VideoToolFailureCause): string | undefined {
 }
 
 /**
+ * The task row code of a segment retake failure (inner#2262 design §4.2), as lip-sync's model step is told: the generate
+ * step's refusal is `retake_rejected` and every other way it fails `retake_model_failed`, and so is a result too short to
+ * place (the model did not finish); another container reason is told as the other tools tell it.
+ * @param step - Where it failed.
+ * @param cause - Why it failed.
+ * @returns The code.
+ * @throws {never} Never.
+ */
+function retakeCode(step: string, cause: VideoToolFailureCause): TaskFailureReason {
+  if ("reason" in cause) return cause.reason === "model_output_mismatch" ? "retake_model_failed" : rowCode("video.retake", cause);
+  if (step !== "generate") return "tool_failed";
+  const category = cause.category ?? modelStepCategory(cause.thrown, undefined);
+  return category === "model_rejected" ? REFUSED["video.retake"] : "retake_model_failed";
+}
+
+/**
  * The task row code of a failure, the first §12.3 row that holds (rows 3 to 9; key failures and expiry are told apart first).
  * @param tool - The run's tool.
  * @param cause - Why it failed.
@@ -167,9 +183,9 @@ export function videoToolFailure(tool: VideoModelTool, step: string, cause: Vide
     if (cause.thrown instanceof DeadlinePassed) return { code: "expired", message: "expired", step: "expired" };
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
   if (tool === "video.retake") {
-    const code = rowCode(tool, cause);
-    // A refused prompt is the user's to change, so the model's own words go with it.
-    return { code: "mini_tool_failed", message: code === "retake_rejected" ? encodeTaskFailure(code, { said: modelWords(cause) }) : code, step };
+    const code = retakeCode(step, cause);
+    // What the model said goes with a refusal (the user can change the prompt) and with a model that did not finish.
+    return { code: "mini_tool_failed", message: code.startsWith("retake_") ? encodeTaskFailure(code, { said: modelWords(cause) }) : code, step };
   }
   if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
   const code = lipSyncCode(step, cause);
