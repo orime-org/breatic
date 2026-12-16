@@ -506,7 +506,7 @@ describe("handleAnnotationRpc — a second request for a recorded key writes not
 
   it("writes nothing for the key even when the second request says other words (another language)", async () => {
     await reply(a, "sticky", "m-1", "finished", "My Agent \"Scout\" has finished");
-    await reply(a, "sticky", "m-1", "finished", "我的 Agent「Scout」已处理完毕");
+    await reply(a, "sticky", "m-1", "finished", "我的智能体「Scout」已处理完毕");
     expect(repliesOf(a, "sticky")).toEqual(["My Agent \"Scout\" has finished"]);
   });
 });

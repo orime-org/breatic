@@ -348,7 +348,7 @@ describe('assignToAgent — the words of the reply (design 1.5)', () => {
     await assign(STICKY);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     const bodies = write.mock.calls.map((c) => (c[1] as { payload: { body: string } }).payload.body);
-    expect(bodies).toEqual(['我已指派给我的 Agent「Scout」处理', '我已指派给我的 Agent「未命名 Agent」处理']);
+    expect(bodies).toEqual(['我已指派给我的智能体「Scout」处理', '我已指派给我的智能体「未命名智能体」处理']);
     expect(bodies[0]).toBe(t('annotation.assign.assignedReply', { name: 'Scout' }));
   });
 });

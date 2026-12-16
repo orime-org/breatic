@@ -316,7 +316,7 @@ describe('writeFinishedReply — the reply', () => {
     nameAgent(null);
     await finish(fresh(), STICKY);
     await vi.waitFor(() => expect(h.sent).toHaveLength(2));
-    expect(h.sent.map((s) => s.request.payload.body)).toEqual(['我的 Agent「Colour Critic」已处理完毕', '我的 Agent「未命名 Agent」已处理完毕']);
+    expect(h.sent.map((s) => s.request.payload.body)).toEqual(['我的智能体「Colour Critic」已处理完毕', '我的智能体「未命名智能体」已处理完毕']);
     expect(h.sent[0].request.payload.body).toBe(t('annotation.assign.finishedReply', { name: 'Colour Critic' }));
   });
 
