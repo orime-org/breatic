@@ -19,19 +19,8 @@
  * the same connection family as the Hocuspocus cross-instance pub/sub —
  * not on the app-tier lock DB (DB0) or the cross-service Streams (DB2).
  *
- * FENCING: each acquire writes a UNIQUE token (`SET key <token> EX ttl
- * NX`) and releases via a check-and-del Lua script, so an instance whose
- * lock expired and was re-acquired elsewhere never DELs the new holder's
- * lock; a wrong DEL here would let a third Space create, restore or delete
- * interleave.
- *
- * RESIDUAL (inherent to any TTL lock): if the critical section itself
- * runs longer than the TTL, the lock expires WHILE still in use and a
- * second instance can enter — fencing prevents the wrong-key DEL but not
- * this concurrency. Mitigated by a TTL far larger than the real critical
- * section (a PG count + a meta transact + a PG row write, normally well
- * under a second); a stall past the TTL means the whole system is already
- * severely degraded. This is the standard TTL-lock tradeoff.
+ * The lock itself (token, release, TTL) is `collab-lock.ts`. This section, a
+ * PG count, a meta transact and a PG row write, stays far under its TTL.
  */
 import { env } from "@breatic/core";
 import { withCollabLock } from "@collab/services/collab-lock.js";
@@ -66,10 +55,7 @@ export function spaceCountLockKey(projectId: string): string {
  * Run `fn` while holding a per-project distributed lock so the Space RPCs that
  * change the Space count are serialized across collab instances.
  *
- * Acquires `SET key <token> EX <ttl> NX` on the collab-coordination Redis
- * (DB3); retries a bounded number of times then gives up. Releases the lock in a `finally` so `fn` throwing never
- * leaks it; the TTL is a crash safety net. The lock is released ONLY if
- * it was acquired — a failed acquire never DELs a key it does not own.
+ * See `withCollabLock` for how it is taken and let go.
  * @param projectId - Project whose Space count changes are serialized.
  * @param fn - The critical section (count + write) to run under the lock.
  * @param opts - Optional retry/TTL overrides (mainly for tests).
