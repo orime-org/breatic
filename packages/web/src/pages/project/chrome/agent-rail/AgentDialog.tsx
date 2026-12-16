@@ -23,7 +23,7 @@ import type { AgentPatch, ConversationOnTheWire } from '@web/data/api/chat';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { conversationRuntime, useStartingNew } from '@web/stores/conversation-runtime';
-import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
+import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
 import { AvatarPicker, randomEmoji } from '@web/pages/project/chrome/agent-rail/AvatarPicker';
 import { AgentRoleEditor, useRoleDraft } from '@web/pages/project/chrome/agent-rail/AgentRoleEditor';

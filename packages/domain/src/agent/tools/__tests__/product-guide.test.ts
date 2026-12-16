@@ -103,6 +103,7 @@ function messageCalls(): MessageCall[] {
     draftDays: getNodeTaskConfig().draft_valid_days,
     sampleCanvas: "Board",
     sampleNode: "Hero",
+    sampleAgent: "Scout",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),

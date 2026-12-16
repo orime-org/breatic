@@ -6358,6 +6358,14 @@
       "spaceGone": "這個空間已刪除",
       "commentGone": "這則批註已刪除",
       "threadGone": "這則註解已刪除"
+    },
+    "assign": {
+      "entry": "指派給智能體",
+      "instruction": "請按這則註解處理。",
+      "assignedReply": "我已指派給我的智能體「{name}」處理",
+      "finishedReply": "我的智能體「{name}」已處理完畢",
+      "loading": "正在載入你的智能體…",
+      "menuTitle": "指派給我的智能體"
     }
   },
   "annotationSend": {

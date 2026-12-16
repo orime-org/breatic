@@ -22,6 +22,7 @@ import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import { FakeRpcProvider } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
 import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
 import { CanvasContext } from '@web/spaces/canvas/canvas-context';
@@ -110,35 +111,37 @@ function mount(data: AnnotationNodeView, role: ProjectRole = 'editor', locked = 
     authFailedReason: null,
   };
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <SpaceConnectionContext.Provider value={state}>
-        <CanvasContext.Provider
-          value={{
-            projectId: 'p1',
-            spaceId: 's1',
-            readOnly: !(role === 'owner' || role === 'editor'),
-            myRole: role,
-            caretProvider: provider as never,
-          }}
-        >
-          <CanvasActionsContext.Provider
+    <TooltipProvider>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SpaceConnectionContext.Provider value={state}>
+          <CanvasContext.Provider
             value={{
-              renameNode: () => undefined,
-              deleteEdge: () => undefined,
-              deleteNode,
-              activateNodeUpload: () => undefined,
-              commitGroupResize: () => undefined,
-              reportGroupResize: () => undefined,
-              beginGroupResize: () => undefined,
+              projectId: 'p1',
+              spaceId: 's1',
+              readOnly: !(role === 'owner' || role === 'editor'),
+              myRole: role,
+              caretProvider: provider as never,
             }}
           >
-            <AnnotationNamesContext.Provider value={NAMES}>
-              <AnnotationSticky data={data} nodeId='n1' locked={locked} />
-            </AnnotationNamesContext.Provider>
-          </CanvasActionsContext.Provider>
-        </CanvasContext.Provider>
-      </SpaceConnectionContext.Provider>
-    </QueryClientProvider>,
+            <CanvasActionsContext.Provider
+              value={{
+                renameNode: () => undefined,
+                deleteEdge: () => undefined,
+                deleteNode,
+                activateNodeUpload: () => undefined,
+                commitGroupResize: () => undefined,
+                reportGroupResize: () => undefined,
+                beginGroupResize: () => undefined,
+              }}
+            >
+              <AnnotationNamesContext.Provider value={NAMES}>
+                <AnnotationSticky data={data} nodeId='n1' locked={locked} />
+              </AnnotationNamesContext.Provider>
+            </CanvasActionsContext.Provider>
+          </CanvasContext.Provider>
+        </SpaceConnectionContext.Provider>
+      </QueryClientProvider>
+    </TooltipProvider>,
   );
 }
 

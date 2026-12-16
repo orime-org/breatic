@@ -13,7 +13,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
-import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
+import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
 
 /** The avatar's root. */
 function avatar(): HTMLElement {

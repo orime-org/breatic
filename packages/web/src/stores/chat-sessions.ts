@@ -24,7 +24,7 @@
 import { Chat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import type { ChatTransport, UIMessageChunk } from 'ai';
-import { SSE_HEARTBEAT_MISSES_ALLOWED, getLocale } from '@breatic/shared';
+import { SSE_HEARTBEAT_MISSES_ALLOWED, getLocale, USER_MESSAGE_DATA_PART } from '@breatic/shared';
 import type { AskUserResult } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import type { StoredUiMessage } from '@web/data/api/chat';
@@ -64,9 +64,6 @@ const CONSOLIDATING = 'data-memory-consolidating';
 
 /** The chunk the server names a questionnaire a message closed on (inner#1542). */
 const ASK_REPLIED = 'data-ask-replied';
-
-/** The chunk a run says it took a waiting message in on (inner#1717). */
-const USER_MESSAGE = 'data-user-message';
 
 /** The chunk a run says, before its end, that the next run is already open (inner#1717). */
 const NEXT_RUN = 'data-next-run';
@@ -418,7 +415,7 @@ export function chatSessionFor(init: ChatSessionInit): Chat<StoredUiMessage> {
         if (part.type === NEXT_RUN) nextRunSaid.add(conversationId);
         return;
       }
-      if (part.type === USER_MESSAGE) {
+      if (part.type === USER_MESSAGE_DATA_PART) {
         const id = (part.data as { id?: unknown } | null)?.id;
         if (typeof id === 'string') chatWaiting.remove(conversationId, id);
         return;
@@ -435,6 +432,15 @@ export function chatSessionFor(init: ChatSessionInit): Chat<StoredUiMessage> {
   });
   sessions.set(conversationId, chat);
   return chat;
+}
+
+/**
+ * The messages a conversation's session holds now, as drawn.
+ * @param conversationId - The conversation.
+ * @returns Its messages, oldest first; none when it has no session.
+ */
+export function sessionMessages(conversationId: string): readonly StoredUiMessage[] {
+  return sessions.get(conversationId)?.messages ?? [];
 }
 
 /**

@@ -9,10 +9,19 @@ import { useUserProfiles } from '@web/data/use-user-profiles';
 import { toast } from '@web/lib/toast';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
-import { alreadyAnnounced, postThreadReply, postThreadWrite, repliesTo, rewriteOf, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
+import { alreadyAnnounced, postThreadReply, postThreadWrite, rewriteOf, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
+import { repliesTo } from '@web/stores/annotation-send-queue';
 import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
+
+/** A thread handed to an assignment, as the card shows it. */
+export interface AssignedThread {
+  thread: ThreadData;
+  quote: string;
+  /** An author's name; empty while it is not known. */
+  nameOf: (userId: string) => string;
+}
 
 /** A thread's card read straight from a thread store. */
 export interface ThreadStoreCardProps {
@@ -33,6 +42,8 @@ export interface ThreadStoreCardProps {
   editable?: boolean;
   /** Where a notice about this thread opens it; no notices are sent without it (inner#2342). */
   noticeTarget?: (threadId: string) => AnnotationTarget;
+  /** Assigns the thread to the picked Agent, its authors named as the card names them (inner#2413). */
+  onAssign?: (conversationId: string, assigned: AssignedThread) => void;
 }
 
 /**
@@ -50,10 +61,11 @@ export interface ThreadStoreCardProps {
  * @param props.failedMessage - What a failed write says.
  * @param props.editable - Whether authors may rewrite their own comments here.
  * @param props.noticeTarget - Where a notice about this thread opens it.
+ * @param props.onAssign - Assigns the thread to an Agent.
  * @returns The card.
  * @throws {never} Never.
  */
-export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false, noticeTarget }: ThreadStoreCardProps): React.JSX.Element {
+export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage, editable = false, noticeTarget, onAssign }: ThreadStoreCardProps): React.JSX.Element {
   const authorIds = React.useMemo(() => thread.comments.map((comment) => comment.userId), [thread.comments]);
   const profiles = useUserProfiles(authorIds);
   const card = React.useMemo((): CommentCardView => ({
@@ -111,7 +123,13 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
     }) !== null;
   }, [store, thread.comments, noticeTarget, notify, failedMessage]);
   const rewriteGroup = React.useCallback((commentId: string): string | null => threadSendGroup(store, rewriteOf(commentId)), [store]);
+  const assign = React.useMemo(
+    () => (onAssign === undefined || !canWrite ? undefined : (_threadId: string, conversationId: string): void => {
+      onAssign(conversationId, { thread, quote, nameOf: (userId) => profiles.get(userId)?.name ?? '' });
+    }),
+    [onAssign, canWrite, thread, quote, profiles],
+  );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
     onReply={onReply} replyGroup={replyGroup} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}
-    onEdit={editable ? onEdit : undefined} rewriteGroup={editable ? rewriteGroup : undefined} allowMentions={noticeTarget !== undefined} />;
+    onEdit={editable ? onEdit : undefined} rewriteGroup={editable ? rewriteGroup : undefined} allowMentions={noticeTarget !== undefined} onAssign={assign} />;
 }

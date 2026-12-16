@@ -16,7 +16,7 @@
 
 import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { Bot, MoreHorizontal } from 'lucide-react';
 
 import { Button } from '@web/components/ui/button';
 import {
@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { MentionTextBox, type MentionTextBoxHandle } from '@web/features/annotation-mentions/MentionTextBox';
+import { AssignToAgentMenu } from '@web/features/annotation-assign/AssignToAgentMenu';
 import { useTranslation } from '@web/i18n/use-translation';
 import { AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { formatRelativeTime } from '@web/lib/format-relative-time';
@@ -82,6 +83,8 @@ export interface AnnotationEntryProps {
   ownScroller?: boolean;
   /** Test hook prefix, so a reply and the annotation are tellable apart. */
   testId: string;
+  /** Assigns the annotation to the picked Agent (inner#2413); on the annotation's own entry only. */
+  onAssign?: (conversationId: string) => void;
 }
 
 /**
@@ -268,6 +271,13 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
           >
             {t('canvas.annotation.edited')}
           </span>
+        )}
+        {props.onAssign === undefined ? null : (
+          <AssignToAgentMenu onPick={props.onAssign} tooltip>
+            <Button variant='ghost' size='compact' className='w-6 shrink-0 px-0' aria-label={t('annotation.assign.entry')} data-testid='annotation-assign'>
+              <Bot className='h-3.5 w-3.5' />
+            </Button>
+          </AssignToAgentMenu>
         )}
         {showMenu ? (
           <DropdownMenu>

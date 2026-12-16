@@ -6358,6 +6358,14 @@
       "spaceGone": "This Space was deleted",
       "commentGone": "This comment was deleted",
       "threadGone": "This annotation was deleted"
+    },
+    "assign": {
+      "entry": "Assign to Agent",
+      "instruction": "Please handle this annotation.",
+      "assignedReply": "I’ve assigned this to my Agent “{name}”",
+      "finishedReply": "My Agent “{name}” has finished",
+      "loading": "Loading your Agents…",
+      "menuTitle": "Assign to my Agent"
     }
   },
   "annotationSend": {
