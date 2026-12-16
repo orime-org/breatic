@@ -70,7 +70,8 @@ interface TurnEndingProps {
 }
 
 /**
- * Why a turn failed, in the user's language: the reply says it under its words and the toast says the same.
+ * Why a turn failed, in the user's language: the reply says it under its words, and the toast says it without the
+ * model's own words.
  * @param message - The reply that failed.
  * @param t - The translator.
  * @param keys - The words a key failure is said with.

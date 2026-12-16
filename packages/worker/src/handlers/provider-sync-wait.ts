@@ -147,7 +147,8 @@ async function childOutcome(job: Job, jobId: string): Promise<SyncOutcome | unde
 }
 
 /**
- * The error a run would have got from the send made here, marked as told where the child job already logged it.
+ * The error a run would have got from the send made here; a failed or unanswered send, which the child job already
+ * logged, is marked as told.
  * @param outcome - The child's outcome, one that ends the send.
  * @param about - The run's deadline and what the user knows the model as.
  * @param about.deadlineAt - The deadline.

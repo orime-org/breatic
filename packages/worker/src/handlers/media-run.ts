@@ -116,8 +116,10 @@ export interface MediaRunDone {
  * What the task row and the node hold about a failed run, as a code each viewer reads in their own language: content the
  * model's review refused (inner#2417), in the model's own words when it gave any; a model none of whose upstreams has its
  * key, a run every upstream here with its key refused for its input (#1521), or a run an account's own key failed
- * (inner#1953), naming the model and the variables, the limit or the key's upstream; any other failure as the model not
- * finishing (inner#2417), in the upstream's own words when it gave any, and never by the upstream's name.
+ * (inner#1953), naming the model and the variables, the limit or the key's upstream; a tool no longer offered, an upstream
+ * no longer offered here (named, inner#2312) or a model that left the catalog (inner#2082) by their own codes; any other
+ * failure as the model not finishing (inner#2417), in the upstream's own words when it gave any, and never by the
+ * upstream's name.
  * @param reason - provider's reason.
  * @param displayName - What the user knows the model as.
  * @returns What the row stores.

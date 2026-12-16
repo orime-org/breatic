@@ -43,7 +43,7 @@ The model provider layer: every model call (media generation, understanding, LLM
 
 ### Why a call failed
 
-**Why a call failed is read by `failureCauseOf`, whose fault it is by `isOurFault`, and the model and upstream it ran on by `failedCallOf` (named by the error itself, or recorded with `noteFailedCall` where an AI SDK error or a stream's error value is thrown); nothing reads an error's text for this.** The application layer grades its logs from these, so a refusal an adapter does not type is logged as our fault. Check: does a new upstream answer a content refusal with a code of its own? Its adapter sets `reason: "content_blocked"` from that code.
+**Why a call failed is read by `failureCauseOf`, whose fault it is by `isOurFault`, and the model and upstream it ran on by `failedCallOf` (named by the error itself, or recorded with `noteFailedCall` where an AI SDK error or a stream's error value is thrown); nothing reads an error's text for this.** The application layer grades its logs from these, so a submit an adapter does not type as a content refusal is logged by its status (a 4xx as our fault), and an untyped refusal of a running task as an upstream failure. Check: does a new upstream answer a content refusal with a code of its own? Its adapter reports `contentBlocked` from that code (the `contentBlocked(error)` method for a refused submit, the `contentBlocked` field of a failed task), which the runner turns into `reason: "content_blocked"`.
 
 ### Every billed answer reaches the caller once
 

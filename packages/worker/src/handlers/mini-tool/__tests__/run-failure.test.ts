@@ -129,7 +129,7 @@ describe("rows 3–6: the model's refusal per tool (execution design §12.3 rows
 
 describe("a model's refusal of the content (inner#2417)", () => {
   const blocked = (): MediaRunFailed => failed(new UpstreamTaskFailed("wavespeed", "Flagged", { code: 1200 }, "content_blocked"));
-  it("RF33 says so in the model's words for a removal, an erase and an expand, and names the person for a lip-sync", () => {
+  it("RF34 says a content refusal in the model's words for a removal, an erase and an expand; a lip-sync keeps its model-failed sentence with the person and the model's words", () => {
     for (const tool of ["video.remove-bg", "video.erase", "video.expand"] as const) {
       expect(videoToolFailure(tool, "generate", { thrown: blocked() })).toEqual({ code: "mini_tool_failed", message: encodeTaskFailure("content_blocked", { said: "Flagged" }), step: "generate" });
     }

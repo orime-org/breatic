@@ -7,7 +7,8 @@ import { gradeFailure } from "@breatic/domain";
 
 /**
  * Log a queue job that failed, with its attempt counters, so a retry in progress reads apart from a terminal failure
- * (#1628). A failure its handler already logged, or one an upstream caused, is a warning (inner#2417).
+ * (#1628). A failure its handler already logged, or one that is
+ * not ours to mend (the content, the user's input or key, an upstream, the deadline), is a warning (inner#2417).
  * @param job - The job, when the queue still has it.
  * @param err - What it failed with.
  * @param event - The log event.

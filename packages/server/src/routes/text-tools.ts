@@ -209,7 +209,7 @@ textTools.post(
           ended = true;
           if (event.type === "error") {
             // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
-            // was the payer's own (inner#1953).
+            // was the payer's own (inner#1953), or that the model refused the content, in its own words (inner#2417).
             await send("error", { type: "error", message: t("server.text_tool.failed"), ...failureFrame(event.err) });
             const { level, ...why } = gradeFailure(event.err);
             logger[level]({ err: event.err, ...why, userId: user.id, projectId, tool }, "text_tool_error");

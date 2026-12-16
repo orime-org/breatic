@@ -3,7 +3,7 @@
 
 /**
  * The level a failed model call is logged at (inner#2417): an error when it is ours to mend, which reaches whoever is on
- * call, and a warning when the content, the user's input or key, or an upstream is behind it. The services log; this only
+ * call, and a warning when the content, the user's input or key, an upstream, or the deadline is behind it. The services log; this only
  * says at which level and why.
  */
 

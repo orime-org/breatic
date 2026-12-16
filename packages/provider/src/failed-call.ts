@@ -9,7 +9,7 @@ import { NoUpstreamAvailable } from "@provider/errors.js";
 /** The model and the upstream of a failed call, as far as they are known. */
 export interface FailedCall {
   model?: string | undefined;
-  /** The upstream's name; the names of all that were tried, comma-separated, when none took the call. */
+  /** The upstream's name; when none took the call, the names of every upstream the refusal names, comma-separated. */
   upstream?: string | undefined;
 }
 
