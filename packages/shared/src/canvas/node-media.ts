@@ -14,8 +14,8 @@ import type * as Y from 'yjs';
 
 import type { NodeTaskResult } from '@shared/types/canvas-node.js';
 
-/** A result's media fields, everything it carries besides the content. */
-export type NodeMediaFields = Omit<NodeTaskResult, 'content'>;
+/** A result's media fields, everything it carries besides the content and the draft it may be. */
+export type NodeMediaFields = Omit<NodeTaskResult, 'content' | 'draft'>;
 
 /**
  * The node-data keys {@link writeNodeMedia} owns, which describe the content

@@ -10,7 +10,8 @@
 #                          the same display_name in some mode; a list joins
 #                          it on only where both appear (`modelLabel`). The
 #                          catalog refuses namesakes in one mode without one.
-#   model.description    — max 40 chars, English. The picker draws it under
+#   model.description    — max 40 chars, English; the picker shows it in the
+#                          interface language from locales/model-catalog/. It is drawn under
 #                          display_name, so it is what tells a user which of
 #                          several models for one mode to pick: say what this
 #                          model is good at, never restate the name or the mode.
@@ -41,8 +42,9 @@
 #                          (HappyWan's Prime): the panel shows the param's
 #                          description under it and, while it is on, names it
 #                          after the model's name on the model pill.
-#   param.value_labels   — how a value reads on screen, in English and never
-#                          localized: a value of `values`, or a step of a
+#   param.value_labels   — how a value reads on screen, in English; the panel
+#                          shows it in the interface language from the `values`
+#                          table of locales/model-catalog/: a value of `values`, or a step of a
 #                          `min`/`max`/`step` range; unlabelled values read as
 #                          themselves with a capital first letter.
 #   param.type           — list (reference pool), items (a list editor, with
@@ -147,6 +149,92 @@ models:
     icon: "mureka"
     params: {}
 
+  - name: "suno-generate-song"
+    display_name: "Suno"
+    variant: "Song"
+    mode: "t2m"
+    takes_prompt: true
+    prompt_when: { equals: { mode: "description" } }
+    tier: "recommended"
+    description: "Two songs a request, words or lyrics"
+    guide: "Writes two songs a request (a run makes 2 or 4), either from a description of the music or by singing lyrics the user writes with a title and style, or instrumental only."
+    usage:
+      strengths: "Suno writes complete songs: from a description of the music (Compose from: Description), or by singing the user's own lyrics (Compose from: Own lyrics), where a title, style tags, styles to avoid, a vocal gender and Max quality can be set. Every request returns two candidate songs. v6 is Suno's most advanced model, expressive across a wide range of styles and genres; v6-wild takes ideas in less predictable directions; v6-mini is a lighter, faster variant. Instrumental-only songs leave out the vocals."
+      limits: "Lyrics at most 5000 characters (about 3000 recommended); style tags at most 1000 characters; the description's limit varies by version, about 500-3000 characters. Max quality needs Compose from set to Own lyrics and costs twice as much. Up to 8 minutes of music per song."
+      inputs: {}
+      prompt: "In description mode, the prompt describes the music: genre, mood, instruments, vocals. Own lyrics go in the lyrics box instead, with section tags such as [Intro], [Verse], [Pre-Chorus], [Chorus], [Bridge], [Outro]; style tags such as dreamy synthwave, female vocal go in the style field."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/generation"
+        - "https://help.suno.com/en/articles/13924737"
+        - "https://help.suno.com/en/articles/13924801"
+        - "https://help.suno.com/en/articles/13924929"
+    generation_time: 300
+    icon: "suno"
+    outputs_per_run: 2
+    prompt_label: "songDescription"
+    params:
+      mode:
+        description: "Compose from a description of the music, or from lyrics the user writes"
+        label: "Compose from"
+        default: "description"
+        values: ["description", "lyrics"]
+        value_labels: {"description": "Description", "lyrics": "Own lyrics"}
+        fill: "panel"
+      lyrics:
+        description: "Lyrics to sing"
+        default: null
+        when: { equals: { mode: "lyrics" } }
+        fill: "editor"
+      version:
+        description: "Model version"
+        label: "Version"
+        default: "v6"
+        values: ["v6", "v6-wild", "v6-mini"]
+        value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "panel"
+      instrumental:
+        description: "Music only, no vocals"
+        label: "Instrumental"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      max_mode:
+        description: "Max quality, at twice the price"
+        label: "Max mode"
+        default: false
+        values: [true, false]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      vocal_gender:
+        description: "Singing voice"
+        label: "Vocal gender"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "male", "female"]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      title:
+        description: "Song title"
+        label: "Title"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
+        label: "Style"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      negative_tags:
+        description: "Styles to leave out"
+        label: "Exclude styles"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+
   - name: "lyria-3-pro-music"
     display_name: "Lyria 3 Pro"
     mode: "t2m"
@@ -201,6 +289,89 @@ models:
         default: null
         accepts: "audio"
         fill: "canvas"
+
+  - name: "suno-cover"
+    display_name: "Suno"
+    variant: "Cover"
+    mode: "a2m"
+    takes_prompt: true
+    prompt_when: { equals: { mode: "description" } }
+    tier: "optional"
+    description: "Recreates a song in a new style"
+    guide: "Starts from an existing recording and recreates it with a different style or feel, two takes a request, from a description or from lyrics the user writes."
+    usage:
+      strengths: "Suno Cover recreates a song with a different style or feel. The style comes from a description of the music, or, with Compose from set to Own lyrics, from the user's lyrics with a title, style tags and styles to avoid; Max quality and instrumental covers are available. Every request returns two candidate songs. v6 is Suno's most advanced model, v6-wild less predictable, v6-mini lighter and faster."
+      limits: "Source audio at most 8 minutes. Lyrics at most 5000 characters; style tags at most 1000 characters. Max quality needs Compose from set to Own lyrics and costs twice as much. Suno does not allow commercial use of remixes of another creator's songs, public-domain songs excepted."
+      inputs:
+        audio: "The song to recreate, at most 8 minutes."
+      prompt: "In description mode, the prompt describes the new style: genre, mood, instruments, vocals. Own lyrics go in the lyrics box instead, with section tags such as [Verse] and [Chorus]; style tags go in the style field."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend"
+        - "https://help.suno.com/en/articles/6050497"
+        - "https://help.suno.com/en/articles/13924737"
+    generation_time: 300
+    icon: "suno"
+    outputs_per_run: 2
+    prompt_label: "songDescription"
+    params:
+      audio:
+        description: "Song to cover"
+        default: null
+        accepts: "audio"
+        fill: "canvas"
+      mode:
+        description: "Compose from a description of the music, or from lyrics the user writes"
+        label: "Compose from"
+        default: "description"
+        values: ["description", "lyrics"]
+        value_labels: {"description": "Description", "lyrics": "Own lyrics"}
+        fill: "panel"
+      lyrics:
+        description: "Lyrics to sing"
+        default: null
+        when: { equals: { mode: "lyrics" } }
+        fill: "editor"
+      version:
+        description: "Model version"
+        label: "Version"
+        default: "v6"
+        values: ["v6", "v6-wild", "v6-mini"]
+        value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "panel"
+      instrumental:
+        description: "Music only, no vocals"
+        label: "Instrumental"
+        default: false
+        values: [true, false]
+        fill: "panel"
+      max_mode:
+        description: "Max quality, at twice the price"
+        label: "Max mode"
+        default: false
+        values: [true, false]
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      title:
+        description: "Song title"
+        label: "Title"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
+        label: "Style"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
+      negative_tags:
+        description: "Styles to leave out"
+        label: "Exclude styles"
+        default: null
+        type: "text"
+        when: { equals: { mode: "lyrics" } }
+        fill: "panel"
 
   - name: "sonilo-video-to-music"
     display_name: "Sonilo Video to Music"
@@ -403,6 +574,111 @@ models:
         - "https://wavespeed.ai/models/wavespeed-ai/audio-vocal-isolator"
     generation_time: 300
     icon: "seedream"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "tool"
+
+  # Suno's continuation and stem splits (inner#2370) run only inside mini-tools: Extend and Separate.
+  - name: "suno-extend"
+    display_name: "Suno"
+    variant: "Extend"
+    mode: "extend"
+    takes_prompt: true
+    tier: "internal"
+    description: "Continues a song from a set point"
+    guide: "Continues an existing recording from a point the user picks, singing the lyrics the user writes, two takes a run."
+    usage:
+      strengths: "Suno Extend continues a song from a chosen second of the recording, keeping its sound while the new part sings the lyrics given, with a title, style tags and styles to avoid. Every request returns two candidate songs. v6 is Suno's most advanced model, v6-wild less predictable, v6-mini lighter and faster."
+      limits: "Source audio at most 8 minutes. The continuation point must fall inside the audio. Lyrics at most 5000 characters; style tags at most 1000 characters. Max quality costs twice as much."
+      inputs: {}
+      prompt: "The lyrics the continuation sings, with section tags such as [Verse] and [Chorus]; style tags go in the style field."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/upload-extend"
+        - "https://help.suno.com/en/articles/13924737"
+    generation_time: 300
+    icon: "suno"
+    params:
+      audio:
+        description: "Song to continue"
+        default: null
+        accepts: "audio"
+        fill: "tool"
+      continue_at:
+        description: "Second of the song the continuation starts from"
+        default: null
+        min: 0.1
+        fill: "tool"
+      version:
+        description: "Model version"
+        default: "v6"
+        values: ["v6", "v6-wild", "v6-mini"]
+        value_labels: {"v6": "V6", "v6-wild": "V6 Wild", "v6-mini": "V6 Mini"}
+        fill: "tool"
+      max_mode:
+        description: "Max quality, at twice the price"
+        default: false
+        values: [true, false]
+        fill: "tool"
+      title:
+        description: "Song title"
+        default: null
+        type: "text"
+        fill: "tool"
+      style:
+        description: "Style tags, such as dreamy synthwave, female vocal"
+        default: null
+        type: "text"
+        fill: "tool"
+      negative_tags:
+        description: "Styles to leave out"
+        default: null
+        type: "text"
+        fill: "tool"
+
+  - name: "suno-stems"
+    display_name: "Suno"
+    variant: "Stems"
+    mode: "separate"
+    takes_prompt: false
+    tier: "internal"
+    description: "Vocals and instrumental of a song"
+    guide: "Splits a song into two tracks, the vocals and the instrumental."
+    usage:
+      strengths: "Suno splits a song into its vocal track and its instrumental track in one request."
+      limits: "Two outputs only: the vocals and the instrumental."
+      inputs: {}
+      prompt: "Takes no prompt: the source audio is its only parameter."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/stems"
+    generation_time: 300
+    icon: "suno"
+    params:
+      audio:
+        description: "Source audio"
+        default: null
+        accepts: "audio"
+        fill: "tool"
+
+  - name: "suno-stems-all"
+    display_name: "Suno"
+    variant: "Instrument Stems"
+    mode: "separate"
+    takes_prompt: false
+    tier: "internal"
+    description: "Twelve instrument tracks of a song"
+    guide: "Splits a song into twelve tracks: vocals, backing vocals, drums, bass, guitar, keys, strings, synth, percussion, brass, woodwinds and effects."
+    usage:
+      strengths: "Suno splits a song into twelve stems in one request: vocals, backing vocals, drums, bass, guitar, keys, strings, synth, percussion, brass, woodwinds and FX."
+      limits: "Always twelve outputs, one per instrument group."
+      inputs: {}
+      prompt: "Takes no prompt: the source audio is its only parameter."
+      sources:
+        - "https://docs.toapis.com/docs/en/api-reference/audios/ai-music/stems"
+    generation_time: 300
+    icon: "suno"
     params:
       audio:
         description: "Source audio"

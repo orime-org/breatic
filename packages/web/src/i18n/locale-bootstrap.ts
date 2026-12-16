@@ -29,7 +29,9 @@ import {
   setEveryLocaleMessages,
   setLocale,
   setLocaleMessages,
+  setModelWords,
   type Locale,
+  type ModelWords,
 } from '@breatic/shared';
 
 // Vite resolves this via the `@locales` alias to repo-root locales/en.json.
@@ -50,6 +52,18 @@ const CATALOG_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
   'zh-TW': () => import('@locales/zh-TW.json'),
   ja: () => import('@locales/ja.json'),
   ko: () => import('@locales/ko.json'),
+};
+
+/**
+ * The model catalog's words per non-English locale (inner#2384): value names,
+ * model and voice descriptions and switch hints, loaded with the locale's
+ * catalog. English needs none: the catalog's own words are English.
+ */
+const MODEL_WORDS_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
+  'zh-CN': () => import('@locales/model-catalog/zh-CN.json'),
+  'zh-TW': () => import('@locales/model-catalog/zh-TW.json'),
+  ja: () => import('@locales/model-catalog/ja.json'),
+  ko: () => import('@locales/model-catalog/ko.json'),
 };
 
 /** How a {@link changeLocale} call ended. */
@@ -152,8 +166,9 @@ async function ensureCatalog(locale: Locale): Promise<boolean> {
   const load = CATALOG_LOADERS[locale];
   if (load === undefined || getAvailableLocales().includes(locale)) return true;
   try {
-    const catalog = await load();
+    const [catalog, words] = await Promise.all([load(), MODEL_WORDS_LOADERS[locale]?.()]);
     setLocaleMessages(locale, catalog.default as Record<string, unknown>);
+    if (words !== undefined) setModelWords(locale, words.default as ModelWords);
     return true;
   } catch (error) {
     captureException(error, { tags: { error_boundary: 'locale-chunk', locale } });

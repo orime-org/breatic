@@ -1,13 +1,9 @@
 # Mode definitions for AIGC providers.
-# Each modality lists its supported modes with human-readable labels and
-# descriptions.
+# Each modality lists its supported modes with their descriptions.
 # Guidelines:
-#   modes.*.label       — the product's name for this mode, in the words the
-#                         picker puts on screen. The mode code is nowhere in
-#                         the panel, so this is the only thing a user can
-#                         match an answer against: a name of the catalog's own
-#                         invention names a mode no selector shows. English in
-#                         every locale, the way the pickers hold them.
+#   A mode's name is not here: the picker and the agent both read it from the
+#   locale catalogs (`canvas.generatePanel.mode.<code>`), in the user's
+#   interface language.
 #   modes.*.description — what this mode is for, in prose. It reaches the agent
 #                         quoted whole, beside the models and parameters this
 #                         mode reaches, so the sources it names have to be the
@@ -29,53 +25,43 @@
 image:
   modes:
     t2i:
-      label: Text to Image
       description: >
         Generate a new image from a text description.
     i2i:
-      label: Image to Image
       description: >
         Edit an image using it as the source: inpainting, object add or
         remove, style transfer, background changes.
     upscale:
-      label: Image Upscaling
       description: >
         Enlarge an image to higher resolution (2K/4K/8K) while preserving
         detail and sharpness. Standard or creative (prompt-guided) modes.
     remove_bg:
-      label: Background Removal
       description: >
         Remove the background from an image, outputting the subject
         on a transparent background with precise alpha matting.
     inpaint:
-      label: Inpainting
       description: >
         Repaint only the area a mask marks, as a text prompt describes,
         leaving the rest of the image unchanged.
     erase:
-      label: Object Removal
       description: >
         Remove what a mask marks and fill the area with matching
         background, leaving the rest of the image unchanged.
     sketch_edit:
-      label: Sketch Edit
       description: >
         Edit an image by following rough strokes drawn on it, as a text
         prompt describes.
     relight:
-      label: Relighting
       description: >
         Change the light on an image, from set directions, colours and
         strengths or from the light in a reference image, leaving its
         subject, background and composition unchanged.
     angle:
-      label: Camera Angle
       description: >
         Show the subject of an image from another camera position: a turn
         around it, a tilt and a distance, keeping the subject itself, and
         putting the result in a new node.
     quick_edit:
-      label: Quick Edit
       description: >
         Change an image as one sentence describes, keeping the original
         and putting the result in a new node.
@@ -83,99 +69,87 @@ image:
 video:
   modes:
     analysis:
-      label: Video Analysis
       description: >
         Produce structured analysis from a video for a mini-tool.
     t2v:
-      label: Text to Video
       description: >
         Generate a new video from a text description alone.
     i2v:
-      label: Image to Video
       description: >
         Animate a still image into a video. The image becomes the first frame.
     first_last:
-      label: First-Last Frame
       description: >
         Generate a video that starts from one image and ends on another.
         Both frames are required; the model fills the motion between them.
     ref:
-      label: Reference to Video
       description: >
         Generate a video from reference images for character and style
         consistency, with reference videos and reference audio on the models
         that take them. Unlike i2v, the references guide the result rather
         than being the first frame.
     extend:
-      label: Video Extension
       description: >
         Continue an existing video with consistent style and motion.
+    final:
+      description: >
+        Render the 1080p or 4K final of a Seedance 2.5 draft, reusing everything the draft fixed.
     edit:
-      label: Video Editing
       description: >
         Modify the content of an existing video (add/remove/change elements).
     motion:
-      label: Motion Control
       description: >
         Drive character movement using a reference image and motion description.
     animate:
-      label: Image Animation
       description: >
         Animate a character image with driving motion.
     talking_head:
-      label: Talking Head
       description: >
         Generate a talking head video from a portrait image and audio.
     upscale:
-      label: Video Upscaling
       description: >
         Enhance resolution of an existing video (e.g. 720p to 4K) while
         preserving detail and temporal consistency.
     interpolate:
-      label: Frame Interpolation
       description: >
         Increase frame rate by inserting AI-generated intermediate frames
         for smoother motion or slow-motion effects.
     translate:
-      label: Video Translation
       description: >
         Dub a video's speech into another language, keeping the picture.
 
 audio:
   modes:
     t2m:
-      label: Text to Music
       description: >
         Generate music from a text description of genre, mood and instruments,
         with lyrics on the models that sing them. One model also takes an
         image whose mood the music follows.
     a2m:
-      label: Reference to Music
       description: >
         Generate new music guided by a reference audio track, a melody, a
         voice to sing with, or a video to score. The reference shapes the
         output.
     sfx:
-      label: Sound Effects
       description: >
         Generate sound effects or ambient audio from a text description.
         Short-form audio clips for Foley, UI sounds, or environmental audio.
+    extend:
+      description: >
+        Continue an existing song from a chosen point, singing new lyrics
+        in its sound.
     separate:
-      label: Audio Separation
       description: >
         Split an audio track into its parts: the vocals and the
-        instrumental, or speech, sound effects and music, each into its
-        own output.
+        instrumental, speech, sound effects and music, or each instrument
+        group, each into its own output.
 
 tts:
   modes:
     tts:
-      label: Text to Speech
       description: >
         Convert text into natural-sounding speech in one voice, with
         emotion control and multiple languages.
     voice_clone:
-      label: Voice Cloning
       description: >
         Clone a voice from a short reference audio sample, then synthesize
         new speech in that voice. No fine-tuning required.
@@ -183,12 +157,10 @@ tts:
 three_d:
   modes:
     t23d:
-      label: Text to 3D
       description: >
         Generate a 3D model (GLB) from a text description, with optional
         texture and PBR materials, a face limit and low-poly topology.
     i23d:
-      label: Image to 3D
       description: >
         Turn one picture of an object, or two to four views of it in front,
         left, back, right order, into a 3D model (GLB).

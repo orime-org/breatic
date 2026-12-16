@@ -36,30 +36,25 @@ describe("the system prompt", () => {
     expect(wording()).toContain("the real-time collaborative AI workspace for creative teams");
   });
 
-  it("names every product term that stays English in any language", () => {
-    // The same vocabulary the interface keeps in English
-    // (packages/web/AGENTS.md#product-terms-are-never-translated): a reply
-    // that calls a Space a translated word describes a screen the user
-    // cannot find.
+  it("lists every product term with the name the user's screen gives it (inner#2384)", () => {
+    // A reply that names a Space by another word than the screen's describes
+    // something the user cannot find; the screen names it in the interface language.
     const terms = [
       "Studio", "Project", "Space", "Work", "Canvas", "Document", "Timeline", "Motion",
       "Agent", "Slug", "Owner", "Editor", "Viewer", "Admin", "Maintainer", "Guest",
     ];
-    const text = wording();
-    expect(text).toMatch(/stay in English in every language/i);
-    // The list itself, since several of these words appear elsewhere in the prompt too.
-    const list = /These words name things in Breatic.*?Maintainer and Guest\./.exec(text)?.[0] ?? "";
-    for (const term of terms) expect(list).toContain(term);
+    expect(wording()).toMatch(/one name each on the user's screen/i);
+    const text = buildSystemPrompt();
+    for (const term of terms) expect(text).toMatch(new RegExp(`^- ${term}: `, "m"));
     // Collection left the product, so the model must not offer it as a place.
-    expect(list).not.toContain("Collection");
+    expect(text).not.toMatch(/^- Collection/m);
   });
 
   it("repeats the product-term rule under every user message", () => {
-    // From the system prompt alone the model still echoed the translated word
-    // a user had just typed (a Chinese question about a Space got its
-    // translation back in the first clause); the line under the user's own
-    // words is what it reads last.
-    expect(USER_LANGUAGE_REMINDER).toMatch(/product terms .*English/i);
+    // From the system prompt alone the model still echoed the word a user had
+    // just typed (a Chinese question about a Space got the user's word back in
+    // the first clause); the line under the user's own words is what it reads last.
+    expect(USER_LANGUAGE_REMINDER).toMatch(/Name Breatic's things the way the system prompt lists them/);
   });
 
   it("tells the model to call tools rather than write out calls", () => {
@@ -862,6 +857,27 @@ describe("the base prompt split from the General template (inner#2250 design 5.2
 
   /** The clauses the split reworded, old wording to the new pieces (design 5.3, item 4). */
   const REWORDED: Record<string, readonly string[]> = {
+    // inner#2384: the product terms are named the way the screen names them, in the user's interface language.
+    "These words name things in Breatic and stay in English in every language, inside sentences written in another language too": [
+      "Breatic's own things have one name each on the user's screen, in the user's interface language",
+      "Name them that way wherever you mention one, inside sentences written in another language too",
+    ],
+    "Studio, Project, Space, Work, Canvas, Document, Timeline, Motion, Agent, Slug, and the roles Owner, Editor, Viewer, Admin, Maintainer and Guest": [
+      "- Studio: ", "- Project: ", "- Space: ", "- Work: ", "- Canvas: ", "- Document: ", "- Timeline: ", "- Motion: ",
+      "- Agent: ", "- Slug: ", "- Owner: ", "- Editor: ", "- Viewer: ", "- Admin: ", "- Maintainer: ", "- Guest: ",
+    ],
+    "The screen shows them in English, so a reply that translates one names something the user cannot find": [
+      "so the user finds on screen what you name",
+    ],
+    "Keep them English when the user writes a translated word for one of them too": [
+      "When the user writes another word for one of them, they mean the thing on their screen",
+    ],
+    "A user who asks in their own language which \"space\" is open is answered with \"Space\", from the first clause on, and a Document of theirs is a \"Document\" wherever you mention it": [
+      "your reply names it the way the screen does",
+    ],
+    "an ordinary word for writing they hold outside Breatic, such as a file they could upload, stays in their language": [
+      "An ordinary word for something outside Breatic, such as a file they could upload, stays an ordinary word",
+    ],
     "make two or three clearly different takes at the first step where it decides the result, differing in every taste still open, say how they differ, list the later steps in words with their rough cost, and propose them only once they have picked one, never alongside the takes": [
       "suggest a few clearly different takes for the user to pick at the step where it decides the result, differing in the tastes still open, and say how they differ",
       "how many, and at which step, is yours to judge from the user and the work",

@@ -122,7 +122,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
 
 const config = shipped();
 const catalogModels = new Map(catalog().models.map((m) => [m.name, m]));
-const models = config.media.models;
+// A model only our gateway serves has no reseller (inner#2370): its vendor limits are read on the gateway alone.
+const models = Object.fromEntries(Object.entries(config.media.models).filter(([, model]) => model.gateway_only !== true));
 
 /** What a condition names besides params: JSONata's operators and literals, `get_duration` and its keyword args. */
 const CONDITION_WORDS = new Set(["and", "or", "not", "in", "true", "false", "null", "get_duration", "min", "max", "total"]);
@@ -165,7 +166,8 @@ describe("a run as the application resolves it", () => {
 
 describe("the reseller upstreams", () => {
   it("lists every catalog model", () => {
-    expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).sort());
+    // A gateway_only model (a Seedance 2.5 final, inner#2410) is served by no reseller.
+    expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).filter((m) => models[m]!.gateway_only !== true).sort());
   });
 
   it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, OpenRouter after every other upstream", (model, expected) => {

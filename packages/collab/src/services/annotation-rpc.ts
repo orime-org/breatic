@@ -27,7 +27,6 @@ import { YjsThreadStore } from "@blocknote/core/yjs";
 import { createLogger, env, type RunRecords } from "@breatic/core";
 import {
   AGENT_REPLIES_KEY,
-  ANNOTATION_DEFAULT_NAME,
   CANVAS_NODES_KEY,
   COLLAB_DOCUMENT_TOO_LARGE_REASON,
   DOCUMENT_MEDIA_BLOCK_TYPES,
@@ -334,7 +333,7 @@ function write(doc: Y.Doc, caller: AnnotationRpcCaller, request: AnnotationRpcRe
   const done: Outcome = { pending: Promise.resolve() };
   switch (request.type) {
     case "annotation:sticky:create":
-      return { ...done, result: { nodeId: createSticky(doc, caller, request.payload.position, request.payload.body) } };
+      return { ...done, result: { nodeId: createSticky(doc, caller, request.payload) } };
     case "annotation:sticky:reply": {
       const data = stickyData(doc, request.payload.nodeId);
       const { assignment } = request.payload;
@@ -429,30 +428,32 @@ function rightsOver(caller: AnnotationRpcCaller, authorId: unknown): { canEdit: 
 }
 
 /**
- * Write a new sticky in the canvas node shape (`buildDataMap`, `addNode`): the page gives only where and what.
+ * Write a new sticky in the canvas node shape (`buildDataMap`, `addNode`): the page gives where, what and its name.
  * @param doc - The canvas document.
  * @param caller - Its author.
- * @param position - Where on the canvas.
- * @param position.x - Canvas x.
- * @param position.y - Canvas y.
- * @param body - What it says.
+ * @param sticky - What the page sent.
+ * @param sticky.name - Its name, in its creator's interface language.
+ * @param sticky.position - Where on the canvas.
+ * @param sticky.position.x - Canvas x.
+ * @param sticky.position.y - Canvas y.
+ * @param sticky.body - What it says.
  * @returns The new node's id.
  */
-function createSticky(doc: Y.Doc, caller: AnnotationRpcCaller, position: { x: number; y: number }, body: string): string {
+function createSticky(doc: Y.Doc, caller: AnnotationRpcCaller, sticky: { name: string; position: { x: number; y: number }; body: string }): string {
   const id = randomUUID();
   const entry = new Y.Map<unknown>();
   doc.getMap(CANVAS_NODES_KEY).set(id, entry);
   entry.set("id", id);
   entry.set("type", "annotation");
-  entry.set("position", { x: position.x, y: position.y });
+  entry.set("position", { x: sticky.position.x, y: sticky.position.y });
   const data = new Y.Map<unknown>();
   entry.set("data", data);
-  data.set("name", ANNOTATION_DEFAULT_NAME);
+  data.set("name", sticky.name);
   data.set("createdAt", Date.now());
   data.set("createdBy", caller.userId);
   data.set("locked", false);
   data.set("attachments", []);
-  data.set("content", body);
+  data.set("content", sticky.body);
   // Born with the node, as the canvas does (`buildDataMap`): two first replies then append to one array.
   data.set("replies", new Y.Array<Y.Map<unknown>>());
   return id;

@@ -107,6 +107,8 @@ export interface MediaRunDone {
   passedOverCosts: Cost[];
   /** Set when an optional step was given up, for the user to see. */
   notice?: "rig_failed";
+  /** The values the run answered beside its files: our gateway's reference to a Seedance 2.5 draft (inner#2410). */
+  values?: string[];
 }
 
 /**
@@ -347,6 +349,7 @@ export function doneOf(run: Pick<MediaRun, "outputCount">, answer: Extract<Media
     servedBy: answer.servedBy,
     passedOverCosts: answer.passedOverCosts,
     ...(answer.notice && { notice: answer.notice }),
+    ...(answer.values && { values: answer.values }),
   };
 }
 

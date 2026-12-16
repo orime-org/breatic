@@ -19,6 +19,8 @@ import {
   paramValues,
   RELAXED_MODERATION,
   storyboardSpec,
+  generationModeKey,
+  t,
   type GenerationNodeType,
   type MissingSource,
   type ModelEntry,
@@ -201,6 +203,8 @@ export interface ModelInfo {
    * here are indistinguishable to a user choosing on script length.
    */
   maxInputChars?: number;
+  /** How many results one request makes, for a model that makes several (inner#2370). */
+  outputsPerRun?: number;
   /** The limits its vendor puts on a run, held on every upstream that serves it. */
   inputLimits?: InputLimit[];
   /**
@@ -319,10 +323,10 @@ function describeMode(
     const declared = config[bucket]?.modes[mode];
     if (!declared) continue;
     return {
-      // The picker's word for it, which the declaration holds: the mode code
-      // is nowhere on screen, so the label is the only thing a user can
-      // match this answer against.
-      label: declared.label,
+      // The picker's word for it, in the user's interface language: the mode
+      // code is nowhere on screen, so this is the only thing a user can match
+      // the answer against (inner#2384).
+      label: t(generationModeKey(mode)),
       // One line: the yaml folds these across several, and the agent reads the
       // whole answer as a list.
       what: oneLine(declared.description),
@@ -630,6 +634,7 @@ function modelsIn(
       ...(entry.max_input_chars !== undefined
         ? { maxInputChars: entry.max_input_chars }
         : {}),
+      ...(entry.outputs_per_run !== undefined ? { outputsPerRun: entry.outputs_per_run } : {}),
       ...(vendorLimits.length > 0 ? { inputLimits: vendorLimits } : {}),
       takesPrompt: entry.takes_prompt,
       // A condition on a setting this mode does not have never holds back the

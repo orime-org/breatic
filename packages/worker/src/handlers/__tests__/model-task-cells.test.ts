@@ -88,6 +88,7 @@ vi.mock("@breatic/domain", () => {
     },
   };
   return {
+    RESULT_STEP: "generationResult",
     provider: () => ({ name: "the-provider" }),
     taskRepo: h.taskTickets,
     taskService: { getByIdInternal: h.getByIdInternal },

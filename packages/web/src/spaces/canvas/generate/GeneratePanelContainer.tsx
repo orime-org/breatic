@@ -87,7 +87,7 @@ import {
 } from '@web/spaces/canvas/generate/submit-generation';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { useKeyPlan } from '@web/features/byok/byok-query';
-import { panelModels } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { panelModels } from '@web/spaces/canvas/generate/gateway-params';
 import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
 import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 
@@ -715,6 +715,7 @@ function GeneratePanelBody({
       onToggleMode={onToggleMode}
       onChangeParams={onChangeParams}
       outputCount={vm.outputCount}
+      outputsPerRun={vm.outputsPerRun}
       onChangeOutputCount={onChangeOutputCount}
       onAddReference={onAddReference}
       referencePicking={referencePicking}

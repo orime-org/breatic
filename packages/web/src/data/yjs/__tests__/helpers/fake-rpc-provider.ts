@@ -23,7 +23,7 @@ export interface SentRequest {
 /** The answer collab sends back on the same connection. */
 export type RpcAnswer =
   | { ok: true; result?: Record<string, unknown> }
-  | { ok: false; error: { code: string; message: string } };
+  | { ok: false; error: { code: string; message: string; reason?: string } };
 
 /** What a stateless listener receives. */
 type StatelessListener = (data: { payload: string }) => void;

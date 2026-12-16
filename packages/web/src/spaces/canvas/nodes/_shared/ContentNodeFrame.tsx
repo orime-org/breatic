@@ -19,7 +19,7 @@ import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterS
 import type { Modality } from '@web/data/yjs/node-view';
 
 interface ContentNodeFrameProps {
-  /** Modality, selecting the header icon + fixed-English label fallback. */
+  /** Modality, selecting the header icon and the name shown when the node has none. */
   modality: Modality;
   /** Current node name (blank → modality label). */
   name?: string;
@@ -43,6 +43,8 @@ interface ContentNodeFrameProps {
    * the pointer is on the node; left out when a size badge holds the corner.
    */
   cornerAction?: React.ReactNode;
+  /** A badge beside the size in the top-right corner: a Seedance 2.5 draft's days left (inner#2410). */
+  headerBadge?: React.ReactNode;
   /** The modality body rendered inside the shell. */
   children: React.ReactNode;
 }
@@ -68,6 +70,7 @@ interface ContentNodeFrameProps {
  * @param root0.className - Extra classes merged onto the shell (sizing).
  * @param root0.testId - Stable test id for the shell root.
  * @param root0.resolution - Intrinsic media resolution; renders the top-right pixel-size badge when set.
+ * @param root0.headerBadge - Drawn before the size in the top-right corner.
  * @param root0.cornerAction - A control over the card's top-right corner when no size badge holds it.
  * @param root0.children - The modality body rendered inside the shell.
  * @returns The header-over-shell content node frame.
@@ -81,6 +84,7 @@ export function ContentNodeFrame({
   className,
   testId,
   resolution,
+  headerBadge,
   cornerAction,
   children,
 }: ContentNodeFrameProps): React.JSX.Element {
@@ -103,7 +107,7 @@ export function ContentNodeFrame({
   // — low zoom is for overview / moving nodes, not editing, so a corner-pinned
   // badge matters more than the overlap.
   const occupants = React.useContext(NodeOccupantsContext);
-  const badgeShown = resolution !== undefined;
+  const badgeShown = resolution !== undefined || headerBadge !== undefined;
   const t = useTranslation();
   const nodeId = React.useContext(NodeIdContext);
   // A Replace waiting on its request (inner#2329): the node says so until the new content lands or the replacement
@@ -130,16 +134,19 @@ export function ContentNodeFrame({
           sharesLine={badgeShown}
         />
       </ZoomCounterScaled>
-      {badgeShown && resolution && (
+      {badgeShown && (
         <ZoomCounterScaled
           testId='node-resolution-anchor'
-          className='absolute bottom-full right-0 origin-bottom-right pb-1'
+          className='absolute bottom-full right-0 flex origin-bottom-right items-center gap-1 pb-1'
         >
-          <NodeResolutionBadge
-            width={resolution.width}
-            height={resolution.height}
-            selected={selected}
-          />
+          {headerBadge}
+          {resolution && (
+            <NodeResolutionBadge
+              width={resolution.width}
+              height={resolution.height}
+              selected={selected}
+            />
+          )}
         </ZoomCounterScaled>
       )}
       {!badgeShown && cornerAction ? (

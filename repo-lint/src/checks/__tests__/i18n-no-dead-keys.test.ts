@@ -267,7 +267,7 @@ describe("i18n-no-dead-keys", () => {
       repo(
         { spaces: { drawer: { newCanvas: "New canvas" } } },
         {
-          "packages/web/src/i18n/__tests__/frozen-product-terms.test.ts":
+          "packages/web/src/i18n/__tests__/catalog-keys.test.ts":
             "['spaces.drawer.newCanvas', 'Canvas']",
           "packages/web/src/app.tsx": "export const App = () => null;",
         },
@@ -324,7 +324,6 @@ describe("i18n-no-dead-keys", () => {
         { "packages/web/src/app.tsx": "export const App = () => null;" },
       ),
     );
-    expect(findings[0]?.message).toContain("REMOVED_DEAD_KEYS");
     expect(findings[0]?.message).toContain("APPLICATION_SOURCE");
   });
 

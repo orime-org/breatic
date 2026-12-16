@@ -20,6 +20,7 @@
 import {
   GENERATION_SETTINGS,
   OUTPUT_COUNT_TASK_TYPES,
+  outputCountFor,
   PANEL_EDITOR_PARAM,
   markedSegments,
   readRecordOf,
@@ -222,9 +223,12 @@ function judgedNode(node: SentNode, read: ReadCanvasNode, fed: boolean): SentNod
   const prompt = node.prompt ?? (box === undefined ? undefined : markedSegments(box));
   const shots = node.shots ?? heldShots?.map((shot) => ({ prompt: markedSegments(shot.prompt), duration: shot.duration }));
   const lines = node.lines ?? heldLines?.map((line) => ({ speaker: line.speaker, prompt: markedSegments(line.prompt) }));
-  // A model that makes one result leaves the count the node holds unsent.
-  const counts = OUTPUT_COUNT_TASK_TYPES.includes(proposalModelEntry(run)?.modality ?? node.type);
-  const outputCount = node.outputCount ?? (counts ? generation.outputCount : undefined);
+  // A model that makes one result leaves the count the node holds unsent; a held count the model does not offer runs as
+  // its panel shows it, the model's first (inner#2370).
+  const entry = proposalModelEntry(run);
+  const counts = OUTPUT_COUNT_TASK_TYPES.includes(entry?.modality ?? node.type);
+  const held = counts && generation.outputCount !== undefined ? outputCountFor(generation.outputCount, entry?.outputs_per_run) : undefined;
+  const outputCount = node.outputCount ?? held;
   return {
     ...base,
     role: "generate",

@@ -33,7 +33,7 @@ import {
   cellMeetsTargetSize,
   overlayCounterScale,
 } from '@web/spaces/canvas/overlay-scale';
-import { NodeCropLayer } from '@web/spaces/canvas/crop/NodeCropLayer';
+import { NodeCropLayer, rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
 import { NodeDrawLayer } from '@web/spaces/canvas/mini-tool/NodeDrawLayer';
 import { NodeAdjustLayer } from '@web/spaces/canvas/mini-tool/NodeAdjustLayer';
 import { NodeExpandLayer } from '@web/spaces/canvas/mini-tool/NodeExpandLayer';
@@ -202,6 +202,13 @@ function makeFlowNode(
     // draws its own edge and eight grips on the node's border, so the counts,
     // the selected border and the connection dots give way while it is open.
     const expanding = useCanvasSession((s) => miniToolOpenOn(props.id)(s)?.expand != null);
+    // Every tool that frames part of the picture (crop, expand, erase) puts its
+    // handles on the picture's edges, where the connection dots stand, so the
+    // dots give way to them (inner#2263).
+    const framing = useCanvasSession((s) => {
+      const draft = miniToolOpenOn(props.id)(s);
+      return draft != null && (draft.expand != null || rectParamOf(draft) !== undefined || draft.toolId === 'video.erase');
+    });
     // The plus on the handles (inner#2216): the one selected node the canvas
     // names in the session (none while a marquee is dragged), when it takes
     // connections and no mini tool is open on it. A selection change
@@ -226,7 +233,8 @@ function makeFlowNode(
               <NodeBusyContext.Provider value={busy}>
                 <div
                   ref={setWrapper}
-                  className={isGroup ? 'relative size-full' : 'relative'}
+                  data-live-expand={expanding && type === 'video'}
+                  className={isGroup ? 'group/node relative size-full' : 'group/node relative'}
                   onDoubleClickCapture={onDoubleClickCapture}
                 >
                   <Inner
@@ -278,13 +286,13 @@ function makeFlowNode(
                       <MagneticHandle
                         type='target'
                         isConnectable={props.isConnectable}
-                        hidden={expanding}
+                        hidden={framing}
                         emphasized={plusOnHandles}
                       />
                       <MagneticHandle
                         type='source'
                         isConnectable={props.isConnectable}
-                        hidden={expanding}
+                        hidden={framing}
                         emphasized={plusOnHandles}
                       />
                     </>

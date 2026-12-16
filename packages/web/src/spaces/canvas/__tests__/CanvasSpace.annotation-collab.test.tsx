@@ -17,7 +17,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
 
-import type { ProjectRole } from '@breatic/shared';
+import { t, type ProjectRole } from '@breatic/shared';
 
 import { FakeRpcProvider } from '@web/data/yjs/__tests__/helpers/fake-rpc-provider';
 
@@ -191,7 +191,7 @@ describe('the armed annotation tool on a Commenter\'s read-only canvas (design 7
 });
 
 describe.each(['editor', 'commenter'] as const)('a %s creating a note goes through collab (design 4.2, 4.6)', (role) => {
-  it('sends annotation:sticky:create with the place and the words only, and writes no node locally', async () => {
+  it('sends annotation:sticky:create with its name, the place and the words, and writes no node locally', async () => {
     const addNode = vi.spyOn(canvasSpace, 'addNode');
     mount(role);
     armAndClick({ x: 137, y: 241 });
@@ -200,7 +200,7 @@ describe.each(['editor', 'commenter'] as const)('a %s creating a note goes throu
     expect(request.type).toBe('annotation:sticky:create');
     expect(typeof request.id).toBe('string');
     // No id, no author, no group: collab fills those from the connection (design 4.4).
-    expect(request.payload).toEqual({ spaceId: 's', position: { x: 137, y: 241 }, body: 'a cooler shot here' });
+    expect(request.payload).toEqual({ spaceId: 's', name: t('canvas.defaultName.note'), position: { x: 137, y: 241 }, body: 'a cooler shot here' });
     expect(addNode).not.toHaveBeenCalled();
   });
 

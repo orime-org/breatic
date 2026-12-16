@@ -5,12 +5,14 @@ import * as React from 'react';
 
 import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 import { ChevronDown, Plus } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Textarea } from '@web/components/ui/textarea';
+import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useKeyPlan } from '@web/features/byok/byok-query';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
@@ -24,7 +26,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { cn } from '@web/lib/utils';
-import { modelControls, type LanguageOption, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { conditionHolds, modelControls, type LanguageOption, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { languageName } from '@web/spaces/canvas/generate/audio-settings';
 import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -33,6 +35,7 @@ import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { useDraftBox } from '@web/spaces/canvas/generate/use-draft-box';
+import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
 
 interface ModelParamControlsProps {
   /** The active model, whose own labelled params are drawn. */
@@ -71,6 +74,8 @@ interface ModelParamControlsProps {
    * control spans every column.
    */
   inline?: boolean;
+  /** Whether a held choice says which rule holds it beside its name, as the video panel does (inner#2410). */
+  lockNotes?: boolean;
 }
 
 /**
@@ -99,6 +104,7 @@ function asPercent(value: number): string {
  * @param root0.autoNote - Said after an Auto value's name.
  * @param root0.evenOptions - Whether option groups share their width evenly.
  * @param root0.inline - Whether choices and whole numbers sit on one row with their names.
+ * @param root0.lockNotes - Whether a held choice says which rule holds it beside its name.
  * @param root0.locked - Params a rule holds, with what a press says.
  * @param root0.errors - The rule each param's value breaks.
  * @returns The controls, or null when the model has none of its own.
@@ -117,13 +123,19 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   locked,
   errors,
   inline = false,
+  lockNotes = false,
 }: ModelParamControlsProps): React.JSX.Element | null {
   const t = useTranslation();
+  // Value names and switch hints read the active locale, so the list is rebuilt when it changes.
+  const locale = getLocale();
   const controls = React.useMemo(() => {
-    const shown = (given ?? modelControls(model, mode)).filter((control) => include?.(control) ?? true);
-    // Whether relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
-    return [...shown.filter((control) => control.name !== RELAXED_MODERATION), ...shown.filter((control) => control.name === RELAXED_MODERATION)];
-  }, [given, model, mode, include]);
+    const shown = (given ?? modelControls(model, mode)).filter((control) => (include?.(control) ?? true) && conditionHolds(model, control, value));
+    // A Seedance 2.5 draft decides what the rest can be (a draft is 480p), so its switch comes first (inner#2410). Whether
+    // relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
+    const rest = shown.filter((control) => control.name !== DRAFT && control.name !== RELAXED_MODERATION);
+    return [...shown.filter((control) => control.name === DRAFT), ...rest, ...shown.filter((control) => control.name === RELAXED_MODERATION)];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  }, [given, model, mode, include, value, locale]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;
   const tint = React.useMemo(
     () => lightTintOf({ light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity }),
@@ -155,6 +167,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
               autoNote={autoNote}
               even={evenOptions}
               lockedReason={locked?.[control.name]}
+              lockedNote={lockNotes ? locked?.[control.name] : undefined}
               error={errors?.[control.name]}
               inline={inline}
             />
@@ -170,6 +183,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
             autoNote={autoNote}
             even={evenOptions}
             lockedReason={locked?.[control.name]}
+            lockedNote={lockNotes ? locked?.[control.name] : undefined}
             error={errors?.[control.name]}
             inline={inline}
           />
@@ -195,6 +209,8 @@ interface ModelControlRowProps {
   error: string | undefined;
   /** Whether a choice or whole number sits on one row with its name. */
   inline: boolean;
+  /** Said beside a held choice's name; undefined to say nothing there. */
+  lockedNote?: string;
 }
 
 /** Controls that fit beside their name on one row. */
@@ -205,7 +221,7 @@ const INLINE_KINDS: ReadonlySet<ModelControl['kind']> = new Set(['toggle', 'choi
  * @param reason - The rule's sentence.
  * @returns A press handler, or undefined when nothing holds the control.
  */
-function lockNotice(reason: string | undefined): (() => void) | undefined {
+export function lockNotice(reason: string | undefined): (() => void) | undefined {
   return reason === undefined ? undefined : () => { toast.warning(reason); };
 }
 
@@ -222,11 +238,12 @@ function lockNotice(reason: string | undefined): (() => void) | undefined {
  * @param root0.lockedReason - What a press says while a rule holds this param.
  * @param root0.error - The rule its value breaks.
  * @param root0.inline - Whether it sits on one row with its name.
+ * @param root0.lockedNote - Said beside a held choice's name.
  * @returns The row.
  */
-function ModelControlRow({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline }: ModelControlRowProps): React.JSX.Element {
+function ModelControlRow({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline, lockedNote }: ModelControlRowProps): React.JSX.Element {
   const body = <ModelControlBody control={control} label={label} shown={shown} customShown={customShown} onChange={onChange}
-    autoNote={autoNote} even={even} lockedReason={lockedReason} error={error} inline={inline} />;
+    autoNote={autoNote} even={even} lockedReason={lockedReason} error={error} inline={inline} lockedNote={lockedNote} />;
   const wide = inline && !INLINE_KINDS.has(control.kind) ? 'col-span-full' : undefined;
   const row = wide === undefined ? body : <div className={wide}>{body}</div>;
   // An integer box writes on every keystroke, so it draws its own rule line:
@@ -261,6 +278,29 @@ function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowPr
 }
 
 /**
+ * The Seedance 2.5 draft switch (inner#2410): it says a draft is 480p and for how many days its final can be made.
+ * @param root0 - Props.
+ * @param root0.label - Its name on screen.
+ * @param root0.shown - What it is set to.
+ * @param root0.onChange - Called with the changed param.
+ * @returns The switch row.
+ */
+function DraftToggleRow({ label, shown, onChange }: Pick<ModelControlRowProps, 'label' | 'shown' | 'onChange'>): React.JSX.Element {
+  const t = useTranslation();
+  const days = useQuery(modelCatalogQuery()).data?.draft_valid_days;
+  return (
+    <ParamToggleRow
+      id={`generate-param-${DRAFT}-toggle`}
+      label={label}
+      checked={shown === true}
+      onCheckedChange={(next) => onChange({ [DRAFT]: next })}
+      // The same for every model, so the panel says it in the user's language; the model's English description is for the catalog.
+      hint={days === undefined ? undefined : t('canvas.generatePanel.draft.hint', { days })}
+    />
+  );
+}
+
+/**
  * The control itself, in the shape its declaration calls for.
  * @param root0 - Props, as {@link ModelControlRow} takes them.
  * @param root0.control - The control this param calls for.
@@ -273,14 +313,16 @@ function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowPr
  * @param root0.lockedReason - What a press says while a rule holds this param.
  * @param root0.error - The rule its value breaks.
  * @param root0.inline - Whether it sits on one row with its name.
+ * @param root0.lockedNote - Said beside a held choice's name.
  * @returns The control.
  */
-function ModelControlBody({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline }: ModelControlRowProps): React.JSX.Element {
+function ModelControlBody({ control, label, shown, customShown, onChange, autoNote, even, lockedReason, error, inline, lockedNote }: ModelControlRowProps): React.JSX.Element {
   const t = useTranslation();
   const prefix = `generate-param-${control.name}`;
   switch (control.kind) {
     case 'toggle':
       if (control.name === RELAXED_MODERATION) return <RelaxedModerationRow label={label} shown={shown} onChange={onChange} />;
+      if (control.name === DRAFT) return <DraftToggleRow label={label} shown={shown} onChange={onChange} />;
       return (
         <ParamToggleRow
           id={`${prefix}-toggle`}
@@ -305,7 +347,9 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           onSelect={(next) => onChange({ [control.name]: next })}
           testIdPrefix={`${prefix}-option`}
           even={even}
+          stack={control.stack === true}
           onLocked={lockNotice(lockedReason)}
+          note={lockedNote}
         />
       );
     case 'range':

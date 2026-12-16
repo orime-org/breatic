@@ -92,4 +92,10 @@ describe("PS-25 the page reader serves POST /read and starts Chromium with --no-
     expect(launch).toHaveBeenCalled();
     for (const [options] of launch.mock.calls) expect(options?.args).toEqual(["--no-sandbox"]);
   });
+
+  it("answers a body that is not JSON with 500 and the parse error, as main did", async () => {
+    const response = await fetch(`${base}/read`, { method: "POST", body: "{not json" });
+    expect(response.status).toBe(500);
+    expect((await response.text()).trim()).not.toBe("");
+  });
 });

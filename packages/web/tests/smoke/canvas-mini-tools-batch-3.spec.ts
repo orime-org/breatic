@@ -368,13 +368,13 @@ test('the expand grows past the picture and runs the model to a larger picture @
   test.setTimeout(20 * 60_000);
   await openTool(page, imageNode, 'image.expand');
   // The frame is drawn in the canvas's viewport, outside the node (§6.3).
-  const frame = visibleSpace(page).getByTestId('mini-tool-expand-frame');
+  const frame = visibleSpace(page).getByTestId('mini-tool-expand-rect');
   await expect(frame).toBeVisible({ timeout: 15_000 });
   const run = page.getByTestId('mini-tool-run');
   await expect(run).toBeDisabled();
 
   // Pull the right edge out by half the picture's width.
-  const handle = frame.getByTestId('mini-tool-expand-handle-e');
+  const handle = visibleSpace(page).locator('.selection-frame .moveable-control[data-direction="e"]');
   const grip = await handle.boundingBox();
   const shown = await frame.boundingBox();
   if (grip === null || shown === null) throw new Error('no handle or frame');

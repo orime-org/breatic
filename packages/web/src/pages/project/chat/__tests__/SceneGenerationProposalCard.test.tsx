@@ -16,7 +16,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { SceneGenerationProposal } from '@breatic/shared';
+import { setLocale, setModelWords, type SceneGenerationProposal } from '@breatic/shared';
 
 import { SceneGenerationProposalCard } from '@web/pages/project/chat/SceneGenerationProposalCard';
 import { useSceneProposals } from '@web/stores/scene-proposals';
@@ -151,6 +151,18 @@ describe('what the card shows', () => {
     expect(screen.getByText(/\b36\b/)).toBeInTheDocument();
   });
 
+  it('renames the settings when the interface language changes with the card on screen (inner#2384)', async () => {
+    setModelWords('zh-CN', { values: { Detailed: '精细' } });
+    draw(TEXT_TO_3D, true);
+    expect(await screen.findByText(/Texture quality: Detailed/)).toBeInTheDocument();
+    try {
+      act(() => setLocale('zh-CN'));
+      expect(screen.getByText(/精细/)).toBeInTheDocument();
+    } finally {
+      act(() => setLocale('en'));
+    }
+  });
+
   it('says which switches that are on by default the proposal turns off', async () => {
     draw({ ...TEXT_TO_3D, params: { texture: false, pbr: false } }, true);
 
@@ -159,7 +171,8 @@ describe('what the card shows', () => {
   });
 
   it('keeps each setting\'s name and value on one line, wrapping only between settings', async () => {
-    draw({ ...TEXT_TO_3D, params: { ...TEXT_TO_3D.params, texture: false, pbr: false } }, true);
+    // Texture stays on: its quality is a setting only while texture is on (inner#2370), as the 3D dialog draws it.
+    draw({ ...TEXT_TO_3D, params: { ...TEXT_TO_3D.params, pbr: false } }, true);
 
     const summary = await screen.findByTestId('scene-proposal-settings');
     const parts = [...summary.querySelectorAll('span')];

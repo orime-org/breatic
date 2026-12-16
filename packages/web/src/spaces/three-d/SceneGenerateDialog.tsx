@@ -32,7 +32,7 @@ import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamContro
 import { ModePill, type ModeOption } from '@web/spaces/canvas/generate/ModeToggle';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { SCENE_VIEW_ACCEPT, SceneImagePickerDialog } from '@web/spaces/three-d/SceneImagePickerDialog';
-import { SCENE_MODE_LABELS, commonSceneParams, sceneEntryFor, sceneGenerateIntent } from '@web/spaces/three-d/scene-generation';
+import { commonSceneParams, sceneEntryFor, sceneGenerateIntent } from '@web/spaces/three-d/scene-generation';
 import type { SceneGenerateFill, SceneViewImage } from '@web/stores/scene-proposals';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
@@ -58,7 +58,7 @@ type ViewSlot = ({ kind: 'image' } & SceneViewImage) | { kind: 'uploading'; id: 
 
 const NO_ENTRIES: readonly ModelEntry[] = [];
 /** The two ways to generate, as the footer's mode pill lists them. */
-const MODE_OPTIONS: readonly ModeOption[] = THREE_D_GENERATION_MODES.map((value) => ({ value, label: SCENE_MODE_LABELS[value], testId: `scene-generate-mode-${value}` }));
+const MODE_OPTIONS: readonly ModeOption[] = THREE_D_GENERATION_MODES.map((value) => ({ value, testId: `scene-generate-mode-${value}` }));
 /** Settings in two columns, each a name with its control on one row. */
 const SETTING_GRID = 'grid grid-cols-2 gap-x-6 gap-y-3';
 

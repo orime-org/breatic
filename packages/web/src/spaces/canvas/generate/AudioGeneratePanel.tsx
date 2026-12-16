@@ -160,6 +160,8 @@ interface AudioGeneratePanelProps {
   onPickTemplate: (template: GenerationTemplate, style?: string) => void;
   /** How many results the run asks for (inner#2037); undefined on a speech model, which shows no count. */
   outputCount: OutputCount | undefined;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun?: number;
   /** A count was picked. */
   onChangeOutputCount: (count: OutputCount) => void;
   /** Submit the task. */
@@ -223,6 +225,7 @@ interface AudioGeneratePanelProps {
  * @param root0.catalogModels - Every model served for the node type.
  * @param root0.onPickTemplate - Applies a picked template.
  * @param root0.outputCount - How many results the run asks for, or undefined on a speech model.
+ * @param root0.outputsPerRun - How many results one request of the model makes, for a model that makes several.
  * @param root0.onChangeOutputCount - Called with a picked count.
  * @param root0.onExecute - Called to submit.
  * @returns The audio Generate panel.
@@ -274,6 +277,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
   catalogModels,
   onPickTemplate,
   outputCount,
+  outputsPerRun,
   onChangeOutputCount,
   onExecute,
 }: AudioGeneratePanelProps): React.JSX.Element {
@@ -460,7 +464,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
           />
         ) : null}
         {/* Music and sound effects only: a speech model makes one result a run. */}
-        {outputCount !== undefined ? <OutputCountControl value={outputCount} onChange={onChangeOutputCount} /> : null}
+        {outputCount !== undefined ? <OutputCountControl value={outputCount} perRun={outputsPerRun} onChange={onChangeOutputCount} /> : null}
 
         <div className='ml-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-audio-rate' />}

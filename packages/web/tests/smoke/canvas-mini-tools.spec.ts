@@ -84,7 +84,8 @@ test('the crop box sits on the picture inside the node and its handles hold 8px 
     expect(Math.abs(covered![key] - picture![key])).toBeLessThan(1);
   }
 
-  const handle = node.getByTestId('mini-tool-crop-handle-se');
+  // The shared selection frame's handles are react-moveable's controls (inner#2263).
+  const handle = node.locator('.selection-frame .moveable-control[data-direction="se"]');
   for (const deltaY of [0, 600, 600, -1500]) {
     if (deltaY !== 0) await zoomBy(page, deltaY);
     await expect
@@ -105,8 +106,8 @@ test('a drawn crop sets the size in the panel, and Run fills a new node downstre
   await expect(layer).toBeVisible({ timeout: 15_000 });
   // The box starts on the whole picture (400×300 in its own pixels); pulling
   // the two corners in to a quarter and three quarters leaves 200×150.
-  await dragHandle(node.getByTestId('mini-tool-crop-handle-nw'), layer, [0.25, 0.25]);
-  await dragHandle(node.getByTestId('mini-tool-crop-handle-se'), layer, [0.75, 0.75]);
+  await dragHandle(node.locator('.selection-frame .moveable-control[data-direction="nw"]'), layer, [0.25, 0.25]);
+  await dragHandle(node.locator('.selection-frame .moveable-control[data-direction="se"]'), layer, [0.75, 0.75]);
   // The pointer lands on whole screen pixels, so a side may be off by one.
   await expect.poll(async () => Number(await page.getByTestId('mini-tool-rect-w').inputValue())).toBeGreaterThanOrEqual(199);
   expect(Number(await page.getByTestId('mini-tool-rect-w').inputValue())).toBeLessThanOrEqual(201);
@@ -125,7 +126,12 @@ test('the upscale panel offers sizes measured on the picture @needs-internet', a
   await openTool(page, imageNode, 'image.upscale');
   const fourK = page.getByTestId('mini-tool-size-target_megapixels-4K');
   await expect(fourK).toHaveAttribute('aria-current', 'true');
-  await expect(fourK).toHaveText(/4K\s*≈(\d+×4096|4096×\d+)/);
+  await expect(fourK).toHaveText(/4K\s*≈\d+×\d+/);
+  // The upscaler takes whole megapixels, so a tier is rounded up to them and its long edge is at least the tier's (inner#2397).
+  const [, width, height] = /≈(\d+)×(\d+)/.exec((await fourK.textContent())!)!.map(Number) as [number, number, number];
+  expect(Math.max(width, height)).toBeGreaterThanOrEqual(4096);
+  const megapixels = (width * height) / 1_000_000;
+  expect(Math.abs(megapixels - Math.round(megapixels)), `${width}×${height} is whole megapixels`).toBeLessThan(0.01);
   await expect(page.getByTestId('generate-param-creativity-stop--10')).toHaveText('Closer to source');
   await expect(page.getByTestId('generate-param-creativity-stop-10')).toHaveText('More detail');
   const eightK = (await page.getByTestId('mini-tool-size-target_megapixels-8K').boundingBox())!;

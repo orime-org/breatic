@@ -174,8 +174,9 @@ describe('the payer-key Processing sentences (§12.6)', () => {
     expect(readPath(catalog, PROCESSING[0])).not.toBe(readPath(catalog, PROCESSING[1]));
   });
 
-  it.each(LOCALE_CATALOGS)('%s keeps Studio untranslated in the Studio key sentence', (_tag, catalog) => {
-    expect(String(readPath(catalog, PROCESSING[1]))).toContain('Studio');
+  it.each(LOCALE_CATALOGS)('%s names Studio by its glossary name in the Studio key sentence', (tag, catalog) => {
+    const studio = { en: 'Studio', 'zh-CN': '工作室', 'zh-TW': '工作室', ja: 'スタジオ', ko: '스튜디오' } as const;
+    expect(String(readPath(catalog, PROCESSING[1]))).toContain(studio[tag]);
   });
 
   it.each(LOCALE_CATALOGS.slice(1))('%s translates both', (tag, catalog) => {

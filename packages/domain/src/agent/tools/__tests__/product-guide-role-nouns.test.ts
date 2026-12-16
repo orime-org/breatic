@@ -3,8 +3,7 @@
 
 /**
  * The English product guide names a project role only as the capitalised product noun: Owner, Editor, Commenter,
- * Viewer (inner#2291 R4-2), as the English catalog must (web `frozen-product-terms.test.ts`, "English names a project
- * role only as the capitalised product noun"). The Agent reads the guide and repeats its words to the user, so a
+ * Viewer (inner#2291 R4-2), as the English catalog must (web `role-names.test.ts`). The Agent reads the guide and repeats its words to the user, so a
  * lowercase "viewer" here becomes a lowercase role in the Agent's answer.
  */
 import { beforeAll, describe, expect, it } from "vitest";

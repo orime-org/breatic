@@ -16,7 +16,8 @@ import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@breatic/shared';
 import { planVideoSplit, type MiniToolAnalysisRecord, type VideoToolDraftById } from '@breatic/shared/mini-tools';
-import { VideoNumericInput, VideoToolControls, type VideoToolControlsProps } from '../video/VideoToolControls';
+import { VideoToolControls, type VideoToolControlsProps } from '../video/VideoToolControls';
+import { VideoNumericInput } from '../video/VideoNumericInput';
 import { frameIndexOfMediaTime } from '../../video-presentation/frame-grid-time';
 
 // The real plan, spied on, so a test can count the whole plans the panel makes.

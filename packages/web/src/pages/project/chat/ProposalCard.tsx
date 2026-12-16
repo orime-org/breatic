@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, LocateFixed, Plus } from 'lucide-react';
 import * as React from 'react';
 
-import { formatCredits, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
+import { formatCredits, generationModeKey, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
 import { sumEstimates } from '@breatic/shared/pricing';
 
 import { Button } from '@web/components/ui/button';
@@ -120,11 +120,14 @@ export const ProposalCard = React.memo(function ProposalCard({
   const { data: catalog } = useQuery(modelCatalogQuery());
 
   const shape = React.useMemo(() => shapeOf(proposal), [proposal]);
+  // The card's words read the active locale, so the memos below that hold them name it (inner#2384).
+  const locale = getLocale();
   // Where each generation's setup is found (the node's generation panel),
   // in the user's language.
   const panelLines = React.useMemo(
     () => ({ prompt: t('chat.proposal.promptReady'), settings: t('chat.proposal.settingsReady') }),
-    [t],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lines read the active locale
+    [locale],
   );
   const todos = React.useMemo(() => todosOf(proposal, panelLines), [proposal, panelLines]);
   const words = React.useMemo(() => writtenOf(proposal), [proposal]);
@@ -133,10 +136,11 @@ export const ProposalCard = React.memo(function ProposalCard({
   // runs on one. Three angles on three models leave it saying nothing anyone
   // can place.
   const model = React.useMemo(() => modelOf(proposal), [proposal]);
-  // Named as the picker of the mode it runs in names it.
+  // Named as the picker of the mode it runs in names it; its variant reads the active locale.
   const modelName = React.useMemo(
     () => nameOf(catalog, model, proposal.nodes.find((n) => n.role === 'generate' && n.model === model)?.mode),
-    [catalog, model, proposal],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the variant name reads the active locale
+    [catalog, model, proposal, locale],
   );
 
   const rows = React.useMemo(() => canvasMenuRows(spaces, activeSpaceId), [spaces, activeSpaceId]);
@@ -144,14 +148,15 @@ export const ProposalCard = React.memo(function ProposalCard({
   const total = React.useMemo(() => {
     const sum = sumEstimates((proposal.prices ?? []).map((price) => price.estimate));
     if (sum === undefined) return null;
-    const credits = formatCredits(sum.credits, getLocale());
+    const credits = formatCredits(sum.credits, locale);
     // A sum holding a run that may cost more and one that may cost less bounds nothing either way, as the Agent's
     // total line says too; runs it leaves out are then named, since "about" alone would read as the whole cost.
     if (sum.ceiling && sum.left > 0) return t('chat.proposal.totalLeftOut', { credits, count: sum.left });
     if (sum.floor && !sum.ceiling) return t('chat.proposal.totalAtLeast', { credits });
     if (sum.ceiling && !sum.floor) return t('chat.proposal.totalAtMost', { credits });
     return t('chat.proposal.total', { credits });
-  }, [proposal.prices, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the total line reads the active locale
+  }, [proposal.prices, locale]);
 
   // Run waits in runOnce under one intent per card, so a press still on its way keeps the button waiting after the
   // card is drawn again (the Agent column folded and opened, the conversation switched back) and a second press joins
@@ -247,7 +252,7 @@ export const ProposalCard = React.memo(function ProposalCard({
 
   // A proposal on nodes already on a canvas goes to that canvas, with no menu (inner#2039).
   const boundTo = proposal.spaceId;
-  const edits = React.useMemo(() => editsOf(proposal), [proposal]);
+  const edits = React.useMemo(() => editsOf(proposal, catalog), [proposal, catalog]);
   // Apply and run is offered only when the card has something to generate, as Run sends what runsOnRun picks.
   const generates = React.useMemo(() => proposal.nodes.some(runsOnRun), [proposal]);
   const applyPress = React.useCallback((kind: PressKind): void => {
@@ -506,7 +511,7 @@ const LocateButton = React.memo(function LocateButton({ nodeId, onLocate }: { no
 });
 
 /** Every mode a generation panel offers, whichever kind of node it is for. */
-const MODE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [...IMAGE_MODE_OPTIONS, ...VIDEO_MODE_OPTIONS, ...AUDIO_MODE_OPTIONS];
+const MODE_CODES: ReadonlySet<string> = new Set([...IMAGE_MODE_OPTIONS, ...VIDEO_MODE_OPTIONS, ...AUDIO_MODE_OPTIONS].map((option) => option.value));
 
 /**
  * One value of a changed setting, named as the generation panel names it: a
@@ -526,7 +531,7 @@ function SettingValue({ field, value, model, catalog }: { field: ChangedSetting[
     queryFn: () => voicesApi.get(model ?? '', value),
     enabled: spec?.remote_source === 'voices' && value !== NOTHING,
   });
-  if (field === 'mode') return <>{MODE_OPTIONS.find((option) => option.value === value)?.label ?? value}</>;
+  if (field === 'mode') return <>{MODE_CODES.has(value) ? t(generationModeKey(value)) : value}</>;
   if (field === 'model') return <>{nameOf(catalog, value, undefined) ?? value}</>;
   if (field === 'multiShot') return <>{t(`canvas.generatePanel.storyboard.${value}`)}</>;
   if (spec?.remote_source === 'voices') return <>{voice?.name ?? value}</>;

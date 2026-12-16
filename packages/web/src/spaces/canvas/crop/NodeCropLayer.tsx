@@ -16,28 +16,7 @@ import { useMediaGeometry } from '@web/spaces/canvas/crop/media-geometry';
 import { NodeCropFrame } from '@web/spaces/canvas/crop/NodeCropFrame';
 import { aspectRatioOf, type CropRect as SourceRect } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import type { MiniToolDraft } from '@web/stores/canvas-session';
-
-/**
- * Count the writes to a marquee made by anyone but its crop box. The box
- * records each value it writes; a stored value that is not one of them came
- * from elsewhere (Esc, Cancel, a ratio item, the panel, a reset), and a new
- * count tells the box to drop the gesture it holds.
- * @param stored - The marquee as the store holds it now.
- * @returns The count, and the function the box writes through.
- */
-function useWrittenElsewhere<T>(stored: T): { count: number; wrote: (value: T) => void } {
-  const ours = React.useRef<T>(stored);
-  const seen = React.useRef<T>(stored);
-  const count = React.useRef(0);
-  if (stored !== seen.current) {
-    if (stored !== ours.current) count.current += 1;
-    seen.current = stored;
-  }
-  const wrote = React.useCallback((value: T): void => {
-    ours.current = value;
-  }, []);
-  return { count: count.current, wrote };
-}
+import { useWrittenElsewhere } from '@web/spaces/canvas/selection/use-written-elsewhere';
 
 /**
  * The crop param of the open tool, when it has one.

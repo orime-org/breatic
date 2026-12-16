@@ -22,7 +22,7 @@ export const TWO_VOICE_DIALOGUE: GenerationTemplate = {
   inputs: [],
   steps: [],
   agentNote:
-    "a dialogue between two named speakers, Ava and Leo, rendered in one pass with a voice each; the script is sent as lines, one per turn, each naming its speaker by number and holding only the words said",
+    "a dialogue between two named speakers, named on the node in the user's language, rendered in one pass with a voice each; the script is sent as lines, one per turn, each naming its speaker by number and holding only the words said",
   goal: "sound",
   triggers: {
     asks: ["a dialogue between two people as audio", "two voices talking"],

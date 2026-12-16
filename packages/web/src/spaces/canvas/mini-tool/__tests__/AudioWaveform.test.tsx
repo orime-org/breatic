@@ -34,11 +34,11 @@ describe('AudioWaveform', () => {
     expect(screen.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'peaks');
   });
 
-  // The kept span reads in the foreground colour; the band's overlays dim the
-  // cut-away ends (design §4.4, the approved demo).
-  it('draws its bars in the foreground colour', () => {
+  // A step under the playhead, so the playhead's line reads apart from the bars
+  // on the time strip (inner#2263 visual adversary item 3, the approved demo).
+  it('draws its bars in the muted foreground colour', () => {
     render(<AudioWaveform src={SRC} />);
-    expect(screen.getByTestId('mini-tool-waveform')).toHaveClass('text-foreground');
+    expect(screen.getByTestId('mini-tool-waveform')).toHaveClass('text-muted-foreground');
   });
 
   // As the approved demo draws it: thin bars that stop short of the band's

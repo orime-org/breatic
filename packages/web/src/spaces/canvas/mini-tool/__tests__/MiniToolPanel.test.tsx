@@ -107,14 +107,14 @@ describe('MiniToolPanel', () => {
     expect(props.onParams).toHaveBeenLastCalledWith({ orient: { turns: 0, flipX: true, flipY: false } });
   });
 
-  // Each orientation button names a value, and value names stay English.
-  it('names the orientation buttons in English whatever the language', () => {
+  // The flips are named in the interface language; the turns by their angle (inner#2384).
+  it('names the flip buttons in the interface language and the turns by their angle', () => {
     setLocale('zh-CN');
     try {
       mount();
       // The two flips name their axis, so the user tells them apart without the icon.
-      expect(screen.getByTestId('mini-tool-orient-flipX').textContent).toBe('Flip H');
-      expect(screen.getByTestId('mini-tool-orient-flipY').textContent).toBe('Flip V');
+      expect(screen.getByTestId('mini-tool-orient-flipX').textContent).toBe('水平翻转');
+      expect(screen.getByTestId('mini-tool-orient-flipY').textContent).toBe('垂直翻转');
       expect(screen.getByTestId('mini-tool-orient-left')).toHaveTextContent('−90°');
     } finally {
       setLocale('en');
@@ -137,6 +137,8 @@ describe('MiniToolPanel', () => {
   it('names the two size fields width and height in the user language, with nothing between them', () => {
     mount({ spec: tool('image.crop'), params: { aspect: 'free', rect: null } });
     expect(screen.getByLabelText('W')).toBe(screen.getByTestId('mini-tool-rect-w'));
+    // One field height across the mini-tool panels (inner#2263 visual adversary item 7).
+    expect(screen.getByTestId('mini-tool-rect-w')).toHaveClass('h-[var(--control-height)]');
     expect(screen.getByLabelText('H')).toBe(screen.getByTestId('mini-tool-rect-h'));
     expect(screen.queryByText('×')).toBeNull();
     cleanupAll();
@@ -364,32 +366,29 @@ describe('MiniToolPanel', () => {
     });
   });
 
-  // The cut's band shows what stays: the cut-away ends dimmed, the kept span framed.
-  it('draws the kept span of a cut on a band', () => {
+  // The cut picks its span on the shared time strip (inner#2263): the cut-away ends dimmed, the kept span framed.
+  it('draws the kept span of a cut on the time strip', () => {
     mount({ spec: tool('video.cut'), params: { range: { start: 2, end: 6 } }, source: { width: 1280, height: 720, duration: 8 } });
-    const band = screen.getByTestId('mini-tool-range-band');
-    const part = (name: string): HTMLElement => band.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
-    expect(part('before').style.width).toBe('25%');
-    expect(part('after').style.left).toBe('75%');
-    expect(part('kept').style.left).toBe('25%');
-    expect(part('kept').style.width).toBe('50%');
+    expect(screen.getByTestId('video-playback-before').style.width).toBe('25%');
+    expect(screen.getByTestId('video-playback-after').style.width).toBe('25%');
+    expect(screen.getByTestId('video-playback-range').style.left).toBe('25%');
+    expect(screen.getByTestId('video-playback-range').style.width).toBe('50%');
   });
 
-  // A time is rounded to the tenth before it is split, so 59.97 s reads as the
-  // next minute and never as `00:60.0`.
-  it('reads a cut end that rounds up to the next minute as that minute', () => {
+  it('reads an unset cut as the whole source in its Start and End fields', () => {
     mount({ spec: tool('video.cut'), params: {}, source: { width: 1280, height: 720, duration: 179.97 } });
-    expect(screen.getByText('00:00.0 – 03:00.0')).toBeInTheDocument();
+    expect(screen.getByTestId('video-range-start')).toHaveValue('0');
+    expect(screen.getByTestId('video-range-end')).toHaveValue('179.97');
   });
 
-  // The cut's band is a filmstrip of the source, so the user sees what each moment shows.
-  it('lays the source out as a filmstrip on the cut band', () => {
+  // The strip is a filmstrip of the source, so the user sees what each moment shows.
+  it('lays the source out as a filmstrip on the time strip', () => {
     mount({
       spec: tool('video.cut'),
       params: { range: { start: 2, end: 6 } },
       source: { width: 1280, height: 720, duration: 8, url: 'https://cdn/v.mp4' },
     });
-    expect(screen.getByTestId('mini-tool-range-band').querySelector('[data-testid="mini-tool-filmstrip"]')).not.toBeNull();
+    expect(screen.getByTestId('video-playback-track').querySelector('[data-testid="mini-tool-filmstrip"]')).not.toBeNull();
   });
 
   it('shows no Reset for a tool without sliders to clear', () => {
@@ -699,6 +698,16 @@ describe('the batch-five panels', () => {
     });
   });
 
+  it('lists the new nodes a way to run makes the way the language lists things (inner#2384)', () => {
+    setLocale('zh-CN');
+    try {
+      mount({ spec: tool('audio.separate'), params: { split: 'vocals' }, source: AUDIO });
+      expect(screen.getByTestId('mini-tool-outputs-note')).toHaveTextContent('人声和伴奏');
+    } finally {
+      setLocale('en');
+    }
+  });
+
   it('reads pan as a balance and pitch as signed numbers', () => {
     mount({ spec: tool('audio.pan'), params: { pan: -30, width: 100 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('L 30');
@@ -710,6 +719,18 @@ describe('the batch-five panels', () => {
     mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('R 30');
     cleanupAll();
+    // The balance reads in the interface language (inner#2384).
+    setLocale('zh-CN');
+    try {
+      mount({ spec: tool('audio.pan'), params: { pan: 0, width: 100 }, source: AUDIO });
+      expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('居中');
+      cleanupAll();
+      mount({ spec: tool('audio.pan'), params: { pan: -30, width: 100 }, source: AUDIO });
+      expect(screen.getByTestId('mini-tool-param-pan-value')).toHaveTextContent('左 30');
+      cleanupAll();
+    } finally {
+      setLocale('en');
+    }
     mount({ spec: tool('audio.pitch'), params: { semitones: 3, cents: -20 }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-semitones-value')).toHaveTextContent('+3');
     expect(screen.getByTestId('mini-tool-param-cents-value')).toHaveTextContent('\u221220');
@@ -741,24 +762,36 @@ describe('the batch-five panels', () => {
     expect(screen.getByTestId('mini-tool-param-target--16').parentElement).toHaveAttribute('data-layout', 'stack');
   });
 
-  describe('the cut band of an audio source (inner#1305 §4.4)', () => {
+  describe('the time strip of an audio cut (inner#1305 §4.4, inner#2263)', () => {
     const LONG = { ...AUDIO, duration: 3600, sizeBytes: 144_000_000 };
     const cut = (source: typeof AUDIO): void => {
       mount({ spec: tool('audio.cut'), params: { range: { start: 2, end: 6 } }, source });
     };
     const drawn = (): HTMLElement | null =>
-      within(screen.getByTestId('mini-tool-range-band')).queryByTestId('mini-tool-waveform');
+      within(screen.getByTestId('video-playback-track')).queryByTestId('mini-tool-waveform');
 
     beforeEach(() => {
       waveform.limits = { maxSeconds: 600, maxBytes: 200_000_000 };
       waveform.peaks = { kind: 'missing' };
     });
 
+    // A field showing what cannot be stored holds Run back, as the video tools do (inner#2263 round 2).
+    it('holds Run back while Start or End shows a time that cannot be stored', () => {
+      cut(AUDIO);
+      expect(screen.getByTestId('mini-tool-run')).not.toHaveAttribute('aria-disabled');
+      fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '99999' } });
+      expect(screen.getByTestId('mini-tool-run')).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByTestId('mini-tool-invalid')).toBeInTheDocument();
+      fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '5' } });
+      expect(screen.getByTestId('mini-tool-run')).not.toHaveAttribute('aria-disabled');
+      expect(screen.queryByTestId('mini-tool-invalid')).toBeNull();
+    });
+
     it('draws from the peaks file at any length, without decoding', () => {
       waveform.peaks = { kind: 'ready', peaks: [1, 2, 3] };
       cut(LONG);
       expect(drawn()).toHaveAttribute('data-from', 'peaks');
-      expect(screen.getByTestId('mini-tool-range-band').querySelector('[data-testid="mini-tool-filmstrip"]')).toBeNull();
+      expect(screen.getByTestId('video-playback-track').querySelector('[data-testid="mini-tool-filmstrip"]')).toBeNull();
     });
 
     it('decodes in the browser while peaks are missing and the source is within the ceilings', () => {
@@ -769,7 +802,7 @@ describe('the batch-five panels', () => {
     it('stays plain past the ceilings while peaks are missing', () => {
       cut(LONG);
       expect(drawn()).toBeNull();
-      expect(screen.getByTestId('mini-tool-range')).toBeInTheDocument();
+      expect(screen.getByTestId('video-playback-strip')).toBeInTheDocument();
     });
 
     it('stays plain while the peaks load, for a file that is not a peaks file, and before the ceilings load', () => {
@@ -791,5 +824,51 @@ describe('the batch-five panels', () => {
       cut({ ...AUDIO, sizeBytes: undefined } as unknown as typeof AUDIO);
       expect(drawn()).toBeNull();
     });
+  });
+});
+
+// inner#2370: Extend's point sits on the waveform as one line, the part after it dimmed, with where it stands of the whole.
+describe('the point on the waveform', () => {
+  const AUDIO = { duration: 100, url: 'https://cdn/a.m4a', sizeBytes: 4_000_000 };
+
+  it('draws the point as a line on the waveform, the part after it dimmed', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const band = screen.getByTestId('mini-tool-point-band');
+    const thumb = within(band).getByRole('slider');
+    // The line and its dot are the handle, and the dimmed part starts where Radix places the handle.
+    expect(thumb.querySelector('[data-part="mark"]')).not.toBeNull();
+    const after = band.querySelector<HTMLElement>('[data-part="after"]')!.style.left;
+    expect(after).toMatch(/^80\.0\d+%$/);
+    expect(Number.parseFloat(thumb.parentElement!.style.left.replace('calc(', ''))).toBeCloseTo(Number.parseFloat(after), 3);
+    expect(within(band).getByTestId('mini-tool-waveform')).toBeInTheDocument();
+    const reading = screen.getByTestId('mini-tool-point-reading');
+    expect(reading).toHaveTextContent('01:20.0 / 01:40.0');
+    expect(within(reading).getByText('01:20.0')).toHaveClass('text-foreground');
+    expect(screen.getByText('Continue from')).toBeInTheDocument();
+  });
+
+  it('heads the lyrics box like the settings below it, and leaves a tool\'s plain prompt unheaded', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    expect(screen.getByTestId('mini-tool-prompt-label')).toHaveTextContent('Lyrics');
+    expect(screen.getByLabelText('Lyrics')).toBe(screen.getByTestId('mini-tool-prompt'));
+  });
+
+  it('moves the point with its handle', () => {
+    const props = mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    fireEvent.keyDown(within(screen.getByTestId('mini-tool-point')).getByRole('slider'), { key: 'ArrowRight' });
+    expect(props.onParams).toHaveBeenLastCalledWith({ continue_at: 80.1 });
+  });
+
+  // inner#2370: the start falls inside the song, never on either end, which Suno refuses.
+  it('keeps the point inside the source, off both ends', () => {
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const thumb = within(screen.getByTestId('mini-tool-point')).getByRole('slider');
+    expect(thumb).toHaveAttribute('aria-valuemin', '0.1');
+    expect(thumb).toHaveAttribute('aria-valuemax', '99.9');
+  });
+
+  it('draws nothing until the source length is known', () => {
+    mount({ spec: tool('audio.extend'), params: {}, source: { url: 'https://cdn/a.m4a' } });
+    expect(screen.queryByTestId('mini-tool-point-band')).toBeNull();
   });
 });

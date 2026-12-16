@@ -380,6 +380,8 @@ export interface CanvasNodeFields {
     results?: NodeResultCell[];
     /** The cell of `results` the node shows. */
     selectedResult?: number;
+    /** The Seedance 2.5 draft the shown result is, written beside its content (inner#2410); absent for any other result. */
+    draft?: DraftInfo;
     /** Source node id when this data node was produced by a mini-tool from a parent node. */
     sourceNodeId?: string;
     /** Tool name when produced by mini-tool (e.g., 'image.crop'). */
@@ -663,6 +665,28 @@ export interface NodeTaskResult {
   mimeType: string | null;
   /** Byte count, as the ledger counted it off the bytes that landed. */
   size: number | null;
+  /** Set when the result is a Seedance 2.5 draft a final can be made from (inner#2410). */
+  draft?: DraftInfo;
+}
+
+/**
+ * A Seedance 2.5 draft a result is (inner#2410): which run and result it is, when it finished, and the length, ratio
+ * and input video seconds its final is estimated with. The gateway's reference to the draft is never on it: the server
+ * reads that from the task when a final is asked for.
+ */
+export interface DraftInfo {
+  /** The task that made the draft. */
+  taskId: string;
+  /** Its place among the run's results; 0 for a run of one. */
+  resultIndex: number;
+  /** When the result was delivered, as an ISO instant (or epoch milliseconds); a final can be made for `draft_valid_days` after it. */
+  createdAt: string | number;
+  /** The draft's length in seconds. */
+  duration: number;
+  /** Its aspect ratio; null when the first frame decided it. */
+  aspectRatio: string | null;
+  /** Seconds of reference video it read, which its final is billed on too. */
+  videoSeconds: number;
 }
 
 /**

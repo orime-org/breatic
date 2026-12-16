@@ -35,7 +35,7 @@ import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
 import { ticketState, type MediaOutput } from "@breatic/provider/media";
-import { failureOutcome, keyOwnerOf, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
+import { failureOutcome, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
 import {
@@ -84,10 +84,9 @@ import {
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, encodeTaskFailure, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf, modelRunOf, type MiniToolOutput } from "@breatic/shared/mini-tools";
-import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
+import { OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
-import { RESULT_STEP } from "@worker/handlers/result-step.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
@@ -118,6 +117,7 @@ import {
 } from "@worker/handlers/transcribe-question.js";
 import { reportFirstGeneration } from "@worker/handlers/first-generation.js";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
+import { draftBaseOf, draftInfoOf } from "@worker/handlers/draft-info.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
 import { takeRunStepJob, type RunStepJob } from "@worker/handlers/run-step.js";
 
@@ -133,9 +133,10 @@ export interface RunProduce {
   credits: number;
   /**
    * Costs no upstream has billed yet; the task waits on them before it is billed. On a run of several results each
-   * names the result whose call it is (inner#2037).
+   * names the results its request landed (`cells`), whose history rows share it evenly (inner#2037, inner#2370);
+   * `cell`, one result, is read only on costs recorded before that.
    */
-  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number }>;
+  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number; cells?: number[] }>;
   /** The upstream that served a model run, which the charge names. */
   servedBy?: string;
   /** How its pending calls are recorded once looked up. */
@@ -164,6 +165,8 @@ export interface RunDone {
   recordAs?: RecordAs;
   /** The nodes the run made no output for, each with its reason (inner#2082). */
   missing?: MissingOutput[];
+  /** The gateway's reference to the Seedance 2.5 draft the run made (inner#2410); kept off the node and the history. */
+  draftRef?: string;
 }
 
 /** The kind of medium a URL's file extension names, for an output the upstream gave no type. */
@@ -205,7 +208,12 @@ function laidOut(
   if (tool === undefined) return { outputs: outputs.slice(0, outputCount), missing: [] };
   if (tool.every((result) => result.track === undefined)) {
     const typed = outputs.filter((output) => modalityOf(output) === tool[0]?.modality);
-    return { outputs: (typed.length > 0 ? typed : outputs).slice(0, outputCount), missing: [] };
+    const picked = (typed.length > 0 ? typed : outputs).slice(0, outputCount);
+    // A run that answered some of its nodes lands those, and each node left without an output fails on its own, as a
+    // node whose track is missing does (inner#2370: one of Suno Extend's two songs); a run that answered none fails whole.
+    const short = picked.length === 0 ? 0 : outputCount - picked.length;
+    const missing = Array.from({ length: short }, (_, i): MissingOutput => ({ index: picked.length + i, reason: "no_result" satisfies TaskFailureReason }));
+    return { outputs: picked, missing };
   }
   const missing: MissingOutput[] = [];
   const matched: MediaOutput[] = [];
@@ -264,6 +272,8 @@ export function produced(
   );
   // A step provider gave up is not charged; what it cost stays in the log.
   if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
+  const draftRef = done.values?.[0];
+  const drafted = draftRef === undefined ? {} : { draftRef };
   const produce: RunProduce = {
     result: { outputs, model, ...(done.notice && { notice: done.notice }), ...missing },
     ...pricedCosts(taskId, done.costs),
@@ -286,6 +296,7 @@ export function produced(
         ...(done.notice && { notice: done.notice }),
         passedOverCosts: done.passedOverCosts,
         ...missing,
+        ...drafted,
       },
       inline: written.map((output) => (output.kind === "bytes" ? new Blob([Buffer.from(output.bytes)]) : undefined)),
     },
@@ -298,7 +309,7 @@ export function produced(
  * @returns The run.
  */
 function produceOf(runDone: RunDone): RunProduce {
-  const { outputs: _outputs, model, notice, passedOverCosts: _passed, missing: _missing, ...priced } = runDone;
+  const { outputs: _outputs, model, notice, passedOverCosts: _passed, missing: _missing, draftRef: _draftRef, ...priced } = runDone;
   return { ...priced, result: { outputs: [], model, ...(notice !== undefined && { notice }) } };
 }
 
@@ -803,11 +814,13 @@ async function runTaskBody(
   }
 
   // A canvas picture, video, music or sound-effect generation asking for several results runs them as cells of this
-  // one task (inner#2037); any other run makes one result, whatever its params say.
-  const cellCount = outputCountOf(params);
+  // one task (inner#2037); any other run makes one result, whatever its params say. A model whose one request makes
+  // several results (inner#2370) runs as cells from one request's worth.
+  const perRun = model === undefined ? undefined : catalogEntryOf(modelCatalog.getModelCatalog(), model)?.outputs_per_run;
+  const cellCount = outputCountFor(params.output_count, perRun);
   if (cellCount > 1 && source !== "mini_tool" && OUTPUT_COUNT_TASK_TYPES.includes(taskType)) {
     if (!model) throw new Error(`a ${taskType} task names no model`);
-    return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, keyId, llmKeyId });
+    return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, perRun: perRun ?? 1, keyId, llmKeyId });
   }
 
   // ─── Stage 1: Run the work ────────────────────────────────────────
@@ -1014,16 +1027,6 @@ async function runTaskBody(
   return await completeRun({ job, token, runEnd, taskType, startedAt, run, extras: unified.extras, outputs: persistedOutputs });
 }
 
-/**
- * How many results a task's params ask for (inner#2037); one for anything that is not a count on offer.
- * @param params - The task's params.
- * @returns The count.
- */
-function outputCountOf(params: Record<string, unknown>): number {
-  const count = params.output_count;
-  return typeof count === "number" && (OUTPUT_COUNTS as readonly number[]).includes(count) ? count : 1;
-}
-
 /** A canvas generation asking for several results, on one pickup. */
 interface CellsRun {
   job: Job<TaskJobData>;
@@ -1033,13 +1036,15 @@ interface CellsRun {
   model: string;
   startedAt: Date;
   cellCount: number;
+  /** How many results, and so cells, one request makes (inner#2370). */
+  perRun: number;
   keyId: string | null;
   llmKeyId: string | null;
 }
 
-/** Where one cell stands after this pickup advanced it. */
+/** Where one request's step stands after this pickup advanced it: its results fill its cells in order. */
 type CellStanding =
-  | { state: "done"; index: number; output: PersistedOutput; runDone: RunDone }
+  | { state: "done"; index: number; outputs: PersistedOutput[]; runDone: RunDone }
   | { state: "failed"; index: number; reason: string }
   | { state: "waiting"; resumeAt: number }
   /** Its synchronous send went to a provider-sync child this pickup added. */
@@ -1054,6 +1059,8 @@ interface CellOutput {
   /** How many times this cell's send was handed to a new provider-sync child after its handover lost its bytes. */
   syncResends?: number;
   stored?: PersistedOutput;
+  /** The results after the first of a request that makes several (inner#2370). */
+  storedMore?: PersistedOutput[];
   attempts?: number;
   error?: string;
 }
@@ -1074,7 +1081,8 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   const { job, token, runEnd, taskType, model } = cells;
   const { taskId } = runEnd;
   const deadlineAt = await taskDeadline(taskId, cells.startedAt);
-  const planned = Array.from({ length: cells.cellCount }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP } }));
+  // One result step per request, a request making `perRun` results (inner#2370).
+  const planned = Array.from({ length: requestsFor(cells.cellCount, cells.perRun) }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP } }));
   const steps = (await upstreamStepRepo.ensureSteps(taskId, planned)).filter((step) => step.output.type === RESULT_STEP);
   // Every cell's request settles before a failed one is answered, so no cell is left mid-send when the pickup ends.
   const settled = await Promise.allSettled(steps.map((step) => advanceCell(cells, deadlineAt, step)));
@@ -1091,9 +1099,17 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
 
   const ended = standings as Exclude<CellStanding, { state: "waiting" | "children" }>[];
-  const stored: StoredCell[] = ended.map((cell) => (cell.state === "done"
-    ? { index: cell.index, status: "done", output: cell.output, credits: cell.runDone.credits }
-    : { index: cell.index, status: "failed", reason: cell.reason }));
+  // Request p's results fill cells p * perRun onwards, in order; the cells it returned no result for fail, and its
+  // cost is shared by the cells that got one (inner#2370).
+  const { perRun } = cells;
+  const stored: StoredCell[] = ended.flatMap((step) => Array.from({ length: perRun }, (_, k): StoredCell => {
+    const index = step.index * perRun + k;
+    if (step.state === "failed") return { index, status: "failed", reason: step.reason };
+    const output = step.outputs[k];
+    return output === undefined
+      ? { index, status: "failed", reason: "no_result" satisfies TaskFailureReason }
+      : { index, status: "done", output, credits: step.runDone.credits / step.outputs.length };
+  }));
   const done = ended.filter((cell): cell is Extract<CellStanding, { state: "done" }> => cell.state === "done");
   const first = done[0];
   if (first === undefined) {
@@ -1108,7 +1124,11 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     // The stored outputs go to completeRun on their own, as produceOf leaves them out of a run of one.
     result: { outputs: [], model: first.runDone.model },
     credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
-    pending: done.flatMap((cell) => cell.runDone.pending.map((cost) => ({ ...cost, cell: cell.index }))),
+    // A request's cost billed late is shared by the cells it landed, as its known cost is.
+    pending: done.flatMap((step) => {
+      const landed = stored.filter((cell) => cell.status === "done" && Math.floor(cell.index / perRun) === step.index).map((cell) => cell.index);
+      return step.runDone.pending.map((cost) => ({ ...cost, cells: landed }));
+    }),
     servedBy: first.runDone.servedBy,
     // Each cell's costs name the upstream that served that cell, so a usage row never falls back to the first cell's.
     ...(done.some((cell) => cell.runDone.costs !== undefined) && {
@@ -1126,7 +1146,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     startedAt: cells.startedAt,
     run,
     extras: { model: first.runDone.model ?? model, cells: stored },
-    outputs: done.map((cell) => cell.output),
+    outputs: stored.flatMap((cell) => (cell.status === "done" ? [cell.output] : [])),
   });
 }
 
@@ -1145,7 +1165,7 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
   const output = step.output as CellOutput;
   if (step.status === "failed") return { state: "failed", index, reason: output.error ?? ("internal" satisfies TaskFailureReason) };
   let runDone = output.runDone;
-  if (step.status === "done" && output.stored !== undefined && runDone !== undefined) return { state: "done", index, output: output.stored, runDone };
+  if (step.status === "done" && output.stored !== undefined && runDone !== undefined) return { state: "done", index, outputs: [output.stored, ...(output.storedMore ?? [])], runDone };
   const waiter: CompletionWaiter = { queue: "tasks", jobId: job.id ?? taskId };
   let grants = output.outputGrants;
   let syncResends = output.syncResends ?? 0;
@@ -1173,7 +1193,7 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         model,
         params: runEnd.params,
         projectId: runEnd.projectId,
-        outputCount: 1,
+        outputCount: cells.perRun,
         deadlineAt,
         // Counted on the cell's step as `cellFailure` counts them, against the queue's allowance as `isTerminalAttempt` does.
         lastAttempt: (output.attempts ?? 0) + 1 >= (job.opts?.attempts ?? 1),
@@ -1185,7 +1205,7 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         ...(cells.llmKeyId !== null && { llmKeyId: cells.llmKeyId }),
         ...(token !== undefined && { sync: { job, token, resends: syncResends } }),
       });
-      fact = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", 1).fact!;
+      fact = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", cells.perRun).fact!;
     } catch (thrown) {
       return await cellFailure(cells, deadlineAt, step, thrown);
     }
@@ -1233,13 +1253,19 @@ async function storageFailedCell(step: Pick<upstreamStepRepo.UpstreamStep, "id" 
  */
 async function cellStandingOf(taskId: string, step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position">, deadlineAt: number, runDone: RunDone, standing: OutputsStanding): Promise<CellStanding> {
   if (standing.state === "waiting") return { state: "waiting", resumeAt: standing.resumeAt };
-  const storedOutput = standing.state === "stored" ? standing.outputs[0] : undefined;
+  // Every result the request returned, one or, on a model that makes several a request, more (inner#2370).
+  const [storedOutput, ...storedMore] = standing.state === "stored" ? standing.outputs : [];
   if (storedOutput === undefined) {
     logger.error({ taskId, cell: step.position }, "persist_failed_no_charge");
     return await storageFailedCell(step, deadlineAt);
   }
-  await upstreamStepRepo.markDone(step.id, { stored: storedOutput });
-  return { state: "done", index: step.position, output: storedOutput, runDone };
+  // A draft's reference stays on its own result's step, where a final of that result reads it (inner#2410).
+  await upstreamStepRepo.markDone(step.id, {
+    stored: storedOutput,
+    ...(storedMore.length > 0 && { storedMore }),
+    ...(runDone.draftRef !== undefined && { draftRef: runDone.draftRef }),
+  });
+  return { state: "done", index: step.position, outputs: [storedOutput, ...storedMore], runDone };
 }
 
 /**
@@ -1684,6 +1710,8 @@ async function finishStanding(storing: Omit<StoringRun, "grants">, standing: Exc
       model: runDone.model,
       ...(runDone.notice !== undefined && { notice: runDone.notice }),
       ...(runDone.missing !== undefined && { missing: runDone.missing }),
+      // A final of this draft reads the reference here (inner#2410).
+      ...(runDone.draftRef !== undefined && { draftRef: runDone.draftRef }),
     },
     outputs: standing.outputs,
   });
@@ -1804,6 +1832,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
       lookup: cost.lookup,
       ...(run.recordAs !== undefined && { recordAs: run.recordAs }),
       ...(cost.cell !== undefined && { cell: cost.cell }),
+      ...(cost.cells !== undefined && { cells: cost.cells }),
     }));
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);
@@ -2460,6 +2489,8 @@ export async function recordGenerationForNodes(
   // A mini-tool run writing several nodes splits what it was charged across the nodes that got a result, so their
   // rows add up to it rather than each carrying the whole charge.
   const charged = ctx.metadata.credits;
+  // A Seedance 2.5 draft's results each say which draft they are; the gateway's reference stays on the task (inner#2410).
+  const draftBase = await draftBaseOf(ctx.taskId, ctx.metadata.model, ctx.metadata.params);
   const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
   const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];
   const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
@@ -2482,14 +2513,24 @@ export async function recordGenerationForNodes(
     /** The history row holding this result, which the task row points at. */
     let historyId: string | undefined;
     // A run of several results keeps one history row per result that succeeded, each under its place in the run.
+    /**
+     * A result with its draft info, when the run was a draft.
+     * @param each - The result.
+     * @param index - Its place.
+     * @returns The result.
+     */
+    const drafted = (each: NodeTaskResult, index: number): NodeTaskResult => (draftBase === undefined ? each : { ...each, draft: draftInfoOf(draftBase, index) });
     const recorded = o.cells === undefined
-      ? (result === null ? [] : [{ index: 0, result, credits: undefined }])
-      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output), credits: cell.credits }] : []));
+      ? (result === null ? [] : [{ index: 0, result: drafted(result, 0), credits: undefined }])
+      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: drafted(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
     // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
     const total = ctx.metadata.credits;
     const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
     // Each row of a run of several also keeps the run's cells, so restoring it brings back the node's strip (inner#2037).
-    const cells = o.cells?.map(nodeCellOf);
+    const cells = o.cells?.map((cell) => {
+      const node = nodeCellOf(cell);
+      return node.status === "done" ? { ...node, result: drafted(node.result, cell.index) } : node;
+    });
     if (recorded.length > 0) {
       try {
         for (const [i, { index, result: each, credits }] of recorded.entries()) {
@@ -2507,6 +2548,7 @@ export async function recordGenerationForNodes(
               ...ctx.metadata,
               ...(share !== undefined && { credits: share }),
               ...(cells !== undefined && { results: cells, resultIndex: index }),
+              ...(each.draft !== undefined && { draft: each.draft }),
             },
             media: each,
           });
@@ -2541,7 +2583,8 @@ export async function recordGenerationForNodes(
             nodeId: o.nodeId,
             outcome: "done",
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
-            result,
+            // The node shows the run's first result, so it says which draft that one is.
+            result: drafted(result, recorded[0]?.index ?? 0),
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
             ...(cells !== undefined && { results: cells }),
           };

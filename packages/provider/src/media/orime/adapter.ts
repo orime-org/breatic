@@ -109,10 +109,12 @@ async function ask(reach: Reach, taskId: string, bounds: RequestBounds): Promise
   if (task?.status === "succeeded") {
     const outputs = task.outputs ?? [];
     const tracks = outputs.map((o) => (o.type === "file" ? o.track : undefined));
+    const values = outputs.flatMap((o) => (o.type === "value" && typeof o.value === "string" ? [o.value] : []));
     return {
       state: "done",
       outputs: outputs.map((o) => (o.type === "file" ? o.url : o.value)),
       ...(tracks.every((t): t is string => t !== undefined) && tracks.length > 0 ? { labels: tracks } : {}),
+      ...(values.length > 0 ? { values } : {}),
     };
   }
   if (task?.status === "failed") return { state: "failed", error: task.error === undefined || task.error === null ? undefined : String(task.error) };
@@ -186,6 +188,7 @@ const STEPS: MediaAdapter["steps"] = {
   upload_reference: upload,
   upload_melody: upload,
   vocal: upload,
+  suno_task: upload,
   voice: {
     // The run's own call registers the voice under the name the run gave it; the gateway answers its reference.
     body: (context) => ({ ...buildBody(context.binding, { params: context.params, prompt: "" }), custom_voice_id: context.customVoiceId }),
@@ -208,6 +211,7 @@ const STEP_MODELS: MediaAdapter["stepModels"] = {
   vocal: "mureka-vocal-clone",
   speak: "minimax-speech-2.8-hd",
   rig: "tripo-rig",
+  suno_task: "suno-upload-task",
 };
 
 /** Our gateway, as the runner and cost lookups reach it. */

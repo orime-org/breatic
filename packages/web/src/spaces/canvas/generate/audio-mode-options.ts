@@ -13,10 +13,11 @@
  * and music in `audio` — which is why the panel reads both
  * (`modality-buckets`).
  *
- * Labels are English only, never localized (user 2026-07-10 item 15): these
- * are product mode names in the do-not-translate spirit of the DNT glossary,
- * so they read identically across all locales.
+ * Each mode is named by `canvas.generatePanel.mode.<code>` in the interface
+ * language (inner#2384); the picker reads it through `generationModeKey`.
  */
+
+import type { ModelEntry } from '@breatic/shared';
 
 import type { AudioSlot } from '@web/spaces/canvas/generate/audio-slots';
 import type { ModeOption } from '@web/spaces/canvas/generate/ModeToggle';
@@ -52,14 +53,12 @@ export interface AudioModeOption extends ModeOption {
 export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   {
     value: 'tts',
-    label: 'Text to Speech',
     testId: 'generate-audio-mode-tts',
     slots: [],
     placeholderKey: 'canvas.generatePanel.audioPromptPlaceholder',
   },
   {
     value: 'voice_clone',
-    label: 'Voice Cloning',
     testId: 'generate-audio-mode-voice-clone',
     slots: ['refAudio'],
     // The same words as text to speech: both ask for lines to be spoken, and
@@ -68,14 +67,12 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   },
   {
     value: 'sfx',
-    label: 'Sound Effects',
     testId: 'generate-audio-mode-sfx',
     slots: ['soundVideo'],
     placeholderKey: 'canvas.generatePanel.sfxPromptPlaceholder',
   },
   {
     value: 't2m',
-    label: 'Text to Music',
     testId: 'generate-audio-mode-t2m',
     slots: ['moodImage'],
     // A style brief, not lines to speak — the words go in the lyrics box.
@@ -84,7 +81,6 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
   },
   {
     value: 'a2m',
-    label: 'Reference to Music',
     testId: 'generate-audio-mode-a2m',
     slots: ['musicSong', 'coverSong', 'musicMelody', 'musicVocal', 'soundVideo'],
     placeholderKey: 'canvas.generatePanel.musicPromptPlaceholder',
@@ -95,11 +91,21 @@ export const AUDIO_MODE_OPTIONS: ReadonlyArray<AudioModeOption> = [
 /** What a mode this panel does not offer collects and asks for: nothing. */
 const NOT_OURS: AudioModeOption = {
   value: '',
-  label: '',
   testId: 'generate-audio-mode-none',
   slots: [],
   placeholderKey: 'canvas.generatePanel.audioPromptPlaceholder',
 };
+
+/**
+ * The i18n key naming the prompt box: the model's own when its prompt asks for something other than the mode's brief
+ * (inner#2370), else the mode's.
+ * @param option - The active mode's option.
+ * @param entry - The active model.
+ * @returns The key, or undefined for a box with no name.
+ */
+export function promptLabelKeyOf(option: AudioModeOption, entry: Pick<ModelEntry, 'prompt_label'> | undefined): string | undefined {
+  return entry?.prompt_label === undefined ? option.promptLabelKey : `canvas.generatePanel.promptLabel.${entry.prompt_label}`;
+}
 
 /**
  * The option behind a mode string.

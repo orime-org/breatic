@@ -17,6 +17,7 @@
  * call the act. Everything else is shared, so a fix to one is a fix to both.
  */
 
+import { nodeNamePrefix } from '@breatic/shared/mini-tools';
 import { getLocale, t } from '@breatic/shared';
 
 import {
@@ -91,18 +92,19 @@ export type Reading = 'understand' | 'transcribe';
  *
  * The prefix on the built node's name follows `node-clipboard.ts` (`COPY-`
  * plus the name of what it was cloned from): a node derived from another is
- * named after it, marked by the act that derived it. A fixed-English data
- * value, like the other default names in `node-factory.ts` — the user
- * renames it from there.
+ * named after it, marked by the act that derived it. The prefix is written in
+ * the creator's interface language and stored with the name, like the other
+ * default names in `node-factory.ts` (inner#2384); the user renames it from
+ * there.
  */
 const READINGS: Readonly<Record<Reading, { prefix: string; sourceGone: string; couldNotStart: string }>> = {
   understand: {
-    prefix: 'UNDERSTAND-',
+    prefix: 'UNDERSTAND',
     sourceGone: 'canvas.understand.sourceGone',
     couldNotStart: 'canvas.understand.couldNotStart',
   },
   transcribe: {
-    prefix: 'TRANSCRIBE-',
+    prefix: 'TRANSCRIBE',
     sourceGone: 'canvas.transcribe.sourceGone',
     couldNotStart: 'canvas.transcribe.couldNotStart',
   },
@@ -265,7 +267,7 @@ function buildReadingRun(
     data: {
       ...built.data,
       ...(source.name !== undefined && {
-        name: READINGS[reading].prefix + source.name,
+        name: `${nodeNamePrefix(READINGS[reading].prefix)}-${source.name}`,
       }),
     },
   };

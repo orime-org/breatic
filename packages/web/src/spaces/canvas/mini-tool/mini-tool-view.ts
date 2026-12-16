@@ -27,6 +27,24 @@ import {
   type SizeTierOption,
 } from '@breatic/shared/mini-tools';
 
+/**
+ * The params of a model tool drawn as one time on the source's waveform (inner#2370).
+ * @param spec - The tool.
+ * @returns Their keys, in the tool's order.
+ */
+export function pointParamKeys(spec: MiniToolSpec): string[] {
+  return isModelTool(spec) ? spec.params.filter((param) => param.display === 'point').map((param) => param.key) : [];
+}
+
+/**
+ * Where a point nobody moved stands: ten seconds before the end, or halfway through a source too short for that.
+ * @param duration - The source's length in seconds.
+ * @returns The time, to the tenth of a second.
+ */
+export function defaultPointOf(duration: number): number {
+  return Math.round((duration >= 20 ? duration - 10 : duration / 2) * 10) / 10;
+}
+
 /** A crop rectangle in source pixels. */
 export interface CropRect {
   x: number;
@@ -124,8 +142,9 @@ export function sizeTierChoices(
 /**
  * The params a run is sent: a model tool's listed params on the pinned model's
  * defaults with the draft on top, a size tier sent as the megapixels it comes
- * to on the source; a local tool's draft, with a range nobody dragged sent as
- * the whole clip the panel shows it as.
+ * to on the source and a point nobody moved where the panel shows it; a local
+ * tool's draft, with a range nobody dragged sent as the whole clip the panel
+ * shows it as.
  * @param spec - The tool.
  * @param entry - The pinned model's catalog entry, for a model tool.
  * @param draft - The panel's draft params.
@@ -168,6 +187,7 @@ export function resolvedParams(
     }
     const value = param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default);
     if (value !== undefined && value !== null) out[param.key] = value;
+    else if (param.display === 'point' && source.duration !== undefined) out[param.key] = defaultPointOf(source.duration);
   }
   // The way the user picked travels with the run, the default one until they pick (inner#2082).
   const variant = spec.variant;
@@ -314,8 +334,8 @@ export function miniToolRefusal(input: {
   const { spec, entry, prompt, slots, sourceShown, source = {}, exporting, params = {} } = input;
   if (exporting) return 'exporting';
   if (!sourceShown) return 'sourceMissing';
-  // A range is measured on the source's length, which arrives with its metadata.
-  const measuresLength = !isModelTool(spec) && spec.params.some((param) => param.kind === 'range');
+  // A range or a point is measured on the source's length, which arrives with its metadata.
+  const measuresLength = isModelTool(spec) ? pointParamKeys(spec).length > 0 : spec.params.some((param) => param.kind === 'range');
   if (measuresLength && source.duration === undefined) return 'sourceMissing';
   // A size tier is measured on the source's pixel size, which arrives the same way.
   if (tieredParamKeys(spec).length > 0) {

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { CanvasNodeFields } from '@breatic/shared';
-import { newId } from '@breatic/shared';
+import { newId, t } from '@breatic/shared';
 
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 
 /** The 4 content modalities a user can create as an empty node. */
 export type CreatableNodeType = 'text' | 'image' | 'audio' | 'video';
@@ -85,7 +85,7 @@ export function createEmptyNode(
     type,
     position,
     data: {
-      name: MODALITY_LABEL[type],
+      name: modalityName(type),
       createdAt: Date.now(),
       createdBy,
       locked: false,
@@ -93,9 +93,6 @@ export function createEmptyNode(
     },
   };
 }
-
-/** Fixed-English default name for a new Group — a data value, not a localized label. */
-const GROUP_DEFAULT_NAME = 'Group';
 
 /**
  * Builds a fresh Group node (group redesign 2026-06-23) in the shared wire
@@ -129,7 +126,7 @@ export function createGroupNode(
     type: 'group',
     position,
     data: {
-      name: name ?? GROUP_DEFAULT_NAME,
+      name: name ?? t('canvas.defaultName.group'),
       createdAt: Date.now(),
       createdBy,
       locked: false,

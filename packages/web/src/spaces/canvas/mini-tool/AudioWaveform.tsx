@@ -97,7 +97,7 @@ export const AudioWaveform = React.memo(function AudioWaveform({
       // isolating the box keeps it under the band's dimmed ends and handles.
       // Thin bars that stop short of the band's edges leave the handles on
       // them visible, as the approved demo draws it.
-      className={failed ? 'hidden' : 'absolute inset-x-0 inset-y-1 isolate text-foreground'}
+      className={failed ? 'hidden' : 'absolute inset-x-0 inset-y-1 isolate text-muted-foreground'}
     />
   );
 });

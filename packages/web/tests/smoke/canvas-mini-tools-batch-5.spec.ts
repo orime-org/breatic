@@ -61,6 +61,7 @@ const AUDIO_TOOLS = [
   'audio.reverb',
   'audio.voice',
   'audio.pitch',
+  'audio.extend',
   'audio.separate',
 ];
 
@@ -141,7 +142,7 @@ test.describe('panels', () => {
     seeded = 0;
   });
 
-  test('the audio Tools submenu lists the ten new tools ahead of separate', async () => {
+  test('the audio Tools submenu lists the ten new tools ahead of extend and separate', async () => {
     const id = await seedAudio();
     await nodeOf(id).click({ button: 'right' });
     await page.getByTestId('node-menu-tools').hover();
@@ -175,10 +176,10 @@ test.describe('panels', () => {
     await expect(keep).toHaveAttribute('aria-checked', 'false');
   });
 
-  test('cut decodes the file while it has no peaks, and a source past the ceiling keeps the band plain', async () => {
+  test('cut decodes the file while it has no peaks, and a source past the ceiling keeps the strip plain', async () => {
     const id = await seedAudio();
     await openTool(page, id, 'audio.cut');
-    const band = page.getByTestId('mini-tool-range-band');
+    const band = page.getByTestId('video-playback-track');
     // wavesurfer.js draws into a canvas inside its own shadow root.
     await expect
       .poll(
@@ -194,13 +195,13 @@ test.describe('panels', () => {
     await expect(band.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'decode');
     await page.keyboard.press('Escape');
 
-    // Longer than the ten minutes the band decodes.
+    // Longer than the ten minutes the strip decodes.
     const long = await seedAudio({ duration: 4000, size: 98_304 });
     const reads = served.peaksReads;
     const decodes = served.decodes;
     await openTool(page, long, 'audio.cut');
-    await expect(page.getByTestId('mini-tool-range-band')).toBeVisible();
-    // Past the ceiling the band reads the missing peaks, decodes nothing, and
+    await expect(page.getByTestId('video-playback-strip')).toBeVisible();
+    // Past the ceiling the strip reads the missing peaks, decodes nothing, and
     // stays plain with no timer asking again (#1580).
     await expect.poll(() => served.peaksReads - reads, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
     await page.waitForTimeout(1_000);
@@ -215,7 +216,7 @@ test.describe('panels', () => {
     served.peaks = JSON.stringify({ version: 1, peaks: Array.from({ length: 1000 }, (_, i) => (i * 7) % 256) });
     const long = await seedAudio({ duration: 3600, size: 144_000_000 });
     await openTool(page, long, 'audio.cut');
-    const waveform = page.getByTestId('mini-tool-range-band').getByTestId('mini-tool-waveform');
+    const waveform = page.getByTestId('video-playback-track').getByTestId('mini-tool-waveform');
     await expect(waveform).toHaveAttribute('data-from', 'peaks', { timeout: 15_000 });
     await expect
       .poll(() =>
@@ -225,20 +226,20 @@ test.describe('panels', () => {
     expect(served.decodes).toBe(0);
   });
 
-  test('cut turns a plain band into the waveform once the peaks of a just-made source are written', async () => {
+  test('cut turns a plain strip into the waveform once the peaks of a just-made source are written', async () => {
     const long = await seedAudio({ duration: 3600, size: 144_000_000 });
     await openTool(page, long, 'audio.cut');
-    await expect(page.getByTestId('mini-tool-range-band')).toBeVisible();
+    await expect(page.getByTestId('video-playback-strip')).toBeVisible();
     await expect.poll(() => served.peaksReads).toBeGreaterThan(0);
     await expect(page.getByTestId('mini-tool-waveform')).toHaveCount(0);
 
-    // No timer reads the peaks again (#1580): the band waits for the server to say they were written.
+    // No timer reads the peaks again (#1580): the strip waits for the server to say they were written.
     await page.waitForTimeout(1_000);
     const settled = served.peaksReads;
     await page.waitForTimeout(6_000);
     expect(served.peaksReads).toBe(settled);
 
-    // Written while the band is open, and announced as the Project page announces an `asset-peaks:ready` message.
+    // Written while the strip is open, and announced as the Project page announces an `asset-peaks:ready` message.
     served.peaks = JSON.stringify({ version: 1, peaks: [10, 200, 90] });
     const ready = await liveModuleUrl(page, AUDIO_PEAKS_READY);
     await page.evaluate(
@@ -253,32 +254,64 @@ test.describe('panels', () => {
   });
 
   // wavesurfer.js lifts its waveform with a z-index inside its shadow root;
-  // the band's handles and dimmed ends must still sit above it.
-  test('cut drags a handle over the drawn waveform with the mouse and dims the cut-away end', async () => {
+  // the strip's range bars and dimmed ends must still sit above it.
+  test('cut drags a range bar over the drawn waveform with the mouse and dims the cut-away end', async () => {
     served.peaks = JSON.stringify({ version: 1, peaks: Array.from({ length: 1000 }, () => 255) });
     const id = await seedAudio();
     await openTool(page, id, 'audio.cut');
-    const band = page.getByTestId('mini-tool-range-band');
-    await expect(band.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'peaks', { timeout: 15_000 });
-    const start = band.getByRole('slider').first();
+    const track = page.getByTestId('video-playback-track');
+    await expect(track.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'peaks', { timeout: 15_000 });
+    const start = track.getByRole('slider').first();
     const at = (await start.boundingBox())!;
+    const box = (await track.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.4, at.y + at.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByTestId('video-range-start')).not.toHaveValue('0');
+    // Under the range bars, the dimmed end is painted over the waveform. It takes no pointer, which elementsFromPoint
+    // skips, so the hit test lets it take one to read the painting order.
+    await page.getByTestId('video-playback-before').evaluate((el) => { (el as HTMLElement).style.pointerEvents = 'auto'; });
+    const upper = await page.evaluate(
+      ([x, y]) => {
+        const hit = document
+          .elementsFromPoint(x!, y!)
+          .find((el) => el.getAttribute('data-testid') === 'video-playback-before' || el.closest('[data-testid="mini-tool-waveform"]') !== null);
+        return hit?.getAttribute('data-testid') === 'video-playback-before' ? 'before' : 'waveform';
+      },
+      [box.x + box.width * 0.2, box.y + box.height / 2],
+    );
+    expect(upper).toBe('before');
+  });
+
+  // inner#2370: Extend's start is one line on the waveform, ten seconds before the end until dragged, the rest dimmed.
+  test('extend marks where the song continues on its waveform, and the line moves with the mouse', async () => {
+    served.peaks = JSON.stringify({ version: 1, peaks: Array.from({ length: 1000 }, () => 255) });
+    const id = await seedAudio({ duration: 95.2, size: 1_523_200 });
+    await openTool(page, id, 'audio.extend');
+    const band = page.getByTestId('mini-tool-point-band');
+    await expect(band.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'peaks', { timeout: 15_000 });
+    await expect(page.getByTestId('mini-tool-point-reading')).toHaveText('01:25.2 / 01:35.2');
+    const thumb = band.getByRole('slider');
+    const at = (await thumb.boundingBox())!;
     const box = (await band.boundingBox())!;
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.4, at.y + at.height / 2, { steps: 8 });
     await page.mouse.up();
-    await expect(page.getByText(/^00:00\.0 – /)).toHaveCount(0);
-    // Under the handles' slider, the dimmed end is painted over the waveform.
+    await expect(page.getByTestId('mini-tool-point-reading')).not.toHaveText('01:25.2 / 01:35.2');
+    // Right of the line, the dimmed part is painted over the waveform.
     const upper = await page.evaluate(
       ([x, y]) => {
         const hit = document
           .elementsFromPoint(x!, y!)
-          .find((el) => el.getAttribute('data-part') === 'before' || el.closest('[data-testid="mini-tool-waveform"]') !== null);
+          .find((el) => el.getAttribute('data-part') === 'after' || el.closest('[data-testid="mini-tool-waveform"]') !== null);
         return hit?.getAttribute('data-part') ?? 'waveform';
       },
-      [box.x + box.width * 0.2, box.y + box.height / 2],
+      [box.x + box.width * 0.8, box.y + box.height / 2],
     );
-    expect(upper).toBe('before');
+    expect(upper).toBe('after');
+    await expect(page.getByTestId('mini-tool-prompt')).toBeVisible();
   });
 
   test('the equalizer fills its bands from a preset and turns Custom when one band moves', async () => {
@@ -508,8 +541,8 @@ const RUNS: Run[] = [
       await page.getByTestId('mini-tool-param-keepPitch-switch').click();
     },
   },
-  // Two seconds off the start: PageUp moves the start by ten steps of 0.1 s.
-  { tool: 'audio.cut', source: 'music.wav', set: () => nudge('mini-tool-range', 'PageUp', 2) },
+  // Two seconds off the start, typed into the time strip's Start field.
+  { tool: 'audio.cut', source: 'music.wav', set: () => page.getByTestId('video-range-start').fill('2') },
   { tool: 'audio.eq', source: 'music.wav', set: () => page.getByTestId('mini-tool-eq-preset-bass_boost').click() },
   { tool: 'audio.compress', source: 'music.wav', set: () => page.getByTestId('mini-tool-dynamics-preset-heavy').click() },
   { tool: 'audio.pan', source: 'music.wav', set: () => nudge('mini-tool-param-width-slider', 'End') },

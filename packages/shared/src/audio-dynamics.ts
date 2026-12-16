@@ -32,13 +32,14 @@ export const DYNAMICS_PRESETS = {
 /** One of {@link DYNAMICS_PRESETS}. */
 export type DynamicsPreset = keyof typeof DYNAMICS_PRESETS;
 
-/** Each preset's name on screen, the same in every language. */
-export const DYNAMICS_PRESET_LABELS: Readonly<Record<DynamicsPreset | "custom", string>> = {
-  light: "Light",
-  medium: "Medium",
-  heavy: "Heavy",
-  custom: "Custom",
-};
+/**
+ * The catalog key of a preset's name on screen (inner#2384).
+ * @param preset - A preset of {@link DYNAMICS_PRESETS}, or "custom".
+ * @returns The key.
+ */
+export function dynamicsPresetKey(preset: string): string {
+  return `canvas.miniTool.audio.compress.preset.${preset}`;
+}
 
 /** What the compressor panel holds and sends. */
 export interface DynamicsValue extends DynamicsSettings {

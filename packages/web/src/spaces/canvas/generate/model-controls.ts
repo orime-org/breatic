@@ -20,13 +20,17 @@ import {
   CAMERA_ANGLE_AXES,
   CAMERA_ANGLE_GRID,
   appliesInMode,
+  gateHolds,
   nearestCameraAngle,
+  resolveParams,
   type AngleGrid,
   type CameraAngle,
   type CameraAngleParams,
   type ItemField,
   type ModelEntry,
   type ParamDescriptor,
+  modelValueName,
+  switchHintText,
 } from '@breatic/shared';
 
 import type { AngleParams } from '@web/spaces/canvas/generate/angle-spheres';
@@ -42,7 +46,8 @@ export type ItemFieldControl =
 export type ModelControl =
   /** `hint` says under a switch that runs another model what turning it on does. */
   | { kind: 'toggle'; name: string; hint?: string }
-  | { kind: 'choice'; name: string; options: ParamOption[] }
+  /** `stack` lists the options one to a row, for long names that tell apart by their end. */
+  | { kind: 'choice'; name: string; options: ParamOption[]; stack?: boolean }
   | { kind: 'range'; name: string; min: number; max: number; step: number; stops?: SliderStop[]; display?: 'percent' }
   | { kind: 'text'; name: string }
   | { kind: 'integer'; name: string }
@@ -65,7 +70,7 @@ export interface LanguageOption extends ParamOption {
 }
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -104,11 +109,12 @@ export function controlParams(control: ModelControl): string[] {
  * How one value of a choice, or one step of a range, reads on screen.
  * @param spec - The param's declaration.
  * @param value - One of its values.
- * @returns The declared label, else the value with a capital first letter.
+ * @returns The declared label, else the value with a capital first letter, in the
+ *   interface language where the model catalog's words name it (inner#2384).
  */
 export function optionLabel(spec: Pick<ParamDescriptor, 'value_labels'>, value: string | number): string {
   const raw = String(value);
-  return spec.value_labels?.[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
+  return modelValueName(spec.value_labels?.[raw] ?? raw.charAt(0).toUpperCase() + raw.slice(1));
 }
 
 /**
@@ -118,7 +124,7 @@ export function optionLabel(spec: Pick<ParamDescriptor, 'value_labels'>, value: 
  */
 export function rangeStops(spec: Pick<ParamDescriptor, 'value_labels'>): SliderStop[] {
   return Object.entries(spec.value_labels ?? {})
-    .map(([at, label]) => ({ value: Number(at), label }))
+    .map(([at, label]) => ({ value: Number(at), label: modelValueName(label) }))
     .sort((a, b) => a.value - b.value);
 }
 
@@ -126,9 +132,10 @@ export function rangeStops(spec: Pick<ParamDescriptor, 'value_labels'>): SliderS
  * The control one labelled panel param calls for.
  * @param name - The param name.
  * @param spec - Its declaration.
+ * @param model - The model's name, which a switch's hint is translated under.
  * @returns The control, or undefined for a shape nothing here draws.
  */
-function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefined {
+function controlFor(name: string, spec: ParamDescriptor, model: string): ModelControl | undefined {
   if (spec.type === 'items') {
     const fields = Object.entries(spec.fields ?? {}).map(([field, declared]) => fieldControl(field, declared));
     return { kind: 'items', name, max: spec.max_items, fields };
@@ -138,7 +145,7 @@ function controlFor(name: string, spec: ParamDescriptor): ModelControl | undefin
   const values = spec.values;
   if (values && values.length > 0) {
     if (values.every((v) => typeof v === 'boolean')) {
-      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: spec.description } : { kind: 'toggle', name };
+      return spec.switches_model === true && spec.description !== '' ? { kind: 'toggle', name, hint: switchHintText(model, name, spec.description ?? '') } : { kind: 'toggle', name };
     }
     const options = values
       .filter((v): v is string | number => typeof v !== 'boolean')
@@ -183,7 +190,7 @@ export function modelControls(model: ModelEntry, mode: string): ModelControl[] {
   for (const [name, spec] of Object.entries(model.params)) {
     if (spec.fill !== 'panel' || typeof spec.label !== 'string') continue;
     if (!appliesInMode(spec, mode)) continue;
-    const control = controlFor(name, spec);
+    const control = controlFor(name, spec, model.name);
     if (control) controls.push(control);
   }
   return controls;
@@ -197,7 +204,7 @@ export function modelControls(model: ModelEntry, mode: string): ModelControl[] {
  * The model's camera pose and the params the registry marks as the light
  * sphere are each one sphere, drawn where the first of its params is listed;
  * a param marked as swatches is a row of colours, whose last cell writes the
- * param marked as swatchCustom.
+ * param marked as swatchCustom; a param marked as a point is left to the panel.
  * @param model - The pinned model.
  * @param keys - The params the tool lists.
  * @param display - How the registry asks a listed param to be drawn.
@@ -227,8 +234,9 @@ export function controlsForKeys(
       }
       continue;
     }
-    if (name === custom) continue;
-    const control = controlFor(name, spec);
+    // A point is drawn on the source's waveform by the mini-tool panel itself.
+    if (name === custom || display[name] === 'point') continue;
+    const control = controlFor(name, spec, model.name);
     if (control?.kind === 'choice' && display[name] === 'languages') {
       /**
        * The language tag the catalog names one value by.
@@ -284,6 +292,19 @@ export function ownControlValues(
 }
 
 /**
+ * Whether a control's condition holds on the values as they resolve, so it is drawn and summarised (inner#2370: Suno's
+ * title, style and vocal gender belong to composing from the user's own lyrics); as the 3D dialog decides its own.
+ * @param model - The active model.
+ * @param control - One of its controls.
+ * @param params - What the node holds for it.
+ * @returns True when the control's param has no condition or the condition holds.
+ */
+export function conditionHolds(model: ModelEntry, control: ModelControl, params: Readonly<Record<string, unknown>>): boolean {
+  const when = model.params[control.name]?.when;
+  return when === undefined || gateHolds(when, resolveParams(model, params));
+}
+
+/**
  * What the model's own controls stand on, as the settings pill shows it: a
  * choice by its option's name, a range by its step's `value_labels` name or
  * else its number, a switch by its name
@@ -311,7 +332,7 @@ export function ownControlSummary(
 ): string[] {
   const parts: string[] = [];
   for (const control of modelControls(model, mode)) {
-    if (include && !include(control)) continue;
+    if ((include && !include(control)) || !conditionHolds(model, control, params)) continue;
     const shown = params[control.name];
     if ((control.kind === 'choice' && (typeof shown === 'string' || typeof shown === 'number')) || (control.kind === 'range' && typeof shown === 'number')) {
       const value = optionLabel(model.params[control.name] ?? {}, shown);

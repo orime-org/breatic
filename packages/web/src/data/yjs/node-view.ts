@@ -41,7 +41,7 @@ import type {
   OutputCount,
 } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
-import { withCurrentModelNames } from '@breatic/shared';
+import { draftInfoSchema, withCurrentModelNames, type DraftInfo } from '@breatic/shared';
 
 /** The 6 content modalities that own a renderable payload. */
 export type Modality = 'text' | 'image' | 'audio' | 'video' | '3d' | 'web';
@@ -72,8 +72,8 @@ interface ContentNodeViewBase extends NodeViewCommon {
   mimeType?: string;
   sizeBytes?: number;
   /**
-   * Editable display name shown in the node name header (fixed-English
-   * default). Optional in the view (like `locked`) so component tests that
+   * Editable display name shown in the node name header (its default is
+   * named in the creator's interface language). Optional in the view (like `locked`) so component tests that
    * only exercise the body need not spell it out; `toNodeView` always
    * populates it from the required wire `data.name`.
    */
@@ -207,6 +207,8 @@ export interface RunResultsView {
   results?: NodeResultCell[];
   /** The cell the node shows. */
   selectedResult?: number;
+  /** The Seedance 2.5 draft the shown result is (inner#2410). */
+  draft?: DraftInfo;
 }
 
 export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
@@ -273,7 +275,7 @@ export interface AnnotationNodeView extends NodeViewCommon {
  * dedicated group slice. This view carries what the container renders.
  */
 export interface GroupNodeView extends NodeViewCommon {
-  /** Group display name shown in the group header (default "Group"). */
+  /** Group display name shown in the group header; an unnamed group shows `canvas.defaultName.group`. */
   name?: string;
   /**
    * Authoritative group width/height (group redesign 2026-06-23 — the group is
@@ -373,6 +375,17 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
 }
 
 /**
+ * A stored draft info the canvas can read: every field of a Seedance 2.5 draft result (inner#2410). The node, a
+ * history row's metadata and a clipboard all read it through this one guard.
+ * @param value - The stored value.
+ * @returns The draft, or undefined when the value is no draft.
+ */
+export function validDraft(value: unknown): DraftInfo | undefined {
+  // The stored value itself, so a node's data keeps its identity for the memos that read it.
+  return draftInfoSchema.safeParse(value).success ? (value as DraftInfo) : undefined;
+}
+
+/**
  * The run fields a picture, video or sound node carries to its strip and its panel (inner#2037).
  * @param data - The node's wire data.
  * @returns The fields it holds.
@@ -380,10 +393,12 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
 function runResultsOf(data: CanvasNodeFields['data']): RunResultsView {
   // A stored run the canvas cannot draw cell by cell is no run of results at all, and nothing points into it.
   const results = validResultCells(data.results);
+  const draft = validDraft(data.draft);
   return {
     ...(data.outputCount !== undefined && { outputCount: data.outputCount }),
     ...(results !== undefined && { results }),
     ...(results !== undefined && data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
+    ...(draft !== undefined && { draft }),
   };
 }
 

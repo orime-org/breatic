@@ -336,7 +336,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
     {trigger}
     {/* Beneath the floating toolbars (z-10), so they stay readable while the scene is dimmed. */}
     <div className='pointer-events-none absolute inset-0 z-[5] overflow-hidden'>
-      <div data-testid='scene-viewfinder-frame' className='absolute border border-active-border' style={{ ...frameStyle, boxShadow: '0 0 0 9999px var(--viewfinder-shade)' }}>
+      <div data-testid='scene-viewfinder-frame' className='absolute border border-active-border' style={{ ...frameStyle, boxShadow: '0 0 0 9999px var(--frame-outside-shade)' }}>
         {cornersShown ? CORNERS.map((corner) => <span key={corner} data-testid={`scene-viewfinder-corner-${corner}`} data-corner={corner}
           data-shape={ratioValue === null ? 'round' : 'square'}
           className={cn('pointer-events-auto absolute size-2.5 touch-none border border-active-border bg-background before:absolute before:-inset-[7px] before:content-[""]', ratioValue === null ? 'rounded-full' : 'rounded-none', CORNER_POSITION[corner])}
@@ -351,7 +351,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
           {framing ? <React.Fragment key='framing'>
             <Select value={throughCamera ? camera?.frame ?? ratio : ratio} onValueChange={changeRatio} disabled={throughCamera && !cameraEditable}>
               <SelectTrigger aria-label={t('spaces.threeD.viewfinder.ratio')} className='h-[var(--btn-inline)] w-auto min-w-16 gap-2 px-2 text-xs'><SelectValue /></SelectTrigger>
-              <SelectContent>{VIEWFINDER_RATIOS.map((key: ViewfinderRatio) => <SelectItem key={key} value={key}>{key}</SelectItem>)}</SelectContent>
+              <SelectContent>{VIEWFINDER_RATIOS.map((key: ViewfinderRatio) => <SelectItem key={key} value={key}>{key === 'Free' ? t('common.freeRatio') : key}</SelectItem>)}</SelectContent>
             </Select>
             {size ? <span className='inline-block min-w-[11ch] px-1 text-center tabular-nums text-muted-foreground'>{t('spaces.threeD.viewfinder.size', { width: size.width, height: size.height })}</span> : null}
             {throughCamera

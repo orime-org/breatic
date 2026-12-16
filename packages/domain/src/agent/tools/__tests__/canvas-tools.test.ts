@@ -94,13 +94,18 @@ describe("get_canvas_capabilities", () => {
     expect(rendered.length).toBeGreaterThan(200);
   });
 
-  it("names a mode the way its picker names it", async () => {
+  it("names a mode the way its picker names it, in the user's interface language (inner#2384)", async () => {
     // The label is what the user has to find on screen: the mode code is
-    // nowhere in the picker. Two of them were written a second time in the
-    // catalog and came out as something no selector shows.
-    const rendered = renderCapabilitiesForModel(await run<CanvasCapabilityAnswer>(canvasCapabilities, {}));
-    expect(rendered).toContain("(Reference to Music)");
-    expect(rendered).toContain("(Talking Head)");
+    // nowhere in the picker, and the picker names it in the interface language.
+    const { loadLocales, runWithLocale } = await import("@breatic/core");
+    const { t } = await import("@breatic/shared");
+    loadLocales();
+    const rendered = await runWithLocale("zh-CN", async () => renderCapabilitiesForModel(await run<CanvasCapabilityAnswer>(canvasCapabilities, {})));
+    for (const mode of ["a2m", "talking_head", "i2i"]) {
+      const name = runWithLocale("zh-CN", () => t(`canvas.generatePanel.mode.${mode}`));
+      expect(name).not.toMatch(/[A-Za-z]/);
+      expect(rendered).toContain(`(${name})`);
+    }
   });
 
   it("never names a mode the node's picker does not offer", async () => {
@@ -570,6 +575,12 @@ describe("what the rendered answer tells the model", () => {
   it("prices a per-character model per thousand characters while it has no text", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
     expect(renderGenerationModelsForModel(answer)).toMatch(/credits per 1000 characters of prompt/);
+  });
+
+  it("says how many results one request of a model makes and the counts it takes (inner#2370)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "t2m" }));
+    expect(said).toMatch(/\(suno-generate-song\)[^\n]*Makes 2 results a request, so outputCount takes 2 or 4; 2 when left out\./);
+    expect(said).not.toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*results a request/);
   });
 
   it("names a model's vendor limit on the prompt, so a long script goes to a model that takes it (inner#2160)", async () => {

@@ -206,7 +206,8 @@ export default defineConfig(({ command, mode }) => {
           // removed on 2026-07-31 (antd, lottie-web, video.js, wavesurfer,
           // react-moveable, swiper, i18next, dompurify, ali-oss — none of them
           // reach the bundle, verified against the `sources` list in the
-          // emitted sourcemaps, which names every module that got in).
+          // emitted sourcemaps, which names every module that got in;
+          // react-moveable has since entered it and has the branch below).
           //
           // Before adding a branch, confirm the package actually lands in the
           // bundle; before trusting one, confirm its chunk is still emitted
@@ -263,6 +264,11 @@ export default defineConfig(({ command, mode }) => {
               || /[\\/]node_modules[\\/]@radix-ui[\\/]react-switch[\\/]/.test(id)) {
               return 'switch';
             }
+            // The canvas selection frame on the project page and the lazy Timeline layer handles both draw with
+            // react-moveable; these are it and the packages it pulls in.
+            if (/[\\/]node_modules[\\/](react-moveable|gesto|css-styled|react-css-styled|css-to-mat|framework-utils|overlap-area|@daybrush[\\/]utils|@egjs[\\/](agent|children-differ|list-differ)|@scena[\\/](dragscroll|event-emitter|matrix))[\\/]/.test(id)) {
+              return 'moveable';
+            }
             // The template style words (inner#1817) download on demand, one
             // chunk per locale, English included; `verify-chunks.mjs` checks
             // they stay out of the entry closure.
@@ -280,11 +286,11 @@ export default defineConfig(({ command, mode }) => {
             if (roles !== undefined) {
               return `agent-roles-${roles}`;
             }
-            // Each non-English catalog is its own `import()` chunk under a
-            // fixed name, which `verify-chunks.mjs` reads: Vite's JSON modules
+            // Each non-English catalog, with its model words, is one `import()`
+            // chunk under a fixed name, which `verify-chunks.mjs` reads: Vite's JSON modules
             // leave no `sources` in the sourcemap to recognise them by.
             const locale = id.startsWith(LOCALES_DIR)
-              ? /^[\\/]([\w-]+)\.json$/.exec(id.slice(LOCALES_DIR.length))?.[1]
+              ? /^[\\/](?:model-catalog[\\/])?([\w-]+)\.json$/.exec(id.slice(LOCALES_DIR.length))?.[1]
               : undefined;
             if (locale !== undefined && locale !== 'en') {
               return `locale-${locale}`;

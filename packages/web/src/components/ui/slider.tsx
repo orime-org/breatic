@@ -16,6 +16,9 @@ import { cn } from '@web/lib/utils';
  *   fill is drawn from here to the thumb. Absent, it is drawn from `min`.
  * @param props.trackClassName - Classes for the track, for a caller that draws
  *   its own track behind the thumbs.
+ * @param props.thumbClassName - Classes for each thumb, for a caller whose
+ *   thumb is a mark of its own.
+ * @param props.thumbChildren - Drawn inside each thumb, so it moves with it.
  * @returns An accessible, draggable slider.
  */
 export function Slider({
@@ -23,9 +26,16 @@ export function Slider({
   orientation = 'horizontal',
   origin,
   trackClassName,
+  thumbClassName,
+  thumbChildren,
   'aria-label': ariaLabel,
   ...props
-}: ComponentProps<typeof SliderPrimitive.Root> & { origin?: number; trackClassName?: string }): ReactNode {
+}: ComponentProps<typeof SliderPrimitive.Root> & {
+  origin?: number;
+  trackClassName?: string;
+  thumbClassName?: string;
+  thumbChildren?: ReactNode;
+}): ReactNode {
   const vertical = orientation === 'vertical';
   const min = props.min ?? 0;
   const span = (props.max ?? 100) - min;
@@ -78,8 +88,13 @@ export function Slider({
           // and on a video's dark scrim in others, and `--ring` is a themed
           // colour. On the scrim in light theme it rings dark on dark, so a
           // keyboard user cannot see which control they are on.
-          className='block size-3 rounded-full bg-current shadow-sm outline-none transition-transform hover:scale-110 focus-visible:ring-1 focus-visible:ring-current'
-        />
+          className={cn(
+            'block size-3 rounded-full bg-current shadow-sm outline-none transition-transform hover:scale-110 focus-visible:ring-1 focus-visible:ring-current',
+            thumbClassName,
+          )}
+        >
+          {thumbChildren}
+        </SliderPrimitive.Thumb>
       ))}
     </SliderPrimitive.Root>
   );

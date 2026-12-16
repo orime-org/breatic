@@ -131,6 +131,7 @@ export {
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export { admitGenerationRequest, recordJobId } from "@domain/task/generation-admission.service.js";
+export { draftEstimateOf, draftRefOf, RESULT_STEP, storedClipSeconds, type DraftEstimate } from "@domain/task/seedance-draft.js";
 export { reportRefusal } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {

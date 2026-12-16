@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { getAgentConfig, getMiniToolsConfig, loadLocales, runWithLocale } from "@breatic/core";
+import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, loadLocales, runWithLocale } from "@breatic/core";
 import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
@@ -100,6 +100,7 @@ function messageCalls(): MessageCall[] {
   // it with; a sample built from another message is read in the language the guide is rendered in.
   const locals: Record<string, number | string> = {
     joinCap: getMiniToolsConfig().join_max_clips,
+    draftDays: getNodeTaskConfig().draft_valid_days,
     sampleCanvas: "Board",
     sampleNode: "Hero",
     sampleAgent: "Scout",
@@ -197,7 +198,7 @@ describe("what the guide says", () => {
     expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
     const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
     expect(item).toMatch(/Commenters and Viewers too \(theirs is the only item on their menu\)/);
-    expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
+    expect(item).toMatch(/Notes belong to what the node shows.*restored from "History"/s);
   });
 
   // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
@@ -423,13 +424,13 @@ describe("what the guide says", () => {
 
   it("walks through the Shots row in the settings pill, and says each mode keeps its own prompt (inner#2192, inner#2037)", () => {
     const panel = section("Inside the generation panel");
-    expect(panel).toMatch(/- Shots, the "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
+    expect(panel).toMatch(/- The "Shots" row in the video panel's settings pill, under "Duration", shown where the model takes shots in the mode/);
     expect(panel).toMatch(/the settings pill adds the picked one's name \(16:9 · 720p · 8s · Multi-shot\)/);
     expect(panel).not.toMatch(/Shots pill/);
-    expect(panel).toMatch(/never in first-last frame, image animation or talking head/);
+    expect(panel).toMatch(/"Text to Video", "Image to Video", "Reference to Video" on the models that take shots, never in "First-Last Frame", "Image Animation", "Talking Head"/);
     expect(panel).toMatch(/"Multi-shot" \(Write each shot yourself\): the prompt box gives way to one card per shot/);
     expect(panel).toMatch(/picking it with no shots lays out two/);
-    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with Multi-shot's description under the row while it is picked/);
+    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with the description of "Multi-shot" under the row while it is picked/);
     expect(panel).not.toMatch(/Auto multi-shot/);
     expect(renderProductGuide()).not.toMatch(/Multi-Shot/);
     expect(panel).toMatch(/Under the cards, in the middle, is "Add shot"/);
@@ -626,7 +627,7 @@ describe("what the guide says", () => {
     expect(audio).toContain("useReferenceKinds(vm.pool)");
     expect(section("Inside the generation panel")).toMatch(/on a model that takes reference pictures or sounds a\s+connected one of the kinds it takes as well/);
     // Per mode (inner#2082): the Video to Audio pool takes sounds only.
-    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in Text to Speech takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
+    expect(section("Inside the generation panel")).toMatch(/Seed Audio 1\.5 in "Text to Speech" takes connected pictures and sounds, and Seed Audio 1\.5 Video to Audio takes connected sounds only/);
     expect(section("Inside the generation panel")).toMatch(/The lyrics box mentions text only/);
   });
 
@@ -753,13 +754,13 @@ describe("what the guide says", () => {
     const picture = list.slice(list.indexOf("A picture node"), list.indexOf("A video node"));
     expect(picture).toContain(`"${t("canvas.template.goal.film-styles")}" ("${t("canvas.template.film-style-still.description")}")`);
     expect(picture).not.toContain(`"${t("canvas.template.film-style-still.name")}"`);
-    const others = list.slice(list.indexOf("A video node"));
+    const others = list.slice(list.indexOf("A video node"), list.indexOf(`"${t("canvas.template.goal.film-styles")}" are`));
     expect(others).not.toContain(`"${t("canvas.template.goal.film-styles")}"`);
   });
 
   it("says film styles make a picture from words alone, in Text to Image, with no picture of the user's (inner#2274)", () => {
     const generating = section("Generating");
-    expect(generating).toMatch(/film styles are text to image only: picking one sets the node to Text to Image and draws from the prompt's words alone, with no picture of the user's/i);
+    expect(generating).toContain(`"${t("canvas.template.goal.film-styles")}" are "Text to Image" only: picking one sets the node to "Text to Image" and draws from the prompt's words alone, with no picture of the user's`);
   });
 
   it("names the remove item of a style list after its set, and says a change writes the clicked node only (inner#2274)", () => {
@@ -936,6 +937,13 @@ describe("in the user's language", () => {
     const cancel = runWithLocale("zh-CN", () => t("common.cancel"));
     expect(text).toContain(`"${cancel}" or Esc leaves without saving`);
     expect(text).not.toContain("Cancel or Esc");
+  });
+
+  it("names value names and node name prefixes the way a Chinese screen shows them (inner#2384)", () => {
+    const text = runWithLocale("zh-CN", renderProductGuide);
+    for (const english of ["1K · 1:1 · Medium", "Style & references", "and Melody shows", "left on Auto", "GRID-r1c1-", "SPLIT-1-", "text to video", "text to image only", "first-last frame", "speech and voice cloning"]) {
+      expect(text, english).not.toContain(english);
+    }
   });
 
   it("names every control it quotes the way a Chinese screen shows it", () => {
@@ -1425,5 +1433,37 @@ describe("what the guide says about the Agent reading Spaces (inner#2258)", () =
 
     expect(guide).toMatch(/current Space/);
     expect(guide).toMatch(/selected/i);
+  });
+});
+
+describe("the lip-sync and transition tools in the guide (inner#2384)", () => {
+  it("names the duration modes and the cut transition as the screen does", () => {
+    const guide = runWithLocale("zh-CN", () => renderProductGuide());
+    for (const mode of ["cut_off", "silence", "loop", "bounce", "remap"]) {
+      expect(guide).toContain(runWithLocale("zh-CN", () => t(`canvas.miniTool.video.lip-sync.syncMode.${mode}`)));
+    }
+    expect(guide).not.toMatch(/Cut off|Silence, Loop|but Cut|only Cut|into Cut|Person N/);
+  });
+});
+
+
+describe("controls the guide names, in the user's language (inner#2384)", () => {
+  it("writes no control the screen labels from the catalog as a literal English name", () => {
+    const guide = runWithLocale("zh-CN", () => renderProductGuide());
+    const english = [
+      "Erase takes", "from History", "Film styles", "Static shot", "- Shots,", "the Shots row", "Start and End", "Retry",
+      "Current requires", "why Current", "Track selection", "(Audio once", "generations Run", "After Run", "by Run",
+      "press of Run", "New Space", "New Project", "reopen Properties",
+      "only Run waits", "and Run stay", "holds Run back", "Run stays unavailable", "and Run says", "called Part", "named Canvas",
+      "the arrow button waits", "and the arrow button stay", "holds the arrow button back", "The arrow button stays", "and the arrow button says",
+      "Project instructions",
+    ];
+    expect(english.filter((name) => guide.includes(name))).toEqual([]);
+  });
+
+  it("calls the run button one way and gives the section index no English control name (inner#2384 round 11)", () => {
+    const guide = runWithLocale("zh-CN", () => renderProductGuide());
+    expect(guide.match(/\bthe arrow\b(?! keys| in front)|\bthe arrow button\b|\bround upward-arrow button\b|\bits round button\b/gi) ?? []).toEqual([]);
+    expect(productGuide.description).not.toMatch(/such as Upscale/);
   });
 });

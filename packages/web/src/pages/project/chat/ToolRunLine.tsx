@@ -48,9 +48,8 @@ function sentenceFor(
     typeof call.args === 'object' && typeof call.args.query === 'string' ? call.args.query : '';
   if (call.runningLine !== undefined) return t(call.runningLine, { query, ...pagesOf(call.args) });
   // Nothing declared, so the tool's own identifier is what there is to say.
-  // It stays English in every language: it is a name in the code, like the
-  // product nouns the glossary freezes, and translating it would name
-  // something no log or error message ever mentions.
+  // It stays English in every language: it is a name in the code, and
+  // translating it would name something no log or error message mentions.
   return t('chat.tool.running', { tool: call.name });
 }
 

@@ -68,6 +68,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   const { projectId } = useCanvasContext();
   if (results === undefined || results.length < 2 || panelOpen || running || !shown) return null;
   const done = results.filter((cell) => cell.status === 'done').length;
+  const draftLabel = t('canvas.generatePanel.param.draft');
   return (
     // Counter-scaled from its top-left corner on the node header's factor, with the gap inside the scaled box so it
     // holds the same screen distance the row does, as the task-count column is.
@@ -85,11 +86,17 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
                 onClick={() => onPick(index)}
                 className={cn(
                   CELL,
-                  'flex items-center justify-center p-0 text-muted-foreground transition-colors',
+                  'relative flex items-center justify-center p-0 text-muted-foreground transition-colors',
                   index === selectedResult ? 'border-active-border' : 'border-border hover-enabled:border-input',
                 )}
               >
                 <CellPicture result={cell.result} medium={medium} />
+                {/* A Seedance 2.5 draft cell says so over its picture, as the Motion video tag does (inner#2410). */}
+                {cell.result.draft === undefined ? null : (
+                  <span data-testid='result-cell-draft' className='pointer-events-none absolute left-0.5 top-0.5 rounded-chrome-sm bg-black/60 px-1 text-2xs text-white'>
+                    {draftLabel}
+                  </span>
+                )}
               </Button>
             </HoverPreview>
           ) : (

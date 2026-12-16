@@ -189,6 +189,29 @@ describe('replaceNodeContent: media nodes', () => {
     expect(dataOf(A)!.sourceAnimation).toBeUndefined();
   });
 
+  // inner#2410: `data.draft` describes the video itself, so it goes with the content.
+  it('carries the draft a video B shows onto A', async () => {
+    const draft = { taskId: 'task-d', resultIndex: 0, createdAt: '2026-12-14T12:00:00.000Z', duration: 8, aspectRatio: '9:16', videoSeconds: 0 };
+    addNode(PID, SID, fields(A, 'video', { content: A_VID, coverUrl: A_COVER }));
+    addNode(PID, SID, fields(B, 'video', { content: B_VID, coverUrl: B_COVER, draft } as never));
+
+    await replace();
+
+    expect(dataOf(A)).toMatchObject({ content: B_VID });
+    expect(dataOf(A)!.draft).toEqual(draft);
+  });
+
+  it('drops the draft A showed when B shows none', async () => {
+    const draft = { taskId: 'task-d', resultIndex: 0, createdAt: '2026-12-14T12:00:00.000Z', duration: 8, aspectRatio: '9:16', videoSeconds: 0 };
+    addNode(PID, SID, fields(A, 'video', { content: A_VID, coverUrl: A_COVER, draft } as never));
+    addNode(PID, SID, fields(B, 'video', { content: B_VID, coverUrl: B_COVER }));
+
+    await replace();
+
+    expect(dataOf(A)).toMatchObject({ content: B_VID });
+    expect(dataOf(A)!.draft).toBeUndefined();
+  });
+
   it('carries B done results and its selection, leaving the failed ones behind', async () => {
     addNode(PID, SID, fields(A, 'image', { content: A_IMG }));
     addNode(PID, SID, fields(B, 'image', {

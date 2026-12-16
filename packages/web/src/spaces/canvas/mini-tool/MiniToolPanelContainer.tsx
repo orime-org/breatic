@@ -4,6 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useStore } from '@xyflow/react';
 import * as React from 'react';
+
+import { getLocale } from '@breatic/shared';
 import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 
 import {
@@ -17,6 +19,7 @@ import {
   modelOf,
   tieredParamKeys,
   toolParamKeys,
+  miniToolVariantKey,
   type MiniToolSlotValue,
   type MiniToolSnapshot,
   type MiniToolSpec,
@@ -40,13 +43,15 @@ import { containerVideoGate, hdrAlphaMaxSeconds } from '@web/spaces/canvas/mini-
 import { useInputPresentations } from '@web/spaces/canvas/mini-tool/video/use-input-presentations';
 import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { useMiniToolRunning } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
-import { VideoToolPanelContainer, type VideoToolPanelContainerProps, type VideoToolPresentation } from '@web/spaces/canvas/mini-tool/video/VideoToolPanelContainer';
-import { MiniToolPanel } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
+import { presentedTimeOf, VideoToolPanelContainer, type VideoToolPanelContainerProps, type VideoToolPresentation } from '@web/spaces/canvas/mini-tool/video/VideoToolPanelContainer';
+import { gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
+import { MiniToolPanel, type MiniToolTimeline } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import {
   creditMode,
   expandCapOf,
   readsShownSize,
   miniToolRefusal,
+  pointParamKeys,
   resolvedParams,
   sizeTierChoices,
   slotLengthCap,
@@ -73,6 +78,8 @@ export interface MiniToolPanelContainerProps {
   onRunVideo?: VideoToolPanelContainerProps['onRunVideo'];
   videoPresentation?: ReadonlyMap<string, VideoToolPresentation>;
   videoBindings?: ReadonlyMap<string, MediaPlayerVideoSnapshot>;
+  /** The open audio node's player clock and seek, for a tool that picks a span of it (inner#2263). */
+  audioBindings?: ReadonlyMap<string, MiniToolTimeline>;
   /** Whether the last write to the document was this user's. */
   getLastWriteWasLocal: () => boolean;
   /**
@@ -140,6 +147,7 @@ function useShownSize(
  * @param root0.onRunVideo - Runs the complete persisted video draft.
  * @param root0.videoBindings - Actual node attachment and independent overlay host.
  * @param root0.videoPresentation - The node owner's authoritative source presentation facts.
+ * @param root0.audioBindings - The open audio node's player clock and seek.
  * @returns The panel, or null when no mini-tool panel is open.
  */
 export function MiniToolPanelContainer({
@@ -149,6 +157,7 @@ export function MiniToolPanelContainer({
   onRunVideo,
   videoPresentation,
   videoBindings,
+  audioBindings,
 }: MiniToolPanelContainerProps): React.JSX.Element | null {
   const kind = useCanvasSession((s) => s.panelKind);
   const host = useCanvasSession((s) => s.panelHostId);
@@ -166,6 +175,9 @@ export function MiniToolPanelContainer({
       spec={spec}
       getLastWriteWasLocal={getLastWriteWasLocal}
       onRun={onRun}
+      videoPresentation={videoPresentation?.get(host)}
+      videoBinding={videoBindings?.get(host)}
+      audioTimeline={audioBindings?.get(host)}
     />
   );
 }
@@ -176,6 +188,36 @@ interface OpenMiniToolPanelProps {
   spec: MiniToolSpec;
   getLastWriteWasLocal: () => boolean;
   onRun: MiniToolPanelContainerProps['onRun'];
+  /** The video node's presentation, whose clock and grid a video span is picked against. */
+  videoPresentation: VideoToolPresentation | undefined;
+  /** The video node's attachment, whose element the strip follows while it plays. */
+  videoBinding: MediaPlayerVideoSnapshot | undefined;
+  /** The audio node's player clock and seek. */
+  audioTimeline: MiniToolTimeline | undefined;
+}
+
+/**
+ * The time strip's clock for a tool open on a video or an audio node: the video's presented frame, seek and grid step,
+ * or the audio player's time and seek.
+ * @param presentation - The video node's presentation.
+ * @param binding - The video node's attachment.
+ * @param audio - The audio node's player clock.
+ * @returns The clock, or undefined while the node has reported none.
+ * @throws {never} Never.
+ */
+function useSourceTimeline(presentation: VideoToolPresentation | undefined, binding: MediaPlayerVideoSnapshot | undefined, audio: MiniToolTimeline | undefined): MiniToolTimeline | undefined {
+  const element = binding?.binding?.element;
+  return React.useMemo((): MiniToolTimeline | undefined => {
+    if (audio !== undefined) return audio;
+    if (presentation === undefined) return undefined;
+    const grid = presentation.grid;
+    return {
+      presentedTime: presentedTimeOf(presentation),
+      ...(element === undefined ? {} : { liveClock: { element, read: () => presentedTimeOf(presentation) } }),
+      ...(presentation.onSeek === undefined ? {} : { onSeek: presentation.onSeek }),
+      ...(grid === null ? {} : { rangeStep: gridSeconds(grid, 1) }),
+    };
+  }, [audio, presentation, element]);
 }
 
 /**
@@ -186,6 +228,9 @@ interface OpenMiniToolPanelProps {
  * @param root0.spec - The tool.
  * @param root0.getLastWriteWasLocal - Whether the last document write was this user's.
  * @param root0.onRun - Run the tool on a snapshot.
+ * @param root0.videoPresentation - The video node's presentation.
+ * @param root0.videoBinding - The video node's attachment.
+ * @param root0.audioTimeline - The audio node's player clock and seek.
  * @returns The mounted panel, or null while the pinned model is not known yet.
  */
 function OpenMiniToolPanel({
@@ -194,8 +239,12 @@ function OpenMiniToolPanel({
   spec,
   getLastWriteWasLocal,
   onRun,
+  videoPresentation,
+  videoBinding,
+  audioTimeline,
 }: OpenMiniToolPanelProps): React.JSX.Element | null {
   const t = useTranslation();
+  const timeline = useSourceTimeline(videoPresentation, videoBinding, audioTimeline);
   const draft = useCanvasSession((s) => s.miniTool);
   const pickSession = useCanvasSession((s) => s.pickSession);
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
@@ -279,6 +328,7 @@ function OpenMiniToolPanel({
     const size = { width: sourceWidth, height: sourceHeight };
     return {
       ratio: expandRatio,
+      source: size,
       fits: (ratio: ExpandRatio): boolean => ratioFits(ratio, size, expandCapOf(entry)),
       onRatio: (ratio: ExpandRatio): void => {
         const frame = sessionStore.getState().miniTool?.expand?.frame;
@@ -296,7 +346,7 @@ function OpenMiniToolPanel({
     const all = defaultParamsOf(spec);
     const defaults = Object.fromEntries(
       isModelTool(spec)
-        ? []
+        ? pointParamKeys(spec).map((key) => [key, null])
         : spec.params.filter((param) => SOURCE_BOUND.has(param.kind)).map((param) => [param.key, all[param.key]]),
     );
     resetMiniToolSource(content, defaults);
@@ -315,7 +365,9 @@ function OpenMiniToolPanel({
     () => resolvedParams(spec, entry, draftParams ?? {}, source, sizeTiers, slots),
     [spec, entry, draftParams, source, sizeTiers, slots],
   );
-  // A param chosen as an output size draws as tiers; the rest as the model's controls.
+  // A param chosen as an output size draws as tiers; the rest as the model's controls. Their names are in the interface
+  // language, so the list is rebuilt when it changes.
+  const locale = getLocale();
   const modelControls = React.useMemo(() => {
     if (entry === undefined) return undefined;
     const tiered = new Set(tieredParamKeys(spec));
@@ -327,8 +379,9 @@ function OpenMiniToolPanel({
     const variant = isModelTool(spec) ? spec.variant : undefined;
     return variant === undefined
       ? controls
-      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })) }, ...controls];
-  }, [entry, spec]);
+      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: t(miniToolVariantKey(spec.id, option.value)) })), stack: true }, ...controls];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
+  }, [entry, spec, locale, t]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
   // has no catalog entry to read `max_items` from (inner#1825 §6.3).
@@ -390,7 +443,8 @@ function OpenMiniToolPanel({
         </Button>
       </div>
     );
-  }, [gateKind, retryUrl, repairing, repair, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice reads the active locale
+  }, [gateKind, retryUrl, repairing, repair, t, locale]);
   const snapshot = React.useMemo<MiniToolSnapshot>(() => {
     if (inputUrls.length === 0) return { params, prompt, source: sent.source, slots: sent.slots };
     /**
@@ -544,6 +598,7 @@ function OpenMiniToolPanel({
         onRun={onRunPress}
         onClose={closeActivePanel}
         expand={expand}
+        timeline={timeline}
       />
     </NodePanelMount>
   );

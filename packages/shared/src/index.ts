@@ -66,6 +66,7 @@ export type {
   CanvasNodeFields,
   NodeTaskCounts,
   NodeTaskResult,
+  DraftInfo,
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   SceneLookPictureEvent,
@@ -187,6 +188,7 @@ export {
   sessionsRevokedChannel,
   SpaceTypeSchema,
   spaceContentReadable,
+  spaceTypeNameKey,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,
@@ -206,7 +208,6 @@ export {
   AnnotationThreadTargetSchema,
   AnnotationThreadCreatePayloadSchema,
   ANNOTATION_RPC_PREFIX,
-  ANNOTATION_DEFAULT_NAME,
   NOTE_MAX_CHARS,
 } from "@shared/types/index.js";
 
@@ -299,6 +300,7 @@ export {
   VIDEO_GENERATION_MODES,
   AUDIO_GENERATION_MODES,
   THREE_D_GENERATION_MODES,
+  generationModeKey,
   SCENE_VIEW_SLOTS,
   GENERATION_NODE_BUCKETS,
   GENERATION_NODE_MODES,
@@ -527,6 +529,8 @@ export {
   resetLocales,
 } from "@shared/i18n/index.js";
 export type { Locale } from "@shared/i18n/index.js";
+export { modelDescriptionText, modelValueName, setModelWords, switchHintText, voiceDescriptionText } from "@shared/i18n/value-names.js";
+export type { ModelWords } from "@shared/i18n/value-names.js";
 
 export {
   projectMetaDocName,
@@ -718,7 +722,7 @@ export {
   EQ_BANDS_HZ,
   EQ_GAIN_RANGE,
   EQ_PRESETS,
-  EQ_PRESET_LABELS,
+  eqPresetKey,
   PEAK_LIMITER,
   buildEqFilter,
   defaultEqValue,
@@ -727,7 +731,7 @@ export {
 export type { EqPreset, EqValue } from "@shared/audio-eq.js";
 export {
   DYNAMICS_PRESETS,
-  DYNAMICS_PRESET_LABELS,
+  dynamicsPresetKey,
   DYNAMICS_RANGES,
   buildCompressorFilter,
   defaultDynamicsValue,
@@ -824,8 +828,9 @@ export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/s
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
-export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, type OutputCount } from "@shared/output-count.js";
+export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";
+export { DRAFT_FINAL_MODEL, draftInfoSchema, draftOfSchema, type DraftOf } from "@shared/seedance-draft.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the
@@ -1200,6 +1205,7 @@ export {
   templateGuideNode,
   templateMarkTargets,
   templateNodeDefaults,
+  templateNodeParams,
   templateSkeleton,
   type TemplateExpansionInput,
   type TemplateExpansionResult,

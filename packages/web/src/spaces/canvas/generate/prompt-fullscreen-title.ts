@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { Modality } from '@web/data/yjs/node-view';
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 
 /**
  * A prompt box's full-screen title (inner#2115): the node's name as its
@@ -13,6 +13,6 @@ import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
  * @returns The title.
  */
 export function promptFullscreenTitle(nodeName: string | undefined, modality: Modality, boxName?: string): string {
-  const node = nodeName && nodeName.length > 0 ? nodeName : MODALITY_LABEL[modality];
+  const node = nodeName && nodeName.length > 0 ? nodeName : modalityName(modality);
   return boxName ? `${node} · ${boxName}` : node;
 }

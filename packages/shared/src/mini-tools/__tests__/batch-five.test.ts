@@ -29,18 +29,14 @@ const AUDIO_TOOLS = [
 ] as const;
 
 describe("batch-five audio tools", () => {
-  it("lists the ten container edits with the join right after cut (inner#1825), then separate", () => {
+  it("lists the ten container edits with the join right after cut (inner#1825), then extend and separate", () => {
     const edits: string[] = AUDIO_TOOLS.map(([id]) => id);
     edits.splice(edits.indexOf("audio.cut") + 1, 0, "audio.join");
     expect(miniToolsFor("audio").map((tool) => tool.id)).toEqual([
       ...edits,
+      "audio.extend",
       "audio.separate",
     ]);
-  });
-
-  // The upstream extend-audio endpoint was delisted, so the tool is gone.
-  it("offers no audio extend", () => {
-    expect(miniToolById("audio.extend")).toBeUndefined();
   });
 
   it("runs each edit in the container on its own operation, one audio out, with its prefix and icon", () => {

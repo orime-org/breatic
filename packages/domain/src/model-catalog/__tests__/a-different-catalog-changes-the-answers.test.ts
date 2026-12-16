@@ -85,10 +85,8 @@ const MODES = [
   "video:",
   "  modes:",
   "    i2v:",
-  "      label: A Picture, Moving",
   "      description: Takes one picture and moves it.",
   "    orbit:",
-  "      label: Orbit Around It",
   "      description: Circles the subject.",
 ].join("\n");
 
@@ -164,12 +162,12 @@ describe("a catalog that differs from this repository's", () => {
     await useSwappedCatalog();
     const { resetModelCatalog } = await import("../model-catalog.js");
     const { getModeConfig } = await import("../mode-config.js");
-    expect(getModeConfig().video?.modes.i2v?.label).toBe("A Picture, Moving");
+    expect(getModeConfig().video?.modes.i2v?.description).toBe("Takes one picture and moves it.");
 
-    reviseFixtureCatalog({ modes: MODES.replace("A Picture, Moving", "A Picture, Still Moving") });
+    reviseFixtureCatalog({ modes: MODES.replace("Takes one picture and moves it.", "Takes one picture and moves it slowly.") });
     resetModelCatalog();
 
-    expect(getModeConfig().video?.modes.i2v?.label).toBe("A Picture, Still Moving");
+    expect(getModeConfig().video?.modes.i2v?.description).toBe("Takes one picture and moves it slowly.");
   });
 
   it("ships the panel a projection of these declarations", async () => {

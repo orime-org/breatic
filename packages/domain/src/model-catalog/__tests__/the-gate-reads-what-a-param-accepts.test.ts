@@ -47,7 +47,7 @@ const MODES = [
   "video:",
   "  modes:",
   "    i2v:",
-  "      label: Image to Video",
+  "      description: Image to Video",
 ].join("\n");
 
 /**

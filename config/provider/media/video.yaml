@@ -267,6 +267,9 @@ models:
           shots: "*"
           relaxed_moderation:
             - false
+          # Only the gateway serves a draft (inner#2410).
+          draft:
+            - false
         mentions:
           audios: "@audio{n}"
           images: "@image{n}"
@@ -312,6 +315,9 @@ models:
           style_images: "*"
           shots: "*"
           relaxed_moderation:
+            - false
+          # Only the gateway serves a draft (inner#2410).
+          draft:
             - false
         mentions:
           audios: "@audio{n}"
@@ -799,6 +805,9 @@ models:
           shots: "*"
           relaxed_moderation:
             - false
+          # Only the gateway serves a draft (inner#2410).
+          draft:
+            - false
         pricing:
           kind: formula
           base_price: 900000
@@ -839,6 +848,9 @@ models:
         drops:
           shots: "*"
           relaxed_moderation:
+            - false
+          # Only the gateway serves a draft (inner#2410).
+          draft:
             - false
         fixed:
           provider.only:
@@ -1652,6 +1664,10 @@ models:
           base_price: 1100000
           formula: '{"total_price": 110000 * (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * ($max([2, $min([$ceil(get_duration(video, min=2, max=30, total=30)), 30])]) + (duration ? duration : 5))}'
           discount_rate: 90
+  # A draft's final runs only where the draft was made, on our gateway (inner#2410); no upstream is written for it.
+  seedance-2.5-draft-final:
+    gateway_only: true
+    upstreams: []
   wan-3.0-video-edit:
     rejects:
       - when: get_duration(video) > 15

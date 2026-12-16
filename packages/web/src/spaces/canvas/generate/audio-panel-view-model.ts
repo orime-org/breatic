@@ -80,6 +80,8 @@ export interface AudioPanelViewModel {
    * which makes one result and shows no count.
    */
   outputCount: OutputCount | undefined;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun: number | undefined;
   /** Whether the target node is still on the board — gates execute. */
   nodeExists: boolean;
   /** Whether this run sends the prompt (`promptTaken`): the style box is asked for and read only then, and, beside a lyrics box, drawn only then. */
@@ -224,7 +226,8 @@ export function buildAudioPanelViewModel(input: {
     model,
     modelEntry: current,
     params,
-    outputCount: current !== undefined && OUTPUT_COUNT_TASK_TYPES.includes(current.modality) ? outputCountOf(content) : undefined,
+    outputCount: current !== undefined && OUTPUT_COUNT_TASK_TYPES.includes(current.modality) ? outputCountOf(content, current.outputs_per_run) : undefined,
+    outputsPerRun: current?.outputs_per_run,
     nodeExists: content !== undefined,
     promptRequired: current ? promptTaken(current, mode, params) : true,
     takesPrompt: current?.takes_prompt ?? true,

@@ -59,6 +59,7 @@ import type { AudioSlot } from '@web/spaces/canvas/generate/audio-slots';
 import {
   AUDIO_MODE_OPTIONS,
   audioModeOption,
+  promptLabelKeyOf,
 } from '@web/spaces/canvas/generate/audio-mode-options';
 import {
   buildAudioPanelViewModel,
@@ -75,6 +76,7 @@ import {
   checkParamCombination,
   evaluateExecute,
   extractPromptText,
+  getLocale,
   type ModelEntry,
 } from '@breatic/shared';
 import { wireParams } from '@web/spaces/canvas/generate/stand-in';
@@ -302,7 +304,7 @@ function AudioGeneratePanelBody({
     [vm.modelEntry, mode, params],
   );
   /** Whether this run shows a lyrics box, and so insists on what goes in it. */
-  const lyrics = modelTakesLyrics(vm.modelEntry, mode);
+  const lyrics = modelTakesLyrics(vm.modelEntry, mode, params);
   /** The lyrics box's words while the box is on the panel: asked for, and seeded on the node. */
   const shownLyricsFragment = lyrics ? lyricsFragment : null;
   /** The slot whose pick is running on this node, if any. */
@@ -648,8 +650,8 @@ function AudioGeneratePanelBody({
   // `mode` is only empty when no mode is available, and `CatalogGatedFrame`
   // holds the panel shut in that case (`generate-panel-frame.tsx`).
   const promptPlaceholder = t(modeOption.placeholderKey);
-  const promptLabel =
-    modeOption.promptLabelKey === undefined ? undefined : t(modeOption.promptLabelKey);
+  const promptLabelKey = promptLabelKeyOf(modeOption, vm.modelEntry);
+  const promptLabel = promptLabelKey === undefined ? undefined : t(promptLabelKey);
   // The prompt box open full screen (inner#2115): the box on show, the same
   // one the rail inserts into. Each box carries its name when there are two.
   const [promptFullscreen, setPromptFullscreen] = React.useState<'prompt' | 'lyrics' | null>(null);
@@ -676,13 +678,16 @@ function AudioGeneratePanelBody({
     }),
     [promptFullscreen, nodeName, twoBoxes, promptLabel, closePromptFullscreen],
   );
+  // `t` stays the same function across a language switch; the lyrics title reads the active locale.
+  const locale = getLocale();
   const lyricsLayer = React.useMemo(
     () => ({
       open: promptFullscreen === 'lyrics',
       title: promptFullscreenTitle(nodeName, 'audio', t('canvas.generatePanel.musicLyricsLabel')),
       onClose: closePromptFullscreen,
     }),
-    [promptFullscreen, nodeName, t, closePromptFullscreen],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the title reads the active locale
+    [promptFullscreen, nodeName, t, locale, closePromptFullscreen],
   );
   const mentionEmptyLabel = t('canvas.generatePanel.mentionEmpty');
   // The model's pool says which `@` chips it uses (inner#2082); a model
@@ -853,6 +858,7 @@ function AudioGeneratePanelBody({
       onExit={closeActivePanel}
       onOpenPromptFullscreen={(shownBox === 'lyrics' ? shownLyricsFragment : vm.promptRequired && fragment) ? openPromptFullscreen : undefined}
       outputCount={vm.outputCount}
+      outputsPerRun={vm.outputsPerRun}
       onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />

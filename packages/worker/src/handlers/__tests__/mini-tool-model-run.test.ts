@@ -158,6 +158,66 @@ describe("a model mini-tool whose user picked how it runs (inner#2082)", () => {
   });
 });
 
+// inner#2370: Suno answers two sets of the same tracks; each node takes its track from the first set.
+describe("Suno's splits, answered twice over", () => {
+  const AUDIO = "https://cdn/in.mp3";
+  const INSTRUMENTS = ["vocals", "backing_vocals", "drums", "bass", "guitar", "keys", "strings", "synth", "percussion", "brass", "woodwinds", "fx"];
+
+  it("puts each of the twelve instrument tracks on its node from the first set", async () => {
+    const answered = [1, 2].flatMap((set) => INSTRUMENTS.map((track) => ({ kind: "url" as const, url: `https://cdn/${track}-${String(set)}.mp3`, label: track })));
+    h.runModelTask.mockResolvedValue({ outputs: answered, costs: [], servedBy: "orime", passedOverCosts: [] });
+
+    const run = await runMiniTool({ toolId: "audio.separate", params: { audio: AUDIO, split: "suno_instruments" }, ...RUN });
+
+    const laid = INSTRUMENTS.map((track) => ({ url: `https://cdn/${track}-1.mp3` }));
+    expect(run.result).toEqual({ outputs: laid, model: "suno-stems-all" });
+  });
+
+  it("puts the vocals and the instrumental on their nodes from the first set", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [
+        { kind: "url", url: "https://cdn/vocals-1.mp3", label: "vocals" },
+        { kind: "url", url: "https://cdn/instrumental-1.mp3", label: "instrumental" },
+        { kind: "url", url: "https://cdn/vocals-2.mp3", label: "vocals" },
+        { kind: "url", url: "https://cdn/instrumental-2.mp3", label: "instrumental" },
+      ],
+      costs: [],
+      servedBy: "orime",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "audio.separate", params: { audio: AUDIO, split: "suno_vocals" }, ...RUN });
+
+    expect(run.result).toEqual({ outputs: [{ url: "https://cdn/vocals-1.mp3" }, { url: "https://cdn/instrumental-1.mp3" }], model: "suno-stems" });
+  });
+});
+
+describe("Suno Extend's two songs", () => {
+  const AUDIO = "https://cdn/in.mp3";
+  it("puts one song on each of its two nodes", async () => {
+    h.runModelTask.mockResolvedValue({
+      outputs: [{ kind: "url", url: "https://cdn/take-1.mp3" }, { kind: "url", url: "https://cdn/take-2.mp3" }],
+      costs: [],
+      servedBy: "orime",
+      passedOverCosts: [],
+    });
+
+    const run = await runMiniTool({ toolId: "audio.extend", params: { audio: AUDIO, continue_at: 80, prompt: "la la" }, ...RUN });
+
+    expect(run.result).toEqual({ outputs: [{ url: "https://cdn/take-1.mp3" }, { url: "https://cdn/take-2.mp3" }], model: "suno-extend" });
+  });
+
+  it("lands the one song a request returned and fails the other node alone", async () => {
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/take-1.mp3" }], costs: [], servedBy: "orime", passedOverCosts: [] });
+
+    const run = await runMiniTool({ toolId: "audio.extend", params: { audio: AUDIO, continue_at: 80, prompt: "la la" }, ...RUN });
+
+    const missing = [{ index: 1, reason: "no_result" }];
+    expect(run.result).toEqual({ outputs: [{ url: "https://cdn/take-1.mp3" }], model: "suno-extend", missing });
+    expect(run.fact?.runDone).toMatchObject({ outputs: [{ url: "https://cdn/take-1.mp3" }], missing });
+  });
+});
+
 describe("a model mini-tool whose upstream answers more than the result it writes (inner#2082)", () => {
   it("stores the dubbed video, not the subtitles or the audio answered beside it", async () => {
     h.runModelTask.mockResolvedValue({

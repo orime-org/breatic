@@ -37,6 +37,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import {
+  DRAFT_FINAL_MODEL,
   evaluateExecute,
   extractPromptText,
   storyboardSpec,
@@ -48,7 +49,7 @@ import {
 } from '@breatic/shared';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { useKeyPlan } from '@web/features/byok/byok-query';
-import { panelModels } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { panelModels } from '@web/spaces/canvas/generate/gateway-params';
 import {
   CatalogGatedFrame,
   useOpenPanelNode,
@@ -107,6 +108,8 @@ import {
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
+import { validDraft } from '@web/data/yjs/node-view';
+import { DraftFinalStrip } from '@web/spaces/canvas/generate/DraftFinalStrip';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { useGenerateSubmitState } from '@web/spaces/canvas/generate/use-generate-submit-state';
 import {
@@ -436,6 +439,15 @@ function VideoGeneratePanelBody({
   // re-render on every frame of a drag.
   const stableSlotThumbnails = useContentStable(vm.slotThumbnails);
   const stableStyleImages = useContentStable(vm.styleImages);
+  // What a press on a param a forced value holds says (a draft holds 480p, inner#2410). Its sentences are read by
+  // value here, so a locale switch rebuilds them.
+  const lockedSentences = Object.fromEntries(Object.entries(vm.lockedBy).map(([param, force]) => [param, t(`canvas.generatePanel.force.${force.id}`)]));
+  const stableLocked = useContentStable(lockedSentences);
+  // The draft the node shows, which the strip at the top makes a final of (inner#2410).
+  const nodeDraft = useContentStable(validDraft((nodes.find((n) => n.id === nodeId)?.data as { draft?: unknown } | undefined)?.draft));
+  const finalModel = catalog?.video.find((m) => m.name === DRAFT_FINAL_MODEL);
+  const validDays = catalog?.draft_valid_days;
+  const creditMultiplier = catalog?.credit_multiplier ?? 1;
 
   const onSelectModel = React.useCallback(
     (modelId: string) => {
@@ -696,6 +708,40 @@ function VideoGeneratePanelBody({
     [projectId, spaceId, nodeId],
   );
 
+  /**
+   * Whether the node's lock lets a run go: a locked node cannot submit, and the reason is toasted so a clickable press
+   * is an actionable message rather than a dead control; editing the prompt stays allowed.
+   * @returns True when the node is not locked.
+   */
+  const lockAllowsRun = React.useCallback((): boolean => {
+    const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
+    if (gateBlock) warnNodeGate(t(gateBlock.toastKey));
+    return gateBlock === null;
+  }, [projectId, spaceId, nodeId, t]);
+  /**
+   * Whether the Space can take the run's result: the server writes it into this node past the size gate, so a Space
+   * that cannot take an add sends nothing (design 5.2).
+   * @returns True when the Space takes an add.
+   */
+  const spaceTakesResult = React.useCallback((): boolean => checkAdd(docName.canvasSpace(projectId, spaceId)).ok, [projectId, spaceId]);
+  // A draft's final passes the same two gates as Execute (inner#2410).
+  const finalMayRun = React.useCallback((): boolean => lockAllowsRun() && spaceTakesResult(), [lockAllowsRun, spaceTakesResult]);
+  const draftFinal = React.useMemo(
+    () => (nodeDraft !== undefined && finalModel !== undefined && validDays !== undefined ? (
+      <DraftFinalStrip
+        projectId={projectId}
+        spaceId={spaceId}
+        nodeId={nodeId}
+        draft={nodeDraft}
+        finalModel={finalModel}
+        validDays={validDays}
+        creditMultiplier={creditMultiplier}
+        mayRun={finalMayRun}
+      />
+    ) : null),
+    [projectId, spaceId, nodeId, nodeDraft, finalModel, validDays, creditMultiplier, finalMayRun],
+  );
+
   const onExecute = React.useCallback((): void => {
     // Every execute-critical value is read SYNCHRONOUSLY here, never from a
     // render closure that React batching and live collaboration make stale.
@@ -707,16 +753,7 @@ function VideoGeneratePanelBody({
     // already covers it, and a line that can never change the outcome reads
     // to the next person as if it can.
     //
-    // A locked node cannot submit. Toast the reason so a clickable Execute is
-    // an actionable message rather than a dead control; editing the prompt
-    // stays allowed.
-    const gateBlock = evaluateNodeGate({
-      locked: isNodeLocked(projectId, spaceId, nodeId),
-    });
-    if (gateBlock) {
-      warnNodeGate(t(gateBlock.toastKey));
-      return;
-    }
+    if (!lockAllowsRun()) return;
     // Which sources the run sends depends on the Shots choice: the main prompt's `@`
     // off Multi-shot, the union of every shot's in it, read off
     // the shots the node holds right now. Whether the run is multi-shot needs
@@ -818,9 +855,7 @@ function VideoGeneratePanelBody({
       }
       return;
     }
-    // The result is written into this node by the server, past the size
-    // gate, so a Space that cannot take an add sends nothing (design 5.2).
-    if (!checkAdd(docName.canvasSpace(projectId, spaceId)).ok) return;
+    if (!spaceTakesResult()) return;
     submitGeneration({
       spaceId,
       nodeId,
@@ -839,6 +874,8 @@ function VideoGeneratePanelBody({
     promptEditorRef,
     promptTextRef,
     latestRefusal,
+    lockAllowsRun,
+    spaceTakesResult,
   ]);
 
   // EVERY localized string below is depended on BY VALUE, not via `t`: `t` is a
@@ -1076,6 +1113,8 @@ function VideoGeneratePanelBody({
         })?.refusal ?? null
       }
       promptSlot={promptSlot}
+      draftFinal={draftFinal}
+      lockedParams={stableLocked}
       durationFloor={spec ? shots?.length : undefined}
       shots={vm.storyboard ? vm.shots : undefined}
       onSelectShots={onSelectShots}
@@ -1084,6 +1123,7 @@ function VideoGeneratePanelBody({
       onSelectModel={onSelectModel}
       onChangeParams={onChangeParams}
       outputCount={vm.outputCount}
+      outputsPerRun={vm.outputsPerRun}
       onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />

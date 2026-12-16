@@ -31,7 +31,7 @@ function zhCN(): unknown {
 describe('E-07 a deployment that does not charge credits is self-hosted', () => {
   it('reads in zh-CN as 自部署', () => {
     expect(readPath(zhCN(), 'credits.billingOff.title')).toBe('自部署不计积分');
-    expect(readPath(zhCN(), 'credits.ledgerBillingOff')).toBe('自部署不计积分，下面是用量记录。');
+    expect(readPath(zhCN(), 'credits.ledgerBillingOff')).toBe('自部署不收取积分，下面是消耗记录。');
   });
 
   it('says self-hosted in English', () => {

@@ -43,7 +43,7 @@ import { asContentView, type NodeRef } from '@web/data/yjs/node-view';
 import type { ImageSlot } from '@web/spaces/canvas/generate/image-slots';
 import { styleSlotsFor } from '@web/spaces/canvas/generate/style-slot';
 import { withStyleImages } from '@web/spaces/canvas/generate/style-picks';
-import { withRelaxedModeration } from '@web/spaces/canvas/generate/relaxed-moderation';
+import { withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
 
 /** Shared empty set for nodes with no `@`-picked references (avoids per-call allocation). */
 const EMPTY_SOURCE_IDS: ReadonlySet<string> = new Set();
@@ -52,6 +52,8 @@ const EMPTY_SOURCE_IDS: ReadonlySet<string> = new Set();
 export interface GeneratePanelViewModel {
   /** How many results the next run asks for (inner#2037). */
   outputCount: OutputCount;
+  /** How many results one request of the model makes, for a model that makes several (inner#2370). */
+  outputsPerRun: number | undefined;
   /** Catalog image models offered by the picker. */
   models: ModelEntry[];
   /** Effective model id (stored, else the catalog default). */
@@ -195,7 +197,7 @@ export function buildGeneratePanelViewModel(input: {
   const modelParams = current ? resolveModelSwitch(content, current).params : {};
   // The style slot is the model's to declare, per mode (inner#826).
   const { styleCap, styleImages, params: styledParams } = withStyleImages(current, mode, content?.styleImageUrls, modelParams);
-  const params = withRelaxedModeration(current, styledParams, input.keyPlan);
+  const params = withGatewayParams(current, styledParams, input.keyPlan);
   const slots: readonly ImageSlot[] = styleSlotsFor(styleCap);
 
   const references = deriveReferences(nodeId, nodes, edges, input.textById);
@@ -219,7 +221,8 @@ export function buildGeneratePanelViewModel(input: {
     : NO_MENTION_TOKENS;
 
   return {
-    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
+    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data, current?.outputs_per_run),
+    outputsPerRun: current?.outputs_per_run,
     models,
     model,
     params,

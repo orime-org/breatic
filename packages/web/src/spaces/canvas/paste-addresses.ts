@@ -16,7 +16,7 @@
 import { isStoredObjectUrl, nodeMediaEntries, nodeMediaOf, type NodeMediaFields, type PasteHistoryItem, type PastePair } from '@breatic/shared';
 
 import type { SnapshotNode } from '@web/data/yjs/canvas-space';
-import { validResultCells } from '@web/data/yjs/node-view';
+import { validDraft, validResultCells } from '@web/data/yjs/node-view';
 
 /** The addresses one paste sends. */
 export interface PasteAddresses {
@@ -181,13 +181,16 @@ export function bodyText(body: unknown): string {
  * @param nodeId - The copy.
  * @param content - The media address.
  * @param media - Its cover and numbers.
+ * @param draft - The Seedance 2.5 draft the content is, as stored (inner#2410); anything else records none.
  * @returns The item.
  */
-function mediaItem(nodeId: string, content: string, media: NodeMediaFields): PasteHistoryItem {
+function mediaItem(nodeId: string, content: string, media: NodeMediaFields, draft: unknown): PasteHistoryItem {
+  const shown = validDraft(draft);
   return {
     node_id: nodeId,
     kind: 'media',
     content,
+    ...(shown !== undefined ? { draft: shown } : {}),
     ...(media.coverUrl !== null ? { coverUrl: media.coverUrl } : {}),
     ...(media.width !== null ? { width: media.width } : {}),
     ...(media.height !== null ? { height: media.height } : {}),
@@ -215,10 +218,10 @@ export function historyItems(nodes: ReadonlyArray<SnapshotNode>): PasteHistoryIt
     }
     if (!MEDIA_TYPES.has(node.type)) continue;
     const content = typeof data.content === 'string' ? data.content : '';
-    if (content !== '') items.push(mediaItem(node.id, content, nodeMediaOf(data)));
+    if (content !== '') items.push(mediaItem(node.id, content, nodeMediaOf(data), data.draft));
     // The result the node shows is its content, already recorded above.
     for (const cell of validResultCells(data.results) ?? []) {
-      if (cell.status === 'done' && cell.result.content !== content) items.push(mediaItem(node.id, cell.result.content, cell.result));
+      if (cell.status === 'done' && cell.result.content !== content) items.push(mediaItem(node.id, cell.result.content, cell.result, cell.result.draft));
     }
   }
   return items;
