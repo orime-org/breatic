@@ -24,7 +24,7 @@ import { NOTE_MAX_CHARS } from '@breatic/shared';
 import * as React from 'react';
 import { X } from 'lucide-react';
 
-import type { ProjectRole } from '@breatic/shared';
+import { canEditContent, type ProjectRole } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
@@ -53,6 +53,7 @@ import {
   type DraftTarget,
 } from '@web/stores/annotation-draft';
 import type { OpenAnnotationDraft } from '@web/stores/canvas-session';
+import { useAssignAnnotation } from '@web/features/annotation-assign/assign-host';
 import {
   annotationRights,
   canPostAnnotations,
@@ -64,7 +65,7 @@ import {
   useCanvasSessionStore,
 } from '@web/spaces/canvas/canvas-context';
 import { useCurrentUserStore } from '@web/stores/current-user';
-import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { annotationSendGroup, postAnnotation, stickyReplies, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 
 /**
@@ -85,6 +86,15 @@ interface AnnotationStickyProps {
   /** The node this sticky belongs to. */
   nodeId: string;
   locked?: boolean;
+}
+
+/**
+ * Whether a waiting note is the reply that says the sticky was assigned.
+ * @param note - The note.
+ * @returns True for that reply.
+ */
+function isAssignedReply(note: QueuedAnnotation): boolean {
+  return note.write.type === 'annotation:sticky:reply' && note.write.payload.assignment?.kind === 'assigned';
 }
 
 /**
@@ -130,6 +140,12 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   const thread = React.useRef<HTMLDivElement>(null);
   const followTheThread = React.useRef(false);
   const replyCount = data.replies.length;
+  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), stickyReplies(nodeId));
+  // Assigning the note writes a reply of this user's too, posted once the Agent holds the message (inner#2413).
+  const assignedReply = useQueuedAnnotations(sendGroup).find(isAssignedReply)?.id;
+  React.useEffect(() => {
+    if (assignedReply !== undefined) followTheThread.current = true;
+  }, [assignedReply]);
   React.useEffect(() => {
     if (!followTheThread.current) return;
     followTheThread.current = false;
@@ -164,6 +180,13 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
   const notify = useAnnotationNotices();
   const dataRef = React.useRef(data);
   dataRef.current = data;
+  const assign = useAssignAnnotation();
+  const assignNote = React.useCallback(
+    (conversationId: string): void => {
+      assign(conversationId, () => ({ surface: 'canvas-sticky', nodeId, sticky: dataRef.current, nameOf }));
+    },
+    [assign, nodeId, nameOf],
+  );
   const rewriteGroup = React.useCallback(
     (replyId?: string): string => annotationSendGroup(docName.canvasSpace(projectId, spaceId), `rewrite:${nodeId}${replyId === undefined ? '' : `:${replyId}`}`),
     [nodeId, projectId, spaceId],
@@ -190,7 +213,6 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
     [nodeId, projectId, spaceId, rewriteGroup, notify, t],
   );
 
-  const sendGroup = annotationSendGroup(docName.canvasSpace(projectId, spaceId), `sticky:${nodeId}`);
   const post = React.useCallback(
     (text: string): boolean => {
       const name = docName.canvasSpace(projectId, spaceId);
@@ -379,6 +401,7 @@ export const AnnotationSticky = React.memo(function AnnotationSticky({
         // (inner#2291); a sticky joins no group, so its own lock is the one.
         onDelete={() => remove()}
         onDraft={apply}
+        {...(canEditContent(role) ? { onAssign: assignNote } : {})}
       />
 
       {data.replies.length === 0 ? null : (

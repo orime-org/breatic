@@ -286,6 +286,12 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
     editor.commands.setContent(docFromMentionText(value), { emitUpdate: false });
   }, [editor, value]);
 
+  // The placeholder is drawn with the state, so a new one (the user changed the language) shows once the state is drawn
+  // again.
+  React.useEffect(() => {
+    if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr);
+  }, [editor, placeholder]);
+
   React.useImperativeHandle(props.boxRef, () => ({ focusEnd: () => editor.commands.focus('end', { scrollIntoView: false }) }), [editor]);
 
   // On arrival only, and spent there: a Space shown again runs this effect again, and that is not the box arriving

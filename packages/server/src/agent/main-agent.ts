@@ -9,7 +9,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { parseCreditDecimal } from "@breatic/shared";
+import { parseCreditDecimal, ASK_AWAITING_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART } from "@breatic/shared";
 
 import { createUIMessageStream, stepCountIs, wrapLanguageModel } from "ai";
 import { provider, streamTextRetry } from "@breatic/domain";
@@ -607,7 +607,7 @@ export class MainAgent {
         }
         takenIn.push({ item, message: prepared.message, pictures: prepared.pictures, position: steps.length });
         writer.write({
-          type: "data-user-message",
+          type: USER_MESSAGE_DATA_PART,
           data: userMessageData(item),
         });
         out.push(prepared.message);
@@ -991,7 +991,7 @@ export class MainAgent {
           // offers no "send it again", which would only fail the same way.
           tooLong = true;
           sayThoughtFor(writer);
-          writer.write({ type: "data-failed", data: { reason: "too_long" } });
+          writer.write({ type: FAILED_DATA_PART, data: { reason: "too_long" } });
           writer.write({ type: "finish" });
           return;
         }
@@ -1326,7 +1326,7 @@ export class MainAgent {
             return;
           }
           if (finishReason === "length") {
-            writer.write({ type: "data-truncated", data: {} });
+            writer.write({ type: TRUNCATED_DATA_PART, data: {} });
           }
           // Said on the wire for the same reason as the one above: the SDK
           // turns the frame into a part of the reply, so the figure reaches
@@ -1356,7 +1356,7 @@ export class MainAgent {
             awaitingCall = asks[0].toolCallId;
             awaitingTool = asks[0].toolName;
             turnedAwayCalls = asks.slice(1);
-            writer.write({ type: "data-ask-awaiting", data: { toolCallId: awaitingCall } });
+            writer.write({ type: ASK_AWAITING_DATA_PART, data: { toolCallId: awaitingCall } });
           }
         },
       });
@@ -1409,7 +1409,7 @@ export class MainAgent {
       }
       if (failed !== undefined) {
         if (signal?.aborted !== true) sayThoughtFor(writer);
-        writer.write({ type: "data-failed", data: keyFailureFrame(streamFailure, keyOwner) });
+        writer.write({ type: FAILED_DATA_PART, data: keyFailureFrame(streamFailure, keyOwner) });
         writer.write(failed);
       }
       if (finished !== undefined) writer.write(finished);
@@ -1445,7 +1445,7 @@ export class MainAgent {
             // Said before the error frame the SDK writes for this throw: the
             // page draws a failed reply only from this mark (inner#1717).
             sayThoughtFor(writer);
-            writer.write({ type: "data-failed", data: keyFailureFrame(err, keyOwner) });
+            writer.write({ type: FAILED_DATA_PART, data: keyFailureFrame(err, keyOwner) });
             throw err;
           }
         } finally {
@@ -1455,11 +1455,11 @@ export class MainAgent {
           sayThoughtFor(writer);
           // The user's stop, said on the wire as the mark it is stored as, so
           // every attached page draws the reply as stopped (inner#1717).
-          if (signal?.aborted === true && !stoppedByShutdown(signal)) writer.write({ type: "data-interrupted", data: signal?.reason === ACCOUNT_FROZEN_STOP ? { reason: "account_access" } : {} });
+          if (signal?.aborted === true && !stoppedByShutdown(signal)) writer.write({ type: INTERRUPTED_DATA_PART, data: signal?.reason === ACCOUNT_FROZEN_STOP ? { reason: "account_access" } : {} });
           // A shutdown is not the user's stop: the turn failed, and every
           // attached page is told so before the error frame (inner#1717).
           if (stoppedByShutdown(signal)) {
-            writer.write({ type: "data-failed", data: { reason: "shutdown" } });
+            writer.write({ type: FAILED_DATA_PART, data: { reason: "shutdown" } });
             writer.write({ type: "error", errorText: FAILED_TEXT });
           }
         }
@@ -1761,13 +1761,13 @@ function withTakenParts(
   taken: ReadonlyArray<{ item: TakenMessage; position: number }>,
 ): UIMessage["parts"] {
   const present = new Set(
-    parts.flatMap((p) => (p.type === "data-user-message" ? [((p as { data?: { id?: unknown } }).data?.id)] : [])),
+    parts.flatMap((p) => (p.type === USER_MESSAGE_DATA_PART ? [((p as { data?: { id?: unknown } }).data?.id)] : [])),
   );
   const out = [...parts];
   for (const t of taken) {
     if (present.has(t.item.id)) continue;
     const part = {
-      type: "data-user-message",
+      type: USER_MESSAGE_DATA_PART,
       data: userMessageData(t.item),
     } as UIMessage["parts"][number];
     let seenSteps = -1;

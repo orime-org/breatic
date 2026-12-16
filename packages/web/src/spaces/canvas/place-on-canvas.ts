@@ -8,11 +8,11 @@
  * guard until the caller settles it or the follow-up ends.
  */
 
-import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { CanvasNodeFields } from '@breatic/shared';
-import { acquireDocProvider, hasDocUnsyncedEdits, readDocFacts, releaseDocProvider, subscribeProjectSync } from '@web/data/yjs/collab-socket';
+import { acquireDocProvider, hasDocUnsyncedEdits, releaseDocProvider, subscribeProjectSync } from '@web/data/yjs/collab-socket';
 import { addNode, readNodePlacements, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { docName, getDoc } from '@web/data/yjs/manager';
+import { waitForFirstSync } from '@web/data/yjs/wait-for-first-sync';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { readSpaceViewport } from '@web/lib/project-tabs-storage';
 import { stepPastOccupied } from '@web/spaces/canvas/node-clipboard';
@@ -87,31 +87,6 @@ export interface PlacedNode {
 }
 
 /**
- * Wait for the provider's first sync.
- * @param name - The document.
- * @param provider - Its provider.
- * @param timeoutMs - How long to wait.
- * @returns Whether it synced in time.
- */
-function waitForSync(name: string, provider: HocuspocusProvider, timeoutMs: number): Promise<boolean> {
-  if (readDocFacts(name).hasEverSynced) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    /**
-     * Settle once, whichever comes first.
-     * @param synced - Whether the sync arrived.
-     */
-    const done = (synced: boolean): void => { clearTimeout(timer); provider.off('synced', onSynced); resolve(synced); };
-    /**
-     * The handshake finished.
-     * @returns Nothing.
-     */
-    const onSynced = (): void => done(true);
-    const timer = setTimeout(() => done(false), timeoutMs);
-    provider.on('synced', onSynced);
-  });
-}
-
-/**
  * Wait until collab confirmed every write to this document, or it is gone.
  * Like an open canvas, it waits as long as it takes; the leave guard holds meanwhile.
  * @param projectId - The project.
@@ -158,7 +133,7 @@ export async function placeNodeOnCanvas(request: PlaceNodeRequest, followUp: (pl
   const provider = acquireDocProvider(name, doc);
   let nodeId: string;
   try {
-    if (!(await waitForSync(name, provider, syncTimeoutMs))) { finish(); return { status: 'unreachable' }; }
+    if (!(await waitForFirstSync(name, provider, syncTimeoutMs))) { finish(); return { status: 'unreachable' }; }
     const shift = stepPastOccupied([origin], readNodePlacements(projectId, spaceId));
     const node = request.build({ x: origin.x + shift.dx, y: origin.y + shift.dy });
     const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => { addNode(projectId, spaceId, node); });

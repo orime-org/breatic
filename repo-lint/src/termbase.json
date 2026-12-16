@@ -7036,6 +7036,28 @@
     "family": "assigned"
   },
   {
+    "id": "assign-to-agent",
+    "family": "assigned",
+    "sense": "assign: hand an annotation to one of the user's own Agents to handle (the annotation's assign entry and the reply written when it is assigned)",
+    "keys": [
+      "annotation.assign.assignedReply",
+      "annotation.assign.entry",
+      "annotation.assign.menuTitle"
+    ],
+    "approved": {
+      "zh-CN": "指派",
+      "zh-TW": "指派",
+      "ja": "割り当て",
+      "ko": "맡기"
+    },
+    "forbidden": {},
+    "accepted": {
+      "ko": [
+        "맡겼"
+      ]
+    }
+  },
+  {
     "id": "pacing",
     "sense": "pacing: the tempo of a piece",
     "en": "\\bpacing\\b",
