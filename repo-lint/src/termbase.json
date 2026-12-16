@@ -789,6 +789,10 @@
       "zh-TW": [
         "model-catalog:values.High angle",
         "model-catalog:values.Low angle"
+      ],
+      "ja": [
+        "model-catalog:values.High angle",
+        "model-catalog:values.Low angle"
       ]
     }
   },
