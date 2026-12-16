@@ -24,6 +24,7 @@ import {
   openProviderKey,
   projectsRepo,
   providerKeyRingOf,
+  requestInMainlandChina,
   sealProviderKey,
   type ProviderKeyCheckRecord,
   type ProviderKeyRing,
@@ -81,6 +82,8 @@ export interface KeyPlan {
   llm: { usesAccountKey: boolean };
   /** Whether the account that pays for the Studio has the enterprise agreement relaxed moderation needs (inner#2376). */
   relaxedModeration: boolean;
+  /** Whether the caller's request comes from mainland China, where relaxed moderation does not run (inner#2429). */
+  inMainlandChina: boolean;
   models: Record<string, { upstream: string; availability: ModelAvailability }>;
   /** Each upstream's name on screen, for a failure sentence that names the upstream a key failed on. */
   upstreamNames: Record<string, string>;
@@ -318,10 +321,11 @@ export async function readKeyPlan(projectId: string, userId: string): Promise<Ke
   const payerUserId = plan?.payerUserId ?? null;
   const upstreamNames = Object.fromEntries(Object.keys(provider().config.upstreams).map((u) => [u, listingOf(u).name]));
   const relaxedModeration = studioId !== undefined && plan !== null && await hasActiveAgreement(studioId);
-  if (plan === null || ring() === null) return { payer, payerUserId, llm: { usesAccountKey: false }, relaxedModeration, models: {}, upstreamNames };
+  const inMainlandChina = requestInMainlandChina();
+  if (plan === null || ring() === null) return { payer, payerUserId, llm: { usesAccountKey: false }, relaxedModeration, inMainlandChina, models: {}, upstreamNames };
   const models: KeyPlan["models"] = {};
   for (const [model, upstream] of Object.entries(plan.models)) {
     models[model] = { upstream, availability: provider().availability(model, heldOnly(upstream)) };
   }
-  return { payer, payerUserId, llm: { usesAccountKey: plan.upstreams.includes(ACCOUNT_LLM_UPSTREAM) }, relaxedModeration, models, upstreamNames };
+  return { payer, payerUserId, llm: { usesAccountKey: plan.upstreams.includes(ACCOUNT_LLM_UPSTREAM) }, relaxedModeration, inMainlandChina, models, upstreamNames };
 }
