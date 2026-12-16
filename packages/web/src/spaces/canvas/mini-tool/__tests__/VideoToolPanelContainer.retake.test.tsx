@@ -248,6 +248,22 @@ describe('the segment retake span (inner#2262 design §5)', () => {
     expect(revision()).toBe(before);
   });
 
+  // Adversary round 5: a number below zero is out of limits like one past the end, so it moves to the nearest span too.
+  it.each([
+    ['Start', '-2', { start: 0, end: 250 }, ['0', '10']],
+    ['End', '0', { start: 125, end: 225 }, ['5', '9']],
+    ['End', '-3', { start: 125, end: 225 }, ['5', '9']],
+  ] as const)('moves a %s typed at %s s below the video to the nearest allowed span', async (field, typed, kept, shown) => {
+    const user = userEvent.setup();
+    mount({ range: { start: 125, end: 250 }, prompt: '' }, { frameCount: 1000 });
+    const input = screen.getByTestId(field === 'End' ? 'video-range-end' : 'video-range-start');
+    await user.clear(input);
+    await user.type(input, `${typed}{Enter}`);
+    expect(stored().range).toEqual(kept);
+    expect(screen.getByTestId('video-range-start')).toHaveValue(shown[0]);
+    expect(screen.getByTestId('video-range-end')).toHaveValue(shown[1]);
+  });
+
   // Adversary round 1: rebuilding a draft for the node's current video opens the same span a first open does.
   it('rebuilds a draft for the current video on 5 s from the playhead', () => {
     mount(null, { presentedTime: 2 });

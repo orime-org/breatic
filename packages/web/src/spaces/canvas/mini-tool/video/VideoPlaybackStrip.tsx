@@ -175,7 +175,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   // A thumb being dragged is shown locally and committed once on release, so a drag is one edit.
   const [dragged, setDragged] = React.useState<{ start: number; end: number } | null>(null);
   // With `rangeWithin`, a field holds what is typed and the span is kept when the field settles (blur or Enter), so a
-  // limit never rewrites a number half typed. The settled field is remounted on what was kept; the other field follows a
+  // limit never rewrites a number half typed; any number is taken there, below zero or past the end, and moved to the
+  // nearest span the range may hold. The settled field is remounted on what was kept; the other field follows a
   // changed span by itself and stays in place, so focus moving into it is kept.
   const [settles, setSettles] = React.useState({ start: 0, end: 0 });
   React.useEffect(() => setDragged(null), [props.range?.start, props.range?.end]);
@@ -232,8 +233,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   const settling = props.rangeWithin !== undefined;
   /**
    * Keeps the span a settled field asks for, that end moved to the nearest the range may hold; a field left on the value
-   * it was given, or a span equal to the stored one, writes nothing. The field is shown again on what is stored when its text would not follow by itself: text it does
-   * not take, or a number that came back to the stored end.
+   * it was given, or a span equal to the stored one, writes nothing. The field is shown again on what is stored when its
+   * text would not follow by itself: text that is not a number, or a typed number whose end the span kept where it was.
    * @param moved - The field that settled.
    * @param value - The number it shows, null when its text is not one.
    * @throws {never} Never.
@@ -244,7 +245,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     const span = value === null ? null : moved === 'start' ? spanOf(value, kept.end, 'start') : spanOf(kept.start, value, 'end');
     const next = span !== null && (span.start !== kept.start || span.end !== kept.end) ? span : kept;
     if (next !== kept) keep(next);
-    if (value === null || (fieldSeconds(next[moved]) !== value && next[moved] === kept[moved])) setSettles((count) => ({ ...count, [moved]: count[moved] + 1 }));
+    if (value === null || next[moved] === kept[moved]) setSettles((count) => ({ ...count, [moved]: count[moved] + 1 }));
   };
   // The span being dragged out along the track: a release or an unmount keeps it, a cancelled pointer, Escape or
   // leaving the window drops it (design §5.4.1).
@@ -356,14 +357,14 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     </div>
     {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
-        <VideoNumericInput key={`start-${settles.start}`} value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={0}
+        <VideoNumericInput key={`start-${settles.start}`} value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={settling ? -Infinity : 0}
           {...(settling ? {} : { max: fieldSeconds(range.end), exclusiveMax: true })}
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
           onChange={(start) => { if (settling) return; const span = spanOf(start, range.end, 'start'); if (span !== null) onRangeChange(span); }}
           {...(settling ? { onSettle: (value: number | null) => settle('start', value) } : {})} /></label>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeEnd')}</span>
         <VideoNumericInput key={`end-${settles.end}`} value={fieldSeconds(range.end)} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end'
-          {...(settling ? { min: 0, exclusiveMin: true } : { min: fieldSeconds(range.start), exclusiveMin: true, max: fieldSeconds(props.rangeEndMax ?? duration) })}
+          {...(settling ? { min: -Infinity } : { min: fieldSeconds(range.start), exclusiveMin: true, max: fieldSeconds(props.rangeEndMax ?? duration) })}
           storedUnmarked marked={props.rangeMarked} disabled={props.disabled === true} onInvalidChange={props.onRangeInvalidChange}
           onChange={(end) => { if (settling) return; const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }}
           {...(settling ? { onSettle: (value: number | null) => settle('end', value) } : {})} /></label>
