@@ -7,11 +7,13 @@
  *
  * A message carries no Space content. At the press, synchronously and from
  * what this tab already holds: the project's Spaces with the current one
- * first, which one is current, and on a current canvas the nodes selected on
- * it by id, name and type. Nothing is created and nothing is asked for. Then,
- * once the limits are read from the server, cut to them. The Agent reads
- * content itself (`space-request-read.ts`), packed by the functions here: a
- * document to its start, a canvas by level of detail.
+ * first, which one is current, on a current canvas the nodes selected on it
+ * by id, name and type, and on a current Timeline this tab has open the
+ * playhead and the selected clip. Nothing is created and nothing is asked
+ * for. Then, once the limits are read from the server, cut to them. The Agent
+ * reads content itself (`space-request-read.ts`); a document and a canvas are
+ * packed by the functions here, a document to its start and a canvas by level
+ * of detail, and a Timeline by `timeline-read.ts`.
  */
 
 import { isGenerationNodeType, SELECTED_NODE_NAME_MAX, spacesNewestFirst, t } from '@breatic/shared';

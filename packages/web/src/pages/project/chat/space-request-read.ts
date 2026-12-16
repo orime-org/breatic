@@ -14,7 +14,8 @@
  *
  * Everything one request reads is held to one length, all its Spaces
  * together: each is read whole, then packed in the order asked within what
- * the ones before it left, with `space-context.ts`'s packing; a part of a
+ * the ones before it left, a document or canvas with `space-context.ts`'s
+ * packing and a Timeline with `timeline-read.ts`'s `readTimeline`; a part of a
  * document keeps the numbers the whole would show, and a read document
  * carries the blocks its content shows.
  */
