@@ -54,9 +54,11 @@ type Params = VideoToolDraftById['video.retake']['params'];
  * @param options.transparent - Whether the source is transparent.
  * @param options.presentedTime - The playhead in seconds.
  * @param options.onRunVideo - The execution entry.
+ * @param options.fps - The grid's frames per second; 25 when left out.
+ * @param options.noLimits - Mounts with no retake limits, as before `GET /canvas/limits` answers.
  * @returns Nothing.
  */
-function mount(params: Params | null, options: { display?: { width: number; height: number }; frameCount?: number; transparent?: boolean; presentedTime?: number; onRunVideo?: () => Promise<unknown> } = {}): void {
+function mount(params: Params | null, options: { display?: { width: number; height: number }; frameCount?: number; transparent?: boolean; presentedTime?: number; onRunVideo?: () => Promise<unknown>; fps?: number; noLimits?: boolean } = {}): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
   if (params !== null) {
@@ -64,11 +66,11 @@ function mount(params: Params | null, options: { display?: { width: number; heig
     commitVideoToolDraft(doc, nodeId, 'video.retake', { ...initial, params });
   }
   canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.retake', { sourceContent: sourceURL, params: {} });
-  const presentation = { grid: { ...grid, frameCount: options.frameCount ?? grid.frameCount }, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 1, presentedTime: options.presentedTime ?? 0,
+  const presentation = { grid: { fps: { numerator: options.fps ?? 25, denominator: 1 }, frameCount: options.frameCount ?? grid.frameCount }, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 1, presentedTime: options.presentedTime ?? 0,
     presentationRef, display: options.display ?? { width: 960, height: 540 }, ...(options.transparent ? { transparent: true } : {}) } as VideoToolPresentation;
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider>
-    <VideoToolPanelContainer nodeId={nodeId} toolId='video.retake' node={node} presentation={presentation} nodes={[node]} retake={RETAKE} onRunVideo={options.onRunVideo ?? vi.fn()} />
+    <VideoToolPanelContainer nodeId={nodeId} toolId='video.retake' node={node} presentation={presentation} nodes={[node]} retake={options.noLimits === true ? undefined : RETAKE} onRunVideo={options.onRunVideo ?? vi.fn()} />
   </ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
 }
 
@@ -96,6 +98,16 @@ function stored(): Params {
 }
 
 const SPAN = { start: 50, end: 150 };
+
+/**
+ * The stored draft's revision.
+ * @returns It.
+ */
+function revision(): string {
+  const held = readVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.retake', presentationRef);
+  if (held.state !== 'supported') throw new Error(`No draft: ${held.state}`);
+  return held.draft.revision;
+}
 
 // jsdom reports no document focus during every blur; a browser does only when the window loses focus.
 beforeEach(() => { vi.clearAllMocks(); vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
@@ -199,7 +211,6 @@ describe('the segment retake span (inner#2262 design §5)', () => {
   it('writes nothing when a typed End comes back to the stored span', async () => {
     const user = userEvent.setup();
     mount({ range: { start: 750, end: 1000 }, prompt: '' }, { frameCount: 1000 });
-    const revision = (): string => (readVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.retake', presentationRef) as { draft: { revision: string } }).draft.revision;
     const before = revision();
     const end = screen.getByTestId('video-range-end');
     await user.clear(end);
@@ -207,6 +218,34 @@ describe('the segment retake span (inner#2262 design §5)', () => {
     expect(stored().range).toEqual({ start: 750, end: 1000 });
     expect(revision()).toBe(before);
     expect(screen.getByTestId('video-range-end')).toHaveValue('40');
+  });
+
+  // Adversary round 4: a field left without an edit changes nothing, even when the stored span is not one the limits
+  // would keep (a shorter version, changed limits) or the limits are not known yet.
+  it.each([
+    ['a span longer than the longest clip', { start: 0, end: 900 }, {}],
+    ['a 30 fps span before the limits are known', { start: 0, end: 125 }, { fps: 30, noLimits: true }],
+  ] as const)('leaves %s as it is when a field is entered and left', (_name, range, extra) => {
+    mount({ range, prompt: '' }, { frameCount: 1000, ...extra });
+    const before = revision();
+    for (const id of ['video-range-start', 'video-range-end']) {
+      const field = screen.getByTestId(id);
+      act(() => field.focus());
+      fireEvent.blur(field);
+    }
+    expect(stored().range).toEqual(range);
+    expect(revision()).toBe(before);
+  });
+
+  it('writes nothing for a typed End on the same frame before the limits are known', async () => {
+    const user = userEvent.setup();
+    mount({ range: { start: 0, end: 125 }, prompt: '' }, { frameCount: 600, fps: 30, noLimits: true });
+    const before = revision();
+    const end = screen.getByTestId('video-range-end');
+    await user.clear(end);
+    await user.type(end, '4.17{Enter}');
+    expect(stored().range).toEqual({ start: 0, end: 125 });
+    expect(revision()).toBe(before);
   });
 
   // Adversary round 1: rebuilding a draft for the node's current video opens the same span a first open does.

@@ -231,8 +231,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   };
   const settling = props.rangeWithin !== undefined;
   /**
-   * Keeps the span a settled field asks for, that end moved to the nearest the range may hold; a span equal to the stored
-   * one writes nothing. The field is shown again on what is stored when its text would not follow by itself: text it does
+   * Keeps the span a settled field asks for, that end moved to the nearest the range may hold; a field left on the value
+   * it was given, or a span equal to the stored one, writes nothing. The field is shown again on what is stored when its text would not follow by itself: text it does
    * not take, or a number that came back to the stored end.
    * @param moved - The field that settled.
    * @param value - The number it shows, null when its text is not one.
@@ -240,7 +240,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
    */
   const settle = (moved: 'start' | 'end', value: number | null): void => {
     const { range: kept, onRangeChange: keep } = props;
-    if (kept === undefined || keep === undefined) return;
+    if (kept === undefined || keep === undefined || value === fieldSeconds(kept[moved])) return;
     const span = value === null ? null : moved === 'start' ? spanOf(value, kept.end, 'start') : spanOf(kept.start, value, 'end');
     const next = span !== null && (span.start !== kept.start || span.end !== kept.end) ? span : kept;
     if (next !== kept) keep(next);

@@ -435,7 +435,8 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       const framesOf = (span: { start: number; end: number }): { start: number; end: number } => grid === null ? span
         : { start: Math.round(span.start * grid.fps.numerator / grid.fps.denominator), end: Math.round(span.end * grid.fps.numerator / grid.fps.denominator) };
       /**
-       * The span the model takes (`retakeWithin`), in seconds as the strip holds it.
+       * The span the model takes (`retakeWithin`), on whole grid frames in seconds as the strip holds it; on whole frames
+       * alone until the limits are known.
        * @param span - The span in seconds.
        * @param span.start - Its start.
        * @param span.end - Its end.
@@ -444,8 +445,8 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
        * @throws {never} Never.
        */
       const within = (span: { start: number; end: number }, moved: 'start' | 'end'): { start: number; end: number } => {
-        if (grid === null || limits === undefined) return span;
-        const kept = retakeWithin(grid, framesOf(span), moved, limits);
+        if (grid === null) return span;
+        const kept = limits === undefined ? framesOf(span) : retakeWithin(grid, framesOf(span), moved, limits);
         return { start: gridSeconds(grid, kept.start), end: gridSeconds(grid, kept.end) };
       };
       // Design §5: the same strip and fields as erase, the span held between the model's shortest and longest clip, then the prompt.
