@@ -278,7 +278,7 @@
       "model_not_offered": "{model} 不是用于{mode}的 3D 模型。",
       "prompt_required": "文生 3D 需要输入提示词。",
       "prompt_not_taken": "{model} 根据图片生成，不接受提示词。",
-      "image_count": "{model} 需要{max, plural, =0 {不带图片} =1 {一张图片} other {{min} 到 {max} 张图片}}，这次请求给了 {actual} 张。",
+      "image_count": "{model} {max, plural, =0 {不接受图片} =1 {需要一张图片} other {需要 {min} 到 {max} 张图片}}，这次请求给了 {actual} 张。",
       "not_a_setting": "{model} 没有「{param}」这项设置。",
       "setting_forced": "在当前设置下「{param}」不能是 {given}：规则 {force} 会把它设为 {value}。",
       "setting_values": "「{param}」只能取 {values}，不能是 {value}。",
@@ -567,7 +567,7 @@
       "pickCanvas": "放到哪个画布",
       "currentCanvas": "当前",
       "newCanvas": "新建画布",
-      "total": "运行约 {credits} 积分",
+      "total": "运行：约 {credits} 积分",
       "totalAtLeast": "运行至少 {credits} 积分",
       "totalAtMost": "运行最多 {credits} 积分",
       "totalLeftOut": "运行约 {credits} 积分，另有 {count} 个未定价",
@@ -2334,7 +2334,7 @@
           }
         },
         "step": {
-          "trim": "把你的歌添加到画布上。这张设定板生成后，在歌上用 工具 → 剪切，在音乐真正变化的地方（主歌、副歌、桥段、爆点、尾声）截开，每段最长 15 秒，一段对应一节；把每一段的时长设成对应片段的长度，按顺序把截好的片段（名字以「剪切-」开头）连到对应的那一段，在那一段提示词要求的位置 @ 它。",
+          "trim": "把你的歌添加到画布上。这张设定板生成后，在歌上用 工具 → 剪切，在音乐真正变化的地方（主歌、副歌、桥段、爆点、尾声）截开，每个片段最长 15 秒，一个片段对应一段；把每一段的时长设成对应片段的长度，按顺序把截好的片段（名字以「剪切-」开头）连到对应的那一段，在那一段提示词要求的位置 @ 它。",
           "more": "想要更多段？复制第 4 段，改掉里面的段号和画面内容，把风格板、这张设定板和歌的下一个片段连上去，在提示词要求的位置分别 @ 它们，然后生成。",
           "join": "按顺序选中各段，右键选「拼接」，然后从头播放一遍，检查每个接缝处是不是卡在拍子上。"
         }
@@ -2781,7 +2781,7 @@
       },
       "travel-city-walk": {
         "name": "城市漫步旅行 vlog",
-        "description": "一个旅人一个场景一个场景地走过一座城",
+        "description": "一位旅人走过一座城，一个场景接一个场景",
         "prompt": "一段竖屏旅行 vlog，[📎 旅人] 走过{✏️ 一座城市，例如里斯本}：每个场景里脸、发型和服装都跟照片一样。0–4 秒：{✏️ 场景 1，例如爬一条铺着瓷砖的陡街}。4–8 秒：{✏️ 场景 2}。8–12 秒：{✏️ 场景 3}。12–16 秒：{✏️ 场景 4}。16–20 秒：{✏️ 场景 5}。20–24 秒：黄金时刻，在一个观景台停下，眺望整座城市。每个场景一个运镜：先在身后跟拍，再到身侧，再到前面。自然光，太阳一个场景比一个场景低。声音：每个地方的街头声音、脚步声，结尾有轻音乐。画面里不出现文字。",
         "input": {
           "traveler": {
@@ -5567,7 +5567,7 @@
       "memberJoined": "{actor} 加入了项目",
       "memberRemoved": "{actor} 移除了一名成员",
       "memberLeft": "{actor} 退出了项目",
-      "memberRoleChanged": "{actor}将一名成员的角色改为{role, select, owner {所有者} editor {编辑者} commenter {评论者} viewer {查看者} other {{role}}}",
+      "memberRoleChanged": "{actor} 将一名成员的角色改为{role, select, owner {所有者} editor {编辑者} commenter {评论者} viewer {查看者} other {{role}}}",
       "ownershipTransferred": "{actor} 转让了项目所有权",
       "spaceCreated": "{actor} 创建了空间 {spaceName}",
       "spaceDeleted": "{actor} 删除了空间 {spaceName}",
@@ -5599,7 +5599,7 @@
     "loadingTitle": "正在打开这个请求…",
     "loadingBody": "稍等，正在查找。",
     "title": "{kind, select, studio_invite {有人邀请你加入一个工作室} project_invite {有人邀请你加入一个项目} role_upgrade {有人申请更高的角色} project_join {加入申请} project_transfer {有人要把一个项目转让给你} studio_transfer {有人要把一个工作室转让给你} other {有件事等你答复}}",
-    "body": "{kind, select, studio_invite {{actor}邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入{entity}。} project_invite {{actor}邀请你以{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}身份加入{entity}。} role_upgrade {{actor}申请在{entity}中成为{role, select, editor {编辑者} commenter {评论者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor}申请加入{entity}。} project_transfer {{actor}想把{entity}的所有权转让给你。} studio_transfer {{actor}想让你成为{entity}的管理员。} other {{actor}在等你对{entity}的答复。}}",
+    "body": "{kind, select, studio_invite {{actor} 邀请你以{role, select, maintainer {维护者} guest {访客} other {成员}}身份加入 {entity}。} project_invite {{actor} 邀请你以{role, select, editor {编辑者} commenter {评论者} viewer {查看者} other {成员}}身份加入 {entity}。} role_upgrade {{actor} 申请在 {entity} 中成为{role, select, editor {编辑者} commenter {评论者} viewer {查看者} owner {所有者} other {{role}}}。} project_join {{actor} 申请加入 {entity}。} project_transfer {{actor} 想把 {entity} 的所有权转让给你。} studio_transfer {{actor} 想让你成为 {entity} 的管理员。} other {{actor} 在等你对 {entity} 的答复。}}",
     "reason": "附言：{message}",
     "confirm": "{kind, select, role_upgrade {批准} project_join {批准} other {接受}}",
     "decline": "{kind, select, role_upgrade {拒绝} project_join {拒绝} other {拒绝}}",
