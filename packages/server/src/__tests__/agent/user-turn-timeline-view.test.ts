@@ -13,7 +13,7 @@ import { continuationMessageForModel, userTurnForModel } from "@server/agent/use
 
 const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
 const spaces = [cut];
-const clip = { id: "k1", name: "beach-02.mp4", kind: "video", seconds: [12, 21] as [number, number] };
+const clip = { id: "k1", name: "beach-02.mp4", kind: "video" as const, seconds: [12, 21] as [number, number] };
 
 /**
  * The turn's text for a message with these Space fields.

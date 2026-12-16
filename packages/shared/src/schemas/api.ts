@@ -357,12 +357,44 @@ const chatSelectedNodeSchema = z.object({
   type: z.string().min(1),
 });
 
+/**
+ * Where the user is on the current Timeline (inner#1451): the playhead, and
+ * the clip selected there by id, name, kind and the seconds it plays.
+ */
+const timelineViewSchema = z
+  .object({
+    playhead_seconds: z.number().finite().min(0),
+    selected_clip: z
+      .object({
+        id: z.string().min(1),
+        name: z.string().max(SELECTED_NODE_NAME_MAX),
+        kind: z.enum(["video", "image", "audio", "text", "web-animation"]),
+        seconds: z.tuple([z.number().finite().min(0), z.number().finite().min(0)]),
+      })
+      .strict()
+      .refine((clip) => clip.seconds[1] >= clip.seconds[0], { message: "a clip ends at or after its start", path: ["seconds"] })
+      .optional(),
+  })
+  .strict();
+
 /** A range of a document's blocks, counted by the `<!-- b:N -->` markers it is read with. */
 const blockRangeSchema = z
   .object({ from: z.number().int().min(1), to: z.number().int().min(1).optional() })
   .strict()
   .refine((range) => range.to === undefined || range.to >= range.from, {
     message: "a block range ends at or after its start",
+    path: ["to"],
+  });
+
+/**
+ * A span of a Timeline in seconds (inner#1451): the clips that play in it,
+ * from its start up to its end, or to the Timeline's end when it names none.
+ */
+const secondsSpanSchema = z
+  .object({ from: z.number().finite().min(0), to: z.number().finite().optional() })
+  .strict()
+  .refine((span) => span.to === undefined || span.to > span.from, {
+    message: "a span of seconds ends after its start",
     path: ["to"],
   });
 
@@ -383,10 +415,11 @@ export const spaceRequestInputSchema = z
             id: z.string().min(1),
             blocks: blockRangeSchema.optional(),
             node_ids: z.array(z.string().min(1)).min(1).optional(),
+            seconds: secondsSpanSchema.optional(),
           })
           .strict()
-          .refine((space) => space.blocks === undefined || space.node_ids === undefined, {
-            message: "a Space is asked for by blocks or by nodes, not both",
+          .refine((space) => [space.blocks, space.node_ids, space.seconds].filter((part) => part !== undefined).length <= 1, {
+            message: "a Space is asked for by blocks, by nodes or by seconds, one of them",
           }),
       )
       .min(1),
@@ -397,7 +430,27 @@ export const spaceRequestInputSchema = z
 const sharedPartSchema = z.union([
   z.object({ blocks: blockRangeSchema }).strict(),
   z.object({ node_ids: z.array(z.string().min(1)).min(1) }).strict(),
+  z.object({ seconds: secondsSpanSchema }).strict(),
 ]);
+
+/**
+ * How far a read Timeline's listing went (inner#1451): every clip in full,
+ * every clip brief, or brief and stopped at the start of the first clip left
+ * out, where the model reads on from. Counted over the span read.
+ */
+const timelineListingSchema = z
+  .object({
+    detail: z.enum(["full", "brief"]),
+    clips_total: count,
+    clips_listed: count,
+    listed_until_seconds: z.number().finite().min(0).optional(),
+  })
+  .strict()
+  .refine((t) => t.clips_listed <= t.clips_total, { message: "no more clips are listed than there are", path: ["clips_listed"] })
+  .refine((t) => (t.clips_listed < t.clips_total) === (t.listed_until_seconds !== undefined), {
+    message: "a listing that stopped says where, and only then",
+    path: ["listed_until_seconds"],
+  });
 
 const sharedReadSpaceSchema = chatSpaceSchema
   .extend({
@@ -425,6 +478,8 @@ const sharedReadSpaceSchema = chatSpaceSchema
      * nodes is checked against them. Kept apart from what the model reads.
      */
     canvas: readCanvasSchema.optional(),
+    /** How far a read Timeline's listing went (inner#1451); with a Timeline and nothing else. */
+    timeline: timelineListingSchema.optional(),
   })
   .refine((s) => s.canvas === undefined || s.kind === "canvas", {
     message: "a canvas record comes with a canvas and nothing else",
@@ -434,6 +489,11 @@ const sharedReadSpaceSchema = chatSpaceSchema
   .refine((s) => (s.kind === "canvas") === (s.detail !== undefined), {
     message: "a read canvas carries detail and nothing else does",
     path: ["detail"],
+    params: REQUEST_SHAPE_PARAMS,
+  })
+  .refine((s) => (s.kind === "timeline") === (s.timeline !== undefined), {
+    message: "a read Timeline carries its listing and nothing else does",
+    path: ["timeline"],
     params: REQUEST_SHAPE_PARAMS,
   })
   .refine((s) => (s.kind === "document") === (s.blocks !== undefined), {
@@ -548,6 +608,12 @@ export const chatMessageSchema = z.object({
   /** How many nodes were selected before the cut, beside `selected_nodes`. */
   selected_nodes_total: z.number().int().nonnegative().optional(),
   /**
+   * Where the user is on the current Space when it is a Timeline
+   * (inner#1451): the playhead, and the clip selected there, if any. Absent
+   * when this page has not opened the Timeline.
+   */
+  timeline_view: timelineViewSchema.optional(),
+  /**
    * The open Space's content, as a page from before inner#2258 sent it. Read
    * only to be refused: an object schema drops a field it does not name, and
    * such a page would be answered as if it had sent no Space at all.
@@ -579,6 +645,14 @@ export const chatMessageSchema = z.object({
       code: "custom",
       path: ["current_space_id"],
       message: "The current Space is one of the Spaces listed.",
+      params: REQUEST_SHAPE_PARAMS,
+    });
+  }
+  if (value.timeline_view !== undefined && current?.kind !== "timeline") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["timeline_view"],
+      message: "Where the user is on a Timeline comes only with a current Timeline.",
       params: REQUEST_SHAPE_PARAMS,
     });
   }
@@ -629,7 +703,7 @@ export type ChatDocumentBlock = z.infer<typeof chatDocumentBlockSchema>;
  */
 export type ChatSpaceContext = Pick<
   ChatMessageInput,
-  "spaces" | "spaces_total" | "current_space_id" | "selected_nodes" | "selected_nodes_total"
+  "spaces" | "spaces_total" | "current_space_id" | "selected_nodes" | "selected_nodes_total" | "timeline_view"
 >;
 export type SpaceRequestInput = z.infer<typeof spaceRequestInputSchema>;
 export type SharedSpace = z.infer<typeof sharedSpaceSchema>;

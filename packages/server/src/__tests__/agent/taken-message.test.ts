@@ -46,7 +46,7 @@ describe("a queued message names the current Space and the selected nodes (inner
 describe("a queued message says where the user is on the current Timeline (inner#1451)", () => {
   it("keeps the playhead and the selected clip it was sent with", () => {
     const spaces = [{ id: "t1", name: "Cut", kind: "timeline" as const }];
-    const view = { playhead_seconds: 14.25, selected_clip: { id: "k1", name: "beach-02.mp4", kind: "video", seconds: [12, 21] as [number, number] } };
+    const view = { playhead_seconds: 14.25, selected_clip: { id: "k1", name: "beach-02.mp4", kind: "video" as const, seconds: [12, 21] as [number, number] } };
     const taken = takenMessageOf({
       id: "m1",
       sentAt: "2026-12-16T00:00:00.000Z",

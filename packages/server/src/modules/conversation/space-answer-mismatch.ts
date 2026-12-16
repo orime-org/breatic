@@ -28,6 +28,11 @@ function spaceMismatch(asked: AskedSpace, shared: SharedSpace): string | null {
   } else if (byNodes) {
     if (part === undefined || !("node_ids" in part)) return `Space ${asked.id} was asked for by nodes.`;
     if (JSON.stringify(part.node_ids) !== JSON.stringify(asked.node_ids)) return `Space ${asked.id} answers other nodes.`;
+  } else if (asked.seconds !== undefined) {
+    if (part === undefined || !("seconds" in part)) return `Space ${asked.id} was asked for by seconds.`;
+    if (part.seconds.from !== asked.seconds.from || part.seconds.to !== asked.seconds.to) {
+      return `Space ${asked.id} answers another span of seconds.`;
+    }
   } else if (part !== undefined) {
     return `Space ${asked.id} was asked for whole.`;
   }

@@ -1401,7 +1401,7 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
 
   it("says the Agent reads a Timeline, whole or a span of seconds, and is told the playhead and the selected clip (inner#1451)", () => {
     const guide = renderProductGuide();
-    expect(guide).toMatch(/Agent[^.]*reads? [^.]*Timeline/);
+    expect(guide).toMatch(/Agent needs what[^.]*a Timeline holds, it reads it itself/);
     expect(guide).toMatch(/span of seconds|range of seconds/);
     expect(guide).toMatch(/playhead/);
     expect(guide).toMatch(/selected clip/);
