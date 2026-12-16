@@ -97,6 +97,11 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   input_refused: { reason: "failed", retryable: false },
   model_not_configured: { reason: "failed", retryable: false },
   relaxed_moderation_not_allowed: { reason: "failed", retryable: false },
+  // A Seedance 2.5 final's draft refusals (inner#2410) come from a model task and never from an upload.
+  draft_missing: { reason: "failed", retryable: false },
+  draft_unusable: { reason: "failed", retryable: false },
+  draft_no_access: { reason: "failed", retryable: false },
+  draft_expired: { reason: "failed", retryable: false },
   // An upload runs on no model key; these come from model tasks (inner#1953) and never from an upload.
   account_key_failed: { reason: "failed", retryable: false },
   account_key_missing: { reason: "failed", retryable: false },

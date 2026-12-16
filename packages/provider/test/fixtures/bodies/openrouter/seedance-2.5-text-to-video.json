@@ -12,7 +12,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -46,7 +47,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -80,7 +82,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -114,7 +117,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -148,7 +152,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -182,7 +187,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -216,7 +222,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -250,7 +257,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -284,7 +292,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -321,7 +330,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:audios:1}} {{ref:images:1}}",
       "body": {
@@ -361,7 +371,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "480p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {
@@ -395,7 +406,8 @@
           "https://example.com/images.png"
         ],
         "resolution": "1080p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
       "body": {

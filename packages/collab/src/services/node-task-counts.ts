@@ -106,6 +106,9 @@ export function applyNodeTaskCounts(
         data.set("content", result.content);
         writeNodeMedia(data, result);
         writeResultCells(data, event.results);
+        // The draft the shown result is, for the node's badge and its final strip; none when it is no draft (inner#2410).
+        if (result.draft === undefined) data.delete("draft");
+        else data.set("draft", structuredClone(result.draft));
       }
       // The original numeric watermark advances only when media actually lands.
       data.set(TASK_RESULT_EVENT_ID_KEY, at.version);

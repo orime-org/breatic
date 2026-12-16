@@ -19,7 +19,7 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { getAgentConfig, getMiniToolsConfig, getSceneConfig } from "@breatic/core";
+import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, getSceneConfig } from "@breatic/core";
 import {
   AGENT_INSTRUCTIONS_MAX_CHARS,
   AGENT_ROLE_PROMPT_MAX_CHARS,
@@ -372,6 +372,8 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  // How long a Seedance 2.5 draft can be finished, as the badge counts it.
+  const draftDays = getNodeTaskConfig().draft_valid_days;
   // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
   const sampleCanvas = "Board";
   const sampleNode = "Hero";
@@ -1390,6 +1392,21 @@ export function renderProductGuide(): string {
       `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
       `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
       "there for a model that runs on the payer's own key, and only the user can turn it on.",
+    `- Seedance 2.5 text-to-video and image-to-video have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
+      `the top of their settings, with ${quoted(t("canvas.generatePanel.draft.hint", { days: draftDays }))} under it; it is ` +
+      "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
+      `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
+      "heading and clicking a dimmed one says the same, the settings pill starts with the draft and still lists the ratio, 480p, the length and the rest, and the " +
+      "estimate is the 480p one. A node showing a draft has " +
+      `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
+      `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
+      "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
+      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} picks 1080p or 4K, shows the estimate and ` +
+      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note"))} ` +
+      "under it; the final lands on the same node as its new content, the draft stays in its history and can be put " +
+      `back. An expired draft's strip reads ${quoted(t("canvas.generatePanel.draftFinal.expired"))} and its button cannot ` +
+      "be pressed. The Extend tool on a video node has the same switch at the top of its settings; with it on, " +
+      `${quoted(t("canvas.generatePanel.draft.toolNote"))} shows at the bottom of the tool.`,
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       "axis, named in English as the model reads them (for example Truck left, Pan right, Push in, Static shot); " +

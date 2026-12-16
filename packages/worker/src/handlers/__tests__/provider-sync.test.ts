@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@breatic/core", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() }, getStreamRedis: () => "stream-redis", createQueue: vi.fn() }));
 vi.mock("@breatic/domain", () => ({
+  RESULT_STEP: "generationResult",
   keysById: vi.fn(),
   taskRepo: {},
   taskService: { getByIdInternal: h.getByIdInternal },

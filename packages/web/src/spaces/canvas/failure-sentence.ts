@@ -111,5 +111,7 @@ export function failureSentence(
     said: held.said ?? 'none',
     // The kind of track a separation answered without (inner#2082). Always a value: ICU throws on a select with none.
     track: held.track ?? 'other',
+    // How many days a draft can be finished, for a final asked of an older one (inner#2410).
+    days: held.days ?? 0,
   });
 }

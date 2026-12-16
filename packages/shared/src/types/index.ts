@@ -80,6 +80,7 @@ export type {
   CanvasNodeFields,
   NodeTaskCounts,
   NodeTaskResult,
+  DraftInfo,
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   SceneLookPictureEvent,

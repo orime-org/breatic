@@ -400,3 +400,38 @@ describe('VideoParamsPicker shots section (inner#2037)', () => {
     expect(pill.querySelector('span')?.className).toContain('truncate');
   });
 });
+
+describe('VideoParamsPicker with a Seedance 2.5 draft on (inner#2410)', () => {
+  const DRAFT_MODEL = model({
+    aspect_ratio: RATIO,
+    resolution: { description: '', values: ['480p', '720p', '1080p', '4k'], default: '720p', value_labels: { '4k': '4K' }, fill: 'panel' },
+    duration: { description: '', values: [5, 10], default: 5 },
+    generate_audio: AUDIO,
+    draft: { description: '', label: 'Draft', values: [true, false], default: false, fill: 'panel' },
+  });
+  const DRAFT_PARAMS = { draft: true, aspect_ratio: '16:9', resolution: '480p', duration: 5, generate_audio: true };
+  const LOCKED = { resolution: 'A draft is made at 480p' };
+
+  it('keeps the held 480p option at full strength and fades only the others', () => {
+    render(<VideoParamsPicker mode='t2v' model={DRAFT_MODEL} params={DRAFT_PARAMS} locked={LOCKED} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-resolution-option-480p')).not.toHaveClass('opacity-50');
+    for (const other of ['720p', '1080p', '4k']) {
+      expect(screen.getByTestId(`generate-video-resolution-option-${other}`), other).toHaveClass('opacity-50');
+    }
+  });
+
+  it('names the draft first, then everything the pill says with the draft off, the draft only once', async () => {
+    render(<VideoParamsPicker mode='t2v' model={DRAFT_MODEL} params={DRAFT_PARAMS} locked={LOCKED} onChange={() => {}} />);
+    const pill = screen.getByTestId('generate-video-params-trigger');
+    const text = pill.textContent ?? '';
+    expect(text.startsWith('Draft · ')).toBe(true);
+    expect(text).toContain('16:9');
+    expect(text).toContain('480p');
+    expect(text).toContain('5s');
+    expect(text.match(/Draft/g)).toHaveLength(1);
+    expect(text).toBe('Draft · 16:9 · 480p · 5s · Generate audio');
+    fireEvent.pointerMove(pill, { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Draft · 16:9 · 480p · 5s · Generate audio');
+  });
+});

@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   hasActiveAgreement: vi.fn(),
   queueAdd: vi.fn(),
   withActorAdmission: vi.fn(),
-  catalog: { image: [] as Array<{ name: string; display_name: string }>, video: [], audio: [] as Array<{ name: string; display_name: string; outputs_per_run?: number }>, tts: [], three_d: [], total: 0 },
+  catalog: { image: [] as Array<{ name: string; display_name: string }>, video: [] as Array<{ name: string; display_name: string }>, audio: [] as Array<{ name: string; display_name: string; outputs_per_run?: number }>, tts: [], three_d: [], total: 0 },
   estimateTaskCredits: vi.fn(),
   inputRefusalFor: vi.fn(),
   sendsUntakenPrompt: vi.fn(),
@@ -36,6 +36,9 @@ const h = vi.hoisted(() => ({
   open: vi.fn(),
   settle: vi.fn(),
   emit: vi.fn(),
+  getTask: vi.fn(),
+  listSteps: vi.fn(),
+  findLiveByStorageKey: vi.fn(),
   order: [] as string[],
 }));
 
@@ -47,12 +50,16 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   hasActiveAgreement: h.hasActiveAgreement,
   createQueue: () => ({ add: h.queueAdd }),
   defaultJobOpts: () => ({ attempts: 3 }),
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, draft_valid_days: 14 }),
   getStreamRedis: () => ({}),
+  // A draft's source clip is measured by its stored asset (inner#2410); only our CDN's URLs map to a key.
+  getStorageAdapter: async () => ({ keyFromUrl: (url: string) => (url.startsWith("https://cdn.test/") ? url.slice("https://cdn.test/".length) : null) }),
   // Holds are written only where credits are charged; every case here holds.
   env: { CHARGING_ENABLED: true },
 }));
-vi.mock("@domain/model-catalog/model-catalog.js", () => ({
+vi.mock("@domain/model-catalog/model-catalog.js", async (importOriginal) => ({
+  // A draft's estimate reads the real catalog's declarations (the final's duration and video_seconds max).
+  getFullModelConfig: (await importOriginal<{ getFullModelConfig: unknown }>()).getFullModelConfig,
   getModelCatalog: () => h.catalog,
   estimateTaskCredits: h.estimateTaskCredits,
   inputRefusalFor: h.inputRefusalFor,
@@ -76,7 +83,11 @@ vi.mock("@domain/asset/storage-full.js", async (importOriginal) => ({
   storageFullFor: h.storageFullFor,
 }));
 vi.mock("@domain/task/admit-generation.js", () => ({ admitGeneration: h.admitGeneration }));
-vi.mock("@domain/task/task.service.js", () => ({ markFailed: h.markFailed, setJobId: h.setJobId }));
+vi.mock("@domain/task/task.service.js", () => ({ markFailed: h.markFailed, setJobId: h.setJobId, getByIdInternal: h.getTask }));
+// A Seedance 2.5 final reads its draft's task row and, for a draft of several results, its result steps (inner#2410).
+vi.mock("@domain/task/task.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), getTaskById: h.getTask }));
+vi.mock("@domain/task/upstreamStep.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), listSteps: h.listSteps }));
+vi.mock("@domain/asset/asset.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), findLiveByStorageKey: h.findLiveByStorageKey }));
 vi.mock("@domain/task/running-slot.service.js", () => ({
   withPendingTask: async <T>(_taskId: string, callback: () => Promise<T>): Promise<T> => callback(),
   failTask: vi.fn(),
@@ -84,7 +95,7 @@ vi.mock("@domain/task/running-slot.service.js", () => ({
 vi.mock("@domain/node-task/node-task.service.js", () => ({ open: h.open, settle: h.settle }));
 vi.mock("@domain/canvas-node/node-state-events.js", () => ({ emitNodeTaskCounts: h.emit }));
 
-import { HoldRefused, SpendCapReachedError } from "@breatic/core";
+import { HoldRefused, SpendCapReachedError, ValidationError } from "@breatic/core";
 import type { TaskCreateInput } from "@breatic/shared";
 import { admitGenerationRequest } from "@domain/task/generation-admission.service.js";
 
@@ -150,6 +161,9 @@ beforeEach(() => {
   h.settle.mockResolvedValue({ applied: true, landed: true, counts: COUNTS });
   h.queueAdd.mockImplementation(async () => { h.order.push("queue"); return { id: "job-1" }; });
   h.setJobId.mockResolvedValue(undefined);
+  h.getTask.mockResolvedValue(null);
+  h.listSteps.mockResolvedValue([]);
+  h.findLiveByStorageKey.mockResolvedValue(null);
 });
 
 describe("admitting a generation request", () => {
@@ -421,6 +435,227 @@ describe("admitting a generation request", () => {
       const admitted = await admit();
       expect(admitted).toEqual({ outcome: "admitted", taskId: heldKey(), failures: [{ level: "error", event: "canvas_task_job_id_not_recorded", fields: { err: lost } }] });
       expect(h.releaseHold).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the final of a Seedance 2.5 draft (inner#2410 design 5.3)", () => {
+    const FINAL = "seedance-2.5-draft-final";
+    const DRAFT_TASK = "33333333-3333-4333-8333-333333333333";
+    const OTHER_PID = "44444444-4444-4444-8444-444444444444";
+    const REF = "orf_0123456789abcdef0123456789abcdef";
+    const DAY = 86_400_000;
+    /** What the draft's run resolved to, which the final is estimated with. */
+    const FROM_DRAFT = { duration: 8, aspect_ratio: "9:16", video_seconds: 0 };
+
+    /**
+     * The draft's task row: a single-result Seedance 2.5 draft that finished `days` ago, with what a case changes.
+     * @param days - How long ago it finished.
+     * @param over - The fields the case sets.
+     * @returns The row.
+     */
+    const draftRow = (days: number, over: Record<string, unknown> = {}): Record<string, unknown> => {
+      const finishedAt = new Date(Date.now() - days * DAY);
+      return {
+        id: DRAFT_TASK, userId: "user-2", projectId: PID, spaceId: SID, taskType: "video", mode: "overwrite",
+        model: "seedance-2.5-text-to-video", status: "completed", source: "task",
+        params: { prompt: "a fox", draft: true, duration: 8, aspect_ratio: "9:16", resolution: "480p" },
+        result: { outputs: [{ url: "https://cdn.test/draft.mp4" }], model: "seedance-2.5-text-to-video", draftRef: REF },
+        createdAt: new Date(finishedAt.getTime() - 60_000), startedAt: new Date(finishedAt.getTime() - 50_000), completedAt: finishedAt, updatedAt: finishedAt,
+        errorMessage: null, deletedAt: null, billedAt: finishedAt, billedCredits: 1, creditsUsed: 1, durationMs: 50_000,
+        arqJobId: "job-0", providerResultUrl: null, providerTaskId: null,
+        ...over,
+      };
+    };
+
+    /**
+     * A final of the draft's result `resultIndex` at 1080p.
+     * @param resultIndex - The draft's result.
+     * @returns The request's fields.
+     */
+    const final = (resultIndex = 0): Partial<TaskCreateInput> => ({
+      task_type: "video",
+      model: FINAL,
+      params: { draft_of: { taskId: DRAFT_TASK, resultIndex }, resolution: "1080p" },
+    });
+
+    /**
+     * Admit a final and read why it was refused.
+     * @param resultIndex - The draft's result.
+     * @returns The refusal's reason and status.
+     */
+    async function refusedFinal(resultIndex = 0): Promise<{ reason: string; status: number | undefined }> {
+      const admitted = await admit(final(resultIndex));
+      expect(admitted.outcome).toBe("refused");
+      if (admitted.outcome !== "refused") throw new Error("admitted");
+      expect(h.reserveCredits).not.toHaveBeenCalled();
+      expect(h.admitGeneration).not.toHaveBeenCalled();
+      expect(h.queueAdd).not.toHaveBeenCalled();
+      return { reason: admitted.refusal.reason, status: (admitted.refusal.error as { statusCode?: number }).statusCode };
+    }
+
+    beforeEach(() => {
+      h.catalog.video = [{ name: FINAL, display_name: "Seedance 2.5" }];
+      h.getTask.mockImplementation(async (id: string) => (id === DRAFT_TASK ? draftRow(2) : null));
+      h.loadProjectRole.mockImplementation(async (_userId: string, projectId: string) => (projectId === PID ? "editor" : "viewer"));
+    });
+
+    it("fills the duration, ratio and input video seconds in from the draft, estimates and queues with them, and puts no reference on the job", async () => {
+      const admitted = await admit(final());
+      expect(admitted.outcome).toBe("admitted");
+      const params = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", ...FROM_DRAFT };
+      expect(h.estimateTaskCredits).toHaveBeenCalledWith(FINAL, expect.objectContaining({ params: expect.objectContaining(params) }), undefined);
+      expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ model: FINAL, params: expect.objectContaining(params) }), expect.anything());
+      expect(JSON.stringify(h.queueAdd.mock.calls)).not.toContain("orf_");
+      expect(JSON.stringify(h.admitGeneration.mock.calls)).not.toContain("orf_");
+    });
+
+    it("admits a final of the second result of a draft of several, whose reference is on that result's step", async () => {
+      h.getTask.mockImplementation(async (id: string) => (id === DRAFT_TASK ? draftRow(2, { params: { prompt: "a fox", draft: true, duration: 8, aspect_ratio: "9:16", output_count: 2 }, result: { cells: [{ index: 0, status: "failed" }, { index: 1, status: "done" }] } }) : null));
+      h.listSteps.mockImplementation(async (taskId: string) => (taskId === DRAFT_TASK
+        ? [
+            { id: "s0", taskId, position: 0, kind: "generate", itemIndex: null, status: "failed", predictionId: null, output: { type: "generationResult", error: "nsfw" } },
+            { id: "s1", taskId, position: 1, kind: "generate", itemIndex: null, status: "done", predictionId: null, output: { type: "generationResult", draftRef: REF } },
+          ]
+        : []));
+      expect((await admit(final(1))).outcome).toBe("admitted");
+      vi.clearAllMocks();
+      // Its first result failed and holds no reference.
+      expect((await refusedFinal(0)).status).toBe(422);
+    });
+
+    it("refuses a draft task that does not exist, one that failed, one this user cannot edit and one past its 14 days, each with 422 and its own reason", async () => {
+      const seen: Record<string, { reason: string; status: number | undefined }> = {};
+      h.getTask.mockResolvedValue(null);
+      seen.missing = await refusedFinal();
+      vi.clearAllMocks();
+      h.getTask.mockResolvedValue(draftRow(2, { status: "failed", errorMessage: "internal", result: { settledAt: new Date().toISOString() } }));
+      seen.failed = await refusedFinal();
+      vi.clearAllMocks();
+      h.getTask.mockResolvedValue(draftRow(2, { projectId: OTHER_PID }));
+      seen.noEdit = await refusedFinal();
+      vi.clearAllMocks();
+      h.getTask.mockResolvedValue(draftRow(15));
+      seen.expired = await refusedFinal();
+      expect(Object.values(seen).map((s) => s.status)).toEqual([422, 422, 422, 422]);
+      expect(new Set(Object.values(seen).map((s) => s.reason)).size).toBe(4);
+    });
+
+    it("refuses a finished run that holds no reference, as a result it cannot finish", async () => {
+      h.getTask.mockResolvedValue(draftRow(2, { params: { prompt: "a fox", draft: false }, result: { outputs: [{ url: "https://cdn.test/plain.mp4" }] } }));
+      const refless = await refusedFinal();
+      h.getTask.mockResolvedValue(null);
+      vi.clearAllMocks();
+      const missing = await refusedFinal();
+      expect(refless.status).toBe(422);
+      expect(refless.reason).not.toBe(missing.reason);
+    });
+
+    it("refuses a draft on a Project the user has no role on, as it refuses one they only view", async () => {
+      h.loadProjectRole.mockImplementation(async (_userId: string, projectId: string) => (projectId === PID ? "editor" : null));
+      h.getTask.mockResolvedValue(draftRow(2, { projectId: OTHER_PID }));
+      const none = await refusedFinal();
+      vi.clearAllMocks();
+      h.loadProjectRole.mockImplementation(async (_userId: string, projectId: string) => (projectId === PID ? "editor" : "viewer"));
+      h.getTask.mockResolvedValue(draftRow(2, { projectId: OTHER_PID }));
+      const viewer = await refusedFinal();
+      expect(none).toEqual(viewer);
+      expect(none.status).toBe(422);
+    });
+
+    it("refuses draft_of on any model other than the final with a 422, before anything is held", async () => {
+      h.catalog.video = [{ name: FINAL, display_name: "Seedance 2.5" }, { name: "seedance-2.5-text-to-video", display_name: "Seedance 2.5" }];
+      for (const over of [
+        { task_type: "image" as const, model: "test-model", params: { prompt: "<p>a fox</p>", draft_of: { taskId: DRAFT_TASK, resultIndex: 0 } } },
+        { task_type: "video" as const, model: "seedance-2.5-text-to-video", params: { prompt: "<p>a fox</p>", draft: true, draft_of: { taskId: DRAFT_TASK, resultIndex: 0 } } },
+      ]) {
+        vi.clearAllMocks();
+        const admitted = await admit(over);
+        expect(admitted.outcome, over.model).toBe("refused");
+        if (admitted.outcome !== "refused") throw new Error("admitted");
+        expect(admitted.refusal.error).toBeInstanceOf(ValidationError);
+        expect((admitted.refusal.error as { statusCode?: number }).statusCode).toBe(422);
+        expect(h.reserveCredits).not.toHaveBeenCalled();
+        expect(h.admitGeneration).not.toHaveBeenCalled();
+        expect(h.queueAdd).not.toHaveBeenCalled();
+      }
+    });
+
+    it("runs a final with exactly the draft's own fields, whatever else the request sent", async () => {
+      // An image-to-video draft: the first frame decided its ratio, so it names none.
+      h.getTask.mockResolvedValue(draftRow(2, {
+        model: "seedance-2.5-image-to-video",
+        params: { prompt: "a fox", draft: true, duration: 8, image: "https://cdn.test/first.png", resolution: "480p" },
+      }));
+      const admitted = await admit({
+        task_type: "video",
+        model: FINAL,
+        params: { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", aspect_ratio: "1:1", generate_audio: true, mystery: 7 },
+      });
+      expect(admitted.outcome).toBe("admitted");
+      const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 8, video_seconds: 0 };
+      expect((h.estimateTaskCredits.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+      expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+    });
+
+    it("estimates and queues the final of an extend draft with the source clip joined to the new part", async () => {
+      h.getTask.mockResolvedValue(draftRow(2, {
+        model: "seedance-2.5-video-extend",
+        params: { prompt: "continue", draft: true, duration: 5, video: "https://cdn.test/source.mp4", resolution: "480p" },
+      }));
+      h.findLiveByStorageKey.mockImplementation(async (key: string) => (key === "source.mp4" ? { durationSeconds: 10 } : null));
+      const admitted = await admit(final());
+      expect(admitted.outcome).toBe("admitted");
+      const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 15, video_seconds: 10 };
+      expect((h.estimateTaskCredits.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+      expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+    });
+
+    it("keeps the draft's own ratio over one the request sent", async () => {
+      const admitted = await admit({
+        task_type: "video",
+        model: FINAL,
+        params: { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", aspect_ratio: "1:1", generate_audio: false },
+      });
+      expect(admitted.outcome).toBe("admitted");
+      const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", ...FROM_DRAFT };
+      expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
+    });
+
+    it.each([
+      ["failed", { status: "failed", errorMessage: "internal", completedAt: null }],
+      ["still running", { status: "running", completedAt: null, result: null }],
+    ])("refuses a draft task that %s in a Project the user cannot edit as draft_no_access", async (_name, over) => {
+      for (const role of ["viewer", null]) {
+        vi.clearAllMocks();
+        h.loadProjectRole.mockImplementation(async (_userId: string, projectId: string) => (projectId === PID ? "editor" : role));
+        h.getTask.mockResolvedValue(draftRow(2, { projectId: OTHER_PID, ...over }));
+        const refused = await refusedFinal();
+        expect(refused.reason, `role ${String(role)}`).toBe("draft_no_access");
+        expect(refused.status).toBe(422);
+      }
+    });
+
+    it("admits a final exactly when the draft has a reference, the user edits its Project and it is younger than 14 days (property)", async () => {
+      await fc.assert(fc.asyncProperty(
+        fc.double({ min: 0, max: 30, noNaN: true }),
+        fc.constantFrom("owner", "editor", "commenter", "viewer", null),
+        fc.boolean(),
+        async (days, role, referenced) => {
+          vi.clearAllMocks();
+          h.reserveCredits.mockResolvedValue({ ok: true });
+          h.storageFullFor.mockResolvedValue(null);
+          h.admitGeneration.mockImplementation(async (...args: unknown[]) => ({ id: args[8] as string }));
+          h.open.mockResolvedValue({ id: "row-1", counts: COUNTS });
+          h.queueAdd.mockResolvedValue({ id: "job-1" });
+          h.loadProjectRole.mockImplementation(async (_userId: string, projectId: string) => (projectId === PID ? "editor" : role));
+          const row = draftRow(days, { projectId: OTHER_PID });
+          if (!referenced) row.result = { outputs: [{ url: "https://cdn.test/plain.mp4" }] };
+          h.getTask.mockResolvedValue(row);
+          const admitted = await admit(final());
+          const editable = role === "owner" || role === "editor";
+          expect(admitted.outcome).toBe(referenced && editable && days < 14 ? "admitted" : "refused");
+        },
+      ), { numRuns: 100 });
     });
   });
 });

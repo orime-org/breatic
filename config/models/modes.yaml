@@ -110,6 +110,10 @@ video:
       label: Video Extension
       description: >
         Continue an existing video with consistent style and motion.
+    final:
+      label: Draft Final
+      description: >
+        Render the 1080p or 4K final of a Seedance 2.5 draft, reusing everything the draft fixed.
     edit:
       label: Video Editing
       description: >

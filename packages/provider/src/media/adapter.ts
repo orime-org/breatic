@@ -56,8 +56,11 @@ export interface Submitted {
 /** What one question about a prediction answered. */
 export type Asked =
   | { state: "running" }
-  /** `labels` names each output, in their order, when the upstream names them (a separated track's type). */
-  | { state: "done"; outputs: unknown[]; labels?: string[] }
+  /**
+   * `labels` names each output, in their order, when the upstream names them (a separated track's type); `values` are
+   * the outputs that are values rather than files (our gateway's reference to a draft, inner#2410).
+   */
+  | { state: "done"; outputs: unknown[]; labels?: string[]; values?: string[] }
   /** `error` is the upstream's own words, absent when it gave none; `refusal` says it failed the task on the account's side (its balance), as a submit refusal would; `detail` is its own error fields (such as its code and error), kept as it answered. */
   | { state: "failed"; error?: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
 
@@ -70,6 +73,8 @@ export interface StepOutput {
   urls?: string[];
   /** What each of `urls` is, in their order, when the answer named it. */
   labels?: string[];
+  /** The values the answer gave beside its files (our gateway's reference to a draft). */
+  values?: string[];
   /** One url, as steps stored it before lists. */
   url?: string;
   /** Whether the id came from the caller's clone cache. */

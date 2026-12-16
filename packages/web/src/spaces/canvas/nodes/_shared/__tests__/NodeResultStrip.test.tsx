@@ -18,7 +18,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NodeResultCell } from '@breatic/shared';
+import type { NodeResultCell, NodeTaskResult } from '@breatic/shared';
 
 vi.mock('@web/i18n/use-translation', () => ({
   useTranslation: () => (key: string, params?: Record<string, unknown>) =>
@@ -379,4 +379,43 @@ describe('NodeResultStrip — the thumbnails', () => {
     ]);
   });
 
+});
+
+describe('NodeResultStrip — draft results (inner#2410, design 5.4)', () => {
+  /**
+   * A done video cell, a Seedance 2.5 draft when `draft` is set.
+   * @param content - Its address.
+   * @param draft - Whether the result is a draft.
+   * @returns The cell.
+   */
+  function clip(content: string, draft: boolean): NodeResultCell {
+    const result = { content, coverUrl: null, width: 854, height: 480, duration: 8, mimeType: 'video/mp4', size: 10 };
+    const info = { taskId: 'task-draft', resultIndex: 0, createdAt: 1_765_000_000_000, duration: 8, aspectRatio: '16:9', videoSeconds: 0 };
+    return { status: 'done', result: (draft ? { ...result, draft: info } : result) as NodeTaskResult };
+  }
+
+  it('marks every draft cell inside the cell, and no other cell', () => {
+    mount({
+      medium: 'video',
+      results: [
+        clip('https://assets.example.test/a.mp4', true),
+        clip('https://assets.example.test/b.mp4', false),
+        clip('https://assets.example.test/c.mp4', true),
+        { status: 'failed', reason: REASON },
+      ],
+    });
+
+    const marks = screen.getAllByTestId('result-cell-draft');
+    expect(marks).toHaveLength(2);
+    expect(screen.getByTestId('node-result-0')).toContainElement(marks[0]);
+    expect(screen.getByTestId('node-result-2')).toContainElement(marks[1]);
+    expect(screen.getByTestId('node-result-1').querySelector('[data-testid="result-cell-draft"]')).toBeNull();
+    expect(screen.getByTestId('node-result-3').querySelector('[data-testid="result-cell-draft"]')).toBeNull();
+  });
+
+  it('marks no cell when no result is a draft', () => {
+    mount({ medium: 'video', results: [clip('https://assets.example.test/a.mp4', false), clip('https://assets.example.test/b.mp4', false)] });
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+    expect(screen.queryByTestId('result-cell-draft')).toBeNull();
+  });
 });
