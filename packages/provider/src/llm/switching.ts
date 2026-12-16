@@ -83,6 +83,17 @@ export class InBandError extends Error {
 }
 
 /**
+ * What an error that ended a stream already answering is told as: a connection the platform reports broken (its error
+ * names a code on its cause, as `UND_ERR_SOCKET`) is an answer lost part way (inner#2417); any other stays as it came.
+ * @param error - What the stream carried, or its read threw.
+ * @param upstream - The upstream that was answering.
+ * @returns The error to end the stream with.
+ */
+function brokenOff(error: unknown, upstream: string): unknown {
+  return error instanceof TypeError && typeof (error.cause as { code?: unknown } | undefined)?.code === "string" ? new NoAnswer(upstream, error) : error;
+}
+
+/**
  * The failure class of a status and body, read with the answering vendor's own forms.
  * @param status - The status, or an in-band error's code.
  * @param body - The parsed error body.
@@ -409,6 +420,7 @@ export class SwitchingModel implements ModelV4 {
         generationId = this.named(upstream, idOf(part, costs), opened) ?? generationId;
         return part.type === "raw" && options.includeRawChunks !== true ? undefined : part;
       }
+      if (part.type === "error") return { ...part, error: brokenOff(part.error, upstream) };
       if (part.type !== "finish") return part;
       // The AI SDK reports the end of the call once it reads the finish, a stop or not, and the
       // finish hands its generation over as costRef; so the generation leaves the pending
@@ -428,7 +440,7 @@ export class SwitchingModel implements ModelV4 {
               try {
                 read = await reader.read();
               } catch (error) {
-                controller.error(error);
+                controller.error(brokenOff(error, upstream));
                 return;
               }
               if (read.done) {

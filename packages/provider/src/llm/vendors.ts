@@ -47,6 +47,19 @@ export function inBandBodyOf(error: unknown): unknown {
 const VENDORS: Readonly<Record<string, Vendor>> = { anthropic, google, openai, deepseek, openrouter, orime };
 
 /**
+ * The status an error value stands for when nothing says which vendor wrote it, read each vendor's way in turn.
+ * @param error - The error value.
+ * @returns The status, or undefined when no vendor's form names one.
+ */
+export function anyInBandStatusOf(error: unknown): number | undefined {
+  for (const vendor of Object.values(VENDORS)) {
+    const status = inBandStatusOf(vendor, error);
+    if (status !== undefined) return status;
+  }
+  return undefined;
+}
+
+/**
  * The vendor of an upstream kind.
  * @param kind - The upstream's kind.
  * @returns How it is spoken to.
