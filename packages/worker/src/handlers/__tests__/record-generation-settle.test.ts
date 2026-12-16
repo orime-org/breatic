@@ -38,7 +38,9 @@ vi.mock("@breatic/core", () => ({
   NotFoundError: class extends Error {},
   logger: { info: vi.fn(), warn: vi.fn(), error: mockError, debug: vi.fn() },
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   buildAgentConfig: vi.fn(),
   taskService: {},
   assetService: {},
@@ -47,7 +49,8 @@ vi.mock("@breatic/domain", () => ({
   settleTaskForNode: mockSettleTaskForNode,
   extractPromptText: vi.fn(),
 }));
-vi.mock("@breatic/shared", () => ({
+vi.mock("@breatic/shared", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   canvasSpaceDocName: (p: string, s: string) => `project-${p}/canvas-${s}`,
 }));
 

@@ -34,6 +34,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   logger: { info: vi.fn(), warn: mockWarn, error: mockError, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   // The real job name the worker routes run steps by.
   RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   creditHoldService: { releaseHold: vi.fn(async () => undefined) },

@@ -7,6 +7,7 @@
  * catch, turns every failure into `{ code, message, step }`, `message` being the task row code the node's task row tells as
  * one sentence; a lip-sync code about one person names that person's detection number.
  */
+import { causeOfFailure } from "@breatic/domain";
 import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import { DeadlinePassed, encodeTaskFailure, redactText, type TaskFailureReason } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
@@ -103,7 +104,7 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
 }
 
 /**
- * The lip-sync model's own words about a failure, with no secret in them: what its upstream said when it refused the run
+ * The model's own words about a failure, with no secret in them: what its upstream said when it refused the run
  * or failed the task.
  * @param cause - Why it failed.
  * @returns The words, or undefined when the model said none.
@@ -166,6 +167,9 @@ export function videoToolFailure(tool: VideoModelTool, step: string, cause: Vide
     if (keyFailure !== undefined) return keyFailure;
     if (cause.thrown instanceof DeadlinePassed) return { code: "expired", message: "expired", step: "expired" };
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
+  if (tool !== "video.lip-sync" && "thrown" in cause && causeOfFailure(cause.thrown) === "content_blocked") {
+    return { code: "mini_tool_failed", message: encodeTaskFailure("content_blocked", { said: modelWords(cause) }), step };
+  }
   if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
   const code = lipSyncCode(step, cause);
   return { code: "mini_tool_failed", message: code.startsWith("lipsync_") ? encodeTaskFailure(code, { person, said: modelWords(cause) }) : code, step };

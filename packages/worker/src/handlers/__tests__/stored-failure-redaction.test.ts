@@ -8,6 +8,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+import { UpstreamTaskFailed } from "@breatic/provider";
 import { clearRegisteredSecrets, registerSecret } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
@@ -38,7 +39,7 @@ describe("storedFailure redaction", () => {
 
   it("drops a registered key and a bearer token from a provider's reason", () => {
     registerSecret(KEY);
-    const reason = new Error(`401 Unauthorized for ${KEY} (Authorization: Bearer ${TOKEN})`);
+    const reason = new UpstreamTaskFailed("reseller", `401 Unauthorized for ${KEY} (Authorization: Bearer ${TOKEN})`);
     const out = storedFailure("image", new MediaRunFailed(reason, [], "Seedream 4"));
     expect(out).not.toContain(KEY);
     expect(out).not.toContain(TOKEN);

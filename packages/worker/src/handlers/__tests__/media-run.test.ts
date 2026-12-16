@@ -10,12 +10,15 @@
 
 import { describe, expect, it, vi } from "vitest";
 
+// The real grading alone: the rest of domain loads what the mocks below leave out.
+vi.mock("@breatic/domain", () => import("@domain/provider/grade-failure.js"));
+
 vi.mock("@breatic/core", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { DeadlinePassed, encodeTaskFailure, setLocale, setLocaleMessages } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure, readTaskFailure, setLocale, setLocaleMessages } from "@breatic/shared";
 import { DeadlinePassed as ProviderDeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
@@ -404,8 +407,7 @@ describe("how a run ends", () => {
 
     expect(failed).toBeInstanceOf(MediaRunFailed);
     expect((failed as MediaRunFailed).reason).toBe(reason);
-    // The row and the node read an upstream's failure as they did before provider.
-    expect((failed as MediaRunFailed).message).toBe("reseller task failed: content flagged");
+    expect(readTaskFailure((failed as MediaRunFailed).message)).toEqual({ reason: "generation_failed", model: run.displayName, said: "content flagged" });
     expect((failed as MediaRunFailed).costs).toEqual([COST]);
     expect(store.sendingAt).toBeNull();
   });
@@ -416,16 +418,22 @@ describe("how a run ends", () => {
       return runMedia(run, deps).catch((e: unknown) => (e as MediaRunFailed).message);
     };
     const refused = new UpstreamRequestRejected("m", "reseller", 'Request to https://api.example/v3 answered 400: {"message":"duration must be 5 or 10"}', [], { status: 400, upstreamError: "duration must be 5 or 10" });
-    expect(await failedWith(refused)).toBe("reseller task failed: duration must be 5 or 10");
-    expect(await failedWith(new UpstreamTaskFailed("reseller", undefined))).toBe("reseller task failed");
-    expect(await failedWith(new UpstreamRequestRejected("m", "reseller", "Request to https://api.example/v3 answered 400: ", [], { status: 400 }))).toBe("reseller task failed");
+    const model = setup().run.displayName;
+    expect(await failedWith(refused)).toBe(encodeTaskFailure("generation_failed", { model, said: "duration must be 5 or 10" }));
+    expect(await failedWith(new UpstreamTaskFailed("reseller", undefined))).toBe(encodeTaskFailure("generation_failed", { model }));
+    expect(await failedWith(new UpstreamRequestRejected("m", "reseller", "Request to https://api.example/v3 answered 400: ", [], { status: 400 }))).toBe(encodeTaskFailure("generation_failed", { model }));
+    // Refused for its content, it says so, in the model's own words when it gave any (inner#2417).
+    expect(await failedWith(new UpstreamTaskFailed("reseller", "InputTextSensitiveContentDetected", undefined, "content_blocked"))).toBe(encodeTaskFailure("content_blocked", { said: "InputTextSensitiveContentDetected" }));
+    expect(await failedWith(new UpstreamRequestRejected("m", "reseller", "no", [], { status: 403, reason: "content_blocked" }))).toBe("content_blocked");
+    // No upstream left: none of them is named to the user.
+    expect(await failedWith(new NoUpstreamAvailable("m", [{ upstream: "reseller", kind: "failed", failure: "http_status", status: 502 }]))).toBe(encodeTaskFailure("generation_failed", { model }));
   });
 
-  it("fails with provider's own words for any other reason", async () => {
+  it("says the model did not finish for any other reason, keeping provider's own words to the log", async () => {
     const reason = new Error("no upstream serves kling-o3-pro: WAVESPEED_API_KEY is not set");
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
-    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: reason.message });
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: encodeTaskFailure("generation_failed", { model: run.displayName }), reason });
   });
 
   it("stores which variables the deployment is missing when no upstream has its key, for each viewer's own sentence", async () => {
@@ -484,24 +492,24 @@ describe("how a run ends", () => {
     await expect(runMedia(run, deps)).rejects.toMatchObject({ reason, message: encodeTaskFailure("model_retired") });
   });
 
-  it("names the upstream that ended the run, not a withdrawn one the run moved off (inner#2312)", async () => {
+  it("says the model did not finish when an upstream ended the run, not that the one it moved off was withdrawn (inner#2312)", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "reseller", kind: "not_offered" },
       { upstream: "wavespeed", kind: "failed", failure: "http_status", status: 503 },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
-    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: "No upstream can serve voice-model" });
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: encodeTaskFailure("generation_failed", { model: run.displayName }) });
   });
 
-  it("keeps provider's words when an upstream that had its key failed too", async () => {
+  it("says the model did not finish, not which key is missing, when an upstream that had its key failed too", async () => {
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
       { upstream: "openrouter", kind: "failed", failure: "http_status", status: 503 },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
-    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: "No upstream can serve voice-model" });
+    await expect(runMedia(run, deps)).rejects.toMatchObject({ message: encodeTaskFailure("generation_failed", { model: run.displayName }) });
   });
 
   it("writes back every clone an answer made or retired, and logs its warnings", async () => {

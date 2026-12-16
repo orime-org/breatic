@@ -15,7 +15,7 @@ import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
   appendMiniToolStepDeliveredCosts, clearStepSending, endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
   markStepSending, miniToolExecutionService, recordMiniToolStepResult, recordModelStepOutput, recordStepSendNotAccepted, startAigcOutputFetch,
-  startDerivedOutputFetch, storeStepTicket, upstreamCloneRepo, upstreamStepRepo, type EndMiniToolModelStepInput, type MiniToolModelRoute,
+  startDerivedOutputFetch, storeStepTicket, upstreamCloneRepo, upstreamStepRepo, type EndMiniToolModelStepInput, type MiniToolModelRoute, gradeFailure,
 } from "@breatic/domain";
 import { accountKeyFailureIn, costsOf, SendNotAccepted } from "@breatic/provider";
 import type { MediaInput } from "@breatic/provider/media";
@@ -31,7 +31,7 @@ import { modelStepCategory, videoToolFailure, type ModelAsyncRejection, type Mod
 import { storedKeyFailure } from "@worker/handlers/stored-failure.js";
 import { MediaRunFailed, runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
-import { entryOf } from "@worker/handlers/model-params.js";
+import { displayNameOf } from "@worker/handlers/model-params.js";
 import { mediaRunner, sourceOf } from "@worker/handlers/model-task.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
@@ -371,21 +371,6 @@ async function endFailed(run: ModelStepRun, step: Step, category: ModelStepCateg
 }
 
 /**
- * The model's name as the user knows it, for a failure that names it.
- * @param model - The catalog model.
- * @returns Its display name, or the catalog name when the catalog does not list it.
- * @throws {never} Never.
- */
-function displayNameOf(model: string): string {
-  try {
-    const entry = entryOf("video", model);
-    return entry.display_name ?? entry.name;
-  } catch {
-    return model;
-  }
-}
-
-/**
  * Run a model step's provider ticket against its row until the upstream answered (execution design §11.2): a done run ends
  * the step returned with its link and costs; a failed run ends it failed with its category, costs and task row code; a
  * send the upstream did not take comes back after `job_backoff_delay_ms × 2^n`, and the `job_attempts`th, sent as the last
@@ -408,7 +393,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
   let done: MediaRunDone;
   try {
     done = await runMedia({
-      taskId: step.id, studioId: null, model: planned.model, displayName: displayNameOf(planned.model),
+      taskId: step.id, studioId: null, model: planned.model, displayName: displayNameOf("video", planned.model),
       input: () => planned.input(), route: planned.route, deadlineAt, outputCount: 1,
       lastAttempt: ((step.output.sendNotAccepted as number | undefined) ?? 0) + 1 >= getWorkerConfig().job_attempts,
       ...(keys !== null && { keys: keys.keys }),
@@ -419,7 +404,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
     if (error instanceof StillRunning) throw error;
     if (error instanceof MediaRunFailed) {
       const category = modelStepCategory(error, planned.rejection);
-      logger.error({ err: error, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
+      const { level, cause } = gradeFailure(error);
+      logger[level]({ err: error, cause, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
       // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
       return endFailed(run, step, category, await failureMessage(run, planned, error, category), error.costs, planned.route.upstream);
     }
@@ -427,7 +413,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       const refused = await recordStepSendNotAccepted(run.taskId, step.id);
       const { job_attempts: attempts, job_backoff_delay_ms: delay } = getWorkerConfig();
       if (refused < attempts) throw new StillRunning(Date.now() + delay * 2 ** refused);
-      logger.error({ err: error, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
+      const { level, cause } = gradeFailure(error);
+      logger[level]({ err: error, cause, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
       return endFailed(run, step, "timeout", await failureMessage(run, planned, error, "timeout"), [], null);
     }
     // The run did not end: what it billed stays on the step, which keeps its ticket for the next pickup to recover.

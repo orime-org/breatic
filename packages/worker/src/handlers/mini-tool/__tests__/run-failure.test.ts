@@ -22,7 +22,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { AccountKeyFailure, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
-import { clearRegisteredSecrets, DeadlinePassed, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
+import { clearRegisteredSecrets, DeadlinePassed, encodeTaskFailure, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
 import { CONTAINER_FAILURES } from "@breatic/shared/mini-tools";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { videoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
@@ -124,6 +124,16 @@ describe("rows 3–6: the model's refusal per tool (execution design §12.3 rows
 
   it("RF12 an erase composite whose result frame count differs from the range stores erase_mismatch", () => {
     expect(videoToolFailure("video.erase", "composite", { reason: "model_output_mismatch" })).toEqual({ code: "mini_tool_failed", message: "erase_mismatch", step: "composite" });
+  });
+});
+
+describe("a model's refusal of the content (inner#2417)", () => {
+  const blocked = (): MediaRunFailed => failed(new UpstreamTaskFailed("wavespeed", "Flagged", { code: 1200 }, "content_blocked"));
+  it("RF33 says so in the model's words for a removal, an erase and an expand, and names the person for a lip-sync", () => {
+    for (const tool of ["video.remove-bg", "video.erase", "video.expand"] as const) {
+      expect(videoToolFailure(tool, "generate", { thrown: blocked() })).toEqual({ code: "mini_tool_failed", message: encodeTaskFailure("content_blocked", { said: "Flagged" }), step: "generate" });
+    }
+    expect(readTaskFailure(videoToolFailure("video.lip-sync", "generate", { thrown: blocked() }, undefined, 2).message)).toMatchObject({ reason: "lipsync_model_failed", person: 2, said: "Flagged" });
   });
 });
 

@@ -14,8 +14,8 @@
 
 import type { Job } from "bullmq";
 import { getStreamRedis, logger } from "@breatic/core";
-import { keysById, taskRepo, taskService, upstreamCloneRepo } from "@breatic/domain";
-import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, type KeySet } from "@breatic/provider";
+import { gradeFailure, keysById, taskRepo, taskService, upstreamCloneRepo } from "@breatic/domain";
+import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, type FailureCause, type KeySet } from "@breatic/provider";
 
 import {
   endOnOutputMismatch,
@@ -69,9 +69,10 @@ function liveDeps(): ProviderSyncDeps {
 /**
  * The outcome of a send that threw.
  * @param error - What it threw.
+ * @param cause - Why it failed, as it is logged here.
  * @returns The outcome.
  */
-function thrownOutcome(error: unknown): SyncOutcome {
+function thrownOutcome(error: unknown, cause: FailureCause | undefined): SyncOutcome {
   if (error instanceof SendNotAccepted) return { state: "not_accepted", upstream: error.upstream };
   if (error instanceof ProviderDeadlinePassed) return { state: "deadline", costs: costsOf(error) };
   const keyFailure = accountKeyFailureIn(error);
@@ -79,6 +80,7 @@ function thrownOutcome(error: unknown): SyncOutcome {
     state: "unanswered",
     message: error instanceof Error ? error.message : String(error),
     costs: costsOf(error),
+    ...(cause !== undefined && { cause }),
     ...(keyFailure !== undefined && { keyFailure }),
   };
 }
@@ -150,9 +152,10 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     if (keys !== undefined) run.keys = keys;
     answer = await sendSyncStep(run, sending, ticket);
   } catch (error) {
-    const outcome = thrownOutcome(error);
+    const grade = gradeFailure(error);
+    const outcome = thrownOutcome(error, grade.cause);
     // The tasks job reads back only the outcome's state and upstream; why the send ended is told here.
-    if (outcome.state !== "deadline") logger.error({ err: error, taskId, model: data.model }, `provider_sync_send_${outcome.state}`);
+    if (outcome.state !== "deadline") logger[grade.level]({ err: error, cause: grade.cause, taskId, model: data.model }, `provider_sync_send_${outcome.state}`);
     return outcome;
   }
   if (answer.state === "send" || answer.state === "running") return { state: "answer", answer };
@@ -162,9 +165,10 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     await tickets.clearSending(taskId);
     const failed = new MediaRunFailed(answer.reason, answer.costs, data.displayName);
     // The tasks job reads back only the message; provider's reason (each upstream's refusal) is told here.
-    logger.error({ err: answer.reason, taskId, model: data.model }, "provider_sync_run_failed");
+    const { level, cause } = gradeFailure(answer.reason);
+    logger[level]({ err: answer.reason, cause, taskId, model: data.model }, "provider_sync_run_failed");
     const keyFailure = accountKeyFailureIn(answer.reason);
-    return { state: "failed", message: failed.message, costs: answer.costs, ...(keyFailure !== undefined && { keyFailure }) };
+    return { state: "failed", message: failed.message, costs: answer.costs, ...(cause !== undefined && { cause }), ...(keyFailure !== undefined && { keyFailure }) };
   }
   const task = data.task as unknown as TaskJobData;
   const runEnd = runContextOf(task, getStreamRedis());
