@@ -135,7 +135,7 @@ describe('runStepsFor', () => {
     const sent = (relaxedModeration: boolean): unknown =>
       runStepsFor({
         projectId: 'p', spaceId: 's', proposal, nodeIds, catalog,
-        keyPlan: { payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration, models: {}, upstreamNames: {} },
+        keyPlan: { payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration, inMainlandChina: false, models: {}, upstreamNames: {} },
       })[0]?.request.params.relaxed_moderation;
     expect([sent(true), sent(false)]).toEqual([true, false]);
   });

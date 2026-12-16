@@ -3074,7 +3074,7 @@ describe('VideoGeneratePanelContainer — the request a Run builds for the node'
     };
     vi.spyOn(modelsApi, 'list').mockResolvedValue({ ...catalog(), video: [relaxed] });
     const keyPlan = vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({
-      payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {},
+      payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {},
     });
     const stored = { mode: 't2v', model: 'veo-3.1', paramsByModel: { 'veo-3.1': { [RELAXED_MODERATION]: true } } };
     seedVideoNode(stored);
