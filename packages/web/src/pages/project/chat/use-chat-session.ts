@@ -26,6 +26,17 @@ import type { ReadSpaces } from '@web/pages/project/chat/space-context';
 import type { ChatMessage } from '@web/pages/project/chat/types';
 
 /**
+ * The reply with the model's own words taken off its failure.
+ * @param message - The reply.
+ * @returns It, its failure naming no words.
+ */
+function withoutWords(message: ChatMessage): ChatMessage {
+  if (message.callFailure?.said === undefined) return message;
+  const { said: _said, ...failure } = message.callFailure;
+  return { ...message, callFailure: failure };
+}
+
+/**
  * Whether a run is being read, from the status the SDK reports while a
  * stream is resumed: `submitted` once the stream exists, which the reply
  * named by its first frame is drawn under, then `streaming` from the first
@@ -312,9 +323,10 @@ export function useChatSession(
         // Said once, as it happens (inner#1530). What happens while no panel
         // is mounted is not told when one comes back: the user comes back
         // to a conversation that stopped moving, which is how they know.
-        // A turn that failed is told why, as its reply says it.
+        // A turn that failed is told why, as its reply says it; the model's words stay in the reply, which a toast
+        // gone in seconds cannot hold.
         const reply = told.kind === 'turn' && told.conversationId !== null ? latestMessageIn(told.conversationId) : undefined;
-        toast.error(reply === undefined ? mishapLine(told) : turnFailureLine(toChatMessage(reply), t, keys));
+        toast.error(reply === undefined ? mishapLine(told) : turnFailureLine(withoutWords(toChatMessage(reply)), t, keys));
       }),
     [projectId, conversationId, t, keys],
   );
