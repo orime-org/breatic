@@ -750,6 +750,19 @@ export async function probeModelResultDecode(file: string, run: Run): Promise<st
 }
 
 /**
+ * Count a model result's video frames with ffprobe, without decoding them.
+ * @param file - Where the result is read.
+ * @param run - The lifetime and IO bounds.
+ * @returns Its frames.
+ * @throws {Error} When ffprobe fails.
+ */
+export async function readResultFrames(file: string, run: Run): Promise<number> {
+  const answer = JSON.parse((await runPlanCommand("ffprobe", ["-v", "error", "-protocol_whitelist", READ_PROTOCOLS, "-select_streams", "v:0", "-count_packets",
+    "-show_entries", "stream=nb_read_packets", "-of", "json", file], run)).toString("utf8")) as { streams?: { nb_read_packets?: string }[] };
+  return Number(answer.streams?.[0]?.nb_read_packets);
+}
+
+/**
  * Composite an expand's backgrounds over a chunk (§7.17 model_composite row; execution design §8, §8.1, §10.5): the source's
  * grid frames at their frozen rectangle over each background laid from its window's start in grid seconds, a later
  * background faded in over its overlap with the one before. The audio is the stitch's.

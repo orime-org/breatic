@@ -11,20 +11,22 @@ import { join } from "node:path";
 import { gridFrameSlot, gridSlotFrame, type ModelGrid } from "@shared/mini-tools/model-grid.js";
 import type {
   MiniToolPlanBriaMask, MiniToolPlanGrid, MiniToolPlanEraseComposite, MiniToolPlanFrameAt, MiniToolPlanModelWindow, MiniToolPlanModelWindowMask, MiniToolPlanRecipe,
-  MiniToolPlanRleJoin, MiniToolPlanTarget,
+  MiniToolPlanRetakeComposite, MiniToolPlanRleJoin, MiniToolPlanTarget,
 } from "@shared/upload/mini-tool-plan-types.js";
 import type { MediaOfOutput } from "@ingest/jobs/container-report.js";
 import { runPlanCommand, startPlanCommand } from "@ingest/container/plan-command.js";
 import { readRleTrack, rleForeground } from "@ingest/container/rle-track.js";
 import {
-  BT709_TAGS, HEAD, READ_PROTOCOLS, decodeGridWindow, local, picture, placement, probeModelResultDecode, readVideoMetadata, RecipeFailure, sourceFacts, videoOutput,
+  BT709_TAGS, HEAD, READ_PROTOCOLS, decodeGridWindow, local, picture, placement, probeModelResultDecode, readResultFrames, readVideoMetadata, RecipeFailure, sourceFacts, videoOutput,
   writeJson, type PlanLimits, type Run,
 } from "@ingest/container/presentation-recipes.js";
 import { decodedPicture } from "@ingest/container/playback-command.js";
+import { retakeComposite } from "@ingest/container/retake-composite.js";
 import { pngSize } from "@ingest/png-size.js";
 
 /** The recipes this module runs. */
-export type ModelRecipe = MiniToolPlanRleJoin | MiniToolPlanBriaMask | MiniToolPlanModelWindow | MiniToolPlanModelWindowMask | MiniToolPlanFrameAt | MiniToolPlanEraseComposite;
+export type ModelRecipe = MiniToolPlanRleJoin | MiniToolPlanBriaMask | MiniToolPlanModelWindow | MiniToolPlanModelWindowMask | MiniToolPlanFrameAt | MiniToolPlanEraseComposite
+  | MiniToolPlanRetakeComposite;
 /** One model recipe's inputs (local files or loopback URLs) and lifetime. */
 export interface ModelRecipeRequest {
   recipe: ModelRecipe;
@@ -41,12 +43,12 @@ const FULL_RANGE = "scale=in_range=pc:out_range=pc,format=yuv420p";
 /**
  * Whether a recipe is one this module runs.
  * @param recipe - A validated recipe.
- * @returns True for the tracking join, the erase and expand steps and the erase composite.
+ * @returns True for the tracking join, the erase and expand steps and the erase and retake composites.
  * @throws {never} Never.
  */
 export function isModelRecipe(recipe: MiniToolPlanRecipe): recipe is ModelRecipe {
   return recipe.kind === "rle_join" || recipe.kind === "bria_mask" || recipe.kind === "model_window" || recipe.kind === "model_window_mask"
-    || recipe.kind === "frame_at" || (recipe.kind === "model_composite" && recipe.mode === "erase");
+    || recipe.kind === "frame_at" || (recipe.kind === "model_composite" && recipe.mode !== "expand");
 }
 
 /**
@@ -248,19 +250,6 @@ function y4m(width: number, height: number, planes: readonly Uint8Array[]): Buff
 }
 
 /**
- * Count a model result's video frames with ffprobe, without decoding them.
- * @param file - Where the result is read.
- * @param run - The lifetime and IO bounds.
- * @returns Its frames.
- * @throws {Error} When ffprobe fails.
- */
-async function resultFrames(file: string, run: Run): Promise<number> {
-  const answer = JSON.parse((await runPlanCommand("ffprobe", ["-v", "error", "-protocol_whitelist", READ_PROTOCOLS, "-select_streams", "v:0", "-count_packets",
-    "-show_entries", "stream=nb_read_packets", "-of", "json", file], run)).toString("utf8")) as { streams?: { nb_read_packets?: string }[] };
-  return Number(answer.streams?.[0]?.nb_read_packets);
-}
-
-/**
  * Decode a model result's frames [first, last] (its decoded frames in output order, its own timestamps ignored) at a size,
  * each into its own one-frame Y4M `result-<slot>.y4m`, streamed so the decoded range is on disk once.
  * @param file - Where the result is read.
@@ -330,7 +319,7 @@ async function eraseComposite(recipe: MiniToolPlanEraseComposite, request: Model
   }
   if (slots.size > 0) {
     const result = local(request.inputs, recipe.result);
-    if (await resultFrames(result, run) !== model.frameCount) throw new RecipeFailure("model_output_mismatch");
+    if (await readResultFrames(result, run) !== model.frameCount) throw new RecipeFailure("model_output_mismatch");
     const used = [...slots.values()];
     await decodeResultSlots(result, { first: Math.min(...used), last: Math.max(...used) }, rect, directory, run);
   }
@@ -399,6 +388,7 @@ export async function executeModelRecipe(request: ModelRecipeRequest): Promise<M
   if (recipe.kind === "bria_mask") await eraseMask(recipe, request, run);
   else if (recipe.kind === "model_window") await modelWindow(recipe, request, run);
   else if (recipe.kind === "model_window_mask") await windowMask(recipe, request, run);
+  else if (recipe.mode === "retake") await retakeComposite(recipe, request, run);
   else await eraseComposite(recipe, request, run);
   return { ...await readVideoMetadata(request.output, request, recipe.kind), cover: null };
 }
