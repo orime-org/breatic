@@ -278,6 +278,11 @@ test('a note on a picture goes to the picked Agent, and its two replies land on 
     await assignTo(page, card.getByTestId('annotation-assign'), made.agent);
     await expect(card).toContainText(assigned(made.agent), { timeout: REPLY_MS });
     await expect(card).toContainText(finished(made.agent), { timeout: REPLY_MS });
+    // The window stays for the next note; the Agent column is behind it.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('media-annotation-list')).toHaveCount(0);
+    await expect(railItem(page, made.agentId)).toHaveAttribute('data-selected', 'true');
+    await expect(page.getByTestId('message-attachments').getByText(words)).toBeVisible();
     expect(made.runs.bodies[0]).toMatchObject({ attached_chips: [{ type: 'annotation', data_snapshot: { target: { surface: 'canvas-media', nodeId }, anchor: { time: null, frame: null, pin: null, marks: [] }, comments: [{ text: words }] } }] });
   } finally {
     await cleanUp(page, made);

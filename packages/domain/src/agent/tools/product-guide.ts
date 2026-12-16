@@ -150,14 +150,15 @@ function mentionsReach(where: string, thing: string, rewritable: boolean): strin
  * annotation.
  * @param entry - Where the entry is, as the section names it.
  * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @param column - What picking an Agent does with the Agent column, where that is not plain to see.
  * @returns The sentences.
  * @throws {never} Never.
  */
-function assignsToAgent(entry: string, thing: string): string {
+function assignsToAgent(entry: string, thing: string, column = "opens the Agent column on that Agent"): string {
   const sampleAgent = "Scout";
   return `An Editor or the Owner sees ${entry}, ${quoted(t("annotation.assign.entry"))}, on a ${thing} that is not resolved or ` +
     `locked; it lists their own Agents under ${quoted(t("annotation.assign.menuTitle"))} (${quoted(t("annotation.assign.loading"))} ` +
-    `while the list loads), each with its picture, name and role. Picking one opens the Agent column on that Agent and sends ` +
+    `while the list loads), each with its picture, name and role. Picking one ${column} and sends ` +
     `it ${quoted(t("annotation.assign.instruction"))} as the user's own message, with the ${thing} attached (its Space, ` +
     "what it is on and every comment with its writer); whatever was being typed to that Agent stays in its box, and a message " +
     "sent while the Agent is still answering waits in its queue as any other. Once the message is taken, the user's reply " +
@@ -1051,7 +1052,11 @@ export function renderProductGuide(): string {
       "what it shows carries a small speech-bubble mark with their count at its top right, above the full-screen button " +
       "on a picture or video; with none open the mark has no number and shows only while the pointer is on the node. " +
       "Pressing it opens the annotations, so anyone on the project can reach them without the node menu. " +
-      assignsToAgent("a button in an open note's card, after its resolve button", "note") +
+      assignsToAgent(
+        "a button in an open note's card, after its resolve button",
+        "note",
+        "opens the Agent column on that Agent behind this window, seen once the window is closed,",
+      ) +
       "Closing with words " +
       `not yet sent asks ${quoted(t("canvas.mediaAnnotation.discardTitle"))}`,
     `- ${quoted(t("canvas.contextMenu.copy"))} (Cmd/Ctrl+C) and ${quoted(t("canvas.contextMenu.duplicate"))} ` +
