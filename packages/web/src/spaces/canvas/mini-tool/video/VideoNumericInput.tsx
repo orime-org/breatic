@@ -32,8 +32,8 @@ export interface NumericProps {
   storedUnmarked?: boolean;
   /** Marks the field invalid whatever it holds, as a value found outside the selected version is. */
   marked?: boolean;
-  /** Called when the field loses focus; with it, Enter also leaves the field. */
-  onSettle?: () => void;
+  /** Called when the field loses focus with the number it shows, null when that text is not one it takes; with it, Enter also leaves the field. */
+  onSettle?: (value: number | null) => void;
 }
 
 /**
@@ -73,7 +73,7 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
     return () => onInvalidChange?.(testId, false);
   }, [onInvalidChange, testId, invalid, overMax]);
   const { onSettle } = props;
-  return <Input type='text' inputMode='decimal' autoComplete='off' value={text} aria-label={props.label} data-testid={props.testId} aria-invalid={props.marked === true || invalid && !(props.storedUnmarked === true && shown === persisted)} disabled={props.disabled} className='h-[var(--control-height)] min-w-0 px-2 text-xs tabular-nums md:text-xs' onBlur={onSettle} onKeyDown={(event) => {
+  return <Input type='text' inputMode='decimal' autoComplete='off' value={text} aria-label={props.label} data-testid={props.testId} aria-invalid={props.marked === true || invalid && !(props.storedUnmarked === true && shown === persisted)} disabled={props.disabled} className='h-[var(--control-height)] min-w-0 px-2 text-xs tabular-nums md:text-xs' onBlur={() => onSettle?.(invalid ? null : shown)} onKeyDown={(event) => {
     if (event.key === 'Enter' && onSettle !== undefined) event.currentTarget.blur();
   }} onChange={(event) => setText(event.currentTarget.value)} />;
 }

@@ -152,6 +152,33 @@ describe('the segment retake span (inner#2262 design §5)', () => {
     expect(screen.getByTestId('video-range-end')).not.toHaveAttribute('aria-invalid', 'true');
   });
 
+  // Adversary round 2: a settle replaces only the field that settled, so focus moving into the other one (Tab or a
+  // click) lands on an element that stays; a real browser loses that focus when the other field is replaced.
+  it('keeps the End field in place when the Start field settles', async () => {
+    const user = userEvent.setup();
+    mount({ range: { start: 0, end: 200 }, prompt: '' }, { frameCount: 1000 });
+    const end = screen.getByTestId('video-range-end');
+    const start = screen.getByTestId('video-range-start');
+    await user.clear(start);
+    await user.type(start, '2{Enter}');
+    expect(stored().range).toEqual({ start: 50, end: 200 });
+    expect(screen.getByTestId('video-range-end')).toBe(end);
+  });
+
+  it.each(['9x', '', '-'])('keeps the span and shows it again when End settles on %j', async (typed) => {
+    const user = userEvent.setup();
+    mount({ range: { start: 25, end: 125 }, prompt: '' }, { frameCount: 1000 });
+    const end = screen.getByTestId('video-range-end');
+    await user.clear(end);
+    await user.type(end, '9');
+    await user.clear(end);
+    if (typed !== '') await user.type(end, typed);
+    await user.tab();
+    expect(stored().range).toEqual({ start: 25, end: 125 });
+    expect(screen.getByTestId('video-range-end')).toHaveValue('5');
+    expect(screen.getByTestId('video-range-end')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   // Adversary round 1: rebuilding a draft for the node's current video opens the same span a first open does.
   it('rebuilds a draft for the current video on 5 s from the playhead', () => {
     mount(null, { presentedTime: 2 });
