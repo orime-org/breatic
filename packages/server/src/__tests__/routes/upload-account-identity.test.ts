@@ -6,7 +6,8 @@ import type * as Domain from "@breatic/domain";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
 const h = vi.hoisted(() => ({ ticket: vi.fn(), batch: vi.fn(), transfer: vi.fn(), url: vi.fn() }));
-vi.mock("ai", () => ({ tool: (value: unknown) => value, streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn() }));
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()), tool: (value: unknown) => value, streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn() }));
 vi.mock("@breatic/core", async (original) => {
   const { coreMock } = await import("../helpers/mock-core.js");
   return { ...(await coreMock(original)), readSessionIdentity: async () => ({ userId: "user-1", accessVersion: 47 }) };

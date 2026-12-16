@@ -22,7 +22,9 @@ vi.mock("@breatic/core", () => ({
   getStorageAdapter: vi.fn(),
   NotFoundError: class NotFoundError extends Error {},
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   taskService: {},
   nodeHistoryService: {},
   settleTaskForNode: vi.fn(),

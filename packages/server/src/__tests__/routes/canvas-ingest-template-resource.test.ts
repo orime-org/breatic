@@ -13,7 +13,8 @@
  */
 
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(),
   generateText: vi.fn(),

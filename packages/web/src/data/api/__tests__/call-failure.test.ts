@@ -10,21 +10,29 @@ import { describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { setLocale } from '@breatic/shared';
 
-import { readKeyFailure } from '@web/data/api/key-failure';
+import { readCallFailure } from '@web/data/api/call-failure';
 import { useTranslation } from '@web/i18n/use-translation';
 import { endedSentence } from '@web/spaces/web-animation/execution-text';
 
 const NEW_ADMIN = { payer: 'self', payerUserId: 'u-new', viewerUserId: 'u-new', upstreamNames: { openrouter: 'OpenRouter' } } as const;
 
+describe('a content refusal (inner#2417)', () => {
+  it('is read with the model\'s own words, and without when it gave none', () => {
+    expect(readCallFailure({ reason: 'content_blocked', said: 'Flagged' })).toEqual({ reason: 'content_blocked', said: 'Flagged' });
+    expect(readCallFailure({ reason: 'content_blocked', said: 3 })).toEqual({ reason: 'content_blocked' });
+    expect(readCallFailure({ reason: 'shutdown' })).toBeUndefined();
+  });
+});
+
 describe('whose key a key failure was on', () => {
   it('reads the owner an Agent reply recorded, and drops one that is not text', () => {
-    expect(readKeyFailure({ reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'no_balance', keyOwner: 'u-old' })).toEqual({
+    expect(readCallFailure({ reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'no_balance', keyOwner: 'u-old' })).toEqual({
       reason: 'account_key_failed',
       upstream: 'openrouter',
       keyReason: 'no_balance',
       keyOwner: 'u-old',
     });
-    expect(readKeyFailure({ reason: 'account_key_missing', keyOwner: 7 })).toEqual({ reason: 'account_key_missing' });
+    expect(readCallFailure({ reason: 'account_key_missing', keyOwner: 7 })).toEqual({ reason: 'account_key_missing' });
   });
 
   it('tells the new admin a web-animation failure on the former admin\'s key was not their own', () => {

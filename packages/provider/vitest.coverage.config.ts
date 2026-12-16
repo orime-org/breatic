@@ -52,6 +52,7 @@ export default defineConfig({
         "src/keys.ts",
         "src/check-key.ts",
         "src/errors.ts",
+        "src/failure-cause.ts",
         "src/cost.ts",
       ],
       thresholds: { 100: true, perFile: true },

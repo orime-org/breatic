@@ -15,6 +15,22 @@ import { getFullModelConfig, type FullModelEntry } from "@breatic/domain";
 export type CatalogModality = "image" | "video" | "audio" | "tts" | "three_d";
 
 /**
+ * The model's name as the user knows it, for a failure that names it.
+ * @param modality - The model's modality.
+ * @param model - The catalog model.
+ * @returns Its display name, or the catalog name when the catalog does not list it.
+ * @throws {never} Never.
+ */
+export function displayNameOf(modality: CatalogModality, model: string): string {
+  try {
+    const entry = entryOf(modality, model);
+    return entry.display_name ?? entry.name;
+  } catch {
+    return model;
+  }
+}
+
+/**
  * The model's catalog entry.
  * @param modality - The model's modality.
  * @param modelName - The model name.

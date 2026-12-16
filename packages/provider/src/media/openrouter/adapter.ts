@@ -18,7 +18,7 @@ import { BilledAnswerLost } from "@provider/errors.js";
 import { BodyTooLarge, HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, fetchJson, isSuccess, parsed, readBody, send } from "@provider/http/request.js";
 import { costedOf } from "@provider/llm/understand/openrouter.js";
-import { messageOf } from "@provider/llm/upstreams/common.js";
+import { contentBlockedIn, messageOf } from "@provider/llm/upstreams/common.js";
 import { openRouterCosts } from "@provider/llm/upstreams/openrouter.js";
 import { metadataOf, openRouterRefusal } from "@provider/llm/upstreams/openrouter.messages.js";
 import {
@@ -182,18 +182,22 @@ function musicOf(text: string, named: string | undefined): Submitted | undefined
   let id = named;
   let cost: number | undefined;
   let error: string | undefined;
+  let contentBlocked = false;
   const audio: string[] = [];
   for (const chunk of chunks) {
     const costed = costedOf(chunk);
     id ??= costed.id;
     cost = costed.usage?.cost ?? cost;
     const failure = messageOf(chunk);
-    if (failure !== "") error = failure;
+    if (failure !== "") {
+      error = failure;
+      contentBlocked = contentBlockedIn(chunk);
+    }
     const part = audioChunkSchema.safeParse(chunk);
     if (part.success) audio.push(part.data.choices[0].delta.audio.data);
   }
   const bytes = audioOf(audio);
-  if (error !== undefined) return { predictionId: id, outputs: undefined, error, ...chargeOf(cost) };
+  if (error !== undefined) return { predictionId: id, outputs: undefined, error, contentBlocked, ...chargeOf(cost) };
   return { predictionId: id, outputs: bytes.length === 0 ? [] : [`data:${audioTypeOf(bytes)};base64,${bytes.toString("base64")}`], ...chargeOf(cost) };
 }
 
@@ -337,6 +341,7 @@ export const openRouterAdapter: MediaAdapter = {
   billed,
   refusal,
   refusalWords,
+  contentBlocked: (error) => contentBlockedIn(parsed(error.body)),
   gone: () => false,
   steps: {},
 };

@@ -78,7 +78,7 @@ describe("what a key failure's row holds", () => {
   it("a reading stores the key's code, not the internal one", () => {
     expect(understandFailureCode(keyFailure("account_key_failed", { reason: "no_balance", upstream: "openrouter" }, true))).toBe("account_key_failed");
     expect(understandFailureCode(keyFailure("account_key_missing"))).toBe("account_key_missing");
-    expect(readTaskFailure(storedFailure("understand", keyFailure("account_key_failed", { reason: "invalid", upstream: "openrouter" }), "https://cdn/a.png"))).toMatchObject({
+    expect(readTaskFailure(storedFailure("understand", keyFailure("account_key_failed", { reason: "invalid", upstream: "openrouter" }), { sourceUrl: "https://cdn/a.png" }))).toMatchObject({
       reason: "account_key_failed",
       upstream: "openrouter",
       keyReason: "invalid",
@@ -95,9 +95,9 @@ describe("what a key failure's row holds", () => {
   it("names whose key it was, on a lane's own failure and on a failed media run alike", () => {
     const owner = "8b1c0f4e-0000-4000-8000-000000000002";
     const failure = keyFailure("account_key_failed", { reason: "no_balance", upstream: "reseller", lasting: true }, true);
-    expect(readTaskFailure(storedFailure("understand", failure, undefined, undefined, owner))).toMatchObject({ keyOwner: owner });
+    expect(readTaskFailure(storedFailure("understand", failure, { keyOwner: owner }))).toMatchObject({ keyOwner: owner });
     const media = new MediaRunFailed(failure, [], "Seedream 5");
-    expect(readTaskFailure(storedFailure("image", media, undefined, undefined, owner))).toEqual({
+    expect(readTaskFailure(storedFailure("image", media, { keyOwner: owner }))).toEqual({
       reason: "account_key_failed",
       model: "Seedream 5",
       upstream: "reseller",

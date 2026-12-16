@@ -1309,6 +1309,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.upstream_unavailable": { described: /says which upstream and whose key it was, and what to do/ },
   "canvas.task.failure.credits_held": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.declined": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.content_blocked": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.generation_failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.expired": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.input_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },

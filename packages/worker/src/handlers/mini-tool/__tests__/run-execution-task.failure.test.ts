@@ -17,7 +17,7 @@ import { DelayedError, type Job } from "bullmq";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { MiniToolExecutionCompletion, MiniToolExecutionJob } from "@breatic/domain";
-import { AccountKeyFailure } from "@breatic/provider";
+import { AccountKeyFailure, SendNotAccepted } from "@breatic/provider";
 import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { runMiniToolExecutionTask } from "../run-execution-task.js";
@@ -101,6 +101,24 @@ describe("a key row gone at pickup (execution design §12.3 row 1, §12.4 worker
     h.run.mockRejectedValue(passing);
     await expect(runMiniToolExecutionTask(job(), "token")).rejects.toBe(passing);
     expect(h.finish).not.toHaveBeenCalled();
+  });
+
+  it("EF09 logs a failure the upstream caused as a warning and one of ours as an error, going back to the queue or not (inner#2417)", async () => {
+    for (const [last, event] of [[true, "mini_tool_execution_computation_failed"], [false, "mini_tool_execution_pickup_failed"]] as const) {
+      for (const [level, cause, thrown] of [["warn", "upstream_unavailable", new SendNotAccepted("wavespeed", new Error("503"))], ["error", undefined, new TypeError("x is undefined")]] as const) {
+        h.logger.warn.mockClear(); h.logger.error.mockClear(); h.terminal.mockReturnValue(last); h.run.mockRejectedValue(thrown);
+        await runMiniToolExecutionTask(job(), "token").catch(() => undefined);
+        expect(h.logger[level]).toHaveBeenCalledWith(expect.objectContaining({ err: thrown, cause }), event);
+        expect(h.logger[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it("EF10 logs a run that ran out of time as a warning", async () => {
+    h.run.mockRejectedValue(new StillRunning(0)); h.deadline.mockResolvedValue(0);
+    await runMiniToolExecutionTask(job(), "token");
+    expect(h.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ cause: "deadline" }), "mini_tool_execution_computation_failed");
+    expect(h.logger.error).not.toHaveBeenCalled();
   });
 
   it("EF04 any other throw on the last attempt still fails as internal", async () => {

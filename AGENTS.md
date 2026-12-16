@@ -113,7 +113,7 @@ Upload and generation paths only insert objects, never delete them (dedup losers
 ## Server production standards
 
 ### Application-layer error logging
-**Every `catch` at the application layer (server route, collab hook, worker job handler) logs `logger.error({ err, ctx })`; an empty or silent catch is forbidden.** Only that layer has the user, request and project context. Check: at 3am, could on-call trace the root cause from the logs alone? No → add the log and the metric before writing the catch.
+**Every `catch` at the application layer (server route, collab hook, worker job handler) logs `logger.error({ err, ctx })`, except a failed model call, which logs at the level `gradeFailure` (`@breatic/domain`) gives, with its cause, model and upstream; an empty or silent catch is forbidden.** Only that layer has the user, request and project context, and only a failure that is ours to mend should reach on-call as an error. Check: at 3am, could on-call trace the root cause from the logs alone? No → add the log and the metric before writing the catch.
 
 ### Health checks
 **Each service exposes `/healthz` that probes every critical connection (each Postgres and Redis connection it uses), and its entry really calls the logger and `startHealthServer` (`breatic/service-observability`; repo-lint `service-entries-present` keeps the three entries existing).** A load balancer or orchestrator replaces an unhealthy instance; single-host `docker compose` does not (`restart:` reacts only to exits), so there recovery relies on monitoring alerts.

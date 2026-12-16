@@ -13,6 +13,7 @@
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { StoredAsset } from "@breatic/domain";
+import { SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import { readTaskFailure } from "@breatic/shared";
 
 const h = vi.hoisted(() => {
@@ -108,6 +109,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   // The real job name the worker routes run steps by.
   RUN_STEP_JOB: (await import("@domain/task/tasks-queue.js")).RUN_STEP_JOB,
   // The real judgement: the case below is about the ending it gives.
@@ -319,6 +322,34 @@ describe("a model generation on an account's key", () => {
   });
 });
 
+// inner#2417: only what is ours to mend is an error; the rest is a warning that says why.
+describe("how a failed run is logged", () => {
+  const failedOf = (): unknown[][] => [...h.error.mock.calls, ...h.warn.mock.calls].filter(([, event]) => event === "provider_call_failed");
+  it.each([
+    ["a failure of the upstream", () => new UpstreamTaskFailed("wavespeed", "boom"), "warn", "upstream_failed", "wavespeed"],
+    ["a content refusal", () => new UpstreamTaskFailed("wavespeed", "Flagged", undefined, "content_blocked"), "warn", "content_blocked", "wavespeed"],
+    ["our request refused", () => new UpstreamRequestRejected("m", "orime", "no", [], { status: 400 }), "error", "request_rejected", "orime"],
+    ["an error of ours", () => new TypeError("x is undefined"), "error", undefined, undefined],
+  ] as const)("%s", async (_name, reason, level, cause, upstream) => {
+    h.error.mockClear(); h.warn.mockClear();
+    const thrown = reason();
+    h.runModelTask.mockRejectedValue(thrown);
+    await runTask(jobOf({}, 2), "lock-token").catch(() => undefined);
+    expect(failedOf()).toEqual([[expect.objectContaining({ err: thrown, cause, model: "nano-banana-2", ...(upstream !== undefined && { upstream }) }), "provider_call_failed"]]);
+    expect(h[level]).toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
+  });
+
+  it("a wait on the upstream cut at the deadline is the deadline's, with the wait in the log", async () => {
+    h.error.mockClear(); h.warn.mockClear();
+    const waiting = new h.StillRunning(Date.now() + 1000);
+    h.runModelTask.mockRejectedValue(waiting);
+    h.taskDeadline.mockResolvedValue(0);
+    await runTask(jobOf({}), "lock-token").catch(() => undefined);
+    expect(h.warn).toHaveBeenCalledWith(expect.objectContaining({ err: waiting, cause: "deadline" }), "provider_call_failed");
+    expect(h.error).not.toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
+  });
+});
+
 // inner#2160: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
 describe("a model run waiting on its synchronous send's provider-sync job", () => {
   it("hands the run its tasks job and lock token", async () => {
@@ -377,6 +408,18 @@ describe("a passing failure of the payer's own key", () => {
     expect(h.recordAttemptError).toHaveBeenCalledWith("task-1", expect.stringContaining("account_key_failed"));
     expect(h.markFailed).not.toHaveBeenCalled();
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
+  });
+});
+
+describe("a model mini-tool whose send was never taken (inner#2417)", () => {
+  it("stores the model not finishing, naming the tool's model and no upstream", async () => {
+    h.runModelTask.mockRejectedValue(new SendNotAccepted("orime", new Error("503")));
+
+    await runTask(jobOf({ source: "mini_tool", toolId: "image.remove-bg", model: undefined }, 2), "lock-token").catch(() => undefined);
+
+    const stored = h.markFailed.mock.calls.at(-1)![1] as string;
+    expect(stored).not.toContain("orime");
+    expect(readTaskFailure(stored)).toMatchObject({ reason: "generation_failed", model: expect.any(String) });
   });
 });
 

@@ -211,9 +211,10 @@ export class UnderstandRefused extends Error {
    * @param detail - The words it is stated in, the service's or ours.
    * @param kind - What the refusal is about.
    * @param blocked - Whether the upstream said it blocked the content.
+   * @param cause - The provider's error it was read from.
    */
-  constructor(status: number, detail: string, kind: RefusalKind, blocked = false) {
-    super(`understand refused (${status}, ${kind}): ${detail}`);
+  constructor(status: number, detail: string, kind: RefusalKind, blocked = false, cause?: unknown) {
+    super(`understand refused (${status}, ${kind}): ${detail}`, cause === undefined ? undefined : { cause });
     this.name = "UnderstandRefused";
     this.status = status;
     this.detail = detail;

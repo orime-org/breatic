@@ -12,8 +12,11 @@ import { conversationRuntime, useConversationRuntime } from '@web/stores/convers
 import type { OpenStatus, TurnPhase } from '@web/stores/conversation-runtime';
 import { mishapLine, watchChatMishaps } from '@web/stores/chat-mishaps';
 import { toast } from '@web/lib/toast';
+import { useTranslation } from '@web/i18n/use-translation';
+import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
+import { turnFailureLine } from '@web/pages/project/chat/TurnEnding';
 import { chatAttachments } from '@web/stores/chat-attachments';
-import { chatSessionFor } from '@web/stores/chat-sessions';
+import { chatSessionFor, latestMessageIn } from '@web/stores/chat-sessions';
 import { chatLive, useChatLive } from '@web/stores/chat-live';
 import { NOTHING_WAITING, useChatWaiting, type WaitingArea } from '@web/stores/chat-waiting';
 import { chatApi } from '@web/data/api/chat';
@@ -21,6 +24,17 @@ import type { StoredUiMessage } from '@web/data/api/chat';
 import { clipSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
 import type { ChatMessage } from '@web/pages/project/chat/types';
+
+/**
+ * The reply with the model's own words taken off its failure.
+ * @param message - The reply.
+ * @returns It, its failure naming no words.
+ */
+function withoutWords(message: ChatMessage): ChatMessage {
+  if (message.callFailure?.said === undefined) return message;
+  const { said: _said, ...failure } = message.callFailure;
+  return { ...message, callFailure: failure };
+}
 
 /**
  * Whether a run is being read, from the status the SDK reports while a
@@ -284,6 +298,8 @@ export function useChatSession(
     [conversationId],
   );
 
+  const t = useTranslation();
+  const keys = useKeyFailureWords();
   React.useEffect(
     () =>
       watchChatMishaps((told) => {
@@ -307,9 +323,12 @@ export function useChatSession(
         // Said once, as it happens (inner#1530). What happens while no panel
         // is mounted is not told when one comes back: the user comes back
         // to a conversation that stopped moving, which is how they know.
-        toast.error(mishapLine(told));
+        // A turn that failed is told why, as its reply says it; the model's words stay in the reply, which a toast
+        // gone in seconds cannot hold.
+        const reply = told.kind === 'turn' && told.conversationId !== null ? latestMessageIn(told.conversationId) : undefined;
+        toast.error(reply === undefined ? mishapLine(told) : turnFailureLine(withoutWords(toChatMessage(reply)), t, keys));
       }),
-    [projectId, conversationId],
+    [projectId, conversationId, t, keys],
   );
 
   // What the panel was handed for each message last time round.

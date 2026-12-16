@@ -18,7 +18,7 @@ import type {
   ToolFailureKind,
 } from '@breatic/shared';
 
-import type { KeyFailure } from '@web/data/api/key-failure';
+import type { CallFailure } from '@web/data/api/call-failure';
 
 export type ChatRole = 'user' | 'assistant' | 'system';
 
@@ -218,9 +218,10 @@ export interface ChatMessage {
   failedReason?: 'too_long';
   /**
    * The turn ran on the payer's own key and that key failed (inner#1953): refused by its upstream, replaced or
-   * deleted, or its upstream could not be reached. The ending says which upstream and whose key, not a bare failure.
+   * deleted, or its upstream could not be reached; the ending says which upstream and whose key, not a bare failure. Or
+   * the model's review refused the content (inner#2417), and the ending says to change it.
    */
-  keyFailure?: KeyFailure;
+  callFailure?: CallFailure;
   /**
    * The turn hit the per-call output ceiling, so this stops mid-sentence.
    *

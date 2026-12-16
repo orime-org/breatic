@@ -22,6 +22,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { tool } from "ai";
 import { z } from "zod";
+import { NoUpstreamAvailable, UpstreamRequestRejected } from "@breatic/provider";
 import type * as CoreModule from "@breatic/core";
 import { FINISHED_ASKING_FOR_A_TOOL, saying } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
@@ -32,7 +33,7 @@ const addMessage = vi.fn(async (_id: string, _msg: Record<string, unknown>) => 1
 const promptsSeen: unknown[] = [];
 
 /** What the tool does, and how many steps the model has taken. */
-const thisCase = vi.hoisted(() => ({ step: 0, uncarried: false }));
+const thisCase = vi.hoisted(() => ({ step: 0, uncarried: false, under: undefined as Error | undefined }));
 
 vi.mock("@server/agent/turn-context.js", () => ({
   buildTurnContext: vi.fn(async () => ({
@@ -70,7 +71,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
           inputSchema: z.object({ url: z.string() }),
           execute: async (): Promise<string> => {
             if (thisCase.uncarried) throw new TypeError("cannot read properties of undefined");
-            throw carrying(new Error(FOR_MODEL), {
+            throw carrying(new Error(FOR_MODEL, { cause: thisCase.under }), {
               kind: "tool_failed",
               forModel: FOR_MODEL,
               userKey: FOR_USER,
@@ -149,6 +150,7 @@ describe("what the model is handed after a tool fails", () => {
   beforeEach(() => {
     thisCase.step = 0;
     thisCase.uncarried = false;
+    thisCase.under = undefined;
     promptsSeen.length = 0;
     addMessage.mockClear();
     vi.mocked(logger.warn).mockClear();
@@ -184,6 +186,21 @@ describe("what the model is handed after a tool fails", () => {
       }),
       "agent_tool_failed",
     );
+  });
+
+  it("logs a described failure as an error when our key or request was refused under it, and a warning when an upstream was down (inner#2417)", async () => {
+    for (const [under, level, cause] of [
+      [new UpstreamRequestRejected("m", "up", "no", [], { status: 401 }), "error", "key_refused"],
+      [new NoUpstreamAvailable("m", [{ upstream: "up", kind: "failed", failure: "http_status", status: 503 }]), "warn", "upstream_unavailable"],
+    ] as const) {
+      thisCase.step = 0;
+      thisCase.under = under;
+      vi.mocked(logger.warn).mockClear();
+      vi.mocked(logger.error).mockClear();
+      await runTurn();
+      expect(logger[level]).toHaveBeenCalledWith(expect.objectContaining({ toolName: "web_search", cause }), "agent_tool_failed");
+      expect(logger[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalledWith(expect.anything(), "agent_tool_failed");
+    }
   });
 
   it("logs a throw the tool did not describe as an error", async () => {

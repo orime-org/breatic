@@ -31,6 +31,8 @@ vi.mock("@breatic/core", () => ({
   storageKey: vi.fn(),
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   // The real emitter, so this file keeps asserting the event that goes out
   // rather than that a function was called. It reaches `publishNodeEvent`
   // through the core mock above.
@@ -49,10 +51,12 @@ vi.mock("@breatic/domain", async () => ({
   buildToolSet: vi.fn(),
   extractPromptText: vi.fn(),
 }));
-vi.mock("@breatic/shared", () => ({
+vi.mock("@breatic/shared", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   canvasSpaceDocName: (p: string, s: string) => `project-${p}/canvas-${s}`,
 }));
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   generateText: vi.fn(),
   streamText: vi.fn(),

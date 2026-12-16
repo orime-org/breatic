@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { UserEntity } from "@breatic/shared";
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (config: Record<string, unknown>) => config,
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
 }));

@@ -205,8 +205,7 @@ export async function cleanupFailedJobNodes(
   const failureOf = (): string => (failure ??= storedFailure(
     taskData.taskType,
     new Error(`Task failed: ${reason}`),
-    undefined,
-    isTranscription(taskData.params ?? {}) ? "transcribe" : undefined,
+    isTranscription(taskData.params ?? {}) ? { reading: "transcribe" } : {},
   ));
   // Whether the task and every row it had open are ended already.
   let rowsEnded = false;

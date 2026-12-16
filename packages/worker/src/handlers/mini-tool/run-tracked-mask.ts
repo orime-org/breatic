@@ -10,7 +10,7 @@
  * after the first final failure nothing new opens; the analysis then ends with `TrackedMaskFailed`.
  */
 import { getMiniToolsConfig, getStorageAdapter } from "@breatic/core";
-import { upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
+import { markTold, upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
 import { DeadlinePassed } from "@breatic/shared";
 import {
   clipJobWindows, hashMiniToolValue, miniToolAnalysisRecordSchema, miniToolAnalysisResultSchema, sam3PromptParams, trackingClips,
@@ -129,7 +129,11 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
   };
   // Everything already opened is read first, so a failure anywhere is known before new work starts (frames-split §7.19).
   if (await pass(false) && failure === null) await pass(true);
-  if (failure !== null) throw new TrackedMaskFailed(failure);
+  // The tracker's model step logged its failure where it ended; a container step's is first told by whoever catches this.
+  if (failure !== null) {
+    const ended = new TrackedMaskFailed(failure);
+    throw ended.failure.step === "track" ? markTold(ended, undefined) : ended;
+  }
   if (tracks.size < sides.length) throw new StillRunning(resumeAt ?? resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
 
   // The join is registered as the result's artifact; it keeps its step position across pickups.
