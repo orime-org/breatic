@@ -90,6 +90,9 @@ video:
     extend:
       description: >
         Continue an existing video with consistent style and motion.
+    final:
+      description: >
+        Render the 1080p or 4K final of a Seedance 2.5 draft, reusing everything the draft fixed.
     edit:
       description: >
         Modify the content of an existing video (add/remove/change elements).

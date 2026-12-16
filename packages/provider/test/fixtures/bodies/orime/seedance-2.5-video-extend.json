@@ -8,7 +8,8 @@
         "duration": 5,
         "generate_audio": true,
         "resolution": "720p",
-        "video": "https://example.com/video.mp4"
+        "video": "https://example.com/video.mp4",
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -18,7 +19,8 @@
           "duration": 5,
           "generate_audio": true,
           "resolution": "720p",
-          "video": "https://example.com/video.mp4"
+          "video": "https://example.com/video.mp4",
+          "draft": false
         }
       }
     }

@@ -124,6 +124,8 @@ export interface MiniToolPanelProps {
   runBlockedReason?: string;
   /** A line at the body's end saying why Run waits, such as a video's preparation and its Retry (inner#2261). */
   notice?: React.ReactNode;
+  /** The model params a forced value holds, with what a press says (a draft holds 480p, inner#2410). */
+  locked?: Readonly<Record<string, string>>;
   onRun: () => void;
   onClose: () => void;
   /** An expand tool's ratio presets: the one in use, which fit under the model's cap, and the setter. */
@@ -455,6 +457,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     refusal,
     runBlockedReason,
     notice,
+    locked,
     onRun,
     onClose,
   } = props;
@@ -509,6 +512,8 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         onChange={onParams}
         controls={controls}
         evenOptions
+        locked={locked}
+        lockNotes
         {...(className !== undefined && { className })}
         {...(props.source.url !== undefined && { subjectUrl: props.source.url })}
         {...(referenceShown !== undefined && { autoNote: t('canvas.miniTool.relight.fromReference') })}

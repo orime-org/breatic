@@ -681,6 +681,44 @@
         "草图"
       ]
     },
+    "family": "drafting",
+    "keys": [
+      "model-catalog:descriptions.gpt-image-2.6-flare-edit",
+      "model-catalog:descriptions.gpt-image-2.6-flare-text-to-image",
+      "model-catalog:descriptions.kling-v4.0-flash-image-to-video",
+      "model-catalog:descriptions.kling-v4.0-flash-text-to-video",
+      "model-catalog:descriptions.seedance-2.0-fast-image-to-video",
+      "model-catalog:descriptions.seedance-2.0-fast-text-to-video",
+      "spaces.document.media.captionReadOnly",
+      "spaces.document.media.captionRetained"
+    ]
+  },
+  {
+    "id": "drafting-3",
+    "sense": "draft: the quick 480p take of a video whose 1080p or 4K final is made from it (Seedance)",
+    "en": "\\bdrafts?\\b",
+    "keys": [
+      "canvas.generatePanel.draft.badge",
+      "canvas.generatePanel.draft.badgeExpired",
+      "canvas.generatePanel.draft.toolNote",
+      "canvas.generatePanel.draftFinal.expired",
+      "canvas.generatePanel.draftFinal.note",
+      "canvas.generatePanel.draftFinal.title",
+      "canvas.generatePanel.force.draft_480p",
+      "canvas.generatePanel.param.draft",
+      "canvas.task.failure.draft_expired",
+      "canvas.task.failure.draft_missing",
+      "canvas.task.failure.draft_no_access",
+      "canvas.task.failure.draft_unusable",
+      "model-catalog:descriptions.seedance-2.5-draft-final"
+    ],
+    "approved": {
+      "zh-CN": "样片",
+      "zh-TW": "樣片",
+      "ja": "ドラフト",
+      "ko": "초안"
+    },
+    "forbidden": {},
     "family": "drafting"
   },
   {
@@ -1541,6 +1579,7 @@
     "sense": "reference: an input image, video, audio or text the model follows / reference: media given to a generation as a reference (reference image, video, audio, style reference)",
     "keys": [
       "canvas.generatePanel.audioPromptPlaceholder",
+      "canvas.generatePanel.draftFinal.note",
       "canvas.generatePanel.errorNoReferenceMention",
       "canvas.generatePanel.errorTooManyReferences",
       "canvas.generatePanel.mentionEmpty",
@@ -2412,6 +2451,7 @@
       "byok.modelsEmpty",
       "byok.modelsIntro",
       "canvas.emptyState.hint",
+      "canvas.generatePanel.draft.badge",
       "canvas.generatePanel.errorNoLeftAudio",
       "canvas.generatePanel.leftAudio",
       "canvas.generatePanel.leftAudioTip",
@@ -3709,6 +3749,7 @@
       "canvas.miniTool.videoUI.selectedClipEmpty",
       "canvas.nodeNamePrefix.EDIT",
       "canvas.shortcuts.group.edit",
+      "canvas.task.failure.draft_no_access",
       "canvas.task.failure.no_access",
       "canvas.template.styleEdited",
       "canvas.textFullscreen.edit",
@@ -4355,6 +4396,8 @@
     "keys": [
       "auth.desktop.errorBody",
       "auth.google.expired",
+      "canvas.generatePanel.draft.badgeExpired",
+      "canvas.generatePanel.draftFinal.expired",
       "chat.proposal.expired",
       "credits.pricingHint",
       "credits.purchase.expired",
@@ -9063,6 +9106,7 @@
     "sense": "aspect ratio: frame width to height",
     "keys": [
       "canvas.emptyImage.sections.ratio",
+      "canvas.generatePanel.draftFinal.note",
       "canvas.generatePanel.ratio",
       "canvas.miniTool.param.aspect.label",
       "spaces.threeD.viewfinder.ratio",

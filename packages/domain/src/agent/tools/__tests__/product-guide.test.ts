@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, it, expect, beforeAll } from "vitest";
-import { getAgentConfig, getMiniToolsConfig, loadLocales, runWithLocale } from "@breatic/core";
+import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, loadLocales, runWithLocale } from "@breatic/core";
 import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
@@ -100,6 +100,7 @@ function messageCalls(): MessageCall[] {
   // it with; a sample built from another message is read in the language the guide is rendered in.
   const locals: Record<string, number | string> = {
     joinCap: getMiniToolsConfig().join_max_clips,
+    draftDays: getNodeTaskConfig().draft_valid_days,
     sampleCanvas: "Board",
     sampleNode: "Hero",
     sampleSource: "Sketch",

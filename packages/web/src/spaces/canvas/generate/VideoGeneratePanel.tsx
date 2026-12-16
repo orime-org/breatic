@@ -127,6 +127,10 @@ interface VideoGeneratePanelProps {
    * Undefined otherwise.
    */
   durationFloor?: number;
+  /** The "final from draft" strip, while the node shows a Seedance 2.5 draft (inner#2410). */
+  draftFinal?: React.ReactNode;
+  /** The params a forced value of the model holds, with what a press says. */
+  lockedParams?: Readonly<Record<string, string>>;
   /** The Shots choice the node is on, offered in the params popover; undefined where the model takes no shots in the mode, and no section is drawn. */
   shots: ShotsChoice | undefined;
   /** Pick a Shots choice. */
@@ -202,6 +206,8 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   executeRefusal,
   promptSlot,
   durationFloor,
+  draftFinal,
+  lockedParams,
   shots,
   onSelectShots,
   onExit,
@@ -258,6 +264,8 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
         </div>
       </div>
 
+      {draftFinal}
+
       <ReferenceRail
         references={references}
         onRemove={onRemoveReference}
@@ -294,6 +302,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
             durationFloor={durationFloor}
             shots={shots}
             onSelectShots={onSelectShots}
+            locked={lockedParams}
           />
         ) : null}
         {currentModel?.camera_commands && currentModel.camera_commands.length > 0 ? (

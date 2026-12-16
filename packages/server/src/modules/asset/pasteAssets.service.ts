@@ -230,6 +230,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
       userId: input.userId,
       content,
       ...(typeof thumbnail === "string" && { thumbnailUrl: thumbnail }),
+      ...(item.draft !== undefined && { metadata: { draft: item.draft } }),
       media: {
         width: item.width ?? held?.width ?? null,
         height: item.height ?? held?.height ?? null,

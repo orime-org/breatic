@@ -10,7 +10,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -49,7 +50,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -88,7 +90,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -127,7 +130,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "resolution": "720p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -166,7 +170,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "resolution": "480p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -205,7 +210,8 @@
         "image": "https://example.com/image.png",
         "end_image": "https://example.com/end_image.png",
         "resolution": "1080p",
-        "relaxed_moderation": false
+        "relaxed_moderation": false,
+        "draft": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {

@@ -24,6 +24,7 @@ import {
   type MiniToolSnapshot,
   type MiniToolSpec,
 } from '@breatic/shared/mini-tools';
+import { applyForces } from '@breatic/shared';
 
 import { getCachedJoinMaxClips, getCachedProresAlphaLimits } from '@web/data/api/canvas';
 import { Button } from '@web/components/ui/button';
@@ -36,6 +37,9 @@ import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { cropSourceSelector, intrinsicSize, isCropSource } from '@web/spaces/canvas/crop/crop-source';
 import { canvasRootOf, useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { controlsForKeys } from '@web/spaces/canvas/generate/model-controls';
+import { panelModels, withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
+import { useKeyPlan } from '@web/features/byok/byok-query';
+import { useContentStable } from '@web/lib/use-content-stable';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { isJoinTool, joinClipsOf } from '@web/spaces/canvas/mini-tool/join';
@@ -361,28 +365,41 @@ function OpenMiniToolPanel({
     [spec, entry, draftParams, source],
   );
   const slots = draft?.slots ?? NO_SLOTS;
-  const params = React.useMemo(
+  const resolved = React.useMemo(
     () => resolvedParams(spec, entry, draftParams ?? {}, source, sizeTiers, slots),
     [spec, entry, draftParams, source, sizeTiers, slots],
   );
-  // A param chosen as an output size draws as tiers; the rest as the model's
-  // controls. Their names are in the interface language, so the list is
-  // rebuilt when it changes.
+  // The gateway's params as the run can have them (a draft only on our gateway), then the model's forced values, as the
+  // server and the worker apply them: a draft holds 480p (inner#2410).
+  const { data: keyPlan } = useKeyPlan(projectId);
+  const forced = React.useMemo(
+    () => applyForces(entry?.forces ?? [], withGatewayParams(entry, resolved, keyPlan)),
+    [entry, resolved, keyPlan],
+  );
+  const params = forced.params;
+  const lockedSentences = Object.fromEntries(
+    Object.entries(forced.forcedBy).filter(([, force]) => force.lock).map(([param, force]) => [param, t(`canvas.generatePanel.force.${force.id}`)]),
+  );
+  const locked = useContentStable(lockedSentences);
+  // A switch only our gateway serves is drawn only for a run that goes there.
+  const shownEntry = React.useMemo(() => (entry === undefined ? undefined : panelModels([entry], keyPlan)[0]), [entry, keyPlan]);
+  // A param chosen as an output size draws as tiers; the rest as the model's controls. Their names are in the interface
+  // language, so the list is rebuilt when it changes.
   const locale = getLocale();
   const modelControls = React.useMemo(() => {
-    if (entry === undefined) return undefined;
+    if (shownEntry === undefined) return undefined;
     const tiered = new Set(tieredParamKeys(spec));
     const display = Object.fromEntries(
       isModelTool(spec) ? spec.params.flatMap((param) => (param.display === undefined ? [] : [[param.key, param.display]])) : [],
     );
-    const controls = controlsForKeys(entry, toolParamKeys(spec).filter((key) => !tiered.has(key)), display);
+    const controls = controlsForKeys(shownEntry, toolParamKeys(spec).filter((key) => !tiered.has(key)), display);
     // A tool's ways to run come first, named as a model's values are (inner#2082).
     const variant = isModelTool(spec) ? spec.variant : undefined;
     return variant === undefined
       ? controls
       : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: t(miniToolVariantKey(spec.id, option.value)) })), stack: true }, ...controls];
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
-  }, [entry, spec, locale, t]);
+  }, [shownEntry, spec, locale, t]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
   // has no catalog entry to read `max_items` from (inner#1825 §6.3).
@@ -571,6 +588,15 @@ function OpenMiniToolPanel({
   // Escape closes the panel; a running pick takes the press first.
   useEscapeInSpace(pickSession === null, closeActivePanel);
 
+  // A draft lands on a new node, whose generation panel makes its final (inner#2410); the sentence is read by value so a
+  // locale switch rebuilds it.
+  const draftNote = params.draft === true ? t('canvas.generatePanel.draft.toolNote') : undefined;
+  const panelNotice = React.useMemo(
+    () => (draftNote === undefined
+      ? notice
+      : <>{notice}<p data-testid='mini-tool-draft-note' className='text-xs text-muted-foreground'>{draftNote}</p></>),
+    [notice, draftNote],
+  );
   if (isModelTool(spec) && entry === undefined) return null;
   return (
     <NodePanelMount nodeId={nodeId} drop={drop}>
@@ -595,7 +621,8 @@ function OpenMiniToolPanel({
         creditDetail={creditDetail}
         refusal={refusal}
         runBlockedReason={runBlockedReason}
-        notice={notice}
+        notice={panelNotice}
+        locked={locked}
         onRun={onRunPress}
         onClose={closeActivePanel}
         expand={expand}

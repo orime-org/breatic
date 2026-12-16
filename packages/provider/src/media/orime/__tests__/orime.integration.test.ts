@@ -386,3 +386,38 @@ describe("the gateway as the exclusive media upstream (inner#2339)", () => {
     expect(failed.retiredClones).toEqual([clone]);
   });
 });
+
+describe("a value the gateway answers beside the files (inner#2410)", () => {
+  const DRAFT_REF = "orf_0123456789abcdef0123456789abcdef";
+
+  it("hands the files over as outputs and the value as a value, never as a link", async () => {
+    gw.answer(({ method, path }) => {
+      if (method === "POST") return queued("task_draft");
+      if (path === "/v1/tasks/task_draft") {
+        return task("task_draft", { status: "succeeded", outputs: [
+          { type: "file", url: "https://gw.test/files/task_draft/0", content_type: "video/mp4" },
+          { type: "value", value: DRAFT_REF },
+        ], cost_status: "settled", cost: 0.4, cost_source: "actual" });
+      }
+      return undefined;
+    });
+    const { run } = runner();
+    const { answer } = await driven(run, await plan(run, "image", { prompt: "a fox", params: { ratio: "16:9" } }), { bounds: live });
+    const done = expectState(answer, "done");
+    expect(done.outputs).toEqual([{ kind: "url", url: "https://gw.test/files/task_draft/0" }]);
+    expect(done.values).toEqual([DRAFT_REF]);
+  });
+
+  it("answers no values for a task whose outputs are all files", async () => {
+    gw.answer(({ method, path }) => {
+      if (method === "POST") return queued("task_plain");
+      if (path === "/v1/tasks/task_plain") return task("task_plain", { status: "succeeded", outputs: [{ type: "file", url: "https://gw.test/files/task_plain/0", content_type: "video/mp4" }] });
+      return undefined;
+    });
+    const { run } = runner();
+    const { answer } = await driven(run, await plan(run, "image", { prompt: "a fox" }), { bounds: live });
+    const done = expectState(answer, "done");
+    expect(done.outputs).toEqual([{ kind: "url", url: "https://gw.test/files/task_plain/0" }]);
+    expect(done.values ?? []).toEqual([]);
+  });
+});
