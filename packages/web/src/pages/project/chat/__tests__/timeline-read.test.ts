@@ -347,3 +347,13 @@ describe('a Timeline read with little or no room left (implementation adversary 
     }
   });
 });
+
+describe('a web copy whose animation is not resolved (implementation adversary round 3)', () => {
+  it('says nothing of the part of the animation it plays, since only the animation knows its own rate', () => {
+    const doc = documentOf([clip('w', 'v2', 0, 4, { kind: 'web-animation', sourceInFrame: 48, contentBinding: { baseSourceResultId: 'gone', operationId: null } })]);
+    const entry = entryOf(read(sourceOf(doc)).body, 'w');
+
+    expect(entry?.status).toBe('unavailable');
+    expect(entry).not.toHaveProperty('source');
+  });
+});

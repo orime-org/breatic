@@ -153,12 +153,12 @@ function fullEntry(clip: TimelineClip, track: readonly TimelineClip[], source: T
       }
     }
   }
-  if (clip.kind === 'web-animation') {
-    const extent = resolveTimelineClipExtent(document, web, clip);
-    const timebase = extent?.timebase ?? fps;
+  // An unresolved copy's in-point is counted at its animation's rate, which only the resolution knows.
+  const extent = clip.kind === 'web-animation' ? resolveTimelineClipExtent(document, web, clip) : undefined;
+  if (extent !== undefined) {
     entry.source = {
-      seconds: used(secondsOf(clip.sourceInFrame, timebase)),
-      ...(extent === undefined ? {} : { length: secondsOf(extent.extentFrames, extent.timebase) }),
+      seconds: used(secondsOf(clip.sourceInFrame, extent.timebase)),
+      length: secondsOf(extent.extentFrames, extent.timebase),
       ...(speed === 1 ? {} : { speed: ms(speed) }),
     };
   }

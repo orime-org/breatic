@@ -101,12 +101,14 @@ export function makeRequestSpaceContentTool(context: RequestSpaceContentContext)
       "A Timeline reads as JSON: its frame, its length, and its tracks from top to bottom under the names the " +
       "user sees, each clip with its kind, name, `seconds` and `frames` as [start, end), what part of its " +
       "material it uses, and anything that is not the default (speed, volume, mute, place in the frame, " +
-      "status); a field left out holds its default. `gaps` are the empty spans on a track, `covered` the spans " +
+      "status); in a full read a field left out holds its default. `gaps` are the empty spans on a track, `covered` the spans " +
       "of a clip a later clip on its track hides and silences, and `not_shown` the clips the screen does not " +
-      "show. A Timeline too long to read whole comes back brief, each clip by kind, name and seconds, and if " +
-      "even that does not fit, listed up to `listed_until_seconds`: read from there for the rest. A shorter span of " +
-      "`seconds` comes back with its clips in full, each with its `source.url`. A clip's " +
-      "`source.url` is its file, which `understand_media` can look at or listen to. One call may name several " +
+      "show. A Timeline too long to read whole comes back brief (`timeline.detail` is \"brief\"), each clip by " +
+      "kind, name and seconds; a brief read leaves those fields out whatever they hold. If even that does not fit, " +
+      "it is listed up to `listed_until_seconds`: read from there for the rest. A span of `seconds` that fits " +
+      "comes back in full; there a video, picture or sound clip's `source.url` is its file, which " +
+      "`understand_media` can look at or listen to. A span still brief needs a shorter span, or the Timeline " +
+      "read alone. One call may name several " +
       "Spaces; everything it reads together is held to one length, and a Space cut short says where, so read " +
       "its rest with another call. What comes back as this call's result is each Space as it was read: its " +
       "content, or why it could not be read (a 3D or Motion Space has no content to read; a Space can take " +

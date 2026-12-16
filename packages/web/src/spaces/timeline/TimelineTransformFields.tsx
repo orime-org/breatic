@@ -25,7 +25,6 @@ interface TimelineTransformFieldsProps {
   onCommit: (transform: TimelineLayerTransform) => void;
 }
 
-
 const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
   { field: 'x', testId: 'timeline-clip-x', label: 'timeline.edit.positionX' },
   { field: 'y', testId: 'timeline-clip-y', label: 'timeline.edit.positionY' },

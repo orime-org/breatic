@@ -162,7 +162,10 @@ describe("what only this turn can check", () => {
     expect(tool.description).toMatch(/timeline/i);
     expect(tool.description).toMatch(/seconds/);
     expect(tool.description).toMatch(/listed_until_seconds/);
-    expect(tool.description).toMatch(/shorter span of `seconds`[^.]*in full[^.]*source\.url/);
+    expect(tool.description).toMatch(/span of `seconds` that fits comes back in full/);
+    expect(tool.description).toMatch(/video, picture or sound clip[^.]*`source\.url`/);
+    expect(tool.description).toMatch(/in a full read a field left out holds its default/i);
+    expect(tool.description).toMatch(/brief read leaves those fields out/i);
     expect(tool.description).not.toMatch(/timeline[^.]*has no content to read/i);
     expect(tool.description).toMatch(/3D[^.]*Motion|Motion[^.]*3D/);
   });
