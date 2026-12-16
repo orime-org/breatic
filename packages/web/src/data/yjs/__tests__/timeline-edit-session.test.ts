@@ -21,7 +21,7 @@ import type { TimelineEditCommand } from '@web/data/yjs/timeline-edit';
 import { addUpload, clipRecords, completedUpload, uploadClip } from '@web/data/yjs/__tests__/timeline-upload-fixtures';
 
 import { _resetForTests, destroyDoc, docName, getDoc } from '@web/data/yjs/manager';
-import { evictTimelineEditSession, getTimelineEditSession, type TimelineEditSession } from '@web/data/yjs/timeline-edit-session';
+import { evictTimelineEditSession, getTimelineEditSession, peekTimelineEditSession, type TimelineEditSession } from '@web/data/yjs/timeline-edit-session';
 import {
   MAIN, OFF, ON, SHORT_SOURCE, SOURCE, cid, clip, connect, seededDoc, sourceIdOf, starts, timeline, track,
 } from '@web/data/yjs/__tests__/timeline-document-fixtures';
@@ -1727,5 +1727,35 @@ describe('Timeline edit session undo of the frame preset (breatic#1502)', () => 
         right.destroy();
       }
     }), { numRuns: 100 });
+  });
+});
+
+describe('Timeline edit session playhead (inner#1451)', () => {
+  it('holds the playhead the Timeline writes, from frame 0 until one is written', () => {
+    const { session } = pair();
+    expect(session.playhead()).toBe(0);
+    session.setPlayhead(72);
+    expect(session.playhead()).toBe(72);
+  });
+
+  it('keeps the playhead across a body remount, since the session lives with the document', () => {
+    const { mine, session } = pair();
+    session.setPlayhead(30);
+    expect(getTimelineEditSession(mine, NAME).playhead()).toBe(30);
+  });
+
+  it('is read without creating a session, and gives none for a document that has none', () => {
+    const { session } = pair();
+    session.setPlayhead(12);
+    expect(peekTimelineEditSession(NAME)?.playhead()).toBe(12);
+    expect(peekTimelineEditSession('project-p/timeline-none')).toBeUndefined();
+  });
+
+  it('does not notify subscribers when only the playhead moves, so the Timeline does not redraw on every frame', () => {
+    const { session } = pair();
+    const listener = vi.fn();
+    session.subscribe(listener);
+    session.setPlayhead(5);
+    expect(listener).not.toHaveBeenCalled();
   });
 });

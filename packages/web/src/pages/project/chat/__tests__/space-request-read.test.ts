@@ -24,6 +24,7 @@ import { documentBodyFragment, READ_ONLY_COLLAB_TOKEN, spaceRequestAnswerSchema 
 import type { ModelCatalog } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import { MAIN, seededDoc, timeline as timelineOf, track } from '@web/data/yjs/__tests__/timeline-document-fixtures';
 import type * as SpaceContextModule from '@web/pages/project/chat/space-context';
 
 interface FakeSocket {
@@ -135,7 +136,8 @@ const canvas: ProjectSpace = { id: 'c1', name: 'Cast', type: 'canvas', createdAt
 const doc: ProjectSpace = { id: 'd1', name: 'Storyboard', type: 'document', createdAt: 2 };
 const timeline: ProjectSpace = { id: 't1', name: 'Edit', type: 'timeline', createdAt: 3 };
 const doc2: ProjectSpace = { id: 'd2', name: 'Notes', type: 'document', createdAt: 4 };
-const spaces = [canvas, doc, timeline, doc2];
+const scene: ProjectSpace = { id: 'x1', name: 'Set', type: '3d', createdAt: 5 };
+const spaces = [canvas, doc, timeline, doc2, scene];
 
 /**
  * A client with the model catalog cached and never stale, as a canvas that
@@ -299,11 +301,32 @@ describe('a Space that cannot be read over a connection', () => {
   });
 
   it('is unreadable when its kind holds nothing the Agent can be given', async () => {
-    const got = await read([{ id: 't1' }]);
+    const got = await read([{ id: 'x1' }]);
 
-    expect(got).toEqual([{ id: 't1', name: 'Edit', kind: 'timeline', state: 'unreadable' }]);
+    expect(got).toEqual([{ id: 'x1', name: 'Set', kind: '3d', state: 'unreadable' }]);
     expect(wsInstances).toHaveLength(0);
     expect(providerInstances).toHaveLength(0);
+  });
+});
+
+describe('a Timeline (inner#1451)', () => {
+  it('is read like a canvas or a document, never answered as unreadable', async () => {
+    const pending = read([{ id: 't1' }]);
+    const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+    serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([], [track(MAIN, 0)]))));
+
+    const got = await pending;
+
+    expect(got[0]).toMatchObject({ id: 't1', name: 'Edit', kind: 'timeline', state: 'read', timeline: { detail: 'full', clips_total: 0, clips_listed: 0 } });
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', spaces: got }).success).toBe(true);
+  });
+
+  it('answers the span of seconds it was asked for', async () => {
+    const pending = read([{ id: 't1', seconds: { from: 10 } }]);
+    const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+    serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([], [track(MAIN, 0)]))));
+
+    expect((await pending)[0]).toMatchObject({ id: 't1', state: 'read', part: { seconds: { from: 10 } } });
   });
 });
 
@@ -538,13 +561,13 @@ describe('a Space this tab does not hold', () => {
   });
 
   it('gives every requested Space its own ending, in the order asked', async () => {
-    const pending = read([{ id: 'missing' }, { id: 't1' }, { id: 'c1' }]);
+    const pending = read([{ id: 'missing' }, { id: 'x1' }, { id: 'c1' }]);
     const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
     serve(reader, canvasUpdate(['a']));
 
     const got = await pending;
 
-    expect(got.map((s) => [s.id, s.state])).toEqual([['missing', 'gone'], ['t1', 'unreadable'], ['c1', 'read']]);
+    expect(got.map((s) => [s.id, s.state])).toEqual([['missing', 'gone'], ['x1', 'unreadable'], ['c1', 'read']]);
   });
 });
 

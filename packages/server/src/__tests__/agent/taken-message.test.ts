@@ -42,3 +42,24 @@ describe("a queued message names the current Space and the selected nodes (inner
     expect(taken.space).toEqual({ spaces, spaces_total: 1, current_space_id: "c1", selected_nodes: selected });
   });
 });
+
+describe("a queued message says where the user is on the current Timeline (inner#1451)", () => {
+  it("keeps the playhead and the selected clip it was sent with", () => {
+    const spaces = [{ id: "t1", name: "Cut", kind: "timeline" as const }];
+    const view = { playhead_seconds: 14.25, selected_clip: { id: "k1", name: "beach-02.mp4", kind: "video", seconds: [12, 21] as [number, number] } };
+    const taken = takenMessageOf({
+      id: "m1",
+      sentAt: "2026-12-16T00:00:00.000Z",
+      userId: "u1",
+      accessVersion: 0,
+      acceptLanguage: "en",
+      message: "is this clip too long",
+      attached_chips: [],
+      spaces,
+      spaces_total: 1,
+      current_space_id: "t1",
+      timeline_view: view,
+    });
+    expect(taken.space).toEqual({ spaces, spaces_total: 1, current_space_id: "t1", timeline_view: view });
+  });
+});

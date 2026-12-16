@@ -1394,8 +1394,17 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
   });
 
   it("names every Space type whose content the Agent cannot read, as the page decides it", () => {
-    expect(SpaceTypeSchema.options.filter((type) => !spaceContentReadable(type))).toEqual(["timeline", "3d", "web_animation"]);
-    expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
+    expect(SpaceTypeSchema.options.filter((type) => !spaceContentReadable(type))).toEqual(["3d", "web_animation"]);
+    expect(renderProductGuide()).toContain("A Motion Space's or a 3D Space's content cannot be read");
+    expect(renderProductGuide()).not.toMatch(/Timeline's[^.]*content cannot be read/);
+  });
+
+  it("says the Agent reads a Timeline, whole or a span of seconds, and is told the playhead and the selected clip (inner#1451)", () => {
+    const guide = renderProductGuide();
+    expect(guide).toMatch(/Agent[^.]*reads? [^.]*Timeline/);
+    expect(guide).toMatch(/span of seconds|range of seconds/);
+    expect(guide).toMatch(/playhead/);
+    expect(guide).toMatch(/selected clip/);
   });
 
   it("offers Open in Motion only where the Timeline shows it: when the Project has a Motion Space (inner#2246)", () => {

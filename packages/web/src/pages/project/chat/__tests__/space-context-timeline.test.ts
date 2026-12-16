@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Where the user is on the current Timeline, read at the press (inner#1451
+ * design 5.5): the playhead and the selected clip, from the Timeline's edit
+ * session, so "this clip" and "from here" mean something to the Agent.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+
+import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import { MAIN, clip, seededDoc, timeline, track } from '@web/data/yjs/__tests__/timeline-document-fixtures';
+
+const synced = vi.hoisted(() => new Set<string>());
+
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readDocFacts: (name: string) => ({ hasEverSynced: synced.has(name), authFailure: null }),
+}));
+
+const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
+const { evictTimelineEditSession, getTimelineEditSession } = await import('@web/data/yjs/timeline-edit-session');
+const { clipSpaceContext, readSpaceContext } = await import('@web/pages/project/chat/space-context');
+
+const PID = 'p1';
+const cut: ProjectSpace = { id: 't1', name: 'Cut', type: 'timeline', createdAt: 1 };
+const KEPT = '20000000-0000-4000-8000-000000000001';
+const LIMITS = { spaceListMaxItems: 200, selectedNodesMaxItems: 100 };
+
+/**
+ * Open the Timeline in this tab with one clip from 1 s to 3 s, as its body would.
+ * @returns Its document name.
+ */
+function openTimeline(): string {
+  const name = docName.timelineSpace(PID, cut.id);
+  Y.applyUpdate(getDoc(name), Y.encodeStateAsUpdate(seededDoc(timeline([clip(KEPT, MAIN, 24, 48)], [track(MAIN, 0)]))));
+  synced.add(name);
+  return name;
+}
+
+/**
+ * What a message carries with the Timeline current.
+ * @returns The Space fields.
+ */
+function sent(): Record<string, unknown> {
+  return clipSpaceContext(readSpaceContext({ projectId: PID, activeSpace: cut, spaces: [cut] }), LIMITS) as Record<string, unknown>;
+}
+
+beforeEach(() => {
+  _resetForTests();
+  synced.clear();
+});
+
+afterEach(() => {
+  evictTimelineEditSession(docName.timelineSpace(PID, cut.id));
+  _resetForTests();
+});
+
+describe('a message with a Timeline current', () => {
+  it('names the playhead in seconds and the selected clip by id, name, kind and span', () => {
+    const name = openTimeline();
+    const session = getTimelineEditSession(getDoc(name), name);
+    session.setPlayhead(36);
+    session.select(KEPT);
+
+    const view = sent().timeline_view as { playhead_seconds: number; selected_clip: Record<string, unknown> };
+    expect(view.playhead_seconds).toBe(1.5);
+    expect(view.selected_clip).toMatchObject({ id: KEPT, kind: 'video', seconds: [1, 3] });
+    expect(typeof view.selected_clip.name).toBe('string');
+  });
+
+  it('names the playhead alone when no clip is selected', () => {
+    const name = openTimeline();
+    getTimelineEditSession(getDoc(name), name).setPlayhead(0);
+
+    expect(sent().timeline_view).toEqual({ playhead_seconds: 0 });
+  });
+
+  it('says nothing of a Timeline this tab has not opened, and opens nothing to say it', () => {
+    const view = sent();
+
+    expect(view).not.toHaveProperty('timeline_view');
+    expect(view.current_space_id).toBe('t1');
+  });
+});
