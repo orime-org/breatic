@@ -45,7 +45,7 @@ type SnapshotComment = AnnotationChipSnapshot['comments'][number];
 function threadComments(thread: ThreadData, nameOf: (userId: string) => string): SnapshotComment[] {
   return thread.comments
     .filter((c) => c.deletedAt === undefined)
-    .map((c) => ({ author: nameOf(c.userId), text: mentionPlainText(mentionTextFromBody(c.body)), at: c.createdAt.getTime() }));
+    .map((c) => ({ author: nameOf(c.userId), text: mentionPlainText(mentionTextFromBody(c.body)), at: c.createdAt.toISOString() }));
 }
 
 /**
@@ -76,7 +76,7 @@ export function annotationChip(source: AnnotationSource): ChatAttachedChip {
       ? [source.sticky, ...source.sticky.replies].map((r) => ({
         author: source.nameOf(r.createdBy),
         text: mentionPlainText(r.content),
-        at: r.createdAt,
+        at: new Date(r.createdAt).toISOString(),
       }))
       : threadComments(source.thread, source.nameOf);
   const snapshot: AnnotationChipSnapshot = {

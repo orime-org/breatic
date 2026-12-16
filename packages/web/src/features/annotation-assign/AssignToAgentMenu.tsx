@@ -15,10 +15,11 @@ import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
 import { ROLE_NAME_KEY } from '@web/features/agent-profile/agent-role';
 import { useAssignProject } from '@web/features/annotation-assign/assign-host';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
 
 /**
- * The Agent list of one project.
+ * The Agent list of one project, read when it is not held yet. Opening the menu after a read failed reads it again.
  * @param root0 - The props.
  * @param root0.projectId - The project.
  * @param root0.onPick - Takes the picked Agent's conversation.
@@ -27,9 +28,13 @@ import { conversationRuntime, useConversationRuntime } from '@web/stores/convers
 function AgentItems({ projectId, onPick }: { projectId: string; onPick: (conversationId: string) => void }): React.JSX.Element {
   const t = useTranslation();
   const rows = useConversationRuntime((s) => s.listByProject[projectId]);
+  const failed = useConversationRuntime((s) => s.openStatus[projectId] === 'failed');
   React.useEffect(() => {
     if (rows === undefined) void conversationRuntime.ensureLoaded(projectId);
   }, [projectId, rows]);
+  if (rows === undefined && failed) {
+    return <div data-testid='annotation-assign-failed' className='px-2 py-1.5 text-xs text-muted-foreground'>{t('chat.load.failedTitle')}</div>;
+  }
   if (rows === undefined) {
     return (
       <div className='flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground'>
@@ -62,6 +67,13 @@ function AgentItems({ projectId, onPick }: { projectId: string; onPick: (convers
 export function AssignToAgentMenu({ onPick, tooltip = false, children }: { onPick: (conversationId: string) => void; tooltip?: boolean; children: React.ReactElement }): React.JSX.Element {
   const t = useTranslation();
   const projectId = useAssignProject();
+  const itemCount = useConversationRuntime((s) => (projectId === null ? 0 : s.listByProject[projectId]?.length ?? 0));
+  const hasMore = useConversationRuntime((s) => projectId !== null && s.listHasMore[projectId] === true);
+  const moreFailed = useConversationRuntime((s) => projectId !== null && s.listMoreFailed[projectId] === true);
+  const loadMore = React.useCallback((): void => {
+    if (projectId !== null) void conversationRuntime.loadMoreConversations(projectId);
+  }, [projectId]);
+  const { scrollerRef, sentinelRef } = useScrolledToEnd({ enabled: hasMore, onReachEnd: loadMore, itemCount, failed: moreFailed });
   const trigger = <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>;
   return (
     <DropdownMenu modal={false}>
@@ -71,9 +83,10 @@ export function AssignToAgentMenu({ onPick, tooltip = false, children }: { onPic
           <TooltipContent portal>{t('annotation.assign.entry')}</TooltipContent>
         </Tooltip>
       ) : trigger}
-      <DropdownMenuContent align='start' className='min-w-56'>
+      <DropdownMenuContent ref={scrollerRef} align='start' className='min-w-56 max-w-80'>
         <DropdownMenuLabel className='text-xs font-normal text-muted-foreground'>{t('annotation.assign.menuTitle')}</DropdownMenuLabel>
         {projectId === null ? null : <AgentItems projectId={projectId} onPick={onPick} />}
+        <div ref={sentinelRef} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

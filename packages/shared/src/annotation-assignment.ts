@@ -40,11 +40,11 @@ export function assignmentRecordKey(mark: AssignmentMark): string {
   return `${mark.messageId}:${mark.kind}`;
 }
 
-/** One comment of an assigned annotation, as the Agent is shown it: who wrote it, its text (mentions as "@name"), when. */
+/** One comment of an assigned annotation, as the Agent is shown it: who wrote it, its text (mentions as "@name"), when (ISO). */
 const AnnotationChipCommentSchema = z.object({
   author: z.string(),
   text: z.string(),
-  at: z.union([z.string(), z.number()]),
+  at: z.string(),
 });
 
 /**

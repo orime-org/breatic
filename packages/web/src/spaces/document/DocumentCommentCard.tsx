@@ -522,7 +522,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
       )}
 
       {mayWrite && reading && (
-        <div className='mt-2.5 flex gap-1.5 border-t border-border pt-2'>
+        <div className='mt-2.5 flex flex-wrap gap-1.5 border-t border-border pt-2'>
           {settled ? (
             <Button
               variant='outline'
@@ -548,7 +548,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
           )}
           {onAssign !== undefined && canEditContent(myRole) && !settled && (
             <AssignToAgentMenu onPick={(conversationId) => onAssign(card.id, conversationId)}>
-              <Button variant='outline' size='sm' data-testid='annotation-assign' icon={<Bot />}>
+              <Button variant='outline' size='sm' data-testid='annotation-assign' className='gap-1' icon={<Bot className='size-3.5' />}>
                 {t('annotation.assign.entry')}
               </Button>
             </AssignToAgentMenu>
