@@ -62,7 +62,7 @@ function info(taskId: string, resultIndex: number): DraftInfo {
  */
 function video(content: string, draft?: DraftInfo): NodeTaskResult {
   const result = { content, coverUrl: `${content}.jpg`, width: 854, height: 480, duration: 8, mimeType: "video/mp4", size: 2048 };
-  return (draft === undefined ? result : { ...result, draft }) as NodeTaskResult;
+  return (draft === undefined ? result : { ...result, draft });
 }
 
 /**
