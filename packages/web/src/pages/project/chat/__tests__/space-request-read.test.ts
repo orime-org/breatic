@@ -39,7 +39,9 @@ interface FakeProvider {
   config: Record<string, unknown>;
 }
 
-const { wsInstances, providerInstances, destroyedDocs, editors, packs } = vi.hoisted(() => ({
+const { wsInstances, providerInstances, destroyedDocs, editors, packs, peerStates } = vi.hoisted(() => ({
+  /** What the other pages on a document say in awareness, as every connection hears it. */
+  peerStates: new Map<number, Record<string, unknown>>(),
   wsInstances: [] as FakeSocket[],
   providerInstances: [] as FakeProvider[],
   destroyedDocs: new WeakSet<object>(),
@@ -75,6 +77,7 @@ vi.mock('@hocuspocus/provider', () => ({
     onOpen = vi.fn();
     isAuthenticated = false;
     authorizedScope: string | undefined = undefined;
+    awareness = { getStates: () => peerStates };
     listeners: Record<string, Array<(data?: unknown) => void>> = {};
     on = vi.fn((event: string, cb: (data?: unknown) => void) => {
       (this.listeners[event] ??= []).push(cb);
@@ -122,6 +125,7 @@ const { ChunkingWebSocket } = await import('@web/data/yjs/chunking-websocket');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
 const { readRequestedSpaces } = await import('@web/pages/project/chat/space-request-read');
+const { timelineApi } = await import('@web/data/api/timeline');
 
 type Requested = Parameters<typeof readRequestedSpaces>[0]['requested'];
 type Got = Awaited<ReturnType<typeof readRequestedSpaces>>;
@@ -310,6 +314,49 @@ describe('a Space that cannot be read over a connection', () => {
 });
 
 describe('a Timeline (inner#1451)', () => {
+  it('says a placeholder another page is uploading is uploading, read over the read\'s own connection (implementation adversary round 1)', async () => {
+    const placeholder = {
+      id: '30000000-0000-4000-8000-0000000000bb', trackId: MAIN, kind: 'upload', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      upload: { uploadId: '50000000-0000-4000-8000-0000000000bb', name: 'sea.mp4', kind: 'video', durationSeconds: 2 },
+    };
+    peerStates.set(7, { uploads: { [placeholder.upload.uploadId]: 'uploading' } });
+    try {
+      const pending = read([{ id: 't1' }]);
+      const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+      serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([placeholder as never], [track(MAIN, 0)]))));
+      const got = (await pending)[0] as { content?: string };
+
+      const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+      expect(clips).toEqual([expect.objectContaining({ id: placeholder.id, status: 'uploading' })]);
+    } finally {
+      peerStates.clear();
+    }
+  });
+
+  it('reads the rest of a Timeline when its web copies cannot be resolved, each copy unavailable (implementation adversary round 1)', async () => {
+    const copy = {
+      id: '30000000-0000-4000-8000-0000000000aa', trackId: MAIN, kind: 'web-animation', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      contentBinding: { baseSourceResultId: '40000000-0000-4000-8000-0000000000aa', operationId: null },
+    };
+    const refused = vi.spyOn(timelineApi, 'resolveWebSources').mockRejectedValue(new Error('web-sources down'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const pending = read([{ id: 't1' }]);
+      const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+      serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([copy as never], [track(MAIN, 0)]))));
+      const got = (await pending)[0] as { state: string; content?: string };
+
+      expect(got.state).toBe('read');
+      const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+      expect(clips).toEqual([expect.objectContaining({ id: copy.id, status: 'unavailable' })]);
+    } finally {
+      refused.mockRestore();
+      quiet.mockRestore();
+    }
+  });
+
   it('is read like a canvas or a document, never answered as unreadable', async () => {
     const pending = read([{ id: 't1' }]);
     const reader = await readerFor(docName.timelineSpace(PID, timeline.id));

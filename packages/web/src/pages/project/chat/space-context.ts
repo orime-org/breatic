@@ -14,7 +14,7 @@
  * document to its start, a canvas by level of detail.
  */
 
-import { isGenerationNodeType, spacesNewestFirst, t } from '@breatic/shared';
+import { isGenerationNodeType, SELECTED_NODE_NAME_MAX, spacesNewestFirst, t } from '@breatic/shared';
 import { readTimelineContent } from '@breatic/shared/space-content';
 import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog, ReadCanvas } from '@breatic/shared';
 import type * as Y from 'yjs';
@@ -22,7 +22,7 @@ import type * as Y from 'yjs';
 import { readEdges, readNodes, type CanvasEdge } from '@web/data/yjs/canvas-space';
 import { readDocFacts } from '@web/data/yjs/collab-socket';
 import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
-import { arrangeTimelineClips, EMPTY_TIMELINE_WEB_RESOLUTION, timelineClipSource } from '@web/data/yjs/timeline-arrangement';
+import { arrangeTimelineClips } from '@web/data/yjs/timeline-arrangement';
 import { peekTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
@@ -33,7 +33,8 @@ import type { FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request
 import { cutEnd, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 import type { FitInput } from '@web/pages/project/chat/canvas-fit';
 import { canvasGraphs } from '@web/stores/canvas-graph';
-import { timelineClipKind, timelineClipName } from '@web/spaces/timeline/timeline-clip-name';
+import { timelineClipKind } from '@web/spaces/timeline/timeline-clip-name';
+import { secondsOf, timelineClipNameOf } from '@web/pages/project/chat/timeline-read';
 import type { ReadBlock } from '@web/spaces/document/document-blocks-read';
 
 /** The user's Spaces as read at the press, before they are cut. */
@@ -258,12 +259,9 @@ function selectedNodesOn(projectId: string, space: ProjectSpace): ChatSelectedNo
     });
 }
 
-/** How long a selected clip's name a message carries, as a selected node's. */
-const SELECTED_CLIP_NAME_MAX = 255;
-
 /**
  * Where the user is on a Timeline this tab has open (inner#1451): the playhead its edit session holds, and the
- * selected clip at the length it plays, as the track names it.
+ * selected clip at the length it plays, named as its track names it.
  * @param projectId - The project.
  * @param space - The Timeline.
  * @returns The view, or none while this tab has no edit session for it or its content cannot be read.
@@ -282,22 +280,16 @@ function timelineViewOn(projectId: string, space: ProjectSpace): ReadSpaces['tim
     return undefined;
   }
   const fps = document.settings.fps;
-  /**
-   * Frames as seconds, to the millisecond.
-   * @param frames - The frames.
-   * @returns The seconds.
-   */
-  const seconds = (frames: number): number => Math.round((frames * fps.den * 1000) / fps.num) / 1000;
-  const view = { playhead_seconds: seconds(session.playhead()) };
+  const view = { playhead_seconds: secondsOf(session.playhead(), fps) };
   const id = session.getSnapshot().selectedClipId;
-  const clip = id === null ? undefined : arrangeTimelineClips(document, EMPTY_TIMELINE_WEB_RESOLUTION)[id] ?? document.clips[id];
+  const web = session.webResolution();
+  const clip = id === null ? undefined : arrangeTimelineClips(document, web)[id] ?? document.clips[id];
   if (clip === undefined) return view;
-  const clipName = timelineClipName(clip, { assetName: timelineClipSource(document.sources, clip)?.name ?? null, webTitle: null }, t);
   return {
     ...view,
     selected_clip: {
-      id: clip.id, name: clipName.slice(0, SELECTED_CLIP_NAME_MAX), kind: timelineClipKind(clip),
-      seconds: [seconds(clip.startFrame), seconds(clip.startFrame + clip.durationFrames)],
+      id: clip.id, name: timelineClipNameOf(clip, document, web, t).slice(0, SELECTED_NODE_NAME_MAX), kind: timelineClipKind(clip),
+      seconds: [secondsOf(clip.startFrame, fps), secondsOf(clip.startFrame + clip.durationFrames, fps)],
     },
   };
 }

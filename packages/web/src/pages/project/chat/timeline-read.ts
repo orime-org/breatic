@@ -11,14 +11,15 @@
  */
 
 import {
-  compareTimelineIds, isPresentableTimelineClip, timelineLayerOffsetPixels, type t as translate, type TimelineClip,
+  compareTimelineIds, isPresentableTimelineClip, type t as translate, type TimelineClip,
   type TimelineDocumentV1, type TimelineRate, type TimelineUploadClip, type TimelineWebResolution,
 } from '@breatic/shared';
 
-import { arrangeTimelineClips, resolveTimelineClipExtent, timelineClipSource } from '@web/data/yjs/timeline-arrangement';
+import { arrangeTimelineClips, resolveTimelineClipExtent, timelineClipAbove, timelineClipSource } from '@web/data/yjs/timeline-arrangement';
 import { cutText } from '@web/pages/project/chat/canvas-fit';
 import { timelineClipKind, timelineClipName } from '@web/spaces/timeline/timeline-clip-name';
 import { timelineTrackLabels } from '@web/spaces/timeline/timeline-track-labels';
+import { shownTransformValue, timelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
 import { webClipView } from '@web/spaces/timeline/timeline-web-clip-view';
 
 /** An upload placeholder's state as the screen shows it, or `unknown` when nothing on this page says. */
@@ -72,13 +73,15 @@ const BRIEF_TEXT = 80;
 const ms = (value: number): number => Math.round(value * 1000) / 1000;
 
 /**
- * Seconds of a number of frames at a rate.
+ * Seconds of a number of frames at a rate, to the millisecond: the one conversion the read and each message use.
  * @param frames - The frames.
  * @param rate - The rate.
- * @returns The seconds, rounded to the millisecond.
+ * @param round - How to round to the millisecond; to the nearest by default.
+ * @returns The seconds.
  * @throws {never} Never.
  */
-const secondsOf = (frames: number, rate: TimelineRate): number => ms((frames * rate.den) / rate.num);
+export const secondsOf = (frames: number, rate: TimelineRate, round: (value: number) => number = Math.round): number =>
+  round((frames * rate.den * 1000) / rate.num) / 1000;
 
 /**
  * Spans where a clip is not the one its track plays: under a clip that starts later, or at the same frame with the
@@ -91,7 +94,7 @@ const secondsOf = (frames: number, rate: TimelineRate): number => ms((frames * r
 function coveredSpans(clip: TimelineClip, track: readonly TimelineClip[]): Array<[number, number]> {
   const end = clip.startFrame + clip.durationFrames;
   const spans = track
-    .filter((other) => other !== clip && (other.startFrame > clip.startFrame || (other.startFrame === clip.startFrame && compareTimelineIds(other.id, clip.id) < 0)))
+    .filter((other) => other !== clip && timelineClipAbove(other, clip))
     .map((other): [number, number] => [Math.max(clip.startFrame, other.startFrame), Math.min(end, other.startFrame + other.durationFrames)])
     .filter(([from, to]) => to > from)
     .sort((a, b) => a[0] - b[0]);
@@ -131,14 +134,14 @@ function gapsOf(track: readonly TimelineClip[]): Array<[number, number]> {
 function fullEntry(clip: TimelineClip, track: readonly TimelineClip[], source: TimelineReadSource): Entry {
   const { document, web } = source;
   const fps = document.settings.fps;
-  const entry = briefEntry(clip, source, Infinity);
+  const entry = briefEntry(clip, source, true);
   const speed = clip.rate.num / clip.rate.den;
   /**
    * The seconds of its material a clip plays, from its in-point.
    * @param from - Its in-point, in seconds of the material.
    * @returns The span.
    */
-  const used = (from: number): number[] => [from, ms(from + secondsOf(clip.durationFrames, fps) * speed)];
+  const used = (from: number): number[] => [from, ms(from + ((clip.durationFrames * fps.den) / fps.num) * speed)];
   if (clip.kind === 'video' || clip.kind === 'audio' || clip.kind === 'image') {
     const file = timelineClipSource(document.sources, clip);
     if (file !== undefined) {
@@ -165,14 +168,11 @@ function fullEntry(clip: TimelineClip, track: readonly TimelineClip[], source: T
   const { transform } = clip;
   const moved = transform.frameX !== 0 || transform.frameY !== 0 || transform.scaleX !== 1 || transform.scaleY !== 1 || transform.rotation !== 0;
   if (moved && timelineClipKind(clip) !== 'audio') {
-    const { x, y } = timelineLayerOffsetPixels(document.settings, transform);
-    /**
-     * A value to one decimal, as the properties panel shows it.
-     * @param value - The value.
-     * @returns It rounded.
-     */
-    const tenth = (value: number): number => Math.round(value * 10) / 10;
-    entry.placement = { x: Math.round(x), y: Math.round(y), scale_x: tenth(transform.scaleX * 100), scale_y: tenth(transform.scaleY * 100), rotation: tenth(transform.rotation) };
+    const v = timelineTransformValues(transform, document.settings);
+    entry.placement = {
+      x: shownTransformValue('x', v.x), y: shownTransformValue('y', v.y), scale_x: shownTransformValue('scaleX', v.scaleX),
+      scale_y: shownTransformValue('scaleY', v.scaleY), rotation: shownTransformValue('rotation', v.rotation),
+    };
   }
   if (clip.kind === 'text') entry.text_size = Math.round(clip.text.size * document.settings.height);
   const covered = coveredSpans(clip, track);
@@ -181,27 +181,41 @@ function fullEntry(clip: TimelineClip, track: readonly TimelineClip[], source: T
 }
 
 /**
- * A clip by kind, name, time and state, its text cut to `keep` characters.
+ * A clip's name as its track shows it: a web copy by the title of what made it.
+ * @param clip - The clip.
+ * @param document - Its document.
+ * @param web - The resolution of its document's web copies.
+ * @param t - The translator.
+ * @returns The name.
+ * @throws {never} Never.
+ */
+export function timelineClipNameOf(clip: TimelineClip, document: TimelineDocumentV1, web: TimelineWebResolution, t: typeof translate): string {
+  const webTitle = clip.kind === 'web-animation' ? webClipView(clip, web, t).title : null;
+  return timelineClipName(clip, { assetName: timelineClipSource(document.sources, clip)?.name ?? null, webTitle }, t);
+}
+
+/**
+ * A clip by kind, name, time and state; brief, its name and text cut short.
  * @param clip - The clip as it plays.
  * @param source - What the read is given.
- * @param keep - How many characters of a text it keeps.
+ * @param full - Whether it goes in full, with its frames and whole text.
  * @returns The entry.
  * @throws {never} Never.
  */
-function briefEntry(clip: TimelineClip, source: TimelineReadSource, keep: number): Entry {
+function briefEntry(clip: TimelineClip, source: TimelineReadSource, full: boolean): Entry {
   const { document, web, t } = source;
   const fps = document.settings.fps;
   const view = clip.kind === 'web-animation' ? webClipView(clip, web, t) : undefined;
-  const name = timelineClipName(clip, { assetName: timelineClipSource(document.sources, clip)?.name ?? null, webTitle: view?.title ?? null }, t);
+  const name = timelineClipNameOf(clip, document, web, t);
   const end = clip.startFrame + clip.durationFrames;
   const entry: Entry = {
     id: clip.id,
     kind: timelineClipKind(clip),
-    name,
+    name: full ? name : cutText(name, BRIEF_TEXT),
     seconds: [secondsOf(clip.startFrame, fps), secondsOf(end, fps)],
   };
-  if (keep === Infinity) entry.frames = [clip.startFrame, end];
-  if (clip.kind === 'text') entry.text = keep === Infinity ? clip.text.body : cutText(clip.text.body, keep);
+  if (full) entry.frames = [clip.startFrame, end];
+  if (clip.kind === 'text') entry.text = full ? clip.text.body : cutText(clip.text.body, BRIEF_TEXT);
   if (clip.kind === 'upload') entry.status = source.uploadState(clip);
   if (view !== undefined && view.state !== 'ready') entry.status = view.state === 'unresolved' ? 'unavailable' : view.status;
   if (clip.id === source.selectedClipId) entry.selected = true;
@@ -277,7 +291,7 @@ export function readTimeline(source: TimelineReadSource, max: number, span?: Sec
         name: track.name,
         id: track.id,
         ...(full && gaps.length > 0 ? { gaps: gaps.map(([from, to]) => [secondsOf(from, fps), secondsOf(to, fps)]) } : {}),
-        clips: track.all.filter((clip) => keep.has(clip)).map((clip) => (full ? fullEntry(clip, track.all, source) : briefEntry(clip, source, BRIEF_TEXT))),
+        clips: track.all.filter((clip) => keep.has(clip)).map((clip) => (full ? fullEntry(clip, track.all, source) : briefEntry(clip, source, false))),
       };
     }),
     ...(notShown.length > 0 ? { not_shown: notShown } : {}),
@@ -298,11 +312,15 @@ export function readTimeline(source: TimelineReadSource, max: number, span?: Sec
     else high = mid - 1;
   }
   const until = listed[low];
-  // Rounded down, so reading on from it never starts after the clip it names.
-  const listedUntil = until === undefined ? 0 : Math.floor((until.startFrame * fps.den * 1000) / fps.num) / 1000;
+  const kept = write(new Set(listed.slice(0, low)), false);
   return {
-    content: write(new Set(listed.slice(0, low)), false),
+    // Past the limit only when not even the tracks fit; it then goes empty, as a canvas does (`fitCanvasContent`).
+    content: kept.length <= max ? kept : '',
     total: whole.length,
-    record: { detail: 'brief', ...counted, clips_listed: low, listed_until_seconds: listedUntil },
+    record: {
+      detail: 'brief', ...counted, clips_listed: low,
+      // Rounded down, so reading on from it never starts after the clip it names.
+      ...(until === undefined ? {} : { listed_until_seconds: secondsOf(until.startFrame, fps, Math.floor) }),
+    },
   };
 }

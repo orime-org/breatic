@@ -405,6 +405,7 @@ export {
   STUDIO_SLUG_BOUNDS,
   loginSchema,
   chatMessageSchema,
+  SELECTED_NODE_NAME_MAX,
   spaceRequestInputSchema,
   sharedSpaceSchema,
   chatDocumentBlockSchema,

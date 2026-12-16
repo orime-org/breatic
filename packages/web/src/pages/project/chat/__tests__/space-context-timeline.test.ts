@@ -85,3 +85,26 @@ describe('a message with a Timeline current', () => {
     expect(view.current_space_id).toBe('t1');
   });
 });
+
+describe('a message with a web copy selected (implementation adversary round 1)', () => {
+  it('names the copy and times it as its track shows it, from the resolution the Timeline holds', () => {
+    const name = docName.timelineSpace(PID, cut.id);
+    const copyId = '20000000-0000-4000-8000-0000000000cc';
+    const copy = {
+      id: copyId, trackId: MAIN, kind: 'web-animation', startFrame: 24, sourceInFrame: 0, durationFrames: 96,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      contentBinding: { baseSourceResultId: '40000000-0000-4000-8000-0000000000cc', operationId: null },
+    };
+    Y.applyUpdate(getDoc(name), Y.encodeStateAsUpdate(seededDoc(timeline([copy as never], [track(MAIN, 0)]))));
+    synced.add(name);
+    const session = getTimelineEditSession(getDoc(name), name);
+    session.setWebResolution({
+      sources: { '40000000-0000-4000-8000-0000000000cc': { executionId: 'e1', spaceId: 'm1', origin: 'web_animation_space', kind: 'web_animation_create', request: 'Logo slides in', durationFrames: 48, fps: { num: 24, den: 1 }, viewport: { width: 1920, height: 1080 } } },
+      executions: {},
+    } as never);
+    session.select(copyId);
+
+    const view = sent().timeline_view as { selected_clip: Record<string, unknown> };
+    expect(view.selected_clip).toMatchObject({ id: copyId, kind: 'web-animation', name: 'Logo slides in', seconds: [1, 3] });
+  });
+});

@@ -344,7 +344,7 @@ export const chatDocumentBlockSchema = z
   .refine((b) => !b.partial || b.text === "", { message: "a partial block carries no text", path: ["text"] });
 
 /** The longest node name a message names a selected node by; an upload's file name is held to the same. */
-const SELECTED_NODE_NAME_MAX = 255;
+export const SELECTED_NODE_NAME_MAX = 255;
 
 /**
  * One node the user has selected on the current canvas, as a message names it

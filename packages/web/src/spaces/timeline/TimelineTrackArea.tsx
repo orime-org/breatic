@@ -52,7 +52,6 @@ const SELECTED_FILL = {
   image: 'bg-[color:var(--color-palette-green-highlight)]', text: 'bg-[color:var(--color-palette-orange-highlight)]', audio: 'bg-[color:var(--color-palette-pink-highlight)]',
 };
 
-
 /** What the track area needs from the editor. */
 interface TimelineTrackAreaProps {
   /** The page's view document (inner#1709). */

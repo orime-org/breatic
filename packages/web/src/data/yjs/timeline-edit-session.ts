@@ -41,6 +41,8 @@ export interface TimelineEditSession {
   playhead: () => number;
   /** Record the playhead frame; nobody is notified, since it moves every frame while playing. */
   setPlayhead: (frame: number) => void;
+  /** The resolution of the document's web-animation references the Timeline last gave (inner#1451). */
+  webResolution: () => TimelineWebResolution;
   endHold: () => void;
   setCanWrite: (canWrite: boolean) => void;
   /** The current resolution of the document's web-animation references, which edits of web copies plan against. */
@@ -258,6 +260,7 @@ function createTimelineEditSession(doc: Y.Doc, name: string): TimelineEditSessio
       refresh();
     },
     playhead: () => playheadFrame,
+    webResolution: () => web,
     setPlayhead(frame) {
       playheadFrame = frame;
     },

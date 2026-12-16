@@ -12,7 +12,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { setLocale, t, type TimelineClip, type TimelineDocumentV1, type TimelineSource, type TimelineWebResolution } from '@breatic/shared';
+import { setLocale, sharedSpaceSchema, t, type TimelineClip, type TimelineDocumentV1, type TimelineSource, type TimelineWebResolution } from '@breatic/shared';
 
 import { readTimeline, type TimelineReadSource } from '@web/pages/project/chat/timeline-read';
 
@@ -307,5 +307,43 @@ describe('a span of seconds', () => {
     const { body } = read(longTimeline(10), 100_000, { from: 17 });
 
     expect(body.tracks.flatMap((track) => track.clips).map((c) => c.id)).toEqual(['c0008', 'c0009']);
+  });
+});
+
+describe('a Timeline read with little or no room left (implementation adversary round 1)', () => {
+  /**
+   * Whether a read goes as the page sends it: the schema takes its listing record.
+   * @param result - The read.
+   * @returns True when a read Space carrying it parses.
+   */
+  const sendable = (result: ReturnType<typeof readTimeline>): boolean => sharedSpaceSchema.safeParse({
+    id: 't1', name: 'Cut', kind: 'timeline', state: 'read', content: result.content, total_chars: result.total, timeline: result.record,
+  }).success;
+
+  it('never goes past the room it is given, even with none', () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: 300 }), fc.integer({ min: 0, max: 20_000 }), (count, max) => {
+      const result = readTimeline(longTimeline(count), max);
+      expect(result.content.length).toBeLessThanOrEqual(max);
+      expect(sendable(result)).toBe(true);
+    }), { numRuns: 60 });
+  });
+
+  it('says where to read on from only when a clip was left out', () => {
+    const empty = readTimeline(sourceOf(documentOf([])), 0);
+    expect(empty.record).toEqual({ detail: 'brief', clips_total: 0, clips_listed: 0 });
+    const none = readTimeline(longTimeline(10), 0);
+    expect(none.record).toMatchObject({ clips_total: 10, clips_listed: 0, listed_until_seconds: 0 });
+  });
+
+  it('cuts a text clip\'s name, its first line, as short as its words when brief', () => {
+    const line = 'x'.repeat(500);
+    const clips = Array.from({ length: 30 }, (_, i) => clip(`t${String(i).padStart(3, '0')}`, 'v2', i * 3, 3, { kind: 'text', text: { body: line, size: 0.1 } }));
+    const source = sourceOf(documentOf(clips));
+    const whole = readTimeline(source, 1_000_000);
+    const { body } = read(source, whole.content.length - 1);
+    for (const entry of body.tracks.flatMap((track) => track.clips)) {
+      expect(String(entry.name).length).toBeLessThan(100);
+      expect(String(entry.text).length).toBeLessThan(100);
+    }
   });
 });
