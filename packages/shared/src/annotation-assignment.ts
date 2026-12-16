@@ -7,9 +7,10 @@
  * Assigning sends the Agent a message carrying the annotation as an
  * `annotation` chat attachment, and writes two replies into the annotation's
  * thread under the assigner's name: one when the message is sent, one when the
- * turn that answers it ends normally. Each reply carries an assignment mark,
- * and collab records `<messageId>:<kind>` on the annotation itself so the same
- * reply is never written twice, by any page, at any time.
+ * turn that answers it ends normally. Each reply's write request carries an
+ * assignment mark, and collab records `<messageId>:<kind>` on the annotation
+ * itself, never on the reply, so the same reply is never written twice, by any
+ * page, at any time.
  */
 
 import { z } from "zod";

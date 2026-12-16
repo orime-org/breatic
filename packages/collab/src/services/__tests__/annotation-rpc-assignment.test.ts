@@ -49,7 +49,7 @@ const redis = vi.hoisted(() => {
       del: async (...keys: string[]): Promise<number> => keys.filter((k) => store.delete(k)).length,
       expire: async (): Promise<number> => 1,
       pexpire: async (): Promise<number> => 1,
-      // The check-and-del release every collab lock uses (`space-count-lock.ts` RELEASE_SCRIPT).
+      // The check-and-del release every collab lock uses (`collab-lock.ts` RELEASE_SCRIPT).
       eval: async (_script: string, _keys: number, key: string, token: string): Promise<number> => {
         if (store.get(key) !== token) return 0;
         store.delete(key);

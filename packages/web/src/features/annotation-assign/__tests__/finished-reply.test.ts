@@ -11,9 +11,10 @@
  * skipped; a locked or deleted sticky or node is skipped too; neither says anything. One page writes one assignment's
  * reply once, however often the check finds it.
  *
- * Exported name assumed: `writeFinishedReply({ projectId, conversationId, messageId, chip })` in
- * `@web/features/annotation-assign/finished-reply`, resolving once the reply landed or was skipped; the Agent's name
- * is read from the conversation at that moment. Locale key assumed: `annotation.assign.finishedReply` (ICU `{name}`).
+ * Exported name: `writeFinishedReply({ projectId, conversationId, knownAs, messageId, chip })` in
+ * `@web/features/annotation-assign/finished-reply`, resolving once the reply landed, failed or was skipped; the Agent
+ * is named as the page holds it at that moment, or by `knownAs` (its title when the history was read) once the
+ * project was left. Locale key assumed: `annotation.assign.finishedReply` (ICU `{name}`).
  *
  * The collab connection is faked at `@web/data/yjs/collab-socket`: the provider answers each annotation request the
  * way collab does for the document as seeded here (a locked sticky is refused CONFLICT, a missing one NOT_FOUND).
