@@ -150,7 +150,8 @@ vi.mock("@breatic/domain", async () => ({
   },
 }));
 
-vi.mock("ai", () => ({ stepCountIs: () => () => false }));
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()), stepCountIs: () => () => false }));
 
 // Partial: whatever else the service reads from its config (the thinking level,
 // inner#1860) comes from the shipped file.

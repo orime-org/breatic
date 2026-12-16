@@ -20,7 +20,8 @@ import {
 import type { ProjectAssetPage, ProjectRegisteredAsset } from "@breatic/shared";
 
 // The app imports provider entry points; these endpoints never invoke a model.
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({
     fullStream: (async function* () {})(),

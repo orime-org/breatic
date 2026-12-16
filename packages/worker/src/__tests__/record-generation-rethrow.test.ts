@@ -55,7 +55,8 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   canvasSpaceDocName: (p: string, s: string) => `project-${p}/canvas-${s}`,
 }));
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   generateText: vi.fn(),
   streamText: vi.fn(),
