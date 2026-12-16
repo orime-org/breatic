@@ -31,7 +31,7 @@ import { useAnnotationNotices } from '@web/features/annotation-mentions/use-anno
 import { useAssignAnnotation } from '@web/features/annotation-assign/assign-host';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
-import { NEW_THREADS, postThreadReply, repliesTo, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
+import { NEW_THREADS, postThreadReply, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -81,7 +81,7 @@ import { commentedElement, mediaNameOf, mediaQuoteOf, sameMediaQuote, type Media
 import { useEditorSnapshot, type SnapshotEditor } from '@web/spaces/document/use-editor-snapshot';
 import { aimSendingComments, onSendingChange, sendingIn, sendingPlace, type SendingPlace } from '@web/spaces/document/document-comment-sending-range';
 import { DocumentCommentSendingCard } from '@web/spaces/document/DocumentCommentSendingCard';
-import { discardAnnotation, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { discardAnnotation, repliesTo, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { revealInTable } from '@web/spaces/document/document-table-reveal';
 import {
   useCommentCards,

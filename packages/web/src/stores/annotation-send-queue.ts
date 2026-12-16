@@ -192,6 +192,26 @@ export function annotationSendGroup(docName: string, target: string): string {
   return `${docName}|${target}`;
 }
 
+/**
+ * The target a comment thread's replies wait under.
+ * @param threadId - The thread.
+ * @returns The target.
+ * @throws {never} Never.
+ */
+export function repliesTo(threadId: string): string {
+  return `thread:${threadId}`;
+}
+
+/**
+ * The target a sticky's replies wait under.
+ * @param nodeId - The sticky.
+ * @returns The target.
+ * @throws {never} Never.
+ */
+export function stickyReplies(nodeId: string): string {
+  return `sticky:${nodeId}`;
+}
+
 /** What a box hands the queue. */
 export interface PostAnnotation {
   docName: string;

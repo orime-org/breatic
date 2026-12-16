@@ -9,7 +9,8 @@
  * Assumed: the entry's trigger carries `data-testid='annotation-assign'` and is named "Assign to Agent".
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import * as React from 'react';
+import { act, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { ProjectRole } from '@breatic/shared';
@@ -21,6 +22,8 @@ import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
 import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
 import { CanvasContext } from '@web/spaces/canvas/canvas-context';
 import { AssignPage, assignToScout, seedAgents } from '@web/test-utils/assign-page';
+import { annotationSendGroup, postAnnotation, resetAnnotationSendQueueForTests, stickyReplies } from '@web/stores/annotation-send-queue';
+import { docName } from '@web/data/yjs/manager';
 import { useCanvasStore } from '@web/stores/canvas';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasSessions } from '@web/stores/canvas-session';
@@ -55,13 +58,14 @@ const sticky = (createdBy = THEM): AnnotationNodeView => ({
 });
 
 /**
- * Mount a sticky for a role.
+ * A sticky as the canvas holds it for a role.
  * @param role - The viewer's role.
  * @param locked - Whether the node is locked.
  * @param data - The sticky.
+ * @returns The page.
  */
-function mount(role: ProjectRole, locked = false, data: AnnotationNodeView = sticky()): void {
-  render(
+function page(role: ProjectRole, locked: boolean, data: AnnotationNodeView): React.JSX.Element {
+  return (
     <TooltipProvider>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <CanvasContext.Provider value={{ projectId: 'p1', spaceId: 's1', readOnly: role === 'viewer', myRole: role, caretProvider: null }}>
@@ -82,8 +86,19 @@ function mount(role: ProjectRole, locked = false, data: AnnotationNodeView = sti
           </CanvasActionsContext.Provider>
         </CanvasContext.Provider>
       </QueryClientProvider>
-    </TooltipProvider>,
+    </TooltipProvider>
   );
+}
+
+/**
+ * Mount a sticky for a role.
+ * @param role - The viewer's role.
+ * @param locked - Whether the node is locked.
+ * @param data - The sticky.
+ * @returns The render result.
+ */
+function mount(role: ProjectRole, locked = false, data: AnnotationNodeView = sticky()): ReturnType<typeof render> {
+  return render(page(role, locked, data));
 }
 
 beforeEach(() => {
@@ -139,5 +154,26 @@ describe('AnnotationSticky — Assign to Agent', () => {
       target: { surface: 'canvas-sticky', nodeId: 'n1' },
       comments: [{ author: 'Rafa', text: 'a cooler shot here' }, { author: 'Mika', text: 'agreed' }],
     });
+  });
+
+  it('shows the assigned reply as one typed here: a long thread moves to its end when it lands, not for someone else\'s', async () => {
+    const replies = Array.from({ length: 8 }, (_, i) => ({ id: `r${String(i)}`, content: `reply ${String(i)}`, createdBy: THEM, createdAt: 1_757_000_060_000 + i }));
+    const note = (extra: string[]): AnnotationNodeView => ({ ...sticky(), replies: [...replies, ...extra.map((id) => ({ id, content: id, createdBy: ME, createdAt: 1_757_000_090_000 }))] });
+    const { rerender } = mount('editor', false, note([]));
+    const viewport = screen.getByTestId('annotation-sticky-replies').querySelector<HTMLElement>('[data-radix-scroll-area-viewport]')!;
+    Object.defineProperty(viewport, 'scrollHeight', { value: 640 });
+    rerender(page('editor', false, note(['theirs'])));
+    expect(viewport.scrollTop).toBe(0);
+    send.mockReturnValueOnce(new Promise(() => undefined));
+    act(() => void postAnnotation({
+      docName: docName.canvasSpace('p1', 's1'),
+      group: annotationSendGroup(docName.canvasSpace('p1', 's1'), stickyReplies('n1')),
+      write: { type: 'annotation:sticky:reply', payload: { nodeId: 'n1', body: 'assigned', assignment: { messageId: 'm1', kind: 'assigned' } } },
+      text: 'assigned',
+      failedMessage: 'failed',
+    }));
+    rerender(page('editor', false, note(['theirs', 'assigned'])));
+    expect(viewport.scrollTop).toBe(640);
+    resetAnnotationSendQueueForTests();
   });
 });

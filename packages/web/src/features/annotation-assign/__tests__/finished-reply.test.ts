@@ -109,7 +109,7 @@ import {
 } from '@breatic/shared';
 import { getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { toast } from '@web/lib/toast';
-import { annotationSendGroup, resetAnnotationSendQueueForTests, retryAnnotation, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { annotationSendGroup, resetAnnotationSendQueueForTests, retryAnnotation, stickyReplies, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { writeFinishedReply } from '@web/features/annotation-assign/finished-reply';
 
@@ -396,7 +396,7 @@ const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
  * The notes the queue holds for the open sticky.
  * @returns Them.
  */
-const queuedAnnotations = (): readonly QueuedAnnotation[] => renderHook(() => useQueuedAnnotations(annotationSendGroup(CANVAS, 'sticky:n1'))).result.current;
+const queuedAnnotations = (): readonly QueuedAnnotation[] => renderHook(() => useQueuedAnnotations(annotationSendGroup(CANVAS, stickyReplies('n1')))).result.current;
 
 /** The data map of a seeded node. */
 const dataOf = (nodeId: string): Y.Map<unknown> => getDoc(CANVAS).getMap<Y.Map<unknown>>(CANVAS_NODES_KEY).get(nodeId)!.get('data') as Y.Map<unknown>;

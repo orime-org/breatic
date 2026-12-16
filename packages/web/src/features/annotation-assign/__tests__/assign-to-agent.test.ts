@@ -55,6 +55,7 @@ import { chatSessionFor, evictAllChatSessions } from '@web/stores/chat-sessions'
 import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+import { watchChatMishaps } from '@web/stores/chat-mishaps';
 import { useUIStore } from '@web/stores/ui';
 import { stubRunWire } from '@web/test-utils/chat-run-wire';
 import { assignToAgent } from '@web/features/annotation-assign/assign-to-agent';
@@ -131,7 +132,7 @@ beforeEach(() => {
   vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ conversation: { id: AGENT } as never, messages: [], hasMore: false });
   vi.spyOn(chatApi, 'sync').mockResolvedValue(IDLE);
   vi.spyOn(chatApi, 'sendMessage').mockResolvedValue(answer('start'));
-  vi.spyOn(conversationRuntime, 'switchTo').mockResolvedValue(undefined);
+  vi.spyOn(conversationRuntime, 'switchTo').mockResolvedValue('landed');
   vi.spyOn(chatLive, 'send');
   chatSessionFor({ projectId: PROJECT, conversationId: AGENT, history: [], onTitled: () => {} });
   nameAgent('Scout');
@@ -163,7 +164,7 @@ describe('assignToAgent — the message', () => {
 
   it('switches to the Agent before it sends', async () => {
     const order: string[] = [];
-    vi.mocked(conversationRuntime.switchTo).mockImplementation(async () => { order.push('switch'); });
+    vi.mocked(conversationRuntime.switchTo).mockImplementation(async () => { order.push('switch'); return 'landed'; });
     vi.mocked(chatApi.sendMessage).mockImplementation(async () => { order.push('send'); return answer('start'); });
     await assign(STICKY);
     expect(order).toEqual(['switch', 'send']);
@@ -174,6 +175,40 @@ describe('assignToAgent — the message', () => {
     await assign(STICKY);
     expect(sentBodies()[0].message).toBe('请按这条批注处理。');
     expect(sentBodies()[0].message).toBe(t('annotation.assign.instruction'));
+  });
+});
+
+describe('assignToAgent — an Agent that cannot be opened', () => {
+  it('stops there when the Agent is gone, its failure said once', async () => {
+    vi.mocked(conversationRuntime.switchTo).mockRestore();
+    const gone = new ApiException({ status: 404, message: 'Conversation not found', fromServer: true });
+    vi.mocked(chatApi.readConversation).mockRejectedValue(gone);
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(gone);
+    useConversationRuntime.setState({ currentByProject: { [PROJECT]: 'another' } });
+    const told: unknown[] = [];
+    const stop = watchChatMishaps((m) => told.push(m));
+    const said = vi.spyOn(toast, 'error');
+    await assign(STICKY);
+    stop();
+    expect(told).toEqual([expect.objectContaining({ kind: 'gone', deliberate: true })]);
+    expect(chatApi.sendMessage).not.toHaveBeenCalled();
+    expect(said).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('still sends when the user moved on to another Agent before this one opened', async () => {
+    vi.mocked(conversationRuntime.switchTo).mockRestore();
+    useConversationRuntime.setState({ currentByProject: { [PROJECT]: 'another' } });
+    let land!: () => void;
+    vi.mocked(chatApi.readConversation).mockImplementationOnce(
+      () => new Promise((resolve) => { land = () => resolve({ conversation: { id: AGENT } as never, messages: [], hasMore: false }); }),
+    );
+    const done = assign(STICKY);
+    await vi.waitFor(() => expect(chatApi.readConversation).toHaveBeenCalledTimes(1));
+    await conversationRuntime.switchTo(PROJECT, 'another');
+    land();
+    await done;
+    expect(chatApi.sendMessage).toHaveBeenCalledTimes(1);
   });
 });
 

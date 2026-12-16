@@ -39,7 +39,8 @@ export async function assignToAgent(assignment: Assignment): Promise<void> {
   // Read at the press, as a send from the box reads them.
   const spaces = await assignment.readSpaces();
   useUIStore.getState().setChatPanelCollapsed(false);
-  await conversationRuntime.switchTo(projectId, conversationId);
+  // An Agent that cannot be opened has been said by now; one the user moved on from still gets the message.
+  if ((await conversationRuntime.switchTo(projectId, conversationId)) === 'failed') return;
   if (spaces === null) {
     chatAttachments.say({ key: 'sendUnavailable' });
     return;

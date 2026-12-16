@@ -31,7 +31,7 @@ import { waitForFirstSync } from '@web/data/yjs/wait-for-first-sync';
 import type { ThreadComment } from '@web/features/annotation-mentions/notice-recipients';
 import { sendAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { toast } from '@web/lib/toast';
-import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { annotationSendGroup, postAnnotation, repliesTo, stickyReplies } from '@web/stores/annotation-send-queue';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 
 /**
@@ -197,7 +197,7 @@ export async function writeAssignmentReply(reply: AssignmentReply): Promise<void
     };
     postAnnotation({
       docName: name,
-      group: annotationSendGroup(name, target.surface === 'canvas-sticky' ? `sticky:${target.nodeId}` : `thread:${target.threadId}`),
+      group: annotationSendGroup(name, target.surface === 'canvas-sticky' ? stickyReplies(target.nodeId) : repliesTo(target.threadId)),
       write,
       text,
       failedMessage,
