@@ -33,6 +33,10 @@ export interface MoveableMockProps {
   onScaleStart?: Handler;
   onScale?: Handler;
   onScaleEnd?: Handler;
+  resizable?: boolean;
+  onResizeStart?: Handler;
+  onResize?: Handler;
+  onResizeEnd?: Handler;
   onRotateStart?: Handler;
   onRotate?: Handler;
   onRotateEnd?: Handler;
@@ -224,6 +228,33 @@ export const gesture = {
    * @param lastEvent - The last move.
    */
   scaleEnd(lastEvent?: Record<string, unknown>): void { emit('onScaleEnd', end(lastEvent)); },
+  /**
+   * Press a resize handle.
+   * @param direction - Its direction: a corner has two non-zero parts, an edge one.
+   */
+  resizeStart(direction: readonly [number, number]): void { emit('onResizeStart', { ...start(), direction: [...direction], dragStart: start(), setOrigin: vi.fn(), setMin: vi.fn(), setMax: vi.fn() }); },
+  /**
+   * Move a resize handle.
+   * @param size - The width and height now, in display pixels.
+   * @param direction - The handle's direction.
+   * @param translate - Where the box's top-left now sits, in display pixels.
+   * @returns The event sent.
+   */
+  resize(size: readonly [number, number], direction: readonly [number, number], translate: readonly [number, number] = [0, 0]): Record<string, unknown> {
+    const drag = dragEvent(translate, [0, 0]);
+    const event = {
+      target: target(), currentTarget: null, inputEvent: input('mousemove'), isPinch: false, direction: [...direction],
+      width: size[0], height: size[1], offsetWidth: size[0], offsetHeight: size[1], boxWidth: size[0], boxHeight: size[1],
+      dist: [...size], delta: [...size], drag, transform: String(drag.transform),
+    };
+    emit('onResize', event);
+    return event;
+  },
+  /**
+   * Release a resize handle.
+   * @param lastEvent - The last move.
+   */
+  resizeEnd(lastEvent?: Record<string, unknown>): void { emit('onResizeEnd', end(lastEvent)); },
   /** Press the rotation handle. */
   rotateStart(): void { emit('onRotateStart', { ...start(), dragStart: start() }); },
   /**
@@ -262,4 +293,41 @@ export const gesture = {
     emit('onClick', { target: proxy, currentTarget: null, inputEvent: event, inputTarget: proxy, moveableTarget: proxy, isTarget: true, containsTarget: true, isDouble: false });
     return event;
   },
+};
+
+/**
+ * One gesture on the handles told by where the pointer is, for a caller that reads the pointer itself (the canvas's
+ * selection frame) rather than Moveable's translates. Each step carries its pointer as the input event's client point.
+ */
+export const pointerGesture = {
+  /**
+   * Press inside the box.
+   * @param client - Where the pointer is.
+   */
+  dragStart(client: readonly [number, number]): void { emit('onDragStart', { ...start(), inputEvent: input('mousedown', client[0], client[1]) }); },
+  /**
+   * Move the pressed box.
+   * @param client - Where the pointer is.
+   */
+  drag(client: readonly [number, number]): void { emit('onDrag', { ...dragEvent([0, 0], [0, 0]), inputEvent: input('mousemove', client[0], client[1]) }); },
+  /** Release the box after it moved. */
+  dragEnd(): void { emit('onDragEnd', end({})); },
+  /**
+   * Press a resize handle.
+   * @param direction - Its direction.
+   * @param client - Where the pointer is.
+   */
+  resizeStart(direction: readonly [number, number], client: readonly [number, number]): void {
+    emit('onResizeStart', { ...start(), direction: [...direction], dragStart: start(), inputEvent: input('mousedown', client[0], client[1]), setOrigin: vi.fn(), setMin: vi.fn(), setMax: vi.fn() });
+  },
+  /**
+   * Move a resize handle.
+   * @param direction - Its direction.
+   * @param client - Where the pointer is.
+   */
+  resize(direction: readonly [number, number], client: readonly [number, number]): void {
+    emit('onResize', { target: target(), currentTarget: null, inputEvent: input('mousemove', client[0], client[1]), isPinch: false, direction: [...direction], width: 0, height: 0, offsetWidth: 0, offsetHeight: 0, dist: [0, 0], delta: [0, 0], drag: dragEvent([0, 0], [0, 0]), transform: '' });
+  },
+  /** Release a resize handle after it moved. */
+  resizeEnd(): void { emit('onResizeEnd', end({})); },
 };

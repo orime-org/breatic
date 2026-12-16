@@ -7,10 +7,10 @@ import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentat
 import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
 import { getLocale, newId } from '@breatic/shared';
-import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, videoExpandLayout, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
-import { Input } from '@web/components/ui/input';
+import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { secondsLabel, useShownTime, VideoPlaybackStrip, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import type { SourceRangePlayback } from '@web/spaces/canvas/video-presentation/play-source-range';
@@ -23,6 +23,8 @@ import { toast } from '@web/lib/toast';
 import { PARAM_OPTION_CLASS } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { EXPAND_RATIOS, frameForRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
+import { ExpandSizeRow } from '@web/spaces/canvas/mini-tool/ExpandSizeRow';
+import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { currentPeopleResult, editDialogue, overPeopleLimit, transitionHostInputId, type EraseTrackingStatus } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 import { PreviewImg } from '@web/components/PreviewImg';
@@ -295,74 +297,29 @@ function TransitionsInput(props: VideoToolControlsProps): React.JSX.Element {
     {input === undefined || props.onEditTimeline === undefined ? null : <Button variant='outline' size='sm' onClick={props.onEditTimeline}>{t('canvas.miniTool.videoUI.editTimeline')}</Button>}</>;
 }
 
-interface NumericProps {
-  value: number;
-  label: string;
-  testId: string;
-  min: number;
-  max?: number;
-  exclusiveMin?: boolean;
-  exclusiveMax?: boolean;
-  disabled: boolean;
-  onChange: (value: number) => void;
-  /** Reports whether the shown text is invalid, and whether that is a number past `max`. */
-  onInvalidChange?: (key: string, invalid: boolean, overMax?: boolean) => void;
-  /** Shows the stored value unmarked even outside the limits; typed text is still checked. */
-  storedUnmarked?: boolean;
-  /** Marks the field invalid whatever it holds, as a value found outside the selected version is. */
-  marked?: boolean;
-  /** Called when the field loses focus; with it, Enter also leaves the field. */
-  onSettle?: () => void;
-}
-
-/**
- * Retains partial numeric edits while only committing valid persisted values.
- * @throws {never} Never.
- * @param props - The current values and the callbacks that own edits.
- * @returns The current value derived from these inputs.
- */
-export function VideoNumericInput(props: NumericProps): React.JSX.Element {
-  const { value: persisted, testId, onInvalidChange } = props;
-  const [text, setText] = React.useState(String(props.value));
-  const written = React.useRef(props.value);
-  const onChange = React.useRef(props.onChange);
-  onChange.current = props.onChange;
-  const shown = text.trim() === '' ? NaN : Number(text);
-  const overMax = Number.isFinite(shown) && props.max !== undefined && (shown > props.max || props.exclusiveMax === true && shown === props.max);
-  const invalid = !Number.isFinite(shown) || shown < props.min || (props.exclusiveMin === true && shown === props.min) || overMax;
-  // The one writer: the shown number once it is accepted and not yet written, after a keystroke or after a limit moved
-  // under refused text. Declared before the sync below, so in the commit where the stored value changes elsewhere the
-  // shown text is not written back over it.
-  React.useEffect(() => {
-    if (!invalid && shown !== written.current) {
-      written.current = shown;
-      onChange.current(shown);
-    }
-  }, [invalid, shown]);
-  React.useEffect(() => {
-    if (persisted !== written.current) {
-      written.current = persisted;
-      setText(String(persisted));
-    }
-  }, [persisted]);
-  // Reported under the field's current key whenever the shown text, a limit or the key changes, so a row that moves to
-  // another position or a limit that moves under the text still blocks the run.
-  React.useEffect(() => {
-    onInvalidChange?.(testId, invalid, overMax);
-    return () => onInvalidChange?.(testId, false);
-  }, [onInvalidChange, testId, invalid, overMax]);
-  const { onSettle } = props;
-  return <Input type='text' inputMode='decimal' autoComplete='off' value={text} aria-label={props.label} data-testid={props.testId} aria-invalid={props.marked === true || invalid && !(props.storedUnmarked === true && shown === persisted)} disabled={props.disabled} className='h-[var(--control-height)] min-w-0 px-2 text-xs tabular-nums md:text-xs' onBlur={onSettle} onKeyDown={(event) => {
-    if (event.key === 'Enter' && onSettle !== undefined) event.currentTarget.blur();
-  }} onChange={(event) => setText(event.currentTarget.value)} />;
-}
-
 interface PromptProps {
   value: string;
   placeholder: string;
   disabled: boolean;
   /** Writes the field's whole text to the draft, with the field's current focus. */
   onCommit: (text: string, focus: symbol) => void;
+}
+
+/**
+ * The video expand result's size, from the frame as it is dragged (the session's) and the draft's frame otherwise, each
+ * side rounded up to even as the run lays it out (`videoExpandLayout`).
+ * @param props - The draft's frame and the source's size.
+ * @param props.frame - The draft's frame.
+ * @param props.source - The source's size.
+ * @param props.source.width - Its width.
+ * @param props.source.height - Its height.
+ * @returns The row.
+ * @throws {never} Never.
+ */
+function VideoExpandSize({ frame, source }: { frame: VideoToolDraftById['video.expand']['params']['frame']; source: { width: number; height: number } }): React.JSX.Element {
+  const live = useCanvasSession((s) => (s.miniTool?.toolId === 'video.expand' ? s.miniTool.expand?.frame : undefined));
+  const result = videoExpandLayout(live ?? frame, source, Infinity);
+  return <ExpandSizeRow width={result.width} height={result.height} />;
 }
 
 /**
@@ -402,8 +359,9 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
     case 'video.transitions': return <TransitionsInput {...props} />;
     case 'video.expand': {
       const draft = props.draft as VideoToolDraftById['video.expand'];
-      // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid.
-      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? t('common.freeRatio') : ratio}</Button>)}</div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
+      // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid. The result's size
+      // is read under the ratios, as the image expand reads it (inner#2263); the frame on the node carries no label.
+      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? t('common.freeRatio') : ratio}</Button>)}</div><div className='mt-2'><VideoExpandSize frame={draft.params.frame} source={draft.source.mediaInfo} /></div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
     }
     case 'video.erase': {
       const draft = props.draft as VideoToolDraftById['video.erase'];
@@ -419,9 +377,6 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       const analysisOff = props.disabled || props.analysing || props.analysisDisabled === true;
       // The range is grid frames; the strip and the fields show it in seconds (frames-split §7.16 range row).
       const shownRange = grid === null ? null : { start: gridSeconds(grid, range.start), end: gridSeconds(grid, range.end) };
-      // The fields show them rounded up to the millisecond, as the split cut rows do (`cutRowSeconds`); a rounded time typed
-      // back covers the same frame, and the grid end rounded up is still the grid end.
-      const fieldRange = shownRange === null ? null : { start: cutRowSeconds(shownRange.start), end: cutRowSeconds(shownRange.end) };
       /**
        * Commits a new range, given in seconds, as the grid frames it covers.
        * @param next - The range.
@@ -440,11 +395,8 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       return <>
         <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
           aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}
-          {...(shownRange === null ? {} : { range: shownRange, onRangeChange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange') })} {...(grid === null ? {} : { rangeStep: gridSeconds(grid, 1) })} disabled={props.disabled} />
-        {shownRange === null || fieldRange === null || grid === null ? null : <div className='grid grid-cols-2 gap-2'>
-          <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span><VideoNumericInput value={fieldRange.start} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' exclusiveMax min={0} max={fieldRange.end} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(start) => setRange({ ...shownRange, start })} /></label>
-          <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeEnd')}</span><VideoNumericInput value={fieldRange.end} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' exclusiveMin min={fieldRange.start} max={cutRowSeconds(gridDuration(grid))} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(end) => setRange({ ...shownRange, end })} /></label>
-        </div>}
+          {...(shownRange === null || grid === null ? {} : { range: shownRange, onRangeChange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange'), rangeStep: gridSeconds(grid, 1), rangeEndMax: gridDuration(grid) })}
+          rangeMarked={props.outsideMarked} onRangeInvalidChange={props.onInvalidChange} disabled={props.disabled} />
         <div className='flex items-center gap-2 text-xs text-muted-foreground'>
           <span aria-hidden='true' className={`size-2 shrink-0 rounded-full ${props.trackingStatus === 'tracked' ? 'bg-status-success' : 'bg-muted-foreground'}`} />
           <span data-testid='video-tracking-status'>{t(TRACKING_STATUS_KEY[props.trackingStatus ?? 'draw'])}</span>
@@ -538,17 +490,6 @@ function withRowIds(previous: readonly CutRow[], values: readonly number[]): Cut
     const at = free.findIndex((row) => row.value === value);
     return { id: at < 0 ? newId() : free.splice(at, 1)[0]!.id, value };
   });
-}
-
-/**
- * A cut's frame start as its row shows it: rounded up to the millisecond, which stays inside that frame at any rate up to
- * 1000 fps, so the shown time typed back covers the same frame; the tolerance keeps an exact millisecond from rounding up.
- * @param seconds - The frame start.
- * @returns The shown seconds.
- * @throws {never} Never.
- */
-function cutRowSeconds(seconds: number): number {
-  return Math.ceil(seconds * 1000 - 1e-6) / 1000;
 }
 
 /**
@@ -742,9 +683,9 @@ function VideoCutEditor(props: VideoToolControlsProps & { grid: VideoPlanGrid })
       {outside.map((cut, index) => <span key={cut} data-testid={`video-cut-outside-marker-${index}`} className={`pointer-events-none absolute inset-y-0 right-0 border-r ${props.outsideMarked === true ? 'border-status-error' : 'border-status-selected'}`} />)}
     </VideoPlaybackStrip>
     <div className='flex items-center justify-between gap-2'><span data-testid='video-cut-count' className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.cutSummary', { cuts: segments.length - 1, segments: segments.length })}</span><AddCutButton grid={grid} starts={snapped} presentedTime={props.presentedTime} liveClock={props.liveClock} disabled={props.disabled} onAdd={add} /></div>
-    {rows.length === 0 && outside.length === 0 ? <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.noCuts')}</p> : <ScrollArea className='max-h-48' viewportClassName='max-h-48'><div className='grid gap-2'>{rows.map(({ id, value: cut }, index) => <div key={id} className='flex items-center gap-2'><span className='text-xs'>{index + 1}</span><VideoNumericInput value={cutRowSeconds(cut)} label={`${t('canvas.miniTool.videoUI.cutPoint')} ${index + 1}`} testId={`video-cut-${index}`} min={0} exclusiveMin max={duration} exclusiveMax disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(value) => type(id, value)} onSettle={settle} /><span className='text-xs'>s</span><Button variant='ghost' size='compact' disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeCut')} onMouseDown={(event) => event.preventDefault()} onClick={() => remove(id)}><Trash2 className='size-3.5' /></Button></div>)}
+    {rows.length === 0 && outside.length === 0 ? <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.noCuts')}</p> : <ScrollArea className='max-h-48' viewportClassName='max-h-48'><div className='grid gap-2'>{rows.map(({ id, value: cut }, index) => <div key={id} className='flex items-center gap-2'><span className='text-xs'>{index + 1}</span><VideoNumericInput value={fieldSeconds(cut)} label={`${t('canvas.miniTool.videoUI.cutPoint')} ${index + 1}`} testId={`video-cut-${index}`} min={0} exclusiveMin max={duration} exclusiveMax disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(value) => type(id, value)} onSettle={settle} /><span className='text-xs'>s</span><Button variant='ghost' size='compact' disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeCut')} onMouseDown={(event) => event.preventDefault()} onClick={() => remove(id)}><Trash2 className='size-3.5' /></Button></div>)}
       {/* A cut outside the grid shows its stored time until the user moves or removes it, marked invalid once Apply to this video found it (demo decision D9). */}
-      {outside.map((cut, index) => <div key={cut} className='flex items-center gap-2'><span className='text-xs'>{rows.length + index + 1}</span><VideoNumericInput value={cutRowSeconds(gridSeconds(grid, cut))} label={`${t('canvas.miniTool.videoUI.cutPoint')} ${rows.length + index + 1}`} testId={`video-cut-outside-${index}`} min={0} exclusiveMin max={duration} exclusiveMax storedUnmarked={props.outsideMarked !== true} disabled={props.disabled} onChange={(value) => { outsideTyped.current.set(cut, value); }} onSettle={() => { const time = outsideTyped.current.get(cut); if (time !== undefined) replaceOutside(cut, time); }} /><span className='text-xs'>s</span><Button variant='ghost' size='compact' data-testid={`video-cut-outside-remove-${index}`} disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeCut')} onMouseDown={(event) => event.preventDefault()} onClick={() => replaceOutside(cut, null)}><Trash2 className='size-3.5' /></Button></div>)}</div></ScrollArea>}
+      {outside.map((cut, index) => <div key={cut} className='flex items-center gap-2'><span className='text-xs'>{rows.length + index + 1}</span><VideoNumericInput value={fieldSeconds(gridSeconds(grid, cut))} label={`${t('canvas.miniTool.videoUI.cutPoint')} ${rows.length + index + 1}`} testId={`video-cut-outside-${index}`} min={0} exclusiveMin max={duration} exclusiveMax storedUnmarked={props.outsideMarked !== true} disabled={props.disabled} onChange={(value) => { outsideTyped.current.set(cut, value); }} onSettle={() => { const time = outsideTyped.current.get(cut); if (time !== undefined) replaceOutside(cut, time); }} /><span className='text-xs'>s</span><Button variant='ghost' size='compact' data-testid={`video-cut-outside-remove-${index}`} disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.removeCut')} onMouseDown={(event) => event.preventDefault()} onClick={() => replaceOutside(cut, null)}><Trash2 className='size-3.5' /></Button></div>)}</div></ScrollArea>}
     <div className='flex min-h-8 overflow-hidden rounded-chrome border border-border'>{segments.map((segment) => <Button key={segment.outputIndex} variant={null} size={null} data-testid={`video-segment-${segment.outputIndex}`} disabled={props.onPlayRange === undefined} className='min-w-0 rounded-none border-r border-border bg-accent px-1 py-2 text-xs last:border-r-0 hover-enabled:bg-accent-strong' style={{ flexGrow: segment.end - segment.start, flexBasis: 0 }} onClick={() => preview(segment.start, segment.end)}>{segment.outputIndex + 1}</Button>)}</div>
     {previewing === null ? null : <div data-testid='video-segment-preview' className='flex items-center justify-between gap-2 text-xs text-muted-foreground'><span className='tabular-nums'>{t('canvas.miniTool.videoUI.segmentPreview', { start: secondsLabel(previewing.start), end: secondsLabel(previewing.end) })}</span><Button variant='outline' size='compact' onClick={() => playback.current?.stop()}>{t('canvas.miniTool.videoUI.stopPreview')}</Button></div>}
     {playFailed ? <p className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.mediaError')}</p> : null}

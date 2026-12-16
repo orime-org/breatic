@@ -3,13 +3,12 @@
 
 /**
  * What the crop overlays share: how a node's croppable element is found and
- * measured, and where the eight handles sit. The mini-tool crop and the expand
- * frame draw over that element (inner#888 §7.4).
+ * measured, and the press area of a small marker on it. The mini-tool crop and
+ * the expand frame draw over that element (inner#888 §7.4).
  */
 
 import { originalUrlFor } from '@breatic/shared';
 
-import type { CropHandle } from '@web/lib/crop-math';
 import { videoOfDisplay } from '@web/spaces/canvas/video-presentation/video-display-geometry';
 
 /** A node's croppable media, one selector per element kind. */
@@ -129,18 +128,7 @@ export function originalSrc(el: Element): string | null {
   return src === null ? null : originalUrlFor(src);
 }
 
-/** A resize handle's press area: 24 px around its 8 px square, the WCAG 2.2 minimum target size (SC 2.5.8). */
+/** A marker's press area, 8 px past its inside: 26 px for the 12 px erase point, over the WCAG 2.2 minimum target size (SC 2.5.8). */
 export const HANDLE_HIT_AREA = 'before:absolute before:-inset-2';
 
-/** The eight resize handles with their anchor and press-area classes (compass layout). */
-export const CROP_HANDLES: ReadonlyArray<{ id: CropHandle; className: string }> = ([
-  { id: 'nw', className: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize' },
-  { id: 'n', className: 'left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 cursor-ns-resize' },
-  { id: 'ne', className: 'right-0 top-0 translate-x-1/2 -translate-y-1/2 cursor-nesw-resize' },
-  { id: 'e', className: 'right-0 top-1/2 translate-x-1/2 -translate-y-1/2 cursor-ew-resize' },
-  { id: 'se', className: 'bottom-0 right-0 translate-x-1/2 translate-y-1/2 cursor-nwse-resize' },
-  { id: 's', className: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 cursor-ns-resize' },
-  { id: 'sw', className: 'bottom-0 left-0 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize' },
-  { id: 'w', className: 'left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize' },
-] as const).map((handle) => ({ ...handle, className: `${handle.className} ${HANDLE_HIT_AREA}` }));
 

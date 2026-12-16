@@ -10,9 +10,16 @@
 
 import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@breatic/shared';
+import { handleProps, moveableMock, pointerGesture, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { VideoToolNodeOverlay } from '../video/VideoToolNodeOverlay';
+
+vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
+// The overlay lays the selection out in its own pixels (100 x 100 here), which jsdom does not measure.
+vi.mock('@web/lib/use-box-size', () => ({ useBoxSize: () => ({ width: 100, height: 100 }) }));
+
+beforeEach(() => resetMoveableMock());
 
 const region = { box: null, points: [] };
 const props = { region, revision: 'revision-a', sourceEpoch: 1, seekEpoch: 1, disabled: false };
@@ -23,42 +30,42 @@ describe('source selection gesture ownership', () => {
     render(<VideoToolNodeOverlay {...props} onRegion={onRegion} />);
     const root = screen.getByTestId('video-tool-node-overlay');
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
-    const layer = screen.getByTestId('video-tool-region-gesture');
+    const layer = screen.getByTestId('video-tool-region-layer');
     fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(layer, { pointerId: 1, clientX: 60, clientY: 80 });
     expect(onRegion).toHaveBeenCalledTimes(0);
     fireEvent.pointerUp(layer, { pointerId: 1 });
     expect(onRegion).toHaveBeenCalledTimes(1);
-    expect(onRegion).toHaveBeenCalledWith({ box: { x: 0.1, y: 0.2, width: 0.5, height: 0.6000000000000001 }, points: [] });
+    expect(onRegion).toHaveBeenCalledWith({ box: { x: 0.1, y: 0.2, width: 0.5, height: 0.6 }, points: [] });
   });
   it('keeps a remote revision after a stale pointer finishes', () => {
     const onRegion = vi.fn();
     const { rerender } = render(<VideoToolNodeOverlay {...props} onRegion={onRegion} />);
     const root = screen.getByTestId('video-tool-node-overlay');
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
-    const layer = screen.getByTestId('video-tool-region-gesture');
+    const layer = screen.getByTestId('video-tool-region-layer');
     fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(layer, { pointerId: 1, clientX: 60, clientY: 80 });
     rerender(<VideoToolNodeOverlay {...props} revision='revision-b' onRegion={onRegion} />);
-    fireEvent.pointerUp(screen.getByTestId('video-tool-region-gesture'), { pointerId: 1 });
+    fireEvent.pointerUp(screen.getByTestId('video-tool-region-layer'), { pointerId: 1 });
     expect(onRegion).toHaveBeenCalledTimes(0);
   });
 });
 
 // Execution design §10.3 overlay paragraph and line 1020, demo video-controls.tsx SelectionOverlay: once tracked, the
-// selection box itself turns the success colour and follows the object, keeping its move cursor and four resize handles;
+// selection box itself turns the success colour and follows the object, keeping the shared frame's eight handles (inner#2263);
 // editing it edits the selection. Without a tracked box (outside the range, stale) the user's selection is shown.
 describe('the tracked selection box (D6)', () => {
   const selected = { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] };
   const tracked = { x: 0.5, y: 0.25, width: 0.25, height: 0.5 };
 
-  it('draws the selection box at the tracked place in the success colour, with its move cursor and four handles', () => {
-    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} />);
-    const box = screen.getByTestId('video-tool-region-box');
-    expect(box.className).toContain('border-status-success');
+  it('draws the selection box at the tracked place in the success colour, with its move cursor and eight handles', () => {
+    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} onRegion={vi.fn()} />);
+    const box = screen.getByTestId('video-tool-region-rect');
+    expect(screen.getByTestId('video-tool-region-tint').className).toContain('bg-status-success/10');
     expect(box.className).toContain('cursor-move');
-    expect(box.style).toMatchObject({ left: '50%', top: '25%', width: '25%', height: '50%' });
-    expect(box.querySelectorAll('[data-region-handle]')).toHaveLength(4);
+    expect(box.style).toMatchObject({ left: '50px', top: '25px', width: '25px', height: '50px' });
+    expect(handleProps().renderDirections).toHaveLength(8);
   });
 
   it('moves the box from where it is shown, which edits the selection', () => {
@@ -66,18 +73,16 @@ describe('the tracked selection box (D6)', () => {
     render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} onRegion={onRegion} />);
     const root = screen.getByTestId('video-tool-node-overlay');
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
-    const box = screen.getByTestId('video-tool-region-box');
-    fireEvent.pointerDown(box, { button: 0, pointerId: 1, clientX: 60, clientY: 50 });
-    fireEvent.pointerMove(box, { pointerId: 1, clientX: 50, clientY: 40 });
-    fireEvent.pointerUp(box, { pointerId: 1 });
-    expect(onRegion).toHaveBeenCalledExactlyOnceWith({ box: { x: 0.4, y: 0.15000000000000002, width: 0.25, height: 0.5 }, points: [] });
+    pointerGesture.dragStart([60, 40]);
+    pointerGesture.drag([50, 30]);
+    pointerGesture.dragEnd();
+    expect(onRegion).toHaveBeenCalledExactlyOnceWith({ box: { x: 0.4, y: 0.15, width: 0.25, height: 0.5 }, points: [] });
   });
 
   it('shows the user\'s selection in the selection colour when there is no tracked box', () => {
-    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={null} />);
-    const box = screen.getByTestId('video-tool-region-box');
-    expect(box.className).toContain('border-status-selected');
-    expect(box.style).toMatchObject({ left: '10%', top: '10%' });
+    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={null} onRegion={vi.fn()} />);
+    expect(screen.getByTestId('video-tool-region-tint').className).toContain('bg-status-selected/10');
+    expect(screen.getByTestId('video-tool-region-rect').style).toMatchObject({ left: '10px', top: '10px' });
   });
 });
 
@@ -92,13 +97,11 @@ describe('the video without a reset button', () => {
   });
 });
 
-// Visual adversary round 1 item 1: each corner handle keeps its 8 px look and takes presses over a 24 px area.
-describe('the selection box corner handles', () => {
-  it('take presses over a 24 px area around the visible square', () => {
+// Visual adversary round 1 item 1, inner#2263: the handles are the shared frame's, 8 px with a 24 px target in its stylesheet.
+describe('the selection box handles', () => {
+  it('are the shared selection frame\'s', () => {
     render(<VideoToolNodeOverlay {...props} region={{ box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] }} onRegion={vi.fn()} />);
-    const handles = document.querySelectorAll('[data-region-handle]');
-    expect(handles).toHaveLength(4);
-    for (const handle of handles) expect(handle.className).toContain('before:-inset-2');
+    expect(String(handleProps().className)).toContain('selection-frame');
   });
 });
 
@@ -152,12 +155,13 @@ describe('a disabled overlay', () => {
     render(<VideoToolNodeOverlay {...props} disabled region={{ box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] }} onRegion={onRegion} />);
     const root = screen.getByTestId('video-tool-node-overlay');
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
-    const layer = screen.getByTestId('video-tool-region-gesture');
+    const layer = screen.getByTestId('video-tool-region-layer');
     fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(layer, { pointerId: 1, clientX: 60, clientY: 80 });
     fireEvent.pointerUp(layer, { pointerId: 1 });
     expect(onRegion).not.toHaveBeenCalled();
-    // The box stays where the selection is.
-    expect(screen.getByTestId('video-tool-region-box').style).toMatchObject({ left: '10%', top: '10%', width: '20%', height: '20%' });
+    // The box stays where the selection is, with no handles to move it.
+    expect(screen.getByTestId('video-tool-region-rect').style).toMatchObject({ left: '10px', top: '10px', width: '20px', height: '20px' });
+    expect(moveableMock.mounted).toBe(0);
   });
 });

@@ -8,7 +8,7 @@
  *   keystrokes of one focus join one canvas undo step, pinned at the panel in
  *   `VideoToolPanelContainer.prompt-edits.test.tsx`); a draft changed elsewhere still shows in the field;
  * - the erase Start and End fields show their seconds rounded to the millisecond, as the split cut rows do
- *   (`cutRowSeconds`), and an End at the grid's end is not marked invalid for its rounding.
+ *   (`fieldSeconds`), and an End at the grid's end is not marked invalid for its rounding.
  */
 
 import * as React from 'react';

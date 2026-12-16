@@ -41,7 +41,8 @@ describe('the erase range strip (D1)', () => {
     expect(screen.getByTestId('video-playback-range').style).toMatchObject({ left: '20%', width: '40%' });
     expect(screen.getByTestId('video-playback-head')).toBeInTheDocument();
     // Visual adversary round 1 item 14: the Start and End fields hold the ends, so the strip reads only the length.
-    expect(screen.getByTestId('video-playback-times').textContent).toBe(`${t('canvas.miniTool.videoUI.timeRange')} · 2.00 s`);
+    // Visual adversary items 4 and 6: the length closes the fields' row, at the fields' precision.
+    expect(screen.getByTestId('video-range-length').textContent).toBe('2 s');
   });
 
   it('seeks when the strip is pressed', () => {
@@ -49,7 +50,9 @@ describe('the erase range strip (D1)', () => {
     mount({ onSeek });
     const track = screen.getByTestId('video-playback-track');
     vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 48, width: 100, height: 48, toJSON: () => ({}) });
+    // The strip also drags out a span (inner#2263), so a press that does not move seeks on release.
     fireEvent.pointerDown(track, { button: 0, clientX: 50 });
+    fireEvent.pointerUp(window, { clientX: 50 });
     expect(onSeek).toHaveBeenCalledExactlyOnceWith(2.5);
   });
 
@@ -134,5 +137,22 @@ describe('the erase selection row (D2, D3)', () => {
     expect(track).toBeDisabled();
     fireEvent.click(track);
     expect(onAnalyse).not.toHaveBeenCalled();
+  });
+});
+
+// inner#2263 design §5.2: erase's strip drags out a span as every time strip does, stored as the grid frames it covers.
+describe('the erase strip drags out a span', () => {
+  it('writes the span dragged along the strip once, on release, in grid frames', () => {
+    const onChange = vi.fn();
+    mount({ onChange });
+    const track = screen.getByTestId('video-playback-track');
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 48, width: 100, height: 48, toJSON: () => ({}) });
+    fireEvent.pointerDown(track, { button: 0, clientX: 10, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 30, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 50, pointerId: 1 });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerUp(window, { clientX: 50, pointerId: 1 });
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange.mock.calls[0]![0].params.range).toEqual({ start: 13, end: 63 });
   });
 });

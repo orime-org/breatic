@@ -18,6 +18,9 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
+// The erase overlay lays its selection out in its own pixels (160 x 240 here, as the root is measured), which jsdom does not measure.
+vi.mock('@web/lib/use-box-size', () => ({ useBoxSize: () => ({ width: 160, height: 240 }) }));
 vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -48,7 +51,7 @@ const earlier: MiniToolPresentationRef = { source: { toolInputId: 'a'.repeat(64)
 const selected: MiniToolPresentationRef = { source: { toolInputId: 'c'.repeat(64), planSha256: 'd'.repeat(64) } };
 const PARAMS: VideoToolDraftById['video.erase']['params'] = { range: { start: 0, end: 50 }, anchor: { frameIndex: 0 }, region: { box: null, points: [] }, trackingPrompt: '' };
 // The box a drag from (16, 48) to (96, 192) draws on the 160x240 host.
-const DRAWN = { x: 0.1, y: 0.2, width: 0.5, height: 0.6000000000000001 };
+const DRAWN = { x: 0.1, y: 0.2, width: 0.5, height: 0.6 };
 
 let target: HTMLElement | null = null;
 afterEach(() => { target?.remove(); target = null; destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
@@ -94,7 +97,7 @@ function overlayInHost(): HTMLElement {
  * @param before - Checked after the move and before the pointer is released.
  */
 function drawBox(before?: () => void): void {
-  const gesture = screen.getByTestId('video-tool-region-gesture');
+  const gesture = screen.getByTestId('video-tool-region-layer');
   fireEvent.pointerDown(gesture, { pointerId: 1, button: 0, clientX: 16, clientY: 48 });
   fireEvent.pointerMove(gesture, { pointerId: 1, clientX: 96, clientY: 192 });
   before?.();

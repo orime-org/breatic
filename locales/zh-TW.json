@@ -1705,7 +1705,6 @@
         "usage": "按實際用量計",
         "slot": "{kind, select, image {圖片} audio {音訊} other {影片}}{required, select, yes {（必填）} other {}}",
         "clearSlot": "移除",
-        "rangeLength": "時長 {seconds} s",
         "sourceMissing": "來源還沒載入完，等它載入好再試。",
         "slotTooLong": "所選素材總時長超過 {limit} 秒。",
         "noUsableTier": "這張圖片無法放大。",

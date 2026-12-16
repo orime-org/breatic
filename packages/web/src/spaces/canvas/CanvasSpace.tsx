@@ -249,6 +249,7 @@ import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-too
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
+import { useCanvasAudioBindings } from '@web/spaces/canvas/mini-tool/use-canvas-audio-bindings';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { TranscribePanelContainer } from '@web/spaces/canvas/transcribe/TranscribePanelContainer';
@@ -4559,6 +4560,7 @@ function CanvasSpaceInner({
     response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
   }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+  const audioRuntime = useCanvasAudioBindings(videoHost);
   const openAnnotations = React.useCallback((): void => setAnnotatingId(nodeMenu.nodeId), [nodeMenu.nodeId, setAnnotatingId]);
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
@@ -4605,6 +4607,7 @@ function CanvasSpaceInner({
     () => ({
       onVideoBinding: videoRuntime.onVideoBinding,
       onVideoFrame: videoRuntime.onVideoFrame,
+      onAudioPlayback: audioRuntime.onAudioPlayback,
       // The camera menu opens Extract frames the way the Tools submenu does (openToolFromMenu), with the chosen mode, which
       // the panel applies to its draft (tools design §4 camera menu).
       openFrameTool: readOnly ? undefined : (nodeId: string, mode: FrameMode): void => {
@@ -4786,6 +4789,7 @@ function CanvasSpaceInner({
       commitGuardedDelete,
       videoRuntime.onVideoBinding,
       videoRuntime.onVideoFrame,
+      audioRuntime.onAudioPlayback,
       sessionStore,
       selectOnlyNode,
       showMiniToolResults,
@@ -5375,6 +5379,7 @@ function CanvasSpaceInner({
               onRunVideo={runVideoMiniTool}
               videoPresentation={videoRuntime.presentations}
               videoBindings={videoRuntime.bindings}
+              audioBindings={audioRuntime.bindings}
             />
             {/* The transcribe panel (inner#856), in the same slot. */}
             <TranscribePanelContainer nodes={nodes} onRun={runTranscribe} />
