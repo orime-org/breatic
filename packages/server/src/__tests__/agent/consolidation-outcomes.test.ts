@@ -498,7 +498,7 @@ describe("how a consolidation the model stopped is logged (inner#2417)", () => {
     expect(await consolidate()).toBe("failed");
 
     expect(generateTextRetry).toHaveBeenCalledTimes(asked);
-    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ cause }), "memory_consolidation_failed");
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ cause, model: CONSOLIDATION_MODEL, upstream: "openrouter" }), "memory_consolidation_failed");
     expect(logger.error).not.toHaveBeenCalledWith(expect.anything(), "memory_consolidation_failed");
   });
 });
