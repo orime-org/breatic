@@ -1642,7 +1642,6 @@
         "usage": "사용량만큼 청구",
         "slot": "{kind, select, image {이미지} audio {오디오} other {동영상}}{required, select, yes { (필수)} other {}}",
         "clearSlot": "제거",
-        "rangeLength": "길이 {seconds}초",
         "sourceMissing": "소재를 아직 불러오지 못했습니다. 다 불러온 뒤 다시 시도하세요.",
         "slotTooLong": "선택한 소재의 총 길이가 {limit}초를 넘습니다.",
         "noUsableTier": "이 이미지는 확대할 수 없습니다.",

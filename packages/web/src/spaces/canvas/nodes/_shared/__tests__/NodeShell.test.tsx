@@ -90,7 +90,8 @@ describe('NodeShell visual contract', () => {
     );
     const shell = screen.getByTestId('node-shell');
     expect(shell.className).toContain('border-status-selected');
-    expect(shell.className).not.toContain('hover:border');
+    // Read class by class: the live-expand variant that clears the border under a video expand is no hover override.
+    expect(shell.className.split(/\s+/).filter((name) => name.startsWith('hover:border'))).toEqual([]);
   });
 
   it('renders a lock ICON (not the literal word) when locked', () => {

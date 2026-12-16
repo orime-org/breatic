@@ -1642,7 +1642,6 @@
         "usage": "実際の使用量で課金",
         "slot": "{kind, select, image {画像} audio {音声} other {動画}}{required, select, yes {（必須）} other {}}",
         "clearSlot": "削除",
-        "rangeLength": "長さ {seconds} 秒",
         "sourceMissing": "素材の読み込みが終わっていません。読み込み後にもう一度お試しください。",
         "slotTooLong": "選んだ素材の合計が {limit} 秒を超えています。",
         "noUsableTier": "この画像は拡大できません。",

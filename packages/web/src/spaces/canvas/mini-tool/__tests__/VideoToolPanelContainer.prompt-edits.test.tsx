@@ -20,6 +20,9 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('react-moveable', async () => (await import('@web/spaces/timeline/__tests__/helpers/moveable-mock')).moveableModule);
+// The erase overlay lays its selection out in its own pixels (100 x 100 here, as the root is measured), which jsdom does not measure.
+vi.mock('@web/lib/use-box-size', () => ({ useBoxSize: () => ({ width: 100, height: 100 }) }));
 vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -141,7 +144,7 @@ describe('W1: a selection made right after typing a tracking prompt is kept', ()
     enter(field);
     type(field, ['cat ', 'cat d', 'cat dog']);
     overlay();
-    const layer = screen.getByTestId('video-tool-region-gesture');
+    const layer = screen.getByTestId('video-tool-region-layer');
     fireEvent.pointerDown(layer, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     expect(document.activeElement).not.toBe(field);
     fireEvent.pointerMove(layer, { pointerId: 1, clientX: 60, clientY: 80 });
@@ -160,7 +163,7 @@ describe('W1: a selection made right after typing a tracking prompt is kept', ()
     enter(field);
     type(field, ['cat ', 'cat d', 'cat dog']);
     overlay();
-    fireEvent.pointerDown(screen.getByTestId('video-tool-region-gesture'), { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
+    fireEvent.pointerDown(screen.getByTestId('video-tool-region-layer'), { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
     const { region, trackingPrompt } = stored('video.erase').params;
     expect(region.points).toEqual([{ x: 0.1, y: 0.2, label: 'positive' }]);
     expect(trackingPrompt).toBe('cat dog');

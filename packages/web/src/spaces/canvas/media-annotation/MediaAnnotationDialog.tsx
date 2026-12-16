@@ -409,7 +409,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   // The playback strip's marks: a point, or a range, for every timed thread.
   const draftRange = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end > draft.anchor.time.start ? draft.anchor.time : undefined;
   const draftPoint = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end === draft.anchor.time.start ? draft.anchor.time.start : undefined;
-  const onDragRange = React.useCallback((range: { start: number; end: number }): void => {
+  const onRangeChange = React.useCallback((range: { start: number; end: number }): void => {
     if (content !== undefined && canWrite) write({ type: 'set_range', media: content, start: range.start, end: range.end });
   }, [content, canWrite, write]);
 
@@ -585,8 +585,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                   liveClock={transport.liveClock}
                   onSeek={onStripSeek}
                   range={draftRange}
-                  onRangeChange={canWrite ? onDragRange : undefined}
-                  onDragRange={canWrite ? onDragRange : undefined}
+                  onRangeChange={canWrite ? onRangeChange : undefined}
                   rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
                   formatTime={formatAnnotationTime}
                   marks={<TimeMarks listed={shown} labels={labels} duration={duration} selectedId={selectedId} onSelect={select} part='tabs' film={kind === 'video'} />}

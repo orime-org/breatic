@@ -60,6 +60,9 @@ export function NodeShell({
         // a static card is flat — no shadow — per the design system.
         'canvas-node-shell relative overflow-hidden rounded-sm border bg-card text-card-foreground transition-colors',
         selected ? 'border-status-selected' : IDLE_BORDER,
+        // A live video expand lays its checkered bands under the node (ExpandFrameOverlay): the card's fill and border
+        // give way, so the bands meet the picture.
+        'group-data-[live-expand=true]/node:border-transparent group-data-[live-expand=true]/node:hover:border-transparent group-data-[live-expand=true]/node:bg-transparent',
         className,
       )}
     >

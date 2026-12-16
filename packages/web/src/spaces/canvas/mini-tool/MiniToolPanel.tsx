@@ -52,8 +52,10 @@ import { AudioBandWaveform } from '@web/spaces/canvas/mini-tool/AudioBandWavefor
 import { AudioEqControl } from '@web/spaces/canvas/mini-tool/AudioEqControl';
 import { DrawingControls } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { signedReading } from '@web/spaces/canvas/mini-tool/signed-reading';
-import { EXPAND_RATIOS, type ExpandRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
+import { EXPAND_RATIOS, expandLayout, type ExpandRatio } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { PresentedFilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
+import { ExpandSizeRow } from '@web/spaces/canvas/mini-tool/ExpandSizeRow';
+import { PlaybackStrip, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { MINI_TOOL_ICONS } from '@web/spaces/canvas/mini-tool/tool-icons';
 import { isJoinTool, joinClipsOf, joinCrossfadeCap, joinShortestClip, joinTotalSeconds } from '@web/spaces/canvas/mini-tool/join';
 import { JoinClipRow } from '@web/spaces/canvas/mini-tool/JoinClipRow';
@@ -128,7 +130,23 @@ export interface MiniToolPanelProps {
     ratio: ExpandRatio;
     fits: (ratio: ExpandRatio) => boolean;
     onRatio: (ratio: ExpandRatio) => void;
+    /** The source's size in pixels; with it the result's size is read under the presets, from the frame as it is dragged. */
+    source?: { width: number; height: number };
   };
+  /** The source player's clock for a tool that picks a span: the time strip shows its playhead and seeks it. */
+  timeline?: MiniToolTimeline;
+}
+
+/** The source player a span is picked against (inner#2263 design §5.2): its time, its seek and its frame step. */
+export interface MiniToolTimeline {
+  /** The presented time, null while no frame is shown. */
+  presentedTime: number | null;
+  /** Lets the head follow playback, which the panel does not re-render for. */
+  liveClock?: VideoPlaybackLiveClock;
+  /** Seeks the source player. */
+  onSeek?: (time: number) => void;
+  /** Seconds one range step moves: one grid frame for a video whose grid is known. */
+  rangeStep?: number;
 }
 
 /**
@@ -148,6 +166,9 @@ const ExpandRatioGroup = React.memo(function ExpandRatioGroup({
   const t = useTranslation();
   // The draft's own export, as the frame and the drawing controls read it.
   const exporting = useCanvasSession((s) => s.miniTool?.exporting ?? false);
+  // The frame as it is dragged, read here so only this group follows the drag; laid out as the export lays it out.
+  const frame = useCanvasSession((s) => s.miniTool?.expand?.frame);
+  const result = frame === undefined || expand.source === undefined ? null : expandLayout(frame, expand.source);
   return (
     <div>
       <p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p>
@@ -183,6 +204,7 @@ const ExpandRatioGroup = React.memo(function ExpandRatioGroup({
           );
         })}
       </div>
+      {result === null ? null : <div className='mt-2'><ExpandSizeRow width={result.width} height={result.height} /></div>}
     </div>
   );
 });
@@ -440,6 +462,11 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const t = useTranslation();
   const TitleIcon = MINI_TOOL_ICONS[spec.icon];
   const blocked = BLOCKING_REFUSALS.has(refusal);
+  // Fields showing what cannot be stored (a span's Start or End) hold Run back, as the video tools do.
+  const [invalidFields, setInvalidFields] = React.useState<ReadonlySet<string>>(new Set());
+  const invalidChange = React.useCallback((key: string, invalid: boolean): void => {
+    setInvalidFields((before) => { const next = new Set(before); if (invalid) next.add(key); else next.delete(key); return next.size === before.size && [...next].every((value) => before.has(value)) ? before : next; });
+  }, []);
   // A prompt that may stay empty is an addition, drawn last across the panel;
   // one that holds Run back is the tool's main input, drawn before the params.
   const promptFirst = spec.prompt?.defaultText === undefined;
@@ -663,8 +690,11 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
                   onParams={onParams}
                   source={props.source}
                   slots={slots}
+                  timeline={props.timeline}
+                  onInvalidChange={invalidChange}
                 />
               ))}
+              {invalidFields.size === 0 ? null : <p data-testid='mini-tool-invalid' className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.invalidNumber')}</p>}
               {joinSlot !== undefined && joinClips.length < 2 ? (
                 <p data-testid='join-needs-clip' className='text-xs text-muted-foreground'>
                   {t('canvas.miniTool.panel.joinNeedsClip')}
@@ -701,7 +731,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         creditAlso={creditAlso}
         runLabel={t('canvas.miniTool.panel.run')}
         disabled={blocked}
-        blockedReason={blocked ? undefined : runBlockedReason}
+        blockedReason={blocked ? undefined : invalidFields.size > 0 ? t('canvas.miniTool.videoUI.invalidNumber') : runBlockedReason}
         loading={refusal === 'exporting'}
         onRun={onRun}
         creditTestId='mini-tool-credit'
@@ -742,6 +772,10 @@ interface LocalParamControlProps {
   source: MiniToolSourceInfo;
   /** The draft's slots, which a join's crossfade is held to. */
   slots: Readonly<Record<string, HeldSlot>>;
+  /** The source player a span is picked against. */
+  timeline: MiniToolTimeline | undefined;
+  /** Told when a field starts or stops showing a value that cannot be stored. */
+  onInvalidChange: (key: string, invalid: boolean) => void;
 }
 
 interface RectSideInputProps {
@@ -782,7 +816,7 @@ function RectSideInput({ side, value, onCommit }: RectSideInputProps): React.JSX
       onKeyDown={(event) => {
         if (event.key === 'Enter') commit();
       }}
-      className='h-8 min-w-0 flex-1 text-xs tabular-nums md:text-xs'
+      className='h-[var(--control-height)] min-w-0 flex-1 text-xs tabular-nums md:text-xs'
     />
   );
 }
@@ -811,9 +845,11 @@ function numberReading(value: number, param: NumberParam): string {
  * @param root0.onParams - Called with the changed params.
  * @param root0.source - What the source is showing.
  * @param root0.slots - The draft's slots.
+ * @param root0.timeline - The source player a span is picked against.
+ * @param root0.onInvalidChange - Told when a field shows a value that cannot be stored.
  * @returns The control, or null when it waits on the source's size or length.
  */
-function LocalParamControl({ param, spec, params, onParams, source, slots }: LocalParamControlProps): React.JSX.Element | null {
+function LocalParamControl({ param, spec, params, onParams, source, slots, timeline, onInvalidChange }: LocalParamControlProps): React.JSX.Element | null {
   const t = useTranslation();
   const label = t(localParamLabelKey(param.key));
   const size =
@@ -932,46 +968,24 @@ function LocalParamControl({ param, spec, params, onParams, source, slots }: Loc
       if (duration === undefined || duration <= 0) return null;
       const held = params[param.key] as { start: number; end: number } | null | undefined;
       const range = held ?? { start: 0, end: duration };
-      const from = (range.start / duration) * 100;
-      const to = (range.end / duration) * 100;
+      // The one time strip (inner#2263): the source's filmstrip or waveform, the span's bars on it, Start and End below.
+      const background = source.url !== undefined && source.width !== undefined && source.height !== undefined
+        ? <PresentedFilmStrip src={source.url} duration={duration} aspect={source.width / source.height} />
+        : spec.source === 'audio' && source.url !== undefined
+          ? <AudioBandWaveform url={source.url} duration={source.duration} sizeBytes={source.sizeBytes} />
+          : null;
+      /**
+       * Writes a picked span.
+       * @param next - The span in seconds.
+       * @param next.start - Its start.
+       * @param next.end - Its end.
+       * @returns Nothing.
+       */
+      const write = (next: { start: number; end: number }): void => onParams({ [param.key]: next });
       return (
-        <div className='flex flex-col gap-1.5'>
-          {/* The band shows what stays: the cut-away ends dimmed, the kept span framed. */}
-          <div data-testid='mini-tool-range-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
-            {source.url !== undefined && source.width !== undefined && source.height !== undefined ? (
-              <PresentedFilmStrip src={source.url} duration={duration} aspect={source.width / source.height} />
-            ) : spec.source === 'audio' && source.url !== undefined ? (
-              <AudioBandWaveform url={source.url} duration={source.duration} sizeBytes={source.sizeBytes} />
-            ) : null}
-            <div data-part='before' className='absolute inset-y-0 left-0 bg-background/70' style={{ width: `${from}%` }} />
-            <div data-part='after' className='absolute inset-y-0 right-0 bg-background/70' style={{ left: `${to}%` }} />
-            <div
-              data-part='kept'
-              className='absolute inset-y-0 rounded-chrome-sm border border-foreground'
-              style={{ left: `${from}%`, width: `${to - from}%` }}
-            />
-            <Slider
-              data-testid='mini-tool-range'
-              aria-label={label}
-              min={0}
-              max={duration}
-              step={0.1}
-              minStepsBetweenThumbs={1}
-              value={[range.start, range.end]}
-              onValueChange={([start, end]) => {
-                if (start !== undefined && end !== undefined) onParams({ [param.key]: { start, end } });
-              }}
-              className='absolute inset-0 h-full py-0 text-foreground'
-              trackClassName='opacity-0'
-            />
-          </div>
-          <div className='flex justify-between text-xs tabular-nums text-muted-foreground'>
-            <span>
-              {clock(range.start)} – {clock(range.end)}
-            </span>
-            <span>{t('canvas.miniTool.panel.rangeLength', { seconds: (range.end - range.start).toFixed(1) })}</span>
-          </div>
-        </div>
+        <PlaybackStrip background={background} duration={duration} presentedTime={timeline?.presentedTime ?? null} liveClock={timeline?.liveClock}
+          onSeek={timeline?.onSeek} range={range} rangeLabel={label} rangeStep={timeline?.rangeStep ?? (spec.source === 'audio' ? 0.01 : 0.1)}
+          onRangeChange={write} onRangeInvalidChange={onInvalidChange} />
       );
     }
     case 'adjust': {

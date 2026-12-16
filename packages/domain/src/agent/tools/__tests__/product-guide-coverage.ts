@@ -635,7 +635,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.panel.run": { excluded: REASONS.SCREEN_READER, look: /Pressing the arrow puts the result in new nodes/ },
   "canvas.miniTool.panel.clearSlot": { excluded: REASONS.SCREEN_READER, look: /a small X on a filled box empties it/ },
   "canvas.miniTool.panel.slot": { described: /a required one must be filled before the arrow works/ },
-  "canvas.miniTool.panel.rangeLength": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.video.edit.slot.images": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.video.edit.slot.audios": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.video.motion.slot.character": { excluded: REASONS.SAYS_WHAT_TO_PICK },
