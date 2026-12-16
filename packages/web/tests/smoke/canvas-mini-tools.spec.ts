@@ -126,7 +126,12 @@ test('the upscale panel offers sizes measured on the picture @needs-internet', a
   await openTool(page, imageNode, 'image.upscale');
   const fourK = page.getByTestId('mini-tool-size-target_megapixels-4K');
   await expect(fourK).toHaveAttribute('aria-current', 'true');
-  await expect(fourK).toHaveText(/4K\s*≈(\d+×4096|4096×\d+)/);
+  await expect(fourK).toHaveText(/4K\s*≈\d+×\d+/);
+  // The upscaler takes whole megapixels, so a tier is rounded up to them and its long edge is at least the tier's (inner#2397).
+  const [, width, height] = /≈(\d+)×(\d+)/.exec((await fourK.textContent())!)!.map(Number) as [number, number, number];
+  expect(Math.max(width, height)).toBeGreaterThanOrEqual(4096);
+  const megapixels = (width * height) / 1_000_000;
+  expect(Math.abs(megapixels - Math.round(megapixels)), `${width}×${height} is whole megapixels`).toBeLessThan(0.01);
   await expect(page.getByTestId('generate-param-creativity-stop--10')).toHaveText('Closer to source');
   await expect(page.getByTestId('generate-param-creativity-stop-10')).toHaveText('More detail');
   const eightK = (await page.getByTestId('mini-tool-size-target_megapixels-8K').boundingBox())!;
