@@ -104,7 +104,9 @@ export function makeRequestSpaceContentTool(context: RequestSpaceContentContext)
       "status); in a full read a field left out holds its default. `gaps` are the empty spans on a track, `covered` the spans " +
       "of a clip a later clip on its track hides and silences, and `not_shown` the clips the screen does not " +
       "show. A Timeline too long to read whole comes back brief (`timeline.detail` is \"brief\"), each clip by " +
-      "kind, name and seconds; a brief read leaves those fields out whatever they hold. If even that does not fit, " +
+      "kind, name and seconds, its name and text cut short; a brief read gives no `frames`, `source`, speed, " +
+      "`volume`, `muted`, `placement`, `text_size`, `covered` or `gaps`, whatever they hold, and still gives " +
+      "each clip's `status` as a full read does. If even that does not fit, " +
       "it is listed up to `listed_until_seconds`: read from there for the rest. A span of `seconds` that fits " +
       "comes back in full; there a video, picture or sound clip's `source.url` is its file, which " +
       "`understand_media` can look at or listen to. A span still brief needs a shorter span, or the Timeline " +

@@ -165,7 +165,8 @@ describe("what only this turn can check", () => {
     expect(tool.description).toMatch(/span of `seconds` that fits comes back in full/);
     expect(tool.description).toMatch(/video, picture or sound clip[^.]*`source\.url`/);
     expect(tool.description).toMatch(/in a full read a field left out holds its default/i);
-    expect(tool.description).toMatch(/brief read leaves those fields out/i);
+    expect(tool.description).toMatch(/brief read gives no `frames`, `source`, speed, `volume`, `muted`, `placement`, `text_size`, `covered` or `gaps`/);
+    expect(tool.description).toMatch(/brief read[^.]*still gives each clip's `status`/);
     expect(tool.description).not.toMatch(/timeline[^.]*has no content to read/i);
     expect(tool.description).toMatch(/3D[^.]*Motion|Motion[^.]*3D/);
   });
