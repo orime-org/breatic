@@ -126,6 +126,7 @@ const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
 const { readRequestedSpaces } = await import('@web/pages/project/chat/space-request-read');
 const { timelineApi } = await import('@web/data/api/timeline');
+const { evictTimelineEditSession, getTimelineEditSession } = await import('@web/data/yjs/timeline-edit-session');
 
 type Requested = Parameters<typeof readRequestedSpaces>[0]['requested'];
 type Got = Awaited<ReturnType<typeof readRequestedSpaces>>;
@@ -314,6 +315,35 @@ describe('a Space that cannot be read over a connection', () => {
 });
 
 describe('a Timeline (inner#1451)', () => {
+  it('keeps what an open Timeline shows of its web copies when resolving them again fails (implementation adversary round 2)', async () => {
+    const result = '40000000-0000-4000-8000-0000000000dd';
+    const copy = {
+      id: '30000000-0000-4000-8000-0000000000dd', trackId: MAIN, kind: 'web-animation', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      contentBinding: { baseSourceResultId: result, operationId: null },
+    };
+    const name = docName.timelineSpace(PID, timeline.id);
+    holdSynced(name, Y.encodeStateAsUpdate(seededDoc(timelineOf([copy as never], [track(MAIN, 0)]))));
+    getTimelineEditSession(getDoc(name), name).setWebResolution({
+      sources: { [result]: { executionId: 'e1', spaceId: 'm1', origin: 'web_animation_space', kind: 'web_animation_create', request: 'Logo slides in', durationFrames: 48, fps: { num: 24, den: 1 }, viewport: { width: 1920, height: 1080 } } },
+      executions: {},
+    } as never);
+    const refused = vi.spyOn(timelineApi, 'resolveWebSources').mockRejectedValue(new Error('web-sources down'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const got = (await read([{ id: 't1' }]))[0] as { state: string; content?: string };
+
+      expect(got.state).toBe('read');
+      const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+      expect(clips).toEqual([expect.objectContaining({ id: copy.id, name: 'Logo slides in' })]);
+      expect(clips[0]).not.toHaveProperty('status');
+    } finally {
+      refused.mockRestore();
+      quiet.mockRestore();
+      evictTimelineEditSession(name);
+    }
+  });
+
   it('says a placeholder another page is uploading is uploading, read over the read\'s own connection (implementation adversary round 1)', async () => {
     const placeholder = {
       id: '30000000-0000-4000-8000-0000000000bb', trackId: MAIN, kind: 'upload', startFrame: 0, sourceInFrame: 0, durationFrames: 48,

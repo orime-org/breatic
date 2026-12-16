@@ -10,7 +10,7 @@ import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
-import { shownTransformValue, timelineTransformValues, type TimelineTransformField, type TimelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
+import { shownTransformValue, timelineTransformValues, type TimelineTransformField as Field, type TimelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
 
 /** One clip's position, scale and rotation. */
 interface TimelineTransformFieldsProps {
@@ -25,7 +25,6 @@ interface TimelineTransformFieldsProps {
   onCommit: (transform: TimelineLayerTransform) => void;
 }
 
-type Field = TimelineTransformField;
 
 const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
   { field: 'x', testId: 'timeline-clip-x', label: 'timeline.edit.positionX' },
@@ -37,17 +36,6 @@ const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
 const LABEL = 'text-xs text-muted-foreground';
 const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)$/;
 const { scale } = TIMELINE_LAYER_TRANSFORM_LIMITS;
-
-/**
- * A part as the field shows it, as text.
- * @param field - The part.
- * @param value - Its value: X and Y in pixels of the frame, the rest as stored.
- * @returns The shown text.
- * @throws {never} Never.
- */
-function shownOf(field: Field, value: number): string {
-  return String(shownTransformValue(field, value));
-}
 
 /**
  * The value a field's text means, X and Y in pixels of the frame and the rest as stored, or null when it is not a
@@ -83,7 +71,7 @@ function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: TimelineTr
   let changed = drafts === null;
   const next = {} as Record<Field, FieldDraft>;
   for (const { field } of FIELDS) {
-    const shown = shownOf(field, values[field]);
+    const shown = String(shownTransformValue(field, values[field]));
     const kept = drafts?.[field];
     if (kept?.shown === shown) next[field] = kept;
     else {

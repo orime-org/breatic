@@ -25,7 +25,7 @@ import { yXmlFragmentToBlocks } from '@blocknote/core/yjs';
 import * as Y from 'yjs';
 import type { Awareness } from 'y-protocols/awareness';
 import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable, t } from '@breatic/shared';
-import type { SharedSpace, SpaceRequestInput, TimelineUploadClip } from '@breatic/shared';
+import type { SharedSpace, SpaceRequestInput, SpaceType, TimelineUploadClip } from '@breatic/shared';
 import { readTimelineContent } from '@breatic/shared/space-content';
 
 import { createCollabSocket, readDocProvider } from '@web/data/yjs/collab-socket';
@@ -37,7 +37,7 @@ import { readTimeline, type TimelineUploadStatus } from '@web/pages/project/chat
 import { peekTimelineUploads } from '@web/spaces/timeline/timeline-uploads';
 import { timelineUploadView } from '@web/spaces/timeline/use-timeline-upload-views';
 import { resolveTimelineWeb } from '@web/spaces/timeline/use-timeline-web-resolution';
-import { docName, getDoc } from '@web/data/yjs/manager';
+import { getDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipDocument, fitCanvasContent, holdsSynced, readCanvas } from '@web/pages/project/chat/space-context';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -107,6 +107,9 @@ function storedBlocks(doc: Y.Doc): ReadBlock[] {
  */
 type Unpacked = (max: number) => SharedSpace;
 
+/** How a read Space names itself. */
+type ReadHead = { id: string; name: string; kind: SpaceType; state: 'read' };
+
 /**
  * Read a synced Space as it stands, to be packed once the request knows how
  * much of its length is left for it.
@@ -128,7 +131,7 @@ async function readWhole(
   awareness: Awareness | undefined,
 ): Promise<Unpacked> {
   const head = { id: space.id, name: space.name, kind: space.type, state: 'read' as const };
-  if (space.type === 'timeline') return readTimelineSpace(doc, space, asked, source, awareness);
+  if (space.type === 'timeline') return readTimelineSpace(doc, name, head, asked, source, awareness);
   if (space.type === 'canvas') {
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
@@ -167,39 +170,43 @@ async function readWhole(
  * Read a synced Timeline (inner#1451): its web copies resolved as the Timeline resolves them, each upload placeholder
  * in the state the screen shows, and the clip selected on this page marked.
  * @param doc - Its synced document.
- * @param space - The Space.
+ * @param name - Its document name.
+ * @param head - How the read Space names itself.
  * @param asked - What was asked of it.
  * @param source - Where the read starts from.
  * @param awareness - What the pages on its document say, heard on the connection it was read over.
  * @returns It, read and waiting to be packed.
  * @throws {Error} When its content is not a Timeline this page reads.
  */
-async function readTimelineSpace(doc: Y.Doc, space: ProjectSpace, asked: Asked, source: RequestedSpacesSource, awareness: Awareness | undefined): Promise<Unpacked> {
-  const name = docName.timelineSpace(source.projectId, space.id);
+async function readTimelineSpace(
+  doc: Y.Doc,
+  name: string,
+  head: ReadHead,
+  asked: Asked,
+  source: RequestedSpacesSource,
+  awareness: Awareness | undefined,
+): Promise<Unpacked> {
   const { document, damaged } = readTimelineContent(doc);
-  const web = await resolveTimelineWeb(source.queryClient, source.projectId, space.id, document).catch((err: unknown) => {
-    // As the Timeline shows it then: each copy unresolved, the rest read.
-    console.error('[chat] the web copies of a requested Timeline could not be resolved', { spaceId: space.id, err });
-    return EMPTY_TIMELINE_WEB_RESOLUTION;
+  const session = peekTimelineEditSession(name);
+  const web = await resolveTimelineWeb(source.queryClient, source.projectId, head.id, document).catch((err: unknown) => {
+    // As the Timeline shows it then: what an open Timeline last resolved, or each copy unresolved.
+    console.error('[chat] the web copies of a requested Timeline could not be resolved', { spaceId: head.id, err });
+    return session?.webResolution() ?? EMPTY_TIMELINE_WEB_RESOLUTION;
   });
   const uploads = peekTimelineUploads(name);
-  const states = awareness?.getStates() as ReadonlyMap<number, Record<string, unknown>> | undefined;
+  const states = (awareness?.getStates() ?? new Map()) as ReadonlyMap<number, Record<string, unknown>>;
   /**
-   * A placeholder's state as the screen shows it, or unknown when nothing on this page says.
+   * A placeholder's state as the screen shows it.
    * @param clip - The placeholder.
    * @returns Its state.
    */
-  const uploadState = (clip: TimelineUploadClip): TimelineUploadStatus => {
-    const entry = uploads?.entry(clip.upload.uploadId);
-    const claim = states === undefined ? null : claimIn(states, clip.upload.uploadId);
-    if (clip.upload.state === undefined && entry === undefined && states === undefined) return 'unknown';
-    return timelineUploadView({ entry, claim, upload: clip.upload }).state;
-  };
-  const selectedClipId = peekTimelineEditSession(name)?.getSnapshot().selectedClipId ?? null;
+  const uploadState = (clip: TimelineUploadClip): TimelineUploadStatus =>
+    timelineUploadView({ entry: uploads?.entry(clip.upload.uploadId), claim: claimIn(states, clip.upload.uploadId), upload: clip.upload }).state;
+  const selectedClipId = session?.getSnapshot().selectedClipId ?? null;
   const part = asked.seconds === undefined ? {} : { part: { seconds: asked.seconds } };
   return (max) => {
     const read = readTimeline({ document, damaged: damaged.clips, web, uploadState, selectedClipId, t }, max, asked.seconds);
-    return { id: space.id, name: space.name, kind: space.type, state: 'read', ...part, content: read.content, total_chars: read.total, timeline: read.record };
+    return { ...head, ...part, content: read.content, total_chars: read.total, timeline: read.record };
   };
 }
 

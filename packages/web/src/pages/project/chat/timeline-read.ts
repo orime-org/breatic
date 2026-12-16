@@ -20,10 +20,11 @@ import { cutText } from '@web/pages/project/chat/canvas-fit';
 import { timelineClipKind, timelineClipName } from '@web/spaces/timeline/timeline-clip-name';
 import { timelineTrackLabels } from '@web/spaces/timeline/timeline-track-labels';
 import { shownTransformValue, timelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
+import type { TimelineUploadView } from '@web/spaces/timeline/use-timeline-upload-views';
 import { webClipView } from '@web/spaces/timeline/timeline-web-clip-view';
 
-/** An upload placeholder's state as the screen shows it, or `unknown` when nothing on this page says. */
-export type TimelineUploadStatus = 'uploading' | 'processing' | 'failed' | 'unfinished' | 'unknown';
+/** An upload placeholder's state as the screen shows it. */
+export type TimelineUploadStatus = TimelineUploadView['state'];
 
 /** What a Timeline is read from. */
 export interface TimelineReadSource {
@@ -134,7 +135,7 @@ function gapsOf(track: readonly TimelineClip[]): Array<[number, number]> {
 function fullEntry(clip: TimelineClip, track: readonly TimelineClip[], source: TimelineReadSource): Entry {
   const { document, web } = source;
   const fps = document.settings.fps;
-  const entry = briefEntry(clip, source, true);
+  const entry = clipEntry(clip, source, true);
   const speed = clip.rate.num / clip.rate.den;
   /**
    * The seconds of its material a clip plays, from its in-point.
@@ -195,14 +196,14 @@ export function timelineClipNameOf(clip: TimelineClip, document: TimelineDocumen
 }
 
 /**
- * A clip by kind, name, time and state; brief, its name and text cut short.
+ * A clip by kind, name, time and state; whole when `full`, otherwise with its name and text cut short.
  * @param clip - The clip as it plays.
  * @param source - What the read is given.
  * @param full - Whether it goes in full, with its frames and whole text.
  * @returns The entry.
  * @throws {never} Never.
  */
-function briefEntry(clip: TimelineClip, source: TimelineReadSource, full: boolean): Entry {
+function clipEntry(clip: TimelineClip, source: TimelineReadSource, full: boolean): Entry {
   const { document, web, t } = source;
   const fps = document.settings.fps;
   const view = clip.kind === 'web-animation' ? webClipView(clip, web, t) : undefined;
@@ -291,7 +292,7 @@ export function readTimeline(source: TimelineReadSource, max: number, span?: Sec
         name: track.name,
         id: track.id,
         ...(full && gaps.length > 0 ? { gaps: gaps.map(([from, to]) => [secondsOf(from, fps), secondsOf(to, fps)]) } : {}),
-        clips: track.all.filter((clip) => keep.has(clip)).map((clip) => (full ? fullEntry(clip, track.all, source) : briefEntry(clip, source, false))),
+        clips: track.all.filter((clip) => keep.has(clip)).map((clip) => (full ? fullEntry(clip, track.all, source) : clipEntry(clip, source, false))),
       };
     }),
     ...(notShown.length > 0 ? { not_shown: notShown } : {}),

@@ -74,7 +74,7 @@ function documentOf(clips: TimelineClip[], sources: TimelineSource[] = []): Time
  * @returns The source.
  */
 function sourceOf(document: TimelineDocumentV1, over: Partial<TimelineReadSource> = {}): TimelineReadSource {
-  return { document, damaged: [], web: EMPTY_WEB, uploadState: () => 'unknown', selectedClipId: null, t, ...over };
+  return { document, damaged: [], web: EMPTY_WEB, uploadState: () => 'unfinished', selectedClipId: null, t, ...over };
 }
 
 type Read = { frame: unknown; duration: { seconds: number; frames: number }; tracks: Array<{ name: string; id: string; gaps?: number[][]; clips: Array<Record<string, unknown>> }>; not_shown?: Array<{ id: string; reason: string }> };
@@ -214,13 +214,13 @@ describe('what lies between and under clips', () => {
 describe('clips that are not ready or not shown', () => {
   it('says the state the screen shows for an upload placeholder', () => {
     const upload = (id: string): TimelineClip => clip(id, 'v2', 0, 3, { kind: 'upload', upload: { uploadId: `u-${id}`, name: `${id}.mp4`, kind: 'video', durationSeconds: 3 } });
-    const states = { 'u-a': 'uploading', 'u-b': 'failed', 'u-c': 'unknown' } as const;
+    const states = { 'u-a': 'uploading', 'u-b': 'failed', 'u-c': 'unfinished' } as const;
     const doc = documentOf([upload('a'), upload('b'), upload('c')]);
     const { body } = read(sourceOf(doc, { uploadState: (c) => states[c.upload.uploadId as keyof typeof states] }));
 
     expect(entryOf(body, 'a')).toMatchObject({ kind: 'video', name: 'a.mp4', status: 'uploading' });
     expect(entryOf(body, 'b')?.status).toBe('failed');
-    expect(entryOf(body, 'c')?.status).toBe('unknown');
+    expect(entryOf(body, 'c')?.status).toBe('unfinished');
   });
 
   it('says a web copy whose result cannot be resolved is unavailable', () => {

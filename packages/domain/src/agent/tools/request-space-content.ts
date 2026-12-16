@@ -104,7 +104,8 @@ export function makeRequestSpaceContentTool(context: RequestSpaceContentContext)
       "status); a field left out holds its default. `gaps` are the empty spans on a track, `covered` the spans " +
       "of a clip a later clip on its track hides and silences, and `not_shown` the clips the screen does not " +
       "show. A Timeline too long to read whole comes back brief, each clip by kind, name and seconds, and if " +
-      "even that does not fit, listed up to `listed_until_seconds`: read from there for the rest. A clip's " +
+      "even that does not fit, listed up to `listed_until_seconds`: read from there for the rest. A shorter span of " +
+      "`seconds` comes back with its clips in full, each with its `source.url`. A clip's " +
       "`source.url` is its file, which `understand_media` can look at or listen to. One call may name several " +
       "Spaces; everything it reads together is held to one length, and a Space cut short says where, so read " +
       "its rest with another call. What comes back as this call's result is each Space as it was read: its " +
