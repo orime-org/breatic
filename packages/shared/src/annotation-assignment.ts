@@ -14,6 +14,7 @@
 
 import { z } from "zod";
 import { annotationTargetSchema } from "@shared/annotation-notice.js";
+import { MediaAnnotationAnchorSchema } from "@shared/canvas/media-annotation.js";
 
 /** Longest message id a mark carries; chat message ids are uuids. */
 const MESSAGE_ID_MAX = 128;
@@ -40,6 +41,15 @@ export function assignmentRecordKey(mark: AssignmentMark): string {
   return `${mark.messageId}:${mark.kind}`;
 }
 
+/**
+ * The replies an annotation's record holds, as {@link assignmentRecordKey} names them.
+ * @param value - What is kept under {@link AGENT_REPLIES_KEY}, on a sticky's data or in a thread's metadata.
+ * @returns The keys; none when nothing was recorded.
+ */
+export function assignmentRecord(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : [];
+}
+
 /** One comment of an assigned annotation, as the Agent is shown it: who wrote it, its text (mentions as "@name"), when (ISO). */
 const AnnotationChipCommentSchema = z.object({
   author: z.string(),
@@ -58,6 +68,8 @@ export const annotationChipSnapshotSchema = z.object({
   target: annotationTargetSchema,
   assigned: z.boolean(),
   quote: z.string().optional(),
+  /** Where a media annotation points: its time, frame, pin and drawings, as the node keeps them. */
+  anchor: MediaAnnotationAnchorSchema.omit({ media: true }).optional(),
   comments: z.array(AnnotationChipCommentSchema),
   resolved: z.boolean().optional(),
 });

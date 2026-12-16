@@ -201,8 +201,14 @@ export const AnnotationRpcResponseSchema = z.discriminatedUnion("ok", [
   z.object({
     id: z.string().min(1).max(64),
     ok: z.literal(true),
-    /** A sticky create answers with the node collab made, a thread create with its thread. */
-    result: z.union([z.object({ nodeId: z.string() }).strict(), z.object({ threadId: z.string() }).strict()]).optional(),
+    /** A sticky create answers with the node collab made, a thread create with its thread, an assignment reply already on its annotation with that. */
+    result: z
+      .union([
+        z.object({ nodeId: z.string() }).strict(),
+        z.object({ threadId: z.string() }).strict(),
+        z.object({ alreadyWritten: z.literal(true) }).strict(),
+      ])
+      .optional(),
   }),
   z.object({
     id: z.string().min(1).max(64),

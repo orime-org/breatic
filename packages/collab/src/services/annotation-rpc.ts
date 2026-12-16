@@ -33,6 +33,7 @@ import {
   DOCUMENT_MEDIA_BLOCK_TYPES,
   MEDIA_ANNOTATION_THREADS_KEY,
   annotationRights,
+  assignmentRecord,
   assignmentRecordKey,
   canComment,
   documentBodyFragment,
@@ -42,7 +43,6 @@ import {
   type AnnotationRpcRequest,
   type AnnotationRpcResponse,
   type AnnotationThreadTarget,
-  type AssignmentMark,
   type ProjectRole,
   type SpaceRpcErrorCode,
 } from "@breatic/shared";
@@ -251,16 +251,14 @@ async function execute(
         handBack(conn, { docName, type: request.type, userId: caller.userId });
       }
     };
-    const mark = assignmentOf(request);
+    const key = assignmentLockKey(docName, request);
+    if (key === undefined) return await run();
     // The record is read and written in one `transact`, which is atomic on this instance only; the lock keeps two
-    // instances from both finding no record and both writing the same assignment reply (inner#2413 design 3.5).
-    if (mark === undefined) return await run();
-    return await withCollabLock(
-      assignmentLockKey(docName, request),
-      run,
-      ASSIGNMENT_LOCK,
-      () => new Refusal("BUSY", "Another page is writing this reply"),
-    );
+    // instances from both finding no record and both writing the same assignment reply (inner#2413 design 3.5). A lock
+    // never got is a refusal like any other: it is stored under the request id, and the page resends a refusal as new.
+    return await withCollabLock(key, run, () => new Refusal("CONFLICT", "Another page is writing this reply"), {
+      keepMs: (answer) => (answer.ok && answer.result === undefined ? SPREAD_MS : 0),
+    });
   } catch (err) {
     if (err instanceof Refusal) return { id: request.id, ok: false, error: { code: err.code, message: err.message } };
     if (err instanceof Error && err.message === "Not authorized") {
@@ -274,76 +272,34 @@ async function execute(
   }
 }
 
-/** How long the assignment lock lives and how long a request waits for it; the section is one transact. */
-const ASSIGNMENT_LOCK = { ttlSeconds: 30, retryAttempts: 50, retryDelayMs: 100 };
-
 /**
- * The assignment mark a request carries, if it is a reply that takes one.
- * @param request - The request.
- * @returns The mark, or undefined.
+ * How long an assignment reply's lock outlives its write, ms: the time the Redis extension itself allows a change to
+ * reach the other instances (its `disconnectDelay`).
  */
-function assignmentOf(request: AnnotationRpcRequest): AssignmentMark | undefined {
-  if (request.type === "annotation:sticky:reply" || request.type === "annotation:comment:add") return request.payload.assignment;
-  return undefined;
-}
+const SPREAD_MS = 1000;
 
 /**
- * The collab Redis key assignment replies on one annotation are written under. It is per annotation, not per
- * record key: two different replies racing on two instances would each create the record (a sticky's Y.Map, a
- * thread's metadata object) and the merge would keep only one of them.
+ * The collab Redis key an assignment reply is written under. It is per annotation, not per record key: two different
+ * replies racing on two instances would each rewrite the record, and the merge would keep only one of them.
  * @param docName - The document.
- * @param request - The reply request.
- * @returns The key.
+ * @param request - The request.
+ * @returns The key, or undefined for a request that is not an assignment reply.
  */
-function assignmentLockKey(docName: string, request: AnnotationRpcRequest): string {
-  const where = request.type === "annotation:sticky:reply" ? request.payload.nodeId : "threadId" in request.payload ? String(request.payload.threadId) : "";
-  return `${env.ENV}:collab:lock:assignment-reply:${docName}:${where}`;
+function assignmentLockKey(docName: string, request: AnnotationRpcRequest): string | undefined {
+  if (request.type !== "annotation:sticky:reply" && request.type !== "annotation:comment:add") return undefined;
+  const { payload } = request;
+  if (payload.assignment === undefined) return undefined;
+  return `${env.ENV}:collab:lock:assignment-reply:${docName}:${"nodeId" in payload ? payload.nodeId : payload.threadId}`;
 }
 
 /**
- * Whether a sticky already holds this assignment reply.
- * @param data - The sticky's data map.
- * @param mark - The reply's mark.
- * @returns True when recorded.
- */
-function stickyRecorded(data: Y.Map<unknown>, mark: AssignmentMark): boolean {
-  const record = data.get(AGENT_REPLIES_KEY);
-  return record instanceof Y.Map && record.has(assignmentRecordKey(mark));
-}
-
-/**
- * Record an assignment reply on a sticky.
- * @param data - The sticky's data map.
- * @param mark - The reply's mark.
- */
-function recordOnSticky(data: Y.Map<unknown>, mark: AssignmentMark): void {
-  let record = data.get(AGENT_REPLIES_KEY);
-  if (!(record instanceof Y.Map)) {
-    record = new Y.Map<boolean>();
-    data.set(AGENT_REPLIES_KEY, record);
-  }
-  (record as Y.Map<boolean>).set(assignmentRecordKey(mark), true);
-}
-
-/**
- * The keys a thread's metadata records.
+ * A thread's metadata, which holds its record beside what BlockNote keeps there.
  * @param thread - The thread map.
- * @returns The recorded keys.
+ * @returns The metadata.
  */
-function threadRecord(thread: Y.Map<unknown>): string[] {
+function metadataOf(thread: Y.Map<unknown>): Record<string, unknown> {
   const metadata = thread.get("metadata");
-  const record = typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>)[AGENT_REPLIES_KEY] : undefined;
-  return Array.isArray(record) ? record.filter((k): k is string => typeof k === "string") : [];
-}
-
-/**
- * Whether a thread already holds this assignment reply.
- * @param thread - The thread map.
- * @param mark - The reply's mark.
- * @returns True when recorded.
- */
-function threadRecorded(thread: Y.Map<unknown>, mark: AssignmentMark): boolean {
-  return threadRecord(thread).includes(assignmentRecordKey(mark));
+  return typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>) : {};
 }
 
 /**
@@ -356,23 +312,15 @@ function commentCount(thread: Y.Map<unknown>): number {
   return comments instanceof Y.Array ? comments.length : 0;
 }
 
-/**
- * Record an assignment reply in a thread's metadata, keeping what else it holds.
- * @param thread - The thread map.
- * @param mark - The reply's mark.
- */
-function recordOnThread(thread: Y.Map<unknown>, mark: AssignmentMark): void {
-  const metadata = thread.get("metadata");
-  const rest = typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>) : {};
-  thread.set("metadata", { ...rest, [AGENT_REPLIES_KEY]: [...threadRecord(thread), assignmentRecordKey(mark)] });
-}
-
 /** What one write produced. */
 interface Outcome {
-  result?: { nodeId: string } | { threadId: string };
+  result?: (AnnotationRpcResponse & { ok: true })["result"];
   /** A thread store call, whose Yjs writes already ran inside the transaction. */
   pending: Promise<unknown>;
 }
+
+/** An assignment reply the annotation's record already holds: nothing is written, and the page is told so. */
+const ALREADY_WRITTEN: Outcome = { result: { alreadyWritten: true }, pending: Promise.resolve() };
 
 /**
  * Write one request into its document, inside one transaction.
@@ -390,14 +338,15 @@ function write(doc: Y.Doc, caller: AnnotationRpcCaller, request: AnnotationRpcRe
     case "annotation:sticky:reply": {
       const data = stickyData(doc, request.payload.nodeId);
       const { assignment } = request.payload;
-      if (assignment !== undefined && stickyRecorded(data, assignment)) return done;
+      const record = assignmentRecord(data.get(AGENT_REPLIES_KEY));
+      if (assignment !== undefined && record.includes(assignmentRecordKey(assignment))) return ALREADY_WRITTEN;
       const reply = new Y.Map<unknown>();
       (data.get("replies") as Y.Array<Y.Map<unknown>>).push([reply]);
       reply.set("id", randomUUID());
       reply.set("content", request.payload.body);
       reply.set("createdBy", caller.userId);
       reply.set("createdAt", Date.now());
-      if (assignment !== undefined) recordOnSticky(data, assignment);
+      if (assignment !== undefined) data.set(AGENT_REPLIES_KEY, [...record, assignmentRecordKey(assignment)]);
       return done;
     }
     case "annotation:sticky:edit": {
@@ -425,12 +374,15 @@ function write(doc: Y.Doc, caller: AnnotationRpcCaller, request: AnnotationRpcRe
     case "annotation:comment:add": {
       const { target, threadId, body, assignment } = request.payload;
       const thread = assignment === undefined ? undefined : threadMapOf(doc, target).get(threadId);
-      if (assignment !== undefined && thread instanceof Y.Map && threadRecorded(thread, assignment)) return done;
+      const record = thread instanceof Y.Map ? assignmentRecord(metadataOf(thread)[AGENT_REPLIES_KEY]) : [];
+      if (assignment !== undefined && record.includes(assignmentRecordKey(assignment))) return ALREADY_WRITTEN;
       const before = thread instanceof Y.Map ? commentCount(thread) : 0;
       // BlockNote writes the comment synchronously inside this transaction and reports a refusal through the
       // promise, so the record joins the same transaction only when the comment really landed.
       const pending = storeFor(doc, caller, target).addComment({ threadId, comment: { body } });
-      if (assignment !== undefined && thread instanceof Y.Map && commentCount(thread) > before) recordOnThread(thread, assignment);
+      if (assignment !== undefined && thread instanceof Y.Map && commentCount(thread) > before) {
+        thread.set("metadata", { ...metadataOf(thread), [AGENT_REPLIES_KEY]: [...record, assignmentRecordKey(assignment)] });
+      }
       return { pending };
     }
     case "annotation:comment:update": {

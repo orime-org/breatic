@@ -18,6 +18,7 @@ import {
   parseDocName,
   t,
   type AnnotationRpcRequest,
+  type AnnotationRpcResponse,
 } from '@breatic/shared';
 import { readDocProvider } from '@web/data/yjs/collab-socket';
 import type { RpcCapableProvider } from '@web/data/yjs/space-rpc-client';
@@ -59,8 +60,11 @@ export type AnnotationWrite = AnnotationRpcRequest extends infer R
   ? R extends AnnotationRpcRequest ? { type: R['type']; payload: Omit<R['payload'], 'spaceId'> } : never
   : never;
 
-/** What a write answers with: a sticky create's node, a thread create's thread. */
-export type AnnotationWriteResult = { nodeId: string } | { threadId: string } | undefined;
+/**
+ * What a write answers with: a sticky create's node, a thread create's thread, or that an assignment reply was on its
+ * annotation already (inner#2413).
+ */
+export type AnnotationWriteResult = Extract<AnnotationRpcResponse, { ok: true }>['result'];
 
 /** Answers that leave open whether the write landed. */
 const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY']);

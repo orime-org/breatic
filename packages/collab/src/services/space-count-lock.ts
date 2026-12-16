@@ -37,25 +37,6 @@ import { env } from "@breatic/core";
 import { withCollabLock } from "@collab/services/collab-lock.js";
 
 /**
- * Lock time-to-live (seconds) — crash safety net so a holder that dies
- * mid-section can't deadlock the project's later Space changes. Set FAR
- * larger than the real critical section (one PG count + a meta-doc transact +
- * one PG row write, normally well under a second) so the lock does not
- * expire mid-use under normal / moderately-slow conditions; still short
- * enough that a crashed holder self-heals within seconds.
- */
-const LOCK_TTL_SECONDS = 30;
-
-/**
- * Default acquire attempts before giving up. With the 100 ms delay this waits
- * about five seconds, so creates, restores and deletes that collaborators fire
- * at the same moment queue up behind each other instead of being refused.
- */
-const DEFAULT_RETRY_ATTEMPTS = 50;
-/** Default delay between acquire attempts (ms). */
-const DEFAULT_RETRY_DELAY_MS = 100;
-
-/**
  * Thrown when the per-project Space count lock could not be acquired within
  * the retry budget — other Space changes held it the whole time. The caller
  * maps this to `BUSY` so the user is told to try again.
@@ -103,14 +84,5 @@ export async function withSpaceCountLock<T>(
   fn: () => Promise<T>,
   opts?: { ttlSeconds?: number; retryAttempts?: number; retryDelayMs?: number },
 ): Promise<T> {
-  return await withCollabLock(
-    spaceCountLockKey(projectId),
-    fn,
-    {
-      ttlSeconds: opts?.ttlSeconds ?? LOCK_TTL_SECONDS,
-      retryAttempts: opts?.retryAttempts ?? DEFAULT_RETRY_ATTEMPTS,
-      retryDelayMs: opts?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS,
-    },
-    () => new SpaceCountLockBusyError(projectId),
-  );
+  return await withCollabLock(spaceCountLockKey(projectId), fn, () => new SpaceCountLockBusyError(projectId), opts);
 }
