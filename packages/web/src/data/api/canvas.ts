@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { RetakeLimits } from '@breatic/shared/mini-tools';
 import type { CanvasPasteAnswer, CanvasPasteInput, CanvasRunCreateInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
 
 import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
@@ -52,6 +53,8 @@ export interface CanvasLimits {
   erase?: CanvasEraseLimits | null;
   /** The expand source and target limits (config `executions.video.expand`), or null where none is offered. */
   expand?: CanvasExpandLimits | null;
+  /** The segment retake's span seconds and picture shapes (config `executions.video.retake`), or null where none is offered. */
+  retake?: CanvasRetakeLimits | null;
   /** The lip-sync models, tracking range and caps (config `executions.video.lip-sync`), or null where none is offered. */
   lipSync?: CanvasLipSyncLimits | null;
   /** The most outputs one run creates, per configured planned tool (config `executions[tool].max_outputs`). */
@@ -70,6 +73,8 @@ export interface ProresAlphaLimits { bitsPerPixel: number; maxBytes: number }
 
 /** The erase model input's seconds and grid rate (config `executions.video.erase.model`). */
 export interface CanvasEraseLimits { minSeconds: number; maxSeconds: number; maxGridFps: number }
+/** The segment retake's span seconds and the picture shapes its model takes (inner#2262). */
+export type CanvasRetakeLimits = RetakeLimits;
 /** The expand source and target limits (config `executions.video.expand`). */
 export interface CanvasExpandLimits { maxDurationSeconds: number; maxTargetSide: number }
 /**

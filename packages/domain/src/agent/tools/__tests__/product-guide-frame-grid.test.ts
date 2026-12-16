@@ -52,11 +52,11 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
   });
 
   // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split;
-  // inner#2047 (execution design §13.1): lip sync and transitions join them.
+  // inner#2047 (execution design §13.1): lip sync and transitions join them; inner#2262: segment retake joins them.
   it("U07: the Mini-tools list still names the panel video tools", () => {
     const tools = section("Mini-tools");
-    expect(VIDEO_TOOL_IDS).toHaveLength(7);
-    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.lip-sync", "video.remove-bg", "video.split", "video.transitions"]);
+    expect(VIDEO_TOOL_IDS).toHaveLength(8);
+    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.lip-sync", "video.remove-bg", "video.retake", "video.split", "video.transitions"]);
     for (const id of VIDEO_TOOL_IDS) expect(tools).toContain(t(`canvas.miniTool.video.${id.slice("video.".length)}.label`));
   });
 });

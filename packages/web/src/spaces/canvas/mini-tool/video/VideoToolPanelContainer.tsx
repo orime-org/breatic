@@ -12,8 +12,8 @@ import { useInputPresentations } from '@web/spaces/canvas/mini-tool/video/use-in
 import { VideoTimelineDialog } from '@web/spaces/canvas/mini-tool/video/VideoTimelineDialog';
 import type { VideoTimelineFormat } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { CANVAS_NODES_KEY, newId, type VideoPresentationSourceBinding } from '@breatic/shared';
-import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { CANVAS_NODES_KEY, extractPromptText, newId, type VideoPresentationSourceBinding } from '@breatic/shared';
+import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, retakeDefaultRange, retakeRangeCheck, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -31,7 +31,7 @@ import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
-import type { CanvasEraseLimits, CanvasExpandLimits, CanvasLipSyncLimits } from '@web/data/api/canvas';
+import type { CanvasEraseLimits, CanvasExpandLimits, CanvasLipSyncLimits, CanvasRetakeLimits } from '@web/data/api/canvas';
 import { useTrackedBox } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
 import { useTrackingCost } from '@web/spaces/canvas/mini-tool/video/use-tracking-cost';
 import { cutsOutsideGrid, splitCuts, VideoToolControls } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
@@ -128,6 +128,8 @@ export interface VideoToolPanelContainerProps {
   erase?: CanvasEraseLimits;
   /** The expand limits (config `executions."video.expand"`). */
   expand?: CanvasExpandLimits;
+  /** The segment retake's limits (`GET /canvas/limits` `retake`, inner#2262). */
+  retake?: CanvasRetakeLimits;
   /** The most outputs one run of this tool creates (config `executions[tool].max_outputs`). */
   maxOutputs?: number;
   /** The lip-sync model's range, the tracking range and the caps (`GET /canvas/limits` `lipSync`). */
@@ -173,6 +175,28 @@ function expandBlock(draft: VideoToolDraftById['video.expand'], size: PixelSize,
   if (expand === undefined) return undefined;
   if (duration > expand.maxDurationSeconds) return t('canvas.miniTool.videoUI.expandTooLong', { max: expand.maxDurationSeconds });
   return videoExpandLayout(draft.params.frame, size, expand.maxTargetSide).overSide ? t('canvas.miniTool.videoUI.expandTooLarge', { max: expand.maxTargetSide }) : undefined;
+}
+
+/**
+ * Why a segment retake cannot run now (inner#2262 design §5), as admission judges it (`retakeRangeCheck`): a transparent
+ * source, a picture the model's stills cannot have, a video shorter than the shortest clip, a span outside the limits, or
+ * a prompt with nothing in it.
+ * @param draft - The retake draft.
+ * @param video - The selected version's grid and display size, absent while unknown.
+ * @param limits - The retake limits, absent while unknown.
+ * @param transparent - Whether the source presents with transparency.
+ * @param t - The translator.
+ * @returns The message, or undefined when it can run.
+ * @throws {never} Never.
+ */
+function retakeBlock(draft: VideoToolDraftById['video.retake'], video: (VideoPlanGrid & PixelSize) | null, limits: CanvasRetakeLimits | undefined, transparent: boolean,
+  t: (key: string, params?: Record<string, string | number>) => string): string | undefined {
+  if (transparent) return t('canvas.miniTool.videoUI.transparentSource');
+  const refusal = video === null || limits === undefined ? null : retakeRangeCheck(video, draft.params.range, limits).refusal;
+  if (refusal === 'aspect') return t('canvas.miniTool.videoUI.retakeAspect', { min: limits!.minAspect, max: limits!.maxAspect });
+  if (refusal === 'short') return t('canvas.miniTool.videoUI.retakeTooShort', { min: limits!.minSeconds });
+  if (refusal === 'range') return t('canvas.miniTool.videoUI.retakeRange', { min: limits!.minSeconds, max: limits!.maxSeconds });
+  return extractPromptText(draft.params.prompt).trim() === '' ? t('canvas.miniTool.videoUI.retakePromptMissing') : undefined;
 }
 
 /**
@@ -326,11 +350,21 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   }, [data, nodeId, sourceBinding, binding, presentation?.display?.width, presentation?.display?.height]);
   const grid = presentation?.grid ?? null;
   const gridFrames = grid?.frameCount ?? null;
+  // The footer quote debounce, the output cap and the tool's limits; a caller's own value wins (tests, stories).
+  const models = useVideoToolModels({ toolId });
+  const retakeLimits = props.retake ?? models.retake;
+  // A segment retake opens on the model's default length from the playhead (inner#2262 design §5).
+  const openedTime = presentedTimeOf(presentation);
+  const playheadFrame = grid === null || openedTime === null ? 0 : frameIndexOfMediaTime(openedTime, grid);
   // The draft the panel shows until one is stored; it is stored only on a selected version (frames-split §7.13 absent × Open).
   // An erase range starts as the whole grid, so its draft waits for the grid (frames-split §10.12 video-tool-edit row).
   const initial = React.useMemo(() => {
-    return source === null || (toolId === 'video.erase' && gridFrames === null) ? null : createVideoToolDraft(toolId, source, selectedRef, gridFrames ?? undefined);
-  }, [toolId, source, selectedRef, gridFrames]);
+    if (source === null) return null;
+    if (toolId === 'video.retake') {
+      return grid === null || retakeLimits === undefined ? null : createVideoToolDraft(toolId, source, selectedRef, grid.frameCount, retakeDefaultRange(grid, playheadFrame, retakeLimits));
+    }
+    return toolId === 'video.erase' && gridFrames === null ? null : createVideoToolDraft(toolId, source, selectedRef, gridFrames ?? undefined);
+  }, [toolId, source, selectedRef, gridFrames, grid, retakeLimits, playheadFrame]);
   const current = reading.state === 'supported' || reading.state === 'stale' ? reading.draft : reading.state === 'absent' ? initial : null;
   const slots = session?.slots;
   // Transitions: the current video's version comes from the node's own presentation, each picked input's (and a video held in
@@ -365,8 +399,6 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   }, [transitionDraft, hostInputId, grid, selectedSource, display, hostTransparent, byURL]);
   // A draft set on another version keeps its values but neither plans nor runs until the user rebinds it.
   const stale = transitionDraft === null ? reading.state === 'stale' : reading.state !== 'absent' && transitionsStale(transitionDraft, inputRefs, hostInputId);
-  // The footer quote debounce and the output cap; a caller's own value wins (tests, stories).
-  const models = useVideoToolModels({ toolId });
   const maxOutputs = props.maxOutputs ?? models.maxOutputs;
   const eraseLimits = props.erase ?? models.erase;
   const expandLimits = props.expand ?? models.expand;
@@ -657,6 +689,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   useEscapeInSpace(pick === null && !timelineOpen, close);
   // An expansion is laid out on the display size admission uses (ledger plan.display), the stored size until it is known.
   const expanded = toolId === 'video.expand' && current !== null ? current as VideoToolDraftById['video.expand'] : null;
+  const retakeDraft = toolId === 'video.retake' && current !== null ? current as VideoToolDraftById['video.retake'] : null;
   const displayWidth = presentation?.display?.width ?? current?.source.mediaInfo.width;
   const displayHeight = presentation?.display?.height ?? current?.source.mediaInfo.height;
   const displaySize = React.useMemo(() => displayWidth === undefined || displayHeight === undefined ? null : { width: displayWidth, height: displayHeight }, [displayWidth, displayHeight]);
@@ -768,9 +801,10 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const runBlockedReason = awaitingInput ? t('canvas.generatePanel.errorNoSourceVideo') : !canRun ? undefined
     : eraseDraft !== null ? eraseBlock(eraseDraft.params.range, eraseDraft.params.anchor, grid, eraseLimits, transparent, t)
       : lipSyncDraft !== null ? (lipSync === undefined || grid === null ? undefined : lipSyncRangeBlock(lipSyncDraft, grid, realFrameCount, lipSync, t))
-        : expanded !== null ? expandBlock(expanded, displaySize ?? expanded.source.mediaInfo, presentation?.display?.duration ?? expanded.source.mediaInfo.duration, expandLimits, transparent, t)
+        : retakeDraft !== null ? retakeBlock(retakeDraft, grid === null ? null : { ...grid, ...(displaySize ?? retakeDraft.source.mediaInfo) }, retakeLimits, transparent, t)
+          : expanded !== null ? expandBlock(expanded, displaySize ?? expanded.source.mediaInfo, presentation?.display?.duration ?? expanded.source.mediaInfo.duration, expandLimits, transparent, t)
           // More planned outputs than one run creates are refused here, before any node is made (frames-split §10.7).
-          : splitOverCap ? t('canvas.miniTool.videoUI.tooManyOutputs', { max: maxOutputs }) : undefined;
+            : splitOverCap ? t('canvas.miniTool.videoUI.tooManyOutputs', { max: maxOutputs }) : undefined;
   /**
    * Binds the stale draft to the selected version (frames-split §7.13 Rebind); a cut, an erase range end or anchor, a
    * lip-sync anchor or a transitions clip outside its grid keeps the draft stale and says to adjust it first (demo decision
@@ -789,7 +823,8 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
       setOutsideFound(current.revision); toast.warning(t('canvas.miniTool.videoUI.settingsOutOfRange')); return;
     }
     if (outsideCuts.length > 0 || eraseDraft !== null && grid !== null && eraseOutsideGrid(eraseDraft, grid.frameCount)
-      || lipSyncDraft !== null && grid !== null && lipSyncDraft.params.anchor.frameIndex >= grid.frameCount) { setOutsideFound(current.revision); toast.warning(t('canvas.miniTool.videoUI.settingsOutOfRange')); return; }
+      || lipSyncDraft !== null && grid !== null && lipSyncDraft.params.anchor.frameIndex >= grid.frameCount
+      || retakeDraft !== null && grid !== null && retakeDraft.params.range.end > grid.frameCount) { setOutsideFound(current.revision); toast.warning(t('canvas.miniTool.videoUI.settingsOutOfRange')); return; }
     const fitted = transitionDraft === null ? undefined : { clips: fitToGrids(transitionDraft.params.clips, inputGrids) };
     rebindVideoToolDraft(doc, nodeId, toolId, boundRefs, current.revision, fitted);
   }
@@ -852,5 +887,5 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     analysisCreditText={lipSyncDraft !== null && peopleFunded ? t('canvas.miniTool.panel.free') : trackingCost.estimate} analysisCreditDetail={trackingCost.estimateDetail}
     analysisCreditAlso={trackingCost.estimateAlso} analysisActualCreditText={trackingCost.actual}
     onOpenResult={removeBgResult === null ? undefined : () => setResultOpen(true)} regionSelection={session?.params.videoRegionMode === 'point' ? 'point' : 'rectangle'} onRegionSelection={(mode) => store.getState().setMiniToolParam('videoRegionMode', mode)}
-    trackBlockedReason={trackBlockedReason} trackingStatus={trackingStatus} expandSize={displaySize ?? undefined} onSeek={presentation?.onSeek} onPlayRange={presentation?.onPlayRange} sourceEpoch={presentation?.sourceEpoch ?? 0} seekEpoch={presentation?.seekEpoch ?? 0} onInvalidChange={invalidChange} />{invalidFields.size === 0 || lipSyncDraft !== null ? null : <p className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.invalidNumber')}</p>}{guard === null ? null : <p data-testid='video-tool-guard' className='text-xs text-status-error-foreground'>{guard}</p>}{splitOverCap ? <p data-testid='video-output-cap' className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.outputCapExceeded', { cap: maxOutputs, count: splitCount })}</p> : null}{validSource ? null : shown.state === 'retryable' || shown.retrying ? <div className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{t(presentation?.readFailed === true ? 'canvas.miniTool.videoUI.sourceUnavailable' : presentation?.status === 'failed' ? 'canvas.miniTool.videoUI.mediaError' : 'canvas.miniTool.videoUI.preparationFailed')}</span><Button variant='outline' size='compact' loading={shown.retrying} onClick={shown.onRetry}>{t('canvas.task.action.retry')}</Button></div> : <p className={shown.state === 'unsupported' ? 'text-xs text-status-error-foreground' : 'text-xs text-muted-foreground'}>{t(shown.state === 'unsupported' ? (presentationFailure === 'too_long' ? 'canvas.miniTool.videoUI.tooLongToPrepare' : 'canvas.miniTool.videoUI.ledgerUnsupported') : presentation?.status === 'failed' ? 'canvas.miniTool.videoUI.mediaError' : 'canvas.miniTool.videoUI.preparingVideo')}</p>}</>} /></NodePanelMount>{transitionDraft === null ? null : <VideoTimelineDialog projectId={projectId} open={timelineOpen} onOpenChange={setTimelineOpen} draft={transitionDraft} onChange={change} inputNames={inputNames} {...credit} disabled={disabled} onRun={run} runBlockedReason={exportBlockedReason ?? runBlockedReason} inputGrids={inputGrids} inputFormats={inputFormats} />}{removeBgResult === null ? null : <VideoResultPreviewDialog open={resultOpen} onOpenChange={setResultOpen} projectId={projectId} url={removeBgResult.url} name={removeBgResult.name} />}</>;
+    trackBlockedReason={trackBlockedReason} trackingStatus={trackingStatus} expandSize={displaySize ?? undefined} retake={retakeLimits} onSeek={presentation?.onSeek} onPlayRange={presentation?.onPlayRange} sourceEpoch={presentation?.sourceEpoch ?? 0} seekEpoch={presentation?.seekEpoch ?? 0} onInvalidChange={invalidChange} />{invalidFields.size === 0 || lipSyncDraft !== null ? null : <p className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.invalidNumber')}</p>}{guard === null ? null : <p data-testid='video-tool-guard' className='text-xs text-status-error-foreground'>{guard}</p>}{splitOverCap ? <p data-testid='video-output-cap' className='text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.outputCapExceeded', { cap: maxOutputs, count: splitCount })}</p> : null}{validSource ? null : shown.state === 'retryable' || shown.retrying ? <div className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{t(presentation?.readFailed === true ? 'canvas.miniTool.videoUI.sourceUnavailable' : presentation?.status === 'failed' ? 'canvas.miniTool.videoUI.mediaError' : 'canvas.miniTool.videoUI.preparationFailed')}</span><Button variant='outline' size='compact' loading={shown.retrying} onClick={shown.onRetry}>{t('canvas.task.action.retry')}</Button></div> : <p className={shown.state === 'unsupported' ? 'text-xs text-status-error-foreground' : 'text-xs text-muted-foreground'}>{t(shown.state === 'unsupported' ? (presentationFailure === 'too_long' ? 'canvas.miniTool.videoUI.tooLongToPrepare' : 'canvas.miniTool.videoUI.ledgerUnsupported') : presentation?.status === 'failed' ? 'canvas.miniTool.videoUI.mediaError' : 'canvas.miniTool.videoUI.preparingVideo')}</p>}</>} /></NodePanelMount>{transitionDraft === null ? null : <VideoTimelineDialog projectId={projectId} open={timelineOpen} onOpenChange={setTimelineOpen} draft={transitionDraft} onChange={change} inputNames={inputNames} {...credit} disabled={disabled} onRun={run} runBlockedReason={exportBlockedReason ?? runBlockedReason} inputGrids={inputGrids} inputFormats={inputFormats} />}{removeBgResult === null ? null : <VideoResultPreviewDialog open={resultOpen} onOpenChange={setResultOpen} projectId={projectId} url={removeBgResult.url} name={removeBgResult.name} />}</>;
 }

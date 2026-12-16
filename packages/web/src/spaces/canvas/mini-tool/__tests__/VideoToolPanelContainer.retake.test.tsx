@@ -1,0 +1,160 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The segment retake panel (inner#2262 design §5): the span opens at the model's default length from the playhead and
+ * stays between its shortest and longest clip; Run is `aria-disabled` and a press says why for a transparent source, a
+ * picture the model's stills cannot have, a video shorter than the shortest clip, or an empty prompt; otherwise Run starts
+ * the planned run. The `retake` prop stands for `GET /canvas/limits` `retake`, as the erase test's `erase` does.
+ *
+ * Fixture: a 20 s 960x540 source at 25 fps; 4 s is 100 grid frames, 30 s 750.
+ */
+
+import * as React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactFlowProvider } from '@xyflow/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@web/lib/toast', () => ({
+  toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
+}));
+vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+import { t } from '@breatic/shared';
+import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
+import { VideoToolPanelContainer, type VideoToolPresentation } from '../video/VideoToolPanelContainer';
+import { createVideoToolDraft } from '../video/video-tool-edit';
+import { CanvasContext } from '../../canvas-context';
+import { addNode, type CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { commitVideoToolDraft, readVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
+import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
+import { canvasSessions } from '@web/stores/canvas-session';
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import { toast } from '@web/lib/toast';
+
+const projectId = 'retake-project'; const spaceId = 'retake-space'; const nodeId = '10000000-0000-4000-8000-000000000002';
+const sourceURL = 'https://assets.example.test/retake.mp4';
+const mediaInfo = { width: 960, height: 540, duration: 20, mimeType: 'video/mp4' };
+const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 500 };
+const RETAKE = { minSeconds: 4, maxSeconds: 30, defaultSeconds: 5, minAspect: 0.4, maxAspect: 2.5 };
+const presentationRef = { source: { toolInputId: 'd'.repeat(64), planSha256: 'f'.repeat(64) } };
+type Params = VideoToolDraftById['video.retake']['params'];
+
+/**
+ * Mounts the panel, over a committed draft when params are given.
+ * @param params - The draft's params, or null to open with none stored.
+ * @param options - The source's size and frames, transparency, the playhead and the run entry.
+ * @param options.display - The presented size.
+ * @param options.frameCount - The grid's frames.
+ * @param options.transparent - Whether the source is transparent.
+ * @param options.presentedTime - The playhead in seconds.
+ * @param options.onRunVideo - The execution entry.
+ * @returns Nothing.
+ */
+function mount(params: Params | null, options: { display?: { width: number; height: number }; frameCount?: number; transparent?: boolean; presentedTime?: number; onRunVideo?: () => Promise<unknown> } = {}): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
+  if (params !== null) {
+    const initial = createVideoToolDraft('video.retake', { nodeId, canonicalURL: sourceURL, mediaInfo }, presentationRef);
+    commitVideoToolDraft(doc, nodeId, 'video.retake', { ...initial, params });
+  }
+  canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.retake', { sourceContent: sourceURL, params: {} });
+  const presentation = { grid: { ...grid, frameCount: options.frameCount ?? grid.frameCount }, status: 'ready', sourceURL, sourceEpoch: 1, seekEpoch: 1, presentedTime: options.presentedTime ?? 0,
+    presentationRef, display: options.display ?? { width: 960, height: 540 }, ...(options.transparent ? { transparent: true } : {}) } as VideoToolPresentation;
+  const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider>
+    <VideoToolPanelContainer nodeId={nodeId} toolId='video.retake' node={node} presentation={presentation} nodes={[node]} retake={RETAKE} onRunVideo={options.onRunVideo ?? vi.fn()} />
+  </ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
+}
+
+/**
+ * Presses Run and checks it was refused with exactly the given toast.
+ * @param message - The toast.
+ * @returns Nothing.
+ */
+function expectRefused(message: string): void {
+  const run = screen.getByTestId('mini-tool-run');
+  expect(run).toHaveAttribute('aria-disabled', 'true');
+  act(() => run.click());
+  expect(toast.warning).toHaveBeenCalledOnce();
+  expect(toast.warning).toHaveBeenCalledWith(message);
+}
+
+/**
+ * The stored draft's params.
+ * @returns Them.
+ */
+function stored(): Params {
+  const held = readVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.retake', presentationRef);
+  if (held.state !== 'supported') throw new Error(`No draft: ${held.state}`);
+  return (held.draft as VideoToolDraftById['video.retake']).params;
+}
+
+const SPAN = { start: 50, end: 150 };
+
+beforeEach(() => { vi.clearAllMocks(); });
+afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
+
+describe('the segment retake span (inner#2262 design §5)', () => {
+  it('opens on 5 s from the playhead', () => {
+    mount(null, { presentedTime: 2 });
+    expect(screen.getByTestId('video-range-start')).toHaveValue('2');
+    expect(screen.getByTestId('video-range-end')).toHaveValue('7');
+  });
+
+  it('opens on the last 5 s when the playhead is too close to the end', () => {
+    mount(null, { presentedTime: 18 });
+    expect(screen.getByTestId('video-range-start')).toHaveValue('15');
+    expect(screen.getByTestId('video-range-end')).toHaveValue('20');
+  });
+
+  // A 40 s video, so an End past 30 s is one the field takes.
+  it.each([['1', { start: 0, end: 100 }], ['35', { start: 0, end: 750 }]])('keeps an End typed at %s s within 4 to 30 s of the Start', (typed, kept) => {
+    mount({ range: { start: 0, end: 200 }, prompt: '' }, { frameCount: 1000 });
+    const end = screen.getByTestId('video-range-end');
+    fireEvent.change(end, { target: { value: typed } });
+    fireEvent.blur(end);
+    expect(stored().range).toEqual(kept);
+  });
+
+  it('writes the prompt to the draft', () => {
+    mount({ range: SPAN, prompt: '' });
+    fireEvent.change(screen.getByPlaceholderText(t('canvas.miniTool.videoUI.retakePrompt')), { target: { value: 'He waves.' } });
+    expect(stored().prompt).toBe('He waves.');
+  });
+});
+
+describe('the segment retake Run (inner#2262 design §5)', () => {
+  it('runs a 4 s span with a prompt', () => {
+    const onRunVideo = vi.fn().mockResolvedValue({ kind: 'done', result: {} });
+    mount({ range: SPAN, prompt: 'He waves.' }, { onRunVideo });
+    const run = screen.getByTestId('mini-tool-run');
+    expect(run).not.toHaveAttribute('aria-disabled', 'true');
+    act(() => run.click());
+    expect(onRunVideo).toHaveBeenCalledOnce();
+  });
+
+  it('asks for a prompt when it is empty or only markup', () => {
+    mount({ range: SPAN, prompt: ' <p></p> ' });
+    expectRefused(t('canvas.miniTool.videoUI.retakePromptMissing'));
+  });
+
+  it('refuses a transparent source', () => {
+    mount({ range: SPAN, prompt: 'He waves.' }, { transparent: true });
+    expectRefused(t('canvas.miniTool.videoUI.transparentSource'));
+  });
+
+  it('refuses a video shorter than 4 s and names the shortest', () => {
+    mount({ range: { start: 0, end: 90 }, prompt: 'He waves.' }, { frameCount: 90 });
+    expectRefused(t('canvas.miniTool.videoUI.retakeTooShort', { min: 4 }));
+  });
+
+  it('refuses a picture wider than 2.5 times its height', () => {
+    mount({ range: SPAN, prompt: 'He waves.' }, { display: { width: 2600, height: 1000 } });
+    expectRefused(t('canvas.miniTool.videoUI.retakeAspect', { min: 0.4, max: 2.5 }));
+  });
+});

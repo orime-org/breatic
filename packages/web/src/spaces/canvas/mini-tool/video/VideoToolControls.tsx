@@ -7,7 +7,7 @@ import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentat
 import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
 import { getLocale, newId } from '@breatic/shared';
-import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, videoExpandLayout, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, videoExpandLayout, trackedMaskRetryable, trackedMaskTaskRowCode, retakeWithin, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
 import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
@@ -31,7 +31,7 @@ import { PreviewImg } from '@web/components/PreviewImg';
 import { SlotTool } from '@web/spaces/canvas/generate/generate-tools';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
-import type { CanvasLipSyncLimits } from '@web/data/api/canvas';
+import type { CanvasLipSyncLimits, CanvasRetakeLimits } from '@web/data/api/canvas';
 
 /** How a lip-sync run matches a voice of another length, in the pill's order, each with its catalog name (inner#2384). */
 const SYNC_MODE_KEYS = {
@@ -97,6 +97,8 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   trackBlockedReason?: string;
   /** Whether the erase tracking applies to the current selection, no longer applies, or has not been made. */
   trackingStatus?: EraseTrackingStatus;
+  /** The segment retake's span limits (inner#2262), absent while unknown. */
+  retake?: CanvasRetakeLimits;
   /** The source's display size an expansion's ratio frames wrap (the presentation's, sample aspect ratio applied). */
   expandSize?: { width: number; height: number };
   /** Opens the newest ready remove-background result of this source; absent while there is none. */
@@ -414,6 +416,46 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
         </div>
         {failure === null || tracking === null ? null : <div data-testid='video-tracking-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span className='min-w-0 break-words'>{failureText}</span>{trackedMaskRetryable(failure.code) ? <Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onRetryTracking?.(tracking)}>{t('canvas.task.action.retry')}</Button> : null}</div>}
         <VideoPromptInput value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onCommit={(trackingPrompt, focus) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt } }, focus)} />
+      </>;
+    }
+    case 'video.retake': {
+      const draft = props.draft as VideoToolDraftById['video.retake'];
+      const grid = props.grid;
+      const limits = props.retake;
+      const { range } = draft.params;
+      const shownRange = grid === null ? null : { start: gridSeconds(grid, range.start), end: gridSeconds(grid, range.end) };
+      /**
+       * A span in seconds as the grid frames it covers.
+       * @param span - The span.
+       * @param span.start - Its start in seconds.
+       * @param span.end - Its end in seconds.
+       * @returns The frames.
+       * @throws {never} Never.
+       */
+      const framesOf = (span: { start: number; end: number }): { start: number; end: number } => grid === null ? span
+        : { start: Math.round(span.start * grid.fps.numerator / grid.fps.denominator), end: Math.round(span.end * grid.fps.numerator / grid.fps.denominator) };
+      /**
+       * The span the model takes (`retakeWithin`), in seconds as the strip holds it.
+       * @param span - The span in seconds.
+       * @param span.start - Its start.
+       * @param span.end - Its end.
+       * @param moved - The end the user moved.
+       * @returns The span kept.
+       * @throws {never} Never.
+       */
+      const within = (span: { start: number; end: number }, moved: 'start' | 'end'): { start: number; end: number } => {
+        if (grid === null || limits === undefined) return span;
+        const kept = retakeWithin(grid, framesOf(span), moved, limits);
+        return { start: gridSeconds(grid, kept.start), end: gridSeconds(grid, kept.end) };
+      };
+      // Design §5: the same strip and fields as erase, the span held between the model's shortest and longest clip, then the prompt.
+      return <>
+        <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
+          aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}
+          {...(shownRange === null || grid === null ? {} : { range: shownRange, onRangeChange: (next: { start: number; end: number }) => props.onChange({ ...draft, params: { ...draft.params, range: framesOf(next) } }),
+            rangeLabel: t('canvas.miniTool.videoUI.timeRange'), rangeStep: gridSeconds(grid, 1), rangeEndMax: gridDuration(grid), rangeWithin: within })}
+          rangeMarked={props.outsideMarked} onRangeInvalidChange={props.onInvalidChange} disabled={props.disabled} />
+        <VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.retakePrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} />
       </>;
     }
     case 'video.remove-bg': {

@@ -39,6 +39,11 @@ export interface PlaybackStripProps {
   rangeLabel?: string;
   /** Seconds one range step moves: one grid frame when the grid is known, so an arrow key or a typed time lands on a frame. */
   rangeStep?: number;
+  /**
+   * Keeps a span the range may hold, given the end the user moved (a segment retake's shortest and longest, inner#2262):
+   * applied while a bar or a dragged-out span moves and to every span committed. Every span is kept when left out.
+   */
+  rangeWithin?: (range: { start: number; end: number }, moved: 'start' | 'end') => { start: number; end: number };
   /** The latest time the End field takes; the duration when left out. */
   rangeEndMax?: number;
   /** Reports a range field whose text is not a time it takes, keyed by the field's test id. */
@@ -184,6 +189,16 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   const snap = (time: number): number => (step === undefined || step <= 0 ? time : Number((Math.round(time / step) * step).toFixed(6)));
   const endMax = props.rangeEndMax ?? duration;
   /**
+   * The span the range may hold (`rangeWithin`).
+   * @param span - The span.
+   * @param span.start - Its start in seconds.
+   * @param span.end - Its end in seconds.
+   * @param moved - The end the user moved.
+   * @returns The span kept.
+   * @throws {never} Never.
+   */
+  const within = (span: { start: number; end: number }, moved: 'start' | 'end'): { start: number; end: number } => props.rangeWithin?.(span, moved) ?? span;
+  /**
    * A span as it may be kept (design §5.4.2): the end the user set on the step, the media's end kept as it is, both inside
    * the media and at least one step apart. A typed end that comes too close stops one step from the other, so the field
    * shows what is stored; a dragged span that is too short is null and not committed.
@@ -207,7 +222,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     let b = Math.min(endMax, moved === 'start' || end >= endMax - 1e-6 ? end : snap(end));
     if (moved === 'start' && short(a, b)) a = Number((b - gap).toFixed(6));
     if (moved === 'end' && short(a, b)) b = Math.min(endMax, Number((a + gap).toFixed(6)));
-    return a >= 0 && b > a && !short(a, b) ? { start: a, end: b } : null;
+    return a >= 0 && b > a && !short(a, b) ? within({ start: a, end: b }, moved === 'start' ? 'start' : 'end') : null;
   };
   // The span being dragged out along the track: a release or an unmount keeps it, a cancelled pointer, Escape or
   // leaving the window drops it (design §5.4.1).
@@ -269,7 +284,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
       dragging = true;
       const to = timeAt(move.clientX);
       if (to === null) return;
-      last = { start: snap(Math.min(from, to)), end: snap(Math.max(from, to)) };
+      last = within({ start: snap(Math.min(from, to)), end: snap(Math.max(from, to)) }, to < from ? 'start' : 'end');
       setDragged(last);
     }, { signal: ends.signal });
     window.addEventListener('pointerup', (up) => { if (up.pointerId === pointerId) end(true, true); }, { signal: ends.signal });
@@ -307,7 +322,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
         thumbClassName="pointer-events-auto relative h-11 w-1.5 cursor-ew-resize rounded-chrome-sm border border-background bg-status-selected text-status-selected after:absolute after:inset-y-0 after:-inset-x-[10px] after:content-[''] hover:scale-100"
         onValueChange={([start, end]) => {
           if (committed.current === `${start}:${end}`) return;
-          setDragged({ start: start!, end: end! });
+          setDragged(within({ start: start!, end: end! }, start === props.range?.start ? 'end' : 'start'));
         }}
         onValueCommit={([start, end]) => {
           committed.current = `${start}:${end}`;
