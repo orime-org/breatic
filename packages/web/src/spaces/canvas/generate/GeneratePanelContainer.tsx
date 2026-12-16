@@ -605,8 +605,10 @@ function GeneratePanelBody({
       panelKind: 'generate',
       // The same build a proposal card's run makes for this node (inner#2193).
       buildPayload: () => imageTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
+      keyPlan,
     });
   }, [
+    keyPlan,
     nodeId,
     projectId,
     spaceId,

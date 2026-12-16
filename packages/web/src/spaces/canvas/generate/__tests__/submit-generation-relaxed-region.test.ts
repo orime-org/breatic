@@ -17,10 +17,8 @@ vi.mock('@web/lib/toast', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-import { queryClient } from '@web/app/providers/QueryClientProvider';
 import type { KeyPlan } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
-import { keyPlanKey } from '@web/features/byok/byok-query';
 import { toast } from '@web/lib/toast';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
@@ -42,10 +40,11 @@ function flush(): Promise<void> {
  * @param over - What it says besides.
  */
 function readPlan(over: Partial<KeyPlan> & { inMainlandChina: boolean }): void {
-  queryClient.setQueryData(keyPlanKey(PID), {
-    payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: true, models: {}, upstreamNames: {}, ...over,
-  });
+  plan = { payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: true, models: {}, upstreamNames: {}, ...over };
 }
+
+/** The key plan the panel hands the press. */
+let plan: KeyPlan | undefined;
 
 /**
  * Press Generate on node n with these params.
@@ -56,6 +55,7 @@ function press(params: Record<string, unknown>): void {
     spaceId: 's',
     nodeId: 'n',
     panelKind: 'generate',
+    keyPlan: plan,
     buildPayload: () => ({ project_id: PID, space_id: 's', task_type: 'image', mode: 'overwrite', target_node_id: 'n', model: 'm', source: 'task', params }),
   });
 }
@@ -63,7 +63,7 @@ function press(params: Record<string, unknown>): void {
 afterEach(() => {
   resetRunOnceForTests();
   canvasSessions.clear();
-  queryClient.clear();
+  plan = undefined;
   vi.mocked(canvasApi.createTask).mockReset();
   vi.mocked(toast.warning).mockClear();
   vi.mocked(toast.error).mockClear();

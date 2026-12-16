@@ -862,8 +862,10 @@ function VideoGeneratePanelBody({
       panelKind: 'generateVideo',
       // The same build a proposal card's run makes for this node (inner#2193).
       buildPayload: () => videoTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
+      keyPlan,
     });
   }, [
+    keyPlan,
     nodeId,
     projectId,
     spaceId,
