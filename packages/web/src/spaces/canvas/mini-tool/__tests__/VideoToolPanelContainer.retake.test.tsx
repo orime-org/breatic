@@ -97,7 +97,8 @@ function stored(): Params {
 
 const SPAN = { start: 50, end: 150 };
 
-beforeEach(() => { vi.clearAllMocks(); });
+// jsdom reports no document focus during every blur; a browser does only when the window loses focus.
+beforeEach(() => { vi.clearAllMocks(); vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
 
 describe('the segment retake span (inner#2262 design §5)', () => {
@@ -177,6 +178,35 @@ describe('the segment retake span (inner#2262 design §5)', () => {
     expect(stored().range).toEqual({ start: 25, end: 125 });
     expect(screen.getByTestId('video-range-end')).toHaveValue('5');
     expect(screen.getByTestId('video-range-end')).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  // Adversary round 3: the window going to another app or tab blurs the field without the user leaving it, so what is
+  // typed stays as it is and the field keeps its element for the browser to give focus back to (DocumentMediaBlock's caption).
+  it('keeps a half-typed End when the window loses focus', async () => {
+    const user = userEvent.setup();
+    mount({ range: { start: 0, end: 700 }, prompt: '' }, { frameCount: 1000 });
+    const end = screen.getByTestId('video-range-end');
+    await user.clear(end);
+    await user.type(end, '2');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(end);
+    expect(stored().range).toEqual({ start: 0, end: 700 });
+    expect(screen.getByTestId('video-range-end')).toBe(end);
+    expect(end).toHaveValue('2');
+  });
+
+  // Adversary round 3: a typed number that the limits bring back to the stored span writes nothing, so no empty undo step.
+  it('writes nothing when a typed End comes back to the stored span', async () => {
+    const user = userEvent.setup();
+    mount({ range: { start: 750, end: 1000 }, prompt: '' }, { frameCount: 1000 });
+    const revision = (): string => (readVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.retake', presentationRef) as { draft: { revision: string } }).draft.revision;
+    const before = revision();
+    const end = screen.getByTestId('video-range-end');
+    await user.clear(end);
+    await user.type(end, '999{Enter}');
+    expect(stored().range).toEqual({ start: 750, end: 1000 });
+    expect(revision()).toBe(before);
+    expect(screen.getByTestId('video-range-end')).toHaveValue('40');
   });
 
   // Adversary round 1: rebuilding a draft for the node's current video opens the same span a first open does.

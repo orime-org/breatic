@@ -231,19 +231,20 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   };
   const settling = props.rangeWithin !== undefined;
   /**
-   * Keeps the span a settled field shows, that end moved to the nearest the range may hold, and shows the field again on
-   * what was kept; text the field does not take keeps the span as it is.
+   * Keeps the span a settled field asks for, that end moved to the nearest the range may hold; a span equal to the stored
+   * one writes nothing. The field is shown again on what is stored when its text would not follow by itself: text it does
+   * not take, or a number that came back to the stored end.
    * @param moved - The field that settled.
    * @param value - The number it shows, null when its text is not one.
    * @throws {never} Never.
    */
   const settle = (moved: 'start' | 'end', value: number | null): void => {
     const { range: kept, onRangeChange: keep } = props;
-    if (value !== null && kept !== undefined && keep !== undefined && value !== fieldSeconds(kept[moved])) {
-      const span = moved === 'start' ? spanOf(value, kept.end, 'start') : spanOf(kept.start, value, 'end');
-      if (span !== null) keep(span);
-    }
-    setSettles((count) => ({ ...count, [moved]: count[moved] + 1 }));
+    if (kept === undefined || keep === undefined) return;
+    const span = value === null ? null : moved === 'start' ? spanOf(value, kept.end, 'start') : spanOf(kept.start, value, 'end');
+    const next = span !== null && (span.start !== kept.start || span.end !== kept.end) ? span : kept;
+    if (next !== kept) keep(next);
+    if (value === null || (fieldSeconds(next[moved]) !== value && next[moved] === kept[moved])) setSettles((count) => ({ ...count, [moved]: count[moved] + 1 }));
   };
   // The span being dragged out along the track: a release or an unmount keeps it, a cancelled pointer, Escape or
   // leaving the window drops it (design §5.4.1).
