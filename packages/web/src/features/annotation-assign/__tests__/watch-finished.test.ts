@@ -15,7 +15,7 @@ import type { ChatSynced } from '@web/stores/chat-live';
 const h = vi.hoisted(() => ({ tell: undefined as undefined | ((s: ChatSynced) => void), shown: [] as unknown[], handled: new Set<string>(), write: vi.fn() }));
 vi.mock('@web/stores/chat-live', () => ({ watchChatSyncs: (cb: (s: ChatSynced) => void) => { h.tell = cb; return () => { h.tell = undefined; }; } }));
 vi.mock('@web/stores/chat-sessions', () => ({ sessionMessages: () => h.shown }));
-vi.mock('@web/features/annotation-assign/finished-reply', () => ({ finishedHandled: (id: string) => h.handled.has(id), writeFinishedReply: h.write }));
+vi.mock('@web/features/annotation-assign/finished-reply', () => ({ finishedHandled: (a: { messageId: string }) => h.handled.has(a.messageId), writeFinishedReply: h.write }));
 
 import { watchFinishedAssignments } from '@web/features/annotation-assign/watch-finished';
 

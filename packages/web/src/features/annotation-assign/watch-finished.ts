@@ -21,14 +21,14 @@ export function watchFinishedAssignments(): () => void {
   const lastRead = new Map<string, string>();
   return watchChatSyncs(({ projectId, conversationId, running, awaiting }) => {
     const shown = sessionMessages(conversationId);
-    if (assignmentsOf(shown).every((a) => finishedHandled(a.messageId))) return;
+    if (assignmentsOf(shown).every(finishedHandled)) return;
     const key = `${String(shown.length)}:${shown.at(-1)?.id ?? ''}:${String(running)}:${String(awaiting)}`;
     if (lastRead.get(conversationId) === key) return;
     lastRead.set(conversationId, key);
     void chatApi.readConversation(conversationId).then(
       (read) => {
         for (const found of finishedAssignments(read.messages, { running, awaiting })) {
-          void writeFinishedReply({ projectId, conversationId, messageId: found.messageId, chip: found.chip });
+          void writeFinishedReply({ projectId, conversationId, ...found });
         }
       },
       // Read again at the next sync.

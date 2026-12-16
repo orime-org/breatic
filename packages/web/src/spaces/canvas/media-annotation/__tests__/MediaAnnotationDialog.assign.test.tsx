@@ -19,6 +19,7 @@ import { bodyFromMentionText, type ProjectRole } from '@breatic/shared';
 
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { AssignPage, assignToScout, seedAgents } from '@web/test-utils/assign-page';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
 
 const { SRC } = vi.hoisted(() => ({ SRC: 'https://assets.example.test/still.png' }));
@@ -31,6 +32,10 @@ const STORE = vi.hoisted(() => ({}));
 vi.mock('@web/spaces/canvas/media-annotation/media-annotation-store', () => ({ useMediaAnnotationStore: () => STORE }));
 const THREADS = vi.hoisted((): unknown[] => []);
 vi.mock('@web/spaces/document/use-threads', () => ({ useThreads: () => THREADS }));
+
+const { assign } = vi.hoisted(() => ({ assign: vi.fn() }));
+vi.mock('@web/features/annotation-assign/assign-to-agent', () => ({ assignToAgent: assign }));
+vi.mock('@web/data/use-user-profiles', () => ({ useUserProfiles: () => new Map([['u2', { id: 'u2', name: 'Bo', avatarUrl: null }]]) }));
 
 const node = { id: 'n1', type: 'image', data: { content: SRC, width: 640, height: 360, name: 'still' } } as unknown as CanvasNodeView;
 
@@ -69,7 +74,7 @@ function open(role: ProjectRole, { locked = false, resolved = false }: { locked?
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
       <TooltipProvider>
-        <MediaAnnotationDialog projectId='p1' spaceId='s1' node={shown} myRole={role} viewerId='u1' readOnly={!(role === 'owner' || role === 'editor')} initialThreadId='t1' onClose={() => undefined} />
+        <AssignPage><MediaAnnotationDialog projectId='p1' spaceId='s1' node={shown} myRole={role} viewerId='u1' readOnly={!(role === 'owner' || role === 'editor')} initialThreadId='t1' onClose={() => undefined} /></AssignPage>
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -102,5 +107,19 @@ describe('MediaAnnotationDialog — Assign to Agent on the card', () => {
     open('editor', { resolved: true });
     expect(screen.getByTestId('media-annotation-card')).toBeInTheDocument();
     expect(screen.queryByTestId('annotation-assign')).toBeNull();
+  });
+
+  it('hands the picked Agent the thread: its words, who wrote them, and where on the picture it points', async () => {
+    seedAgents();
+    open('editor');
+    await assignToScout(screen.getByTestId('media-annotation-card'));
+    expect(assign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ projectId: 'p1', conversationId: 'c1' }));
+    expect(assign.mock.calls[0][0].chip.data_snapshot).toMatchObject({
+      spaceId: 's1',
+      target: { surface: 'canvas-media', nodeId: 'n1', threadId: 't1' },
+      comments: [{ author: 'Bo', text: 'cut here' }],
+      anchor: { time: null, frame: null, pin: { x: 0.5, y: 0.5 }, marks: [] },
+      resolved: false,
+    });
   });
 });

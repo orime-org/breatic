@@ -15,7 +15,7 @@ import { setLocale, type ChatSyncAnswer } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import type { ConversationRead, StoredUiMessage } from '@web/data/api/chat';
 import { chatSessionFor, evictAllChatSessions } from '@web/stores/chat-sessions';
-import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
+import { chatLive, resetChatLiveForTests, watchChatSyncs } from '@web/stores/chat-live';
 import { useChatWaiting } from '@web/stores/chat-waiting';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { useRunningTurns } from '@web/stores/running-turns';
@@ -95,6 +95,21 @@ afterEach(() => {
   evictAllChatSessions();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+describe('who hears a sync', () => {
+  it('tells each watcher where the conversation on screen stands, until it stops', async () => {
+    const heard: unknown[] = [];
+    const stop = watchChatSyncs((synced) => heard.push(synced));
+    chatLive.show('p1', 'c1');
+    await settle();
+    expect(heard).toEqual([{ projectId: 'p1', conversationId: 'c1', running: false, awaiting: false }]);
+    stop();
+    chatLive.hide('c1');
+    chatLive.show('p1', 'c1');
+    await settle();
+    expect(heard).toHaveLength(1);
+  });
 });
 
 describe('a sync that says a run holds the conversation', () => {

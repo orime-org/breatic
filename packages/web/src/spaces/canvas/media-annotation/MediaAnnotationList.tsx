@@ -23,7 +23,7 @@ import { cn } from '@web/lib/utils';
 import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
-import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
+import { ThreadStoreCard, type ThreadStoreCardProps } from '@web/spaces/document/ThreadStoreCard';
 import { textBoxAt } from '@web/lib/is-editable-target';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
@@ -137,7 +137,7 @@ interface MediaAnnotationListProps {
   /** Where this picture's sent notes wait for collab (inner#2291 design 7.1). */
   sendGroup: string;
   /** Assigns a thread to the picked Agent (inner#2413). */
-  onAssign?: (thread: ThreadData, quote: string, conversationId: string, nameOf: (userId: string) => string) => void;
+  onAssign?: ThreadStoreCardProps['onAssign'];
 }
 
 /**
@@ -155,14 +155,6 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
   const profiles = useUserProfiles(authorIds);
   const selected = listed.find((item) => item.id === selectedId);
   const selectedQuote = selected === undefined ? '' : timeLabel(selected.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : '');
-  const { onAssign } = props;
-  const selectedThread = selected?.thread;
-  const assignSelected = React.useMemo(
-    () => (onAssign === undefined || selectedThread === undefined ? undefined : (conversationId: string, nameOf: (userId: string) => string): void => {
-      onAssign(selectedThread, selectedQuote, conversationId, nameOf);
-    }),
-    [onAssign, selectedThread, selectedQuote],
-  );
   // Unsent replies by thread, kept while the dialog is open so a card that closes gets its words back.
   const [replies, setReplies] = React.useState<ReadonlyMap<string, string>>(() => new Map());
   const onDraftReply = React.useCallback((threadId: string, body: string): void => setReplies((held) => {
@@ -218,7 +210,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                     failedMessage={t('canvas.mediaAnnotation.failed')}
                     editable
                     noticeTarget={props.noticeTarget}
-                    onAssign={assignSelected}
+                    onAssign={props.onAssign}
                   />
                 </div>
               ) : null}

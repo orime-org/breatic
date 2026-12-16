@@ -62,13 +62,23 @@ function assignmentsIn(message: StoredUiMessage): FinishedAssignment[] {
 }
 
 /**
+ * What tells one assignment from another: one message may carry several
+ * annotations, when assignments were taken back and sent again together.
+ * @param assignment - The assignment.
+ * @returns Its key.
+ */
+export function assignmentKey(assignment: FinishedAssignment): string {
+  return `${assignment.messageId}:${assignment.chip.id}`;
+}
+
+/**
  * Every assignment a list of messages carries, each once.
  * @param messages - The messages.
- * @returns Each assigning message's id and its annotation.
+ * @returns Each assigning message's id and its annotation, in the order they appear.
  */
 export function assignmentsOf(messages: readonly StoredUiMessage[]): FinishedAssignment[] {
   const found = new Map<string, FinishedAssignment>();
-  for (const assignment of messages.flatMap(assignmentsIn)) if (!found.has(assignment.messageId)) found.set(assignment.messageId, assignment);
+  for (const assignment of messages.flatMap(assignmentsIn)) found.set(assignmentKey(assignment), assignment);
   return [...found.values()];
 }
 
@@ -103,23 +113,13 @@ export function finishedAssignments(messages: readonly StoredUiMessage[], sync: 
   const turns = new Map<number, StoredUiMessage[]>();
   for (const message of messages) {
     const turn = message.metadata?.turnIndex;
-    if (typeof turn !== 'number') continue;
-    const list = turns.get(turn) ?? [];
-    if (!list.includes(message)) list.push(message);
-    turns.set(turn, list);
+    if (typeof turn === 'number') turns.set(turn, [...(turns.get(turn) ?? []), message]);
   }
   const newest = Math.max(...turns.keys());
   const idle = !sync.running && !sync.awaiting;
-  const found: FinishedAssignment[] = [];
-  const seen = new Set<string>();
-  for (const [turn, list] of turns) {
-    if (!idle && turn >= newest) continue;
-    if (!endedNormally(list.filter((m) => m.role === 'assistant'))) continue;
-    for (const assignment of list.flatMap(assignmentsIn)) {
-      if (seen.has(assignment.messageId)) continue;
-      seen.add(assignment.messageId);
-      found.push(assignment);
-    }
-  }
-  return found;
+  return assignmentsOf(
+    [...turns].flatMap(([turn, list]) =>
+      (idle || turn < newest) && endedNormally(list.filter((m) => m.role === 'assistant')) ? list : [],
+    ),
+  );
 }

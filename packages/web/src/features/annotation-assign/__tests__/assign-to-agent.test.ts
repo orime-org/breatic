@@ -23,6 +23,17 @@ vi.mock('@web/data/yjs/annotation-rpc-client', async (importOriginal) => ({
   sendAnnotationWrite: write,
   trySendAnnotationWrite: write,
 }));
+// The Space's connection, held for the write whether or not its tab is still open.
+const hold = vi.hoisted(() => ({ order: [] as string[], refused: null as string | null }));
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/yjs/collab-socket')>()),
+  acquireDocProvider: (name: string) => {
+    hold.order.push(`acquire ${name}`);
+    return { on: () => undefined, off: () => undefined };
+  },
+  releaseDocProvider: (name: string) => void hold.order.push(`release ${name}`),
+  readDocFacts: () => ({ hasEverSynced: hold.refused === null, authFailure: hold.refused, sessionEnded: false }),
+}));
 vi.mock('@web/data/upload/transfer-body', () => ({
   bodyOrTransfer: async (_projectId: string, body: unknown) => body,
 }));
@@ -39,6 +50,7 @@ import {
 } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { ApiException } from '@web/data/api/types';
+import { toast } from '@web/lib/toast';
 import { chatSessionFor, evictAllChatSessions } from '@web/stores/chat-sessions';
 import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
@@ -110,6 +122,8 @@ function sentBodies(): Array<Record<string, unknown>> {
 beforeEach(() => {
   stubRunWire();
   write.mockReset().mockResolvedValue(undefined);
+  hold.order.length = 0;
+  hold.refused = null;
   vi.spyOn(chatApi, 'streamConfig').mockResolvedValue({
     heartbeatIntervalMs: 1000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
@@ -165,13 +179,13 @@ describe('assignToAgent — the message', () => {
 
 describe('assignToAgent — the "assigned" reply', () => {
   it('posts nothing until the server holds the message, then the reply on the sticky, marked with the message id', async () => {
-    let hold!: (a: ChatSendAnswer) => void;
-    vi.mocked(chatApi.sendMessage).mockImplementationOnce(() => new Promise((resolve) => { hold = resolve; }));
+    let release!: (a: ChatSendAnswer) => void;
+    vi.mocked(chatApi.sendMessage).mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     const done = assign(STICKY);
     await vi.waitFor(() => expect(chatApi.sendMessage).toHaveBeenCalledTimes(1));
     await new Promise((r) => setTimeout(r, 0));
     expect(write).not.toHaveBeenCalled();
-    hold(answer('start'));
+    release(answer('start'));
     await done;
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     const messageId = sentBodies()[0].id as string;
@@ -226,6 +240,22 @@ describe('assignToAgent — the "assigned" reply', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('connects the annotation\'s Space for the write and lets it go after, so a tab closed meanwhile loses nothing', async () => {
+    const name = canvasSpaceDocName(PROJECT, CANVAS_SPACE);
+    write.mockImplementation(async () => void hold.order.push('write'));
+    await assign(STICKY);
+    expect(hold.order).toEqual([`acquire ${name}`, 'write', `release ${name}`]);
+  });
+
+  it('says the reply could not be saved when the Space can no longer be opened', async () => {
+    const said = vi.spyOn(toast, 'error');
+    hold.refused = 'forbidden';
+    await assign(STICKY);
+    expect(write).not.toHaveBeenCalled();
+    expect(said).toHaveBeenCalledExactlyOnceWith(t('spaces.document.comment.writeFailed'));
+    expect(hold.order.at(-1)).toMatch(/^release /);
+  });
+
   it('gives each assignment a request id of its own', async () => {
     await assign(STICKY);
     await assign(STICKY);
@@ -243,6 +273,12 @@ describe('assignToAgent — the words of the reply (design 1.5)', () => {
     await assign(STICKY);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Colour Critic"');
+  });
+
+  it('names an Agent that was never opened on this page as the list names it', async () => {
+    useConversationRuntime.setState((st) => ({ conversations: Object.fromEntries(Object.entries(st.conversations).filter(([id]) => id !== AGENT)) }));
+    await assign(STICKY);
+    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Scout"');
   });
 
   it('calls an Agent with no name "Untitled Agent"', async () => {

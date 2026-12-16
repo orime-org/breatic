@@ -120,6 +120,11 @@ describe('finishedAssignments — a turn that ended normally', () => {
     expect(ids([opening, opening, reply('r1', 1)], IDLE)).toEqual(['m1']);
   });
 
+  it('finds every annotation one message carried, as when two assignments were taken back and sent again together', () => {
+    const [one, two] = [assigned(), { ...assigned(), id: 'annotation-other' }];
+    expect(finishedAssignments([user('m1', 1, [one, two]), reply('r1', 1)], IDLE)).toEqual([{ messageId: 'm1', chip: one }, { messageId: 'm1', chip: two }]);
+  });
+
   it('finds nothing while the turn has no stored reply', () => {
     expect(ids([user('m1', 1, [assigned()])], IDLE)).toEqual([]);
   });

@@ -42,11 +42,8 @@ export function useAssignProject(): string | null {
   return React.useContext(AssignHostContext)?.projectId ?? null;
 }
 
-/** An annotation as an entry knows it; the Space it is in comes from the page. */
-export type AnnotationHere = AnnotationSource extends infer S ? (S extends AnnotationSource ? Omit<S, 'spaceId' | 'spaceName'> : never) : never;
-
 /** Assigns an annotation, read at the press (null when it is gone), to the picked Agent. */
-export type AssignAnnotation = (conversationId: string, read: () => AnnotationHere | null) => void;
+export type AssignAnnotation = (conversationId: string, read: () => AnnotationSource | null) => void;
 
 /**
  * The function that assigns an annotation in this Space; a press outside a
@@ -60,9 +57,9 @@ export function useAssignAnnotation(): AssignAnnotation {
   return React.useCallback<AssignAnnotation>(
     (conversationId, read) => {
       if (host === null || place === null) return;
-      const here = read();
-      if (here === null) return;
-      const chip = annotationChip({ ...here, spaceId: place.spaceId, spaceName: spaceNameOf(place.projectId, place.spaceId) } as AnnotationSource);
+      const source = read();
+      if (source === null) return;
+      const chip = annotationChip(source, { spaceId: place.spaceId, spaceName: spaceNameOf(place.projectId, place.spaceId) });
       void assignToAgent({ projectId: host.projectId, conversationId, chip, readSpaces: host.readSpaces });
     },
     [host, place],

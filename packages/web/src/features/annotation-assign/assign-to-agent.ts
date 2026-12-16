@@ -9,9 +9,7 @@
  */
 import { newId, t, type ChatAttachedChip, type ChatSpaceContext } from '@breatic/shared';
 
-import { getDoc } from '@web/data/yjs/manager';
-import { checkAdd } from '@web/data/yjs/space-write';
-import { annotationDocName, assignedSnapshot, postAssignmentReply, replyableThread } from '@web/features/annotation-assign/assignment-reply';
+import { assignedSnapshot, writeAssignmentReply } from '@web/features/annotation-assign/assignment-reply';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { chatLive } from '@web/stores/chat-live';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
@@ -32,7 +30,7 @@ export interface Assignment {
  * Assign an annotation to an Agent: open the Agent column on it, send it the
  * annotation, and write the assigned reply once the server holds the message.
  * @param assignment - What is assigned, and to whom.
- * @returns Once the message was answered and the reply handed to the send queue.
+ * @returns Once the message was answered and the reply landed or failed.
  */
 export async function assignToAgent(assignment: Assignment): Promise<void> {
   const { projectId, conversationId, chip } = assignment;
@@ -51,16 +49,5 @@ export async function assignToAgent(assignment: Assignment): Promise<void> {
     { projectId, conversationId, words: t('annotation.assign.instruction'), chips: [chip], spaces, id: messageId },
     { keepDraft: true },
   );
-  if (outcome !== 'sent') return;
-  const name = annotationDocName(projectId, snapshot);
-  if (!checkAdd(name).ok) return;
-  postAssignmentReply({
-    projectId,
-    conversationId,
-    messageId,
-    snapshot,
-    kind: 'assigned',
-    thread: replyableThread(getDoc(name), snapshot.target) ?? [],
-    quiet: false,
-  });
+  if (outcome === 'sent') await writeAssignmentReply({ projectId, conversationId, messageId, snapshot, kind: 'assigned' });
 }

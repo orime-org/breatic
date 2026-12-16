@@ -193,7 +193,7 @@ interface DocumentCommentCardProps {
   rewriteGroup?: (commentId: string) => string | null;
   /** Whether its boxes mention members on @ (inner#2342); off where its annotations send no notices. */
   allowMentions?: boolean;
-  /** Assigns the thread to the picked Agent (inner#2413); absent where the user has no Agent to assign to. */
+  /** Assigns the thread to the picked Agent (inner#2413); absent where the card cannot be written to or its annotations take no assignment. */
   onAssign?: (threadId: string, conversationId: string) => void;
 }
 
@@ -392,7 +392,7 @@ export function useSentAsMe(): Required<Pick<React.ComponentProps<typeof Annotat
  * @param root0.rewriteGroup - The send-queue group one comment's rewrite waits in.
  * @param root0.replyGroup - The send-queue group its replies wait in.
  * @param root0.allowMentions - Whether its boxes mention members on @.
- * @param root0.onAssign - Assigns the thread to an Agent, where the user has one.
+ * @param root0.onAssign - Assigns the thread to an Agent, where its annotations take assignments.
  * @returns The card.
  */
 export const DocumentCommentCard = React.memo(function DocumentCommentCard({

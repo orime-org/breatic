@@ -47,7 +47,7 @@ interface Held extends QueuedAnnotation {
   failedMessage: string;
   onLanded?: (result: AnnotationWriteResult) => void;
   quietRefusal: boolean;
-  onFailed?: (refused: boolean) => void;
+  onFailed?: () => void;
 }
 
 interface QueueState {
@@ -170,13 +170,13 @@ function send(note: Held): void {
       if (refused && note.quietRefusal) {
         // A write the user did not press leaves without a word once collab turns it away.
         useQueue.setState((state) => ({ held: state.held.filter((held) => held.id !== note.id) }));
-        note.onFailed?.(true);
+        note.onFailed?.();
         return;
       }
       // A refusal has already said why in its own warning.
       if (!refused) toast.error(note.failedMessage);
       update(note.id, { status: 'failed', refused });
-      note.onFailed?.(refused);
+      note.onFailed?.();
     },
   );
 }
@@ -205,8 +205,8 @@ export interface PostAnnotation {
   onLanded?: (result: AnnotationWriteResult) => void;
   /** Drop it in silence when collab refuses it: a write the user did not press (inner#2413). */
   quietRefusal?: boolean;
-  /** What follows a send that did not land; `refused` when collab turned it away. */
-  onFailed?: (refused: boolean) => void;
+  /** What follows a send that did not land. */
+  onFailed?: () => void;
 }
 
 /**

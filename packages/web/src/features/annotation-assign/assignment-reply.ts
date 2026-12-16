@@ -8,9 +8,12 @@
  */
 import * as Y from 'yjs';
 import {
+  AGENT_REPLIES_KEY,
   CANVAS_NODES_KEY,
   MEDIA_ANNOTATION_THREADS_KEY,
   annotationChipSnapshotSchema,
+  assignmentRecord,
+  assignmentRecordKey,
   bodyFromMentionText,
   documentCommentThreads,
   t,
@@ -21,9 +24,13 @@ import {
 } from '@breatic/shared';
 
 import type { AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
-import { docName } from '@web/data/yjs/manager';
+import { acquireDocProvider, releaseDocProvider } from '@web/data/yjs/collab-socket';
+import { docName, getDoc } from '@web/data/yjs/manager';
+import { checkAdd } from '@web/data/yjs/space-write';
+import { waitForFirstSync } from '@web/data/yjs/wait-for-first-sync';
 import type { ThreadComment } from '@web/features/annotation-mentions/notice-recipients';
 import { sendAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { toast } from '@web/lib/toast';
 import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 
@@ -51,54 +58,69 @@ export function annotationDocName(projectId: string, snapshot: AnnotationChipSna
 }
 
 /**
- * An Agent's name as the rail shows it.
+ * An Agent's name as the rail shows it. The list names an Agent this page has
+ * not opened.
+ * @param projectId - The project.
  * @param conversationId - The Agent's conversation.
  * @returns Its title, or the untitled name.
  */
-function agentName(conversationId: string): string {
-  return useConversationRuntime.getState().conversations[conversationId]?.title ?? t('chat.agent.untitled');
+function agentName(projectId: string, conversationId: string): string {
+  const { conversations, listByProject } = useConversationRuntime.getState();
+  const held = conversations[conversationId] ?? listByProject[projectId]?.find((row) => row.id === conversationId);
+  return held?.title ?? t('chat.agent.untitled');
+}
+
+/** An annotation a reply can be written on. */
+interface OpenAnnotation {
+  /** Its live comments, oldest first. */
+  thread: ThreadComment[];
+  /** The assignment replies written on it already, as `assignmentRecordKey` names them. */
+  record: string[];
 }
 
 /**
- * The live comments of a thread map entry.
- * @param thread - The thread.
- * @returns Who wrote each and its body.
+ * An open comment thread.
+ * @param thread - The thread map's entry.
+ * @returns It, or null when it is gone or resolved.
  */
-function threadComments(thread: Y.Map<unknown>): ThreadComment[] {
+function openThread(thread: unknown): OpenAnnotation | null {
+  if (!(thread instanceof Y.Map) || thread.get('resolved') === true) return null;
   const comments = thread.get('comments');
-  if (!(comments instanceof Y.Array)) return [];
-  return (comments.toArray() as unknown[]).flatMap((c) =>
-    c instanceof Y.Map && c.get('deletedAt') === undefined ? [{ authorId: String(c.get('userId')), body: c.get('body') }] : [],
-  );
+  const list = comments instanceof Y.Array ? (comments.toArray() as unknown[]) : [];
+  const metadata = thread.get('metadata') as Record<string, unknown> | undefined;
+  return {
+    thread: list.flatMap((c) =>
+      c instanceof Y.Map && c.get('deletedAt') === undefined ? [{ authorId: String(c.get('userId')), body: c.get('body') }] : [],
+    ),
+    record: assignmentRecord(metadata?.[AGENT_REPLIES_KEY]),
+  };
 }
 
 /**
- * What an annotation is now: its thread when a reply can be written on it,
- * or null when it is gone, on a locked node, or resolved.
+ * What an annotation is now, when a reply can be written on it.
  * @param doc - Its Space document.
  * @param target - Where it is.
- * @returns Its comments, oldest first, or null.
+ * @returns It, or null when it is gone, on a locked node, or resolved.
  */
-export function replyableThread(doc: Y.Doc, target: AnnotationTarget): ThreadComment[] | null {
-  if (target.surface === 'document') {
-    const thread = documentCommentThreads(doc).get(target.threadId);
-    return thread instanceof Y.Map && thread.get('resolved') !== true ? threadComments(thread) : null;
-  }
+function openAnnotation(doc: Y.Doc, target: AnnotationTarget): OpenAnnotation | null {
+  if (target.surface === 'document') return openThread(documentCommentThreads(doc).get(target.threadId));
   const node = doc.getMap<unknown>(CANVAS_NODES_KEY).get(target.nodeId);
   const data = node instanceof Y.Map ? node.get('data') : undefined;
-  if (!(data instanceof Y.Map) || data.get('locked') === true) return null;
-  if (target.surface === 'canvas-sticky') {
-    if (node instanceof Y.Map && node.get('type') !== 'annotation') return null;
-    const replies = data.get('replies');
-    const list = replies instanceof Y.Array ? (replies.toArray() as unknown[]) : [];
-    return [
+  if (!(node instanceof Y.Map) || !(data instanceof Y.Map) || data.get('locked') === true) return null;
+  if (target.surface === 'canvas-media') {
+    const threads = data.get(MEDIA_ANNOTATION_THREADS_KEY);
+    return threads instanceof Y.Map ? openThread(threads.get(target.threadId)) : null;
+  }
+  if (node.get('type') !== 'annotation') return null;
+  const replies = data.get('replies');
+  const list = replies instanceof Y.Array ? (replies.toArray() as unknown[]) : [];
+  return {
+    thread: [
       { authorId: String(data.get('createdBy')), body: data.get('content') },
       ...list.flatMap((r) => (r instanceof Y.Map ? [{ authorId: String(r.get('createdBy')), body: r.get('content') }] : [])),
-    ];
-  }
-  const threads = data.get(MEDIA_ANNOTATION_THREADS_KEY);
-  const thread = threads instanceof Y.Map ? threads.get(target.threadId) : undefined;
-  return thread instanceof Y.Map && thread.get('resolved') !== true ? threadComments(thread) : null;
+    ],
+    record: assignmentRecord(data.get(AGENT_REPLIES_KEY)),
+  };
 }
 
 /** The body a comment is added with. */
@@ -111,26 +133,49 @@ export interface AssignmentReply {
   messageId: string;
   snapshot: AnnotationChipSnapshot;
   kind: AssignmentReplyKind;
-  /** The annotation's comments before the reply, whom its notices go to. */
-  thread: readonly ThreadComment[];
-  /** A finished reply leaves in silence when collab turns it away. */
-  quiet: boolean;
-  /** What follows the send, landed or not. */
-  onSettled?: () => void;
 }
 
 /**
- * Hand an assignment reply to the annotation send queue; its notices follow
- * its landing, as a reply typed by hand.
+ * Write one assignment reply on its annotation through the annotation send
+ * queue, its notices following its landing as after a reply typed by hand. The
+ * assigner may be anywhere by then, so the annotation's Space document is
+ * connected for the write and let go after it.
+ *
+ * An assigned reply follows a press, so what stops it is said. A finished one
+ * does not: an annotation that is gone, locked or resolved by then is skipped
+ * without a word (design 3.8).
  * @param reply - The reply.
+ * @returns Once the reply landed, failed or was skipped.
  */
-export function postAssignmentReply(reply: AssignmentReply): void {
+export async function writeAssignmentReply(reply: AssignmentReply): Promise<void> {
   const { projectId, conversationId, messageId, snapshot, kind } = reply;
-  const name = annotationDocName(projectId, snapshot);
-  const key = kind === 'assigned' ? 'annotation.assign.assignedReply' : 'annotation.assign.finishedReply';
-  const text = t(key, { name: agentName(conversationId) });
-  const assignment = { messageId, kind };
   const { target } = snapshot;
+  const pressed = kind === 'assigned';
+  const assignment = { messageId, kind };
+  const key = pressed ? 'annotation.assign.assignedReply' : 'annotation.assign.finishedReply';
+  // Named before the wait below, as the rail names the Agent now.
+  const text = t(key, { name: agentName(projectId, conversationId) });
+  const failedMessage = t('spaces.document.comment.writeFailed');
+  const name = annotationDocName(projectId, snapshot);
+  const doc = getDoc(name);
+  const provider = acquireDocProvider(name, doc);
+  let held = true;
+  /** Let go of the document, once: a failed note that is sent again settles again. */
+  const release = (): void => {
+    if (held) releaseDocProvider(name, doc);
+    held = false;
+  };
+  if (!(await waitForFirstSync(name, provider))) {
+    release();
+    if (pressed) toast.error(failedMessage);
+    return;
+  }
+  const annotation = openAnnotation(doc, target);
+  const skipped = annotation === null ? !pressed : annotation.record.includes(assignmentRecordKey(assignment));
+  if (skipped || !checkAdd(name, { notify: pressed }).ok) {
+    release();
+    return;
+  }
   const write: AnnotationWrite =
     target.surface === 'canvas-sticky'
       ? { type: 'annotation:sticky:reply', payload: { nodeId: target.nodeId, body: text, assignment } }
@@ -144,17 +189,26 @@ export function postAssignmentReply(reply: AssignmentReply): void {
         },
       };
   const place = { projectId, spaceId: snapshot.spaceId, spaceType: target.surface === 'document' ? 'document' : 'canvas' };
-  postAnnotation({
-    docName: name,
-    group: annotationSendGroup(name, target.surface === 'canvas-sticky' ? `sticky:${target.nodeId}` : `thread:${target.threadId}`),
-    write,
-    text,
-    failedMessage: t('spaces.document.comment.writeFailed'),
-    quietRefusal: reply.quiet,
-    onLanded: () => {
-      reply.onSettled?.();
-      sendAnnotationNotices(place, { action: 'reply', body: text, thread: reply.thread }, target, text, t('annotation.mention.noticeFailed'));
-    },
-    onFailed: () => reply.onSettled?.(),
+  await new Promise<void>((resolve) => {
+    /** The send is over, landed or not. */
+    const settled = (): void => {
+      release();
+      resolve();
+    };
+    postAnnotation({
+      docName: name,
+      group: annotationSendGroup(name, target.surface === 'canvas-sticky' ? `sticky:${target.nodeId}` : `thread:${target.threadId}`),
+      write,
+      text,
+      failedMessage,
+      quietRefusal: !pressed,
+      onLanded: (result) => {
+        settled();
+        // Another page wrote it first, and told everyone.
+        if (result !== undefined && 'alreadyWritten' in result) return;
+        sendAnnotationNotices(place, { action: 'reply', body: text, thread: annotation?.thread ?? [] }, target, text, t('annotation.mention.noticeFailed'));
+      },
+      onFailed: settled,
+    });
   });
 }

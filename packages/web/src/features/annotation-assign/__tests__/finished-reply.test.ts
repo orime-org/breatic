@@ -20,8 +20,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { renderHook } from '@testing-library/react';
 
 type Listener = (data: { payload: string }) => void;
+type Verdict = { ok: true; result?: unknown } | { ok: false; error: { code: string; message: string } };
 
 const h = vi.hoisted(() => ({
   open: new Set<string>(),
@@ -32,8 +34,14 @@ const h = vi.hoisted(() => ({
   /** When set, answers wait here until a case lets them go. */
   hold: false,
   held: [] as Array<() => void>,
-  judge: (_name: string, _request: { type: string; payload: Record<string, unknown> }): { ok: true } | { ok: false; error: { code: string; message: string } } => ({ ok: true }),
+  judge: (_name: string, _request: { type: string; payload: Record<string, unknown> }): Verdict => ({ ok: true }),
+  /** What is known of every connection; a case that starts before the first sync changes it. */
+  facts: { hasEverSynced: true, authFailure: null as string | null, sessionEnded: false },
+  synced: new Set<() => void>(),
+  changed: new Set<() => void>(),
+  notices: vi.fn(),
 }));
+vi.mock('@web/data/api/annotation-notices', () => ({ annotationNoticesApi: { send: h.notices } }));
 
 vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
   /**
@@ -45,12 +53,14 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
     synced: true,
     isSynced: true,
     on: (event: string, cb: Listener) => {
+      if (event === 'synced') h.synced.add(cb as unknown as () => void);
       if (event !== 'stateless') return;
       const set = h.listeners.get(name) ?? new Set<Listener>();
       set.add(cb);
       h.listeners.set(name, set);
     },
     off: (event: string, cb: Listener) => {
+      if (event === 'synced') h.synced.delete(cb as unknown as () => void);
       if (event === 'stateless') h.listeners.get(name)?.delete(cb);
     },
     sendStateless: (json: string) => {
@@ -76,7 +86,11 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
       h.released.push({ name, doc });
       h.open.delete(name);
     },
-    readDocFacts: () => ({ hasEverSynced: true, authFailure: null, sessionEnded: false }),
+    readDocFacts: () => ({ ...h.facts }),
+    subscribeDocProvider: (_name: string, cb: () => void) => {
+      h.changed.add(cb);
+      return () => void h.changed.delete(cb);
+    },
     hasDocUnsyncedEdits: () => 'confirmed',
     subscribeProjectSync: () => () => undefined,
   };
@@ -95,6 +109,7 @@ import {
 } from '@breatic/shared';
 import { getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { toast } from '@web/lib/toast';
+import { annotationSendGroup, resetAnnotationSendQueueForTests, retryAnnotation, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { writeFinishedReply } from '@web/features/annotation-assign/finished-reply';
 
@@ -104,6 +119,7 @@ const DOC_SPACE = '22222222-2222-4222-8222-222222222202';
 const CANVAS = canvasSpaceDocName(PROJECT, CANVAS_SPACE);
 const DOCUMENT = documentSpaceDocName(PROJECT, DOC_SPACE);
 const AGENT = 'c1';
+const ANN = '33333333-3333-4333-8333-333333333333';
 
 /**
  * An assignment's chip.
@@ -146,7 +162,7 @@ function seedThread(threads: Y.Map<unknown>, id: string, resolved: boolean): voi
   const c = new Y.Map<unknown>();
   comments.push([c]);
   c.set('id', `${id}-c1`);
-  c.set('userId', 'u-ann');
+  c.set('userId', ANN);
   c.set('createdAt', 1000);
   c.set('updatedAt', 1000);
   c.set('body', bodyFromMentionText('make it warmer'));
@@ -171,7 +187,7 @@ function seedNode(nodes: Y.Map<Y.Map<unknown>>, id: string, type: string, locked
   const data = new Y.Map<unknown>();
   node.set('data', data);
   data.set('locked', locked);
-  data.set('createdBy', 'u-ann');
+  data.set('createdBy', ANN);
   data.set('content', type === 'annotation' ? 'make it warmer' : 'https://a/i.png');
   if (type === 'annotation') data.set('replies', new Y.Array());
   return data;
@@ -201,7 +217,7 @@ function seed(): void {
  * @param request.payload - Its payload.
  * @returns The verdict.
  */
-function collabJudge(name: string, request: { type: string; payload: Record<string, unknown> }): { ok: true } | { ok: false; error: { code: string; message: string } } {
+function collabJudge(name: string, request: { type: string; payload: Record<string, unknown> }): Verdict {
   if (name !== CANVAS) return { ok: true };
   const nodeId = String(request.payload.nodeId ?? (request.payload.target as { nodeId?: string } | undefined)?.nodeId);
   const data = getDoc(CANVAS).getMap<Y.Map<unknown>>(CANVAS_NODES_KEY).get(nodeId)?.get('data') as Y.Map<unknown> | undefined;
@@ -247,6 +263,10 @@ beforeEach(() => {
   h.hold = false;
   h.held.length = 0;
   h.judge = collabJudge;
+  h.facts = { hasEverSynced: true, authFailure: null, sessionEnded: false };
+  h.synced.clear();
+  h.changed.clear();
+  h.notices.mockReset().mockResolvedValue(undefined);
   seed();
   nameAgent('Scout');
   warn = vi.spyOn(toast, 'warning');
@@ -254,6 +274,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetAnnotationSendQueueForTests();
   _resetForTests();
   setLocale('en');
   vi.restoreAllMocks();
@@ -366,4 +387,106 @@ describe('writeFinishedReply — what is skipped without a word (design 3.8)', (
       expect(h.sent).toHaveLength(before);
     });
   }
+});
+
+/** Let what a step started settle. */
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+
+/**
+ * The notes the queue holds for the open sticky.
+ * @returns Them.
+ */
+const queuedAnnotations = (): readonly QueuedAnnotation[] => renderHook(() => useQueuedAnnotations(annotationSendGroup(CANVAS, 'sticky:n1'))).result.current;
+
+/** The data map of a seeded node. */
+const dataOf = (nodeId: string): Y.Map<unknown> => getDoc(CANVAS).getMap<Y.Map<unknown>>(CANVAS_NODES_KEY).get(nodeId)!.get('data') as Y.Map<unknown>;
+
+describe('writeFinishedReply — a Space that has not synced yet', () => {
+  it('waits for the document to arrive, then writes', async () => {
+    h.facts = { ...h.facts, hasEverSynced: false };
+    _resetForTests();
+    const done = finish(fresh(), DOC);
+    await settle();
+    expect(h.sent).toEqual([]);
+    seed();
+    h.facts = { ...h.facts, hasEverSynced: true };
+    [...h.synced].forEach((tell) => tell());
+    await done;
+    expect(h.sent).toHaveLength(1);
+    expect(h.released).toHaveLength(1);
+  });
+
+  it('sends nothing and lets the document go when its connection is refused', async () => {
+    h.facts = { ...h.facts, hasEverSynced: false };
+    const done = finish(fresh(), DOC);
+    await settle();
+    h.facts = { ...h.facts, authFailure: 'forbidden' };
+    [...h.changed].forEach((tell) => tell());
+    await done;
+    expect(h.sent).toEqual([]);
+    expect(fail).not.toHaveBeenCalled();
+    expect(h.released).toHaveLength(1);
+  });
+});
+
+describe('writeFinishedReply — its notices', () => {
+  it('tells who wrote in the thread once the reply landed', async () => {
+    await finish(fresh(), STICKY);
+    expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ replies: [ANN], mentions: [], excerpt: 'My Agent "Scout" has finished' }));
+  });
+
+  it('sends neither the reply nor a notice when the annotation already records it, as after a reload', async () => {
+    const [one, two] = [fresh(), fresh()];
+    dataOf('n1').set('agentReplies', [`${one}:finished`]);
+    const thread = documentCommentThreads(getDoc(DOCUMENT)).get('t-doc') as Y.Map<unknown>;
+    thread.set('metadata', { agentReplies: [`${two}:finished`] });
+    await finish(one, STICKY);
+    await finish(two, DOC);
+    await settle();
+    expect(h.sent).toEqual([]);
+    expect(h.notices).not.toHaveBeenCalled();
+    expect(h.released).toHaveLength(h.acquired.length);
+  });
+
+  it('sends no notice when collab says another page wrote it first', async () => {
+    h.judge = () => ({ ok: true, result: { alreadyWritten: true } });
+    await finish(fresh(), STICKY);
+    expect(h.sent).toHaveLength(1);
+    expect(h.notices).not.toHaveBeenCalled();
+    expect(h.released).toHaveLength(1);
+  });
+});
+
+describe('writeFinishedReply — a write that does not land', () => {
+  it('goes without a word when collab turns it away, and lets the document go', async () => {
+    h.judge = () => ({ ok: false, error: { code: 'CONFLICT', message: 'The node is locked' } });
+    await finish(fresh(), STICKY);
+    expect(h.sent).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+    expect(fail).not.toHaveBeenCalled();
+    expect(queuedAnnotations()).toEqual([]);
+    expect(h.released).toHaveLength(1);
+  });
+
+  it('lets the document go once, also when the kept note is sent again and lands', async () => {
+    h.judge = () => ({ ok: false, error: { code: 'IN_PROGRESS', message: 'This request is still running' } });
+    await finish(fresh(), STICKY);
+    expect(h.released).toHaveLength(1);
+    const [note] = queuedAnnotations();
+    expect(note.status).toBe('failed');
+    h.judge = collabJudge;
+    h.open.add(CANVAS);
+    retryAnnotation(note.id);
+    await vi.waitFor(() => expect(queuedAnnotations()).toEqual([]));
+    expect(h.released).toHaveLength(1);
+  });
+});
+
+describe('writeFinishedReply — one message carrying two annotations', () => {
+  it('writes on both', async () => {
+    const messageId = fresh();
+    await finish(messageId, STICKY);
+    await finish(messageId, DOC);
+    expect(h.sent.map((s) => s.name)).toEqual([CANVAS, DOCUMENT]);
+  });
 });

@@ -7,7 +7,6 @@
  */
 import type { ThreadData } from '@blocknote/core/comments';
 import {
-  annotationNoticeExcerpt,
   mentionPlainText,
   mentionTextFromBody,
   type AnnotationChipSnapshot,
@@ -16,11 +15,10 @@ import {
 } from '@breatic/shared';
 
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
+import { clipAttachmentName } from '@web/lib/attachment-naming';
 
 /** What is common to every annotation an assignment can be on. */
 interface SourceCommon {
-  spaceId: string;
-  spaceName: string;
   /** A member's display name. */
   nameOf: (userId: string) => string;
 }
@@ -29,7 +27,7 @@ interface SourceCommon {
 export type AnnotationSource = SourceCommon &
   (
     | { surface: 'canvas-sticky'; nodeId: string; sticky: AnnotationNodeView }
-    | { surface: 'canvas-media'; nodeId: string; thread: ThreadData; quote: string }
+    | { surface: 'canvas-media'; nodeId: string; thread: ThreadData; quote: string; anchor: NonNullable<AnnotationChipSnapshot['anchor']> }
     | { surface: 'document'; thread: ThreadData; quote: string }
   );
 
@@ -67,9 +65,12 @@ function targetOf(source: AnnotationSource): AnnotationTarget {
 /**
  * The attachment an assignment sends for an annotation.
  * @param source - The annotation.
+ * @param space - The Space it is in.
+ * @param space.spaceId - Its id.
+ * @param space.spaceName - Its name.
  * @returns An `annotation` chip whose snapshot is the annotation as it reads now.
  */
-export function annotationChip(source: AnnotationSource): ChatAttachedChip {
+export function annotationChip(source: AnnotationSource, space: { spaceId: string; spaceName: string }): ChatAttachedChip {
   const target = targetOf(source);
   const comments =
     source.surface === 'canvas-sticky'
@@ -80,18 +81,18 @@ export function annotationChip(source: AnnotationSource): ChatAttachedChip {
       }))
       : threadComments(source.thread, source.nameOf);
   const snapshot: AnnotationChipSnapshot = {
-    spaceId: source.spaceId,
-    spaceName: source.spaceName,
+    ...space,
     target,
     assigned: true,
     comments,
     ...(source.surface === 'canvas-sticky' ? {} : { quote: source.quote, resolved: source.thread.resolved }),
+    ...(source.surface === 'canvas-media' ? { anchor: source.anchor } : {}),
   };
   const where = 'threadId' in target ? target.threadId : target.nodeId;
   return {
     id: `annotation-${target.surface}-${where}`,
     type: 'annotation',
-    name: annotationNoticeExcerpt(comments[0]?.text ?? ''),
+    name: clipAttachmentName(comments[0]?.text.trim() ?? ''),
     data_snapshot: snapshot,
   };
 }

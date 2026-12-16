@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The attachment an assignment sends (inner#2413 design 3.1, 3.2): `annotationChip(source)` turns a canvas sticky, a
+ * The attachment an assignment sends (inner#2413 design 3.1, 3.2): `annotationChip(source, space)` turns a canvas sticky, a
  * media annotation thread or a Document comment thread into an `annotation` chip whose snapshot says which Space,
  * where in it (`AnnotationTarget`), what it quotes, every live comment with its author's name and time (mentions read
  * as "@name"), whether the thread is resolved, and `assigned: true`. It parses as `chatAttachedChipSchema` does.
  *
  * Source shape assumed (the design names only `annotationChip(source)`): one object per kind, discriminated by
- * `surface` as `AnnotationTarget` is, carrying `spaceId`, `spaceName`, `nameOf(userId)` for authors' names, and
+ * `surface` as `AnnotationTarget` is, carrying `nameOf(userId)` for authors' names, and
  * - `canvas-sticky`: `nodeId` and `sticky` (the `AnnotationNodeView` the sticky draws);
- * - `canvas-media`: `nodeId`, `thread` (BlockNote `ThreadData`) and `quote` (where it points, as the card shows it);
+ * - `canvas-media`: `nodeId`, `thread` (BlockNote `ThreadData`), `anchor` (where it points) and `quote` (its time, as the card shows it);
  * - `document`: `thread` and `quote` (the commented words or media, as the card shows it).
  * A comment's `at` may be epoch ms or ISO text; these cases read it through `new Date(at)`.
  */
@@ -73,26 +73,27 @@ function snapshot(chip: { data_snapshot: Record<string, unknown> }): Snapshot {
   return chip.data_snapshot as unknown as Snapshot;
 }
 
-const stickyChip = () => annotationChip({ surface: 'canvas-sticky', spaceId: 's-canvas', spaceName: 'Board', nodeId: 'n1', sticky: STICKY, nameOf });
+const BOARD = { spaceId: 's-canvas', spaceName: 'Board' };
+/** Where the media annotation points: a pin on a frame of a video. */
+const ANCHOR = { time: { start: 1, end: 3 }, frame: 1, pin: { x: 0.8, y: 0.2 }, marks: [] };
+
+const stickyChip = () => annotationChip({ surface: 'canvas-sticky', nodeId: 'n1', sticky: STICKY, nameOf }, BOARD);
 const mediaChip = (resolved = false) =>
   annotationChip({
     surface: 'canvas-media',
-    spaceId: 's-canvas',
-    spaceName: 'Board',
     nodeId: 'n2',
+    anchor: ANCHOR,
     quote: '0:01.00 – 0:03.00',
     thread: thread('t-media', [comment('c1', ANN, 'cut here', 2000), comment('c2', BO, 'gone', 3000, true), comment('c3', BO, `yes ${mentionMarkdown(ANN, 'Ann')}`, 4000)], resolved),
     nameOf,
-  });
+  }, BOARD);
 const documentChip = (resolved = false) =>
   annotationChip({
     surface: 'document',
-    spaceId: 's-doc',
-    spaceName: 'Script',
     quote: 'the opening line',
     thread: thread('t-doc', [comment('c1', ANN, 'shorter please', 5000)], resolved),
     nameOf,
-  });
+  }, { spaceId: 's-doc', spaceName: 'Script' });
 
 describe('annotationChip — what every chip is', () => {
   it('is an annotation chip the chat schema takes, for each of the three kinds', () => {
@@ -111,10 +112,17 @@ describe('annotationChip — what every chip is', () => {
 
   it('cuts a long first comment to a short name', () => {
     const long = { ...STICKY, content: 'w'.repeat(400) };
-    const chip = annotationChip({ surface: 'canvas-sticky', spaceId: 's-canvas', spaceName: 'Board', nodeId: 'n1', sticky: long, nameOf });
+    const chip = annotationChip({ surface: 'canvas-sticky', nodeId: 'n1', sticky: long, nameOf }, BOARD);
     expect(chip.name.length).toBeGreaterThan(0);
     expect(chip.name.length).toBeLessThan(400);
     expect('w'.repeat(400).startsWith(chip.name.replace(/…$/, ''))).toBe(true);
+  });
+
+  it('is named within what the server takes, also for words made of emoji', () => {
+    for (const count of [127, 128, 140]) {
+      const chip = annotationChip({ surface: 'canvas-sticky', nodeId: 'n1', sticky: { ...STICKY, content: '😀'.repeat(count) }, nameOf }, BOARD);
+      expect(chatAttachedChipSchema.safeParse(chip).success).toBe(true);
+    }
   });
 
   it('has an annotation- id fixed by where the annotation is, different for each annotation', () => {
@@ -156,6 +164,10 @@ describe('annotationChip — a media annotation thread', () => {
     const s = snapshot(mediaChip());
     expect(s.target).toEqual({ surface: 'canvas-media', nodeId: 'n2', threadId: 't-media' });
     expect(s.quote).toBe('0:01.00 – 0:03.00');
+  });
+
+  it('says where on the medium it points: its time, frame, pin and drawings', () => {
+    expect(mediaChip().data_snapshot.anchor).toEqual({ time: { start: 1, end: 3 }, frame: 1, pin: { x: 0.8, y: 0.2 }, marks: [] });
   });
 
   it('carries every live comment with author names, leaving deleted ones out', () => {

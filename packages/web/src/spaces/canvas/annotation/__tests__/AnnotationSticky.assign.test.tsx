@@ -20,6 +20,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { AnnotationNamesContext } from '@web/spaces/canvas/annotation/names';
 import { CanvasActionsContext } from '@web/spaces/canvas/canvas-actions';
 import { CanvasContext } from '@web/spaces/canvas/canvas-context';
+import { AssignPage, assignToScout, seedAgents } from '@web/test-utils/assign-page';
 import { useCanvasStore } from '@web/stores/canvas';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasSessions } from '@web/stores/canvas-session';
@@ -30,6 +31,9 @@ vi.mock('@web/data/yjs/annotation-rpc-client', async (importOriginal) => ({
   trySendAnnotationWrite: send,
   sendAnnotationWrite: send,
 }));
+
+const { assign } = vi.hoisted(() => ({ assign: vi.fn() }));
+vi.mock('@web/features/annotation-assign/assign-to-agent', () => ({ assignToAgent: assign }));
 
 const ME = 'u-me';
 const THEM = 'u-them';
@@ -73,7 +77,7 @@ function mount(role: ProjectRole, locked = false, data: AnnotationNodeView = sti
             }}
           >
             <AnnotationNamesContext.Provider value={NAMES}>
-              <AnnotationSticky data={data} nodeId='n1' locked={locked} />
+              <AssignPage><AnnotationSticky data={data} nodeId='n1' locked={locked} /></AssignPage>
             </AnnotationNamesContext.Provider>
           </CanvasActionsContext.Provider>
         </CanvasContext.Provider>
@@ -123,5 +127,17 @@ describe('AnnotationSticky — Assign to Agent', () => {
   it('is not there on a locked sticky, even for an Editor', () => {
     mount('editor', true);
     expect(screen.queryByTestId('annotation-assign')).toBeNull();
+  });
+
+  it('hands the picked Agent the note and its replies, each with who wrote it', async () => {
+    seedAgents();
+    mount('editor');
+    await assignToScout();
+    expect(assign).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ projectId: 'p1', conversationId: 'c1' }));
+    expect(assign.mock.calls[0][0].chip.data_snapshot).toMatchObject({
+      spaceId: 's1',
+      target: { surface: 'canvas-sticky', nodeId: 'n1' },
+      comments: [{ author: 'Rafa', text: 'a cooler shot here' }, { author: 'Mika', text: 'agreed' }],
+    });
   });
 });

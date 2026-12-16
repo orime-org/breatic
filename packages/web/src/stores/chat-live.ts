@@ -18,11 +18,12 @@ import type { AskUserAnswer, ChatAttachedChip, ChatPendingItem, ChatSendAnswer, 
 import { chatApi } from '@web/data/api/chat';
 import { chatBody } from '@web/stores/chat-body';
 import { chatAttachments } from '@web/stores/chat-attachments';
-import { readMishap, tell } from '@web/stores/chat-mishaps';
+import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatWaiting } from '@web/stores/chat-waiting';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { noteReadAdvanced, noteTurnRunning } from '@web/stores/running-turns';
 import { runOnce } from '@web/stores/task-actions-in-flight';
+import { toast } from '@web/lib/toast';
 import { tabVisible } from '@web/lib/tab-visible';
 import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 import { ApiException } from '@web/data/api/types';
@@ -320,7 +321,11 @@ async function sendOne(sending: Sending, options: SendOptions): Promise<SendOutc
         // The words stay in the box; the model picker asks again in case the
         // refusal was about the model (#1363).
         conversationRuntime.askModelListAgain();
-        tell({ projectId, conversationId, ...readMishap(err) });
+        const mishap = { projectId, conversationId, ...readMishap(err) };
+        // The panel says only what its own conversation's box sent. A message
+        // from elsewhere is said here: the column may be put away by now.
+        if (options.keepDraft === true) toast.error(mishapLine(mishap));
+        else tell(mishap);
       },
     });
     return outcome.kind === 'done' ? 'sent' : outcome.kind === 'failed' ? 'refused' : 'unknown';

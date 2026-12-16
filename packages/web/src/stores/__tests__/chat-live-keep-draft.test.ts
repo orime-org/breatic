@@ -24,6 +24,7 @@ import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+import { toast } from '@web/lib/toast';
 import { stubRunWire } from '@web/test-utils/chat-run-wire';
 
 const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
@@ -106,16 +107,27 @@ describe('a send that keeps the box (keepDraft)', () => {
     expect(useChatWaiting.getState().byConversation.c1?.pending).toEqual([item]);
   });
 
-  it('still says why the server refused it, and leaves the box as it was', async () => {
+  it('still says why the server refused it, whatever is on screen, and leaves the box as it was', async () => {
+    const said = vi.spyOn(toast, 'error');
     vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(new ApiException({ status: 409, message: 'refused 409', fromServer: true, reason: 'queue_full' }));
     const outcome = await send({ keepDraft: true });
     expect(outcome).toBe('refused');
     expect(conversationRuntime.draftOf('c1')).toBe('half a thought');
-    expect(told).toContainEqual(expect.objectContaining({ kind: 'server', message: 'refused 409' }));
+    // Said here, not told to the panel: the column may be put away or on another Agent by then.
+    expect(said).toHaveBeenCalledExactlyOnceWith('refused 409');
+    expect(told).toEqual([]);
   });
 });
 
 describe('a send without the option, as from the box', () => {
+  it('tells the panel of its conversation why the server refused it', async () => {
+    const said = vi.spyOn(toast, 'error');
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(new ApiException({ status: 409, message: 'refused 409', fromServer: true, reason: 'queue_full' }));
+    await send();
+    expect(told).toContainEqual(expect.objectContaining({ kind: 'server', message: 'refused 409' }));
+    expect(said).not.toHaveBeenCalled();
+  });
+
   it('still empties the box and lets the sent items go', async () => {
     await send();
     expect(conversationRuntime.draftOf('c1')).toBe('');

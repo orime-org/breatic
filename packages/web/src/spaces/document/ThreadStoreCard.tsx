@@ -14,6 +14,14 @@ import { mentionTextFromBody, type AnnotationTarget } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
 
+/** A thread handed to an assignment, as the card shows it. */
+export interface AssignedThread {
+  thread: ThreadData;
+  quote: string;
+  /** An author's name; empty while it is not known. */
+  nameOf: (userId: string) => string;
+}
+
 /** A thread's card read straight from a thread store. */
 export interface ThreadStoreCardProps {
   thread: ThreadData;
@@ -34,7 +42,7 @@ export interface ThreadStoreCardProps {
   /** Where a notice about this thread opens it; no notices are sent without it (inner#2342). */
   noticeTarget?: (threadId: string) => AnnotationTarget;
   /** Assigns the thread to the picked Agent, its authors named as the card names them (inner#2413). */
-  onAssign?: (conversationId: string, nameOf: (userId: string) => string) => void;
+  onAssign?: (conversationId: string, assigned: AssignedThread) => void;
 }
 
 /**
@@ -116,9 +124,9 @@ export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWri
   const rewriteGroup = React.useCallback((commentId: string): string | null => threadSendGroup(store, rewriteOf(commentId)), [store]);
   const assign = React.useMemo(
     () => (onAssign === undefined || !canWrite ? undefined : (_threadId: string, conversationId: string): void => {
-      onAssign(conversationId, (userId) => profiles.get(userId)?.name ?? '');
+      onAssign(conversationId, { thread, quote, nameOf: (userId) => profiles.get(userId)?.name ?? '' });
     }),
-    [onAssign, canWrite, profiles],
+    [onAssign, canWrite, thread, quote, profiles],
   );
   return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
     onReply={onReply} replyGroup={replyGroup} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply}

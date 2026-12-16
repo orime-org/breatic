@@ -10,7 +10,8 @@
 import type { CommentBody, ThreadData } from '@blocknote/core/comments';
 import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
-import { canComment, type AnnotationTarget, type MediaAnnotationAnchor, type MediaAnnotationNodeType, type ProjectRole } from '@breatic/shared';
+import type { AssignedThread } from '@web/spaces/document/ThreadStoreCard';
+import { canComment, type AnnotationTarget, type MediaAnnotationAnchor, type MediaAnnotationNodeType, type ProjectRole, readMediaAnnotationAnchor } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { useAssignAnnotation } from '@web/features/annotation-assign/assign-host';
 
@@ -179,10 +180,15 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   const threads = useThreads(store);
   const assign = useAssignAnnotation();
   const onAssign = React.useCallback(
-    (thread: ThreadData, quote: string, conversationId: string, nameOf: (userId: string) => string): void => {
-      assign(conversationId, () => ({ surface: 'canvas-media', nodeId: node.id, thread, quote, nameOf }));
+    (conversationId: string, assigned: AssignedThread): void => {
+      assign(conversationId, () => {
+        const anchor = readMediaAnnotationAnchor(assigned.thread.metadata, kind);
+        if (anchor === null) return null;
+        const { time, frame, pin, marks } = anchor;
+        return { surface: 'canvas-media', nodeId: node.id, anchor: { time, frame, pin, marks }, ...assigned };
+      });
     },
-    [assign, node.id],
+    [assign, node.id, kind],
   );
   const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content }), [threads, kind, content]);
   // Opened for one annotation (inner#2342) the list does not hold by the time its threads are read: say why, and open on none.
