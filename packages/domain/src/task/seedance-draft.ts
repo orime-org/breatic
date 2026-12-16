@@ -8,7 +8,7 @@
  */
 
 import { getNodeTaskConfig, getStorageAdapter, projectAuthService, ValidationError } from "@breatic/core";
-import { canEditContent, DRAFT_FINAL_MODEL, draftOfSchema, t, type TaskFailureReason } from "@breatic/shared";
+import { canEditContent, DRAFT_FINAL_MODEL, draftOfSchema, RELAXED_MODERATION, t, type TaskFailureReason } from "@breatic/shared";
 import { findLiveByStorageKey } from "@domain/asset/asset.repo.js";
 import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -112,6 +112,13 @@ export async function draftRefOf(taskId: string, resultIndex: number): Promise<s
   return typeof ref === "string" ? ref : undefined;
 }
 
+/** What a run's draft params come to: the params to judge and run with, and whether its draft had relaxed moderation on. */
+export interface AdmittedDraftParams {
+  params: Record<string, unknown>;
+  /** True when the run is the final of a draft that had relaxed moderation on (inner#2429). */
+  relaxed?: boolean;
+}
+
 /**
  * Admit a run's draft params: the final of a Seedance 2.5 draft is admitted by `admitDraftFinal`; any other model never
  * names a draft.
@@ -123,7 +130,7 @@ export async function draftRefOf(taskId: string, resultIndex: number): Promise<s
  */
 export async function admitDraftParams(
   model: string | undefined, userId: string, params: Readonly<Record<string, unknown>>,
-): Promise<{ params: Record<string, unknown> } | { refusal: AdmissionRefusal }> {
+): Promise<AdmittedDraftParams | { refusal: AdmissionRefusal }> {
   if (model === DRAFT_FINAL_MODEL) return admitDraftFinal(userId, params);
   return params.draft_of === undefined ? { params: { ...params } } : { refusal: refusal("draft_unusable") };
 }
@@ -138,7 +145,7 @@ export async function admitDraftParams(
  * @returns The params to judge and run the final with, or why it is refused.
  * @throws {Error} When a read fails.
  */
-async function admitDraftFinal(userId: string, params: Readonly<Record<string, unknown>>): Promise<{ params: Record<string, unknown> } | { refusal: AdmissionRefusal }> {
+async function admitDraftFinal(userId: string, params: Readonly<Record<string, unknown>>): Promise<AdmittedDraftParams | { refusal: AdmissionRefusal }> {
   const of = draftOfSchema.safeParse(params.draft_of);
   if (!of.success) return { refusal: refusal("draft_missing") };
   const { taskId, resultIndex } = of.data;
@@ -155,6 +162,8 @@ async function admitDraftFinal(userId: string, params: Readonly<Record<string, u
   if (Date.now() - finishedAt >= days * DAY_MS) return { refusal: refusal("draft_expired", days) };
   const estimate = await draftEstimateOf(draft.model ?? "", draft.params ?? {});
   return {
+    // inner#2429: a final runs on its draft's upstream, so it is judged by the draft's relaxed moderation.
+    relaxed: draft.params?.[RELAXED_MODERATION] === true,
     params: {
       draft_of: { taskId, resultIndex },
       resolution: params.resolution,
