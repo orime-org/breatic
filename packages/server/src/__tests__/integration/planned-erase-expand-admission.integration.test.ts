@@ -506,6 +506,13 @@ describe("segment retake fresh admission (inner#2262)", () => {
     await refused(await seedRetake({ start: 100, end: 910 }, { prompt: " <p></p> " }), "server.mini_tool.retakePromptMissing");
   });
 
+  // Design §5: the panel shows its estimate while the prompt is still being written; only the run asks for one.
+  it("RT09 quotes a span whose prompt is still empty, and admission refuses it", async () => {
+    const f = await seedRetake({ start: 100, end: 910 }, { prompt: "" });
+    expect((await quoted(f)).credits).toBeGreaterThan(await seedanceCredits());
+    await refused(f, "server.mini_tool.retakePromptMissing");
+  });
+
   it("RT08 a longer or a larger span costs more", async () => {
     const credits = async (end: number, width: number, height: number): Promise<number> => (await quoted(await seedRetake({ start: 0, end }, { presented: at24(width, height, 960) }))).credits;
     const short = await credits(96, 1280, 720);

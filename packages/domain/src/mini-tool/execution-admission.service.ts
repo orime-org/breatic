@@ -574,7 +574,7 @@ async function prepareExpand(request: Extract<MiniToolPlannedRequest, { tool: "v
 
 /**
  * Admit a segment retake (inner#2262 design §4): an opaque source whose shape the model takes, a span of 4 to 30 s, a
- * prompt; the quote is the stills', composite and stitch container work, plus the model's clip when our keys pay it.
+ * prompt (asked for by `acceptMiniToolExecution`, so a quote is given before it is written); the quote is the stills', composite and stitch container work, plus the model's clip when our keys pay it.
  * @param request - The fresh retake request.
  * @param common - The plan facts every tool shares.
  * @returns The plan projection and the key row.
@@ -592,7 +592,8 @@ async function prepareRetake(request: Extract<MiniToolPlannedRequest, { tool: "v
   const { binding, sourceKey, version } = await modelRunSource(request, config);
   const { range } = request.draft.params;
   const { head, tail, seconds, resolution, still } = retakePlan(version.display, range, limits);
-  const prompt = retakePrompt(request.draft.params.prompt);
+  // The price does not depend on the prompt, so a quote is given while it is still being written; admission asks for one.
+  const prompt = extractPromptText(request.draft.params.prompt).trim();
   const modelCredits = await admitModelCall(settings.model.name,
     { params: { duration: seconds, resolution, generate_audio: false }, durations: {}, sources: ["image"] }, keys);
   const rates = videoEncoderRates(config);
@@ -1011,6 +1012,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   const fingerprint = await hashMiniToolValue(request);
   const previous = await taskRepo.getMiniToolExecutionTask(request.run_id);
   if (previous !== null) return replay(previous, request, userId, fingerprint);
+  if (request.tool === "video.retake") retakePrompt(request.draft.params.prompt);
   const prepared = await prepare(request);
   const claim = await withActorAdmission(userId, (tx, identity) => claimPrepared(prepared, request, userId, fingerprint, tx, hold, identity.accessVersion), accessVersion);
   if (!claim.inserted) {
