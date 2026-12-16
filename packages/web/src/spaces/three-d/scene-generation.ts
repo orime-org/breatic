@@ -14,12 +14,6 @@ import type { SpaceTask } from '@web/data/api/scene';
 import type { SceneGenerateFill } from '@web/stores/scene-proposals';
 import { spaceTaskIntent } from '@web/stores/task-actions-in-flight';
 
-/** Mode names, English only like every generation mode name. */
-export const SCENE_MODE_LABELS: Readonly<Record<ThreeDGenerationMode, string>> = {
-  t23d: 'Text to 3D',
-  i23d: 'Image to 3D',
-};
-
 /**
  * The run-once intent of one 3D Space's generate press.
  * @param spaceId - The 3D Space.

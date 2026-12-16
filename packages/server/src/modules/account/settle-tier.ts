@@ -118,12 +118,6 @@ export async function sendSubscriptionSettledMail(userId: string, notice: Member
   }, { userId, subject: "subscription_settled" });
 }
 
-/** How the product writes each tier's name in a sentence. */
-const TIER_LABEL: Readonly<Record<string, string>> = {
-  pro: "PRO",
-  team: "Team",
-};
-
 /**
  * Sends the membership-ended email, after the tier change has committed.
  *
@@ -149,7 +143,7 @@ export async function sendMembershipEndedMail(
       return buildMembershipEndedMail({
         locale: user.locale,
         recipientEmail: user.email,
-        tierLabel: TIER_LABEL[fromTier] ?? fromTier,
+        tier: fromTier,
       });
     },
     { userId, subject: "membership_ended" },

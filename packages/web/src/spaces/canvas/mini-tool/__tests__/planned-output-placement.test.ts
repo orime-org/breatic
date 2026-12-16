@@ -8,8 +8,8 @@ import { plannedOutputPlacementOf } from '../planned-output-placement';
 
 describe('F11 complete internal planned output placement', () => {
   it('keeps one output in the original column layout', () => {
-    const descriptor = { modality: 'video', namePrefix: 'CLIP' } as const;
-    expect(plannedOutputPlacementOf([descriptor], [], 'ORIGINAL')).toEqual([{ output: descriptor, name: 'CLIP-ORIGINAL', x: 0, y: 0, width: EMPTY_NODE_SIZE.width, height: EMPTY_NODE_SIZE.height }]);
+    const descriptor = { modality: 'video', namePrefix: 'CUT' } as const;
+    expect(plannedOutputPlacementOf([descriptor], [], 'ORIGINAL')).toEqual([{ output: descriptor, name: 'CUT-ORIGINAL', x: 0, y: 0, width: EMPTY_NODE_SIZE.width, height: EMPTY_NODE_SIZE.height }]);
   });
 
   it('places every internal descriptor in supplied order without legacy outputsOf or an implicit Group', () => {

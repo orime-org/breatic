@@ -11,6 +11,8 @@
 
 import { create } from 'zustand';
 
+import { spaceTypeNameKey, t } from '@breatic/shared';
+
 /** What is asked for. */
 export interface SpaceOpenRequest {
   type: 'web_animation' | 'canvas';
@@ -54,8 +56,6 @@ export interface SpaceOpenRequestTransition {
   effects: SpaceOpenRequestEffect[];
 }
 
-/** The name a Space of each type is made with, as the backend's default (`defaultSpaceName` in core). */
-const MADE_NAME: Record<SpaceOpenRequest['type'], string> = { web_animation: 'Motion', canvas: 'Canvas' };
 
 const NONE: SpaceOpenRequestState = { status: 'none' };
 
@@ -78,7 +78,7 @@ export function transitionSpaceOpenRequest(state: SpaceOpenRequestState, event: 
       return stay;
     case 'requesting':
       if (event.type === 'target_exists') return { state: { status: 'opened', request: state.request, spaceId: event.spaceId }, effects: [{ type: 'open_tab', spaceId: event.spaceId }] };
-      if (event.type === 'target_missing') return { state: { status: 'creating', request: state.request, next: null }, effects: [{ type: 'create', spaceType: state.request.type, name: MADE_NAME[state.request.type] }] };
+      if (event.type === 'target_missing') return { state: { status: 'creating', request: state.request, next: null }, effects: [{ type: 'create', spaceType: state.request.type, name: t(spaceTypeNameKey(state.request.type)) }] };
       // The sentence names a Motion's source; a canvas pick's card says itself that the group could not land.
       if (event.type === 'target_gone') return { state: NONE, effects: state.request.type === 'web_animation' ? [{ type: 'toast_source_space_gone' }] : [] };
       return stay;

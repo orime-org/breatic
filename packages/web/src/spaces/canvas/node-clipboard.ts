@@ -11,8 +11,9 @@
  * the serialize / parse / clone logic is unit-testable in isolation.
  */
 
+import { nodeNamePrefix } from '@breatic/shared/mini-tools';
 import type { CanvasNodeFields, NodeResultCell } from '@breatic/shared';
-import { MEDIA_ANNOTATION_THREADS_KEY, NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId } from '@breatic/shared';
+import { MEDIA_ANNOTATION_THREADS_KEY, NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId, t } from '@breatic/shared';
 import { rebindVideoToolDrafts } from '@web/data/video-tool-node-data';
 import type { CanvasEdge, SnapshotNode } from '@web/data/yjs/canvas-space';
 import { validResultCells } from '@web/data/yjs/node-view';
@@ -25,7 +26,7 @@ import {
   isCreatableNodeType,
   type CreatableNodeType,
 } from '@web/spaces/canvas/node-factory';
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import {
   EMPTY_NODE_SIZE,
   toAbsolutePosition,
@@ -37,7 +38,7 @@ import {
  * Group, or a lone member rejoining an existing Group — never to a member that
  * follows its cloned Group (those keep their name).
  */
-const COPY_PREFIX = 'COPY-';
+const COPY_PREFIX = 'COPY';
 
 /**
  * Marker prefix tagging clipboard text as serialized breatic canvas nodes.
@@ -366,7 +367,7 @@ export function cloneForPaste(
       idMap,
       options.targetProjectId !== undefined && options.targetProjectId === payload.source?.projectId,
     );
-    const fallbackName = node.type === 'group' ? 'Group' : MODALITY_LABEL[node.type];
+    const fallbackName = node.type === 'group' ? t('canvas.defaultName.group') : modalityName(node.type);
     const name = typeof data.name === 'string' ? data.name : fallbackName;
     if (node.external === true) {
       // Not a copy of a node, so no COPY- prefix; and not our address, so the
@@ -381,7 +382,7 @@ export function cloneForPaste(
       data: {
         attachments: [],
         ...data,
-        name: following || node.external === true || node.original === true ? name : COPY_PREFIX + name,
+        name: following || node.external === true || node.original === true ? name : `${nodeNamePrefix(COPY_PREFIX)}-${name}`,
         createdAt: now,
         createdBy,
         locked: false,

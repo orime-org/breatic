@@ -6,7 +6,7 @@ import { useVideoFrameThumbnails } from '@web/spaces/canvas/mini-tool/video/use-
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { ArrowUpRight, AudioLines, Check, Film, MousePointer2, Plus, RefreshCw, RotateCcw, Scan, Square, Trash2, Users } from 'lucide-react';
-import { newId } from '@breatic/shared';
+import { getLocale, newId } from '@breatic/shared';
 import { planVideoFrames, planVideoSplit, trackedMaskErrorSchema, videoExpandLayout, trackedMaskRetryable, trackedMaskTaskRowCode, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type VideoPlanGrid, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { frameIndexOfMediaTime, frameMidpointSeconds, gridDuration, gridFrameCovering, gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { Button } from '@web/components/ui/button';
@@ -30,11 +30,17 @@ import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { SlotTool } from '@web/spaces/canvas/generate/generate-tools';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
-import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
+import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import type { CanvasLipSyncLimits } from '@web/data/api/canvas';
 
-/** Lip-sync duration modes, named in English like every generation-panel value (web AGENTS "Product terms"). */
-const SYNC_MODES = (['cut_off', 'silence', 'loop', 'bounce', 'remap'] as const).map((value) => ({ value, label: { cut_off: 'Cut off', silence: 'Silence', loop: 'Loop', bounce: 'Bounce', remap: 'Remap' }[value], testId: `video-sync-${value}` }));
+/** How a lip-sync run matches a voice of another length, in the pill's order, each with its catalog name (inner#2384). */
+const SYNC_MODE_KEYS = {
+  cut_off: 'canvas.miniTool.video.lip-sync.syncMode.cut_off',
+  silence: 'canvas.miniTool.video.lip-sync.syncMode.silence',
+  loop: 'canvas.miniTool.video.lip-sync.syncMode.loop',
+  bounce: 'canvas.miniTool.video.lip-sync.syncMode.bounce',
+  remap: 'canvas.miniTool.video.lip-sync.syncMode.remap',
+} as const;
 
 /** The erase panel's tracking line for each tracking status. */
 const TRACKING_STATUS_KEY = {
@@ -143,6 +149,12 @@ function PersonFace({ person }: { person: IdentifiedPerson | undefined }): React
  */
 function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
   const t = useTranslation();
+  const locale = getLocale();
+  const syncModes = React.useMemo(
+    () => Object.entries(SYNC_MODE_KEYS).map(([value, key]) => ({ value, label: t(key), testId: `video-sync-${value}` })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the names read the active locale
+    [locale],
+  );
   const keys = useKeyFailureWords();
   const draft = props.draft as VideoToolDraftById['video.lip-sync'];
   const [open, setOpen] = React.useState(false);
@@ -247,7 +259,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
     <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height}
       presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} />
     {/* The lip-sync bottom row holds the duration mode. */}
-    <div data-testid='video-lipsync-bottom-row'><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.syncModeLabel')}</p><ModeToggle value={draft.params.syncMode} options={SYNC_MODES} triggerTestId='video-sync-mode' disabled={props.disabled} onChange={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
+    <div data-testid='video-lipsync-bottom-row'><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.syncModeLabel')}</p><ChoiceMenu value={draft.params.syncMode} options={syncModes} triggerTestId='video-sync-mode' triggerClassName='shrink-0 rounded-full' side='top' avoidCollisions={false} onOpenChange={setOpen} disabled={props.disabled} onSelect={(syncMode) => props.onChange({ ...draft, params: { ...draft.params, syncMode: syncMode as typeof draft.params.syncMode } })} /></div>
   </section>;
 }
 
@@ -349,7 +361,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       const draft = props.draft as VideoToolDraftById['video.expand'];
       // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid. The result's size
       // is read under the ratios, as the image expand reads it (inner#2263); the frame on the node carries no label.
-      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div><div className='mt-2'><VideoExpandSize frame={draft.params.frame} source={draft.source.mediaInfo} /></div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
+      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? t('common.freeRatio') : ratio}</Button>)}</div><div className='mt-2'><VideoExpandSize frame={draft.params.frame} source={draft.source.mediaInfo} /></div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
     }
     case 'video.erase': {
       const draft = props.draft as VideoToolDraftById['video.erase'];

@@ -224,7 +224,7 @@ function TemplateRow({ testId, title, template, available, styleState, onPick }:
         <span>{title}</span>
         {!available && <DropdownMenuTrailing>{t('canvas.template.unavailable')}</DropdownMenuTrailing>}
       </span>
-      <span className='text-pretty text-xs text-muted-foreground in-data-[highlighted]:text-foreground'>
+      <span className='text-pretty text-xs text-muted-foreground in-data-[highlighted]:text-foreground [word-break:auto-phrase]'>
         {keepHyphenatedWordsWhole(t(`canvas.template.${template.id}.description`))}
       </span>
     </span>

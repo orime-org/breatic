@@ -582,7 +582,7 @@ describe('the credits overlay, section by section', () => {
       try {
         await openOn('ledger');
         const body = await panel();
-        expect(body).toHaveTextContent('自部署不计积分，下面是用量记录。');
+        expect(body).toHaveTextContent('自部署不收取积分，下面是消耗记录。');
       } finally {
         setLocale('en');
       }

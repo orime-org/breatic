@@ -117,7 +117,7 @@ type TimelineSelectedPropertiesProps = Omit<React.ComponentProps<typeof Timeline
 };
 
 /**
- * The selected clip's properties: named by kind (a text is named "Text") or by its source's name, with whether its file
+ * The selected clip's properties: named by kind (a text by its first line) or by its source's name, with whether its file
  * could be read.
  * @param props - The properties and the media facts.
  * @param props.elementFailed - Whether its element or picture failed to load.
@@ -920,7 +920,8 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
         row: <div className='flex items-center gap-2 py-1.5 pl-8 pr-2 text-sm'><span className='whitespace-nowrap'>{zoomLabel}</span>{zoom}</div>,
       },
     ];
-  }, [t, readOnly, openMaterial, openPicker, pressAddText, history.canUndo, history.canRedo, undo, redo, noSelection, split, duplicate, remove,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the labels read the active locale
+  }, [t, locale, readOnly, openMaterial, openPicker, pressAddText, history.canUndo, history.canRedo, undo, redo, noSelection, split, duplicate, remove,
     prefs.magnet, prefs.snap, prefs.linkage, toggleMagnet, toggleSnap, toggleLinkage, zoomValue, changeZoom, minZoom]);
   // Click-focusable, not tab-reachable: where the keyboard goes when the focused element leaves the page.
   return <div ref={root} data-testid='timeline-space' data-project-id={projectId} data-space-id={spaceId} tabIndex={-1} data-space-focus-root='' className='flex h-full min-h-0 min-w-0 bg-background outline-none'>

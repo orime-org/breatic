@@ -193,7 +193,7 @@ describe("userMessageForModel", () => {
       "The user's clock reads 09:00.\n\n画一只猫\n\n" +
         "(Reply and write every text the user will read or edit in the language this message is written in, " +
         "unless the user or the Project Instructions ask for a specific language or the work itself sets one. " +
-        "Keep the product terms the system prompt lists in English, even where this message translates them.)",
+        "Name Breatic's things the way the system prompt lists them, as the user's screen shows them.)",
     );
   });
 

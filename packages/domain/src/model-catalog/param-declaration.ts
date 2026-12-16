@@ -81,7 +81,8 @@ const declarationSchema = z.object({
   first_into_prompt: z.string().optional(),
   // How a value reads on screen, when its own spelling is not that sentence
   // (`left_right` reads "Left first"): a value of a choice or a step of a
-  // range. English and never localized, like the model's own description.
+  // range. Written in English; the panel shows it in the interface language
+  // from the `values` table of locales/model-catalog/ (inner#2384).
   value_labels: z.record(z.string(), z.string()).optional(),
   // The BCP-47 tag each value is, in the order `values` lists them, so the
   // panel can show a language in the user's own words (#2156, design §16).

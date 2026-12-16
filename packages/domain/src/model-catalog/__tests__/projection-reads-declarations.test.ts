@@ -24,9 +24,9 @@ function fsWith(params: string[]): Record<string, unknown> {
     "video:",
     "  modes:",
     "    t2v:",
-    "      label: text-to-video",
+  "      description: text-to-video",
     "    i2v:",
-    "      label: image-to-video",
+  "      description: image-to-video",
   ].join("\n");
   const model = [
     "models:",

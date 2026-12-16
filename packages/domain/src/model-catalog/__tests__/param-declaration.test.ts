@@ -627,7 +627,7 @@ describe("the loader refuses what these checks refuse", () => {
    * @returns A `node:fs` double over those two files.
    */
   function fsWith(fixture: string): Record<string, unknown> {
-    const modes = ["video:", "  modes:", "    t2v:", "      label: text-to-video"].join("\n");
+    const modes = ["video:", "  modes:", "    t2v:", "      description: text-to-video"].join("\n");
     return {
       readdirSync: () => ["fixture.yaml"],
       existsSync: (path: string) => String(path).endsWith("modes.yaml"),

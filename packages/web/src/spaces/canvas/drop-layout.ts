@@ -10,6 +10,7 @@
  * function a test can walk.
  */
 
+import { t } from '@breatic/shared';
 import { EMPTY_NODE_SIZE, groupRectForMembers, type Rect } from '@web/spaces/canvas/group-geometry';
 import { centerToTopLeft } from '@web/spaces/canvas/node-factory';
 
@@ -117,10 +118,11 @@ export function batchLayoutAt(origin: DropPoint, count: number): BatchLayout {
 }
 
 /**
- * The name of the Group a batch arrives in, the same in every language.
+ * The name of the Group a batch arrives in, in its creator's interface
+ * language; stored as data, it stays as written (inner#2384).
  * @param count - How many nodes the batch holds.
  * @returns The name.
  */
 export function batchGroupName(count: number): string {
-  return `${String(count)} files`;
+  return t('canvas.defaultName.batch', { count: String(count) });
 }

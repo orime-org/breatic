@@ -272,7 +272,7 @@ export const TierCards = React.memo(function TierCards({
 interface TierCardProps {
   /** Identifies the card for tests. */
   testId: string;
-  /** The tier's name, which stays English in every locale. */
+  /** The tier's name, in the interface language. */
   name: string;
   /** Whether this is the card the account is on. */
   current: boolean;

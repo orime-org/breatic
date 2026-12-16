@@ -23,7 +23,7 @@ import * as studioService from "@server/modules/studio/studio.service.js";
 import { studioAuthService } from "@breatic/domain";
 import { accountActivityRepo, claimFirstMilestone, db, enqueueAdsConversion, getAccountAttribution, getLimitsForStudio, logger, projectEditsRepo, trackServerEvent } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { adClickFrom, t } from "@breatic/shared";
+import { adClickFrom, spaceTypeNameKey, t } from "@breatic/shared";
 import { NotFoundError, ForbiddenError, ConflictError } from "@breatic/core";
 import { ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, hasRoleAtLeast } from "@breatic/shared";
 import { getStudioProjectPageLimits } from "@server/config/limits.js";
@@ -127,6 +127,9 @@ export async function create(
       name,
       slug,
       spaceType,
+      // Named in the creator's interface language: collab seeds this Space
+      // with no user language of its own (inner#2384).
+      t(spaceTypeNameKey(spaceType)),
       description,
     );
     await accountActivityRepo.recordActivity({ userId, projectId: created.id, kind: "project_action" }, tx);

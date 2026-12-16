@@ -188,6 +188,7 @@ export {
   sessionsRevokedChannel,
   SpaceTypeSchema,
   spaceContentReadable,
+  spaceTypeNameKey,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,
@@ -207,7 +208,6 @@ export {
   AnnotationThreadTargetSchema,
   AnnotationThreadCreatePayloadSchema,
   ANNOTATION_RPC_PREFIX,
-  ANNOTATION_DEFAULT_NAME,
   NOTE_MAX_CHARS,
 } from "@shared/types/index.js";
 
@@ -300,6 +300,7 @@ export {
   VIDEO_GENERATION_MODES,
   AUDIO_GENERATION_MODES,
   THREE_D_GENERATION_MODES,
+  generationModeKey,
   SCENE_VIEW_SLOTS,
   GENERATION_NODE_BUCKETS,
   GENERATION_NODE_MODES,
@@ -528,6 +529,8 @@ export {
   resetLocales,
 } from "@shared/i18n/index.js";
 export type { Locale } from "@shared/i18n/index.js";
+export { modelDescriptionText, modelValueName, setModelWords, switchHintText, voiceDescriptionText } from "@shared/i18n/value-names.js";
+export type { ModelWords } from "@shared/i18n/value-names.js";
 
 export {
   projectMetaDocName,
@@ -719,7 +722,7 @@ export {
   EQ_BANDS_HZ,
   EQ_GAIN_RANGE,
   EQ_PRESETS,
-  EQ_PRESET_LABELS,
+  eqPresetKey,
   PEAK_LIMITER,
   buildEqFilter,
   defaultEqValue,
@@ -728,7 +731,7 @@ export {
 export type { EqPreset, EqValue } from "@shared/audio-eq.js";
 export {
   DYNAMICS_PRESETS,
-  DYNAMICS_PRESET_LABELS,
+  dynamicsPresetKey,
   DYNAMICS_RANGES,
   buildCompressorFilter,
   defaultDynamicsValue,
@@ -1201,6 +1204,7 @@ export {
   templateGuideNode,
   templateMarkTargets,
   templateNodeDefaults,
+  templateNodeParams,
   templateSkeleton,
   type TemplateExpansionInput,
   type TemplateExpansionResult,

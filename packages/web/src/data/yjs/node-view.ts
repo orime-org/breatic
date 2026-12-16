@@ -72,8 +72,8 @@ interface ContentNodeViewBase extends NodeViewCommon {
   mimeType?: string;
   sizeBytes?: number;
   /**
-   * Editable display name shown in the node name header (fixed-English
-   * default). Optional in the view (like `locked`) so component tests that
+   * Editable display name shown in the node name header (its default is
+   * named in the creator's interface language). Optional in the view (like `locked`) so component tests that
    * only exercise the body need not spell it out; `toNodeView` always
    * populates it from the required wire `data.name`.
    */
@@ -275,7 +275,7 @@ export interface AnnotationNodeView extends NodeViewCommon {
  * dedicated group slice. This view carries what the container renders.
  */
 export interface GroupNodeView extends NodeViewCommon {
-  /** Group display name shown in the group header (default "Group"). */
+  /** Group display name shown in the group header; an unnamed group shows `canvas.defaultName.group`. */
   name?: string;
   /**
    * Authoritative group width/height (group redesign 2026-06-23 — the group is

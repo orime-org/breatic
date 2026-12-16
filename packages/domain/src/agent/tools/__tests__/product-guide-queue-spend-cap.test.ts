@@ -7,7 +7,7 @@
  *
  * The guide is rendered in zh-CN so that the on-screen text it quotes can be
  * matched against the sentences the confirmed demo and the web suites pin
- * ("排队中", "取消", "花费上限", "Project 协作者" and the spend-cap
+ * ("排队中", "取消", "花费上限", "项目协作者" and the spend-cap
  * sentence), whatever catalog keys the implementation picks. The guide's own
  * prose stays English.
  *
@@ -77,6 +77,6 @@ describe("I-13 the product guide on queueing and spend caps", () => {
   it("describes the spend caps of the Studio credits tab, project collaborators included", () => {
     const where = [...sections.values()].find((text) => text.includes('"花费上限"'));
     expect(where).toBeDefined();
-    expect(where).toContain("Project 协作者");
+    expect(where).toContain("项目协作者");
   });
 });

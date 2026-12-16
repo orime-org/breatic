@@ -27,6 +27,8 @@ import {
   setLocaleMessages,
   setLocaleResolver,
   type Locale,
+  setModelWords,
+  type ModelWords,
 } from "@breatic/shared";
 import { MONOREPO_ROOT } from "@core/config/env.js";
 
@@ -126,4 +128,14 @@ export function loadLocales(localesDirs?: string | readonly string[]): void {
     }
   }
   for (const [locale, messages] of catalogs) setLocaleMessages(locale, messages);
+  // The model catalog's words per language (inner#2384) are their own table,
+  // keyed by the catalog's English rather than by message ids.
+  for (const dir of dirs) {
+    const wordsDir = resolve(dir, "model-catalog");
+    if (!existsSync(wordsDir)) continue;
+    for (const file of readdirSync(wordsDir)) {
+      if (!file.endsWith(".json")) continue;
+      setModelWords(basename(file, ".json"), JSON.parse(readFileSync(resolve(wordsDir, file), "utf-8")) as ModelWords);
+    }
+  }
 }

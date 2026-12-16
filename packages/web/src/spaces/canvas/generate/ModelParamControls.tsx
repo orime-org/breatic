@@ -126,13 +126,16 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   lockNotes = false,
 }: ModelParamControlsProps): React.JSX.Element | null {
   const t = useTranslation();
+  // Value names and switch hints read the active locale, so the list is rebuilt when it changes.
+  const locale = getLocale();
   const controls = React.useMemo(() => {
     const shown = (given ?? modelControls(model, mode)).filter((control) => (include?.(control) ?? true) && conditionHolds(model, control, value));
     // A Seedance 2.5 draft decides what the rest can be (a draft is 480p), so its switch comes first (inner#2410). Whether
     // relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
     const rest = shown.filter((control) => control.name !== DRAFT && control.name !== RELAXED_MODERATION);
     return [...shown.filter((control) => control.name === DRAFT), ...rest, ...shown.filter((control) => control.name === RELAXED_MODERATION)];
-  }, [given, model, mode, include, value]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  }, [given, model, mode, include, value, locale]);
   const { light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity } = value;
   const tint = React.useMemo(
     () => lightTintOf({ light_color: lightColor, light_color_hex: lightHex, light_intensity: lightIntensity }),

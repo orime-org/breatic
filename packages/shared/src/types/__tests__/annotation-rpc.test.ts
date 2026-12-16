@@ -90,7 +90,7 @@ function req(type: string, payload: Record<string, unknown>): unknown {
 
 describe("AnnotationRpcRequestSchema — one valid request of each type", () => {
   it.each([
-    ["annotation:sticky:create", { position: { x: 10, y: -20.5 }, body: "a note" }],
+    ["annotation:sticky:create", { name: "Note", position: { x: 10, y: -20.5 }, body: "a note" }],
     ["annotation:sticky:reply", { nodeId: NODE, body: "a reply" }],
     ["annotation:sticky:edit", { nodeId: NODE, body: "rewritten body" }],
     ["annotation:sticky:edit", { nodeId: NODE, replyId: REPLY, body: "rewritten reply" }],
@@ -169,7 +169,7 @@ describe("AnnotationRpcRequestSchema — metadata whitelist (design 4.2)", () =>
     expect(
       accepts(req("annotation:comment:update", { target: DOCUMENT, threadId: THREAD, commentId: COMMENT, body: BODY, commentMetadata: { fromAgent: true } })),
     ).toBe(false);
-    expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note", threadMetadata: { proposalId: "p-1" } }))).toBe(false);
+    expect(accepts(req("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "a note", threadMetadata: { proposalId: "p-1" } }))).toBe(false);
     expect(accepts(req("annotation:sticky:reply", { nodeId: NODE, body: "a reply", metadata: { fromAgent: true } }))).toBe(false);
     expect(accepts(req("annotation:sticky:edit", { nodeId: NODE, body: "x", metadata: {} }))).toBe(false);
   });
@@ -197,10 +197,20 @@ describe("AnnotationRpcRequestSchema — document target", () => {
   });
 });
 
+describe("AnnotationRpcRequestSchema — a new sticky's name", () => {
+  it("carries the name the creator's interface gives it, within the name cap (inner#2384)", () => {
+    const sticky = (payload: Record<string, unknown>): boolean => accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "a note", ...payload }));
+    expect(sticky({ name: "批注" })).toBe(true);
+    expect(sticky({})).toBe(false);
+    expect(sticky({ name: "" })).toBe(false);
+    expect(sticky({ name: "x".repeat(256) })).toBe(false);
+  });
+});
+
 describe("AnnotationRpcRequestSchema — body format and length", () => {
   it("takes a sticky body up to the cap and refuses one past it", () => {
-    expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "x".repeat(NOTE_MAX_CHARS) }))).toBe(true);
-    expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "x".repeat(NOTE_MAX_CHARS + 1) }))).toBe(false);
+    expect(accepts(req("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "x".repeat(NOTE_MAX_CHARS) }))).toBe(true);
+    expect(accepts(req("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "x".repeat(NOTE_MAX_CHARS + 1) }))).toBe(false);
     expect(accepts(req("annotation:sticky:reply", { nodeId: NODE, body: "x".repeat(NOTE_MAX_CHARS + 1) }))).toBe(false);
     expect(accepts(req("annotation:sticky:edit", { nodeId: NODE, replyId: REPLY, body: "x".repeat(NOTE_MAX_CHARS + 1) }))).toBe(false);
   });
@@ -210,12 +220,12 @@ describe("AnnotationRpcRequestSchema — body format and length", () => {
     const body = "x".repeat(NOTE_MAX_CHARS - 3) + mention;
     expect(shared.mentionPlainText(body)).toHaveLength(NOTE_MAX_CHARS);
     expect(body.length).toBeGreaterThan(NOTE_MAX_CHARS);
-    expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body }))).toBe(true);
+    expect(accepts(req("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body }))).toBe(true);
   });
 
   it("refuses an empty sticky body and a sticky body that is not a string", () => {
-    expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: "" }))).toBe(false);
-    expect(accepts(req("annotation:sticky:create", { position: { x: 0, y: 0 }, body: BODY }))).toBe(false);
+    expect(accepts(req("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: "" }))).toBe(false);
+    expect(accepts(req("annotation:sticky:create", { name: "Note", position: { x: 0, y: 0 }, body: BODY }))).toBe(false);
   });
 
   // Design 4.3 (user 2026-12-10): a thread comment body is not bounded by NOTE_MAX_CHARS or a paragraph count on the

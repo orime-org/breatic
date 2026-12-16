@@ -8,6 +8,7 @@ import {
   ADJUST_RANGES,
   defaultAdjustValue,
   denoiseReductionDb,
+  getLocale,
   parseAdjustValue,
   type AdjustValue,
   type DynamicsValue,
@@ -28,6 +29,8 @@ import {
   type MiniToolSlotValue,
   type MiniToolSpec,
   type NumberParam,
+  miniToolOptionKey,
+  nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
 import { Button } from '@web/components/ui/button';
@@ -121,8 +124,6 @@ export interface MiniToolPanelProps {
   runBlockedReason?: string;
   /** A line at the body's end saying why Run waits, such as a video's preparation and its Retry (inner#2261). */
   notice?: React.ReactNode;
-  /** The model params a forced value holds, with what a press says (a draft holds 480p, inner#2410). */
-  locked?: Readonly<Record<string, string>>;
   onRun: () => void;
   onClose: () => void;
   /** An expand tool's ratio presets: the one in use, which fit under the model's cap, and the setter. */
@@ -176,7 +177,6 @@ const ExpandRatioGroup = React.memo(function ExpandRatioGroup({
       <div className='grid grid-cols-4 gap-1.5'>
         {EXPAND_RATIOS.map((ratio) => {
           const fits = expand.fits(ratio);
-          // Value names stay English in every language, as the crop's do.
           const button = (
             <Button
               key={ratio}
@@ -191,7 +191,7 @@ const ExpandRatioGroup = React.memo(function ExpandRatioGroup({
               }}
               className={`${PARAM_OPTION_CLASS} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
             >
-              {ratio === 'free' ? 'Free' : ratio}
+              {ratio === 'free' ? t('common.freeRatio') : ratio}
             </Button>
           );
           return fits ? (
@@ -455,7 +455,6 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     refusal,
     runBlockedReason,
     notice,
-    locked,
     onRun,
     onClose,
   } = props;
@@ -510,8 +509,6 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         onChange={onParams}
         controls={controls}
         evenOptions
-        locked={locked}
-        lockNotes
         {...(className !== undefined && { className })}
         {...(props.source.url !== undefined && { subjectUrl: props.source.url })}
         {...(referenceShown !== undefined && { autoNote: t('canvas.miniTool.relight.fromReference') })}
@@ -717,7 +714,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
             <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
               {t('canvas.miniTool.panel.outputsNote', {
                 count: outputsOf(spec, params).length,
-                names: outputsOf(spec, params).map((output) => output.namePrefix).join(', '),
+                names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(outputsOf(spec, params).map((output) => nodeNamePrefix(output.namePrefix))),
               })}
             </p>
           ) : null}
@@ -823,16 +820,20 @@ function RectSideInput({ side, value, onCommit }: RectSideInputProps): React.JSX
 
 /**
  * How a number param's value reads beside its slider: signed, as a balance
- * (Center, L n, R n), as the noise reduction it sets, or as the number and its
- * unit.
+ * (centre, left n, right n, in the interface language), as the noise
+ * reduction it sets, or as the number and its unit.
  * @param value - The value.
  * @param param - The param.
+ * @param t - The translator.
  * @returns The reading.
  */
-function numberReading(value: number, param: NumberParam): string {
+function numberReading(value: number, param: NumberParam, t: (key: string, values?: Record<string, number>) => string): string {
   if (param.format === 'signed') return signedReading(value);
   if (param.format === 'denoiseDb') return `${denoiseReductionDb(value)} dB`;
-  if (param.format === 'balance') return value === 0 ? 'Center' : value < 0 ? `L ${-value}` : `R ${value}`;
+  if (param.format === 'balance') {
+    if (value === 0) return t('canvas.miniTool.audio.pan.center');
+    return value < 0 ? t('canvas.miniTool.audio.pan.left', { n: -value }) : t('canvas.miniTool.audio.pan.right', { n: value });
+  }
   return param.unit === undefined ? String(value) : `${value}${param.unit}`;
 }
 
@@ -866,7 +867,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
           max={cap ?? param.max}
           step={param.step}
           value={typeof params[param.key] === 'number' ? (params[param.key] as number) : param.default}
-          format={(value) => numberReading(value, param)}
+          format={(value) => numberReading(value, param, t)}
           onChange={onParams}
           testIdPrefix='mini-tool-param'
           className={undefined}
@@ -919,7 +920,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
           label={label}
           options={param.options.map((option) => ({
             value: option.value,
-            label: option.label ?? option.value,
+            label: option.label === undefined ? option.value : t(miniToolOptionKey(spec.id, param.key, option.value)),
           }))}
           value={typeof params[param.key] === 'string' ? (params[param.key] as string) : param.default}
           onSelect={(value) => {
@@ -1032,13 +1033,13 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
     }
     case 'orient': {
       const held = (params[param.key] as typeof UPRIGHT | undefined) ?? UPRIGHT;
-      // Each button is one value the orientation can take, and value names are
-      // English in every language; the control's own name is the localized one.
+      // Each button is one value the orientation can take: a turn named by its
+      // angle, a flip by its axis in the interface language.
       const buttons = [
         { id: 'left', Icon: RotateCcw, label: '−90°', next: { ...held, turns: (held.turns + 3) % 4 } },
         { id: 'right', Icon: RotateCw, label: '90°', next: { ...held, turns: (held.turns + 1) % 4 } },
-        { id: 'flipX', Icon: FlipHorizontal2, label: 'Flip H', next: { ...held, flipX: !held.flipX } },
-        { id: 'flipY', Icon: FlipVertical2, label: 'Flip V', next: { ...held, flipY: !held.flipY } },
+        { id: 'flipX', Icon: FlipHorizontal2, label: t('canvas.miniTool.image.rotate.flipX'), next: { ...held, flipX: !held.flipX } },
+        { id: 'flipY', Icon: FlipVertical2, label: t('canvas.miniTool.image.rotate.flipY'), next: { ...held, flipY: !held.flipY } },
       ] as const;
       return (
         <div className='grid grid-cols-4 gap-1.5'>

@@ -223,7 +223,7 @@ export function useApplyTemplate(
           ?? (index === 0 ? template.nodes.find((node) => node.key === template.anchor) : undefined);
         const picked = fromTemplate?.role === 'generate' ? byName.get(fromTemplate.model) : undefined;
         const paramsByModel =
-          fromTemplate?.role === 'generate' && picked ? templateParams(fromTemplate, asContentView(view.data), picked) : undefined;
+          fromTemplate?.role === 'generate' && picked ? templateParams(template, fromTemplate, asContentView(view.data), picked) : undefined;
         existing.set(index, {
           nodeId: id,
           mention: mentionOf(id, view, rails),

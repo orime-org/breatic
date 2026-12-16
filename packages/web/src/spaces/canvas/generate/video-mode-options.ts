@@ -18,9 +18,8 @@
  * (`modelTakesReferences`), so a model that adds a reference pool reaches the
  * panel without an edit here.
  *
- * Labels are English only, never localized (user 2026-07-10 item 15): these
- * are product mode names in the do-not-translate spirit of the DNT glossary,
- * so they read identically across all locales.
+ * Each mode is named by `canvas.generatePanel.mode.<code>` in the interface
+ * language (inner#2384); the picker reads it through `generationModeKey`.
  */
 
 import type { ModeOption } from '@web/spaces/canvas/generate/ModeToggle';
@@ -36,31 +35,26 @@ export interface VideoModeOption extends ModeOption {
 export const VIDEO_MODE_OPTIONS: ReadonlyArray<VideoModeOption> = [
   {
     value: 't2v',
-    label: 'Text to Video',
     testId: 'generate-video-mode-t2v',
     slots: [],
   },
   {
     value: 'i2v',
-    label: 'Image to Video',
     testId: 'generate-video-mode-i2v',
     slots: ['firstFrame'],
   },
   {
     value: 'first_last',
-    label: 'First-Last Frame',
     testId: 'generate-video-mode-first-last',
     slots: ['firstFrame', 'endFrame'],
   },
   {
     value: 'animate',
-    label: 'Image Animation',
     testId: 'generate-video-mode-animate',
     slots: ['characterImage', 'drivingVideo'],
   },
   {
     value: 'ref',
-    label: 'Reference to Video',
     testId: 'generate-video-mode-ref',
     // Every source comes from the rail: the pictures, clips and tracks the
     // model's pool takes, each named with `@` in the prompt (#2156).
@@ -68,7 +62,6 @@ export const VIDEO_MODE_OPTIONS: ReadonlyArray<VideoModeOption> = [
   },
   {
     value: 'talking_head',
-    label: 'Talking Head',
     testId: 'generate-video-mode-talking-head',
     // The character image is the same slot image animation collects: both
     // modes want one picture of a person. The models under this mode collect

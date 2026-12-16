@@ -676,7 +676,7 @@ describe('the add media dialog (design §6.2, acceptance 2, 3)', () => {
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith(`/projects/${PROJECT}/timeline-limits`, expect.anything()));
     const dialog = await openDialog();
     expect(within(dialog).getByText('选择素材并确认添加位置。')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Project 素材' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '项目素材' })).toBeInTheDocument();
     chooseKind(dialog, '图片');
     const choice = await within(dialog).findByRole('button', { name: /镜头2-生成图\.png/ });
     expect(choice).toHaveTextContent('1920 × 1080');
@@ -764,7 +764,7 @@ describe('the add media dialog (design §6.2, acceptance 2, 3)', () => {
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByTestId('timeline-start-frame'), { target: { value: '100' } });
     const hint = await within(dialog).findByTestId('timeline-material-insert-hint');
-    expect(hint).toHaveTextContent('将插在 Opening 之后');
+    expect(hint).toHaveTextContent('将插入到 Opening 之后');
     expect(hint).not.toHaveTextContent('line two');
   });
 });
@@ -1093,7 +1093,7 @@ describe('upload placeholders (design §4.5, §7.1-§7.3)', () => {
     const clip = await screen.findByTestId('timeline-clip-' + UPLOAD.id);
     expect(clip).toHaveAttribute('data-state', 'failed');
     fireEvent.click(clip);
-    expect(await screen.findByTestId('timeline-clip-upload')).toHaveTextContent('Studio 存储已满');
+    expect(await screen.findByTestId('timeline-clip-upload')).toHaveTextContent('工作室存储已满');
     expect(screen.queryByTestId('timeline-upload-retry')).toBe(null);
   });
 

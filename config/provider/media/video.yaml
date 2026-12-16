@@ -1659,10 +1659,6 @@ models:
             field: resolution
           video:
             field: video
-        drops:
-          # Only the gateway serves a draft (inner#2410).
-          draft:
-            - false
         pricing:
           kind: formula
           base_price: 1100000

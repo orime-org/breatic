@@ -29,8 +29,6 @@ export type SourceType = (typeof SOURCE_TYPES)[number];
 
 /** One mode, as `config/models/modes.yaml` declares it. */
 export interface ModeDeclaration {
-  /** The product's name for it, as the picker shows it. */
-  readonly label: string;
   /** What it does, for the agent to read. */
   readonly description: string;
 }
@@ -47,7 +45,6 @@ export type ModeConfig = Readonly<Record<string, BucketDeclaration>>;
 // Strict: the key set is closed, so a misspelled key is refused rather than
 // dropped in silence.
 const modeSchema = z.strictObject({
-  label: z.string().min(1),
   description: z.string().default(""),
 });
 
@@ -61,7 +58,7 @@ const configSchema = z.record(z.string(), bucketSchema);
  * Read the parsed `modes.yaml` into declarations, refusing a malformed one.
  * @param raw - The yaml as parsed, before any shape is assumed of it.
  * @returns Every mode it declares, by bucket then mode code.
- * @throws {Error} when a mode has no label or carries a key a mode does not have.
+ * @throws {Error} when a mode carries a key a mode does not have.
  */
 export function parseModeConfig(raw: unknown): ModeConfig {
   const parsed = configSchema.safeParse(raw ?? {});
@@ -73,10 +70,7 @@ export function parseModeConfig(raw: unknown): ModeConfig {
       modes: Object.fromEntries(
         Object.entries(modes).map(([mode, row]) => [
           mode,
-          {
-            label: row.label,
-            description: row.description,
-          },
+          { description: row.description },
         ]),
       ),
     };
@@ -89,7 +83,7 @@ let cache: ModeConfig | null = null;
 /**
  * The declarations in `config/models/modes.yaml`, read once per process.
  * @returns Every mode it declares, by bucket then mode code.
- * @throws {Error} when a mode has no label or carries a key a mode does not have.
+ * @throws {Error} when a mode carries a key a mode does not have.
  */
 export function getModeConfig(): ModeConfig {
   if (cache) return cache;

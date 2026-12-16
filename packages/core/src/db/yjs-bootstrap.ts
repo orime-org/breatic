@@ -227,10 +227,9 @@ export function encodeInitialMetaState(
 // renamed, and a rename is not worth a hop.
 
 /**
- * Default display name for a freshly-seeded Space of a given kind.
- *
- * The seed runs in collab with no i18n context, so it uses the kind's
- * English label; the creating user renames the Space afterwards.
+ * The name of a first Space seeded for a Project created before its name was
+ * stored (`projects.initial_space_name`, inner#2384): the seed runs in collab
+ * with no user language, so such a Space is named by its type in English.
  * @param kind - The Space type being seeded
  * @returns The default English Space name.
  */
