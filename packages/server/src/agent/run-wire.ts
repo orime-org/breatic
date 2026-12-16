@@ -15,6 +15,7 @@
  * and ends the stream normally: a stream that errors would leave every
  * attached page with nothing to say.
  */
+import { FAILED_DATA_PART } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
 import { getAgentConfig, logger } from "@breatic/core";
 
@@ -101,7 +102,7 @@ export function runWire(options: RunWireOptions): ReadableStream<string> {
         held ??= { type: "error", errorText: "The turn could not be run." };
       }
       if (threw) {
-        write(frame({ type: "data-failed", data: {} }));
+        write(frame({ type: FAILED_DATA_PART, data: {} }));
         held ??= { type: "error", errorText: "The turn could not be run." };
       }
       if (next !== null) write(frame({ type: "data-next-run", transient: true, data: { runId: next } }));
