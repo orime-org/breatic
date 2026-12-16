@@ -178,6 +178,7 @@ test('a document comment goes to the picked Agent, and says so when it is assign
   const words = `make the opening shorter ${randomUUID().slice(0, 8)}`;
   try {
     made = await setUp(page, 'document', finishedTurn);
+    const told = countNotices(page);
     await page.locator(DOCUMENT_EDITOR).click();
     await page.keyboard.type('The opening line of the script');
     await page.locator(`${DOCUMENT_EDITOR} p`).first().click({ clickCount: 3 });
@@ -208,8 +209,8 @@ test('a document comment goes to the picked Agent, and says so when it is assign
     });
 
     // Back on the Agent in a page opened afresh, the turn is found finished again: each reply stays single, and nobody
-    // is told of it twice.
-    const told = countNotices(page);
+    // is told of it twice. A reply shows before its notice leaves, so both notices are waited for first.
+    await expect.poll(told).toBe(2);
     await page.reload();
     const read = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname.endsWith(`/chat/conversations/${made!.agentId}`));
     await openAgent(page, made.agentId);
@@ -223,7 +224,7 @@ test('a document comment goes to the picked Agent, and says so when it is assign
     await page.waitForTimeout(8_000);
     await expect(again.getByText(finished(made.agent))).toHaveCount(1);
     await expect(again.getByText(assigned(made.agent))).toHaveCount(1);
-    expect(told()).toBe(0);
+    expect(told()).toBe(2);
   } finally {
     if (elsewhere !== '') await deleteSpace(page, elsewhere);
     await cleanUp(page, made);
@@ -310,7 +311,7 @@ test('a sticky assigned to a busy Agent waits for it, and says the Agent finishe
     await expect(back).toContainText(finished(made.agent), { timeout: REPLY_MS });
     await expect(back.getByText(assigned(made.agent))).toHaveCount(1);
     await expect(back.getByText(finished(made.agent))).toHaveCount(1);
-    expect(told()).toBe(1);
+    await expect.poll(told).toBe(1);
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await cleanUp(page, made);
