@@ -13,10 +13,10 @@ import {
   UpstreamTaskFailed,
   type UnavailableReason,
 } from "@provider/errors.js";
-import { HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
+import { HttpStatus, NoAnswer, NotSent, snippetOf } from "@provider/http/errors.js";
 import { parsed } from "@provider/http/request.js";
 import { InBandError } from "@provider/llm/switching.js";
-import { contentBlockedIn } from "@provider/llm/upstreams/common.js";
+import { contentBlockedIn, messageOf } from "@provider/llm/upstreams/common.js";
 import { anyInBandStatusOf } from "@provider/llm/vendors.js";
 import { passingStatus } from "@provider/routing/decide.js";
 
@@ -118,6 +118,45 @@ function ofOne(error: object): FailureCause | "unnamed" | undefined {
 }
 
 /**
+ * The upstream's own words about a failed call, read down the cause chain: what a refusal or a failed task said, or the
+ * message of the error an answer or a stream carried.
+ * @param error - What was thrown, or the error value a stream carried.
+ * @returns The words, storable as text, or undefined when it gave none.
+ * @throws {never} Never.
+ */
+export function upstreamWordsOf(error: unknown): string | undefined {
+  for (const at of chainOf(error)) {
+    const said = wordsIn(at);
+    if (said !== undefined && said !== "") return snippetOf(said);
+  }
+  return undefined;
+}
+
+/**
+ * The upstream's words one error holds.
+ * @param error - The error, or the value a stream carried.
+ * @returns The words, or undefined when it holds none.
+ */
+function wordsIn(error: object): string | undefined {
+  if (error instanceof UpstreamTaskFailed || error instanceof UpstreamRequestRejected) return error.upstreamError;
+  if (error instanceof InBandError) return messageOf({ error: error.error });
+  if (error instanceof HttpStatus) return messageOf(parsed(error.body));
+  if (APICallError.isInstance(error)) return messageOf(parsed(error.responseBody)) || messageOf({ error: error.data });
+  return error instanceof Error ? undefined : messageOf({ error });
+}
+
+/**
+ * An error and its causes, outermost first, each once; a retried call stands for its last attempt.
+ * @param error - What was thrown.
+ * @returns The chain; empty for a value that is no object.
+ */
+function chainOf(error: unknown): object[] {
+  const chain: object[] = [];
+  for (let at = error; typeof at === "object" && at !== null && !chain.includes(at); at = RetryError.isInstance(at) ? at.lastError : (at as { cause?: unknown }).cause) chain.push(at);
+  return chain;
+}
+
+/**
  * Why a model call failed, read down the cause chain of what was thrown.
  * @param error - What was thrown, or the error value a stream carried.
  * @returns The cause, or undefined for a failure that is none of provider's or the AI SDK's.
@@ -125,9 +164,7 @@ function ofOne(error: object): FailureCause | "unnamed" | undefined {
  */
 export function failureCauseOf(error: unknown): FailureCause | undefined {
   if (accountKeyFailureIn(error) !== undefined) return "account_key";
-  const seen = new Set<unknown>();
-  for (let at = error; typeof at === "object" && at !== null && !seen.has(at); at = RetryError.isInstance(at) ? at.lastError : (at as { cause?: unknown }).cause) {
-    seen.add(at);
+  for (const at of chainOf(error)) {
     const cause = ofOne(at);
     if (cause !== undefined) return cause === "unnamed" ? undefined : cause;
   }

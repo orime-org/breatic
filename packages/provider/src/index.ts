@@ -17,7 +17,7 @@ export {
   type AccountKeyFailureReason,
   type UnavailableReason,
 } from "@provider/errors.js";
-export { failureCauseOf, isOurFault, type FailureCause } from "@provider/failure-cause.js";
+export { failureCauseOf, isOurFault, upstreamWordsOf, type FailureCause } from "@provider/failure-cause.js";
 export { ACCOUNT_LLM_UPSTREAM, MalformedKey, type KeySet } from "@provider/keys.js";
 export type { KeyBalance, KeyCheck, KeyUsage } from "@provider/check-key.js";
 export { costSchema, type Cost, type CostLookup, type Payer, type PendingCost, type RunPart, type TokenBuckets } from "@provider/cost.js";

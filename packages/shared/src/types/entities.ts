@@ -259,15 +259,17 @@ export type MessagePart =
      * account-key reasons are a turn on the payer's own key that failed
      * (inner#1953): the key was refused, its row is gone, or its upstream could
      * not be reached; the user is told which upstream and whose key, and what to do: change or top up the key, pick
-     * another upstream, or run it again later.
+     * another upstream, or run it again later. `content_blocked` is content the model's review refused (inner#2417).
      */
-    reason?: "too_long" | "shutdown" | ChatKeyFailureReason;
+    reason?: "too_long" | "shutdown" | "content_blocked" | ChatKeyFailureReason;
     /** The upstream whose key failed, for an account-key reason. */
     upstream?: string;
     /** Why the upstream refused the key, for `account_key_failed`. */
     keyReason?: ChatKeyRefusal;
     /** The account the key belongs to, for an account-key reason. */
     keyOwner?: string;
+    /** The model's own words about the content it refused, for `content_blocked`. */
+    said?: string;
   }
   /**
    * A message the user sent while this turn ran, taken in at the step

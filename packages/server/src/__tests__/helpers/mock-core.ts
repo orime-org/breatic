@@ -779,6 +779,8 @@ export const domainMock = async () => ({
   // @breatic/core, whose mock factory lives in this file, so a top-level
   // import waits on itself and the suite hangs.
   ...(await import("../../../../domain/src/agent/memory-entries.js")),
+  // The real grading of a failed model call, so a turn logs it at the level it would (inner#2417).
+  ...(await import("../../../../domain/src/provider/grade-failure.js")),
   createUsageRecorder: vi.fn(usageRecorderDouble),
   handOffLookups: mocks.handOffLookups,
   // The real watch, priced on the provider the turn hands it; its hand-off runs only when a call left a lookup.

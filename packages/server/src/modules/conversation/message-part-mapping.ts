@@ -141,23 +141,24 @@ function storedUserMessage(data: unknown): MessagePart | undefined {
 }
 
 /** The failure reasons a stored reply keeps; any other failure is stored as an ordinary one. */
-const STORED_FAILURE_REASONS: ReadonlySet<string> = new Set(["too_long", "shutdown", ...ACCOUNT_KEY_FAILURE_KINDS]);
+const STORED_FAILURE_REASONS: ReadonlySet<string> = new Set(["too_long", "shutdown", "content_blocked", ...ACCOUNT_KEY_FAILURE_KINDS]);
 
 /** Why an upstream refused the payer's own key, as a stored failure keeps it (inner#1953). */
 const KEY_REFUSALS: ReadonlySet<string> = new Set(ACCOUNT_KEY_FAILURE_REASONS);
 
 /**
  * A failed mark, as the store keeps it: its reason when it is one the reply keeps, and for a failure of the payer's
- * own key (inner#1953) the upstream, the key's own reason and whose key it was, so a reload still tells the user what to
- * do.
+ * own key (inner#1953) the upstream, the key's own reason and whose key it was, or for refused content (inner#2417) the
+ * model's own words, so a reload still tells the user what to do.
  * @param data - The mark's data as it was streamed.
  * @returns The stored part.
  */
 function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> {
-  const { reason, upstream, keyReason, keyOwner } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown };
+  const { reason, upstream, keyReason, keyOwner, said } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown; said?: unknown };
   if (typeof reason !== "string" || !STORED_FAILURE_REASONS.has(reason)) return { type: "failed" };
   const kept = { type: "failed", reason } as Extract<MessagePart, { type: "failed" }>;
   if (reason === "too_long" || reason === "shutdown") return kept;
+  if (reason === "content_blocked") return { ...kept, ...(typeof said === "string" && said !== "" ? { said } : {}) };
   return {
     ...kept,
     ...(typeof upstream === "string" && upstream !== "" ? { upstream } : {}),

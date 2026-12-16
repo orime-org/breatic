@@ -7,7 +7,7 @@ import {
   AccountKeyFailure, DeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UnderstandInterrupted, UpstreamRequestRejected, UpstreamTaskFailed,
   type UnavailableReason,
 } from "../errors.js";
-import { failureCauseOf, isOurFault, type FailureCause } from "../failure-cause.js";
+import { failureCauseOf, isOurFault, upstreamWordsOf, type FailureCause } from "../failure-cause.js";
 import { HttpStatus, NoAnswer, NotSent } from "../http/errors.js";
 import { InBandError } from "../llm/switching.js";
 
@@ -84,5 +84,22 @@ describe("isOurFault", () => {
   });
   it("is false of the content, the input, the upstream, the account's key and the deadline", () => {
     expect((["content_blocked", "input_refused", "upstream_failed", "upstream_unavailable", "withdrawn", "account_key", "deadline"] as const).map(isOurFault)).toEqual(Array(7).fill(false));
+  });
+});
+
+describe("upstreamWordsOf", () => {
+  it.each([
+    ["a failed task", new UpstreamTaskFailed("up", "Flagged"), "Flagged"],
+    ["a refused submit", new UpstreamRequestRejected("m", "up", "ours", [], { status: 400, upstreamError: "bad field" }), "bad field"],
+    ["a status", new HttpStatus(URL_, 400, '{"error":{"message":"too long"}}'), "too long"],
+    ["an AI SDK error's body", api(403, { error: { message: "Blocked" } }), "Blocked"],
+    ["an AI SDK error's data", api(200, undefined, { data: { code: 403, message: "Blocked" } }), "Blocked"],
+    ["an error in a stream before its content", new InBandError({ code: 403, message: "Blocked" }), "Blocked"],
+    ["a plain error value", { code: 403, message: "Blocked" }, "Blocked"],
+    ["an error wrapping one", new Error("ours", { cause: new UpstreamTaskFailed("up", "Flagged") }), "Flagged"],
+    ["an error of ours", new Error("ours"), undefined],
+    ["a task failed without words", new UpstreamTaskFailed("up", undefined), undefined],
+  ])("reads %s", (_name, error, said) => {
+    expect(upstreamWordsOf(error)).toBe(said);
   });
 });

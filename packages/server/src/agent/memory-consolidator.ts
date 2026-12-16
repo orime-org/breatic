@@ -38,7 +38,7 @@ import {
   provider,
   resolveKeys,
 } from "@breatic/domain";
-import { watchModelCalls, type UsageRecorder } from "@breatic/domain";
+import { gradeFailure, watchModelCalls, type UsageRecorder } from "@breatic/domain";
 import { getAgentConfig, logger, MEMORY_CONTENT_MAX_CHARS, MEMORY_TITLE_MAX_CHARS } from "@breatic/core";
 import { memoryService } from "@server/modules";
 import type { ConsolidationInput } from "@server/modules/memory/memory.service.js";
@@ -471,7 +471,8 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
       if (userLeft(err)) return "aborted";
       // The watermark is where it was and nothing was written: the next fold
       // reads these turns again.
-      logger.error({ err, ...where }, "memory_consolidation_failed");
+      const { level, cause } = gradeFailure(err);
+      logger[level]({ err, cause, ...where }, "memory_consolidation_failed");
       return "failed";
     }
   }

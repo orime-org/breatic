@@ -116,7 +116,7 @@ describe('a failed run on an account key', () => {
           role: 'assistant',
           content: '',
           failed: true,
-          keyFailure: { reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'invalid' },
+          callFailure: { reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'invalid' },
         }}
       />,
     );

@@ -43,7 +43,7 @@ import type {
   ChatSource,
   ToolCall,
 } from '@web/pages/project/chat/types';
-import { readKeyFailure } from '@web/data/api/key-failure';
+import { readCallFailure } from '@web/data/api/call-failure';
 import { failurePlaceholder, PLACEHOLDER_MARK } from '@web/pages/project/chat/tool-failure-plugin';
 
 /** The part type carrying a turn that was stopped. */
@@ -492,7 +492,7 @@ export function toChatMessage(
   let truncated = false;
   let failed = false;
   let tooLong = false;
-  let keyFailure: ChatMessage['keyFailure'];
+  let callFailure: ChatMessage['callFailure'];
   let blocked = false;
   let thinkingMs: number | undefined;
   let thinkingNow = false;
@@ -624,7 +624,7 @@ export function toChatMessage(
       failed = true;
       // A turn whose request could not be made to fit (inner#1567).
       if ((part as { data?: { reason?: unknown } | null }).data?.reason === 'too_long') tooLong = true;
-      keyFailure = readKeyFailure((part as { data?: unknown }).data);
+      callFailure = readCallFailure((part as { data?: unknown }).data);
     }
     else if (part.type === TRUNCATED) truncated = true;
     else if (part.type === BLOCKED) blocked = true;
@@ -679,7 +679,7 @@ export function toChatMessage(
     ...(interrupted ? { interrupted: true as const } : {}),
     ...(failed ? { failed: true } : {}),
     ...(tooLong ? { failedReason: 'too_long' as const } : {}),
-    ...(keyFailure === undefined ? {} : { keyFailure }),
+    ...(callFailure === undefined ? {} : { callFailure }),
     ...(truncated ? { truncated: true as const } : {}),
     ...(blocked ? { blocked: true as const } : {}),
     ...(sources.length > 0 ? { sources, citations } : {}),

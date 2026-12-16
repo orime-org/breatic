@@ -96,11 +96,11 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
     // A turn too long to fit hit a ceiling, like a reply cut off at the
     // length limit; sending it again would not change it.
     const tooLong = message.failedReason === 'too_long';
-    // A turn on the payer's own key says which upstream and whose key failed, the sentence a node's task says
-    // (inner#1953).
-    const { keyFailure } = message;
-    const text = keyFailure !== undefined
-      ? failureSentence(encodeTaskFailure(keyFailure.reason, keyFailure), t, undefined, keys)
+    // A turn on the payer's own key says which upstream and whose key failed (inner#1953), and one whose content the
+    // model refused says so (inner#2417): the sentences a node's task says.
+    const { callFailure } = message;
+    const text = callFailure !== undefined
+      ? failureSentence(encodeTaskFailure(callFailure.reason, callFailure), t, undefined, keys)
       : t(tooLong ? 'chat.error.turnTooLong' : 'chat.error.turnFailed');
     return (
       <EndingLine
