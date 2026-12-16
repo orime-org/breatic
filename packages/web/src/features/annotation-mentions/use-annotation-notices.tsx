@@ -19,6 +19,8 @@ export interface AnnotationPlace {
   projectId: string;
   spaceId: string;
   spaceType: string;
+  /** Its name when it was last read, for a write that lands once the project was left. */
+  spaceName?: string;
 }
 
 const AnnotationPlaceContext = React.createContext<AnnotationPlace | null>(null);
@@ -60,7 +62,7 @@ export function sendAnnotationNotices(place: AnnotationPlace, write: AnnotationW
     .send(place.projectId, {
       mentions,
       replies,
-      space: { id: place.spaceId, name: spaceNameOf(place.projectId, place.spaceId), type: place.spaceType },
+      space: { id: place.spaceId, name: spaceNameOf(place.projectId, place.spaceId) || (place.spaceName ?? ''), type: place.spaceType },
       target,
       excerpt: annotationNoticeExcerpt(text),
     })

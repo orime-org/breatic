@@ -9,7 +9,7 @@
  */
 import { newId, t, type ChatAttachedChip, type ChatSpaceContext } from '@breatic/shared';
 
-import { assignedSnapshot, writeAssignmentReply } from '@web/features/annotation-assign/assignment-reply';
+import { agentTitle, assignedSnapshot, writeAssignmentReply } from '@web/features/annotation-assign/assignment-reply';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { chatLive } from '@web/stores/chat-live';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
@@ -36,6 +36,7 @@ export async function assignToAgent(assignment: Assignment): Promise<void> {
   const { projectId, conversationId, chip } = assignment;
   const snapshot = assignedSnapshot(chip);
   if (snapshot === null) return;
+  const knownAs = agentTitle(projectId, conversationId) ?? null;
   // Read at the press, as a send from the box reads them.
   const spaces = await assignment.readSpaces();
   useUIStore.getState().setChatPanelCollapsed(false);
@@ -50,5 +51,5 @@ export async function assignToAgent(assignment: Assignment): Promise<void> {
     { projectId, conversationId, words: t('annotation.assign.instruction'), chips: [chip], spaces, id: messageId },
     { keepDraft: true },
   );
-  if (outcome === 'sent') await writeAssignmentReply({ projectId, conversationId, messageId, snapshot, kind: 'assigned' });
+  if (outcome === 'sent') await writeAssignmentReply({ projectId, conversationId, messageId, snapshot, kind: 'assigned', knownAs });
 }

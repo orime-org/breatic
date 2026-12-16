@@ -58,16 +58,15 @@ export function annotationDocName(projectId: string, snapshot: AnnotationChipSna
 }
 
 /**
- * An Agent's name as the rail shows it. The list names an Agent this page has
- * not opened.
+ * An Agent's title as this page holds it. The list titles an Agent the page has
+ * not opened; a project the user left holds nothing.
  * @param projectId - The project.
  * @param conversationId - The Agent's conversation.
- * @returns Its title, or the untitled name.
+ * @returns Its title, null for an Agent with none, or undefined when the page does not hold it.
  */
-function agentName(projectId: string, conversationId: string): string {
+export function agentTitle(projectId: string, conversationId: string): string | null | undefined {
   const { conversations, listByProject } = useConversationRuntime.getState();
-  const held = conversations[conversationId] ?? listByProject[projectId]?.find((row) => row.id === conversationId);
-  return held?.title ?? t('chat.agent.untitled');
+  return (conversations[conversationId] ?? listByProject[projectId]?.find((row) => row.id === conversationId))?.title;
 }
 
 /** An annotation a reply can be written on. */
@@ -133,6 +132,8 @@ export interface AssignmentReply {
   messageId: string;
   snapshot: AnnotationChipSnapshot;
   kind: AssignmentReplyKind;
+  /** The Agent's title when it was last read, for a project the user left since. */
+  knownAs: string | null;
 }
 
 /**
@@ -148,13 +149,14 @@ export interface AssignmentReply {
  * @returns Once the reply landed, failed or was skipped.
  */
 export async function writeAssignmentReply(reply: AssignmentReply): Promise<void> {
-  const { projectId, conversationId, messageId, snapshot, kind } = reply;
+  const { projectId, conversationId, messageId, snapshot, kind, knownAs } = reply;
   const { target } = snapshot;
   const pressed = kind === 'assigned';
   const assignment = { messageId, kind };
   const key = pressed ? 'annotation.assign.assignedReply' : 'annotation.assign.finishedReply';
   // Named before the wait below, as the rail names the Agent now.
-  const text = t(key, { name: agentName(projectId, conversationId) });
+  const title = agentTitle(projectId, conversationId);
+  const text = t(key, { name: (title === undefined ? knownAs : title) ?? t('chat.agent.untitled') });
   const failedMessage = t('spaces.document.comment.writeFailed');
   const name = annotationDocName(projectId, snapshot);
   const doc = getDoc(name);
@@ -188,7 +190,7 @@ export async function writeAssignmentReply(reply: AssignmentReply): Promise<void
           assignment,
         },
       };
-  const place = { projectId, spaceId: snapshot.spaceId, spaceType: target.surface === 'document' ? 'document' : 'canvas' };
+  const place = { projectId, spaceId: snapshot.spaceId, spaceName: snapshot.spaceName, spaceType: target.surface === 'document' ? 'document' : 'canvas' };
   await new Promise<void>((resolve) => {
     /** The send is over, landed or not. */
     const settled = (): void => {

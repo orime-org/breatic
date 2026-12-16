@@ -39,7 +39,7 @@ beforeEach(() => {
   h.shown = DONE;
   h.handled.clear();
   h.write.mockReset();
-  vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ messages: DONE, hasMore: false } as never);
+  vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ conversation: { title: 'Scout' }, messages: DONE, hasMore: false } as never);
   stop = watchFinishedAssignments();
 });
 
@@ -51,7 +51,7 @@ afterEach(() => {
 describe('watchFinishedAssignments', () => {
   it('writes the finished reply of an assignment whose turn the history shows ended', async () => {
     await sync();
-    expect(h.write).toHaveBeenCalledExactlyOnceWith({ projectId: 'p1', conversationId: 'c1', messageId: 'm1', chip: CHIP });
+    expect(h.write).toHaveBeenCalledExactlyOnceWith({ projectId: 'p1', conversationId: 'c1', knownAs: 'Scout', messageId: 'm1', chip: CHIP });
   });
 
   it('never reads a conversation that carries no assignment, or only handled ones', async () => {

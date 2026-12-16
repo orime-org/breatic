@@ -316,6 +316,24 @@ describe('assignToAgent — the words of the reply (design 1.5)', () => {
     expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Scout"');
   });
 
+  it('names the Agent as it was called at the press when the user left the project before it was opened', async () => {
+    vi.mocked(conversationRuntime.switchTo).mockRestore();
+    useConversationRuntime.setState((st) => ({
+      currentByProject: { [PROJECT]: 'another' },
+      conversations: Object.fromEntries(Object.entries(st.conversations).filter(([id]) => id !== AGENT)),
+    }));
+    let land!: () => void;
+    vi.mocked(chatApi.readConversation).mockImplementationOnce(
+      () => new Promise((resolve) => { land = () => resolve({ conversation: { id: AGENT } as never, messages: [], hasMore: false }); }),
+    );
+    const done = assign(STICKY);
+    await vi.waitFor(() => expect(chatApi.readConversation).toHaveBeenCalledTimes(1));
+    conversationRuntime.leaveProject(PROJECT);
+    land();
+    await done;
+    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Scout"');
+  });
+
   it('calls an Agent with no name "Untitled Agent"', async () => {
     nameAgent(null);
     await assign(STICKY);

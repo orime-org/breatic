@@ -28,7 +28,7 @@ export function watchFinishedAssignments(): () => void {
     void chatApi.readConversation(conversationId).then(
       (read) => {
         for (const found of finishedAssignments(read.messages, { running, awaiting })) {
-          void writeFinishedReply({ projectId, conversationId, ...found });
+          void writeFinishedReply({ projectId, conversationId, knownAs: read.conversation.title, ...found });
         }
       },
       // Read again at the next sync.

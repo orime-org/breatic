@@ -244,7 +244,7 @@ function nameAgent(title: string | null): void {
  * @returns When it is over.
  */
 function finish(messageId: string, chip: ChatAttachedChip): Promise<unknown> {
-  return writeFinishedReply({ projectId: PROJECT, conversationId: AGENT, messageId, chip });
+  return writeFinishedReply({ projectId: PROJECT, conversationId: AGENT, knownAs: 'Scout as read', messageId, chip });
 }
 
 /** Messages are fresh per case, since one page remembers what it wrote. */
@@ -454,6 +454,15 @@ describe('writeFinishedReply — its notices', () => {
     expect(h.sent).toHaveLength(1);
     expect(h.notices).not.toHaveBeenCalled();
     expect(h.released).toHaveLength(1);
+  });
+});
+
+describe('writeFinishedReply — the project was left meanwhile', () => {
+  it('names the Agent as its history named it, and the Space as the assignment did', async () => {
+    useConversationRuntime.setState({ conversations: {}, listByProject: {} });
+    await finish(fresh(), STICKY);
+    expect(h.sent[0].request.payload.body).toBe('My Agent "Scout as read" has finished');
+    expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ space: { id: CANVAS_SPACE, name: 'Board', type: 'canvas' } }));
   });
 });
 

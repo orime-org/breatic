@@ -24,6 +24,8 @@ export function finishedHandled(assignment: FinishedAssignment): boolean {
 export interface FinishedReply extends FinishedAssignment {
   projectId: string;
   conversationId: string;
+  /** The Agent's title in the history it was found in. */
+  knownAs: string | null;
 }
 
 /**
@@ -32,9 +34,9 @@ export interface FinishedReply extends FinishedAssignment {
  * @returns Once the reply landed, failed or was skipped.
  */
 export async function writeFinishedReply(finished: FinishedReply): Promise<void> {
-  const { projectId, conversationId, messageId, chip } = finished;
+  const { projectId, conversationId, knownAs, messageId, chip } = finished;
   const snapshot = assignedSnapshot(chip);
   if (snapshot === null || finishedHandled(finished)) return;
   handled.add(assignmentKey(finished));
-  await writeAssignmentReply({ projectId, conversationId, messageId, snapshot, kind: 'finished' });
+  await writeAssignmentReply({ projectId, conversationId, messageId, snapshot, kind: 'finished', knownAs });
 }
