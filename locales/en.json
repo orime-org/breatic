@@ -6171,8 +6171,8 @@
     "assign": {
       "entry": "Assign to Agent",
       "instruction": "Please handle this annotation.",
-      "assignedReply": "I've assigned this to my Agent \"{name}\"",
-      "finishedReply": "My Agent \"{name}\" has finished",
+      "assignedReply": "I’ve assigned this to my Agent “{name}”",
+      "finishedReply": "My Agent “{name}” has finished",
       "loading": "Loading your Agents…",
       "menuTitle": "Assign to my Agent"
     }

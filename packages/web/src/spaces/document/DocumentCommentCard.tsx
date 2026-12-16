@@ -548,7 +548,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
           )}
           {onAssign !== undefined && canEditContent(myRole) && !settled && (
             <AssignToAgentMenu onPick={(conversationId) => onAssign(card.id, conversationId)}>
-              <Button variant='outline' size='sm' data-testid='annotation-assign' className='gap-1' icon={<Bot className='size-3.5' />}>
+              <Button variant='outline' size='sm' data-testid='annotation-assign' icon={<Bot className='size-3.5' />}>
                 {t('annotation.assign.entry')}
               </Button>
             </AssignToAgentMenu>

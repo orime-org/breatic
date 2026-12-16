@@ -103,4 +103,19 @@ describe('AssignToAgentMenu', () => {
     act(() => list([agent('c1', 'Scout'), agent('c2', 'Second')], false));
     expect(watching).toHaveLength(before);
   });
+
+  it('shows no tooltip on the icon once an Agent is picked and focus comes back to it', async () => {
+    list([agent('c1', 'Scout')]);
+    renderWithTooltips(
+      <AnnotationAssignProvider host={{ projectId: PROJECT, readSpaces: async () => null }}>
+        <AssignToAgentMenu onPick={vi.fn()} tooltip><Button aria-label='Assign'>A</Button></AssignToAgentMenu>
+      </AnnotationAssignProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Assign' }));
+    await userEvent.click(screen.getByTestId('annotation-assign-agent'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.getByRole('button', { name: 'Assign' })).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
 });
+

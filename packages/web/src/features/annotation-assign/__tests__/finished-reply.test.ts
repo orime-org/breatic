@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Writing "My Agent \"X\" has finished" (inner#2413 design 3.4 steps 4 and 5, 3.8, 1.5).
+ * Writing “My Agent “X” has finished” (inner#2413 design 3.4 steps 4 and 5, 3.8, 1.5).
  *
  * For each assignment the check found finished, the page writes the user's reply on the annotation through the
  * annotation send queue, marked `assignment: { messageId, kind: 'finished' }` under a fresh request id. The assigner
@@ -288,7 +288,7 @@ describe('writeFinishedReply — the reply', () => {
     const [{ name, request }] = h.sent as [{ name: string; request: { id: string; type: string; payload: Record<string, unknown> } }];
     expect(name).toBe(CANVAS);
     expect(request.type).toBe('annotation:sticky:reply');
-    expect(request.payload).toEqual({ spaceId: CANVAS_SPACE, nodeId: 'n1', body: 'My Agent "Scout" has finished', assignment: { messageId, kind: 'finished' } });
+    expect(request.payload).toEqual({ spaceId: CANVAS_SPACE, nodeId: 'n1', body: 'My Agent “Scout” has finished', assignment: { messageId, kind: 'finished' } });
     expect(request.id).not.toContain(messageId);
   });
 
@@ -300,7 +300,7 @@ describe('writeFinishedReply — the reply', () => {
     await vi.waitFor(() => expect(h.sent).toHaveLength(2));
     expect(h.sent[0]).toMatchObject({
       name: DOCUMENT,
-      request: { type: 'annotation:comment:add', payload: { target: { surface: 'document' }, threadId: 't-doc', body: bodyFromMentionText('My Agent "Scout" has finished'), assignment: { messageId: one, kind: 'finished' } } },
+      request: { type: 'annotation:comment:add', payload: { target: { surface: 'document' }, threadId: 't-doc', body: bodyFromMentionText('My Agent “Scout” has finished'), assignment: { messageId: one, kind: 'finished' } } },
     });
     expect(h.sent[1]).toMatchObject({
       name: CANVAS,
@@ -323,7 +323,7 @@ describe('writeFinishedReply — the reply', () => {
     nameAgent(null);
     await finish(fresh(), STICKY);
     await vi.waitFor(() => expect(h.sent).toHaveLength(1));
-    expect(h.sent[0].request.payload.body).toBe('My Agent "Untitled Agent" has finished');
+    expect(h.sent[0].request.payload.body).toBe('My Agent “Untitled Agent” has finished');
   });
 
   it('writes one assignment once on this page, however often it is found finished', async () => {
@@ -432,7 +432,7 @@ describe('writeFinishedReply — a Space that has not synced yet', () => {
 describe('writeFinishedReply — its notices', () => {
   it('tells who wrote in the thread once the reply landed', async () => {
     await finish(fresh(), STICKY);
-    expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ replies: [ANN], mentions: [], excerpt: 'My Agent "Scout" has finished' }));
+    expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ replies: [ANN], mentions: [], excerpt: 'My Agent “Scout” has finished' }));
   });
 
   it('sends neither the reply nor a notice when the annotation already records it, as after a reload', async () => {
@@ -461,7 +461,7 @@ describe('writeFinishedReply — the project was left meanwhile', () => {
   it('names the Agent as its history named it, and the Space as the assignment did', async () => {
     useConversationRuntime.setState({ conversations: {}, listByProject: {} });
     await finish(fresh(), STICKY);
-    expect(h.sent[0].request.payload.body).toBe('My Agent "Scout as read" has finished');
+    expect(h.sent[0].request.payload.body).toBe('My Agent “Scout as read” has finished');
     expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ space: { id: CANVAS_SPACE, name: 'Board', type: 'canvas' } }));
   });
 });

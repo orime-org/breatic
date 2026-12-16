@@ -54,8 +54,8 @@ function failedTurn(): RunFrames {
 }
 
 /** The two replies, as they read on the annotation. */
-const assigned = (agent: string): string => `I've assigned this to my Agent "${agent}"`;
-const finished = (agent: string): string => `My Agent "${agent}" has finished`;
+const assigned = (agent: string): string => `I’ve assigned this to my Agent “${agent}”`;
+const finished = (agent: string): string => `My Agent “${agent}” has finished`;
 
 /** What one case made, taken away when it ends. */
 interface Made {

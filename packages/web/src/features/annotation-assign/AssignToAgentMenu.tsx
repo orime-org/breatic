@@ -17,6 +17,7 @@ import { useAssignProject } from '@web/features/annotation-assign/assign-host';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
+import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 
 /**
  * The Agent list of one project, read when it is not held yet. Opening the menu after a read failed reads it again.
@@ -79,12 +80,12 @@ export function AssignToAgentMenu({ onPick, tooltip = false, children }: { onPic
     <DropdownMenu modal={false}>
       {tooltip ? (
         <Tooltip>
-          <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+          <TooltipTrigger asChild onFocusCapture={suppressTooltipFocusOpen}>{trigger}</TooltipTrigger>
           <TooltipContent portal>{t('annotation.assign.entry')}</TooltipContent>
         </Tooltip>
       ) : trigger}
       <DropdownMenuContent ref={scrollerRef} align='start' className='min-w-56 max-w-80'>
-        <DropdownMenuLabel className='text-xs font-normal text-muted-foreground'>{t('annotation.assign.menuTitle')}</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('annotation.assign.menuTitle')}</DropdownMenuLabel>
         {projectId === null ? null : <AgentItems projectId={projectId} onPick={onPick} />}
         <div ref={sentinelRef} />
       </DropdownMenuContent>

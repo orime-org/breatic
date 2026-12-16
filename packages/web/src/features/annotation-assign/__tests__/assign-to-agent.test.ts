@@ -7,8 +7,8 @@
  * `assignToAgent({ projectId, conversationId, chip, readSpaces })` opens the Agent column, switches to the chosen
  * Agent, and sends "Please handle this annotation." with the annotation attached as the user's own message, keeping
  * whatever the user was typing to that Agent (`chatLive.send(..., { keepDraft: true })`). Only once the server holds
- * the message does it post, through the annotation send queue, the user's reply "I've assigned this to my Agent
- * \"X\"", X being the Agent's name at that moment ("Untitled Agent" while it has none), marked
+ * the message does it post, through the annotation send queue, the user's reply “I’ve assigned this to my Agent
+ * “X”, X being the Agent's name at that moment ("Untitled Agent" while it has none), marked
  * `assignment: { messageId, kind: 'assigned' }` with the id the message was sent under and a request id of its own. A
  * send the server refused posts nothing.
  *
@@ -228,7 +228,7 @@ describe('assignToAgent — the "assigned" reply', () => {
     expect(docName).toBe(canvasSpaceDocName(PROJECT, CANVAS_SPACE));
     expect(request).toEqual({
       type: 'annotation:sticky:reply',
-      payload: { nodeId: 'n1', body: 'I\'ve assigned this to my Agent "Scout"', assignment: { messageId, kind: 'assigned' } },
+      payload: { nodeId: 'n1', body: 'I’ve assigned this to my Agent “Scout”', assignment: { messageId, kind: 'assigned' } },
     });
     expect(typeof requestId).toBe('string');
     expect(String(requestId)).not.toContain(messageId);
@@ -251,7 +251,7 @@ describe('assignToAgent — the "assigned" reply', () => {
       payload: {
         target: { surface: 'document' },
         threadId: 't-doc',
-        body: bodyFromMentionText('I\'ve assigned this to my Agent "Scout"'),
+        body: bodyFromMentionText('I’ve assigned this to my Agent “Scout”'),
         assignment: { messageId, kind: 'assigned' },
       },
     });
@@ -307,13 +307,13 @@ describe('assignToAgent — the words of the reply (design 1.5)', () => {
     nameAgent('Colour Critic');
     await assign(STICKY);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
-    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Colour Critic"');
+    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I’ve assigned this to my Agent “Colour Critic”');
   });
 
   it('names an Agent that was never opened on this page as the list names it', async () => {
     useConversationRuntime.setState((st) => ({ conversations: Object.fromEntries(Object.entries(st.conversations).filter(([id]) => id !== AGENT)) }));
     await assign(STICKY);
-    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Scout"');
+    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I’ve assigned this to my Agent “Scout”');
   });
 
   it('names the Agent as it was called at the press when the user left the project before it was opened', async () => {
@@ -331,14 +331,14 @@ describe('assignToAgent — the words of the reply (design 1.5)', () => {
     conversationRuntime.leaveProject(PROJECT);
     land();
     await done;
-    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Scout"');
+    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I’ve assigned this to my Agent “Scout”');
   });
 
   it('calls an Agent with no name "Untitled Agent"', async () => {
     nameAgent(null);
     await assign(STICKY);
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1));
-    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I\'ve assigned this to my Agent "Untitled Agent"');
+    expect((write.mock.calls[0][1] as { payload: { body: string } }).payload.body).toBe('I’ve assigned this to my Agent “Untitled Agent”');
   });
 
   it('writes in the assigner\'s language, the untitled name included', async () => {
