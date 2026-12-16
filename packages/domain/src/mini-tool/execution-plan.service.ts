@@ -80,6 +80,12 @@ const storedPlanSchema = z.union([
     windows: z.array(z.strictObject({ span: z.strictObject({ start: presentationTime, end: presentationTime }), duration: z.union([z.literal(5), z.literal(10)]) })).min(1),
     composite: frameWindows, stageJobs, container: runContainer,
   }),
+  // A segment retake (inner#2262 design §4).
+  z.strictObject({ ...common, ...frozenToolInput, tool: z.literal("video.retake"), route: modelRoute,
+    range: frameWindow, head: index, tail: index.nullable(), seconds: z.number().int().positive(), resolution: z.enum(["480p", "720p", "1080p", "4k"]),
+    still: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() }), prompt: z.string().min(1),
+    composite: frameWindows, stageJobs, container: runContainer,
+  }),
   // A lip-sync run (execution design §9.3, §13.4): each model's key row and route are its own.
   z.strictObject({ ...common, ...frozenToolInput, tool: z.literal("video.lip-sync"), modelKeys,
     timeline: z.strictObject({ duration: z.number().positive(), videoDuration: z.number().positive(), syncMode: videoToolSyncModeSchema }),
