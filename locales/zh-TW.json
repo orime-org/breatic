@@ -246,6 +246,10 @@
       "sourceUnsupported": "這個工具暫不支援此影片。",
       "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
       "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
+      "retakeRange": "片段重拍的區間需在 {min}–{max} 秒之間。",
+      "retakeTooShort": "這個影片太短。片段重拍至少需要 {min} 秒。",
+      "retakeAspect": "片段重拍支援寬度是高度 {min}–{max} 倍的影片。",
+      "retakePromptMissing": "寫一下這段區間裡要發生什麼。",
       "anchorOutsideRange": "你選取時所在的影格不在擦除區間內。請在區間內的影格上選取。",
       "trackingRunning": "追蹤仍在執行中，完成後再試。",
       "trackingStale": "追蹤結果與目前的選取範圍不再一致。請重新追蹤選取範圍。",
@@ -1357,6 +1361,7 @@
         "track_missing": "{track, select, speaker {這段音訊裡沒有語音。} sfx {這段音訊裡沒有音效。} bgm {這段音訊裡沒有音樂。} other {這段音訊裡沒有這類音軌。}}",
         "erase_rejected": "模型不接受這段區間或選取範圍。換一個區間或選取範圍後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
+        "retake_rejected": "模型不接受這段區間或提示詞。{said, select, none {} other {模型的原話：「{said}」。}}換一段區間或修改提示詞，然後再執行。",
         "expand_rejected": "模型不接受這次外擴。改外擴區域或描述後再執行。",
         "tracking_empty": "影片裡沒有找到選取範圍內的物件。換個選取範圍或描述後再追蹤。",
         "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白列，或換一個影格重新偵測後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白列，或換一個影格重新偵測後再執行。}}",
@@ -1548,6 +1553,9 @@
             "bounce": "往返",
             "remap": "變速對齊"
           }
+        },
+        "retake": {
+          "label": "片段重拍"
         },
         "transitions": {
           "label": "轉場"
@@ -1844,6 +1852,11 @@
         "trackingEstimate": "預計 {credits}",
         "trackingActual": "已消耗 {credits}",
         "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
+        "retakeRange": "片段重拍的區間需在 {min}–{max} 秒之間。",
+        "retakeTooShort": "這個影片太短。片段重拍至少需要 {min} 秒。",
+        "retakeAspect": "片段重拍支援寬度是高度 {min}–{max} 倍的影片。",
+        "retakePromptMissing": "寫一下這段區間裡要發生什麼。",
+        "retakePrompt": "描述這段區間裡發生什麼",
         "anchorOutsideRange": "請在區間內的影格上框出選取範圍。",
         "expandTooLong": "外擴支援最長 {max} 秒的影片。",
         "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。",
@@ -3864,6 +3877,7 @@
       "PITCH": "變調",
       "RELIGHT": "重新打光",
       "RESTYLE": "風格化",
+      "RETAKE": "重拍",
       "REVERB": "殘響",
       "ROTATE": "旋轉",
       "SKETCH": "塗鴉改圖",

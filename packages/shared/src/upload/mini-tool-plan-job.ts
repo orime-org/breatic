@@ -85,6 +85,7 @@ const stillRecipe = { inputId, grid, source: toolSource, frameIndex: index };
 // Audio of a single-source output: the original's audio over the frames (`audioInputId` names it beside an edit file).
 const audioRef = { audio: z.boolean(), audioInputId: inputId.optional() };
 const chunkRef = z.strictObject({ inputId, frames });
+const retakeStill = z.strictObject({ inputId, frameIndex: index });
 const windowRef = z.strictObject({ startFrame: index, frameCount: count });
 // The erase model's grid and an expand window's grid (execution design §10.4, §10.5).
 const modelGrid = z.strictObject({ mode: z.enum(["frames", "resample"]), rate: z.number().finite().positive(), frameCount: count });
@@ -200,13 +201,22 @@ const recipeUnion = z.discriminatedUnion("kind", [
     "The chunk's frames lie inside the window"),
   // The frame of a model result whose PTS is nearest `time` in presentation seconds, the earlier one on a tie (§10.5, §12.5).
   z.strictObject({ kind: z.literal("frame_at"), inputId, time, target: frameSize }),
-  // The erase or expand composite over grid frames (execution design §8.1, §10.4, §10.5); one object holds both modes.
+  // The erase, expand or retake composite over grid frames (execution design §8.1, §10.4, §10.5; inner#2262); one object holds the modes.
   z.strictObject({
-    kind: z.literal("model_composite"), mode: z.enum(["erase", "expand"]), ...windowRecipe,
+    kind: z.literal("model_composite"), mode: z.enum(["erase", "expand", "retake"]), ...windowRecipe,
     result: inputId.optional(), rle: inputId.optional(), range: windowRef.optional(), model: modelGrid.optional(),
     matte: z.strictObject({ dilate: z.number().int().nonnegative(), feather: z.number().int().nonnegative() }).optional(), rleSize: frameSize.optional(),
     backgrounds: z.array(z.strictObject({ inputId, window: interval, crop: pixelRect.optional() })).optional(),
+    head: retakeStill.optional(), tail: retakeStill.optional(),
   }).superRefine((recipe, ctx) => {
+    if (recipe.mode === "retake") {
+      const others = [recipe.rle, recipe.model, recipe.matte, recipe.rleSize, recipe.backgrounds];
+      if (recipe.result === undefined || recipe.range === undefined || recipe.head === undefined || others.some((value) => value !== undefined)) {
+        ctx.addIssue({ code: "custom", message: "A retake composite names its result, range and stills only" });
+      }
+      return;
+    }
+    if (recipe.head !== undefined || recipe.tail !== undefined) ctx.addIssue({ code: "custom", message: "Only a retake composite names stills" });
     const eraseValues = [recipe.result, recipe.rle, recipe.range, recipe.model, recipe.matte, recipe.rleSize];
     if (recipe.mode === "erase") {
       if (eraseValues.some((value) => value === undefined) || recipe.backgrounds !== undefined) {

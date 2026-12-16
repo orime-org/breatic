@@ -246,6 +246,10 @@
       "sourceUnsupported": "이 도구는 아직 이 동영상을 지원하지 않습니다.",
       "tooManyOutputs": "한 번 실행에 결과를 최대 {max}개까지 만들 수 있습니다.",
       "eraseRange": "지우기 구간은 {min}~{max}초여야 합니다.",
+      "retakeRange": "구간 재촬영의 구간은 {min}~{max}초여야 합니다.",
+      "retakeTooShort": "동영상이 너무 짧습니다. 구간 재촬영에는 최소 {min}초가 필요합니다.",
+      "retakeAspect": "구간 재촬영은 너비가 높이의 {min}~{max}배인 동영상을 지원합니다.",
+      "retakePromptMissing": "이 구간에서 일어날 일을 적어 주세요.",
       "anchorOutsideRange": "선택한 프레임이 지우기 구간 밖에 있습니다. 구간 안의 프레임에서 선택하세요.",
       "trackingRunning": "추적이 아직 실행 중입니다. 완료된 후 다시 시도하세요.",
       "trackingStale": "추적 결과가 현재 선택 영역과 더 이상 일치하지 않습니다. 선택 영역을 다시 추적하세요.",
@@ -1357,6 +1361,7 @@
         "track_missing": "{track, select, speaker {이 오디오에는 음성이 없습니다.} sfx {이 오디오에는 효과음이 없습니다.} bgm {이 오디오에는 음악이 없습니다.} other {이 오디오에는 이 종류의 트랙이 없습니다.}}",
         "erase_rejected": "모델이 이 구간이나 선택 영역을 받지 않았습니다. 구간이나 선택 영역을 바꾼 뒤 다시 실행하세요.",
         "erase_mismatch": "모델이 돌려준 프레임 수가 구간과 맞지 않습니다. 다른 구간을 선택해 다시 실행하세요.",
+        "retake_rejected": "모델이 이 구간이나 프롬프트를 받지 않았습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 구간이나 프롬프트를 바꾼 뒤 다시 실행하세요.",
         "expand_rejected": "모델이 이 확장을 받지 않았습니다. 확장 영역이나 설명을 바꾼 뒤 다시 실행하세요.",
         "tracking_empty": "선택 영역을 동영상에서 찾지 못했습니다. 선택 영역이나 설명을 바꾼 뒤 다시 추적하세요.",
         "lipsync_no_face": "{person, select, none {동영상에서 사용하는 구간에 얼굴이 보이지 않는 인물이 있습니다. 그 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.} other {동영상에서 사용하는 구간에 인물 {person}의 얼굴이 보이지 않습니다. 이 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.}}",
@@ -1548,6 +1553,9 @@
             "bounce": "왕복",
             "remap": "속도로 맞추기"
           }
+        },
+        "retake": {
+          "label": "구간 재촬영"
         },
         "transitions": {
           "label": "전환"
@@ -1844,6 +1852,11 @@
         "trackingEstimate": "예상 {credits}",
         "trackingActual": "사용 {credits}",
         "eraseRange": "지우기 구간은 {min}~{max}초여야 합니다.",
+        "retakeRange": "구간 재촬영의 구간은 {min}~{max}초여야 합니다.",
+        "retakeTooShort": "동영상이 너무 짧습니다. 구간 재촬영에는 최소 {min}초가 필요합니다.",
+        "retakeAspect": "구간 재촬영은 너비가 높이의 {min}~{max}배인 동영상을 지원합니다.",
+        "retakePromptMissing": "이 구간에서 일어날 일을 적어 주세요.",
+        "retakePrompt": "이 구간에서 일어날 일을 입력하세요",
         "anchorOutsideRange": "구간 안의 프레임에서 선택 영역을 표시하세요.",
         "expandTooLong": "확장은 최대 {max}초 길이의 동영상을 지원합니다.",
         "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다.",
@@ -3864,6 +3877,7 @@
       "PITCH": "피치",
       "RELIGHT": "조명변경",
       "RESTYLE": "스타일변환",
+      "RETAKE": "재촬영",
       "REVERB": "리버브",
       "ROTATE": "회전",
       "SKETCH": "스케치",
