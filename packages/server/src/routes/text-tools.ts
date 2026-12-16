@@ -211,8 +211,8 @@ textTools.post(
             // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
             // was the payer's own (inner#1953).
             await send("error", { type: "error", message: t("server.text_tool.failed"), ...failureFrame(event.err) });
-            const { level, cause } = gradeFailure(event.err);
-            logger[level]({ err: event.err, cause, userId: user.id, projectId, tool }, "text_tool_error");
+            const { level, ...why } = gradeFailure(event.err);
+            logger[level]({ err: event.err, ...why, userId: user.id, projectId, tool }, "text_tool_error");
             continue;
           }
           await send(event.type, event);
@@ -229,8 +229,8 @@ textTools.post(
       // A throw from the run itself bypasses the app's error handler: log it,
       // and end the stream with an error event so the client is not left
       // waiting for one.
-      const { level, cause } = gradeFailure(err);
-      logger[level]({ err, cause, userId: user.id, projectId, tool }, "text_tool_stream_failed");
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, userId: user.id, projectId, tool }, "text_tool_stream_failed");
       if (!ended && !s.closed) {
         await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...failureFrame(err) });
       }

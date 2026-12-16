@@ -13,7 +13,7 @@ import { gradeFailure } from "@breatic/domain";
  * @param event - The log event.
  */
 export function logFailedJob(job: Job | undefined, err: unknown, event: "job_failed" | "provider_sync_job_failed"): void {
-  const { level, cause } = gradeFailure(err);
+  const { level, ...why } = gradeFailure(err);
   const { taskId } = (job?.data ?? {}) as { taskId?: string };
-  logger[level]({ err, cause, jobId: job?.id, taskId, attemptsMade: job?.attemptsMade, attemptsAllowed: job?.opts?.attempts }, event);
+  logger[level]({ err, ...why, jobId: job?.id, taskId, attemptsMade: job?.attemptsMade, attemptsAllowed: job?.opts?.attempts }, event);
 }

@@ -404,8 +404,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
     if (error instanceof StillRunning) throw error;
     if (error instanceof MediaRunFailed) {
       const category = modelStepCategory(error, planned.rejection);
-      const { level, cause } = gradeFailure(error);
-      logger[level]({ err: error, cause, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
+      const { level, ...why } = gradeFailure(error);
+      logger[level]({ err: error, ...why, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
       // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
       return endFailed(run, step, category, await failureMessage(run, planned, error, category), error.costs, planned.route.upstream);
     }
@@ -413,8 +413,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       const refused = await recordStepSendNotAccepted(run.taskId, step.id);
       const { job_attempts: attempts, job_backoff_delay_ms: delay } = getWorkerConfig();
       if (refused < attempts) throw new StillRunning(Date.now() + delay * 2 ** refused);
-      const { level, cause } = gradeFailure(error);
-      logger[level]({ err: error, cause, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
+      const { level, ...why } = gradeFailure(error);
+      logger[level]({ err: error, ...why, ctx: { ...ctx, refused } }, `mini_tool_${run.log}_send_not_accepted`);
       return endFailed(run, step, "timeout", await failureMessage(run, planned, error, "timeout"), [], null);
     }
     // The run did not end: what it billed stays on the step, which keeps its ticket for the next pickup to recover.

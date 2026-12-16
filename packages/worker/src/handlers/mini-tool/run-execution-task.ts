@@ -105,8 +105,8 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         // A throw goes back to the queue until its attempts are used.
         const error = thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
         if (!isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
-        const { level, cause } = gradeFailure(error);
-        logger[level]({ err: thrown, cause, ctx: { ...ctx, phase } }, "mini_tool_execution_computation_failed");
+        const { level, ...why } = gradeFailure(error);
+        logger[level]({ err: thrown, ...why, ctx: { ...ctx, phase } }, "mini_tool_execution_computation_failed");
         // The payer's key row, read when a model step sends or recovers its ticket, was replaced or deleted (§12.3 row 1).
         const keyFailure = accountKeyFailureIn(error) === undefined ? undefined : keyFailureOf(error, "generate", await keyOwnerOf(task.keyId ?? null));
         failure = error instanceof DeadlinePassed ? { code: "expired" }
@@ -140,8 +140,8 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
     return { runId: taskId, status: finished.record.status };
   } catch (err) {
     if (!(err instanceof StillRunning) && !(err instanceof DelayedError)) {
-      const { level, cause } = gradeFailure(err);
-      logger[level]({ err, cause, ctx: { ...ctx, phase } }, "mini_tool_execution_pickup_failed");
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, ctx: { ...ctx, phase } }, "mini_tool_execution_pickup_failed");
     }
     if (returned) return { failed: true, reason: phase };
     throw err;

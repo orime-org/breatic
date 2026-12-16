@@ -7,7 +7,7 @@
  * says at which level and why.
  */
 
-import { failureCauseOf, isOurFault, type FailureCause } from "@breatic/provider";
+import { failedCallOf, failureCauseOf, isOurFault, type FailedCall, type FailureCause } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import { MediaUnavailable, UnderstandRefused } from "@domain/understand/types.js";
 
@@ -24,8 +24,8 @@ export class ModelStopped extends Error {
   }
 }
 
-/** The level a failure is logged at, and why it failed when that is known. */
-export interface FailureGrade {
+/** The level a failure is logged at, why it failed when that is known, and the model and upstream it names. */
+export interface FailureGrade extends FailedCall {
   level: "error" | "warn";
   cause: FailureCause | undefined;
 }
@@ -91,7 +91,7 @@ export function causeOfFailure(error: unknown): FailureCause | undefined {
  * Grade a failed model call for the log. One failure is an error once: graded again, thrown on or wrapped, or marked as
  * told elsewhere, it is a warning.
  * @param error - What was thrown.
- * @returns The level and the cause.
+ * @returns The level, the cause and the call.
  * @throws {never} Never.
  */
 export function gradeFailure(error: unknown): FailureGrade {
@@ -99,5 +99,5 @@ export function gradeFailure(error: unknown): FailureGrade {
   const told = chain.some((at) => graded.has(at) || "told" in at);
   for (const at of chain) graded.add(at);
   const cause = causeOfFailure(error);
-  return { level: !told && isOurFault(cause) ? "error" : "warn", cause };
+  return { level: !told && isOurFault(cause) ? "error" : "warn", cause, ...failedCallOf(error) };
 }

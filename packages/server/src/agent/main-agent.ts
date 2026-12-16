@@ -1261,9 +1261,9 @@ export class MainAgent {
                 forModel: ending.forModel,
               };
               // A model call under it says whose fault it is (inner#2417).
-              const { level, cause } = gradeFailure(toolOutput.error);
+              const { level, ...why } = gradeFailure(toolOutput.error);
               const described = toolFailureOf(toolOutput.error) !== undefined;
-              logger[described && cause === undefined ? "warn" : level]({ ...details, cause }, "agent_tool_failed");
+              logger[described && why.cause === undefined ? "warn" : level]({ ...details, ...why }, "agent_tool_failed");
             }
             return;
           }
@@ -1296,8 +1296,8 @@ export class MainAgent {
           if (overflow === undefined) {
             const unknown400 = unrecognised400(error);
             if (unknown400 !== undefined) {
-              const { level, cause } = gradeFailure(error);
-              logger[level]({ ...unknown400, cause, userId, conversationId, turnIndex, model: modelId }, "agent_unrecognised_400");
+              const { level, ...why } = gradeFailure(error);
+              logger[level]({ ...unknown400, ...why, userId, conversationId, turnIndex, model: modelId }, "agent_unrecognised_400");
             }
             // What reaches the turn's `onError` is the line the user is shown.
             streamFailure ??= error;
@@ -1744,8 +1744,8 @@ export class MainAgent {
    */
   private logFailure(err: unknown): void {
     const { userId, conversationId } = this.ctx;
-    const { level, cause } = gradeFailure(err);
-    logger[level]({ err, cause, userId, conversationId }, "agent_turn_failed");
+    const { level, ...why } = gradeFailure(err);
+    logger[level]({ err, ...why, userId, conversationId }, "agent_turn_failed");
   }
 }
 

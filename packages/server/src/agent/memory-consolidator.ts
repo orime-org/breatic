@@ -471,8 +471,8 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
       if (userLeft(err)) return "aborted";
       // The watermark is where it was and nothing was written: the next fold
       // reads these turns again.
-      const { level, cause } = gradeFailure(err);
-      logger[level]({ err, cause, ...where }, "memory_consolidation_failed");
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, ...where }, "memory_consolidation_failed");
       return "failed";
     }
   }

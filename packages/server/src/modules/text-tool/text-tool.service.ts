@@ -24,6 +24,7 @@ import {
 } from "@breatic/shared";
 
 import { Output, stepCountIs, type ModelMessage } from "ai";
+import { noteFailedCall } from "@breatic/provider";
 import { ModelStopped, provider, streamTextRetry, type ResolvedKeys } from "@breatic/domain";
 import { getModelForTool, getPromptForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { highestScene, sectionContext, splitSections } from "@server/modules/text-tool/extract-sections.js";
@@ -243,6 +244,7 @@ export async function* executeTextTool(
     if (signal.aborted) {
       yield { type: "aborted", tokens: totalTokens, creditsUsed };
     } else {
+      noteFailedCall(err, { model: modelString ?? undefined, upstream: calls?.served() });
       // The raw error rides the event so the application caller (the SSE
       // route) can log it with full request context.
       yield { type: "error", err };

@@ -3,7 +3,7 @@
 
 /** Why a model call failed and whose problem that is (inner#2417), read from provider's errors, the AI SDK's and the error values a stream carries. */
 
-import { APICallError, RetryError } from "ai";
+import { APICallError } from "ai";
 import {
   accountKeyFailureIn,
   DeadlinePassed,
@@ -13,6 +13,7 @@ import {
   UpstreamTaskFailed,
   type UnavailableReason,
 } from "@provider/errors.js";
+import { chainOf } from "@provider/failed-call.js";
 import { HttpStatus, NoAnswer, NotSent, snippetOf } from "@provider/http/errors.js";
 import { parsed } from "@provider/http/request.js";
 import { InBandError } from "@provider/llm/switching.js";
@@ -143,17 +144,6 @@ function wordsIn(error: object): string | undefined {
   if (error instanceof HttpStatus) return messageOf(parsed(error.body));
   if (APICallError.isInstance(error)) return messageOf(parsed(error.responseBody)) || messageOf({ error: error.data });
   return error instanceof Error ? undefined : messageOf({ error });
-}
-
-/**
- * An error and its causes, outermost first, each once; a retried call stands for its last attempt.
- * @param error - What was thrown.
- * @returns The chain; empty for a value that is no object.
- */
-function chainOf(error: unknown): object[] {
-  const chain: object[] = [];
-  for (let at = error; typeof at === "object" && at !== null && !chain.includes(at); at = RetryError.isInstance(at) ? at.lastError : (at as { cause?: unknown }).cause) chain.push(at);
-  return chain;
 }
 
 /**

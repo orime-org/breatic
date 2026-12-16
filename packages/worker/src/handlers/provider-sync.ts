@@ -152,10 +152,10 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     if (keys !== undefined) run.keys = keys;
     answer = await sendSyncStep(run, sending, ticket);
   } catch (error) {
-    const grade = gradeFailure(error);
-    const outcome = thrownOutcome(error, grade.cause);
+    const { level, ...why } = gradeFailure(error);
+    const outcome = thrownOutcome(error, why.cause);
     // The tasks job reads back only the outcome's state and upstream; why the send ended is told here.
-    if (outcome.state !== "deadline") logger[grade.level]({ err: error, cause: grade.cause, taskId, model: data.model }, `provider_sync_send_${outcome.state}`);
+    if (outcome.state !== "deadline") logger[level]({ err: error, ...why, taskId, model: data.model }, `provider_sync_send_${outcome.state}`);
     return outcome;
   }
   if (answer.state === "send" || answer.state === "running") return { state: "answer", answer };
@@ -165,10 +165,10 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     await tickets.clearSending(taskId);
     const failed = new MediaRunFailed(answer.reason, answer.costs, data.displayName);
     // The tasks job reads back only the message; provider's reason (each upstream's refusal) is told here.
-    const { level, cause } = gradeFailure(answer.reason);
-    logger[level]({ err: answer.reason, cause, taskId, model: data.model }, "provider_sync_run_failed");
+    const { level, ...why } = gradeFailure(answer.reason);
+    logger[level]({ err: answer.reason, ...why, taskId, model: data.model }, "provider_sync_run_failed");
     const keyFailure = accountKeyFailureIn(answer.reason);
-    return { state: "failed", message: failed.message, costs: answer.costs, ...(cause !== undefined && { cause }), ...(keyFailure !== undefined && { keyFailure }) };
+    return { state: "failed", message: failed.message, costs: answer.costs, ...(why.cause !== undefined && { cause: why.cause }), ...(keyFailure !== undefined && { keyFailure }) };
   }
   const task = data.task as unknown as TaskJobData;
   const runEnd = runContextOf(task, getStreamRedis());

@@ -545,6 +545,24 @@ describe('what the panel says went wrong (inner#1530)', () => {
     ]);
   });
 
+  it('tells a turn that failed as its reply does: refused content, a key that failed, a request too long (inner#2417)', async () => {
+    await anOpenPanel();
+    const failedWith = (data: object): StoredUiMessage => ({ id: crypto.randomUUID(), role: 'assistant', parts: [{ type: 'data-failed', data }] }) as unknown as StoredUiMessage;
+    const chat = chatSessionFor({ projectId: 'p-1', conversationId: 'c-1', history: [], onTitled: () => undefined });
+    for (const data of [{ reason: 'content_blocked', said: 'Flagged' }, { reason: 'too_long' }, {}]) {
+      act(() => {
+        chat.messages = [...chat.messages, failedWith(data)];
+        tell({ projectId: 'p-1', conversationId: 'c-1', kind: 'turn' });
+      });
+    }
+
+    expect(toastSpy.error.mock.calls.map((call) => call[0])).toEqual([
+      t('canvas.task.failure.content_blocked', { said: 'Flagged' }),
+      t('chat.error.turnTooLong'),
+      t('chat.error.turnFailed'),
+    ]);
+  });
+
   it('says nothing about another conversation in the background (RW-10)', async () => {
     await anOpenPanel();
 

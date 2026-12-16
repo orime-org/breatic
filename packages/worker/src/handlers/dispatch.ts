@@ -33,7 +33,7 @@ import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
 import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
-import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
+import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } from "@breatic/provider";
 import { ticketState, type MediaOutput } from "@breatic/provider/media";
 import { failureOutcome, gradeFailure, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
@@ -969,8 +969,8 @@ async function runTaskBody(
     // code of ours, and `internal` says only that a part of this broke —
     // which part is what `err` carries, and the log is where it lands. How the
     // run ends says whose fault it is: a wait cut at the deadline is the deadline's.
-    const { level, cause } = gradeFailure(err);
-    logger[level]({ err: thrown, cause, taskId, error: errorMsg }, "provider_call_failed");
+    const { level, ...why } = gradeFailure(err);
+    logger[level]({ err: thrown, ...why, ...(model !== undefined && { model }), taskId, error: errorMsg }, "provider_call_failed");
     // Two ways this is the last word on the run: the queue has no attempts
     // left, or the failure itself settles now — a further attempt reaches the
     // same answer, or the failed call relies only on the transport's own
@@ -1418,8 +1418,8 @@ async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamSt
   if (!(err instanceof DeadlinePassed) && failureOutcome(deadlineAt) === "expired") err = new DeadlinePassed();
   const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(cells.keyId ?? cells.llmKeyId);
   const reason = storedFailure(cells.taskType, err, { keyOwner, model: displayNameOf(cells.taskType as CatalogModality, cells.model) });
-  const { level, cause } = gradeFailure(err);
-  logger[level]({ err: thrown, cause, taskId, cell: index, error: reason }, "provider_call_failed");
+  const { level, ...why } = gradeFailure(err);
+  logger[level]({ err: thrown, ...why, model: cells.model, taskId, cell: index, error: reason }, "provider_call_failed");
   const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
   if (!settlesNow(err, false) && attempts < (cells.job.opts?.attempts ?? 1)) {
     await upstreamStepRepo.mergeStepOutput(taskId, step.id, { attempts });
@@ -3350,6 +3350,7 @@ export async function runUnderstand(
     // above says what it cost; a run that fails charges nothing.
     if (answer.text === "") throw new AnsweredNothing();
   } catch (err) {
+    noteFailedCall(err, { model: UNDERSTAND_PINS.model, upstream: servedBy });
     await recordUnpriced();
     throw err;
   }

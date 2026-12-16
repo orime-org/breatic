@@ -11,6 +11,7 @@
 
 import { APICallError } from "ai";
 import type { PendingCost } from "@provider/cost.js";
+import { noteFailedCall } from "@provider/failed-call.js";
 import { Aborted, HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
 import { backoff, isSuccess, MAX_RETRY_AFTER_MS, parsed, retryAfterOf, tapAnswers, wait } from "@provider/http/request.js";
 import { inBandBodyOf, inBandStatusOf, type ModelV4, type ReportedCosts, type Vendor } from "@provider/llm/vendors.js";
@@ -202,6 +203,17 @@ export class SwitchingModel implements ModelV4 {
   }
 
   /**
+   * Note which model and upstream an error ended.
+   * @param error - The error, or the value a stream carried.
+   * @param upstream - The upstream.
+   * @returns The same error.
+   */
+  private failedOn(error: unknown, upstream: string): unknown {
+    noteFailedCall(error, { model: this.modelId, upstream });
+    return error;
+  }
+
+  /**
    * Run one model call: on the pinned upstream with its retries, or along the route.
    * @param run - The call on one upstream.
    * @param signal - The call's signal, which ends a wait before a retry.
@@ -209,8 +221,21 @@ export class SwitchingModel implements ModelV4 {
    * @throws {unknown} The call's own error when it may not move on, or NoUpstreamAvailable, as the setup's `failed` throws it.
    */
   private async attempt<T>(run: (candidate: Candidate) => Promise<T>, signal: AbortSignal | undefined): Promise<{ value: T; servedBy: Candidate }> {
+    /**
+     * The call on one upstream, its failure noted with that upstream.
+     * @param candidate - The upstream.
+     * @returns What it answered.
+     * @throws {unknown} What the call threw.
+     */
+    const noting = async (candidate: Candidate): Promise<T> => {
+      try {
+        return await run(candidate);
+      } catch (error) {
+        throw this.failedOn(error, candidate.upstream);
+      }
+    };
     try {
-      return await this.tried(run, signal);
+      return await this.tried(noting, signal);
     } catch (error) {
       throw this.setup.failed(error);
     }
@@ -411,6 +436,12 @@ export class SwitchingModel implements ModelV4 {
     const costs = this.setup.vendorFor(upstream).costs;
     let generationId: string | undefined;
     /**
+     * What ended the stream, told as an answer broken off when it was, and noted with who was answering.
+     * @param error - What the stream carried, or its read threw.
+     * @returns The error to end it with.
+     */
+    const ended = (error: unknown): unknown => this.failedOn(brokenOff(error, upstream), upstream);
+    /**
      * Note the generation a part names and mark the finish with who served it.
      * @param part - One part of the stream.
      * @returns The part to hand on, or undefined for a raw chunk the caller did not ask for.
@@ -420,7 +451,7 @@ export class SwitchingModel implements ModelV4 {
         generationId = this.named(upstream, idOf(part, costs), opened) ?? generationId;
         return part.type === "raw" && options.includeRawChunks !== true ? undefined : part;
       }
-      if (part.type === "error") return { ...part, error: brokenOff(part.error, upstream) };
+      if (part.type === "error") return { ...part, error: ended(part.error) };
       if (part.type !== "finish") return part;
       // The AI SDK reports the end of the call once it reads the finish, a stop or not, and the
       // finish hands its generation over as costRef; so the generation leaves the pending
@@ -440,7 +471,7 @@ export class SwitchingModel implements ModelV4 {
               try {
                 read = await reader.read();
               } catch (error) {
-                controller.error(brokenOff(error, upstream));
+                controller.error(ended(error));
                 return;
               }
               if (read.done) {

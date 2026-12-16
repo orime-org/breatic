@@ -31,7 +31,11 @@ describe("gradeFailure", () => {
     ["an answer cut at its length", new ModelStopped("length", "cut"), "warn", "upstream_failed"],
     ["a failure wrapped in another error", new Error("run failed", { cause: new ModelStopped("content-filter", "blocked") }), "warn", "content_blocked"],
   ] as const)("grades %s", (_name, error, level, cause) => {
-    expect(gradeFailure(error)).toEqual({ level, cause });
+    expect(gradeFailure(error)).toMatchObject({ level, cause });
+  });
+
+  it("says which model and upstream the call was on", () => {
+    expect(gradeFailure(new Error("run failed", { cause: new UpstreamRequestRejected("m", "up", "no", [], { status: 400 }) }))).toEqual({ level: "error", cause: "request_rejected", model: "m", upstream: "up" });
   });
 
   it("reports one failure as an error once, however it is wrapped or thrown on", () => {

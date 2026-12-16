@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { failedCallOf } from "../../failed-call.js";
 import { failureCauseOf } from "../../failure-cause.js";
 import { generateText, stepCountIs, streamText, tool } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -980,6 +981,13 @@ describe("streams cut or left early", () => {
     expect(handed.filter((id) => id === "gen-1")).toHaveLength(1);
   });
 
+  it("names the model and upstream of a call refused before it answered (inner#2417)", async () => {
+    fakes.openrouter.answer(() => ({ status: 403, body: { error: { code: 403, message: "Blocked" } } }));
+    const prepared = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.prepare("meta/llama-x", THINK);
+    const error = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options }).catch((e: unknown) => e);
+    expect(failedCallOf(error)).toEqual({ model: "meta/llama-x", upstream: "openrouter" });
+  });
+
   it("ends a stream whose connection is cut after content as an answer lost (inner#2417)", async () => {
     fakes.openrouter.answer(() => ({ status: 200, raw: sse(false), contentType: "text/event-stream", hold: true }));
     const prepared = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.prepare("meta/llama-x", THINK);
@@ -990,6 +998,7 @@ describe("streams cut or left early", () => {
       if (part.type === "error") errors.push(part.error);
     }
     expect(errors.map(failureCauseOf)).toEqual(["upstream_unavailable"]);
+    expect(errors.map(failedCallOf)).toEqual([{ model: "meta/llama-x", upstream: "openrouter" }]);
   });
 
   it("keeps the lookup of a model stream its reader cancels", async () => {

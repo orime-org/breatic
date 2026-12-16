@@ -83,8 +83,8 @@ export async function runMiniToolAnalysisTask(
         const error = thrown instanceof TrackedMaskFailed ? thrown
           : thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
         if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
-        const { level, cause } = gradeFailure(error);
-        logger[level]({ err: thrown, cause, ctx }, "mini_tool_analysis_computation_failed");
+        const { level, ...why } = gradeFailure(error);
+        logger[level]({ err: thrown, ...why, ctx }, "mini_tool_analysis_computation_failed");
         if (error instanceof DeadlinePassed) endReason = "deadline";
         // Every writer of analysis_failed stores the tool_failed task row code; the thrown text only goes to the log.
         const stored = error instanceof TrackedMaskFailed ? { ...error.failure } : await entryFailure(error, context.keyId ?? null);
@@ -104,8 +104,8 @@ export async function runMiniToolAnalysisTask(
     return marker;
   } catch (err) {
     if (!(err instanceof StillRunning) && !(err instanceof DelayedError)) {
-      const { level, cause } = gradeFailure(err);
-      logger[level]({ err, cause, ctx }, "mini_tool_analysis_pickup_failed");
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, ctx }, "mini_tool_analysis_pickup_failed");
     }
     throw err;
   }

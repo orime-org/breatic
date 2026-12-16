@@ -12,8 +12,11 @@ import { conversationRuntime, useConversationRuntime } from '@web/stores/convers
 import type { OpenStatus, TurnPhase } from '@web/stores/conversation-runtime';
 import { mishapLine, watchChatMishaps } from '@web/stores/chat-mishaps';
 import { toast } from '@web/lib/toast';
+import { useTranslation } from '@web/i18n/use-translation';
+import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
+import { turnFailureLine } from '@web/pages/project/chat/TurnEnding';
 import { chatAttachments } from '@web/stores/chat-attachments';
-import { chatSessionFor } from '@web/stores/chat-sessions';
+import { chatSessionFor, latestMessageIn } from '@web/stores/chat-sessions';
 import { chatLive, useChatLive } from '@web/stores/chat-live';
 import { NOTHING_WAITING, useChatWaiting, type WaitingArea } from '@web/stores/chat-waiting';
 import { chatApi } from '@web/data/api/chat';
@@ -284,6 +287,8 @@ export function useChatSession(
     [conversationId],
   );
 
+  const t = useTranslation();
+  const keys = useKeyFailureWords();
   React.useEffect(
     () =>
       watchChatMishaps((told) => {
@@ -307,9 +312,11 @@ export function useChatSession(
         // Said once, as it happens (inner#1530). What happens while no panel
         // is mounted is not told when one comes back: the user comes back
         // to a conversation that stopped moving, which is how they know.
-        toast.error(mishapLine(told));
+        // A turn that failed is told why, as its reply says it.
+        const reply = told.kind === 'turn' && told.conversationId !== null ? latestMessageIn(told.conversationId) : undefined;
+        toast.error(reply === undefined ? mishapLine(told) : turnFailureLine(toChatMessage(reply), t, keys));
       }),
-    [projectId, conversationId],
+    [projectId, conversationId, t, keys],
   );
 
   // What the panel was handed for each message last time round.

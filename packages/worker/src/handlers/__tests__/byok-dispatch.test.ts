@@ -326,16 +326,16 @@ describe("a model generation on an account's key", () => {
 describe("how a failed run is logged", () => {
   const failedOf = (): unknown[][] => [...h.error.mock.calls, ...h.warn.mock.calls].filter(([, event]) => event === "provider_call_failed");
   it.each([
-    ["a failure of the upstream", () => new UpstreamTaskFailed("wavespeed", "boom"), "warn", "upstream_failed"],
-    ["a content refusal", () => new UpstreamTaskFailed("wavespeed", "Flagged", undefined, "content_blocked"), "warn", "content_blocked"],
-    ["our request refused", () => new UpstreamRequestRejected("m", "orime", "no", [], { status: 400 }), "error", "request_rejected"],
-    ["an error of ours", () => new TypeError("x is undefined"), "error", undefined],
-  ] as const)("%s", async (_name, reason, level, cause) => {
+    ["a failure of the upstream", () => new UpstreamTaskFailed("wavespeed", "boom"), "warn", "upstream_failed", "wavespeed"],
+    ["a content refusal", () => new UpstreamTaskFailed("wavespeed", "Flagged", undefined, "content_blocked"), "warn", "content_blocked", "wavespeed"],
+    ["our request refused", () => new UpstreamRequestRejected("m", "orime", "no", [], { status: 400 }), "error", "request_rejected", "orime"],
+    ["an error of ours", () => new TypeError("x is undefined"), "error", undefined, undefined],
+  ] as const)("%s", async (_name, reason, level, cause, upstream) => {
     h.error.mockClear(); h.warn.mockClear();
     const thrown = reason();
     h.runModelTask.mockRejectedValue(thrown);
     await runTask(jobOf({}, 2), "lock-token").catch(() => undefined);
-    expect(failedOf()).toEqual([[expect.objectContaining({ err: thrown, cause }), "provider_call_failed"]]);
+    expect(failedOf()).toEqual([[expect.objectContaining({ err: thrown, cause, model: "nano-banana-2", ...(upstream !== undefined && { upstream }) }), "provider_call_failed"]]);
     expect(h[level]).toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
   });
 
