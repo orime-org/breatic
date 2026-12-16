@@ -60,15 +60,15 @@ export function modelStepCategory(error: unknown, rejection: ModelAsyncRejection
 }
 
 /** A model tool whose run fails as one whole. */
-export type VideoModelTool = "video.remove-bg" | "video.erase" | "video.expand" | "video.lip-sync";
+export type VideoModelTool = "video.remove-bg" | "video.erase" | "video.expand" | "video.retake" | "video.lip-sync";
 /**
  * Whether a planned tool is one of the model tools whose run this mapping fails.
  * @param tool - The tool.
- * @returns True for remove-background, erase, expand and lip-sync.
+ * @returns True for remove-background, erase, expand, segment retake and lip-sync.
  * @throws {never} Never.
  */
 export function isVideoModelTool(tool: string): tool is VideoModelTool {
-  return tool === "video.remove-bg" || tool === "video.erase" || tool === "video.expand" || tool === "video.lip-sync";
+  return tool === "video.remove-bg" || tool === "video.erase" || tool === "video.expand" || tool === "video.retake" || tool === "video.lip-sync";
 }
 /** Why a run failed: a container step's or a report's reason, or what a model step threw with its category when known. */
 export type VideoToolFailureCause = { reason: string } | { thrown: unknown; category?: ModelStepCategory };
@@ -77,7 +77,7 @@ export interface VideoToolFailure { code: "expired" | "mini_tool_failed"; messag
 
 /** The task row code of a model refusal, per tool (§12.3 rows 3, 5, 6). */
 const REFUSED: Readonly<Record<VideoModelTool, TaskFailureReason>> = {
-  "video.erase": "erase_rejected", "video.expand": "expand_rejected", "video.remove-bg": "media_refused", "video.lip-sync": "lipsync_rejected",
+  "video.erase": "erase_rejected", "video.expand": "expand_rejected", "video.retake": "retake_rejected", "video.remove-bg": "media_refused", "video.lip-sync": "lipsync_rejected",
 };
 /** Container reasons and report refusals stored as themselves (§12.3 row 8). */
 const AS_ITSELF = new Set<string>(["tool_failed", "internal", "no_audio_track", "over_cap", "empty"]);
@@ -166,6 +166,11 @@ export function videoToolFailure(tool: VideoModelTool, step: string, cause: Vide
     if (keyFailure !== undefined) return keyFailure;
     if (cause.thrown instanceof DeadlinePassed) return { code: "expired", message: "expired", step: "expired" };
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
+  if (tool === "video.retake") {
+    const code = rowCode(tool, cause);
+    // A refused prompt is the user's to change, so the model's own words go with it.
+    return { code: "mini_tool_failed", message: code === "retake_rejected" ? encodeTaskFailure(code, { said: modelWords(cause) }) : code, step };
+  }
   if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
   const code = lipSyncCode(step, cause);
   return { code: "mini_tool_failed", message: code.startsWith("lipsync_") ? encodeTaskFailure(code, { person, said: modelWords(cause) }) : code, step };

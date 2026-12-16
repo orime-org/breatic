@@ -164,6 +164,11 @@ export const TASK_FAILURE_REASONS = [
    */
   "lipsync_rejected",
   /**
+   * The segment retake's model would not take the request (inner#2262), in the model's own words when it gave any;
+   * another range or prompt may work.
+   */
+  "retake_rejected",
+  /**
    * A person's lip-sync model step ended without a result, other than by a refusal (inner#2047), in the model's own words
    * when it gave any; running again or choosing another model may work.
    */
@@ -285,7 +290,7 @@ export type TaskFailureDetail = {
   keyOwner?: string;
   /** Which lip-sync person a cause is about: the frozen plan's detection number, from 1 (inner#2047). */
   person?: number;
-  /** The upstream's own words about a lip-sync model's refusal or failure (inner#2047); absent when it gave none. */
+  /** The upstream's own words about a lip-sync or retake model's refusal or failure (inner#2047, inner#2262); absent when it gave none. */
   said?: string;
   /** The type of track a separation answered without, as the upstream names it (inner#2082). */
   track?: string;

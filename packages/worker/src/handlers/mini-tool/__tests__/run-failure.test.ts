@@ -300,3 +300,22 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
 
 // inner#2047 execution design §13.6 转场 row: a transitions run fails as split and remove-background do, one sentence, no retry.
 // It has no model step, so its container reasons land on the frames runner's `failedResult` (run-transitions.test.ts).
+
+// inner#2262: Seedance refusing a retake is told in its own words, since the user can change the prompt it refused; any
+// container reason the composite or a still gives is ours.
+describe("a segment retake's failure (inner#2262)", () => {
+  it("RF30 Seedance refusing the request stores retake_rejected with the upstream's own words", () => {
+    const refusal = new UpstreamRequestRejected("m", "wavespeed", 'Request to https://api.example/v3/seedance answered 400: {"message":"prompt flagged"}', [], { status: 400, upstreamError: "prompt flagged" });
+    const stored = videoToolFailure("video.retake", "generate", { thrown: failed(refusal) });
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message)).toEqual({ reason: "retake_rejected", said: "prompt flagged" });
+  });
+
+  it("RF31 a refusal with no words stores retake_rejected alone", () => {
+    expect(readTaskFailure(videoToolFailure("video.retake", "generate", { thrown: refused(400), category: "model_rejected" }).message)).toEqual({ reason: "retake_rejected" });
+  });
+
+  it.each([["composite", "model_output_mismatch", "internal"], ["head", "tool_failed", "tool_failed"], ["generate", "expired", "expired"]] as const)("RF32 %s answering %s stores %s", (step, reason, code) => {
+    expect(videoToolFailure("video.retake", step, { reason }).message).toBe(code);
+  });
+});
