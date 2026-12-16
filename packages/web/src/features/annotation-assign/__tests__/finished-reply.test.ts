@@ -107,7 +107,7 @@ import {
   t,
   type ChatAttachedChip,
 } from '@breatic/shared';
-import { getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { toast } from '@web/lib/toast';
 import { annotationSendGroup, resetAnnotationSendQueueForTests, retryAnnotation, stickyReplies, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
@@ -463,6 +463,17 @@ describe('writeFinishedReply — the project was left meanwhile', () => {
     await finish(fresh(), STICKY);
     expect(h.sent[0].request.payload.body).toBe('My Agent "Scout as read" has finished');
     expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ space: { id: CANVAS_SPACE, name: 'Board', type: 'canvas' } }));
+  });
+});
+
+describe('writeFinishedReply — the Space a notice names', () => {
+  it('names the Space as the page knows it now, over the name it had when assigned', async () => {
+    const space = new Y.Map<unknown>();
+    getDoc(docName.projectMeta(PROJECT)).getMap<Y.Map<unknown>>('spaces').set(CANVAS_SPACE, space);
+    space.set('id', CANVAS_SPACE);
+    space.set('name', 'Renamed');
+    await finish(fresh(), STICKY);
+    expect(h.notices).toHaveBeenCalledExactlyOnceWith(PROJECT, expect.objectContaining({ space: { id: CANVAS_SPACE, name: 'Renamed', type: 'canvas' } }));
   });
 });
 
