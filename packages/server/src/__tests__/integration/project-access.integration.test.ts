@@ -229,6 +229,23 @@ describe("projectService.create — studio admin/maintainer gate (critical path 
   });
 });
 
+describe("projectService.create — the first Space is named in the creator's language (inner#2384)", () => {
+  it("stores the first Space's name as the creator's screen names its type", async () => {
+    const { loadLocales, runWithLocale } = await import("@breatic/core");
+    const { t } = await import("@breatic/shared");
+    loadLocales();
+    const admin = await insertUser();
+    const studioId = await insertStudio(admin);
+    await insertStudioMember(studioId, admin, "admin");
+
+    const project = await runWithLocale("zh-CN", () => projectService.create(admin, studioId, "中文项目", "zh-first-space", "document"));
+
+    const rows = await sql<{ name: string | null }[]>`SELECT initial_space_name AS name FROM projects WHERE id = ${project.id}`;
+    expect(rows[0]?.name).toBe(runWithLocale("zh-CN", () => t("spaces.kind.document")));
+    expect(rows[0]?.name).not.toMatch(/[A-Za-z]/);
+  });
+});
+
 describe("listByStudioForViewer — every studio member sees every project (A1)", () => {
   it("a guest sees projects they are not on, with a null role; a non-member sees none", async () => {
     const admin = await insertUser();

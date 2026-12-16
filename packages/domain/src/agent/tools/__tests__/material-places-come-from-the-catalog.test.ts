@@ -48,7 +48,7 @@ const MODES = [
   "video:",
   "  modes:",
   "    i2v:",
-  "      label: Image to Video",
+  "      description: Image to Video",
 ].join("\n");
 
 /**
@@ -111,7 +111,7 @@ const IMAGE = [
   "        default: null",
 ].join("\n");
 
-const IMAGE_MODES = ["image:", "  modes:", "    t2i:", "      label: Text to Image"].join("\n");
+const IMAGE_MODES = ["image:", "  modes:", "    t2i:", "      description: Text to Image"].join("\n");
 
 /**
  * Three pictures wired into one image node whose model holds them in its style slot.
@@ -147,7 +147,7 @@ describe("a slot holding several files (inner#826)", () => {
   });
 });
 
-const IMAGE_EDIT_MODES = ["image:", "  modes:", "    i2i:", "      label: Image to Image"].join("\n");
+const IMAGE_EDIT_MODES = ["image:", "  modes:", "    i2i:", "      description: Image to Image"].join("\n");
 
 const IMAGE_EDIT = IMAGE.replace('mode: "t2i"', 'mode: "i2i"');
 

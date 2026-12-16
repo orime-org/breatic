@@ -23,6 +23,8 @@ export interface SeedFacts {
   kind: SpaceKind;
   /** A copy whose documents collab has not copied yet (inner#1706): it names a source and has no completion. */
   copying: boolean;
+  /** The first Space's name stored at create time, or null on a Project made before names were stored (inner#2384). */
+  name: string | null;
 }
 
 /**
@@ -33,12 +35,13 @@ export interface SeedFacts {
  */
 export async function loadSeedFacts(projectId: string): Promise<SeedFacts> {
   const [row] = await db
-    .select({ t: projects.initialSpaceType, from: projects.duplicatedFromId, at: projects.duplicateCompletedAt })
+    .select({ t: projects.initialSpaceType, name: projects.initialSpaceName, from: projects.duplicatedFromId, at: projects.duplicateCompletedAt })
     .from(projects)
     .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
     .limit(1);
   return {
     kind: (row?.t as SpaceKind | undefined) ?? "canvas",
     copying: row !== undefined && row.from !== null && row.at === null,
+    name: row?.name ?? null,
   };
 }

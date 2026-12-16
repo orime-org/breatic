@@ -277,6 +277,21 @@ describe("replaying the history as it was sent", () => {
   });
 });
 
+describe("a user message stored with the reminder this branch retired (inner#2384)", () => {
+  it("replays the current reminder in its place, so old turns no longer ask for English product terms", () => {
+    const retired =
+      "(Reply and write every text the user will read or edit in the language this message is written in, " +
+      "unless the user or the Project Instructions ask for a specific language or the work itself sets one. " +
+      "Keep the product terms the system prompt lists in English, even where this message translates them.)";
+    const stored: ModelMessage = { role: "user", content: [{ type: "text", text: `hi\n\n${retired}` }] };
+
+    const text = JSON.stringify(historyForModel([userRow(1, { messages: [stored] })], PREFIX));
+
+    expect(text).not.toContain("Keep the product terms the system prompt lists in English");
+    expect(text).toContain("Name Breatic's things the way the system prompt lists them");
+  });
+});
+
 describe("a call left without a result", () => {
   const ASK_CALL: ModelMessage = {
     role: "assistant",

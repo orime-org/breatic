@@ -18,6 +18,7 @@ import {
   buildProjectTransferMail,
   buildRoleUpgradeRequestMail,
   buildCreditArrivalMail,
+  buildMembershipEndedMail,
 } from "@server/utils/notification-mail.js";
 import { loadLocales } from "@breatic/core";
 
@@ -300,5 +301,13 @@ describe("buildCreditArrivalMail", () => {
     const mail = await buildCreditArrivalMail({ ...base, locale: "zh-CN", source: "gift", credits: "1234.500000", availableCredits: "1234.500000", studioName: "Hold" });
     expect(mail.subject).toContain("1,234.5");
     expect(mail.html).toContain("赠送");
+  });
+});
+
+describe("buildMembershipEndedMail names the tier in the recipient's language (inner#2384)", () => {
+  it("says 专业版 to a zh-CN recipient", async () => {
+    const mail = await buildMembershipEndedMail({ locale: "zh-CN", recipientEmail: "a@example.test", tier: "pro" });
+    expect(mail.subject).toContain("专业版");
+    expect(mail.subject).not.toContain("PRO");
   });
 });

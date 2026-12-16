@@ -392,7 +392,7 @@ describe('VideoParamsPicker shots section (inner#2037)', () => {
     expect(screen.getByTestId('generate-video-params-trigger').textContent).toBe(label);
   });
 
-  it('gives way first when the row is full, truncating its text, as the model pill keeps its width (inner#2192)', () => {
+  it('gives way once the mode pill has, truncating its text, as the model pill keeps its width (inner#2192, inner#2384)', () => {
     render(<VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}} />);
     const pill = screen.getByTestId('generate-video-params-trigger');
     expect(pill.className).not.toContain('shrink-0');

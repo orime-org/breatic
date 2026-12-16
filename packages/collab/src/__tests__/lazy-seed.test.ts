@@ -123,6 +123,23 @@ describe("lazySeedMeta", () => {
     expect(seededNames).toContain(spaceContentDocName(PID, spaceId, "document"));
   });
 
+  it("names the first Space the way its creator's screen named it at create time (inner#2384)", async () => {
+    loadSeedFactsMock.mockResolvedValue({ kind: "canvas", copying: false, name: "画布" });
+    const bytes = (await lazySeedMeta(projectMetaDocName(PID))) as Uint8Array;
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, bytes);
+    const entry = doc.getMap("spaces").get(deriveId(PID)) as Y.Map<unknown>;
+    expect(entry.get("name")).toBe("画布");
+  });
+
+  it("names the first Space of a Project made before names were stored by its type", async () => {
+    loadSeedFactsMock.mockResolvedValue({ kind: "canvas", copying: false, name: null });
+    const bytes = (await lazySeedMeta(projectMetaDocName(PID))) as Uint8Array;
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, bytes);
+    expect((doc.getMap("spaces").get(deriveId(PID)) as Y.Map<unknown>).get("name")).toBe("Canvas");
+  });
+
   // The name carrying the right type is not the same as the CONTENT carrying
   // it. Hardcoding the kind at this call site left the whole suite green while
   // every new document Space shipped with an empty body — the state that costs

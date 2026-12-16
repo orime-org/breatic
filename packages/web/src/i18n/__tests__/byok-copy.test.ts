@@ -5,8 +5,8 @@
  * The BYOK settings copy (inner#1953): every sentence the dialog and the generation panel show, in all five locales.
  *
  * `i18n-no-missing-keys` reads only the English catalog, so a key missing from another locale shows its user a bare
- * key; this pins all five. "BYOK" and the product noun "Studio" stay as written in every language, and each
- * `{upstream}` placeholder survives translation.
+ * key; this pins all five. Each language names BYOK and the product noun "Studio" in its own words (the glossary in
+ * inner#2384), and each `{upstream}` placeholder survives translation.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -52,7 +52,13 @@ const ENGLISH_CARRIES: Record<string, RegExp> = {
 
 const KEYS = [...Object.keys(ENGLISH), ...Object.keys(ENGLISH_CARRIES)];
 
-describe.each(LOCALE_CATALOGS)('%s', (_tag, catalog) => {
+/** How each language names BYOK, as every BYOK sentence of that catalog does. */
+const BYOK_NAME = { en: 'BYOK', 'zh-CN': '自带密钥', 'zh-TW': '自帶金鑰', ja: 'API キー', ko: '자체 키' } as const;
+
+/** The glossary name of the product noun Studio in each language (inner#2384). */
+const STUDIO_NAME = { en: 'Studio', 'zh-CN': '工作室', 'zh-TW': '工作室', ja: 'スタジオ', ko: '스튜디오' } as const;
+
+describe.each(LOCALE_CATALOGS)('%s', (tag, catalog) => {
   it.each(KEYS)('has %s, not empty', (key) => {
     const message = readPath(catalog, key);
     expect(typeof message).toBe('string');
@@ -80,9 +86,9 @@ describe.each(LOCALE_CATALOGS)('%s', (_tag, catalog) => {
     },
   );
 
-  it('keeps BYOK in the heading and Studio untranslated', () => {
-    expect(readPath(catalog, 'byok.heading') as string).toContain('BYOK');
-    expect(readPath(catalog, 'canvas.generatePanel.usesStudioKey') as string).toContain('Studio');
+  it('names BYOK in the heading and Studio by the language\'s own words', () => {
+    expect(readPath(catalog, 'byok.heading') as string).toContain(BYOK_NAME[tag]);
+    expect(readPath(catalog, 'canvas.generatePanel.usesStudioKey') as string).toContain(STUDIO_NAME[tag]);
   });
 });
 

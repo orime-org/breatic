@@ -16,6 +16,7 @@ import {
   type MiniToolSlotValue,
   type MiniToolSnapshot,
   type MiniToolSpec,
+  nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
 import { miniToolsApi } from '@web/data/api/mini-tools';
@@ -35,7 +36,7 @@ import { outputPlacementOf, plannedOutputSizes, type PlacedOutput } from '@web/s
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { planGroupAround } from '@web/spaces/canvas/group-creation';
 import { writeGroup } from '@web/spaces/canvas/group-write';
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import type { DrawingKind } from '@web/spaces/canvas/mini-tool/paint-drawing';
 import type { ExpandFrame, PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { createEmptyNode, type CreatableNodeType } from '@web/spaces/canvas/node-factory';
@@ -365,7 +366,7 @@ function groupResults(
     plan,
     run.userId,
     groupBackgroundFor(Math.random()),
-    `${output.namePrefix}-${run.source.name ?? MODALITY_LABEL[output.modality]}`,
+    `${nodeNamePrefix(output.namePrefix)}-${run.source.name ?? modalityName(output.modality)}`,
   );
   return { id: plan.groupId, position: plan.position, width: plan.width, height: plan.height };
 }

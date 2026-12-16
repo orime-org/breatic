@@ -13,9 +13,8 @@ const BY_TAG = new Map(LOCALE_CATALOGS);
 
 // Project-chrome i18n (#1339): every icon-button / menu aria-label must
 // resolve through i18n instead of being hardcoded English, so a non-English
-// screen-reader user is announced the UI in their own language. Frozen product
-// nouns (Studio / Space) stay English inside the translated phrase
-// ("返回 Studio").
+// screen-reader user is announced the UI in their own language. Product nouns
+// (Studio / Space) read by their glossary name in each language (inner#2384).
 
 /** Every new chrome i18n key paired with its English value (existence + en). */
 const NEW_KEYS_EN: ReadonlyArray<readonly [string, string]> = [
@@ -91,9 +90,10 @@ describe('project-chrome i18n (#1339)', () => {
     }
   });
 
-  it('frozen noun aria stays English in every locale (Spaces)', () => {
-    for (const [, catalog] of LOCALE_CATALOGS) {
-      expect(readPath(catalog, 'chrome.aria.spacesToolbar')).toBe('Spaces');
+  it('names the Spaces toolbar by the glossary noun in every locale', () => {
+    const spaces = { en: 'Spaces', 'zh-CN': '空间', 'zh-TW': '空間', ja: 'スペース', ko: '스페이스' } as const;
+    for (const [tag, catalog] of LOCALE_CATALOGS) {
+      expect(readPath(catalog, 'chrome.aria.spacesToolbar'), tag).toBe(spaces[tag]);
     }
   });
 

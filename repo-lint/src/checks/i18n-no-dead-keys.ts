@@ -143,7 +143,7 @@ export const i18nNoDeadKeys = {
       if (prefixes.some((prefix) => key.startsWith(prefix))) continue;
       findings.push({
         file: SOURCE_CATALOG,
-        message: `${key} is not read by any application source. A test or a document may still name it — that is not a use, and both should go with the key. Delete it from every catalog, and add it to REMOVED_DEAD_KEYS in packages/web/src/i18n/__tests__/frozen-product-terms.test.ts so re-adding it fails. If instead a reader exists that this scan cannot see, widen APPLICATION_SOURCE to reach it — another extension, or another path under packages/<pkg>/src. Do not drop the packages/<pkg>/src shape itself: three tests pin it, because that shape is what keeps this check from reading its own worked examples.`,
+        message: `${key} is not read by any application source. A test or a document may still name it — that is not a use, and both should go with the key. Delete it from every catalog. If instead a reader exists that this scan cannot see, widen APPLICATION_SOURCE to reach it — another extension, or another path under packages/<pkg>/src. Do not drop the packages/<pkg>/src shape itself: three tests pin it, because that shape is what keeps this check from reading its own worked examples.`,
       });
     }
     return findings;

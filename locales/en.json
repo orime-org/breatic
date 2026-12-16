@@ -771,7 +771,9 @@
       "nodeText": "Text",
       "nodeImage": "Image",
       "nodeVideo": "Video",
-      "nodeAudio": "Audio"
+      "nodeAudio": "Audio",
+      "node3d": "3D",
+      "nodeWeb": "Web"
     },
     "emptyState": {
       "title": "The canvas is empty",
@@ -1171,6 +1173,23 @@
       "usesStudioKey": "Uses the Studio's key, no credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
       "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits",
+      "mode": {
+        "t2i": "Text to Image",
+        "i2i": "Image to Image",
+        "t2v": "Text to Video",
+        "i2v": "Image to Video",
+        "first_last": "First-Last Frame",
+        "animate": "Image Animation",
+        "ref": "Reference to Video",
+        "talking_head": "Talking Head",
+        "tts": "Text to Speech",
+        "voice_clone": "Voice Cloning",
+        "sfx": "Sound Effects",
+        "t2m": "Text to Music",
+        "a2m": "Reference to Music",
+        "t23d": "Text to 3D",
+        "i23d": "Image to 3D"
+      },
       "draft": {
         "hint": "480p; make its final within {days, plural, one {# day} other {# days}}",
         "badge": "Draft · {days, plural, one {# day left} other {# days left}}",
@@ -1388,10 +1407,18 @@
           "prompt": "Describe what your drawing should become"
         },
         "crop": {
-          "label": "Crop"
+          "label": "Crop",
+          "option": {
+            "aspect": {
+              "free": "Free",
+              "original": "Original"
+            }
+          }
         },
         "rotate": {
-          "label": "Rotate & flip"
+          "label": "Rotate & flip",
+          "flipX": "Flip H",
+          "flipY": "Flip V"
         },
         "grid": {
           "label": "Grid split"
@@ -1464,7 +1491,13 @@
           "prompt": "Describe the look and background"
         },
         "crop": {
-          "label": "Crop"
+          "label": "Crop",
+          "option": {
+            "aspect": {
+              "free": "Free",
+              "original": "Original"
+            }
+          }
         },
         "speed": {
           "label": "Speed"
@@ -1506,7 +1539,14 @@
           "label": "Split"
         },
         "lip-sync": {
-          "label": "Lip sync"
+          "label": "Lip sync",
+          "syncMode": {
+            "cut_off": "Cut off",
+            "silence": "Silence",
+            "loop": "Loop",
+            "bounce": "Bounce",
+            "remap": "Remap"
+          }
         },
         "transitions": {
           "label": "Transitions"
@@ -1521,14 +1561,28 @@
           "prompt": "Lyrics to continue with, e.g. [Verse] …"
         },
         "separate": {
-          "label": "Separate tracks"
+          "label": "Separate tracks",
+          "variant": {
+            "vocals": "Vocals / Instrumental",
+            "stems": "Speech / Effects / Music",
+            "suno_vocals": "Vocals / Instrumental (Suno)",
+            "suno_instruments": "Instruments (Suno)"
+          }
         },
         "denoise": {
           "label": "Denoise"
         },
         "normalize": {
           "label": "Normalize loudness",
-          "note": "Peak limit −1 dBTP"
+          "note": "Peak limit −1 dBTP",
+          "option": {
+            "target": {
+              "-14": "−14 LUFS · Spotify / YouTube",
+              "-16": "−16 LUFS · Podcasts",
+              "-23": "−23 LUFS · EBU R128",
+              "-24": "−24 LUFS · ATSC A/85"
+            }
+          }
         },
         "speed": {
           "label": "Speed"
@@ -1543,16 +1597,45 @@
           }
         },
         "eq": {
-          "label": "Equalizer"
+          "label": "Equalizer",
+          "preset": {
+            "flat": "Flat",
+            "bass_boost": "Bass boost",
+            "bass_cut": "Bass cut",
+            "treble_boost": "Treble boost",
+            "treble_cut": "Treble cut",
+            "voice": "Voice",
+            "telephone": "Telephone",
+            "custom": "Custom"
+          }
         },
         "compress": {
-          "label": "Compressor"
+          "label": "Compressor",
+          "preset": {
+            "light": "Light",
+            "medium": "Medium",
+            "heavy": "Heavy",
+            "custom": "Custom"
+          }
         },
         "pan": {
-          "label": "Stereo"
+          "label": "Stereo",
+          "center": "Center",
+          "left": "L {n}",
+          "right": "R {n}"
         },
         "reverb": {
-          "label": "Reverb"
+          "label": "Reverb",
+          "option": {
+            "room": {
+              "small_room": "Small room",
+              "medium_room": "Medium room",
+              "large_room": "Large room",
+              "church_hall": "Church hall",
+              "cathedral": "Cathedral",
+              "bathroom": "Bathroom"
+            }
+          }
         },
         "voice": {
           "label": "Voice enhance"
@@ -2937,6 +3020,10 @@
           "1": "{✏️ Ava's first line}",
           "2": "{✏️ Leo's answer}",
           "3": "{✏️ Ava's next line}"
+        },
+        "speaker": {
+          "1": "Ava",
+          "2": "Leo"
         }
       },
       "underscore-bgm": {
@@ -3728,6 +3815,71 @@
       "draw": "Draw",
       "audioHint": "Click the strip to jump, drag along it to mark a range",
       "openCount": "{count, plural, one {# open annotation} other {# open annotations}}"
+    },
+    "defaultName": {
+      "note": "Note",
+      "group": "Group",
+      "batch": "{count} files"
+    },
+    "nodeNamePrefix": {
+      "ADJUST": "ADJUST",
+      "ANGLE": "ANGLE",
+      "ANIMATE": "ANIMATE",
+      "BACKING-VOCALS": "BACKING-VOCALS",
+      "BASS": "BASS",
+      "BRASS": "BRASS",
+      "COMPRESS": "COMPRESS",
+      "COPY": "COPY",
+      "CROP": "CROP",
+      "CUT": "CUT",
+      "DENOISE": "DENOISE",
+      "DRUMS": "DRUMS",
+      "DUB": "DUB",
+      "EDIT": "EDIT",
+      "EFFECTS": "EFFECTS",
+      "EQ": "EQ",
+      "ERASE": "ERASE",
+      "EXPAND": "EXPAND",
+      "EXTEND": "EXTEND",
+      "FRAME": "FRAME",
+      "FX": "FX",
+      "GRID": "GRID",
+      "GUITAR": "GUITAR",
+      "HDR": "HDR",
+      "INPAINT": "INPAINT",
+      "INSTRUMENTAL": "INSTRUMENTAL",
+      "JOIN-AUDIO": "JOIN-AUDIO",
+      "JOIN-VIDEO": "JOIN-VIDEO",
+      "KEYS": "KEYS",
+      "LIPSYNC": "LIPSYNC",
+      "LOUDNESS": "LOUDNESS",
+      "MARK": "MARK",
+      "MATTE": "MATTE",
+      "MOTION": "MOTION",
+      "MUSIC": "MUSIC",
+      "NOBG": "NOBG",
+      "PAN": "PAN",
+      "PERCUSSION": "PERCUSSION",
+      "PITCH": "PITCH",
+      "RELIGHT": "RELIGHT",
+      "RESTYLE": "RESTYLE",
+      "REVERB": "REVERB",
+      "ROTATE": "ROTATE",
+      "SKETCH": "SKETCH",
+      "SMOOTH": "SMOOTH",
+      "SPEECH": "SPEECH",
+      "SPEED": "SPEED",
+      "SPLIT": "SPLIT",
+      "STABLE": "STABLE",
+      "STRINGS": "STRINGS",
+      "SYNTH": "SYNTH",
+      "TRANSCRIBE": "TRANSCRIBE",
+      "TRANSITION": "TRANSITION",
+      "UNDERSTAND": "UNDERSTAND",
+      "UPSCALE": "UPSCALE",
+      "VOCALS": "VOCALS",
+      "VOICE": "VOICE",
+      "WOODWINDS": "WOODWINDS"
     }
   },
   "auth": {
@@ -3961,7 +4113,8 @@
       "fullscreen": "View full screen",
       "close": "Close",
       "loadFailed": "Can't load this file"
-    }
+    },
+    "freeRatio": "Free"
   },
   "members": {
     "popover": {
@@ -6210,5 +6363,15 @@
     "failed": "Not sent",
     "retry": "Retry",
     "discard": "Discard"
+  },
+  "glossary": {
+    "studio": "Studio",
+    "project": "Project",
+    "space": "Space",
+    "work": "Work",
+    "agent": "Agent",
+    "slug": "Slug",
+    "member": "Member",
+    "creator": "Creator"
   }
 }

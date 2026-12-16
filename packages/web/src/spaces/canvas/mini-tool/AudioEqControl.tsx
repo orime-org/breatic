@@ -6,13 +6,15 @@ import {
   EQ_BANDS_HZ,
   EQ_GAIN_RANGE,
   EQ_PRESETS,
-  EQ_PRESET_LABELS,
+  eqPresetKey,
+  getLocale,
   eqValueOfPreset,
   type EqPreset,
   type EqValue,
 } from '@breatic/shared';
 
 import { Slider } from '@web/components/ui/slider';
+import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { ParamOptionGroup } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { useSliderGesture } from '@web/spaces/canvas/generate/use-slider-gesture';
@@ -108,12 +110,16 @@ export const AudioEqControl = React.memo(function AudioEqControl({
   onChange,
 }: AudioEqControlProps): React.JSX.Element {
   const held = React.useMemo(() => value ?? eqValueOfPreset('flat'), [value]);
+  const t = useTranslation();
+  // The preset names read the active locale, so the list is rebuilt when it changes (inner#2384).
+  const locale = getLocale();
   const presets = React.useMemo(
     () => [
-      ...(Object.keys(EQ_PRESETS) as EqPreset[]).map((preset) => ({ value: preset, label: EQ_PRESET_LABELS[preset] })),
-      ...(held.preset === 'custom' ? [{ value: 'custom', label: EQ_PRESET_LABELS.custom }] : []),
+      ...(Object.keys(EQ_PRESETS) as EqPreset[]).map((preset) => ({ value: preset, label: t(eqPresetKey(preset)) })),
+      ...(held.preset === 'custom' ? [{ value: 'custom', label: t(eqPresetKey('custom')) }] : []),
     ],
-    [held.preset],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the preset names read the active locale
+    [held.preset, locale],
   );
   const onBand = React.useCallback(
     (band: number, gain: number) => {
@@ -137,7 +143,7 @@ export const AudioEqControl = React.memo(function AudioEqControl({
         value={held.preset}
         onSelect={onPreset}
         testIdPrefix='mini-tool-eq-preset'
-        even
+        columns={4}
       />
       <div className='relative grid grid-cols-10 gap-0.5'>
         {/* The 0 dB line through the middle of every band's track: the reading

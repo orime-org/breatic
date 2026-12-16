@@ -50,7 +50,7 @@ const IMAGE = [
   "        default: null",
 ].join("\n");
 
-const MODES = ["image:", "  modes:", "    i2i:", "      label: Image to Image", "    t2i:", "      label: Text to Image"].join("\n");
+const MODES = ["image:", "  modes:", "    i2i:", "      description: Image to Image", "    t2i:", "      description: Text to Image"].join("\n");
 
 /**
  * A picture wired into the pool and @'d after the given words.

@@ -154,6 +154,8 @@ describe('notificationHeadline', () => {
     // 这一条没有「谁做的」也没有「对哪个东西做的」——订阅到期了，不是有人对
     // 你做了什么。所以它不走 actor/entity 那套框架，直接出一句话。
     const tt = fakeT({
+      'membership.tier.pro': 'PRO',
+      'membership.tier.team': 'Team',
       'notifications.headline.membershipEnded': '{tier} 会员已结束',
     });
     const n = makeNotification({
@@ -173,6 +175,8 @@ describe('notificationHeadline', () => {
 
   it('names the period an incomplete move was going to', () => {
     const tt = fakeT({
+      'membership.tier.pro': 'PRO',
+      'membership.tier.team': 'Team',
       'notifications.headline.membershipUpgradeIncomplete':
         'payment for your move to {tier} {period} was not completed',
       'membership.period.year': 'yearly',
@@ -199,6 +203,8 @@ describe('notificationHeadline', () => {
     // resolves to nothing, and an unresolved key is rendered verbatim — so
     // the user was shown a key name in the middle of a sentence.
     const tt = fakeT({
+      'membership.tier.pro': 'PRO',
+      'membership.tier.team': 'Team',
       'notifications.headline.membershipUpgradeIncomplete':
         'payment for your move to {tier} {period} was not completed',
       'notifications.headline.membershipUpgradeIncompleteNoPeriod':
@@ -279,16 +285,16 @@ describe('notificationHeadline', () => {
       rejected: '{credits} 积分的退款申请未通过',
     },
     'zh-TW': {
-      completed: '{credits} 點的退款已完成',
-      rejected: '{credits} 點的退款申請未通過',
+      completed: '{credits} 點數的退款已完成',
+      rejected: '{credits} 點數的退款申請未通過',
     },
     ja: {
       completed: '{credits} クレジットの返金が完了しました',
-      rejected: '{credits} クレジットの返金リクエストは承認されませんでした',
+      rejected: '{credits} クレジットの返金申請は承認されませんでした',
     },
     ko: {
       completed: '{credits} 크레딧 환불이 완료되었습니다',
-      rejected: '{credits} 크레딧 환불 요청이 승인되지 않았습니다',
+      rejected: '{credits} 크레딧 환불 신청이 승인되지 않았습니다',
     },
   };
 
@@ -447,5 +453,23 @@ describe('notificationHeadline', () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId('h')).toHaveTextContent('unknown.future_type');
+  });
+});
+
+describe('a membership notice names the tier as the membership page does (inner#2384)', () => {
+  it.each(LOCALE_CATALOGS)('%s', (tag, catalog) => {
+    try {
+      setLocale(tag);
+      const n = makeNotification({ type: 'membership.ended', payload: { fromTier: 'pro' } });
+      const { unmount } = render(
+        <MemoryRouter>
+          <span data-testid='tier'>{notificationHeadline(n, EMPTY_RESOLVED, sharedT)}</span>
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId('tier').textContent).toContain(readPath(catalog, 'membership.tier.pro') as string);
+      unmount();
+    } finally {
+      setLocale('en');
+    }
   });
 });

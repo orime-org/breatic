@@ -15,12 +15,13 @@ import {
   pickedCellsOf,
   type MiniToolOutput,
   type MiniToolSpec,
+  nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
 import { EMPTY_NODE_SIZE, MEDIA_FRAME_PX, PLANNED_BODY_MIN_PX, mediaNodeHeight } from '@web/spaces/canvas/group-geometry';
 import { GAP_PX, NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { gridTileRects } from '@web/spaces/canvas/mini-tool/grid-export';
-import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
+import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 
 /** A result's pixel size, when the run already knows it. */
 export interface OutputSize {
@@ -103,7 +104,7 @@ export function plannedOutputSizes(
 export function placeMiniToolOutput(output: MiniToolOutput, label: string, sourceName: string | undefined, x: number, y: number, size: OutputSize | undefined): PlacedOutput {
   return {
     output,
-    name: `${output.namePrefix}-${label}${sourceName ?? MODALITY_LABEL[output.modality]}`,
+    name: `${nodeNamePrefix(output.namePrefix)}-${label}${sourceName ?? modalityName(output.modality)}`,
     x, y, width: EMPTY_NODE_SIZE.width, height: nodeHeight(size),
     ...(size !== undefined && size.width > 0 && size.height > 0 && { size }),
   };

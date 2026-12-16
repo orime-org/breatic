@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a mode declares: its name and what it is for (#269). The material a
+ * What a mode declares: what it is for (#269); its name is in the locale
+ * catalogs (inner#2384). The material a
  * run needs is on each model (#2156), so a mode row carrying a source list is
  * refused while the catalog loads rather than read by nobody.
  */
@@ -12,47 +13,28 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { assertModesDeclared, parseModeConfig } from "../mode-config.js";
 
 describe("a mode's declaration", () => {
-  it("carries its label and what it is for", () => {
+  it("carries what it is for", () => {
     const config = parseModeConfig({
-      video: {
-        modes: {
-          first_last: { label: "first-last frame", description: "Interpolate between two frames." },
-        },
-      },
+      video: { modes: { first_last: { description: "Interpolate between two frames." } } },
     });
 
-    expect(config.video?.modes.first_last).toEqual({
-      label: "first-last frame",
-      description: "Interpolate between two frames.",
-    });
+    expect(config.video?.modes.first_last).toEqual({ description: "Interpolate between two frames." });
   });
 
   it("is refused when it still names the sources it needs", () => {
     expect(() =>
       parseModeConfig({
         video: {
-          modes: { i2v: { label: "image to video", description: "Animate.", sources: ["image"] } },
+          modes: { i2v: { description: "Animate.", sources: ["image"] } },
         },
       }),
     ).toThrow(/video\.i2v.*sources/s);
-  });
-
-  it("is refused when it has no label to put on a picker", () => {
-    expect(() =>
-      parseModeConfig({ image: { modes: { t2i: { description: "From words." } } } }),
-    ).toThrow(/image\.t2i/s);
-  });
-
-  it("is refused when its label is blank, which a picker would render as nothing", () => {
-    expect(() =>
-      parseModeConfig({ image: { modes: { t2i: { label: "", description: "From words." } } } }),
-    ).toThrow(/image\.t2i/s);
   });
 });
 
 describe("a model's mode", () => {
   const config = parseModeConfig({
-    image: { modes: { t2i: { label: "text to image", description: "From words." } } },
+    image: { modes: { t2i: { description: "From words." } } },
   });
 
   it("passes when the mode config declares every mode the models name", () => {
@@ -89,7 +71,7 @@ describe("the loader refuses what these checks refuse", () => {
    * @returns A `node:fs` double over those two files.
    */
   function fsWith(fixture: string): Record<string, unknown> {
-    const modes = ["video:", "  modes:", "    t2v:", "      label: text-to-video"].join("\n");
+    const modes = ["video:", "  modes:", "    t2v:", "      description: text-to-video"].join("\n");
     return {
       readdirSync: () => ["fixture.yaml"],
       existsSync: (path: string) => String(path).endsWith("modes.yaml"),
@@ -138,7 +120,7 @@ describe("a mode row with a key nobody reads", () => {
     // A misspelled `sources` read as needing no material, which takes the
     // enqueue gate off every model declaring that mode.
     expect(() =>
-      parseModeConfig({ video: { modes: { i2v: { label: "x", source: ["image"] } } } }),
+      parseModeConfig({ video: { modes: { i2v: { description: "x", source: ["image"] } } } }),
     ).toThrow(/source/);
   });
 });

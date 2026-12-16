@@ -170,3 +170,13 @@ describe("a copy while it is being copied", () => {
     expect((await listSpaceTasks(admin, copy.id, spaceId)).tasks).toEqual([]);
   });
 });
+
+describe("a copy's first Space name (inner#2384)", () => {
+  it("keeps the name its source stored for the first Space, whoever copies it", async () => {
+    const { admin, projectId } = await adminWithProject();
+    await sql`UPDATE projects SET initial_space_name = '画布' WHERE id = ${projectId}`;
+    const copy = await projectService.duplicate(projectId, admin);
+    const [row] = await sql<{ name: string | null }[]>`SELECT initial_space_name AS name FROM projects WHERE id = ${copy.id}`;
+    expect(row?.name).toBe("画布");
+  });
+});

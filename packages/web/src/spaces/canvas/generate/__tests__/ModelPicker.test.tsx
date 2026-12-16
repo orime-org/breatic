@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
-import type { ModelEntry } from '@breatic/shared';
+import { act, screen, fireEvent } from '@testing-library/react';
+import { setLocale, setModelWords, type ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
@@ -61,7 +61,7 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     render(<ModelPicker models={[happyWan]} value={happyWan.name} onChange={() => {}} />);
     const trigger = screen.getByTestId('generate-model-trigger');
     expect(trigger).toHaveTextContent(/^HappyWan$/);
-    expect(trigger).toHaveClass('max-w-[8rem]');
+    expect(trigger).toHaveClass('max-w-[12rem]');
   });
 
   it('joins a variant onto a name only where the list holds two models of that name', () => {
@@ -77,6 +77,20 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
   });
 
 
+  it('renames a variant when the interface language changes with the picker on screen (inner#2384)', () => {
+    const song = { ...model('m-song', 'Mureka V9.5'), variant: 'Song' };
+    const bgm = { ...model('m-bgm', 'Mureka V9.5'), variant: 'BGM' };
+    setModelWords('zh-CN', { values: { Song: '歌曲', BGM: '背景音乐' } });
+    render(<ModelPicker models={[song, bgm]} value='m-song' onChange={() => {}} />);
+    expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('Mureka V9.5 Song');
+    try {
+      act(() => setLocale('zh-CN'));
+      expect(screen.getByTestId('generate-model-trigger')).toHaveTextContent('Mureka V9.5 歌曲');
+    } finally {
+      act(() => setLocale('en'));
+    }
+  });
+
   it('keeps the chosen row’s description readable on its fill, the others muted until hovered (inner#2192)', () => {
     const described = [model('a', 'Alpha', 'first'), model('b', 'Beta', 'second')];
     render(<ModelPicker models={described} value='a' onChange={() => {}} />);
@@ -87,7 +101,7 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
 
   it('keeps its width when the row runs short, so the model name stays readable (inner#2192)', () => {
     render(<ModelPicker models={MODELS} value='nano_banana_pro' onChange={() => {}} />);
-    expect(screen.getByTestId('generate-model-trigger')).toHaveClass('shrink-0', 'max-w-[8rem]');
+    expect(screen.getByTestId('generate-model-trigger')).toHaveClass('shrink-0', 'max-w-[12rem]');
   });
 
   it('shows the current model’s display name on the trigger', () => {
