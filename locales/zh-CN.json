@@ -1330,7 +1330,7 @@
         "no_credits": "没有可用积分。",
         "credits_held": "积分正被运行中的任务冻结。",
         "declined": "模型拒绝了这次请求。",
-        "content_blocked": "内容没有通过模型的审核。{said, select, none {} other {模型的原话：「{said}」。}}请修改提示词或素材后再试。",
+        "content_blocked": "内容没有通过模型的审核。{said, select, none {} other {模型的原话：「{said}」。}}请修改提示词或文件后再试。",
         "generation_failed": "{said, select, none {{model} 没有完成这次生成，请再试一次。} other {{model} 没有完成这次生成。模型的原话：「{said}」。请再试一次。}}",
         "media_refused": "模型不接受这个文件。",
         "tool_failed": "工具没能处理这个文件。",

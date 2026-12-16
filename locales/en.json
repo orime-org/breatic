@@ -1330,7 +1330,7 @@
         "no_credits": "No credits available.",
         "credits_held": "Credits are held by running tasks.",
         "declined": "The model declined this request.",
-        "content_blocked": "This content did not pass the model's review.{said, select, none {} other { The model said: “{said}”}} Change the prompt or the source files and try again.",
+        "content_blocked": "This content did not pass the model's review.{said, select, none {} other { The model said: “{said}”}} Change the prompt or the files and try again.",
         "generation_failed": "{said, select, none {{model} did not finish this generation. Try again.} other {{model} did not finish this generation. The model said: “{said}” Try again.}}",
         "media_refused": "The model would not take this file.",
         "tool_failed": "The tool could not process this file.",

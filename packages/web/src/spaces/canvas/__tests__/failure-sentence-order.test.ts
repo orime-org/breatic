@@ -13,23 +13,23 @@ const SAID = 'Flagged';
 
 const EXPECTED = {
   en: {
-    content_blocked: 'This content did not pass the model\'s review. The model said: “Flagged” Change the prompt or the source files and try again.',
+    content_blocked: 'This content did not pass the model\'s review. The model said: “Flagged” Change the prompt or the files and try again.',
     generation_failed: 'GPT Image did not finish this generation. The model said: “Flagged” Try again.',
   },
   'zh-CN': {
-    content_blocked: '内容没有通过模型的审核。模型的原话：「Flagged」。请修改提示词或素材后再试。',
+    content_blocked: '内容没有通过模型的审核。模型的原话：「Flagged」。请修改提示词或文件后再试。',
     generation_failed: 'GPT Image 没有完成这次生成。模型的原话：「Flagged」。请再试一次。',
   },
   'zh-TW': {
-    content_blocked: '內容沒有通過模型的審核。模型的原話：「Flagged」。請修改提示詞或素材後再試。',
+    content_blocked: '內容沒有通過模型的審核。模型的原話：「Flagged」。請修改提示詞或檔案後再試。',
     generation_failed: 'GPT Image 沒有完成這次生成。模型的原話：「Flagged」。請再試一次。',
   },
   ja: {
-    content_blocked: 'この内容はモデルの審査を通過しませんでした。モデルのメッセージ：「Flagged」。プロンプトまたは素材を変更して、もう一度お試しください。',
+    content_blocked: 'この内容はモデルの審査を通過しませんでした。モデルのメッセージ：「Flagged」。プロンプトまたはファイルを変更して、もう一度お試しください。',
     generation_failed: 'GPT Image はこの生成を完了できませんでした。モデルのメッセージ：「Flagged」。もう一度お試しください。',
   },
   ko: {
-    content_blocked: '이 콘텐츠는 모델의 심사를 통과하지 못했습니다. 모델 메시지: “Flagged”. 프롬프트나 소재를 수정한 후 다시 시도하세요.',
+    content_blocked: '이 콘텐츠는 모델의 심사를 통과하지 못했습니다. 모델 메시지: “Flagged”. 프롬프트나 파일을 수정한 후 다시 시도하세요.',
     generation_failed: 'GPT Image이(가) 이번 생성을 완료하지 못했습니다. 모델 메시지: “Flagged”. 다시 시도하세요.',
   },
 } as const;
