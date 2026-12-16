@@ -33,6 +33,12 @@ import { PreviewImg } from '@web/components/PreviewImg';
 /**
  * The params pill every Generate panel draws in its footer (image, video,
  * audio): one look and one width cap, so the three read as the same control.
+ * In a full footer it gives way only once the mode pill has: the settings it
+ * summarises (duration, resolution) show nowhere else, and the run button
+ * still has to stay inside a narrow panel. Flex shrinks every shrinkable item
+ * in proportion; the mode pill's factor is a million times this one, so this
+ * pill's share stays under a layout unit (no ellipsis) until the mode pill
+ * reaches its minimum and stops, and then this one takes the rest.
  */
 export const PARAMS_PILL_CLASS =
   'flex h-8 min-w-0 max-w-[150px] items-center gap-1 rounded-full border border-border bg-background ' +

@@ -13,6 +13,7 @@
     "licences": "tsx src/generate-licence-notice.ts"
   },
   "devDependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.16",
     "@breatic/eslint-rules": "workspace:*",
     "@types/node": "catalog:",
     "anti-trojan-source": "^1.12.1",

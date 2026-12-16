@@ -34,6 +34,24 @@ export const SpaceTypeSchema = z.enum(["canvas", "document", "timeline", "3d", "
 export type SpaceType = z.infer<typeof SpaceTypeSchema>;
 
 /**
+ * The catalog key of a Space type's name, as the create-Space picker shows it:
+ * the name a new Space of that type is given, in its creator's interface
+ * language (inner#2384).
+ * @param type - The Space type.
+ * @returns The catalog key.
+ */
+export function spaceTypeNameKey(type: SpaceType): string {
+  switch (type) {
+    case "3d":
+      return "spaces.kind.threeD";
+    case "web_animation":
+      return "spaces.kind.webAnimation";
+    default:
+      return `spaces.kind.${type}`;
+  }
+}
+
+/**
  * Whether a Space of this type has content the Agent can read. A Timeline's,
  * a 3D Space's or a Motion Space's cannot: only its name and type are known.
  * @param type - The Space's type.

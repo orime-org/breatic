@@ -35,6 +35,10 @@ describe('SpaceKindPicker while the web offers no Motion (inner#2246)', () => {
   });
 });
 
+/** The glossary names of the Timeline and Motion Space types in each language (inner#2384); 3D reads 3D everywhere. */
+const TIMELINE_NAME = { en: 'Timeline', 'zh-CN': '时间线', 'zh-TW': '時間軸', ja: 'タイムライン', ko: '타임라인' } as const;
+const MOTION_NAME = { en: 'Motion', 'zh-CN': '动画', 'zh-TW': '動畫', ja: 'アニメーション', ko: '애니메이션' } as const;
+
 describe('SpaceKindPicker', () => {
   it('renders the four space-type cards inside a labelled radiogroup', () => {
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
@@ -74,18 +78,18 @@ describe('SpaceKindPicker', () => {
     expect(within(screen.getByTestId('space-kind-3d')).getByText('3D', { exact: true })).toBeInTheDocument();
   });
 
-  it.each(LOCALE_CATALOGS)('labels the web animation type as Motion in %s', (locale) => {
+  it.each(LOCALE_CATALOGS)('labels the web animation type by the glossary name of Motion in %s', (locale) => {
     setLocale(locale);
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
-    expect(within(screen.getByTestId('space-kind-web_animation')).getByText('Motion', { exact: true })).toBeInTheDocument();
+    expect(within(screen.getByTestId('space-kind-web_animation')).getByText(MOTION_NAME[locale], { exact: true })).toBeInTheDocument();
   });
 
-  it.each(LOCALE_CATALOGS)('shows DEV on 3D, Timeline and Motion while keeping type names in %s', (locale) => {
+  it.each(LOCALE_CATALOGS)('shows DEV on 3D, Timeline and Motion while naming each type in %s', (locale) => {
     setLocale(locale);
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
     const markers = within(screen.getByRole('radiogroup')).getAllByText('DEV', { exact: true });
     expect(markers).toHaveLength(3);
-    for (const [type, name] of [['3d', '3D'], ['timeline', 'Timeline'], ['web_animation', 'Motion']]) {
+    for (const [type, name] of [['3d', '3D'], ['timeline', TIMELINE_NAME[locale]], ['web_animation', MOTION_NAME[locale]]]) {
       const card = screen.getByTestId(`space-kind-${type}`);
       expect(within(card).getByText(name, { exact: true })).toBeVisible();
       expect(within(card.parentElement!).getByText('DEV', { exact: true })).toBeVisible();

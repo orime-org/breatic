@@ -135,7 +135,7 @@ function controlFor(
   // A step of zero or one that runs backwards leaves a control with no reachable
   // stop, and an empty range leaves it with exactly one.
   if (step <= 0 || max <= min) return null;
-  // The positions the model names in its value_labels, in English.
+  // The positions the model names in its value_labels.
   const stops = rangeStops(descriptor);
   return {
     name,

@@ -9,18 +9,7 @@ import {
   CREATABLE_NODE_TYPES,
   type CreatableNodeType,
 } from '@web/spaces/canvas/node-factory';
-import { MODALITY_ICONS } from '@web/spaces/canvas/nodes/_shared/modality';
-
-/**
- * i18n label key per creatable type — reuses the existing `canvas.handle.*`
- * node labels (present in all 5 locales) rather than minting new keys.
- */
-const NODE_LABEL_KEY: Record<CreatableNodeType, string> = {
-  text: 'canvas.handle.nodeText',
-  image: 'canvas.handle.nodeImage',
-  audio: 'canvas.handle.nodeAudio',
-  video: 'canvas.handle.nodeVideo',
-};
+import { MODALITY_ICONS, modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 
 /** The default for `disabledTypes`: one stable empty list. */
 const NONE_DISABLED: readonly CreatableNodeType[] = [];
@@ -56,7 +45,8 @@ export function CreatableNodeMenuItems({
   types = CREATABLE_NODE_TYPES,
   disabledTypes = NONE_DISABLED,
 }: CreatableNodeMenuItemsProps): React.JSX.Element {
-  const t = useTranslation();
+  // The node names read the interface language, so the menu re-renders when it changes.
+  useTranslation();
   return (
     <>
       {types.map((type) => {
@@ -73,7 +63,7 @@ export function CreatableNodeMenuItems({
             onSelect={() => onPick(type)}
           >
             <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
-            {t(NODE_LABEL_KEY[type])}
+            {modalityName(type)}
           </DropdownMenuItem>
         );
       })}

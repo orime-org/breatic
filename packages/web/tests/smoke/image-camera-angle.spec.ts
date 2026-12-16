@@ -15,6 +15,8 @@
  *   pnpm --filter @breatic/web test:smoke
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
@@ -33,6 +35,18 @@ let spaceId = '';
 let source = '';
 
 /** The distance slider shows each step by its name alone. */
+/**
+ * A model value name as the given interface language shows it (inner#2384).
+ * @param lang - The interface language.
+ * @param value - The value name the model yaml writes in English.
+ * @returns Its name on screen in that language.
+ */
+function shownValue(lang: string, value: string): string {
+  if (lang === 'en') return value;
+  const catalog = JSON.parse(readFileSync(resolve(__dirname, `../../../../locales/model-catalog/${lang}.json`), 'utf8')) as { values: Record<string, string> };
+  return catalog.values[value] ?? value;
+}
+
 const DISTANCE: Readonly<Record<string, number>> = { 'Close-up': 0, 'Medium shot': 1, 'Wide shot': 2 };
 
 /**
@@ -154,8 +168,8 @@ test('lays every step name under the sliders out apart and inside the panel, and
       await expect(page.getByTestId('lang-popover')).toHaveCount(0);
       await openTool(page, source, 'image.angle');
       await expect(page.getByTestId('generate-camera-angle')).toBeVisible({ timeout: 15_000 });
-      // Values read in English whatever the interface language.
-      await expect(page.getByTestId('generate-camera-angle-pose')).toHaveText('Front · Eye level · Medium shot');
+      // Value names read in the interface language.
+      await expect(page.getByTestId('generate-camera-angle-pose')).toHaveText(['Front', 'Eye level', 'Medium shot'].map((value) => shownValue(lang, value)).join(' · '));
       const layout = await page.evaluate(() => {
         const box = (el: Element): DOMRect => el.getBoundingClientRect();
         const pose = document.querySelector('[data-testid="generate-camera-angle-pose"]');
@@ -177,6 +191,18 @@ test('lays every step name under the sliders out apart and inside the panel, and
         };
       });
       expect({ lang, ...layout }).toEqual({ lang, poseCut: false, overlaps: [], outside: [] });
+      await page.keyboard.press('Escape');
+      // Relight names its light's height on the same kind of slider.
+      await openTool(page, source, 'image.relight');
+      await expect(page.locator('[data-testid*="light_elevation-stop-"]').first()).toBeVisible({ timeout: 15_000 });
+      const lightOverlaps = await page.evaluate(() =>
+        ['light_azimuth', 'light_elevation'].flatMap((name) => {
+          const stops = [...document.querySelectorAll(`[data-testid*="${name}-stop-"]`)];
+          return stops.slice(1).flatMap((stop, i) =>
+            stop.getBoundingClientRect().left < stops[i]!.getBoundingClientRect().right ? [`${stops[i]!.textContent} | ${stop.textContent}`] : []);
+        }),
+      );
+      expect({ lang, lightOverlaps }).toEqual({ lang, lightOverlaps: [] });
       await page.keyboard.press('Escape');
     }
   } finally {

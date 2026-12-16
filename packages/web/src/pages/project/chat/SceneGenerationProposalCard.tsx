@@ -5,6 +5,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Box } from 'lucide-react';
+import { generationModeKey, getLocale, modelValueName } from '@breatic/shared';
 import type { SceneGenerationProposal } from '@breatic/shared';
 
 import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
@@ -17,7 +18,7 @@ import { ProposalAction, ProposalActions } from '@web/pages/project/chat/Proposa
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { ownControlSummary, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
-import { SCENE_MODE_LABELS, fillFromProposal } from '@web/spaces/three-d/scene-generation';
+import { fillFromProposal } from '@web/spaces/three-d/scene-generation';
 import { useSceneProposals } from '@web/stores/scene-proposals';
 
 /**
@@ -57,6 +58,8 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
   } else if (projectId === undefined || !plan.isPending) {
     costText = t('chat.sceneProposal.credits', { credits: formatCreditAmount(proposal.credits) });
   }
+  // Value names read the active locale, so the settings line is rebuilt when it changes (inner#2384).
+  const locale = getLocale();
   const settings = React.useMemo(() => {
     if (entry === undefined) return [];
     /**
@@ -74,7 +77,8 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
     const named = (name: string, value: string): string => t('chat.sceneProposal.setting', { name, value });
     // The tool resolved the params already.
     return ownControlSummary(entry, proposal.mode, proposal.params, nameOf, MAIN_SETTING, named, t('canvas.generatePanel.switchOff'));
-  }, [entry, proposal.mode, proposal.params, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale
+  }, [entry, proposal.mode, proposal.params, locale]);
   const needScene = t('chat.sceneProposal.needScene');
   const open = React.useCallback((): void => {
     if (!listening) {
@@ -88,10 +92,10 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
     {proposal.rationale ? <div className='text-xs text-muted-foreground'>{proposal.rationale}</div> : null}
     <div className='flex flex-col gap-2 rounded-chrome border border-border p-2 text-xs'>
       <div className='flex flex-wrap items-center gap-x-1.5 gap-y-1'>
-        <span className='font-medium text-foreground'>{SCENE_MODE_LABELS[proposal.mode]}</span>
+        <span className='font-medium text-foreground'>{t(generationModeKey(proposal.mode))}</span>
         <span className='text-muted-foreground'>·</span>
         <span className='text-muted-foreground'>{entry?.display_name ?? proposal.model}</span>
-        {entry?.variant ? <span className='text-muted-foreground'>{`· ${entry.variant}`}</span> : null}
+        {entry?.variant ? <span className='text-muted-foreground'>{`· ${modelValueName(entry.variant)}`}</span> : null}
         {costDetail !== undefined && costText !== undefined
           ? <CreditLine text={costText} detail={costDetail} testId='scene-proposal-cost' className='ml-auto' />
           : <span className='ml-auto tabular-nums text-muted-foreground'>{costText}</span>}

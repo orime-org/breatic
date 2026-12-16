@@ -1575,6 +1575,9 @@ importers:
       '@breatic/eslint-rules':
         specifier: workspace:*
         version: link:../eslint-rules
+      '@formatjs/icu-messageformat-parser':
+        specifier: ^3.5.16
+        version: 3.5.16
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.1

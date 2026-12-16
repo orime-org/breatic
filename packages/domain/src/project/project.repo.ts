@@ -631,6 +631,8 @@ type Tx = PgTransaction<any, any, any>;
  *   app-side, NOT unique)
  * @param spaceType - Initial Space type stored on the row; collab seeds
  *   the first Space's content doc of this type on first load
+ * @param initialSpaceName - The first Space's name, as its creator's
+ *   screen names the type; collab names the Space with it on first load
  * @param description - Optional description
  * @returns The freshly created project entity
  */
@@ -641,6 +643,7 @@ export async function createProject(
   name: string,
   slug: string,
   spaceType: SpaceType,
+  initialSpaceName: string,
   description?: string,
 ): Promise<ProjectEntity> {
   const inserted = await tx
@@ -651,6 +654,7 @@ export async function createProject(
       name,
       slug,
       initialSpaceType: spaceType,
+      initialSpaceName,
       description,
     })
     .returning();
@@ -759,6 +763,7 @@ export async function duplicateProject(
       // A source with no meta document is seeded only after its first open.
       // Keep its chosen kind so that copying before that open cannot reset it.
       initialSpaceType: sql`(SELECT ${projects.initialSpaceType} FROM ${projects} WHERE ${projects.id} = ${source.id})`,
+      initialSpaceName: sql`(SELECT ${projects.initialSpaceName} FROM ${projects} WHERE ${projects.id} = ${source.id})`,
       // Being copied until collab records the completion (inner#1706).
       duplicatedFromId: source.id,
     })

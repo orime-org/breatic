@@ -51,7 +51,7 @@ describe("video tool limits in the guide", () => {
   });
 
   it("states the erase range from the eraser's provider rejects", () => {
-    expect(renderProductGuide()).toContain("Erase takes a range of 2–7 s");
+    expect(renderProductGuide()).toContain('"Erase" takes a range of 2–7 s');
   });
 
   it("states the expand duration and long side the config sets", () => {

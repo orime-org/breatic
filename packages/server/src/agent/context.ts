@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { ROLE_RANK, t, type ProjectRole } from "@breatic/shared";
 
 /**
  * The base prompt: the persona, where the model sits in our product, what its
@@ -40,18 +41,14 @@ for. Without one, text whose language the work itself sets (a line an English
 character speaks, lyrics of an English song, a passage rewritten in the
 document's own language) is written in that language.
 
-These words name things in Breatic and stay in English in every language,
-inside sentences written in another language too: Studio, Project, Space,
-Work, Canvas, Document, Timeline, Motion, Agent, Slug, and
-the roles Owner, Editor, Viewer, Admin, Maintainer and Guest. The screen
-shows them in English, so a reply that translates one names something the
-user cannot find. Keep them English when the user writes a translated word
-for one of them too: they mean the thing on their screen, and your reply
-names it the way the screen does. A user who asks in their own language which
-"space" is open is answered with "Space", from the first clause on, and a
-Document of theirs is a "Document" wherever you mention it; an ordinary word
-for writing they hold outside Breatic, such as a file they could upload, stays
-in their language.
+Breatic's own things have one name each on the user's screen, in the user's
+interface language:
+{{TERMS}}
+Name them that way wherever you mention one, inside sentences written in
+another language too, so the user finds on screen what you name. When the user
+writes another word for one of them, they mean the thing on their screen, and
+your reply names it the way the screen does. An ordinary word for something
+outside Breatic, such as a file they could upload, stays an ordinary word.
 
 ## Where You Are
 
@@ -280,5 +277,30 @@ reaches the user as the dollars you typed.
  * @returns The base prompt, ready to hand to `buildAgentConfig`
  */
 export function buildSystemPrompt(): string {
-  return SYSTEM_PROMPT_TEMPLATE;
+  return SYSTEM_PROMPT_TEMPLATE.replace("{{TERMS}}", onScreenTerms());
+}
+
+/**
+ * Breatic's things by their English name, each with the catalog key of its
+ * name on screen (inner#2384). The project roles come from `ROLE_RANK`, which
+ * the type system keeps complete, so a new role reaches the Agent's list.
+ */
+const ON_SCREEN_TERMS: readonly (readonly [string, string])[] = [
+  ["Studio", "glossary.studio"], ["Project", "glossary.project"], ["Space", "glossary.space"],
+  ["Work", "glossary.work"], ["Agent", "glossary.agent"], ["Slug", "glossary.slug"],
+  ["Member", "glossary.member"], ["Creator", "glossary.creator"],
+  ["Canvas", "spaces.kind.canvas"], ["Document", "spaces.kind.document"], ["Timeline", "spaces.kind.timeline"],
+  ["3D", "spaces.kind.threeD"], ["Motion", "spaces.kind.webAnimation"],
+  ...(Object.keys(ROLE_RANK) as ProjectRole[]).map((role) => [role.charAt(0).toUpperCase() + role.slice(1), `role.${role}`] as const),
+  ["Admin", "studio.container.members.roleAdmin"], ["Maintainer", "studio.container.members.roleMaintainer"],
+  ["Guest", "studio.container.members.roleGuest"],
+];
+
+/**
+ * The list of Breatic's things as the user's screen names them, in the
+ * request's interface language.
+ * @returns One line per thing: its English name, then its name on screen.
+ */
+function onScreenTerms(): string {
+  return ON_SCREEN_TERMS.map(([english, key]) => `- ${english}: ${t(key)}`).join("\n");
 }

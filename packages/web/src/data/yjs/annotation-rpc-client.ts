@@ -11,6 +11,7 @@
  * ordinary document update, so nothing here writes the document.
  */
 
+import { checkStaleRelease } from '@web/data/deployment/stale-release';
 import {
   AnnotationRpcResponseSchema,
   COLLAB_DOCUMENT_TOO_LARGE_REASON,
@@ -123,7 +124,9 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
     throw new AnnotationRpcUnanswered(`${write.type} (id=${id}) answered ${response.data.error.code}`);
   }
   if (response.data.ok) return response.data.result;
-  const { code, message } = response.data.error;
+  const { code, message, reason } = response.data.error;
+  // A page from an older release offers the update instead of a write failure (inner#2384).
+  if (await checkStaleRelease(reason)) throw new AnnotationWriteRefused(code, message);
   toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
   throw new AnnotationWriteRefused(code, message);
 }

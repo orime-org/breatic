@@ -31,8 +31,8 @@ describe('the template style words in every locale', () => {
 
   it('writes the Simplified Chinese words the design gives', () => {
     const zh = LOCALE_CATALOGS.find(([locale]) => locale === 'zh-CN')?.[1];
-    expect(readPath(zh, 'canvas.template.styleRemove.film-styles')).toBe('去掉画风');
-    expect(readPath(zh, 'canvas.template.styleRemove.impact-accents')).toBe('去掉视觉重音');
-    expect(readPath(zh, 'canvas.template.styleEdited')).toBe('{name} · 已改');
+    expect(readPath(zh, 'canvas.template.styleRemove.film-styles')).toBe('移除画风');
+    expect(readPath(zh, 'canvas.template.styleRemove.impact-accents')).toBe('移除视觉重音');
+    expect(readPath(zh, 'canvas.template.styleEdited')).toBe('{name} · 已编辑');
   });
 });
