@@ -3,8 +3,8 @@
 
 /**
  * Seedance 2.5 drafts (inner#2410): the Draft switch holds a run at 480p, a node showing a draft carries its days
- * left, its generation panel makes the 1080p or 4K final from it in one press, a run of several drafts marks each
- * result, and the Extend tool offers the same switch.
+ * left, its generation panel makes the 1080p or 4K final from it in one press, and a run of several drafts marks
+ * each result.
  *
  * The switch shows only where our gateway runs the model, so the catalog is answered here as such a deployment's, as
  * relaxed-moderation.spec.ts does. No model is called: every run request is answered by the case itself.
@@ -18,7 +18,7 @@ import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
-import { openTool, seedNode } from '../helpers/mini-tool';
+import { seedNode } from '../helpers/mini-tool';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 
@@ -305,34 +305,4 @@ test('every draft result is marked, and picking the second puts its draft on the
   await node.getByTestId('node-result-1').click();
   await expect.poll(() => documentDraft(page, where, nodeId), { message: 'the node shows the second draft' }).toEqual(second);
   await expect(node.getByTestId('draft-badge')).toBeVisible();
-});
-
-test('the Extend tool offers the Draft switch, holds 480p and sends a draft run', async ({ page }) => {
-  const sent = await answerPosts(page, '/mini-tools', 409, 'stopped by the test');
-  const where = await openCanvas(page);
-  const source = randomUUID();
-  await seedNode(page, where, source, 'video', 0, {
-    content: 'https://smoke-media.test/source.mp4', mimeType: 'video/mp4', mediaWidth: 1280, mediaHeight: 720, duration: 5,
-  });
-  await openTool(page, source, 'video.extend');
-
-  const toggle = page.getByTestId('generate-param-draft-toggle');
-  await expect(toggle).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId('generate-param-draft-toggle-hint')).toContainText('480p');
-  await expect(page.getByTestId('mini-tool-draft-note')).toHaveCount(0);
-  await toggle.click();
-  await expect(toggle).toBeChecked();
-  await expect(page.getByTestId('generate-param-resolution-option-480p'), 'the draft holds 480p').toHaveAttribute('aria-current', 'true');
-  for (const other of ['720p', '1080p', '4k']) {
-    await expect(page.getByTestId(`generate-param-resolution-option-${other}`), `${other} is held`).toHaveAttribute('aria-disabled', 'true');
-  }
-  await expect(page.getByTestId('mini-tool-draft-note')).toBeVisible();
-
-  await page.getByTestId('mini-tool-prompt').fill('the boat sails on');
-  const run = page.getByTestId('mini-tool-run');
-  await expect(run).toBeEnabled({ timeout: 15_000 });
-  await run.click();
-  await expect.poll(() => sent.length).toBeGreaterThan(0);
-  expect(sent[0]?.tool).toBe('video.extend');
-  expect(sent[0]?.params, 'the run asks for a 480p draft').toMatchObject({ draft: true, resolution: '480p' });
 });

@@ -1172,8 +1172,7 @@
       "draft": {
         "hint": "480p, {days}일 이내에 최종본을 만들 수 있습니다",
         "badge": "초안 · {days}일 남음",
-        "badgeExpired": "초안 · 만료됨",
-        "toolNote": "초안은 새 노드에 만들어집니다. 그 노드의 생성 패널에서 최종본을 만드세요."
+        "badgeExpired": "초안 · 만료됨"
       },
       "draftFinal": {
         "title": "초안으로 최종본 만들기",

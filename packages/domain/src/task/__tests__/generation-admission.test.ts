@@ -597,19 +597,6 @@ describe("admitting a generation request", () => {
       expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
     });
 
-    it("estimates and queues the final of an extend draft with the source clip joined to the new part", async () => {
-      h.getTask.mockResolvedValue(draftRow(2, {
-        model: "seedance-2.5-video-extend",
-        params: { prompt: "continue", draft: true, duration: 5, video: "https://cdn.test/source.mp4", resolution: "480p" },
-      }));
-      h.findLiveByStorageKey.mockImplementation(async (key: string) => (key === "source.mp4" ? { durationSeconds: 10 } : null));
-      const admitted = await admit(final());
-      expect(admitted.outcome).toBe("admitted");
-      const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 15, video_seconds: 10 };
-      expect((h.estimateTaskCredits.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
-      expect((h.queueAdd.mock.calls[0]?.[1] as { params: Record<string, unknown> }).params).toEqual(exact);
-    });
-
     it("keeps the draft's own ratio over one the request sent", async () => {
       const admitted = await admit({
         task_type: "video",

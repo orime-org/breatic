@@ -700,7 +700,6 @@
     "keys": [
       "canvas.generatePanel.draft.badge",
       "canvas.generatePanel.draft.badgeExpired",
-      "canvas.generatePanel.draft.toolNote",
       "canvas.generatePanel.draftFinal.expired",
       "canvas.generatePanel.draftFinal.note",
       "canvas.generatePanel.draftFinal.title",

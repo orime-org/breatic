@@ -15,7 +15,7 @@ import { parse } from "yaml";
 
 import { resolveParams, type ResolvableModel } from "@shared/param-resolution.js";
 
-const DRAFTABLE = ["seedance-2.5-text-to-video", "seedance-2.5-image-to-video", "seedance-2.5-video-extend"] as const;
+const DRAFTABLE = ["seedance-2.5-text-to-video", "seedance-2.5-image-to-video"] as const;
 const file = resolve(import.meta.dirname, "../../../../config/models/video/models.yaml");
 const models = (parse(readFileSync(file, "utf-8")) as { models: Array<ResolvableModel & { name: string }> }).models;
 
