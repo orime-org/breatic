@@ -1125,7 +1125,9 @@ async function retakeCase(page: Page, label: string, span: { start: number; end:
     await start.press('Tab');
     await expect(start).toHaveValue(String(span.start));
     await expect(end).toHaveValue(String(span.end));
-    await c.page.getByPlaceholder('Describe what happens in this range').fill('He turns to the camera and waves, then keeps walking.');
+    // The length reads the stored span, so it shows the typed times were taken when each field was left.
+    await expect(c.page.getByTestId('video-range-length')).toHaveText(`${String(span.end - span.start)} s`);
+    await c.page.getByPlaceholder(/^What happens in this range/).fill('He turns to the camera and waves, then keeps walking.');
     const made = await run(c, 1);
     await c.page.keyboard.press('Escape');
     const [retaken] = await stored(c, made);
