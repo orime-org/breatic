@@ -66,14 +66,15 @@ export function useGenerating(spaceId: string, nodeId: string): boolean {
  * @param opts.panelKind - Which Generate panel the press came from.
  * @param opts.buildPayload - Builds the request body at the press.
  * @param opts.keyPlan - The Project's key plan as the panel read it; a run asking relaxed moderation from mainland China
- *   is stopped here (inner#2429).
+ *   is stopped here (inner#2429). Required, so a panel that sends relaxed moderation cannot leave it out; one whose
+ *   request never carries it passes undefined.
  */
 export function submitGeneration(opts: {
   spaceId: string;
   nodeId: string;
   panelKind: GeneratePanelKind;
   buildPayload: () => TaskCreateInput;
-  keyPlan?: KeyPlan | undefined;
+  keyPlan: KeyPlan | undefined;
 }): void {
   void runOnce(generateIntent(opts.spaceId, opts.nodeId), {
     scope: 'generate',

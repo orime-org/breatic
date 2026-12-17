@@ -82,6 +82,8 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
       spaceId,
       nodeId,
       panelKind: 'generateVideo',
+      // A final sends no relaxed moderation; the server judges it by its draft's.
+      keyPlan: undefined,
       // The draft the node shows at the press, read live: a collaborator may have picked another result since.
       buildPayload: () => {
         const shown = validDraft((readCanvasGraph(projectId, spaceId).nodes.find((n) => n.id === nodeId)?.data as { draft?: unknown } | undefined)?.draft) ?? draft;

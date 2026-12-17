@@ -611,6 +611,8 @@ function AudioGeneratePanelBody({
       spaceId,
       nodeId,
       panelKind: 'generateAudio',
+      // No audio model has relaxed moderation.
+      keyPlan: undefined,
       // The same build a proposal card's run makes for this node (inner#2193):
       // the mode the view model above was built for, its own slots so a pick
       // made for the other mode cannot ride along, and the lyrics only on a
