@@ -106,6 +106,34 @@ const STEMS = {
   params: { audio: { fill: "tool", accepts: "audio" } },
 };
 const OUR_AUDIO = "https://assets.example.com/a/abc.m4a";
+// inner#2441: the upscale ways' own models, as the catalog serves them.
+const NATURAL = {
+  name: "clarity-flux-upscaler",
+  takes_prompt: false,
+  params: {
+    image: { fill: "tool", accepts: "image" },
+    target_megapixels: { fill: "tool", default: 4, min: 1, max: 64 },
+    creativity: { fill: "tool", default: 0, min: -10, max: 10 },
+  },
+};
+const LOSSLESS = {
+  name: "bria-increase-resolution",
+  takes_prompt: false,
+  params: {
+    image: { fill: "tool", accepts: "image" },
+    desired_increase: { fill: "tool", values: [2, 4], default: 2, max_result_pixels: 67_108_864 },
+    preserve_alpha: { fill: "tool", values: [true, false], default: true },
+  },
+};
+const CREATIVE = {
+  name: "flux-3-video-upscale",
+  takes_prompt: true,
+  params: {
+    video: { fill: "tool", accepts: "video", max_total_duration: 20, max_bytes: 52_428_800, containers: ["mp4"] },
+    upscale_factor: { fill: "tool", default: 2, min: 1.5, max: 3 },
+    creativity: { fill: "tool", values: [0, 1], default: 1 },
+  },
+};
 
 /**
  * Post one mini-tool request.
@@ -135,8 +163,8 @@ describe("POST /mini-tools", () => {
       keyFromUrl: (url: string) => (url.startsWith("https://assets.example.com/") ? url.slice(27) : null),
     });
     vi.mocked(modelCatalog.getModelCatalog).mockReturnValue({
-      image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, QUICK_EDIT],
-      video: [],
+      image: [CRYSTAL, GENFILL, SEEDREAM, RELIGHT, RESTYLE, QUICK_EDIT, NATURAL, LOSSLESS],
+      video: [CREATIVE],
       audio: [VOCALS, STEMS],
       tts: [],
       three_d: [],
@@ -445,6 +473,86 @@ describe("POST /mini-tools", () => {
     });
 
     expect(res.status).toBe(422);
+    expect(mocks.taskService.create).not.toHaveBeenCalled();
+  });
+
+  // inner#2441 design §4: each upscale way runs its own model on its own settings.
+  it("runs the lossless way on its own model with only its settings, keeping the pick on the task", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("image"), width: 1600, height: 900, mimeType: "image/png" } as never);
+    const res = await post({
+      tool: "image.upscale",
+      node_ids: [NODE_A],
+      source: { url: "https://assets.example.com/i/a.png" },
+      params: { method: "lossless", desired_increase: 2, preserve_alpha: true },
+    });
+    expect(res.status).toBe(201);
+    const call = mocks.taskService.create.mock.calls[0]!;
+    expect(call[6]).toBe("bria-increase-resolution");
+    expect(call[5]).toMatchObject({ method: "lossless", desired_increase: 2, preserve_alpha: true });
+    expect(call[5]).not.toHaveProperty("target_megapixels");
+  });
+
+  it("refuses a setting of another way, before any row opens", async () => {
+    const res = await post({
+      tool: "image.upscale",
+      node_ids: [NODE_A],
+      source: { url: "https://assets.example.com/i/a.png" },
+      params: { method: "lossless", desired_increase: 2, target_megapixels: 4 },
+    });
+    expect(res.status).toBe(400);
+    expect(mocks.taskService.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a lossless factor whose result passes 8192 by 8192 on the stored picture", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("image"), width: 6000, height: 4000, mimeType: "image/png" } as never);
+    const res = await post({
+      tool: "image.upscale",
+      node_ids: [NODE_A],
+      source: { url: "https://assets.example.com/i/a.png" },
+      params: { method: "lossless", desired_increase: 2 },
+    });
+    expect(res.status).toBe(400);
+    expect(mocks.taskService.create).not.toHaveBeenCalled();
+  });
+
+  it("sends the creative way's prompt to the worker", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("video"), durationSeconds: 12, mimeType: "video/mp4" } as never);
+    const res = await post({
+      tool: "video.upscale",
+      node_ids: [NODE_A],
+      source: { url: OURS, duration: 12 },
+      prompt: "sharper leaves",
+      params: { method: "creative", upscale_factor: 2, creativity: 1 },
+    });
+    expect(res.status).toBe(201);
+    const call = mocks.taskService.create.mock.calls[0]!;
+    expect(call[6]).toBe("flux-3-video-upscale");
+    expect(call[5]).toMatchObject({ prompt: "sharper leaves", upscale_factor: 2, method: "creative" });
+  });
+
+  it("refuses a creative run on a clip the ledger measured past 20 seconds, saying so in seconds", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("video"), durationSeconds: 21, mimeType: "video/mp4" } as never);
+    const res = await post({
+      tool: "video.upscale",
+      node_ids: [NODE_A],
+      source: { url: OURS, duration: 21 },
+      params: { method: "creative" },
+    });
+    expect(res.status).toBe(400);
+    const message = ((await res.json()) as { error: { message: string } }).error.message;
+    expect(message).toContain("20 seconds");
+    expect(mocks.taskService.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a creative run on a clip the ledger files as something other than MP4", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("video"), durationSeconds: 12, mimeType: "video/quicktime" } as never);
+    const res = await post({
+      tool: "video.upscale",
+      node_ids: [NODE_A],
+      source: { url: OURS, duration: 12 },
+      params: { method: "creative" },
+    });
+    expect(res.status).toBe(400);
     expect(mocks.taskService.create).not.toHaveBeenCalled();
   });
 
