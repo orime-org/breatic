@@ -264,3 +264,14 @@ describe('MentionTextBox', () => {
 function mentionBoxTextOf(editor: Editor): string {
   return editor.state.doc.textContent;
 }
+
+describe('MentionTextBox — its placeholder', () => {
+  it('reads in the new language at once when the user changes it', () => {
+    const box = (placeholder: string): React.JSX.Element => <MentionRosterProvider members={[]}><MentionTextBox value='' onChange={vi.fn()} onSubmit={vi.fn()} placeholder={placeholder} /></MentionRosterProvider>;
+    const { container, rerender } = render(box('Reply'));
+    const shown = (): string | null => container.querySelector('[data-placeholder]')!.getAttribute('data-placeholder');
+    expect(shown()).toBe('Reply');
+    rerender(box('Antworten'));
+    expect(shown()).toBe('Antworten');
+  });
+});

@@ -126,6 +126,13 @@ describe('previewOf', () => {
   });
 });
 
+describe('previewOf — an annotation assigned to an Agent', () => {
+  it('shows every comment with who wrote it', () => {
+    const chip = { id: 'a', type: 'annotation', name: 'warmer', data_snapshot: { comments: [{ author: 'Ann', text: 'warmer' }, { author: 'Bo', text: 'agreed' }] } };
+    expect(previewOf(chip as never)).toEqual({ kind: 'text', text: 'Ann: warmer\nBo: agreed' });
+  });
+});
+
 describe('what the card of a picked piece of the canvas previews', () => {
   const view = (id: string, type: NodeType, data: Record<string, unknown>): CanvasNodeView =>
     ({ id, type, position: { x: 0, y: 0 }, data }) as unknown as CanvasNodeView;

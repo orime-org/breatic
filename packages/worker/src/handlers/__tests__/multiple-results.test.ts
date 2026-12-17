@@ -19,7 +19,7 @@
  * result or the named step's output, so these cases pin what is stored, not the name of the function that stores it.
  */
 
-import { vi, describe, it, expect, beforeEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import fc from "fast-check";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
@@ -352,7 +352,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 });
 
 import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
-import { DeadlinePassed } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
@@ -397,7 +397,7 @@ const done = (i: number, usd: number): Record<string, unknown> => ({
   passedOverCosts: [],
 });
 /** The reason a vendor failure of a cell is stored with. */
-const VENDOR_REASON = "reseller task failed: nsfw";
+const VENDOR_REASON = encodeTaskFailure("generation_failed", { model: "Nano Banana 2", said: "nsfw" });
 /** A vendor failure of a cell, which cost `usd` upstream. */
 const vendorFailure = (usd = 0): MediaRunFailed =>
   new MediaRunFailed(new UpstreamTaskFailed("reseller", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
@@ -659,6 +659,10 @@ describe("N results, some cells failing", () => {
       { index: 2, status: "done", output: storedOutput(2), credits: 3 },
       { index: 3, status: "failed", reason: new DeadlinePassed().message },
     ]);
+    // The upstream failed one cell and time ran out on the other: neither is ours to mend (inner#2417).
+    const failedCells = h.logger.warn.mock.calls.filter(([, event]) => event === "provider_call_failed").map(([fields]) => fields as { cell: number; cause?: string });
+    expect(failedCells.map(({ cell, cause }) => [cell, cause])).toEqual([[1, "upstream_failed"], [3, "deadline"]]);
+    expect(h.logger.error).not.toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
     expect(historyRows()).toEqual([[0, nodeResult(0).content], [2, nodeResult(2).content]]);
     expect(h.settleTaskForNode).toHaveBeenCalledOnce();
     expect(h.settleTaskForNode).toHaveBeenCalledWith(
@@ -1349,6 +1353,128 @@ describe("a cell whose vendor answered in its provider-sync job (inner#2160)", (
     expect(store.inline).toHaveLength(1);
     expect(new Uint8Array(await store.inline![0]!.arrayBuffer())).toEqual(new Uint8Array([7, 8]));
     expect(resultSteps()[0]!.output.runDone).toMatchObject({ outputs: [{ inline: true, contentType: "image/png" }] });
+  });
+});
+
+describe("Seedance 2.5 drafts (inner#2410 design 5.3)", () => {
+  /** The `orf_` reference the gateway answers for result `i`. */
+  const ref = (i: number): string => `orf_${String(i).repeat(32)}`;
+  /** A draft's vendor answer for result `i`: its file, and its reference as a value beside it. */
+  const draftDone = (i: number, usd: number): Record<string, unknown> => ({ ...done(i, usd), values: [ref(i)] });
+  /** The draft info every result of the runs below carries, but for its place and its time. */
+  const INFO = { taskId: TASK, duration: 8, aspectRatio: "9:16", videoSeconds: 0 };
+  /**
+   * A canvas Seedance 2.5 draft asking for `outputCount` results.
+   * @param outputCount - How many.
+   * @returns The job.
+   */
+  const draftJob = (outputCount: number): Job =>
+    jobOf(outputCount, { taskType: "video", model: "seedance-2.5-text-to-video", params: { prompt: "a fox", draft: true, duration: 8, aspect_ratio: "9:16", resolution: "480p", output_count: outputCount } });
+  /** The node settle's ending. */
+  const ending = (): { result: Record<string, unknown>; results?: Array<{ status: string; result: Record<string, unknown> }> } =>
+    (h.settleTaskForNode.mock.calls[0] as unknown[])[2] as { result: Record<string, unknown>; results?: Array<{ status: string; result: Record<string, unknown> }> };
+  /** Each history success row's metadata, in the order written. */
+  const historyMetadata = (): Array<Record<string, unknown>> =>
+    h.recordGenerationSuccess.mock.calls.map(([entry]) => (entry as { metadata: Record<string, unknown> }).metadata);
+  /**
+   * Hold that a draft info is the one result `index` of the runs below carries, made when the run finished.
+   * @param draft - The info.
+   * @param index - The result's place.
+   */
+  const expectInfo = (draft: unknown, index: number): void => {
+    expect(draft, `the info of result ${index}`).toMatchObject({ ...INFO, resultIndex: index });
+    // Exactly these fields: the reference never rides on it.
+    expect(Object.keys(draft as Record<string, unknown>).sort()).toEqual(["aspectRatio", "createdAt", "duration", "resultIndex", "taskId", "videoSeconds"]);
+    expect(new Date((draft as { createdAt: string | number }).createdAt).getTime()).toBe(NOW);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps a single-result draft's reference on the task row and its info on the node and the history row, the reference nowhere else", async () => {
+    answerCells({ 0: () => draftDone(0, 1) });
+
+    await pickup(draftJob(1));
+
+    expect(h.world.row.result?.draftRef).toBe(ref(0));
+    // The reference is a value, never stored as a file.
+    expect(JSON.stringify(h.storeOutputsAtIngest.mock.calls)).not.toContain("orf_");
+    expect(ending().result.content).toBe(nodeResult(0).content);
+    expectInfo(ending().result.draft, 0);
+    expect(historyMetadata()).toHaveLength(1);
+    expectInfo(historyMetadata()[0]!.draft, 0);
+    expect(JSON.stringify(h.settleTaskForNode.mock.calls)).not.toContain("orf_");
+    expect(JSON.stringify(h.recordGenerationSuccess.mock.calls)).not.toContain("orf_");
+    // A draft is charged once, like any run.
+    expect(billed()).toEqual({ credits: 1, amounts: [1] });
+  });
+
+  it("keeps each result's reference on its own result step and each result's info on its cell and its history row", async () => {
+    answerCells({ 0: () => draftDone(0, 1), 1: () => draftDone(1, 2) });
+
+    await pickup(draftJob(2));
+
+    expect(resultSteps().map((s) => s.output.draftRef)).toEqual([ref(0), ref(1)]);
+    expect(h.world.row.result).not.toHaveProperty("draftRef");
+    const { result, results } = ending();
+    // The node shows the first result, so it carries the first result's info.
+    expectInfo(result.draft, 0);
+    expect(results?.map((cell) => cell.result.content)).toEqual([nodeResult(0).content, nodeResult(1).content]);
+    expectInfo(results?.[0]?.result.draft, 0);
+    expectInfo(results?.[1]?.result.draft, 1);
+    expect(historyMetadata().map((m) => (m.draft as { resultIndex?: number } | undefined)?.resultIndex)).toEqual([0, 1]);
+    expect(JSON.stringify(h.settleTaskForNode.mock.calls)).not.toContain("orf_");
+    expect(JSON.stringify(h.recordGenerationSuccess.mock.calls)).not.toContain("orf_");
+    // Each result is charged as its own draft; the run is billed once with both.
+    expect(billed()).toEqual({ credits: toChargeCredits(3), amounts: [toChargeCredits(3)] });
+  });
+
+  it("gives every draft info of one run the same createdAt: the node's, each cell's and each history row's", async () => {
+    answerCells({ 0: () => draftDone(0, 1), 1: () => draftDone(1, 2) });
+    // Time moves on while the run is delivered: each history row is written a second after the one before.
+    const original = h.recordGenerationSuccess.getMockImplementation()!;
+    h.recordGenerationSuccess.mockImplementation(async (entry: { resultIndex?: number }) => {
+      vi.setSystemTime(Date.now() + 1_000);
+      return original(entry);
+    });
+    try {
+      await pickup(draftJob(2));
+    } finally {
+      h.recordGenerationSuccess.mockImplementation(original);
+    }
+
+    const { result, results } = ending();
+    const stamps = [
+      (result.draft as { createdAt?: unknown } | undefined)?.createdAt,
+      ...(results ?? []).map((cell) => (cell.result.draft as { createdAt?: unknown } | undefined)?.createdAt),
+      ...historyMetadata().map((m) => (m.draft as { createdAt?: unknown } | undefined)?.createdAt),
+      ...historyMetadata().flatMap((m) => ((m.results ?? []) as Array<{ status: string; result?: { draft?: { createdAt?: unknown } } }>).map((cell) => cell.result?.draft?.createdAt)),
+    ];
+    expect(stamps.length).toBeGreaterThanOrEqual(5);
+    expect(stamps.every((stamp) => typeof stamp === "string")).toBe(true);
+    expect(new Set(stamps).size).toBe(1);
+  });
+
+  it("keeps the reference off what a run produces for the node and the history, and on its vendor-returned fact", () => {
+    const produce = produced(TASK, "seedance-2.5-text-to-video", draftDone(0, 1) as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1);
+
+    expect(produce.result).not.toHaveProperty("draftRef");
+    expect(JSON.stringify(produce.result)).not.toContain("orf_");
+    expect(produce.fact?.runDone.draftRef).toBe(ref(0));
+  });
+
+  it("puts no draft info and keeps no reference for a run with the switch off", async () => {
+    answerCells({ 0: () => done(0, 1) });
+
+    await pickup(jobOf(1, { taskType: "video", model: "seedance-2.5-text-to-video", params: { prompt: "a fox", draft: false, duration: 8, aspect_ratio: "9:16", output_count: 1 } }));
+
+    expect(h.world.row.result).not.toHaveProperty("draftRef");
+    expect(ending().result).not.toHaveProperty("draft");
+    expect(historyMetadata()[0]).not.toHaveProperty("draft");
   });
 });
 

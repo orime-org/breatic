@@ -131,6 +131,7 @@ export {
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export { admitGenerationRequest, recordJobId } from "@domain/task/generation-admission.service.js";
+export { draftEstimateOf, draftRefOf, RESULT_STEP, storedClipSeconds, type DraftEstimate } from "@domain/task/seedance-draft.js";
 export { reportRefusal } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {
@@ -471,3 +472,4 @@ export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } fr
 export { PROMPT_REWRITTEN_MODELS } from "@domain/provider/prompt-rewritten-models.js";
 export { choiceHolds, studioKeyPlan, type KeyPurpose, type StudioKeyPlan } from "@domain/provider/account-keys.service.js";
 export { accountKeyFailureIn, type AccountKeyFailureFacts } from "@domain/provider/key-failure.js";
+export { causeOfFailure, gradeFailure, markTold, ModelStopped, type FailureGrade } from "@domain/provider/grade-failure.js";

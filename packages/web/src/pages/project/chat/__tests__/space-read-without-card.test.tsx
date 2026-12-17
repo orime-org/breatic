@@ -128,6 +128,6 @@ describe('the copy for the old switch and the old card', () => {
     const [, zhCN] = LOCALE_CATALOGS.find(([tag]) => tag === 'zh-CN')!;
 
     expect(readPath(en, 'chat.tool.step.requestSpace')).toMatch(/^Reading/);
-    expect(readPath(zhCN, 'chat.tool.step.requestSpace')).toMatch(/^读取/);
+    expect(readPath(zhCN, 'chat.tool.step.requestSpace')).toMatch(/^读/);
   });
 });

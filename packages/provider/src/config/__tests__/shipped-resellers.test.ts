@@ -166,7 +166,8 @@ describe("a run as the application resolves it", () => {
 
 describe("the reseller upstreams", () => {
   it("lists every catalog model", () => {
-    expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).sort());
+    // A gateway_only model (a Seedance 2.5 final, inner#2410) is served by no reseller.
+    expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).filter((m) => models[m]!.gateway_only !== true).sort());
   });
 
   it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, OpenRouter after every other upstream", (model, expected) => {

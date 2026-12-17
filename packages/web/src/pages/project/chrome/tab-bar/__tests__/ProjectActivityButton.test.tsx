@@ -462,17 +462,18 @@ describe('entryMessage for a member who left', () => {
   });
 });
 
-// inner#2291: role names are frozen product terms (packages/web/AGENTS.md#product-terms-are-never-translated), so a role change reads the role's name in
-// every locale, never the stored lowercase value.
+// inner#2291, inner#2384: a role change names the role as the catalog of the interface language does
+// (packages/web/AGENTS.md#interface-text-reads-in-the-interface-language), never the stored lowercase value.
 describe('a member role change in the feed', () => {
-  const ROLES = [['owner', 'Owner'], ['editor', 'Editor'], ['commenter', 'Commenter'], ['viewer', 'Viewer']] as const;
+  const ROLES = ['owner', 'editor', 'commenter', 'viewer'] as const;
 
   it('names the new role as the product does, in every locale', () => {
     const problems: string[] = [];
     try {
       for (const [tag] of LOCALE_CATALOGS) {
         setLocale(tag);
-        for (const [role, name] of ROLES) {
+        for (const role of ROLES) {
+          const name = t(`role.${role}`);
           const msg = entryMessage(entry({ type: 'member:role-changed', payload: { role, targetUserId: 'u-2' } }));
           const rendered = t(msg.key, msg.params);
           if (!rendered.includes(name) || new RegExp(`(^|[^A-Za-z])${role}([^A-Za-z]|$)`).test(rendered)) {
@@ -848,5 +849,16 @@ describe('activity feed row: the thumbnail shows the stored preview (inner#1320)
     await screen.findByTestId('project-activity-entry-g-1');
     const img = screen.getByTestId('project-activity-thumb-g-1').querySelector('img');
     expect(img?.getAttribute('src')).toBe(`${stored}.preview.webp`);
+  });
+});
+
+describe('a role change names the role the way the member list does (inner#2384)', () => {
+  it('reads the role code in the interface language', () => {
+    setLocale('zh-CN');
+    try {
+      expect(entryMessage(entry({ type: 'member:role-changed', payload: { role: 'editor' } })).params?.['role']).toBe('编辑者');
+    } finally {
+      setLocale('en');
+    }
   });
 });

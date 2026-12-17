@@ -3,11 +3,11 @@
 
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import * as React from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
-import type { ChatAttachedChip } from '@breatic/shared';
+import { annotationChipSnapshotSchema, type ChatAttachedChip } from '@breatic/shared';
 import { attachmentLabel } from '@web/pages/project/chat/attachment-label';
 import { previewOf, type PreviewRow } from '@web/pages/project/chat/attachment-preview';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
@@ -15,6 +15,7 @@ import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { projectUuidFromRouteParam } from '@web/lib/project-route';
 import type { TrayFailure, TrayStatus } from '@web/stores/chat-attachments';
 import { PreviewImg } from '@web/components/PreviewImg';
+import type { AnnotationOpenRequest } from '@web/features/annotation-mentions/annotation-open';
 
 interface AttachmentChipProps {
   /** Which item this is, handed back to `onRemove`. */
@@ -62,30 +63,43 @@ function AttachmentChipInner({
   testId,
 }: AttachmentChipProps): React.JSX.Element {
   const t = useTranslation();
+  // An annotation the message carries opens where it is, as a bell notice does (inner#2413 design 3.6).
+  const annotation = React.useMemo(() => {
+    if (chip?.type !== 'annotation') return null;
+    const parsed = annotationChipSnapshotSchema.safeParse(chip.data_snapshot);
+    return parsed.success ? { spaceId: parsed.data.spaceId, target: parsed.data.target } : null;
+  }, [chip]);
+  const content = (
+    <>
+      {status === 'uploading' ? (
+        <Loader2
+          className='h-3 w-3 shrink-0 animate-spin text-muted-foreground'
+          aria-label={t('chat.composer.attachmentUploading')}
+        />
+      ) : status === 'failed' ? (
+      // The words stay in the body colour: red on its own tint does not
+      // reach 4.5:1 at this size. The border, tint and icon carry the red.
+        <AlertCircle className='h-3 w-3 shrink-0 text-status-error-foreground' aria-hidden='true' />
+      ) : (
+        <AttachmentKindIcon type={type} />
+      )}
+      <span className='truncate'>{attachmentLabel(t, { name, type, chip })}</span>
+      {status === 'failed' && failure ? (
+        <span className='shrink-0'>{t('chat.composer.attachmentFailed', { reason: failure })}</span>
+      ) : null}
+    </>
+  );
   // Only the kind and name open the preview: the remove button is a different
   // control, and it takes the keyboard when a neighbouring card is removed.
   // Wrapped whether or not there is anything to show yet, so the label keeps
   // its element when an upload finishes.
   const label = (
     <AttachmentHover chip={chip} name={name}>
-      <span className='inline-flex min-w-0 items-center gap-1'>
-        {status === 'uploading' ? (
-          <Loader2
-            className='h-3 w-3 shrink-0 animate-spin text-muted-foreground'
-            aria-label={t('chat.composer.attachmentUploading')}
-          />
-        ) : status === 'failed' ? (
-          // The words stay in the body colour: red on its own tint does not
-          // reach 4.5:1 at this size. The border, tint and icon carry the red.
-          <AlertCircle className='h-3 w-3 shrink-0 text-status-error-foreground' aria-hidden='true' />
-        ) : (
-          <AttachmentKindIcon type={type} />
-        )}
-        <span className='truncate'>{attachmentLabel(t, { name, type, chip })}</span>
-        {status === 'failed' && failure ? (
-          <span className='shrink-0'>{t('chat.composer.attachmentFailed', { reason: failure })}</span>
-        ) : null}
-      </span>
+      {annotation === null ? (
+        <span className='inline-flex min-w-0 items-center gap-1'>{content}</span>
+      ) : (
+        <OpenAnnotationButton className={`inline-flex h-full min-w-0 items-center gap-1 rounded-chrome pl-2 ${onRemove ? '' : 'pr-2'}`} request={annotation}>{content}</OpenAnnotationButton>
+      )}
     </AttachmentHover>
   );
   return (
@@ -94,8 +108,9 @@ function AttachmentChipInner({
       data-attachment-id={id}
       data-status={status}
       data-testid={testId}
-      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-chrome border pl-2 text-xs ${
-        onRemove ? 'pr-1' : 'pr-2'
+      // An annotation's whole card is its open button, so the padding sits inside the button.
+      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-chrome border text-xs ${annotation === null ? 'pl-2' : ''} ${
+        onRemove ? 'pr-1' : annotation === null ? 'pr-2' : ''
       } ${
         status === 'failed'
           ? 'border-status-error-border bg-status-error-bg text-foreground'
@@ -119,6 +134,36 @@ function AttachmentChipInner({
     </span>
   );
 }
+
+/**
+ * An attachment's label that opens the annotation it carries, through the
+ * navigation state a bell notice uses, so the page opens its Space or says it
+ * is gone.
+ * @param root0 - The component props.
+ * @param root0.request - Where the annotation is.
+ * @param root0.className - Its layout.
+ * @param root0.children - The label.
+ * @returns The button.
+ */
+const OpenAnnotationButton = React.forwardRef<HTMLButtonElement, { request: AnnotationOpenRequest; className?: string; children: React.ReactNode }>(
+  function OpenAnnotationButton({ request, className, children, ...rest }, ref): React.JSX.Element {
+    const navigate = useNavigate();
+    const { pathname, search, hash } = useLocation();
+    return (
+      <Button
+        ref={ref}
+        type='button'
+        variant={null}
+        size={null}
+        className={`${className ?? ''} cursor-pointer text-xs font-normal hover-enabled:underline`}
+        {...rest}
+        onClick={() => navigate({ pathname, search, hash }, { replace: true, state: { annotationOpen: request } })}
+      >
+        {children}
+      </Button>
+    );
+  },
+);
 
 /**
  * An attachment's kind, as the icon it has wherever it is shown: on its card,

@@ -4,6 +4,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useStore } from '@xyflow/react';
 import * as React from 'react';
+
+import { getLocale } from '@breatic/shared';
 import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 
 import {
@@ -17,6 +19,7 @@ import {
   modelOf,
   tieredParamKeys,
   toolParamKeys,
+  miniToolVariantKey,
   type MiniToolSlotValue,
   type MiniToolSnapshot,
   type MiniToolSpec,
@@ -362,7 +365,9 @@ function OpenMiniToolPanel({
     () => resolvedParams(spec, entry, draftParams ?? {}, source, sizeTiers, slots),
     [spec, entry, draftParams, source, sizeTiers, slots],
   );
-  // A param chosen as an output size draws as tiers; the rest as the model's controls.
+  // A param chosen as an output size draws as tiers; the rest as the model's controls. Their names are in the interface
+  // language, so the list is rebuilt when it changes.
+  const locale = getLocale();
   const modelControls = React.useMemo(() => {
     if (entry === undefined) return undefined;
     const tiered = new Set(tieredParamKeys(spec));
@@ -374,8 +379,9 @@ function OpenMiniToolPanel({
     const variant = isModelTool(spec) ? spec.variant : undefined;
     return variant === undefined
       ? controls
-      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: option.label })), stack: true }, ...controls];
-  }, [entry, spec]);
+      : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: t(miniToolVariantKey(spec.id, option.value)) })), stack: true }, ...controls];
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
+  }, [entry, spec, locale, t]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
   // has no catalog entry to read `max_items` from (inner#1825 §6.3).
@@ -437,7 +443,8 @@ function OpenMiniToolPanel({
         </Button>
       </div>
     );
-  }, [gateKind, retryUrl, repairing, repair, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the notice reads the active locale
+  }, [gateKind, retryUrl, repairing, repair, t, locale]);
   const snapshot = React.useMemo<MiniToolSnapshot>(() => {
     if (inputUrls.length === 0) return { params, prompt, source: sent.source, slots: sent.slots };
     /**

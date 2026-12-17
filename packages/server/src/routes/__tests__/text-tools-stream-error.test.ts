@@ -39,6 +39,7 @@ vi.mock("@breatic/domain", async (importOriginal) => ({
 // Whether this deployment can serve the tool's model is not this file's subject either.
 vi.mock("@server/modules/task/model-servable.js", () => ({ assertLlmServable: () => undefined }));
 
+import { ModelStopped } from "@breatic/domain";
 import { textToolsRoute } from "@server/routes/text-tools.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
@@ -67,6 +68,23 @@ describe("text tools stream", () => {
       expect.objectContaining({ err: failure, userId: "user-1", tool: "generate" }),
       "text_tool_stream_failed",
     );
+  });
+
+  it("says a content refusal in the model's words and logs it as a warning, reported or thrown (inner#2417)", async () => {
+    const refusal = { code: 403, message: "Blocked", metadata: { error_type: "content_policy_violation" } };
+    for (const [event, run] of [
+      ["text_tool_error", async function* () { yield { type: "error", err: refusal }; }],
+      // eslint-disable-next-line require-yield -- a run that fails before its first event
+      ["text_tool_stream_failed", async function* () { throw new ModelStopped("content-filter", "extract ended with finish reason content-filter"); }],
+    ] as const) {
+      vi.clearAllMocks();
+      service.executeTextTool.mockImplementation(run);
+      const res = await textToolsRoute.request("/", { method: "POST", headers: { "content-type": "application/json" }, body: BODY });
+      const body = await res.text();
+      expect(JSON.parse(/^event: ?error\ndata: ?(.*)$/m.exec(body)![1]!)).toMatchObject({ reason: "content_blocked", ...(event === "text_tool_error" && { said: "Blocked" }) });
+      expect(logged.warn).toHaveBeenCalledWith(expect.objectContaining({ cause: "content_blocked" }), event);
+      expect(logged.error).not.toHaveBeenCalled();
+    }
   });
 
   it("ends the stream with an error event when the run throws", async () => {

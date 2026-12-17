@@ -361,6 +361,8 @@ export interface ModelCatalog {
   total: number;
   /** Credits per US cent charged upstream; the estimate converts by it. */
   credit_multiplier: number;
+  /** How many days after it finished a Seedance 2.5 draft can still be made into its final (inner#2410). */
+  draft_valid_days?: number;
 }
 
 // ── Image model classification ───────────────────────────────────────
@@ -453,6 +455,16 @@ export const AUDIO_GENERATION_MODES = [
  * and image to 3D, a product decision like the three lists above.
  */
 export const THREE_D_GENERATION_MODES = ['t23d', 'i23d'] as const;
+
+/**
+ * The catalog key of a generation mode's name, as its picker shows it and the
+ * Agent says it (inner#2384).
+ * @param mode - The mode code (`t2i`, `i2v`, ...).
+ * @returns The catalog key.
+ */
+export function generationModeKey(mode: string): string {
+  return `canvas.generatePanel.mode.${mode}`;
+}
 
 /** One of {@link THREE_D_GENERATION_MODES}. */
 export type ThreeDGenerationMode = (typeof THREE_D_GENERATION_MODES)[number];
@@ -726,6 +738,7 @@ export const modelCatalogSchema = z
     three_d: modelEntryBucketSchema,
     total: z.number().catch(0),
     credit_multiplier: z.number().positive().catch(1),
+    draft_valid_days: z.number().int().positive().optional().catch(undefined),
   })
   .catch(EMPTY_CATALOG);
 

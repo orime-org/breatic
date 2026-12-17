@@ -11,6 +11,7 @@ import type { FinishReason, ProviderMetadata } from "ai";
 import { z } from "zod";
 import { numberLeaf } from "@provider/cost.js";
 import { base64Of, exchange, usageOf, wireTypeOf, type UnderstandAdapter, type UnderstandCall } from "@provider/llm/understand/adapter.js";
+import { contentBlockedIn } from "@provider/llm/upstreams/common.js";
 
 /** OpenRouter's name for each audio type it takes: shared's AUDIO_FORMATS, with every alias of shared's CANONICAL. */
 const AUDIO_FORMATS: Readonly<Record<string, string>> = {
@@ -133,9 +134,7 @@ export const openRouterUnderstand: UnderstandAdapter = {
   },
 
   contentBlocked(error) {
-    // The words its refusal uses for blocked content, which the understand before provider read (domain understand.ts errorType).
-    const type = (error as { metadata?: { error_type?: unknown } } | null | undefined)?.metadata?.error_type;
-    return type === "content_policy_violation" || type === "refusal";
+    return contentBlockedIn({ error });
   },
 
   billing(body) {

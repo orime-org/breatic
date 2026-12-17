@@ -16,6 +16,7 @@
  * background. The whole run is after-reply work, from its first line, so a
  * shutdown waits for it before closing the pools it needs.
  */
+import { FAILED_DATA_PART } from "@breatic/shared";
 import { AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
 import { REQUEST_SPACE_CONTENT, SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
@@ -441,7 +442,7 @@ export async function markAwaitingRead(scope: { userId: string; projectId: strin
 function shutdownFrames(): ReadableStream<UIMessageChunk> {
   return new ReadableStream<UIMessageChunk>({
     start(controller) {
-      controller.enqueue({ type: "data-failed", data: { reason: "shutdown" } });
+      controller.enqueue({ type: FAILED_DATA_PART, data: { reason: "shutdown" } });
       controller.enqueue({ type: "error", errorText: "The assistant could not finish this turn." });
       controller.close();
     },

@@ -18,11 +18,11 @@ import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
-import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
+import { failureFrame } from "@server/agent/failure-frame.js";
 import { precheckCredits, projectService, textToolService } from "@server/modules";
 import { getModelForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
-import { SMALLEST_CREDIT, resolveKeys } from "@breatic/domain";
+import { gradeFailure, SMALLEST_CREDIT, resolveKeys } from "@breatic/domain";
 import { t, TEXT_TOOL_INSTRUCTIONS_MAX } from "@breatic/shared";
 
 const textTools = new Hono<{ Variables: AuthVariables }>();
@@ -209,9 +209,10 @@ textTools.post(
           ended = true;
           if (event.type === "error") {
             // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
-            // was the payer's own (inner#1953).
-            await send("error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
-            logger.error({ err: event.err, userId: user.id, projectId, tool }, "text_tool_error");
+            // was the payer's own (inner#1953), or that the model refused the content, in its own words (inner#2417).
+            await send("error", { type: "error", message: t("server.text_tool.failed"), ...failureFrame(event.err) });
+            const { level, ...why } = gradeFailure(event.err);
+            logger[level]({ err: event.err, ...why, userId: user.id, projectId, tool }, "text_tool_error");
             continue;
           }
           await send(event.type, event);
@@ -228,9 +229,10 @@ textTools.post(
       // A throw from the run itself bypasses the app's error handler: log it,
       // and end the stream with an error event so the client is not left
       // waiting for one.
-      logger.error({ err, userId: user.id, projectId, tool }, "text_tool_stream_failed");
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, userId: user.id, projectId, tool }, "text_tool_stream_failed");
       if (!ended && !s.closed) {
-        await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(err) });
+        await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...failureFrame(err) });
       }
     });
   },

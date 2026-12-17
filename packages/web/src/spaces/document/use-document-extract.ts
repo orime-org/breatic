@@ -118,10 +118,10 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
                 if (event.type === 'item') dispatchRef.current({ type: 'item', seq, section: event.section, item: event.item });
                 if (event.type === 'done') dispatchRef.current({ type: 'done', seq });
                 if (event.type === 'error') {
-                  // A failure of the payer's own key names the key, the upstream and why (inner#1953).
-                  const { keyFailure } = event;
-                  failure.current = keyFailure !== undefined
-                    ? failureSentence(encodeTaskFailure(keyFailure.reason, keyFailure), translate, undefined, keyWords)
+                  // A failure of the payer's own key (inner#1953) or a content refusal (inner#2417) says why, as a canvas task does.
+                  const { callFailure } = event;
+                  failure.current = callFailure !== undefined
+                    ? failureSentence(encodeTaskFailure(callFailure.reason, callFailure), translate, undefined, keyWords)
                     : event.message === '' ? null : event.message;
                   dispatchRef.current({ type: 'error', seq });
                 }

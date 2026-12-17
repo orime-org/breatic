@@ -7,6 +7,7 @@ import { Lock } from 'lucide-react';
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
 import { cn } from '@web/lib/utils';
+import { useTranslation } from '@web/i18n/use-translation';
 import {
   groupBackgroundStyle,
   groupBorderStyle,
@@ -17,8 +18,6 @@ import { NodeOccupantTags } from '@web/spaces/canvas/nodes/_shared/NodeOccupantT
 import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 import type { GroupNodeView } from '@web/data/yjs/node-view';
 
-/** Fixed-English default shown when a group has no explicit name. */
-const GROUP_DEFAULT_NAME = 'Group';
 
 interface GroupNodeProps {
   data: GroupNodeView;
@@ -53,8 +52,10 @@ export const GroupNode = React.memo(function GroupNode({
   onRename,
 }: GroupNodeProps): React.JSX.Element {
   const occupants = React.useContext(NodeOccupantsContext);
+  // Subscribes to a language switch, so an unnamed group's name follows it.
+  const t = useTranslation();
   const display =
-    data.name && data.name.length > 0 ? data.name : GROUP_DEFAULT_NAME;
+    data.name && data.name.length > 0 ? data.name : t('canvas.defaultName.group');
   const background = groupBackgroundStyle(data.backgroundColor);
   // A tinted group carries its hue on the dashed border too (#1549
   // calibration: dark-mode tints alone are hard to tell apart). The color

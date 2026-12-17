@@ -29,7 +29,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // reaches agent/model-call and therefore the `ai` SDK. `ai` is stubbed: the real SDK
 // is replaced with a double that reaches no network, so this suite needs no
 // API key and the SDK stays out of its module graph.
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(),
   generateText: vi.fn(),
@@ -114,14 +115,16 @@ describe("project.service.create — studio-scoped, admin/maintainer gate (spec 
     // Authorized against the TARGET studio's current role, not the personal one.
     expect(mockLoadStudioRole).toHaveBeenCalledWith("u-1", "studio-9");
     expect(projectRepo.createProject).toHaveBeenCalledTimes(1);
-    // Args: (tx, studioId, creatorUserId, name, slug, spaceType, description).
+    // Args: (tx, studioId, creatorUserId, name, slug, spaceType, initialSpaceName, description).
     const args = vi.mocked(projectRepo.createProject).mock.calls[0];
     expect(args?.[1]).toBe("studio-9"); // lands in the chosen studio
     expect(args?.[2]).toBe("u-1");
     expect(args?.[3]).toBe("My Cyberpunk Idea");
     expect(args?.[4]).toBe("my-cyberpunk-idea");
     expect(args?.[5]).toBe("canvas"); // spaceType threaded to the repo
-    expect(args?.[6]).toBe("a description");
+    // The first Space's name comes from the catalog key of its type (`t` is the identity here).
+    expect(args?.[6]).toBe("spaces.kind.canvas");
+    expect(args?.[7]).toBe("a description");
     // The account claimed its first-project milestone, so this one is its first (inner#1442 §4.9).
     expect(result).toEqual({ id: "p-1", name: "My Cyberpunk Idea", isFirst: true });
   });

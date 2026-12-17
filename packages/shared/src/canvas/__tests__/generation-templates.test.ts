@@ -931,7 +931,7 @@ describe('creative goals and triggers', () => {
   });
 
   it('names the social hooks goal without a medium, as it holds image templates as well as video ones', () => {
-    const NAMES: Record<string, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 후킹' };
+    const NAMES: Record<string, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 훅' };
     expect(Object.keys(NAMES).sort()).toEqual([...LOCALES].sort());
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.social-hooks'), locale).toBe(NAMES[locale]);
   });
@@ -1615,7 +1615,23 @@ describe('sound, music and voice templates (inner#1825)', () => {
   it('has the four sections joined as the trimmed clips, named as the cut names them, in every language (round 2)', () => {
     const template = sound('section-mapped-score');
     for (const locale of LOCALES) {
-      expect(raw(locale, textKey(template, 'step.join')), locale).toContain('CUT-');
+      // The cut's results are named in each language's own word (inner#2384 design 5).
+      const cut = raw(locale, 'canvas.nodeNamePrefix.CUT');
+      expect(cut, `${locale} cut prefix`).toBeTruthy();
+      expect(raw(locale, textKey(template, 'step.join')), locale).toContain(`${cut ?? ''}-`);
+    }
+  });
+
+  it('quotes the cut prefix the way each language names it wherever English quotes CUT- (inner#2384)', () => {
+    const leaves = (node: unknown, prefix: string): string[] =>
+      typeof node === 'string' ? [prefix]
+        : node !== null && typeof node === 'object' ? Object.entries(node).flatMap(([k, v]) => leaves(v, `${prefix}.${k}`)) : [];
+    const keys = leaves((MESSAGES.get('en') as Record<string, Record<string, unknown>>)['canvas']?.['template'], 'canvas.template')
+      .filter((key) => (raw('en', key) ?? '').includes('CUT-'));
+    expect(keys.length).toBeGreaterThan(1);
+    for (const locale of LOCALES) {
+      const cut = raw(locale, 'canvas.nodeNamePrefix.CUT') ?? '';
+      expect(keys.filter((key) => !(raw(locale, key) ?? '').includes(`${cut}-`)), locale).toEqual([]);
     }
   });
 
@@ -1809,10 +1825,10 @@ describe('short drama templates (inner#1824)', () => {
   it('names the drama goal in all five languages', () => {
     const NAMES: Record<string, string> = {
       en: 'Short dramas & story scenes',
-      'zh-CN': '短剧与剧情',
-      'zh-TW': '短劇與劇情',
-      ja: 'ショートドラマとドラマシーン',
-      ko: '숏드라마와 극 장면',
+      'zh-CN': '短剧与故事场景',
+      'zh-TW': '短劇與故事場景',
+      ja: 'ショートドラマと物語のシーン',
+      ko: '숏드라마와 이야기 장면',
     };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.drama'), locale).toBe(NAMES[locale]);
   });

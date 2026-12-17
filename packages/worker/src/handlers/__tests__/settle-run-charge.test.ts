@@ -40,7 +40,9 @@ vi.mock("@breatic/core", () => ({
   NotFoundError: class extends Error {},
   logger: { info: vi.fn(), warn: vi.fn(), error: h.error, debug: vi.fn() },
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   buildAgentConfig: vi.fn(),
   generateTextRetry: vi.fn(),
   taskService: {},

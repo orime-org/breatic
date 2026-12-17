@@ -13,7 +13,8 @@ import { describe, it, expect, vi } from "vitest";
 import type { Hono } from "hono";
 import type { AuthVariables } from "@server/middleware/auth.js";
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
 }));

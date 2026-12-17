@@ -91,7 +91,7 @@ export function ParamToggleRow({
         </span>
       </div>
       {hint === undefined ? null : (
-        <p data-testid={`${id}-hint`} className='mt-1.5 text-xs text-muted-foreground'>{hint}</p>
+        <p data-testid={`${id}-hint`} className='mt-1.5 text-xs text-muted-foreground [word-break:auto-phrase]'>{hint}</p>
       )}
     </div>
   );

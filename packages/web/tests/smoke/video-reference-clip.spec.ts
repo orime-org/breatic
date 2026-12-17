@@ -284,7 +284,7 @@ test('sends a mentioned clip and a mentioned picture under their own params', as
 
 // The footer row holds the mode, model, params and count pills, the price and
 // the run button. When the panel is short of room (a narrow window, a longer
-// locale, a wider price), the params pill gives way and the run button stays
+// locale, a wider price), the mode pill gives way and the run button stays
 // inside the panel.
 test('keeps the run button inside the panel when the footer row is short of room', async () => {
   const targetId = crypto.randomUUID();

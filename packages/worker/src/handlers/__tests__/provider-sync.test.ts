@@ -21,7 +21,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@breatic/core", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() }, getStreamRedis: () => "stream-redis", createQueue: vi.fn() }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
+  RESULT_STEP: "generationResult",
   keysById: vi.fn(),
   taskRepo: {},
   taskService: { getByIdInternal: h.getByIdInternal },
@@ -45,7 +48,7 @@ vi.mock("@worker/handlers/dispatch.js", async (importOriginal) => ({
 }));
 
 import type { Job } from "bullmq";
-import { AccountKeyFailure, BilledAnswerLost, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, UpstreamTaskFailed, type Cost, type KeySet } from "@breatic/provider";
+import { AccountKeyFailure, BilledAnswerLost, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type Cost, type KeySet } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
 
@@ -234,18 +237,25 @@ describe("what goes back to the tasks job", () => {
   it("a failed run as the message its row stores, its costs, the mark cleared", async () => {
     const { deps, seen } = depsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason: new UpstreamTaskFailed("openrouter", "blocked"), costs: [COST], ...NONE })) });
 
-    await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "failed", message: "openrouter task failed: blocked", costs: [COST] });
+    await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "failed", message: expect.stringContaining("blocked"), costs: [COST], cause: "upstream_failed" });
 
     expect(seen.log).toEqual(["mark", "clear"]);
   });
 
   it("logs a failed run with provider's whole reason, which the message the tasks job reads back no longer carries", async () => {
-    const reason = new UpstreamTaskFailed("openrouter", "blocked");
-    const { deps } = depsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
+    // A failure the upstream caused is a warning; our own request refused is an error (inner#2417).
+    for (const [level, cause, reason] of [
+      ["warn", "upstream_failed", new UpstreamTaskFailed("openrouter", "blocked")],
+      ["error", "request_rejected", new UpstreamRequestRejected("lyria-3-pro", "openrouter", "no", [], { status: 400 })],
+    ] as const) {
+      vi.clearAllMocks();
+      const { deps } = depsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
 
-    await runProviderSync(jobOf(), deps);
+      await runProviderSync(jobOf(), deps);
 
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: reason, taskId: "task-1", model: "lyria-3-pro" }), "provider_sync_run_failed");
+      expect(logger[level]).toHaveBeenCalledWith(expect.objectContaining({ err: reason, taskId: "task-1", model: "lyria-3-pro", cause }), "provider_sync_run_failed");
+      expect(logger[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalled();
+    }
   });
 
   it("logs a send with no answer with the error it ended in", async () => {
@@ -264,7 +274,7 @@ describe("what goes back to the tasks job", () => {
     const outcome = await runProviderSync(jobOf(), deps);
 
     const facts = { kind: "account_key_failed", upstream: "openrouter", reason: "no_balance", lasting: true } as const;
-    expect(outcome).toEqual({ state: "failed", message: keyFailureStored(facts, { model: "Lyria 3 Pro" }), keyFailure: facts, costs: [] });
+    expect(outcome).toEqual({ state: "failed", message: keyFailureStored(facts, { model: "Lyria 3 Pro" }), cause: "account_key", keyFailure: facts, costs: [] });
   });
 
   it("a send the upstream did not take as not_accepted", async () => {
@@ -279,7 +289,7 @@ describe("what goes back to the tasks job", () => {
 
     await runProviderSync(jobOf(), deps);
 
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: refused, taskId: "task-1" }), "provider_sync_send_not_accepted");
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ err: refused, taskId: "task-1", cause: "upstream_unavailable" }), "provider_sync_send_not_accepted");
   });
 
   it("a deadline that cut the call, with what the cut answer cost", async () => {
@@ -299,6 +309,7 @@ describe("what goes back to the tasks job", () => {
       state: "unanswered",
       message: lost.message,
       costs: [{ state: "missing", reason: "reset" }],
+      cause: "account_key",
       keyFailure: { kind: "upstream_unavailable", upstream: "openrouter", lasting: false },
     });
     expect(seen.sendingAt).not.toBeNull();

@@ -21,7 +21,7 @@
 import { getDecisionWindowDays } from "@server/config/limits.js";
 import { renderMail, type MailMessage, type RenderedMail } from "@breatic/domain";
 import { runWithLocale } from "@breatic/core";
-import { t, formatCredits, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@breatic/shared";
+import { t, formatCredits, membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection, type MembershipTier } from "@breatic/shared";
 import type { MembershipSubscriptionSettledNotice } from "@breatic/shared";
 
 /**
@@ -307,8 +307,8 @@ export interface MembershipEndedMailInput {
   locale: string;
   /** Where to send it. */
   recipientEmail: string;
-  /** The paid tier that just ended, as the product names it. */
-  tierLabel: string;
+  /** The paid tier that just ended. */
+  tier: MembershipTier;
 }
 
 /**
@@ -323,10 +323,12 @@ export interface MembershipEndedMailInput {
 export function buildMembershipEndedMail(
   input: MembershipEndedMailInput,
 ): Promise<RenderedMail> {
+  // The tier is named in the recipient's language, as the bell and the membership page name it (inner#2384).
+  const tier = runWithLocale(input.locale, () => t(`membership.tier.${input.tier}`));
   return renderMail(input.locale, {
     to: input.recipientEmail,
-    subject: { key: "server.mail.membership_ended.subject", params: { tier: input.tierLabel } },
-    body: [{ key: "server.mail.membership_ended.lead", params: { tier: input.tierLabel } }],
+    subject: { key: "server.mail.membership_ended.subject", params: { tier } },
+    body: [{ key: "server.mail.membership_ended.lead", params: { tier } }],
     note: { key: "server.mail.membership_ended.footer" },
   });
 }

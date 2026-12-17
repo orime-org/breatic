@@ -4,7 +4,9 @@
 import { ChevronDown } from 'lucide-react';
 import * as React from 'react';
 
-import { modelLabel, type ModelEntry } from '@breatic/shared';
+import { modelDescriptionText, modelLabel, type ModelEntry } from '@breatic/shared';
+
+import { useTranslation } from '@web/i18n/use-translation';
 
 import { Button } from '@web/components/ui/button';
 import {
@@ -50,6 +52,8 @@ export const ModelPicker = React.memo(function ModelPicker({
   onChange,
   disabled,
 }: ModelPickerProps): React.JSX.Element {
+  // A variant is named in the interface language, so the picker re-renders when it changes (inner#2384).
+  useTranslation();
   const [open, setOpen] = React.useState(false);
   // Follow the ReactFlow viewport while open (#1796): Radix's Floating-UI
   // auto-update reacts to scroll / resize but not to the canvas's CSS-transform
@@ -60,9 +64,9 @@ export const ModelPicker = React.memo(function ModelPicker({
   const label = current ? modelLabel(current, models) : value;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {/* The trigger is capped at 8rem and cuts a long name ("Seedance 2.0
-          Fast" reads "Seedanc…", the same as Seedance 2.5), so hovering it
-          names the whole model. */}
+      {/* The trigger is wide enough for a model and its variant ("Mureka
+          V9.5 Background music") and keeps that width in a full footer, where
+          the mode pill gives way; a longer name is cut and hovering names it. */}
       <ToolTip tip={label}>
         <PopoverTrigger asChild>
           <Button
@@ -71,7 +75,7 @@ export const ModelPicker = React.memo(function ModelPicker({
             size={null}
             data-testid='generate-model-trigger'
             disabled={disabled}
-            className='flex h-8 max-w-[8rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+            className='flex h-8 max-w-[12rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
           >
             <ModelIcon name={current?.icon} className='h-4 w-4 shrink-0' />
             <span className='truncate'>{label}</span>
@@ -137,7 +141,7 @@ export const ModelPicker = React.memo(function ModelPicker({
                   {m.description !== '' && (
                     // Muted text falls under 4.5:1 on the chosen and hovered fills; the row token is set for them.
                     <span className={cn('w-full truncate text-left text-xs', m.name === value ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>
-                      {m.description}
+                      {modelDescriptionText(m.name, m.description)}
                     </span>
                   )}
                 </span>

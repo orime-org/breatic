@@ -10,6 +10,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { APICallError } from "ai";
 import type * as CoreModule from "@breatic/core";
 import type * as DomainModule from "@breatic/domain";
 import type { MockLanguageModelV4 } from "ai/test";
@@ -113,6 +114,7 @@ vi.mock("@server/agent/turn-fold.js", () => ({ foldIfTooLong: vi.fn(async () => 
 vi.mock("@server/agent/context.js", () => ({ buildSystemPrompt: () => "system" }));
 
 const { MainAgent } = await import("@server/agent/main-agent.js");
+const { logger } = await import("@breatic/core");
 const { runWithContext } = await import("@breatic/core");
 const domain = await import("@breatic/domain");
 
@@ -206,6 +208,21 @@ describe("a chat turn on the payer's OpenRouter key", () => {
     }));
     expect(h.chargeOnce).not.toHaveBeenCalled();
     expect(JSON.stringify(sent)).not.toContain(ACCOUNT_KEY);
+  });
+});
+
+describe("a turn whose content the model refused (inner#2417)", () => {
+  it("ends failed saying so in the model's words, logged once as a warning", async () => {
+    h.failWith.value = new APICallError({
+      message: "Forbidden", url: "https://token.example/v1/chat/completions", requestBodyValues: {}, statusCode: 403, isRetryable: false,
+      responseBody: JSON.stringify({ error: { code: 403, message: "Blocked by the filter", metadata: { error_type: "content_policy_violation" } } }),
+    });
+    await drain(() => new MainAgent().chat("hi"));
+
+    expect(sent).toContainEqual(expect.objectContaining({ type: "data-failed", data: { reason: "content_blocked", said: "Blocked by the filter" } }));
+    const failed = (level: "warn" | "error"): unknown[][] => vi.mocked(logger[level]).mock.calls.filter(([, event]) => event === "agent_turn_failed");
+    expect(failed("warn")).toEqual([[expect.objectContaining({ cause: "content_blocked" }), "agent_turn_failed"]]);
+    expect(failed("error")).toEqual([]);
   });
 });
 

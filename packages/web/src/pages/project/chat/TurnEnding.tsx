@@ -70,6 +70,23 @@ interface TurnEndingProps {
 }
 
 /**
+ * Why a turn failed, in the user's language: the reply says it under its words, and the toast says it without the
+ * model's own words.
+ * @param message - The reply that failed.
+ * @param t - The translator.
+ * @param keys - The words a key failure is said with.
+ * @returns The sentence.
+ */
+export function turnFailureLine(message: ChatMessage, t: ReturnType<typeof useTranslation>, keys: ReturnType<typeof useKeyFailureWords>): string {
+  // A turn on the payer's own key says which upstream and whose key failed (inner#1953), and one whose content the
+  // model refused says so (inner#2417): the sentences a node's task says.
+  const { callFailure } = message;
+  if (callFailure !== undefined) return failureSentence(encodeTaskFailure(callFailure.reason, callFailure), t, undefined, keys);
+  // A turn too long to fit hit a ceiling, like a reply cut off at the length limit; sending it again would not change it.
+  return t(message.failedReason === 'too_long' ? 'chat.error.turnTooLong' : 'chat.error.turnFailed');
+}
+
+/**
  * A line saying how a turn ended.
  *
  * It says what happened and stops there. Asking for another answer is typing
@@ -93,19 +110,11 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
   if (message.streaming === true) return null;
 
   if (message.failed === true) {
-    // A turn too long to fit hit a ceiling, like a reply cut off at the
-    // length limit; sending it again would not change it.
     const tooLong = message.failedReason === 'too_long';
-    // A turn on the payer's own key says which upstream and whose key failed, the sentence a node's task says
-    // (inner#1953).
-    const { keyFailure } = message;
-    const text = keyFailure !== undefined
-      ? failureSentence(encodeTaskFailure(keyFailure.reason, keyFailure), t, undefined, keys)
-      : t(tooLong ? 'chat.error.turnTooLong' : 'chat.error.turnFailed');
     return (
       <EndingLine
         testId='message-bubble-error'
-        text={text}
+        text={turnFailureLine(message, t, keys)}
         tone={tooLong ? 'warning' : 'error'}
         {...(message.failedJustNow === true ? { alert: true } : {})}
       />

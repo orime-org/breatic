@@ -91,6 +91,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   // No model here makes several results a request.
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   // The real job name the worker routes run steps by.

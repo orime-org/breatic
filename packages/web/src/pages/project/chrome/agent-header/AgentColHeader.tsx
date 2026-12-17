@@ -10,8 +10,8 @@ import { cn } from '@web/lib/utils';
 import { useUIStore } from '@web/stores/ui';
 
 import { AgentInstructionsButton } from '@web/pages/project/chrome/agent-header/AgentInstructionsButton';
-import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
-import { ROLE_NAME_KEY } from '@web/pages/project/chrome/agent-rail/agent-role';
+import { AgentAvatar } from '@web/features/agent-profile/AgentAvatar';
+import { ROLE_NAME_KEY } from '@web/features/agent-profile/agent-role';
 import { chromeBarBox } from '@web/pages/project/chrome/bar-box';
 import { TitleEditable } from '@web/pages/project/chrome/top-bar/TitleEditable';
 

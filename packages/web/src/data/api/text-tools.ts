@@ -13,7 +13,7 @@
 import { captureException } from '@sentry/react';
 import { extractElementSchema, type ExtractItem, type SettingKind, type TextToolLanguage, type TextToolTone } from '@breatic/shared';
 
-import { readKeyFailure, type KeyFailure } from '@web/data/api/key-failure';
+import { readCallFailure, type CallFailure } from '@web/data/api/call-failure';
 import { apiGet } from '@web/data/api/request';
 import { sseStream } from '@web/data/stream/sse';
 
@@ -45,7 +45,7 @@ export type TextStreamEvent =
   | { readonly type: 'text_delta'; readonly text: string }
   | { readonly type: 'item'; readonly item: ExtractItem; readonly section: number }
   | { readonly type: 'done' }
-  | { readonly type: 'error'; readonly message: string; readonly keyFailure?: KeyFailure };
+  | { readonly type: 'error'; readonly message: string; readonly callFailure?: CallFailure };
 
 /** The budgets the browser windows a request to, and the pace it shows the answer at. */
 export interface TextToolsConfig {
@@ -91,8 +91,8 @@ function parseFrame(data: string, event: string, kind: SettingKind | null): Text
   }
   if (event === 'done') return { type: 'done' };
   if (event === 'error') {
-    const keyFailure = readKeyFailure(payload);
-    return { type: 'error', message: typeof payload['message'] === 'string' ? payload['message'] : '', ...(keyFailure === undefined ? {} : { keyFailure }) };
+    const callFailure = readCallFailure(payload);
+    return { type: 'error', message: typeof payload['message'] === 'string' ? payload['message'] : '', ...(callFailure === undefined ? {} : { callFailure }) };
   }
   return null;
 }

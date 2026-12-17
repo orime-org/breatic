@@ -11,6 +11,7 @@
  * ordinary document update, so nothing here writes the document.
  */
 
+import { checkStaleRelease } from '@web/data/deployment/stale-release';
 import {
   AnnotationRpcResponseSchema,
   COLLAB_DOCUMENT_TOO_LARGE_REASON,
@@ -18,6 +19,7 @@ import {
   parseDocName,
   t,
   type AnnotationRpcRequest,
+  type AnnotationRpcResponse,
 } from '@breatic/shared';
 import { readDocProvider } from '@web/data/yjs/collab-socket';
 import type { RpcCapableProvider } from '@web/data/yjs/space-rpc-client';
@@ -59,8 +61,11 @@ export type AnnotationWrite = AnnotationRpcRequest extends infer R
   ? R extends AnnotationRpcRequest ? { type: R['type']; payload: Omit<R['payload'], 'spaceId'> } : never
   : never;
 
-/** What a write answers with: a sticky create's node, a thread create's thread. */
-export type AnnotationWriteResult = { nodeId: string } | { threadId: string } | undefined;
+/**
+ * What a write answers with: a sticky create's node, a thread create's thread, or that an assignment reply was on its
+ * annotation already (inner#2413).
+ */
+export type AnnotationWriteResult = Extract<AnnotationRpcResponse, { ok: true }>['result'];
 
 /** Answers that leave open whether the write landed. */
 const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY']);
@@ -74,11 +79,19 @@ const OUTCOME_UNKNOWN: ReadonlySet<string> = new Set(['IN_PROGRESS', 'BUSY']);
  * @param docName - The Space document the write belongs to.
  * @param write - The request's type and payload; `spaceId` is taken from `docName`.
  * @param id - The request id; a write sent again under its id runs once (inner#2291 design 4.7).
+ * @param options - How it is sent.
+ * @param options.announceRefusal - Whether a refusal is announced; a write the user did not press (an Agent's
+ *   finished reply, inner#2413) is turned away in silence.
  * @returns What collab answered with.
  * @throws {AnnotationWriteRefused} When collab refused it.
  * @throws {AnnotationRpcUnanswered} When there is no connection or no answer.
  */
-export async function sendAnnotationWrite(docName: string, write: AnnotationWrite, id: string = newId()): Promise<AnnotationWriteResult> {
+export async function sendAnnotationWrite(
+  docName: string,
+  write: AnnotationWrite,
+  id: string = newId(),
+  { announceRefusal = true }: { announceRefusal?: boolean } = {},
+): Promise<AnnotationWriteResult> {
   const parsed = parseDocName(docName);
   const provider = readDocProvider(docName) as RpcCapableProvider | null;
   if (parsed === null || parsed.kind === 'meta' || provider === null) {
@@ -123,8 +136,10 @@ export async function sendAnnotationWrite(docName: string, write: AnnotationWrit
     throw new AnnotationRpcUnanswered(`${write.type} (id=${id}) answered ${response.data.error.code}`);
   }
   if (response.data.ok) return response.data.result;
-  const { code, message } = response.data.error;
-  toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
+  const { code, message, reason } = response.data.error;
+  // A page from an older release offers the update instead of a write failure (inner#2384).
+  if (await checkStaleRelease(reason)) throw new AnnotationWriteRefused(code, message);
+  if (announceRefusal) toast.warning(message === COLLAB_DOCUMENT_TOO_LARGE_REASON ? t('spaces.sizeCap.add') : t('spaces.document.comment.writeFailed'));
   throw new AnnotationWriteRefused(code, message);
 }
 

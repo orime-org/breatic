@@ -561,6 +561,19 @@ describe("OpenRouter music (Lyria), streamed from chat completions", () => {
     expect(failed.costs).toEqual([{ state: "known", usd: 0.12, upstreamUsd: 0.08, source: "reported", upstream: "openrouter" }]);
   });
 
+  it("tells a content refusal from any other failure, in a stream and at submit (inner#2417)", async () => {
+    const { run } = runner();
+    const reasonOf = async (model: string, reply: Reply): Promise<unknown> => {
+      or.answer(() => reply);
+      return (expectState(await sent(run, model), "failed").reason as UpstreamTaskFailed | UpstreamRequestRejected).reason;
+    };
+    const ended = (metadata?: object): Reply => stream([{ id: "gen-mus-8", error: { code: 403, message: "no", ...(metadata && { metadata }) }, usage: { cost: 0 } }]);
+    expect(await reasonOf("lyria", ended({ error_type: "content_policy_violation" }))).toBe("content_blocked");
+    expect(await reasonOf("lyria", ended())).toBeUndefined();
+    expect(await reasonOf("veo", refused(403, "no", { error_type: "refusal" }))).toBe("content_blocked");
+    expect(await reasonOf("veo", refused(400, "no"))).toBeUndefined();
+  });
+
   it("a stream without audio fails the step, billed by its generation", async () => {
     const { run } = runner();
     or.answer(() => stream([{ id: "gen-mus-4", choices: [{ index: 0, delta: { content: "no music" } }] }]));

@@ -20,7 +20,8 @@ import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
 // `ai` is stubbed: the real SDK is replaced with a double that reaches no
 // network, so this suite needs no API key and the SDK stays out of its
 // module graph.
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({
     fullStream: (async function* () {})(),
@@ -226,6 +227,23 @@ describe("projectService.create — studio admin/maintainer gate (critical path 
     await expect(
       projectService.create(stranger, studioId, "Stranger Project", "stranger-gate-project", "canvas"),
     ).rejects.toMatchObject({ name: "ForbiddenError" });
+  });
+});
+
+describe("projectService.create — the first Space is named in the creator's language (inner#2384)", () => {
+  it("stores the first Space's name as the creator's screen names its type", async () => {
+    const { loadLocales, runWithLocale } = await import("@breatic/core");
+    const { t } = await import("@breatic/shared");
+    loadLocales();
+    const admin = await insertUser();
+    const studioId = await insertStudio(admin);
+    await insertStudioMember(studioId, admin, "admin");
+
+    const project = await runWithLocale("zh-CN", () => projectService.create(admin, studioId, "中文项目", "zh-first-space", "document"));
+
+    const rows = await sql<{ name: string | null }[]>`SELECT initial_space_name AS name FROM projects WHERE id = ${project.id}`;
+    expect(rows[0]?.name).toBe(runWithLocale("zh-CN", () => t("spaces.kind.document")));
+    expect(rows[0]?.name).not.toMatch(/[A-Za-z]/);
   });
 });
 

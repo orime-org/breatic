@@ -15,9 +15,8 @@ export type ImageGenMode = 't2i' | 'i2i';
 /**
  * The image modes, in display order (text-to-image first — the default).
  *
- * Labels are English only, never localized (user 2026-07-10 item 15): they are
- * product mode names in the do-not-translate spirit of the DNT glossary, so
- * they read identically across all locales.
+ * Each mode is named by `canvas.generatePanel.mode.<code>` in the interface
+ * language (inner#2384); the picker reads it through `generationModeKey`.
  *
  * Here rather than inside `ImageModeToggle` (#1951): the container has to
  * narrow this list to the modes the deployment can serve before the picker
@@ -26,8 +25,8 @@ export type ImageGenMode = 't2i' | 'i2i';
  * reason.
  */
 export const IMAGE_MODE_OPTIONS: ReadonlyArray<ModeOption> = [
-  { value: 't2i', label: 'Text to Image', testId: 'generate-mode-t2i' },
-  { value: 'i2i', label: 'Image to Image', testId: 'generate-mode-i2i' },
+  { value: 't2i', testId: 'generate-mode-t2i' },
+  { value: 'i2i', testId: 'generate-mode-i2i' },
 ];
 
 /** Where a node lands when nothing it stored can be served (#1951). */

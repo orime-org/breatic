@@ -162,6 +162,6 @@ describe("a failure of an account's key ends the run with its own code", () => {
 
   it("keeps an upstream's own task failure in its own words", async () => {
     const failed = await failedWith(new UpstreamTaskFailed("reseller", "nsfw"));
-    expect(failed.message).toBe("reseller task failed: nsfw");
+    expect(readTaskFailure(failed.message)).toEqual({ reason: "generation_failed", model: "Seedream 5", said: "nsfw" });
   });
 });

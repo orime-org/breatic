@@ -4,7 +4,7 @@
 import { Loader2 } from 'lucide-react';
 import * as React from 'react';
 
-import { getLocale, type Voice } from '@breatic/shared';
+import { getLocale, voiceDescriptionText, type Voice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
@@ -216,7 +216,7 @@ export const VoiceList = React.memo(function VoiceList({
                               chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           >
-                            {voice.description}
+                            {voiceDescriptionText(voice.id, voice.description)}
                           </span>
                         )}
                       </span>

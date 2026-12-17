@@ -162,7 +162,7 @@ describe('the frames', () => {
     expect(events.at(-1)).toEqual({
       type: 'error',
       message: 'The text tool failed.',
-      keyFailure: { reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'no_balance' },
+      callFailure: { reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'no_balance' },
     });
   });
 

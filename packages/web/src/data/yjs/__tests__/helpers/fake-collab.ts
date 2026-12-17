@@ -27,7 +27,6 @@ import * as sha256 from 'lib0/hash/sha256';
 import * as Y from 'yjs';
 
 import {
-  ANNOTATION_DEFAULT_NAME,
   CANVAS_NODES_KEY,
   MEDIA_ANNOTATION_THREADS_KEY,
   annotationRights,
@@ -391,7 +390,7 @@ export class FakeCollab {
         entry.set('position', { ...(payload.position as { x: number; y: number }) });
         const data = new Y.Map<unknown>();
         entry.set('data', data);
-        data.set('name', ANNOTATION_DEFAULT_NAME);
+        data.set('name', payload.name as string);
         data.set('createdAt', Date.now());
         data.set('createdBy', this.caller.userId);
         data.set('locked', false);

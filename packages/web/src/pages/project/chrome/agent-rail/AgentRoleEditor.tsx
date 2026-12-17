@@ -15,7 +15,7 @@ import { Textarea } from '@web/components/ui/textarea';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useAutosizeTextarea } from '@web/lib/use-autosize-textarea';
 import { cn } from '@web/lib/utils';
-import { ROLE_DESC_KEY, ROLE_NAME_KEY } from '@web/pages/project/chrome/agent-rail/agent-role';
+import { ROLE_DESC_KEY, ROLE_NAME_KEY } from '@web/features/agent-profile/agent-role';
 import { loadRoleTemplates, useRoleTemplates, type RoleTemplates } from '@web/pages/project/chrome/agent-rail/agent-role-templates';
 
 /** The role being edited in a dialog: the template picked, and the text written under each template so far. */

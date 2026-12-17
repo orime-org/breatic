@@ -66,6 +66,7 @@ export type {
   CanvasNodeFields,
   NodeTaskCounts,
   NodeTaskResult,
+  DraftInfo,
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   SceneLookPictureEvent,
@@ -187,6 +188,7 @@ export {
   sessionsRevokedChannel,
   SpaceTypeSchema,
   spaceContentReadable,
+  spaceTypeNameKey,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,
@@ -206,7 +208,6 @@ export {
   AnnotationThreadTargetSchema,
   AnnotationThreadCreatePayloadSchema,
   ANNOTATION_RPC_PREFIX,
-  ANNOTATION_DEFAULT_NAME,
   NOTE_MAX_CHARS,
 } from "@shared/types/index.js";
 
@@ -299,6 +300,7 @@ export {
   VIDEO_GENERATION_MODES,
   AUDIO_GENERATION_MODES,
   THREE_D_GENERATION_MODES,
+  generationModeKey,
   SCENE_VIEW_SLOTS,
   GENERATION_NODE_BUCKETS,
   GENERATION_NODE_MODES,
@@ -528,6 +530,8 @@ export {
   resetLocales,
 } from "@shared/i18n/index.js";
 export type { Locale } from "@shared/i18n/index.js";
+export { modelDescriptionText, modelValueName, setModelWords, switchHintText, voiceDescriptionText } from "@shared/i18n/value-names.js";
+export type { ModelWords } from "@shared/i18n/value-names.js";
 
 export {
   projectMetaDocName,
@@ -719,7 +723,7 @@ export {
   EQ_BANDS_HZ,
   EQ_GAIN_RANGE,
   EQ_PRESETS,
-  EQ_PRESET_LABELS,
+  eqPresetKey,
   PEAK_LIMITER,
   buildEqFilter,
   defaultEqValue,
@@ -728,7 +732,7 @@ export {
 export type { EqPreset, EqValue } from "@shared/audio-eq.js";
 export {
   DYNAMICS_PRESETS,
-  DYNAMICS_PRESET_LABELS,
+  dynamicsPresetKey,
   DYNAMICS_RANGES,
   buildCompressorFilter,
   defaultDynamicsValue,
@@ -827,6 +831,7 @@ export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
 export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";
+export { DRAFT_FINAL_MODEL, draftInfoSchema, draftOfSchema, type DraftOf } from "@shared/seedance-draft.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the
@@ -847,6 +852,7 @@ export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/
 export { applyForces, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
 export { modesOf, picturesOf } from "@shared/scene-generation.js";
 export type { AppliedForces, ParamViolation, ResolvableModel, ResolvableParam } from "@shared/param-resolution.js";
+export { ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, UNFINISHED_TURN_DATA_PARTS, USER_MESSAGE_DATA_PART } from "@shared/agent/turn-parts.js";
 export { stripUnicodeTags } from "@shared/agent/strip-unicode-tags.js";
 export { dsmlBlockStart, dsmlHeldFrom, stripDsml } from "@shared/agent/dsml.js";
 export {
@@ -1200,6 +1206,7 @@ export {
   templateGuideNode,
   templateMarkTargets,
   templateNodeDefaults,
+  templateNodeParams,
   templateSkeleton,
   type TemplateExpansionInput,
   type TemplateExpansionResult,
@@ -1605,4 +1612,5 @@ export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, mapPar
 
 export { annotationRights, type AnnotationRights, type RightsInput } from "@shared/annotation-rights.js";
 export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
+export { AGENT_REPLIES_KEY, annotationChipSnapshotSchema, assignmentRecord, assignmentRecordKey, type AnnotationChipSnapshot, type AssignmentMark, type AssignmentReplyKind } from "@shared/annotation-assignment.js";
 export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";

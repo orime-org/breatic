@@ -49,6 +49,24 @@ function template(locale: string, key: Key): string {
 }
 
 /**
+ * The product nouns as one interface language names them on screen (inner#2384
+ * design 3.1): the glossary and the Space kinds of its main catalog.
+ * @param locale - The interface language.
+ * @returns Each English noun's name in that language.
+ */
+function productNouns(locale: string): Record<string, string> {
+  const catalog = JSON.parse(readFileSync(new URL(`locales/${locale}.json`, ROOT), "utf8")) as {
+    glossary: Record<string, string>;
+    spaces: { kind: Record<string, string> };
+  };
+  const { glossary, spaces: { kind } } = catalog;
+  return {
+    Canvas: kind.canvas!, Document: kind.document!, Timeline: kind.timeline!, Motion: kind.webAnimation!,
+    Space: glossary.space!, Agent: glossary.agent!, Project: glossary.project!, Studio: glossary.studio!,
+  };
+}
+
+/**
  * The shape of a text, line by line: a blank, a heading, a numbered step, a
  * list item or a paragraph.
  * @param text - The template.
@@ -154,11 +172,11 @@ describe("the translations", () => {
     for (const key of KEYS) expect(template(locale, key), `${locale}.${key}`).not.toBe(template("en", key));
   });
 
-  it.each(LOCALES.filter((l) => l !== "en"))("keep the product nouns English in %s", (locale) => {
-    const NOUNS = ["Canvas", "Document", "Timeline", "Motion", "Space", "Agent", "Project", "Studio"];
+  it.each(LOCALES.filter((l) => l !== "en"))("name the product nouns in %s as its interface does", (locale) => {
+    const named = productNouns(locale);
     for (const key of KEYS) {
-      for (const noun of NOUNS.filter((n) => new RegExp(`\\b${n}\\b`).test(template("en", key)))) {
-        expect(template(locale, key), `${locale}.${key} lost ${noun}`).toContain(noun);
+      for (const noun of Object.keys(named).filter((n) => new RegExp(`\\b${n}\\b`).test(template("en", key)))) {
+        expect(template(locale, key), `${locale}.${key} lost ${noun}`).toContain(named[noun]);
       }
     }
   });

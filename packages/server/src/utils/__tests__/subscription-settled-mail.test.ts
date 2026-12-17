@@ -12,6 +12,9 @@ const notice: MembershipSubscriptionSettledNotice = {
   subscriptionSituation: "none", effectiveTier: "team", survivingSources: [{ kind: "manual", tier: "team", expiresAt: "2099-01-01T00:00:00.000Z" }],
 };
 
+/** The Team tier's name in each language, as the catalogs name membership tiers (inner#2384). */
+const TEAM: Record<string, string> = { en: "Team", "zh-CN": "团队版", "zh-TW": "團隊版", ja: "チーム", ko: "팀" };
+
 describe("subscription settlement mail uses the bell event", () => {
   it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("renders the same fact projection in %s", async (locale) => {
     const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { timeZone: "UTC" })} UTC`));
@@ -21,7 +24,7 @@ describe("subscription settlement mail uses the bell event", () => {
     expect(mail.text).toContain(expected.title);
     for (const line of expected.body) expect(mail.text).toContain(line);
     expect(mail.text).toContain(expected.body.join(" "));
-    expect(mail.text).toContain("Team");
+    expect(mail.text).toContain(TEAM[locale]);
     expect(mail.text).toContain("2099");
     expect(mail.html).not.toContain('/decision?');
     expect(mail.text).not.toContain("notifications.subscriptionSettled");
@@ -34,7 +37,8 @@ describe("subscription settlement mail uses the bell event", () => {
     const mail = await buildSubscriptionSettledMail({ locale: "zh-CN", recipientEmail: "recipient@example.test", notice: { ...notice, subscriptionSituation, effectiveTier: "base", survivingSources: [] } });
     expect(mail.subject).toBe("Breatic - 订阅相关会员状态已更新");
     expect(mail.text).toContain(expected);
-    expect(mail.text).toContain("Starter");
+    // The Starter tier in the zh-CN catalog.
+    expect(mail.text).toContain("入门版");
     expect(mail.text).not.toContain("会员已结束");
   });
 });

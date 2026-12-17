@@ -14,28 +14,30 @@
 import { understandFailureMessage } from "@worker/handlers/understand-failure.js";
 import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js";
 import { accountKeyFailureIn, type AccountKeyFailureKind } from "@breatic/provider";
-import { DeadlinePassed, redactErrorText } from "@breatic/shared";
+import { causeOfFailure } from "@breatic/domain";
+import { DeadlinePassed, encodeTaskFailure, redactErrorText } from "@breatic/shared";
 
 /**
  * What a failed run's row is given to hold.
  *
  * A read's failures are ours to name — the capability classifies them and
  * each class already has a code of ours — so the row holds the code and the
- * user is told it in their own language. A provider's own error text is
- * not one of those: it is what the provider said, and it travels as itself.
+ * user is told it in their own language. So is a generation the model did
+ * not finish (inner#2417), whose own words travel beside the code. Any other
+ * error's text travels as itself.
  * @param taskType - What kind of run this was.
  * @param err - Whatever it threw.
- * @param sourceUrl - The address a read was handed, which names its asset.
- * @param reading - Which reading this was, when it was not an understanding (inner#856).
- * @param keyOwner - The account whose key the run went out on (inner#1953), for a failure of that key.
+ * @param about - What is known about the run.
+ * @param about.sourceUrl - The address a read was handed, which names its asset.
+ * @param about.reading - Which reading this was, when it was not an understanding (inner#856).
+ * @param about.keyOwner - The account whose key the run went out on (inner#1953), for a failure of that key.
+ * @param about.model - What the user knows the model as, for a generation.
  * @returns What the row stores.
  */
 export function storedFailure(
   taskType: string,
   err: unknown,
-  sourceUrl?: string,
-  reading?: "transcribe",
-  keyOwner?: string,
+  { sourceUrl, reading, keyOwner, model }: { sourceUrl?: string; reading?: "transcribe"; keyOwner?: string; model?: string } = {},
 ): string {
   // Running out of the two hours means the same thing whatever the task was.
   if (err instanceof DeadlinePassed) return err.message;
@@ -44,6 +46,8 @@ export function storedFailure(
   const keyFailure = storedKeyFailure(err, keyOwner, reading);
   if (keyFailure !== undefined) return keyFailure.message;
   if (taskType === "understand") return understandFailureMessage(err, sourceUrl, reading);
+  // A model call that failed without provider ending the run, such as a send the upstream never took, names no upstream.
+  if (model !== undefined && !(err instanceof MediaRunFailed) && causeOfFailure(err) !== undefined) return encodeTaskFailure("generation_failed", { model });
   // What it threw, with no secret in it: the row is shown to the user (inner#2244).
   return redactErrorText(err);
 }

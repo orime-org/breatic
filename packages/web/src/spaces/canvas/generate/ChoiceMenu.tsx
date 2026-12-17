@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { cn } from '@web/lib/utils';
 
 export interface ChoiceMenuOption {
@@ -46,6 +47,8 @@ interface ChoiceMenuProps {
   id?: string;
   /** Overrides the list's width, for a list whose rows are narrower than the default floor. */
   contentClassName?: string;
+  /** Whether hovering the trigger names the held option in full, for a trigger that may cut it short. */
+  nameOnHover?: boolean;
 }
 
 /**
@@ -66,10 +69,11 @@ interface ChoiceMenuProps {
  * @param root0.disabled - Whether the trigger cannot be pressed.
  * @param root0.id - Names the trigger for its label element.
  * @param root0.contentClassName - Overrides the list's width.
+ * @param root0.nameOnHover - Whether hovering the trigger names the held option in full.
  * @returns The menu.
  */
 export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerClassName, side = 'bottom', avoidCollisions = true,
-  onOpenChange, onLocked, disabled, id, contentClassName }: ChoiceMenuProps): React.JSX.Element {
+  onOpenChange, onLocked, disabled, id, contentClassName, nameOnHover = false }: ChoiceMenuProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const change = React.useCallback((next: boolean): void => {
     if (next && onLocked !== undefined) {
@@ -80,18 +84,27 @@ export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerCla
     onOpenChange?.(next);
   }, [onLocked, onOpenChange]);
   const held = options.find((option) => option.value === value);
+  const heldLabel = held?.label ?? (value === undefined ? '' : String(value));
+  const trigger = (
+    <PopoverTrigger asChild>
+      <Button type='button' variant={null} size={null} id={id} data-testid={triggerTestId} disabled={disabled}
+        aria-disabled={onLocked === undefined ? undefined : true}
+        className={cn('flex h-8 items-center gap-1 whitespace-nowrap border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+          onLocked !== undefined && 'opacity-50', triggerClassName)}>
+        {/* Falls back to the raw value when the held one is not offered, so it still reads as something. */}
+        <span className='truncate'>{heldLabel}</span>
+        <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
+      </Button>
+    </PopoverTrigger>
+  );
   return (
     <Popover open={open} onOpenChange={change}>
-      <PopoverTrigger asChild>
-        <Button type='button' variant={null} size={null} id={id} data-testid={triggerTestId} disabled={disabled}
-          aria-disabled={onLocked === undefined ? undefined : true}
-          className={cn('flex h-8 items-center gap-1 whitespace-nowrap border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-            onLocked !== undefined && 'opacity-50', triggerClassName)}>
-          {/* Falls back to the raw value when the held one is not offered, so it still reads as something. */}
-          <span className='truncate'>{held?.label ?? (value === undefined ? '' : String(value))}</span>
-          <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
-        </Button>
-      </PopoverTrigger>
+      {nameOnHover ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+          <TooltipContent side='top'>{heldLabel}</TooltipContent>
+        </Tooltip>
+      ) : trigger}
       <PopoverContent side={side} align='start' avoidCollisions={avoidCollisions} className={cn('w-auto min-w-[10rem] p-1 shadow-md', contentClassName)}>
         <div className='flex flex-col gap-0.5'>
           {options.map((option) => (

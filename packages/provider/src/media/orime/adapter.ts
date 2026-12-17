@@ -30,7 +30,7 @@ import {
   type Submitted,
   vendorCloneGone,
 } from "@provider/media/adapter.js";
-import { messageOf } from "@provider/llm/upstreams/common.js";
+import { contentBlockedIn, messageOf } from "@provider/llm/upstreams/common.js";
 import { orimeRefusal } from "@provider/llm/upstreams/orime.messages.js";
 import { buildBody } from "@provider/media/body.js";
 import { gatewayPrices } from "@provider/media/orime/prices.js";
@@ -50,6 +50,8 @@ const taskSchema = z.looseObject({
   status: z.string().optional().catch(undefined),
   outputs: z.array(outputSchema).optional().catch(undefined),
   error: z.unknown().optional(),
+  /** Why the task failed, when its upstream said so in a code: OpenRouter's error type. */
+  error_type: z.string().optional(),
   cost_status: z.string().optional().catch(undefined),
   cost: z.number().min(0).optional().catch(undefined),
 });
@@ -109,13 +111,17 @@ async function ask(reach: Reach, taskId: string, bounds: RequestBounds): Promise
   if (task?.status === "succeeded") {
     const outputs = task.outputs ?? [];
     const tracks = outputs.map((o) => (o.type === "file" ? o.track : undefined));
+    const values = outputs.flatMap((o) => (o.type === "value" && typeof o.value === "string" ? [o.value] : []));
     return {
       state: "done",
       outputs: outputs.map((o) => (o.type === "file" ? o.url : o.value)),
       ...(tracks.every((t): t is string => t !== undefined) && tracks.length > 0 ? { labels: tracks } : {}),
+      ...(values.length > 0 ? { values } : {}),
     };
   }
-  if (task?.status === "failed") return { state: "failed", error: task.error === undefined || task.error === null ? undefined : String(task.error) };
+  if (task?.status === "failed") {
+    return { state: "failed", error: task.error === undefined || task.error === null ? undefined : String(task.error), contentBlocked: contentBlockedIn({ error: { error_type: task.error_type } }) };
+  }
   return { state: "running" };
 }
 
@@ -220,6 +226,7 @@ export const orimeAdapter: MediaAdapter = {
   billed,
   refusal,
   refusalWords: (error) => messageOf(parsed(error.body)) || undefined,
+  contentBlocked: (error) => contentBlockedIn(parsed(error.body)),
   gone,
   steps: STEPS,
   stepModels: STEP_MODELS,

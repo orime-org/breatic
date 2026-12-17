@@ -286,11 +286,11 @@ export default defineConfig(({ command, mode }) => {
             if (roles !== undefined) {
               return `agent-roles-${roles}`;
             }
-            // Each non-English catalog is its own `import()` chunk under a
-            // fixed name, which `verify-chunks.mjs` reads: Vite's JSON modules
+            // Each non-English catalog, with its model words, is one `import()`
+            // chunk under a fixed name, which `verify-chunks.mjs` reads: Vite's JSON modules
             // leave no `sources` in the sourcemap to recognise them by.
             const locale = id.startsWith(LOCALES_DIR)
-              ? /^[\\/]([\w-]+)\.json$/.exec(id.slice(LOCALES_DIR.length))?.[1]
+              ? /^[\\/](?:model-catalog[\\/])?([\w-]+)\.json$/.exec(id.slice(LOCALES_DIR.length))?.[1]
               : undefined;
             if (locale !== undefined && locale !== 'en') {
               return `locale-${locale}`;

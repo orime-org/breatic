@@ -38,11 +38,12 @@
  * work one is already the press that opens the thread.
  */
 
-import { Pencil, X } from 'lucide-react';
+import { Bot, Pencil, X } from 'lucide-react';
 import * as React from 'react';
 
-import type { ProjectRole } from '@breatic/shared';
+import { canEditContent, type ProjectRole } from '@breatic/shared';
 import { MentionText } from '@web/features/annotation-mentions/mention-names';
+import { AssignToAgentMenu } from '@web/features/annotation-assign/AssignToAgentMenu';
 
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
@@ -192,6 +193,8 @@ interface DocumentCommentCardProps {
   rewriteGroup?: (commentId: string) => string | null;
   /** Whether its boxes mention members on @ (inner#2342); off where its annotations send no notices. */
   allowMentions?: boolean;
+  /** Assigns the thread to the picked Agent (inner#2413); absent where the card cannot be written to or its annotations take no assignment. */
+  onAssign?: (threadId: string, conversationId: string) => void;
 }
 
 /**
@@ -389,6 +392,7 @@ export function useSentAsMe(): Required<Pick<React.ComponentProps<typeof Annotat
  * @param root0.rewriteGroup - The send-queue group one comment's rewrite waits in.
  * @param root0.replyGroup - The send-queue group its replies wait in.
  * @param root0.allowMentions - Whether its boxes mention members on @.
+ * @param root0.onAssign - Assigns the thread to an Agent, where its annotations take assignments.
  * @returns The card.
  */
 export const DocumentCommentCard = React.memo(function DocumentCommentCard({
@@ -408,6 +412,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
   rewriteGroup,
   replyGroup,
   allowMentions = true,
+  onAssign,
 }: DocumentCommentCardProps): React.JSX.Element {
   const t = useTranslation();
   const reply = draft;
@@ -517,7 +522,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
       )}
 
       {mayWrite && reading && (
-        <div className='mt-2.5 flex gap-1.5 border-t border-border pt-2'>
+        <div className='mt-2.5 flex flex-wrap gap-1.5 border-t border-border pt-2'>
           {settled ? (
             <Button
               variant='outline'
@@ -540,6 +545,13 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
             >
               {t('spaces.document.comment.resolve')}
             </Button>
+          )}
+          {onAssign !== undefined && canEditContent(myRole) && !settled && (
+            <AssignToAgentMenu onPick={(conversationId) => onAssign(card.id, conversationId)}>
+              <Button variant='outline' size='sm' data-testid='annotation-assign' icon={<Bot className='size-3.5' />}>
+                {t('annotation.assign.entry')}
+              </Button>
+            </AssignToAgentMenu>
           )}
           {mayDeleteThread && (
             <Button

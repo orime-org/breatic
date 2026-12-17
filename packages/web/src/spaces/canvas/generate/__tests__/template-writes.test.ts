@@ -9,12 +9,15 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { GENERATION_TEMPLATES, templateAnchor, type ModelEntry, type TemplateGenerateNode } from '@breatic/shared';
+import { GENERATION_TEMPLATES, templateAnchor, templateNodeParams, type GenerationTemplate, type ModelEntry, type TemplateGenerateNode } from '@breatic/shared';
 
 import { STAND_IN_ON, wireParams } from '@web/spaces/canvas/generate/stand-in';
 import { templateParams } from '@web/spaces/canvas/generate/template-writes';
 
 /** The storyboard's anchor node, as the migrated template declares it. */
+/** A template with no words of its own for its nodes' params. */
+const PLAIN = { id: 'plain' } as GenerationTemplate;
+
 const grid: TemplateGenerateNode = {
   key: 'grid',
   role: 'generate',
@@ -72,7 +75,7 @@ const ULTRA: ModelEntry = {
 
 describe('templateParams', () => {
   it('gives a non-anchor generation its own model’s params, keeping its other records', () => {
-    const out = templateParams(upstream, { paramsByModel: { 'nano-banana': { aspect_ratio: '4:3' } } }, SHEET);
+    const out = templateParams(PLAIN, upstream, { paramsByModel: { 'nano-banana': { aspect_ratio: '4:3' } } }, SHEET);
     expect(out).toEqual({
       'nano-banana': { aspect_ratio: '4:3' },
       'sheet-model': { aspect_ratio: '16:9' },
@@ -80,12 +83,13 @@ describe('templateParams', () => {
   });
 
   it('keeps what the node remembers for other models', () => {
-    const out = templateParams(grid, { paramsByModel: { 'gpt-image-2.6-sunburst-edit': { quality: 'high' } } }, ULTRA);
+    const out = templateParams(PLAIN, grid, { paramsByModel: { 'gpt-image-2.6-sunburst-edit': { quality: 'high' } } }, ULTRA);
     expect(out['gpt-image-2.6-sunburst-edit']).toEqual({ quality: 'high' });
   });
 
   it('lays the template params over the template model’s record, resolved the way a model switch resolves it', () => {
     const out = templateParams(
+      PLAIN,
       grid,
       { paramsByModel: { 'nano-banana-pro-edit-ultra': { aspect_ratio: '9:16', output_format: 'jpeg', retired: 1 } } },
       ULTRA,
@@ -99,7 +103,7 @@ describe('templateParams', () => {
   });
 
   it('fills the declared defaults on a model the node has never used', () => {
-    const out = templateParams(grid, undefined, ULTRA);
+    const out = templateParams(PLAIN, grid, undefined, ULTRA);
     expect(out['nano-banana-pro-edit-ultra']).toEqual({
       aspect_ratio: '1:1',
       resolution: '4k',
@@ -131,11 +135,12 @@ describe('templateParams on a dialogue template', () => {
     if (!dialogue) throw new Error('two-voice-dialogue is not in the registry');
     const node = templateAnchor(dialogue);
 
-    const record = templateParams(node, undefined, GEMINI_TTS)[GEMINI_TTS.name]!;
+    const record = templateParams(dialogue, node, undefined, GEMINI_TTS)[GEMINI_TTS.name]!;
 
     expect(record[STAND_IN_ON]).toBe(true);
     const sent = wireParams(GEMINI_TTS, record);
-    expect(sent).toHaveProperty('speakers', node.params.speakers);
+    // The speakers are named in the interface language (inner#2384).
+    expect(sent).toHaveProperty('speakers', templateNodeParams(dialogue, node)['speakers']);
     expect(sent).not.toHaveProperty('voice_id');
   });
 });

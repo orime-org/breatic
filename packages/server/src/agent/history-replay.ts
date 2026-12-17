@@ -37,6 +37,7 @@ import { readCanvasSchema, type ChatAttachedChip, type MessageData, type Message
 
 import { UNANSWERED_ASK, UNANSWERED_SPACE_REQUEST } from "@server/agent/ask-result.js";
 import { toModelMessages } from "@server/agent/model-messages.js";
+import { withCurrentReminder } from "@server/agent/user-turn.js";
 
 /** A stored message with durable protocol facts, when available. */
 export type ReplayRow = MessageData & {
@@ -239,6 +240,19 @@ export function pictureFactsOfRows(rows: readonly ReplayRow[]): AgentPicture[] {
 }
 
 /**
+ * A stored user message with the reminder it was sent with brought up to date
+ * (inner#2384): its text parts are replayed as stored except for the retired
+ * product-terms sentence.
+ * @param message - A stored user message.
+ * @returns The message as it is replayed.
+ */
+function withCurrentRemindersIn(message: ModelMessage): ModelMessage {
+  if (message.role !== "user") return message;
+  if (typeof message.content === "string") return { ...message, content: withCurrentReminder(message.content) };
+  return { ...message, content: message.content.map((part) => (part.type === "text" ? { ...part, text: withCurrentReminder(part.text) } : part)) };
+}
+
+/**
  * The history as it is replayed, row by row, oldest first.
  * @param rows - Stored messages, oldest first.
  * @param prefix - What the request carries besides its messages.
@@ -259,7 +273,8 @@ export function replayRows(
   const raw = rows.map((row) => {
     const kept = (row.role === "user" ? userForModel : replyForModel).safeParse(row.forModel);
     if (kept.success) facts.push(...(kept.data.pictures ?? []));
-    return kept.success ? kept.data.messages : toModelMessages([row]);
+    if (!kept.success) return toModelMessages([row]);
+    return row.role === "user" ? kept.data.messages.map(withCurrentRemindersIn) : kept.data.messages;
   });
   facts.push(...following.pictures);
   const original = [...raw.flat(), ...following.messages];

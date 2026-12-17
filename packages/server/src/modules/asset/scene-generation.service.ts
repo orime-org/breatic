@@ -26,6 +26,7 @@ import {
   type SceneGenerationProblem,
 } from "@breatic/domain";
 import {
+  generationModeKey,
   SCENE_OBJECT_NAME_MAX,
   t,
   type ParamViolation,
@@ -83,7 +84,8 @@ function violationMessage(v: ParamViolation): string {
 function problemMessage(problem: SceneGenerationProblem): string {
   switch (problem.kind) {
     case "model":
-      return t("server.three_d.model_not_offered", { model: problem.model, mode: problem.mode });
+      // The mode is named the way the dialog names it (inner#2384).
+      return t("server.three_d.model_not_offered", { model: problem.model, mode: t(generationModeKey(problem.mode)) });
     case "prompt":
       return problem.takesPrompt ? t("server.three_d.prompt_required") : t("server.three_d.prompt_not_taken", { model: problem.model });
     case "image_count":

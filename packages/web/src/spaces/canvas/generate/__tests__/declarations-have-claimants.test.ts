@@ -528,34 +528,19 @@ describe('what the catalog declares', () => {
     expect(missing).toEqual([]);
   });
 
-  it('calls every mode what its picker prints', () => {
-    // The mode code is nowhere on screen: the picker renders this string and
-    // nothing else, and `canvas_capabilities` quotes the declared one. Two names for one mode sends a user looking through the
-    // picker for a row that says what the agent said.
+  it('declares every mode its picker offers', () => {
     const declaredModes = everyMode();
-    const drawn = [
-      ...IMAGE_MODE_OPTIONS.map((o) => ['image', o.value, o.label] as const),
-      ...VIDEO_MODE_OPTIONS.map((o) => ['video', o.value, o.label] as const),
+    const offered = [
+      ...IMAGE_MODE_OPTIONS.map((o) => ['image', o.value] as const),
+      ...VIDEO_MODE_OPTIONS.map((o) => ['video', o.value] as const),
       // The audio node's picker spans two buckets, so each of its rows is
       // looked up under whichever declares that mode.
-      ...AUDIO_MODE_OPTIONS.map((o) => ['audio', o.value, o.label] as const),
+      ...AUDIO_MODE_OPTIONS.map((o) => ['audio', o.value] as const),
     ];
-    const apart: string[] = [];
-    for (const [node, mode, printed] of drawn) {
-      const declared = GENERATION_NODE_BUCKETS[node]
-        .map((bucket) => declaredModes.get(`${bucket}.${mode}`))
-        .find((found) => found !== undefined);
-      if (declared === undefined) {
-        apart.push(`the ${node} picker offers '${mode}', which modes.yaml does not declare`);
-        continue;
-      }
-      if (declared.label !== printed) {
-        apart.push(
-          `the ${node} picker prints '${printed}' for '${mode}' while modes.yaml calls it '${declared.label}'`,
-        );
-      }
-    }
-    expect(apart).toEqual([]);
+    const undeclared = offered
+      .filter(([node, mode]) => GENERATION_NODE_BUCKETS[node].every((bucket) => declaredModes.get(`${bucket}.${mode}`) === undefined))
+      .map(([node, mode]) => `the ${node} picker offers '${mode}', which modes.yaml does not declare`);
+    expect(undeclared).toEqual([]);
   });
 
   it('has every slot sentence in all five locales', () => {

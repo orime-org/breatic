@@ -34,6 +34,7 @@ import {
 } from '@web/spaces/canvas/history/history-format';
 import { MINI_TOOL_ICONS } from '@web/spaces/canvas/mini-tool/tool-icons';
 import { KindBadge } from '@web/spaces/canvas/_shared/KindBadge';
+import { validDraft } from '@web/data/yjs/node-view';
 import { PreviewImg } from '@web/components/PreviewImg';
 
 /** The host node's modality — picks the thumbnail treatment. */
@@ -312,6 +313,12 @@ export const NodeHistoryRow = React.memo(function NodeHistoryRow({
                   ? entry.content
                   : (model ?? null)}
           </span>
+          {/* A Seedance 2.5 draft's row says so beside its model (inner#2410); restoring it brings the draft back. */}
+          {!failed && validDraft(entry.metadata?.draft) !== undefined ? (
+            <span data-testid='node-history-draft' className={'shrink-0 rounded-chrome-sm border border-border px-1 text-2xs ' + secondaryText}>
+              {t('canvas.generatePanel.param.draft')}
+            </span>
+          ) : null}
           {!failed &&
           entry.entryType === 'generation' &&
           credits != null ? (

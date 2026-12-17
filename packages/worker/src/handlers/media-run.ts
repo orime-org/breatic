@@ -13,7 +13,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure, redactErrorText, redactText } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure, redactText } from "@breatic/shared";
 import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
@@ -24,6 +24,7 @@ import {
   type Cost,
   type KeySet,
   type Route,
+  upstreamWordsOf,
 } from "@breatic/provider";
 import { ticketState, type LegacyRows, type MediaAnswer, type MediaInput, type MediaOutput, type MediaRunner, type MediaTicket } from "@breatic/provider/media";
 import type { taskRepo, upstreamCloneRepo } from "@breatic/domain";
@@ -107,14 +108,18 @@ export interface MediaRunDone {
   passedOverCosts: Cost[];
   /** Set when an optional step was given up, for the user to see. */
   notice?: "rig_failed";
+  /** The values the run answered beside its files: our gateway's reference to a Seedance 2.5 draft (inner#2410). */
+  values?: string[];
 }
 
 /**
- * What the task row and the node hold about a failed run: an upstream's failure or refusal by the upstream's name, its
- * own words after it when it gave any; a model none of whose upstreams has its key, or a run every upstream here with its
- * key refused for its input (#1521), or a run an account's own key failed (inner#1953), as a code each viewer reads in
- * their own language, naming the model and the variables, the limit or the key's upstream; anything else in provider's
- * words.
+ * What the task row and the node hold about a failed run, as a code each viewer reads in their own language: content the
+ * model's review refused (inner#2417), in the model's own words when it gave any; a model none of whose upstreams has its
+ * key, a run every upstream here with its key refused for its input (#1521), or a run an account's own key failed
+ * (inner#1953), naming the model and the variables, the limit or the key's upstream; a tool no longer offered, an upstream
+ * no longer offered here (named, inner#2312) or a model that left the catalog (inner#2082) by their own codes; any other
+ * failure as the model not finishing (inner#2417), in the upstream's own words when it gave any, and never by the
+ * upstream's name.
  * @param reason - provider's reason.
  * @param displayName - What the user knows the model as.
  * @returns What the row stores.
@@ -124,7 +129,9 @@ function failureMessage(reason: Error, displayName: string): string {
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
   if (reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected) {
-    return redactText(reason.upstreamError === undefined ? `${reason.upstream} task failed` : `${reason.upstream} task failed: ${reason.upstreamError}`);
+    const words = upstreamWordsOf(reason);
+    const said = words === undefined ? undefined : redactText(words);
+    return reason.reason === "content_blocked" ? encodeTaskFailure("content_blocked", { said }) : encodeTaskFailure("generation_failed", { model: displayName, said });
   }
   if (reason instanceof ToolNotOffered) return encodeTaskFailure("tool_not_offered");
   // The run ended because its upstream is no longer offered here (inner#2312): running it again picks another. Only the
@@ -145,7 +152,7 @@ function failureMessage(reason: Error, displayName: string): string {
       return encodeTaskFailure("input_refused", { model: displayName, ...(limit === undefined ? {} : { limit }) });
     }
   }
-  return redactErrorText(reason);
+  return encodeTaskFailure("generation_failed", { model: displayName });
 }
 
 /**
@@ -178,13 +185,15 @@ export class MediaRunFailed extends Error {
    * @param reason - provider's reason.
    * @param costs - What the billed answers cost.
    * @param displayName - What the user knows the model as.
+   * @param stored - What the row stores, when the provider-sync job that made the call worked it out already.
    */
   constructor(
     readonly reason: Error,
     readonly costs: Cost[],
     readonly displayName: string,
+    stored: string = failureMessage(reason, displayName),
   ) {
-    super(failureMessage(reason, displayName), { cause: reason });
+    super(stored, { cause: reason });
     this.name = "MediaRunFailed";
   }
 }
@@ -347,6 +356,7 @@ export function doneOf(run: Pick<MediaRun, "outputCount">, answer: Extract<Media
     servedBy: answer.servedBy,
     passedOverCosts: answer.passedOverCosts,
     ...(answer.notice && { notice: answer.notice }),
+    ...(answer.values && { values: answer.values }),
   };
 }
 

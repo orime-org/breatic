@@ -19,7 +19,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import fc from "fast-check";
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
 }));

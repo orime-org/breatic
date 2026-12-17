@@ -991,6 +991,9 @@ function applyTitle(projectId: string, conversationId: string, title: string | n
   });
 }
 
+/** How moving to a conversation ended: on screen, given up for where the user went next, or not readable. */
+type Landing = 'landed' | 'overtaken' | 'failed';
+
 /**
  * Read one conversation and put it on screen, under a navigation already taken.
  *
@@ -1008,27 +1011,26 @@ function applyTitle(projectId: string, conversationId: string, title: string | n
  * @param conversationId - The conversation to read.
  * @param nav - The navigation number both the caller and this share.
  * @param coverOnFailure - Raise the scrim if this does not land.
- * @returns Whether it put that conversation on screen.
+ * @returns Whether that conversation is on screen, the user moved on before it was, or it could not be read (said here).
  */
 async function readAndAdopt(
   projectId: string,
   conversationId: string,
   nav: number,
   coverOnFailure = false,
-): Promise<boolean> {
+): Promise<Landing> {
   const visit = currentVisit(projectId);
   try {
     const read = await chatApi.readConversation(conversationId);
-    if (visit.signal.aborted) return false;
-    if (!stillAwaited(projectId, nav)) return false;
+    if (visit.signal.aborted || !stillAwaited(projectId, nav)) return 'overtaken';
     adoptConversation(projectId, read);
-    return true;
+    return 'landed';
   } catch (err) {
     // The conversation on screen is still readable -- this says nothing about
     // it. Covering the column would take away one that works, along with the
     // stop button of whatever turn is running in it. The scrim belongs to an
     // open that failed, where there is no conversation on screen to take away.
-    if (visit.signal.aborted) return false;
+    if (visit.signal.aborted) return 'overtaken';
     // Only while this landing is still the one being waited for: the user
     // may have picked a row themselves in the meantime and be reading it, and
     // blacking out the column over a conversation they left would take away
@@ -1044,7 +1046,7 @@ async function readAndAdopt(
       // fetches the list afresh.
       ...(alreadyGone(err) ? ({ kind: 'gone' } as const) : readMishap(err)),
     });
-    return false;
+    return 'failed';
   }
 }
 
@@ -1057,14 +1059,15 @@ async function readAndAdopt(
  * failure looks like.
  * @param projectId - The project doing the switching.
  * @param conversationId - The conversation to show.
+ * @returns How it ended; a failure has been said already.
  */
-async function switchTo(projectId: string, conversationId: string): Promise<void> {
+async function switchTo(projectId: string, conversationId: string): Promise<Landing> {
   // Taken before the early return below, not after. Picking the row already on
   // screen is still the user saying where they want to be, and it has to
   // cancel whatever is on its way -- otherwise a switch they started and then
   // changed their mind about lands anyway, a moment later.
   const nav = intendToNavigate(projectId);
-  let landed = false;
+  let ended: Landing = 'failed';
   try {
 
     // Already the one on screen. Asking again would replace a conversation with
@@ -1074,15 +1077,16 @@ async function switchTo(projectId: string, conversationId: string): Promise<void
     // is still travelling, and the switch they just changed their mind about
     // would arrive a moment later and take the screen.
     if (useStore.getState().currentByProject[projectId] === conversationId) {
-      landed = true;
-      return;
+      ended = 'landed';
+      return ended;
     }
 
-    landed = await readAndAdopt(projectId, conversationId, nav);
+    ended = await readAndAdopt(projectId, conversationId, nav);
+    return ended;
   } finally {
     // However this ended -- landed, failed, or overtaken -- it is over, and
     // being the last one out means nobody else will settle the panel.
-    navigationEnded(projectId, nav, landed);
+    navigationEnded(projectId, nav, ended === 'landed');
   }
 }
 
@@ -1607,7 +1611,7 @@ async function remove(projectId: string, conversationId: string): Promise<void> 
       // Under the number taken above rather than one of its own: calling
       // `switchTo` would take a second, and the two would then be ordered
       // against each other rather than against what the user presses next.
-      landed = await readAndAdopt(projectId, next.id, nav, true);
+      landed = (await readAndAdopt(projectId, next.id, nav, true)) === 'landed';
       return;
     }
     // None left. `openAndAdopt` rather than `ensureLoaded`, because by that

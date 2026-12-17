@@ -28,16 +28,20 @@ vi.mock("@breatic/core", () => ({
   getStorageAdapter: vi.fn(),
   storageKey: vi.fn(),
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   taskService: {},
   nodeHistoryService: {},
   buildToolSet: vi.fn(),
   extractPromptText: vi.fn(),
 }));
-vi.mock("@breatic/shared", () => ({
+vi.mock("@breatic/shared", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   canvasSpaceDocName: (pid: string, sid: string) => `project-${pid}/canvas-${sid}`,
 }));
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   generateText: vi.fn(),
   streamText: vi.fn(),

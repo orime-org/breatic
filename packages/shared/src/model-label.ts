@@ -7,8 +7,10 @@
  * The catalog names each model by its vendor's name; the mode picker already
  * says which mode it runs in, so the name does not say it again. Where one
  * list holds several versions of one model under the same name, each joins on
- * its `variant`, so the user can tell them apart.
+ * its `variant`, in the interface language, so the user can tell them apart.
  */
+
+import { modelValueName } from "@shared/i18n/value-names.js";
 
 /** The parts of a catalog entry its name is made from. */
 export interface NamedModel {
@@ -24,5 +26,5 @@ export interface NamedModel {
  */
 export function modelLabel(model: NamedModel, peers: readonly NamedModel[]): string {
   const shared = peers.some((peer) => peer !== model && peer.display_name === model.display_name);
-  return shared && model.variant !== undefined ? `${model.display_name} ${model.variant}` : model.display_name;
+  return shared && model.variant !== undefined ? `${model.display_name} ${modelValueName(model.variant)}` : model.display_name;
 }

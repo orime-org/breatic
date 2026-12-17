@@ -17,6 +17,7 @@ import { MediaAnnotationAnchorSchema } from "@shared/canvas/media-annotation.js"
 import { WebAnimationAnchorSchema } from "@shared/timeline/web-animation-anchor.js";
 import { SpaceRpcErrorCodeSchema } from "@shared/types/space-rpc.js";
 import { STUDIO_NAME_MAX_CHARS } from "@shared/schemas/api.js";
+import { AssignmentMarkSchema } from "@shared/annotation-assignment.js";
 
 /**
  * How much one person may write on one note or comment, in characters, a
@@ -24,9 +25,6 @@ import { STUDIO_NAME_MAX_CHARS } from "@shared/schemas/api.js";
  * box takes it as `maxLength`, and collab refuses a longer body.
  */
 export const NOTE_MAX_CHARS = 300;
-
-/** Fixed-English default name for a new sticky — a data value, not a label. */
-export const ANNOTATION_DEFAULT_NAME = "Note";
 
 const IdSchema = z.string().min(1).max(200);
 const SpaceIdSchema = z.string().min(1).max(64);
@@ -140,6 +138,8 @@ export const AnnotationRpcRequestSchema = z.discriminatedUnion("type", [
     payload: z
       .object({
         spaceId: SpaceIdSchema,
+        // The page names it in its creator's interface language, as every default name (inner#2384).
+        name: z.string().trim().min(1).max(STUDIO_NAME_MAX_CHARS),
         position: z.object({ x: z.number().finite(), y: z.number().finite() }).strict(),
         body: StickyBodySchema,
       })
@@ -148,7 +148,9 @@ export const AnnotationRpcRequestSchema = z.discriminatedUnion("type", [
   z.object({
     ...envelope,
     type: z.literal("annotation:sticky:reply"),
-    payload: z.object({ spaceId: SpaceIdSchema, nodeId: IdSchema, body: StickyBodySchema }).strict(),
+    payload: z
+      .object({ spaceId: SpaceIdSchema, nodeId: IdSchema, body: StickyBodySchema, assignment: AssignmentMarkSchema.optional() })
+      .strict(),
   }),
   z.object({
     ...envelope,
@@ -166,7 +168,7 @@ export const AnnotationRpcRequestSchema = z.discriminatedUnion("type", [
   z.object({
     ...envelope,
     type: z.literal("annotation:comment:add"),
-    payload: z.object({ ...threadOp, body: CommentBodySchema }).strict(),
+    payload: z.object({ ...threadOp, body: CommentBodySchema, assignment: AssignmentMarkSchema.optional() }).strict(),
   }),
   z.object({
     ...envelope,
@@ -198,13 +200,20 @@ export const AnnotationRpcResponseSchema = z.discriminatedUnion("ok", [
   z.object({
     id: z.string().min(1).max(64),
     ok: z.literal(true),
-    /** A sticky create answers with the node collab made, a thread create with its thread. */
-    result: z.union([z.object({ nodeId: z.string() }).strict(), z.object({ threadId: z.string() }).strict()]).optional(),
+    /** A sticky create answers with the node collab made, a thread create with its thread, an assignment reply already on its annotation with that. */
+    result: z
+      .union([
+        z.object({ nodeId: z.string() }).strict(),
+        z.object({ threadId: z.string() }).strict(),
+        z.object({ alreadyWritten: z.literal(true) }).strict(),
+      ])
+      .optional(),
   }),
   z.object({
     id: z.string().min(1).max(64),
     ok: z.literal(false),
-    error: z.object({ code: AnnotationRpcErrorCodeSchema, message: z.string() }),
+    // `reason` names a refusal the page acts on, such as a request shape from an older release (inner#2384).
+    error: z.object({ code: AnnotationRpcErrorCodeSchema, message: z.string(), reason: z.string().optional() }),
   }),
 ]);
 export type AnnotationRpcResponse = z.infer<typeof AnnotationRpcResponseSchema>;

@@ -29,7 +29,8 @@ vi.mock("google-auth-library", async (io) => {
   return googleClientDouble(await io<typeof GoogleAuthLibrary>(), google);
 });
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({ fullStream: (async function* () {})(), text: Promise.resolve(""), usage: Promise.resolve({ totalTokens: 0 }) }),
   stepCountIs: (_n: number) => () => false,

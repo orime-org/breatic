@@ -5,6 +5,7 @@ import { RotateCcw } from 'lucide-react';
 import * as React from 'react';
 
 import {
+  getLocale,
   nearestCameraAngle,
   stepCameraAngle,
   type CameraAngle,
@@ -352,6 +353,8 @@ export function CameraAngleControl({
   // inside ParamSliderRow.
   const shownOnSliders = gesture ? named : undefined;
 
+  // Value names read the active locale, so both memos are rebuilt when it changes.
+  const locale = getLocale();
   // The named steps under each slider: four sides for the azimuth, every step otherwise.
   const stops = React.useMemo(
     (): Record<CameraAngleAxis, SliderStop[]> => ({
@@ -359,7 +362,8 @@ export function CameraAngleControl({
       elevation: rangeStops(specs[params.elevation] ?? {}),
       distance: params.distance === undefined ? [] : rangeStops(specs[params.distance] ?? {}),
     }),
-    [specs, params],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
+    [specs, params, locale],
   );
   const onReset = React.useCallback((): void => commit(sphere.reset), [commit, sphere]);
   // How each slider's value reads beside its name: an angle by degrees and the step's name, the distance by name.
@@ -369,7 +373,8 @@ export function CameraAngleControl({
       elevation: (v) => `${v}° ${optionLabel(specs[params.elevation] ?? {}, v)}`,
       distance: (v) => (params.distance === undefined ? String(v) : optionLabel(specs[params.distance] ?? {}, v)),
     }),
-    [specs, params],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
+    [specs, params, locale],
   );
   const drafts: Record<CameraAngleAxis, (v: number) => void> = {
     azimuth: onAzimuthDraft,

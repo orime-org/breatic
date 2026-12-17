@@ -34,7 +34,7 @@ import { AnnotationWriteRefused, type AnnotationWrite, type AnnotationWriteResul
 import { docNameOf } from '@web/data/yjs/manager';
 import { checkAdd, checkWrite, type SpaceWriteKind, type SpaceWriteResult } from '@web/data/yjs/space-write';
 import { CollabThreadStore } from '@web/spaces/document/collab-thread-store';
-import { annotationSendGroup, postAnnotation } from '@web/stores/annotation-send-queue';
+import { annotationSendGroup, postAnnotation, repliesTo } from '@web/stores/annotation-send-queue';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { toast } from '@web/lib/toast';
 import {
@@ -138,15 +138,6 @@ export function threadSendGroup(store: object, target: string): string | null {
 
 /** The target new threads wait under. */
 export const NEW_THREADS = 'new-threads';
-
-/**
- * The target a thread's replies wait under.
- * @param threadId - The thread.
- * @returns The target.
- */
-export function repliesTo(threadId: string): string {
-  return `thread:${threadId}`;
-}
 
 /**
  * The target a comment's rewrite waits under.

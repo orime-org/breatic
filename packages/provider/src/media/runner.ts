@@ -67,6 +67,8 @@ export type MediaAnswer = AnswerCommon &
     | { state: "running"; ticket: MediaTicket; askAgainAt: number }
     | {
       state: "done"; outputs: MediaOutput[]; costs: Cost[]; servedBy: string; notice?: MediaNotice;
+      /** The values the run answered beside its files: our gateway's reference to a draft it made (inner#2410). */
+      values?: string[];
       /** What a passed-over optional step cost; the delivered outputs never used it. */
       passedOverCosts: Cost[];
     }
@@ -293,6 +295,15 @@ function classify(error: unknown, adapter: MediaAdapter): Failure | null {
 }
 
 /**
+ * The error field that says the upstream refused the content.
+ * @param contentBlocked - Whether its answer says so.
+ * @returns The field, empty when it does not.
+ */
+function blocked(contentBlocked: boolean | undefined): { reason?: "content_blocked" } {
+  return contentBlocked === true ? { reason: "content_blocked" } : {};
+}
+
+/**
  * Whether an abort of a call bounded by these came from its deadline: the deadline has
  * passed, or the caller's own signal did not fire (a timer may fire a millisecond before
  * the clock reaches the deadline).
@@ -478,7 +489,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param ticket - The ticket.
    * @returns Ids by param, the voice, the output urls and the cached ids used.
    */
-  const carried = (ticket: Ticket): { ids: Record<string, string>; voiceId?: string; urls?: string[]; labels?: string[]; cached: { kind: string; id: string }[] } => {
+  const carried = (ticket: Ticket): { ids: Record<string, string>; voiceId?: string; urls?: string[]; labels?: string[]; values?: string[]; cached: { kind: string; id: string }[] } => {
     const out: ReturnType<typeof carried> = { ids: {}, cached: [] };
     for (const step of ticket.steps) {
       const o = step.output;
@@ -488,6 +499,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (Array.isArray(o.urls) || typeof o.url === "string") {
         out.urls = Array.isArray(o.urls) ? o.urls : [o.url!];
         out.labels = Array.isArray(o.labels) ? o.labels : undefined;
+        out.values = Array.isArray(o.values) ? o.values : undefined;
       }
       if (o.cached === true) out.cached.push({ kind: step.kind, id: (o.id ?? o.voiceId)! });
     }
@@ -579,16 +591,18 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param outputs - The prediction's outputs.
    * @param prediction - The prediction id, when there is one.
    * @param labels - What the upstream named each output, in output order, when it names them.
+   * @param values - The outputs that are values rather than files, kept apart from the urls.
    * @returns The output.
    * @throws {Error} When the outputs lack what the step makes.
    */
-  const outputOf =(ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined, labels?: string[]): StepOutput => {
+  const outputOf =(ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined, labels?: string[], values?: string[]): StepOutput => {
     const billedAs = prediction === undefined ? {} : { prediction };
     if (step.kind === "generate") {
       // A WaveSpeed answer of objects names the file at the binding's output_field in each output.
       const field = bindingOf(ticket).output_field;
-      const read = field !== undefined && outputs.every((o) => typeof o === "object" && o !== null) ? outputs.map((o) => outputField([o], field)) : outputs;
-      return { urls: outputUrls(read), ...(labels === undefined ? {} : { labels }), ...billedAs };
+      const files = values === undefined ? outputs : outputs.filter((o) => !values.includes(o as string));
+      const read = field !== undefined && files.every((o) => typeof o === "object" && o !== null) ? files.map((o) => outputField([o], field)) : files;
+      return { urls: outputUrls(read), ...(labels === undefined ? {} : { labels }), ...(values === undefined ? {} : { values }), ...billedAs };
     }
     return { ...codecOf(ticket, step.kind).output(outputs, contextOf(ticket, step)), ...billedAs };
   };
@@ -728,6 +742,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     for (const step of passedOver) await bill(step, passedOverCosts);
     return {
       state: "done", outputs: done.urls.map((url, i) => labelled(mediaOutputOf(url), done.labels?.[i])), costs, passedOverCosts, servedBy: ticket.upstream,
+      ...(done.values === undefined ? {} : { values: done.values }),
       ...(notice === undefined ? {} : { notice }), ...common({ ...extra, warnings }),
     };
   };
@@ -987,7 +1002,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         }
         if (decide(failure, "media_submit", 0, 0) === "stop") {
           // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
-          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet } : /* v8 ignore next -- @preserve */ { cause: error };
+          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet, ...blocked(adapterFor(ticket.upstream).contentBlocked(error)) } : /* v8 ignore next -- @preserve */ { cause: error };
           const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
@@ -1014,7 +1029,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (answer.error !== undefined) {
         const costs: Cost[] = unbillable ? [...ticket.costs, paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} took the ${at.step.kind} step and named no id to bill it by` })] : ticket.costs;
         const warnings = unbillable ? [{ code: "cost_unavailable", detail: { model: ticket.model, upstream: ticket.upstream, step: at.step.kind } }] : [];
-        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error, answer.detail), warnings);
+        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error, answer.detail, blocked(answer.contentBlocked).reason), warnings);
       }
       if (answer.outputs !== undefined) {
         const accepted: Ticket = unbillable
@@ -1068,7 +1083,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         // A task the upstream failed on the account's side is a failure of the account's key (inner#1953), and on the
         // deployment's keys one no upstream can serve, as a submit refused that way with none left to try is.
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;
-        const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail);
+        const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail, blocked(asked.contentBlocked).reason);
         if (turned !== undefined) return endStep(ticket, at.index, bounds, keyFailureOf(ticket.model, ticket.upstream, turned, failed));
         const reason = asked.refusal === undefined
           ? failed
@@ -1077,7 +1092,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       let output: StepOutput;
       try {
-        output = outputOf(ticket, at.step, asked.outputs, at.step.predictionId, asked.labels);
+        output = outputOf(ticket, at.step, asked.outputs, at.step.predictionId, asked.labels, asked.values);
       } catch (error) {
         return endStep(ticket, at.index, bounds, error as Error);
       }

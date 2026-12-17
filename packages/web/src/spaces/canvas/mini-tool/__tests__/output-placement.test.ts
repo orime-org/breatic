@@ -26,7 +26,7 @@ const SEPARATE: MiniToolSpec = {
   params: [],
   outputs: [
     { modality: 'audio', namePrefix: 'VOCALS' },
-    { modality: 'audio', namePrefix: 'BACKING' },
+    { modality: 'audio', namePrefix: 'INSTRUMENTAL' },
   ],
 };
 
@@ -36,7 +36,7 @@ const SPLIT: MiniToolSpec = {
   source: 'video',
   run: { kind: 'container', op: 'cut' },
   params: [{ kind: 'list', key: 'cuts', item: { min: 0, max: 600, step: 0.1 }, maxItems: 4 }],
-  output: { modality: 'video', namePrefix: 'PART' },
+  output: { modality: 'video', namePrefix: 'SPLIT' },
   outputCount: { kind: 'listLength', param: 'cuts', plus: 1 },
 };
 
@@ -77,7 +77,7 @@ function tiles(w: number, h: number, rows: number, cols: number): { width: numbe
 describe('outputPlacementOf', () => {
   it('keeps a fixed tool named and stacked as before', () => {
     const placed = outputPlacementOf(SEPARATE, {}, [], 'song');
-    expect(placed.map((p) => p.name)).toEqual(['VOCALS-song', 'BACKING-song']);
+    expect(placed.map((p) => p.name)).toEqual(['VOCALS-song', 'INSTRUMENTAL-song']);
     expect(placed.map((p) => [p.x, p.y])).toEqual([
       [0, 0],
       [0, NODE_STEP.y],
@@ -86,7 +86,7 @@ describe('outputPlacementOf', () => {
 
   it('numbers a variable tool without a layout and stacks it', () => {
     const placed = outputPlacementOf(SPLIT, { cuts: [5, 12] }, [], 'clip');
-    expect(placed.map((p) => p.name)).toEqual(['PART-1-clip', 'PART-2-clip', 'PART-3-clip']);
+    expect(placed.map((p) => p.name)).toEqual(['SPLIT-1-clip', 'SPLIT-2-clip', 'SPLIT-3-clip']);
     expect(placed.map((p) => p.x)).toEqual([0, 0, 0]);
     expect(placed.map((p) => p.y)).toEqual([0, NODE_STEP.y, 2 * NODE_STEP.y]);
   });
@@ -94,7 +94,7 @@ describe('outputPlacementOf', () => {
   it('falls back to the modality label when the source has no name', () => {
     expect(outputPlacementOf(SEPARATE, {}, [], undefined).map((p) => p.name)).toEqual([
       'VOCALS-Audio',
-      'BACKING-Audio',
+      'INSTRUMENTAL-Audio',
     ]);
   });
 

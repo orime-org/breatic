@@ -10,7 +10,8 @@
 #                          the same display_name in some mode; a list joins
 #                          it on only where both appear (`modelLabel`). The
 #                          catalog refuses namesakes in one mode without one.
-#   model.description    — max 40 chars, English. The picker draws it under
+#   model.description    — max 40 chars, English; the picker shows it in the
+#                          interface language from locales/model-catalog/. It is drawn under
 #                          display_name, so it is what tells a user which of
 #                          several models for one mode to pick: say what this
 #                          model is good at, never restate the name or the mode.
@@ -41,8 +42,9 @@
 #                          (HappyWan's Prime): the panel shows the param's
 #                          description under it and, while it is on, names it
 #                          after the model's name on the model pill.
-#   param.value_labels   — how a value reads on screen, in English and never
-#                          localized: a value of `values`, or a step of a
+#   param.value_labels   — how a value reads on screen, in English; the panel
+#                          shows it in the interface language from the `values`
+#                          table of locales/model-catalog/: a value of `values`, or a step of a
 #                          `min`/`max`/`step` range; unlabelled values read as
 #                          themselves with a capital first letter.
 #   param.type           — list (reference pool), items (a list editor, with
@@ -1308,6 +1310,19 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+      draft:
+        description: "A 480p draft to check the take before a 1080p or 4K final made from it"
+        label: "Draft"
+        default: false
+        values: [true, false]
+        fill: "panel"
+    # BytePlus ModelArk, Seedance 2.5 draft mode: "Only 480p Draft videos can be generated. Setting another resolution
+    # causes an error."
+    forces:
+      - id: "draft_480p"
+        when: { flag_on: "draft" }
+        set: { resolution: "480p" }
+        lock: true
 
   - name: "seedance-2.5-flash-text-to-video"
     display_name: "Seedance 2.5 Flash"
@@ -2100,6 +2115,19 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+      draft:
+        description: "A 480p draft to check the take before a 1080p or 4K final made from it"
+        label: "Draft"
+        default: false
+        values: [true, false]
+        fill: "panel"
+    # BytePlus ModelArk, Seedance 2.5 draft mode: "Only 480p Draft videos can be generated. Setting another resolution
+    # causes an error."
+    forces:
+      - id: "draft_480p"
+        when: { flag_on: "draft" }
+        set: { resolution: "480p" }
+        lock: true
 
   - name: "seedance-2.5-flash-image-to-video"
     display_name: "Seedance 2.5 Flash"
@@ -2671,6 +2699,59 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
+
+  - name: "seedance-2.5-draft-final"
+    display_name: "Seedance 2.5"
+    variant: "Final"
+    mode: "final"
+    takes_prompt: false
+    tier: "internal"
+    description: "The 1080p or 4K final of a draft"
+    guide: "Turns a Seedance 2.5 draft into its 1080p or 4K final, reusing the draft's prompt, references, length, ratio, seed and sound."
+    usage:
+      strengths: "Renders the final of a Seedance 2.5 draft at 1080p or 4K, consistent with the draft the user already checked: it reuses the draft's prompt, reference images, videos and audio, duration, aspect ratio, seed and audio setting."
+      limits: "Takes only a draft made in the last 14 days; nothing the draft fixed can be changed, so a different take needs a new draft."
+      inputs: {}
+      prompt: "Takes no prompt: the draft's own prompt is reused."
+      sources:
+        - "https://docs.byteplus.com/docs/en/modelark/seedance-2-5.md"
+        - "https://docs.toapis.cn/docs/zh/api-reference/videos/seedance-2-5/draft"
+    generation_time: 600
+    icon: "seedream"
+    params:
+      resolution:
+        description: "Final resolution"
+        default: "1080p"
+        values: ["1080p", "4k"]
+        value_labels: {"4k": "4K"}
+        fill: "none"
+        note: "the draft finalize strip on the node picks it"
+      duration:
+        description: "The draft's length in seconds, for the estimate"
+        default: 30
+        min: 4
+        max: 30
+        fill: "none"
+        note: "the server copies it from the draft"
+      aspect_ratio:
+        description: "The draft's aspect ratio, for the estimate"
+        default: "16:9"
+        values: ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"]
+        fill: "none"
+        note: "the server copies it from the draft"
+      video_seconds:
+        description: "Seconds of input video the draft read, for the estimate"
+        default: 30
+        min: 0
+        max: 30
+        fill: "none"
+        note: "the server copies it from the draft"
+      draft:
+        description: "The draft's reference, which the worker fills in"
+        default: null
+        type: "text"
+        fill: "none"
+        note: "the worker reads it from the draft task"
 
   - name: "wan-3.0-video-edit"
     display_name: "Wan 3.0"

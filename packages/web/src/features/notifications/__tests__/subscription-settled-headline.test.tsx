@@ -22,18 +22,18 @@ function headline(event: Record<string, unknown>): string {
 
 describe('factual subscription settlement bell', () => {
   it.each([
-    { locale: 'en', title: 'Subscription-related membership status updated', status: 'No active subscription', source: 'Manual' },
-    { locale: 'zh-CN', title: '订阅相关会员状态已更新', status: '当前无有效订阅', source: '人工' },
-    { locale: 'zh-TW', title: '訂閱相關會員狀態已更新', status: '目前沒有有效訂閱', source: '人工' },
-    { locale: 'ja', title: 'サブスクリプション関連のメンバーシップ情報を更新しました', status: '有効なサブスクリプションはありません', source: '手動' },
-    { locale: 'ko', title: '구독 관련 멤버십 상태가 업데이트되었습니다', status: '유효한 구독이 없습니다', source: '수동' },
-  ])('shows event-time Team and its manual expiry in $locale', ({ locale, title, status, source }) => {
+    { locale: 'en', title: 'Subscription-related membership status updated', status: 'No active subscription', source: 'Manual', team: 'Team' },
+    { locale: 'zh-CN', title: '订阅相关会员状态已更新', status: '当前无有效订阅', source: '人工', team: '团队版' },
+    { locale: 'zh-TW', title: '訂閱相關會員狀態已更新', status: '目前沒有有效訂閱', source: '人工', team: '團隊版' },
+    { locale: 'ja', title: 'サブスクリプション関連のメンバーシップ情報を更新しました', status: '有効なサブスクリプションはありません', source: '手動', team: 'チーム' },
+    { locale: 'ko', title: '구독 관련 멤버십 상태가 업데이트되었습니다', status: '유효한 구독이 없습니다', source: '수동', team: '팀' },
+  ])('shows event-time Team and its manual expiry in $locale', ({ locale, title, status, source, team }) => {
     setLocale(locale);
     const text = headline(payload);
     expect(text).toContain(title);
     expect(text).toContain(status);
     expect(text).toContain(source);
-    expect(text).toContain('Team');
+    expect(text).toContain(team);
     expect(text).toContain('2099');
     expect(text).not.toContain('membership.subscription_settled');
   });
@@ -45,7 +45,7 @@ describe('factual subscription settlement bell', () => {
     setLocale('zh-CN');
     const text = headline({ ...payload, subscriptionSituation: situation, effectiveTier: 'base', survivingSources: [] });
     expect(text).toContain(label);
-    expect(text).toContain('Starter');
+    expect(text).toContain('入门版');
     expect(text).not.toContain('会员已结束');
   });
 

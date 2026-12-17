@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
+import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 
 import { ImageModeToggle } from '@web/spaces/canvas/generate/ImageModeToggle';
 import {
@@ -35,7 +36,7 @@ function setup(
 }
 
 describe('ImageModeToggle — the t2i / i2i mode popover', () => {
-  it('shows the active mode label (English, not localized) on the trigger', () => {
+  it('shows the active mode name on the trigger', () => {
     setup('i2i');
     expect(screen.getByTestId('generate-mode-trigger')).toHaveTextContent(
       'Image to Image',

@@ -34,9 +34,11 @@ describe("the shipped provider configuration", () => {
     const unserved = catalog().models.flatMap((model) => {
       const upstreams = provider.pricingRules(model.name).upstreams;
       if (upstreams.length === 0) return [];
-      // Only our gateway runs with looser moderation (inner#2376); the panel shows the switch only where it serves the model.
+      // Only our gateway runs with looser moderation (inner#2376) or makes a Seedance 2.5 draft (inner#2410); the panel
+      // shows each switch only where the gateway serves the model, so a draft (true) needs no direct upstream, while an
+      // ordinary run (false) still does.
       return Object.entries(model.params as Record<string, { values?: unknown[] }>).filter(([param]) => param !== "relaxed_moderation").flatMap(([param, spec]) =>
-        (spec.values ?? []).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
+        (spec.values ?? []).filter((value) => !(param === "draft" && value === true)).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
           const limit = u.limits?.[param];
           const voices = u.voices?.[param];
           return (limit === undefined || (limit as unknown[]).includes(value)) && (voices === undefined || voices.includes(String(value)));
@@ -46,8 +48,9 @@ describe("the shipped provider configuration", () => {
   });
 
   it("puts every catalog model WaveSpeed still serves on WaveSpeed at weight 1", () => {
-    const { models } = parseProviderConfig(shipped());
-    const off = Object.entries(models).filter(([name, bindings]) => !OFF_WAVESPEED.has(name) && bindings.find((b) => b.upstream === "wavespeed")?.weight !== 1);
+    const { models, gatewayOnly } = parseProviderConfig(shipped());
+    // A gateway_only model (a Seedance 2.5 final, inner#2410) is bound to no upstream of ours.
+    const off = Object.entries(models).filter(([name, bindings]) => !OFF_WAVESPEED.has(name) && !Object.hasOwn(gatewayOnly, name) && bindings.find((b) => b.upstream === "wavespeed")?.weight !== 1);
     expect(off.map(([name]) => name)).toEqual([]);
   });
 

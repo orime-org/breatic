@@ -10,7 +10,8 @@
  * screens fails the coverage test until someone decides where it belongs.
  */
 
-import { GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, templateGoalsFor, templateStyleKey } from "@breatic/shared";
+import { DYNAMICS_PRESETS, EQ_PRESETS, GENERATION_TEMPLATES, SETTING_FIELDS, TEMPLATE_STYLE_SETS, dynamicsPresetKey, eqPresetKey, templateGoalsFor, templateStyleKey } from "@breatic/shared";
+import { NODE_NAME_PREFIXES, nodeNamePrefixKey } from "@breatic/shared/mini-tools";
 
 /** Why a message is not in the guide. */
 export const REASONS = {
@@ -41,6 +42,7 @@ export const REASONS = {
   OLD_REPLIES: "Drawn only on replies stored before the feature that replaced it; nothing new shows it.",
   ONE_TEMPLATE_GOAL: "The name of a template that is the only one of its goal in every panel; the goal row stands for it, so the name is never drawn.",
   MOTION_NOT_OFFERED: "Shown only by a way to make a Motion Space, which the web does not offer for now (inner#2246).",
+  AGENT_TERMS: "Read only into the Agent's system prompt, which lists Breatic's things by their names on screen; no screen draws it by this key.",
 } as const;
 
 /** The guide describes the message: this phrase, which restates it, is in the guide. */
@@ -107,8 +109,43 @@ const SETTING_FIELD_NAMES: Readonly<Record<string, Excluded>> = Object.fromEntri
   ]),
 );
 
+/** The words a mini-tool's results are named with: the guide says what they are, not each one (inner#2384). */
+const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntries(
+  NODE_NAME_PREFIXES.filter((prefix) => !["COPY", "UNDERSTAND", "TRANSCRIBE", "SPLIT", "CROP", "GRID"].includes(prefix))
+    .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
+);
+
+/** Names of a value picked in a mini-tool: the equalizer's and compressor's presets, the flips and the pan reading, like the reverb's rooms (inner#2384). */
+const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
+  ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => [eqPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
+  ...[...Object.keys(DYNAMICS_PRESETS), "custom"].map((preset) => [dynamicsPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
+  // A template's speakers are default names on its node, filled in when it is applied (inner#2384).
+  ...["canvas.template.two-voice-dialogue.speaker.1", "canvas.template.two-voice-dialogue.speaker.2"].map((key) => [key, { excluded: REASONS.FILLS_A_VALUE }]),
+  // The flip buttons and the pan slider's reading name the value picked (inner#2384).
+  ...["canvas.miniTool.image.rotate.flipX", "canvas.miniTool.image.rotate.flipY", "canvas.miniTool.audio.pan.center", "canvas.miniTool.audio.pan.left", "canvas.miniTool.audio.pan.right"]
+    .map((key) => [key, { excluded: REASONS.FILLS_A_VALUE }]),
+]);
+
 /** Every message the guide does not quote, and what the guide does with it. */
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
+  ...TOOL_NAME_PREFIXES,
+  ...AUDIO_PRESETS,
+  // The names of Breatic's things the Agent's system prompt lists (inner#2384 design 6); the Studio roles show on the Studio page.
+  "glossary.project": { excluded: REASONS.AGENT_TERMS },
+  "glossary.space": { excluded: REASONS.AGENT_TERMS },
+  "glossary.work": { excluded: REASONS.AGENT_TERMS },
+  "glossary.agent": { excluded: REASONS.AGENT_TERMS },
+  "glossary.slug": { excluded: REASONS.AGENT_TERMS },
+  "glossary.member": { excluded: REASONS.AGENT_TERMS },
+  "glossary.creator": { excluded: REASONS.AGENT_TERMS },
+  "studio.container.members.roleAdmin": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.members.roleMaintainer": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  "studio.container.members.roleGuest": { excluded: REASONS.NOT_ON_THESE_SCREENS },
+  // A mini-tool's option names, in the interface language (inner#2384 design 4).
+  "canvas.miniTool.image.crop.option.aspect.free": { described: /takes a ratio and a size in pixels in the panel/ },
+  "canvas.miniTool.image.crop.option.aspect.original": { described: /takes a ratio and a size in pixels in the panel/ },
+  "canvas.miniTool.video.crop.option.aspect.free": { described: /takes a ratio and a size in pixels in the panel/ },
+  "canvas.miniTool.video.crop.option.aspect.original": { described: /takes a ratio and a size in pixels in the panel/ },
   "canvas.miniTool.videoUI.analysisFailed": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.miniTool.videoUI.cutPoint": { excluded: REASONS.SCREEN_READER, look: /each cut's seconds can be edited in its own numbered row/ },
   "canvas.miniTool.videoUI.viewerMode": { excluded: REASONS.VIEWERS_ONLY },
@@ -126,7 +163,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.expandPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.trackingPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.transparentOutput": { described: /keeps the transparent source available for download and downstream tools/ },
-  "canvas.miniTool.videoUI.eraseRange": { described: /Erase takes a range of [\d.]+–[\d.]+ s/ },
+  "canvas.miniTool.videoUI.eraseRange": { described: /"[^"]+" takes a range of [\d.]+–[\d.]+ s/ },
   "canvas.miniTool.videoUI.anchorOutsideRange": { described: /the frame the selection was marked on must lie inside the range/ },
   "canvas.miniTool.videoUI.expandTooLong": { described: /it takes videos up to [\d.]+ s/ },
   "canvas.miniTool.videoUI.expandTooLarge": { described: /long side can be at most \d+ px/ },
@@ -162,11 +199,11 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.pause": { excluded: REASONS.PASSING },
   "canvas.miniTool.videoUI.video": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.timelineExportHint": { described: /makes one new video node from the timeline/ },
-  "canvas.miniTool.videoUI.transitionTooShort": { described: /clips too short for one leave only Cut/ },
+  "canvas.miniTool.videoUI.transitionTooShort": { described: /clips too short for one leave only "/ },
   "canvas.miniTool.videoUI.timelineSlotHint": { excluded: REASONS.TOOL_NOTE },
   "canvas.miniTool.videoUI.clipDuration": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.transitionDurationInvalid": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
-  "canvas.miniTool.videoUI.overlapLimit": { described: /any type but Cut lasts at most half the shorter clip/ },
+  "canvas.miniTool.videoUI.overlapLimit": { described: /any type but ".+" lasts at most half the shorter clip/ },
   "server.credit.agent_tools_need_credits": { described: /web search, image search and page reading, and a web animation's rendering, are paid in credits/ },
   // inner#2041: the desktop client's Downloads panel.
   "desktopDownloads.running": { described: /its title bar says how many are downloading or failed/ },
@@ -371,7 +408,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.annotation.unknownAuthor": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.connection.kind3d": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.connection.kindAnnotation": { excluded: REASONS.FILLS_A_VALUE },
-  "canvas.connection.kindAudio": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.connection.kindGroup": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.connection.kindImage": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.connection.kindText": { excluded: REASONS.FILLS_A_VALUE },
@@ -600,6 +636,12 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.param.pan.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.width.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.room.label": { excluded: REASONS.MODEL_SETTING_NAME },
+  "canvas.miniTool.audio.reverb.option.room.small_room": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.medium_room": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.large_room": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.church_hall": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.cathedral": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.reverb.option.room.bathroom": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.param.amount.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.semitones.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.cents.label": { excluded: REASONS.MODEL_SETTING_NAME },
@@ -609,6 +651,10 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.dynamics.release": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.dynamics.makeup": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.audio.normalize.note": { excluded: REASONS.TOOL_NOTE },
+  "canvas.miniTool.audio.normalize.option.target.-14": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.normalize.option.target.-16": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.normalize.option.target.-23": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.audio.normalize.option.target.-24": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.param.range.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.value.label": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.miniTool.param.intensity.label": { excluded: REASONS.MODEL_SETTING_NAME },
@@ -632,9 +678,9 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.panel.sourceChangedByPeer": { described: /the crop, range and turns go back to their start, the expand frame goes back over the picture, and anything drawn or written on it is cleared/ },
   "canvas.miniTool.panel.drawingEmpty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.miniTool.panel.close": { excluded: REASONS.SCREEN_READER, look: /The X, Esc or a click on empty canvas closes the panel/ },
-  "canvas.miniTool.panel.run": { excluded: REASONS.SCREEN_READER, look: /Pressing the arrow puts the result in new nodes/ },
+  "canvas.miniTool.panel.run": { excluded: REASONS.SCREEN_READER, look: /Pressing the upward-arrow button puts the result in new nodes/ },
   "canvas.miniTool.panel.clearSlot": { excluded: REASONS.SCREEN_READER, look: /a small X on a filled box empties it/ },
-  "canvas.miniTool.panel.slot": { described: /a required one must be filled before the arrow works/ },
+  "canvas.miniTool.panel.slot": { described: /a required one must be filled before the upward-arrow button works/ },
   "canvas.miniTool.video.edit.slot.images": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.video.edit.slot.audios": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.video.motion.slot.character": { excluded: REASONS.SAYS_WHAT_TO_PICK },
@@ -1263,6 +1309,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.upstream_unavailable": { described: /says which upstream and whose key it was, and what to do/ },
   "canvas.task.failure.credits_held": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.declined": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.content_blocked": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.generation_failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.expired": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.input_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1272,6 +1320,10 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.task.failure.track_missing": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.model_not_configured": { excluded: REASONS.UPSTREAM_UNSET },
   "canvas.task.failure.relaxed_moderation_not_allowed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.draft_missing": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.draft_unusable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.draft_no_access": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.task.failure.draft_expired": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.internal": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.media_refused": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.task.failure.no_credits": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1328,7 +1380,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "chat.backToLatest": { excluded: REASONS.SCREEN_READER, look: /a round button with a downward arrow at the bottom goes back to the latest/ },
   "chat.code.copy": { excluded: REASONS.SCREEN_READER, look: /A code block shows a copy icon when hovered/ },
   "chat.composer.atLimit": { described: /at the limit a short message at the top of the screen says so/ },
-  "chat.instructions.title": { described: /The scroll icon opens them full screen/ },
   "chat.instructions.description": { described: /receives with every message in every conversation of that Project, from every member/ },
   "chat.instructions.placeholder": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "chat.instructions.atLimit": { described: /at the limit no more can be typed/ },
@@ -1519,7 +1570,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.shortcuts.gesture.wheel": { described: /keyboard shortcuts and pointer gestures in groups/ },
   "chrome.help.trigger": { excluded: REASONS.SCREEN_READER, look: /question-mark icon/ },
   "chrome.aria.agentColumnWidth": { excluded: REASONS.SCREEN_READER, look: /dragging the line between it and the space/ },
-  "chrome.aria.backToStudio": { excluded: REASONS.SCREEN_READER, look: /an arrow with the word Studio/ },
+  "chrome.aria.backToStudio": { excluded: REASONS.SCREEN_READER, look: /an arrow with the word "Studio"/ },
   "chrome.aria.creditsBalance": { excluded: REASONS.SCREEN_READER, look: /a star with the credits left/ },
   "chrome.aria.home": { excluded: REASONS.SCREEN_READER, look: /the brand mark/ },
   "chrome.aria.language": { excluded: REASONS.SCREEN_READER, look: /a globe with the current language/ },
@@ -1880,7 +1931,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.mini_tool.invalidParam": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.unavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.tooManyOutputs": { described: /one run makes up to \d+ segments/ },
-  "server.mini_tool.eraseRange": { described: /Erase takes a range of [\d.]+–[\d.]+ s/ },
+  "server.mini_tool.eraseRange": { described: /"[^"]+" takes a range of [\d.]+–[\d.]+ s/ },
   "server.mini_tool.anchorOutsideRange": { described: /the frame the selection was marked on must lie inside the range/ },
   "server.mini_tool.trackingRunning": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.trackingStale": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -2100,7 +2151,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.threeD.importModel.dropFiles": { described: /or files dropped on it/ },
   "spaces.threeD.importModel.inputLimit": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.threeD.importModel.readOnly": { excluded: REASONS.VIEWERS_ONLY },
-  "spaces.threeD.viewfinder.ratio": { excluded: REASONS.SCREEN_READER, look: /the aspect ratio \(Free, 16:9/ },
+  "spaces.threeD.viewfinder.ratio": { excluded: REASONS.SCREEN_READER, look: /the aspect ratio \("Free", 16:9/ },
   "spaces.threeD.viewfinder.size": { described: /the still's size in pixels/ },
   "spaces.threeD.viewfinder.captureFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.threeD.viewfinder.copyFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -2148,7 +2199,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.threeD.peerSelection": { described: /each user's name and selected-object count/ },
   "spaces.threeD.selectedCount": { described: /For several objects the panel shows a selection count/ },
   "spaces.threeD.selectObject": { described: /Clearing the selection closes its properties panel/ },
-  "spaces.threeD.look.part": { described: /is called Part followed by its place in the list/ },
   "spaces.threeD.look.loadingParts": { excluded: REASONS.PASSING },
   "spaces.threeD.look.checking": { excluded: REASONS.PASSING },
   "spaces.threeD.look.objectTexturesTooLarge": { described: /a message says how large the images would be and what the limit is/ },

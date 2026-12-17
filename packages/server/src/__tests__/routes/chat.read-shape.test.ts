@@ -50,7 +50,8 @@ const STORED = vi.hoisted<MessageData[]>(() => [
   },
 ]);
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(),
   generateText: vi.fn(),

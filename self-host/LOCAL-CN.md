@@ -107,7 +107,7 @@ REDIS_COLLAB_URL=redis://redis:6379/3
 
 一次请求装不下的大段文字（很长的粘贴文本节点、它的历史快照、带大附件的 Agent 消息、长 Document 的快照）会作为临时传输文件上传到 `transfer/` 前缀下，由服务端用 S3 凭据读回。在 bucket 上加一条 R2 生命周期规则：前缀 `transfer/` 的对象 1 天后删除。使用自己的资产域名时，再加一条 Cloudflare WAF 自定义规则，拦掉路径以 `/transfer/` 开头的请求；`r2.dev` 地址配不了这条规则。参考 [对象生命周期](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)。
 
-网页动画（Motion Space 及其在 Timeline 上的副本）是可选功能，默认关闭，开启方法见 [packages/ingest/README.md](../packages/ingest/README.md#web-animation)。它的源包存放在私有的 `web-animation/` 前缀下，只能经 Worker 的签名预览路由读取。在自己的资产域名上开启时，再加一条 Cloudflare WAF 自定义规则，拦掉路径以 `/web-animation/` 开头的请求；`r2.dev` 地址配不了这条规则。
+网页动画（动画空间及其在时间线上的副本）是可选功能，默认关闭，开启方法见 [packages/ingest/README.md](../packages/ingest/README.md#web-animation)。它的源包存放在私有的 `web-animation/` 前缀下，只能经 Worker 的签名预览路由读取。在自己的资产域名上开启时，再加一条 Cloudflare WAF 自定义规则，拦掉路径以 `/web-animation/` 开头的请求；`r2.dev` 地址配不了这条规则。
 
 在 bucket 的 CORS 设置中保存：
 
@@ -348,10 +348,10 @@ docker compose up -d
 
 - [ ] `docker compose ps -a` 显示迁移退出 0、所有常驻服务运行且探针健康。
 - [ ] 注册、退出、登录成功，能创建并重新打开项目。
-- [ ] 在同一项目中创建一个 Document Space 和两个 Canvas Space，分别命名并切换。在文档中写一段剧本，在两个画布中分别添加内容；刷新后确认各 Space 的内容独立保留。
+- [ ] 在同一项目中创建一个文档空间和两个画布空间，分别命名并切换。在文档中写一段剧本，在两个画布中分别添加内容；刷新后确认各空间的内容独立保留。
 - [ ] 上传图片，刷新后仍显示，并完成一次裁剪。
 - [ ] 上传短视频，得到封面、媒体信息且能播放。
-- [ ] 在两个标签页或两位获授权用户的浏览器中打开同一个 Space，一边编辑另一边同步；分别检查 Canvas Space 和 Document Space。
+- [ ] 在两个标签页或两位获授权用户的浏览器中打开同一个空间，一边编辑另一边同步；分别检查画布空间和文档空间。
 - [ ] 使用已配置的文本模型收到回复；使用一个已配置的媒体模型完成生成，结果保存在画布上。
 - [ ] 重启应用后，项目、上传素材和生成结果仍然可读。
 

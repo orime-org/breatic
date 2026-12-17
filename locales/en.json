@@ -771,7 +771,9 @@
       "nodeText": "Text",
       "nodeImage": "Image",
       "nodeVideo": "Video",
-      "nodeAudio": "Audio"
+      "nodeAudio": "Audio",
+      "node3d": "3D",
+      "nodeWeb": "Web"
     },
     "emptyState": {
       "title": "The canvas is empty",
@@ -1114,7 +1116,8 @@
         "negative_tags": "Exclude styles",
         "vocal_gender": "Vocal gender",
         "max_mode": "Max mode",
-        "continue_at": "Continue from"
+        "continue_at": "Continue from",
+        "draft": "Draft"
       },
       "paramField": {
         "speaker": "Name",
@@ -1169,7 +1172,38 @@
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
       "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
-      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
+      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits",
+      "mode": {
+        "t2i": "Text to Image",
+        "i2i": "Image to Image",
+        "t2v": "Text to Video",
+        "i2v": "Image to Video",
+        "first_last": "First-Last Frame",
+        "animate": "Image Animation",
+        "ref": "Reference to Video",
+        "talking_head": "Talking Head",
+        "tts": "Text to Speech",
+        "voice_clone": "Voice Cloning",
+        "sfx": "Sound Effects",
+        "t2m": "Text to Music",
+        "a2m": "Reference to Music",
+        "t23d": "Text to 3D",
+        "i23d": "Image to 3D"
+      },
+      "draft": {
+        "hint": "480p; make its final within {days, plural, one {# day} other {# days}}",
+        "badge": "Draft · {days, plural, one {# day left} other {# days left}}",
+        "badgeExpired": "Draft · expired"
+      },
+      "draftFinal": {
+        "title": "Final from draft",
+        "execute": "Make final",
+        "note": "Keeps the draft's prompt, references, duration, ratio and audio",
+        "expired": "Draft expired. Make a new draft."
+      },
+      "force": {
+        "draft_480p": "Draft fixes it at 480p"
+      }
     },
     "edge": {
       "delete": "Delete connection"
@@ -1296,6 +1330,8 @@
         "no_credits": "No credits available.",
         "credits_held": "Credits are held by running tasks.",
         "declined": "The model declined this request.",
+        "content_blocked": "This content did not pass the model's review.{said, select, none {} other { The model said: “{said}”}} Change the prompt or the files and try again.",
+        "generation_failed": "{said, select, none {{model} did not finish this generation. Try again.} other {{model} did not finish this generation. The model said: “{said}” Try again.}}",
         "media_refused": "The model would not take this file.",
         "tool_failed": "The tool could not process this file.",
         "no_audio_track": "{kind, select, audio {This audio has no sound to read.} other {This video has no audio track.}}",
@@ -1327,7 +1363,11 @@
         "lipsync_no_face": "{person, select, none {A person has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.} other {Person {person} has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.}}",
         "lipsync_rejected": "{person, select, none {The model would not take one person's video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, then run again.} other {The model would not take Person {person}'s video or dialogue audio.{said, select, none {} other { The model said: “{said}”}} Change the dialogue audio or the range, then run again.}}",
         "lipsync_model_failed": "{person, select, none {The model could not finish one person's lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again.} other {The model could not finish Person {person}'s lip-sync.{said, select, none {} other { The model said: “{said}”}} Run again.}}",
-        "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again."
+        "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again.",
+        "draft_missing": "This draft is no longer available, so no final was made.",
+        "draft_unusable": "This result is not a draft that can be finished, so no final was made.",
+        "draft_no_access": "This draft is in a Project you cannot edit, so no final was made.",
+        "draft_expired": "This draft is more than {days, plural, one {# day} other {# days}} old and can no longer be finished. Make a new draft first."
       },
       "kind": {
         "upload": "Upload",
@@ -1369,10 +1409,18 @@
           "prompt": "Describe what your drawing should become"
         },
         "crop": {
-          "label": "Crop"
+          "label": "Crop",
+          "option": {
+            "aspect": {
+              "free": "Free",
+              "original": "Original"
+            }
+          }
         },
         "rotate": {
-          "label": "Rotate & flip"
+          "label": "Rotate & flip",
+          "flipX": "Flip H",
+          "flipY": "Flip V"
         },
         "grid": {
           "label": "Grid split"
@@ -1445,7 +1493,13 @@
           "prompt": "Describe the look and background"
         },
         "crop": {
-          "label": "Crop"
+          "label": "Crop",
+          "option": {
+            "aspect": {
+              "free": "Free",
+              "original": "Original"
+            }
+          }
         },
         "speed": {
           "label": "Speed"
@@ -1487,7 +1541,14 @@
           "label": "Split"
         },
         "lip-sync": {
-          "label": "Lip sync"
+          "label": "Lip sync",
+          "syncMode": {
+            "cut_off": "Cut off",
+            "silence": "Silence",
+            "loop": "Loop",
+            "bounce": "Bounce",
+            "remap": "Remap"
+          }
         },
         "transitions": {
           "label": "Transitions"
@@ -1502,14 +1563,28 @@
           "prompt": "Lyrics to continue with, e.g. [Verse] …"
         },
         "separate": {
-          "label": "Separate tracks"
+          "label": "Separate tracks",
+          "variant": {
+            "vocals": "Vocals / Instrumental",
+            "stems": "Speech / Effects / Music",
+            "suno_vocals": "Vocals / Instrumental (Suno)",
+            "suno_instruments": "Instruments (Suno)"
+          }
         },
         "denoise": {
           "label": "Denoise"
         },
         "normalize": {
           "label": "Normalize loudness",
-          "note": "Peak limit −1 dBTP"
+          "note": "Peak limit −1 dBTP",
+          "option": {
+            "target": {
+              "-14": "−14 LUFS · Spotify / YouTube",
+              "-16": "−16 LUFS · Podcasts",
+              "-23": "−23 LUFS · EBU R128",
+              "-24": "−24 LUFS · ATSC A/85"
+            }
+          }
         },
         "speed": {
           "label": "Speed"
@@ -1524,16 +1599,45 @@
           }
         },
         "eq": {
-          "label": "Equalizer"
+          "label": "Equalizer",
+          "preset": {
+            "flat": "Flat",
+            "bass_boost": "Bass boost",
+            "bass_cut": "Bass cut",
+            "treble_boost": "Treble boost",
+            "treble_cut": "Treble cut",
+            "voice": "Voice",
+            "telephone": "Telephone",
+            "custom": "Custom"
+          }
         },
         "compress": {
-          "label": "Compressor"
+          "label": "Compressor",
+          "preset": {
+            "light": "Light",
+            "medium": "Medium",
+            "heavy": "Heavy",
+            "custom": "Custom"
+          }
         },
         "pan": {
-          "label": "Stereo"
+          "label": "Stereo",
+          "center": "Center",
+          "left": "L {n}",
+          "right": "R {n}"
         },
         "reverb": {
-          "label": "Reverb"
+          "label": "Reverb",
+          "option": {
+            "room": {
+              "small_room": "Small room",
+              "medium_room": "Medium room",
+              "large_room": "Large room",
+              "church_hall": "Church hall",
+              "cathedral": "Cathedral",
+              "bathroom": "Bathroom"
+            }
+          }
         },
         "voice": {
           "label": "Voice enhance"
@@ -2918,6 +3022,10 @@
           "1": "{✏️ Ava's first line}",
           "2": "{✏️ Leo's answer}",
           "3": "{✏️ Ava's next line}"
+        },
+        "speaker": {
+          "1": "Ava",
+          "2": "Leo"
         }
       },
       "underscore-bgm": {
@@ -3709,6 +3817,71 @@
       "draw": "Draw",
       "audioHint": "Click the strip to jump, drag along it to mark a range",
       "openCount": "{count, plural, one {# open annotation} other {# open annotations}}"
+    },
+    "defaultName": {
+      "note": "Note",
+      "group": "Group",
+      "batch": "{count} files"
+    },
+    "nodeNamePrefix": {
+      "ADJUST": "ADJUST",
+      "ANGLE": "ANGLE",
+      "ANIMATE": "ANIMATE",
+      "BACKING-VOCALS": "BACKING-VOCALS",
+      "BASS": "BASS",
+      "BRASS": "BRASS",
+      "COMPRESS": "COMPRESS",
+      "COPY": "COPY",
+      "CROP": "CROP",
+      "CUT": "CUT",
+      "DENOISE": "DENOISE",
+      "DRUMS": "DRUMS",
+      "DUB": "DUB",
+      "EDIT": "EDIT",
+      "EFFECTS": "EFFECTS",
+      "EQ": "EQ",
+      "ERASE": "ERASE",
+      "EXPAND": "EXPAND",
+      "EXTEND": "EXTEND",
+      "FRAME": "FRAME",
+      "FX": "FX",
+      "GRID": "GRID",
+      "GUITAR": "GUITAR",
+      "HDR": "HDR",
+      "INPAINT": "INPAINT",
+      "INSTRUMENTAL": "INSTRUMENTAL",
+      "JOIN-AUDIO": "JOIN-AUDIO",
+      "JOIN-VIDEO": "JOIN-VIDEO",
+      "KEYS": "KEYS",
+      "LIPSYNC": "LIPSYNC",
+      "LOUDNESS": "LOUDNESS",
+      "MARK": "MARK",
+      "MATTE": "MATTE",
+      "MOTION": "MOTION",
+      "MUSIC": "MUSIC",
+      "NOBG": "NOBG",
+      "PAN": "PAN",
+      "PERCUSSION": "PERCUSSION",
+      "PITCH": "PITCH",
+      "RELIGHT": "RELIGHT",
+      "RESTYLE": "RESTYLE",
+      "REVERB": "REVERB",
+      "ROTATE": "ROTATE",
+      "SKETCH": "SKETCH",
+      "SMOOTH": "SMOOTH",
+      "SPEECH": "SPEECH",
+      "SPEED": "SPEED",
+      "SPLIT": "SPLIT",
+      "STABLE": "STABLE",
+      "STRINGS": "STRINGS",
+      "SYNTH": "SYNTH",
+      "TRANSCRIBE": "TRANSCRIBE",
+      "TRANSITION": "TRANSITION",
+      "UNDERSTAND": "UNDERSTAND",
+      "UPSCALE": "UPSCALE",
+      "VOCALS": "VOCALS",
+      "VOICE": "VOICE",
+      "WOODWINDS": "WOODWINDS"
     }
   },
   "auth": {
@@ -3942,7 +4115,8 @@
       "fullscreen": "View full screen",
       "close": "Close",
       "loadFailed": "Can't load this file"
-    }
+    },
+    "freeRatio": "Free"
   },
   "members": {
     "popover": {
@@ -6184,6 +6358,14 @@
       "spaceGone": "This Space was deleted",
       "commentGone": "This comment was deleted",
       "threadGone": "This annotation was deleted"
+    },
+    "assign": {
+      "entry": "Assign to Agent",
+      "instruction": "Please handle this annotation.",
+      "assignedReply": "I’ve assigned this to my Agent “{name}”",
+      "finishedReply": "My Agent “{name}” has finished",
+      "loading": "Loading your Agents…",
+      "menuTitle": "Assign to my Agent"
     }
   },
   "annotationSend": {
@@ -6191,5 +6373,15 @@
     "failed": "Not sent",
     "retry": "Retry",
     "discard": "Discard"
+  },
+  "glossary": {
+    "studio": "Studio",
+    "project": "Project",
+    "space": "Space",
+    "work": "Work",
+    "agent": "Agent",
+    "slug": "Slug",
+    "member": "Member",
+    "creator": "Creator"
   }
 }

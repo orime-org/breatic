@@ -83,6 +83,10 @@ export const TASK_FAILURE_REASONS = [
    * get an answer; nothing on our side broke.
    */
   "declined",
+  /** The model's review refused the content of a generation (inner#2417), in the model's own words when it gave any. */
+  "content_blocked",
+  /** A generation the model did not finish for any other reason (inner#2417), in the model's own words when it gave any. */
+  "generation_failed",
   /**
    * A model refused these bytes. The same file asked again answers the same
    * way, so repeating it is not what the person does next.
@@ -118,6 +122,14 @@ export const TASK_FAILURE_REASONS = [
   "model_not_configured",
   /** Relaxed moderation was on for a Studio whose payer has no enterprise agreement in force (inner#2376). */
   "relaxed_moderation_not_allowed",
+  /** A Seedance 2.5 final named a draft task that no longer exists (inner#2410). */
+  "draft_missing",
+  /** A Seedance 2.5 final named a draft that failed, or a result that holds no draft to finish. */
+  "draft_unusable",
+  /** A Seedance 2.5 final named a draft in a Project its user cannot edit. */
+  "draft_no_access",
+  /** A Seedance 2.5 final named a draft older than the days a draft can be finished; the sentence names them. */
+  "draft_expired",
   /**
    * The account's own key for an upstream failed there (inner#1953): turned down, out of balance, without the model
    * or rate limited. The sentence names the upstream and why, so the user knows which key to top up or change.
@@ -277,10 +289,12 @@ export type TaskFailureDetail = {
   keyOwner?: string;
   /** Which lip-sync person a cause is about: the frozen plan's detection number, from 1 (inner#2047). */
   person?: number;
-  /** The upstream's own words about a lip-sync model's refusal or failure (inner#2047); absent when it gave none. */
+  /** The upstream's own words about a model's refusal or failure (inner#2047, inner#2417); absent when it gave none. */
   said?: string;
   /** The type of track a separation answered without, as the upstream names it (inner#2082). */
   track?: string;
+  /** How many days a draft can be finished, for a final asked of an older one (inner#2410). */
+  days?: number;
 };
 
 /** A stored failure, read back; a type rather than an interface, so it reads as a plain record of its fields. */
@@ -314,9 +328,10 @@ export function encodeTaskFailure(
     ...(about.upstream !== undefined && about.upstream !== "" && { upstream: about.upstream }),
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
     ...(about.keyOwner !== undefined && about.keyOwner !== "" && { keyOwner: about.keyOwner }),
-    ...(isPerson(about.person) && { person: about.person }),
+    ...(isPositiveInteger(about.person) && { person: about.person }),
     ...(about.said !== undefined && about.said !== "" && { said: about.said }),
     ...(about.track !== undefined && about.track !== "" && { track: about.track }),
+    ...(isPositiveInteger(about.days) && { days: about.days }),
   };
   return Object.keys(detail).length === 0
     ? reason
@@ -363,18 +378,19 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(typeof held.upstream === "string" && held.upstream !== "" && { upstream: held.upstream }),
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),
     ...(typeof held.keyOwner === "string" && held.keyOwner !== "" && { keyOwner: held.keyOwner }),
-    ...(isPerson(held.person) && { person: held.person }),
+    ...(isPositiveInteger(held.person) && { person: held.person }),
     ...(typeof held.said === "string" && held.said !== "" && { said: held.said }),
     ...(typeof held.track === "string" && held.track !== "" && { track: held.track }),
+    ...(isPositiveInteger(held.days) && { days: held.days }),
   };
 }
 
 /**
- * Whether a value is a person's detection number: a positive integer.
+ * Whether a value is a positive integer: a person's detection number, or a count of days.
  * @param value - What was given or stored; anything.
- * @returns True for a detection number.
+ * @returns True for a positive integer.
  */
-function isPerson(value: unknown): value is number {
+function isPositiveInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) > 0;
 }
 

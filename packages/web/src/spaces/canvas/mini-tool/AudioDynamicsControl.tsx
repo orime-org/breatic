@@ -4,7 +4,8 @@
 import * as React from 'react';
 import {
   DYNAMICS_PRESETS,
-  DYNAMICS_PRESET_LABELS,
+  dynamicsPresetKey,
+  getLocale,
   DYNAMICS_RANGES,
   dynamicsValueOfPreset,
   type DynamicsField,
@@ -51,15 +52,15 @@ export const AudioDynamicsControl = React.memo(function AudioDynamicsControl({
 }: AudioDynamicsControlProps): React.JSX.Element {
   const t = useTranslation();
   const held = React.useMemo(() => value ?? dynamicsValueOfPreset('medium'), [value]);
+  // The preset names read the active locale, so the list is rebuilt when it changes (inner#2384).
+  const locale = getLocale();
   const presets = React.useMemo(
     () => [
-      ...(Object.keys(DYNAMICS_PRESETS) as DynamicsPreset[]).map((preset) => ({
-        value: preset,
-        label: DYNAMICS_PRESET_LABELS[preset],
-      })),
-      ...(held.preset === 'custom' ? [{ value: 'custom', label: DYNAMICS_PRESET_LABELS.custom }] : []),
+      ...(Object.keys(DYNAMICS_PRESETS) as DynamicsPreset[]).map((preset) => ({ value: preset, label: t(dynamicsPresetKey(preset)) })),
+      ...(held.preset === 'custom' ? [{ value: 'custom', label: t(dynamicsPresetKey('custom')) }] : []),
     ],
-    [held.preset],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the preset names read the active locale
+    [held.preset, locale],
   );
   const onField = React.useCallback(
     (partial: Record<string, number>) => onChange({ ...held, ...partial, preset: 'custom' }),

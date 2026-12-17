@@ -12,7 +12,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve, extname } from "node:path";
 import { parse } from "yaml";
-import { env, MONOREPO_ROOT } from "@breatic/core";
+import { env, getNodeTaskConfig, MONOREPO_ROOT } from "@breatic/core";
 import {
   violatesReferenceCount,
   type ReferenceCountViolation,
@@ -376,7 +376,7 @@ function buildModelCatalog(): ModelCatalog {
 
   const total = MODALITIES.reduce((sum, m) => sum + catalog[m].length, 0);
 
-  return { ...catalog, total, credit_multiplier: env.CREDIT_MULTIPLIER };
+  return { ...catalog, total, credit_multiplier: env.CREDIT_MULTIPLIER, draft_valid_days: getNodeTaskConfig().draft_valid_days };
 }
 
 /**
