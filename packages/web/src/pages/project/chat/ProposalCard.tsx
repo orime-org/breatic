@@ -15,7 +15,6 @@ import { canvasApi } from '@web/data/api';
 import { voicesApi } from '@web/data/api/voices';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
-import { proposalRefusedHere } from '@web/pages/project/chat/proposal-relaxed-region';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
@@ -227,19 +226,14 @@ export const ProposalCard = React.memo(function ProposalCard({
     void runOnce(runIntent, {
       scope: 'generate',
       prepare: async () => {
-        // The catalog the card drew with may still be loading; the panels read the same query.
+        // The catalog the card drew with may still be loading; the panels read the same query. It is read before the
+        // group goes out, so the canvas judges the landing with it (inner#2429).
         const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
-        const keyPlan = queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId));
-        // Relaxed moderation from mainland China stops the press before anything is placed (inner#2429).
-        if (proposalRefusedHere(proposal, models, keyPlan)) {
-          toast.warning(t('canvas.task.failure.relaxed_moderation_region'));
-          return null;
-        }
         const placed = await place('run', canvas);
         if (placed === null) return null;
         // No panel opens on Run to read a model's voices, so they are read here.
         const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
-          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan }));
+          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)) }));
         return { project_id: projectId, space_id: placed.spaceId, steps };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),

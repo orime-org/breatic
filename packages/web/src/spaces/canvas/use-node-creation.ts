@@ -390,7 +390,7 @@ export interface PlacedProposal {
  * @param catalog - The model catalog, once loaded, for a dialogue's switch.
  * @returns Each named node still on the canvas, by index.
  */
-function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[], catalog: ModelCatalog | undefined): Map<number, ExistingNode> {
+export function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[], catalog: ModelCatalog | undefined): Map<number, ExistingNode> {
   const byId = new Map(views.map((view) => [view.id, view]));
   return new Map(proposal.nodes.flatMap((node, i): Array<[number, ExistingNode]> => {
     const view = node.existing === undefined ? undefined : byId.get(node.existing);
@@ -420,7 +420,7 @@ function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[
  * @param proposal - The proposal as the Agent sent it.
  * @returns The proposal, the same object when no node names a retired model.
  */
-function withCurrentProposalModels(proposal: CanvasProposal): CanvasProposal {
+export function withCurrentProposalModels(proposal: CanvasProposal): CanvasProposal {
   if (!proposal.nodes.some((node) => node.model !== undefined && currentModelName(node.model) !== node.model)) return proposal;
   return { ...proposal, nodes: proposal.nodes.map((node) => (node.model === undefined ? node : { ...node, model: currentModelName(node.model) })) };
 }
