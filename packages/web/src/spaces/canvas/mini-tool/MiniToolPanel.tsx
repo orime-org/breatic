@@ -21,6 +21,7 @@ import {
   localParamLabelKey,
   outputsOf,
   pickedCellsOf,
+  promptOf,
   UPRIGHT,
   type LocalToolSpec,
   type PlannedToolSpec,
@@ -468,20 +469,22 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   }, []);
   // A prompt that may stay empty is an addition, drawn last across the panel;
   // one that holds Run back is the tool's main input, drawn before the params.
-  const promptFirst = spec.prompt?.defaultText === undefined;
-  const promptArea = spec.prompt !== undefined ? (
+  // The picked way's prompt box, which a way without one does not draw (inner#2441).
+  const box = promptOf(spec, params);
+  const promptFirst = box?.defaultText === undefined;
+  const promptArea = box !== undefined ? (
     <Textarea
       data-testid='mini-tool-prompt'
       value={prompt}
-      placeholder={t(spec.prompt.placeholderKey)}
+      placeholder={t(box.placeholderKey)}
       onChange={(event) => onPrompt(event.target.value)}
       rows={3}
       className='resize-none text-sm'
     />
   ) : null;
-  const promptBox = spec.prompt?.labelKey === undefined ? promptArea : (
+  const promptBox = box?.labelKey === undefined ? promptArea : (
     <label className='flex flex-col gap-1.5'>
-      <span data-testid='mini-tool-prompt-label' className='text-xs font-medium text-muted-foreground'>{t(spec.prompt.labelKey)}</span>
+      <span data-testid='mini-tool-prompt-label' className='text-xs font-medium text-muted-foreground'>{t(box.labelKey)}</span>
       {promptArea}
     </label>
   );

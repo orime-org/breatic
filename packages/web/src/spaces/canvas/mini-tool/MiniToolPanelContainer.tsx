@@ -18,6 +18,7 @@ import {
   miniToolById,
   miniToolEstimateInput,
   modelOf,
+  paramsOf,
   tieredParamKeys,
   toolParamKeys,
   miniToolVariantKey,
@@ -51,6 +52,7 @@ import {
   creditMode,
   expandCapOf,
   readsShownSize,
+  blockedValuesOf,
   miniToolRefusal,
   pointParamKeys,
   resolvedParams,
@@ -299,6 +301,7 @@ function OpenMiniToolPanel({
       duration: view !== undefined && 'duration' in view ? view.duration : undefined,
       url: content === '' ? undefined : content,
       sizeBytes: view !== undefined && 'sizeBytes' in view ? view.sizeBytes : undefined,
+      mimeType: view !== undefined && 'mimeType' in view ? view.mimeType : undefined,
     }),
     [crops, measured, dataWidth, dataHeight, view, shown, content],
   );
@@ -369,20 +372,27 @@ function OpenMiniToolPanel({
   // A param chosen as an output size draws as tiers; the rest as the model's controls. Their names are in the interface
   // language, so the list is rebuilt when it changes.
   const locale = getLocale();
+  // The picked way's own settings are drawn (inner#2441), a value past the model's pixel cap on the source greyed out.
+  const blocked = React.useMemo(() => blockedValuesOf(spec, entry, params, source), [spec, entry, params, source]);
   const modelControls = React.useMemo(() => {
     if (entry === undefined) return undefined;
-    const tiered = new Set(tieredParamKeys(spec));
+    const tiered = new Set(tieredParamKeys(spec, params));
     const display = Object.fromEntries(
-      isModelTool(spec) ? spec.params.flatMap((param) => (param.display === undefined ? [] : [[param.key, param.display]])) : [],
+      isModelTool(spec) ? paramsOf(spec, params).flatMap((param) => (param.display === undefined ? [] : [[param.key, param.display]])) : [],
     );
-    const controls = controlsForKeys(entry, toolParamKeys(spec).filter((key) => !tiered.has(key)), display);
+    const controls = controlsForKeys(entry, toolParamKeys(spec, params).filter((key) => !tiered.has(key)), display).map((control) => {
+      const held = control.kind === 'choice' ? blocked[control.name] : undefined;
+      return held === undefined || control.kind !== 'choice'
+        ? control
+        : { ...control, options: control.options.map((option) => (held.includes(option.value) ? { ...option, disabled: true } : option)) };
+    });
     // A tool's ways to run come first, named as a model's values are (inner#2082).
     const variant = isModelTool(spec) ? spec.variant : undefined;
     return variant === undefined
       ? controls
       : [{ kind: 'choice' as const, name: variant.key, options: variant.options.map((option) => ({ value: option.value, label: t(miniToolVariantKey(spec.id, option.value)) })), stack: true }, ...controls];
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes
-  }, [entry, spec, locale, t]);
+  }, [entry, spec, params, blocked, locale, t]);
   const prompt = draft?.prompt ?? '';
   // A join's list cap is served with the canvas limits: a container tool
   // has no catalog entry to read `max_items` from (inner#1825 §6.3).
@@ -523,6 +533,15 @@ function OpenMiniToolPanel({
     }
     if (refusal === 'noUsableTier') {
       toast.warning(t('canvas.miniTool.panel.noUsableTier'));
+      return;
+    }
+    if (refusal === 'noUsableFactor') {
+      toast.warning(t('canvas.miniTool.panel.noUsableFactor'));
+      return;
+    }
+    if (refusal === 'sourceFormat') {
+      const formats = entry?.params[spec.sourceParam]?.containers ?? [];
+      toast.warning(t('canvas.miniTool.panel.sourceFormat', { formats: formats.map((format) => format.toUpperCase()).join(', ') }));
       return;
     }
     if (refusal === 'sourceTooLargeToExpand') {

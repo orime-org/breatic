@@ -43,18 +43,18 @@ function tool(id: string): MiniToolSpec {
 
 // inner#2441 design §5.2: the lossless way doubles or quadruples the picture, never past 8192 by 8192.
 const LOSSLESS = entry({
-  image: { description: '', fill: 'tool' },
+  image: { description: '', default: null, fill: 'tool' },
   desired_increase: { description: '', values: [2, 4], default: 2, fill: 'tool', max_result_pixels: 67_108_864 },
   preserve_alpha: { description: '', values: [true, false], default: true, fill: 'tool' },
-} as Record<string, ParamDescriptor>);
+});
 
 // inner#2441 design §5.3: the creative way takes MP4 only, up to 20 seconds and 50 MB.
 const CREATIVE = entry(
   {
-    video: { description: '', fill: 'tool', max_total_duration: 20, max_bytes: 52_428_800, containers: ['mp4'] },
+    video: { description: '', default: null, fill: 'tool', max_total_duration: 20, max_bytes: 52_428_800, containers: ['mp4'] },
     upscale_factor: { description: '', default: 2, min: 1.5, max: 3, fill: 'tool' },
     creativity: { description: '', values: [0, 1], default: 1, fill: 'tool' },
-  } as Record<string, ParamDescriptor>,
+  },
   true,
 );
 
