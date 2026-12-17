@@ -103,6 +103,12 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "happywan-image-to-video": { openrouter: "alibaba/happywan" },
   "happywan-reference-to-video": { openrouter: "alibaba/happywan" },
   "happywan-motion-control": {},
+  // Kling 4.5 Preview on WaveSpeed alone (inner#2425); Muse Video 2 on WaveSpeed and OpenRouter, image-to-video on WaveSpeed alone (inner#2438).
+  "kling-v4.5-preview-text-to-video": {},
+  "kling-v4.5-preview-image-to-video": {},
+  "muse-video-2-text-to-video": { openrouter: "meta/muse-video-2" },
+  "muse-video-2-image-to-video": {},
+  "muse-video-2-reference-to-video": { openrouter: "meta/muse-video-2" },
   "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
@@ -460,6 +466,15 @@ describe("the limits a reseller states beyond its schema", () => {
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true, texture: null, pbr: false } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000001 } }, { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000000 } }, "Ultra mode ceiling"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A, URL_A, URL_A, URL_A] } }, { params: { images: [URL_A, URL_A, URL_A, URL_A] } }, "Exactly 4 strings"],
+    // Kling 4.5 Preview and Muse Video 2, in the words of their vendors' pages (inner#2425, inner#2438).
+    ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 46 } }, { prompt: "a fox", params: { duration: 45 } }, "3 to 45"],
+    ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "3 to 45"],
+    ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "4 to 30"],
+    ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: Array(21).fill(URL_A) } }, { prompt: "a fox", params: { images: Array(20).fill(URL_A) } }, "up to 20"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) } }, "up to 5"],
     // Kling 4.0 and Seedance 2.0 Fast, in the words of their WaveSpeed pages (inner#2037).
     ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(3-30)"],
     ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "(3-30)"],

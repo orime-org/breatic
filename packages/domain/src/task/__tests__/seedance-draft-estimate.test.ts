@@ -28,7 +28,7 @@ describe("draftEstimateOf", () => {
       { prompt: "a fox", draft: true, duration: 5, aspect_ratio: "16:9", videos: [CLIP] },
       clips({ [CLIP]: 10 }),
     );
-    expect(estimate).toEqual({ duration: 5, aspectRatio: "16:9", videoSeconds: 10 });
+    expect(estimate).toEqual({ duration: 5, aspectRatio: "16:9", videoSeconds: 10, finalModel: "seedance-2.5-draft-final" });
   });
 
   it("rounds a reference video's 10.2 s up to 11 s, and counts one of unknown length as the most the final takes", async () => {
@@ -43,6 +43,10 @@ describe("draftEstimateOf", () => {
       { prompt: "a fox", draft: true, duration: 8, image: "https://cdn.test/first.png" },
       clips({}),
     );
-    expect(estimate).toEqual({ duration: 8, aspectRatio: null, videoSeconds: 0 });
+    expect(estimate).toEqual({ duration: 8, aspectRatio: null, videoSeconds: 0, finalModel: "seedance-2.5-draft-final" });
+  });
+  it("names the Kling 4.5 final for a Kling 4.5 draft, which reads no video and keeps its ratio (inner#2425)", async () => {
+    const estimate = await draftEstimateOf("kling-v4.5-preview-text-to-video", { prompt: "a fox", draft: true, duration: 20, aspect_ratio: "21:9" }, clips({}));
+    expect(estimate).toEqual({ duration: 20, aspectRatio: "21:9", videoSeconds: 0, finalModel: "kling-v4.5-preview-draft-final" });
   });
 });

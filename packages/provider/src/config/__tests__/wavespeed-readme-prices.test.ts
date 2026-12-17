@@ -337,6 +337,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
     { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
   ],
+  // inner#2425: Kling 4.5 Preview at its pages' table, $0.066 a second at 480p, $0.246 at 1080p.
+  "kwaivgi/kling-v4.5-preview/text-to-video": [
+    { input: { resolution: "480p", duration: 5 }, usd: 0.33 },
+    { input: { resolution: "1080p", duration: 5 }, usd: 1.23 },
+    { input: { resolution: "1080p", duration: 45 }, usd: 11.07 },
+  ],
+  "kwaivgi/kling-v4.5-preview/image-to-video": [{ input: { resolution: "480p", duration: 3 }, usd: 0.198 }],
+  // inner#2438: Muse Video 2 at $0.088 a second; reference images and audio add nothing.
+  "meta/muse-video-2/text-to-video": [{ input: { duration: 5 }, usd: 0.44 }, { input: { duration: 30 }, usd: 2.64 }],
+  "meta/muse-video-2/image-to-video": [{ input: { duration: 10 }, usd: 0.88 }],
+  "meta/muse-video-2/reference-to-video": [{ input: { duration: 20, reference_images: urls(3) }, usd: 1.76 }],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
     { input: { resolution: "720p", duration: 10 }, usd: 1.57 },

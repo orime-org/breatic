@@ -349,6 +349,45 @@ describe('a draft holds the resolution at 480p (acceptance 1; design 5.4 forced 
   });
 });
 
+describe('the strip of a Kling 4.5 draft makes the Kling 4.5 final (inner#2425)', () => {
+  const KLING_FINAL = 'kling-v4.5-preview-draft-final';
+  const KLING_FINAL_ENTRY = {
+    ...FINAL_ENTRY,
+    name: KLING_FINAL,
+    display_name: 'Kling 4.5 Preview',
+    params: {
+      draft: { description: '', default: null, fill: 'tool' },
+      resolution: { description: '', values: ['1080p'], default: '1080p', fill: 'panel' },
+      duration: { description: '', default: 45, min: 3, max: 45, fill: 'tool' },
+    },
+  } as unknown as ModelEntry;
+  const served = { ...catalog(), video: [SEEDANCE, FINAL_ENTRY, KLING_FINAL_ENTRY], total: 3 } as unknown as ModelCatalog;
+  const klingDraft = { taskId: 'task-k', resultIndex: 0, createdAt: NOW - DAY, duration: 12, aspectRatio: '4:3', videoSeconds: 0, finalModel: KLING_FINAL };
+
+  it('estimates the Kling final on the resolution and the draft\'s length alone, offering 1080p only', async () => {
+    await openPanel({ draft: klingDraft }, plan(), served);
+    const strip = await screen.findByTestId('draft-final-strip');
+    expect(within(strip).queryByText('4K')).toBeNull();
+    await waitFor(() => expect(estimated.filter((e) => e.model === KLING_FINAL).at(-1)?.params).toEqual({ resolution: '1080p', duration: 12 }));
+  });
+
+  it('sends the Kling final for the draft the node shows', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    await openPanel({ draft: klingDraft }, plan(), served);
+    fireEvent.click(await screen.findByTestId('draft-final-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ model: KLING_FINAL, params: { draft_of: { taskId: 'task-k', resultIndex: 0 }, resolution: '1080p' } });
+  });
+
+  it('makes the Seedance 2.5 final of a draft written before drafts named their final', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
+    fireEvent.click(await screen.findByTestId('draft-final-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ model: FINAL });
+  });
+});
+
 describe('the "make the final" strip (acceptance 3, 4; design 6.6)', () => {
   it('shows while the node holds a draft, 1080p picked, with the final model\'s estimate from the draft', async () => {
     await openPanel({ ...seedanceNode({ draft: true }), draft: draftInfo(NOW - 3 * DAY) });
