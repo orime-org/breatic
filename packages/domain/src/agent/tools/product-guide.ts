@@ -242,6 +242,7 @@ function retakeParagraph(): string {
     "the new part is made at 24 frames a second, so in a faster video some of its frames repeat. " +
     "The upward-arrow button stays unavailable, with a toast saying why, while the prompt is empty, while the video is shorter than the shortest range, " +
     `or while the picture's width is not ${String(limits.minAspect)}–${String(limits.maxAspect)} times its height; it does not work on a video with transparency either. ` +
+    "On a video shorter than the shortest range, the range covers the whole video and its bars and time boxes cannot be changed. " +
     "A request the model refuses says so on the output node's task row, in the model's own words when it gave any; change the range or the prompt and run it again. " +
     "When the model fails to generate the range, the row says so, with the model's words when it gave any; run it again.";
 }

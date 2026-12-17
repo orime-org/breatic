@@ -13,7 +13,7 @@
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,8 +36,9 @@ import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { toast } from '@web/lib/toast';
+import { miniToolsApi } from '@web/data/api/mini-tools';
 
-const projectId = 'retake-project'; const spaceId = 'retake-space'; const nodeId = '10000000-0000-4000-8000-000000000002';
+const projectId = '10000000-0000-4000-8000-0000000000a1'; const spaceId = '10000000-0000-4000-8000-0000000000a2'; const nodeId = '10000000-0000-4000-8000-000000000002';
 const sourceURL = 'https://assets.example.test/retake.mp4';
 const mediaInfo = { width: 960, height: 540, duration: 20, mimeType: 'video/mp4' };
 const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 500 };
@@ -308,5 +309,45 @@ describe('the segment retake Run (inner#2262 design §5)', () => {
   it('refuses a picture wider than 2.5 times its height', () => {
     mount({ range: SPAN, prompt: 'He waves.' }, { display: { width: 2600, height: 1000 } });
     expectRefused(t('canvas.miniTool.videoUI.retakeAspect', { min: 0.4, max: 2.5 }));
+  });
+});
+
+describe('a segment retake the model cannot take (inner#2262 visual review)', () => {
+  it('locks the span of a video shorter than 4 s and keeps the prompt open', () => {
+    mount({ range: { start: 0, end: 90 }, prompt: '' }, { frameCount: 90 });
+    expect(screen.getByTestId('video-range-start')).toBeDisabled();
+    expect(screen.getByTestId('video-range-end')).toBeDisabled();
+    for (const thumb of screen.getAllByRole('slider')) expect(thumb).toHaveAttribute('data-disabled');
+    expect(screen.getByPlaceholderText(t('canvas.miniTool.videoUI.retakePrompt'))).toBeEnabled();
+  });
+
+  it('keeps the span open on a video it can take', () => {
+    mount({ range: SPAN, prompt: '' });
+    expect(screen.getByTestId('video-range-start')).toBeEnabled();
+    for (const thumb of screen.getAllByRole('slider')) expect(thumb).not.toHaveAttribute('data-disabled');
+  });
+
+  it('quotes a span it can take', async () => {
+    const quote = vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValue({ credits: 4, ownKey: false });
+    mount({ range: SPAN, prompt: '' });
+    await waitFor(() => expect(quote).toHaveBeenCalled());
+  });
+
+  it.each([
+    ['a video shorter than 4 s', { frameCount: 90 }, { start: 0, end: 90 }],
+    ['a transparent source', { transparent: true }, SPAN],
+    ['a picture wider than 2.5 times its height', { display: { width: 2600, height: 1000 } }, SPAN],
+  ] as const)('asks no quote for %s', async (_name, options, range) => {
+    const quote = vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValue({ credits: 4, ownKey: false });
+    mount({ range, prompt: '' }, options);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(quote).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('mini-tool-credit')).toBeNull();
+  });
+
+  it('says a time that is no number right under the time fields', () => {
+    mount({ range: SPAN, prompt: '' });
+    fireEvent.change(screen.getByTestId('video-range-end'), { target: { value: '9x' } });
+    expect(screen.getByTestId('video-range-fields').nextElementSibling).toHaveTextContent(t('canvas.miniTool.videoUI.invalidNumber'));
   });
 });

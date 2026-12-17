@@ -6,6 +6,7 @@ import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
 import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
 import { useTranslation } from '@web/i18n/use-translation';
+import { cn } from '@web/lib/utils';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
 /** The source player's live clock, which the playback views (the strip, the cut button, the tracked box) read every animation frame while the source plays. */
@@ -49,6 +50,8 @@ export interface PlaybackStripProps {
   rangeEndMax?: number;
   /** Reports a range field whose text is not a time it takes, keyed by the field's test id. */
   onRangeInvalidChange?: (key: string, invalid: boolean, overMax?: boolean) => void;
+  /** Said right under the range fields while one holds text that is no time it takes. */
+  rangeError?: string;
   /** Marks both range fields invalid whatever they hold, as a range found outside the selected version is. */
   rangeMarked?: boolean;
   /** Whether the range takes edits. */
@@ -276,7 +279,8 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     if (event.target instanceof Element && event.target.closest('[role="slider"]') !== null) return;
     const from = timeAt(event.clientX);
     if (from === null) return;
-    if (onRangeChange === undefined || drag.current !== null) {
+    // A disabled range takes no new span; the press still moves the player.
+    if (onRangeChange === undefined || props.disabled === true || drag.current !== null) {
       onSeek?.(from);
       return;
     }
@@ -322,7 +326,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
   };
   return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
     {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-6'>{props.marks}</div>}
-    <div ref={track} data-testid='video-playback-track' className='relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted' onPointerDown={seekAt}>
+    <div ref={track} data-testid='video-playback-track' className={cn('relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted', range !== undefined && props.disabled === true && 'opacity-50')} onPointerDown={seekAt}>
       {background}
       {range === undefined ? null : <>
         <span data-testid='video-playback-before' className='pointer-events-none absolute inset-y-0 left-0 bg-background/70' style={{ width: percent(range.start, duration) }} />
@@ -371,6 +375,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
       {/* The length closes the fields' row, at their precision (the approved demo). */}
       <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
     </div>}
+    {range === undefined || onRangeChange === undefined || props.rangeError === undefined ? null : <p data-testid='video-invalid-number' className='text-xs text-status-error-foreground'>{props.rangeError}</p>}
     {range !== undefined && onRangeChange !== undefined ? null : <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
       {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
         : <><span>{label(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${label(presentedTime)}`}</span><span>{label(duration)}</span></>}

@@ -101,6 +101,19 @@ describe('PlaybackStrip track gestures', () => {
     expect(onRangeChange).toHaveBeenCalledWith({ start: 1, end: 5 });
     expect(onSeek).not.toHaveBeenCalled();
   });
+
+  it('only seeks on a disabled range, which it shows dimmed', () => {
+    const { onSeek, onRangeChange } = mountStrip({ disabled: true });
+    const track = layOutTrack();
+    expect(track).toHaveClass('opacity-50');
+    fireEvent.pointerDown(track, { button: 0, clientX: 20, pointerId: 1 });
+    pointer('pointermove', 100);
+    pointer('pointerup', 100);
+    expect(screen.getByTestId('video-playback-range').style.left).toBe('20%');
+    expect(onRangeChange).not.toHaveBeenCalled();
+    expect(onSeek).toHaveBeenCalledOnce();
+    expect(onSeek).toHaveBeenCalledWith(1);
+  });
 });
 
 describe('PlaybackStrip range fields', () => {
