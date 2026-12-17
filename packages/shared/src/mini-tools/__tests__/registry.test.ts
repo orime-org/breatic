@@ -35,6 +35,8 @@ const BATCH_ONE = {
     "image.mark",
     "image.grid",
     "image.remove-bg",
+    // inner#2441: picking one named thing sits beside removing the whole background.
+    "image.extract",
     "image.upscale",
     "image.inpaint",
     "image.erase",
@@ -64,12 +66,16 @@ const BATCH_ONE = {
     // inner#2047 (execution design §13.5): the two-clip transition export, restored.
     "video.transitions",
     "video.split",
+    // inner#2441: restoring without enlarging sits before the upscaler.
+    "video.restore",
     "video.upscale",
     "video.interpolate",
     "video.extend",
     "video.edit",
     "video.translate",
     "video.motion",
+    // inner#2441: replacing the person in the source video, beside driving a character with it.
+    "video.replace",
     "video.animate",
   ],
   // inner#1305: the ten container edits, then enhance before the batch-one model tools.
@@ -281,7 +287,7 @@ describe("modelOf and toolParamKeys", () => {
   it("pins the upscaler and exposes its own target params", () => {
     const upscale = miniToolById("image.upscale");
     expect(upscale && modelOf(upscale)).toBe("pro-upscaler");
-    expect(upscale && toolParamKeys(upscale)).toEqual(["target_megapixels", "creativity"]);
+    expect(upscale && toolParamKeys(upscale)).toEqual(["target_megapixels", "creativity", "method"]);
   });
 
   it("has no model and no model params for a browser tool", () => {
