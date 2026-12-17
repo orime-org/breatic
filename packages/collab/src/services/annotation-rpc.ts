@@ -24,13 +24,16 @@ import type { Hocuspocus } from "@hocuspocus/server";
 import type { CommentData, ThreadData } from "@blocknote/core/comments";
 import { ThreadStoreAuth } from "@blocknote/core/comments";
 import { YjsThreadStore } from "@blocknote/core/yjs";
-import { createLogger, type RunRecords } from "@breatic/core";
+import { createLogger, env, type RunRecords } from "@breatic/core";
 import {
+  AGENT_REPLIES_KEY,
   CANVAS_NODES_KEY,
   COLLAB_DOCUMENT_TOO_LARGE_REASON,
   DOCUMENT_MEDIA_BLOCK_TYPES,
   MEDIA_ANNOTATION_THREADS_KEY,
   annotationRights,
+  assignmentRecord,
+  assignmentRecordKey,
   canComment,
   documentBodyFragment,
   documentCommentThreads,
@@ -44,6 +47,7 @@ import {
 } from "@breatic/shared";
 import { refusesAdditions } from "@collab/services/document-size.js";
 import { handBack } from "@collab/services/space-rpc.js";
+import { withCollabLock } from "@collab/services/collab-lock.js";
 
 const logger = createLogger("annotation-rpc");
 
@@ -223,23 +227,37 @@ async function execute(
   try {
     if (!REMOVALS.has(request.type) && refusesAdditions(docName)) refuse("CONFLICT", COLLAB_DOCUMENT_TOO_LARGE_REASON);
 
-    const conn = await ctx.hocuspocus.openDirectConnection(docName, {
-      context: { user: { id: caller.userId }, source: SOURCE },
-    });
-    try {
-      let result: AnnotationRpcResponse & { ok: true } = { id: request.id, ok: true };
-      let pending: Promise<unknown> = Promise.resolve();
-      await conn.transact((doc) => {
-        const outcome = write(doc, caller, request);
-        pending = outcome.pending;
-        if (outcome.result !== undefined) result = { ...result, result: outcome.result };
+    /**
+     * Write the request in one transaction and answer it.
+     * @returns The answer.
+     */
+    const run = async (): Promise<AnnotationRpcResponse> => {
+      const conn = await ctx.hocuspocus.openDirectConnection(docName, {
+        context: { user: { id: caller.userId }, source: SOURCE },
       });
-      await pending;
-      return result;
-    } finally {
-      // The write was broadcast inside `transact`; the store that `disconnect()` awaits is not part of the answer.
-      handBack(conn, { docName, type: request.type, userId: caller.userId });
-    }
+      try {
+        let result: AnnotationRpcResponse & { ok: true } = { id: request.id, ok: true };
+        let pending: Promise<unknown> = Promise.resolve();
+        await conn.transact((doc) => {
+          const outcome = write(doc, caller, request);
+          pending = outcome.pending;
+          if (outcome.result !== undefined) result = { ...result, result: outcome.result };
+        });
+        await pending;
+        return result;
+      } finally {
+        // The write was broadcast inside `transact`; the store that `disconnect()` awaits is not part of the answer.
+        handBack(conn, { docName, type: request.type, userId: caller.userId });
+      }
+    };
+    const key = assignmentLockKey(docName, request);
+    if (key === undefined) return await run();
+    // The record is read and written in one `transact`, which is atomic on this instance only; the lock keeps two
+    // instances from both finding no record and both writing the same assignment reply (inner#2413 design 3.5). A lock
+    // never got is a refusal like any other: it is stored under the request id, and the page resends a refusal as new.
+    return await withCollabLock(key, run, () => new Refusal("CONFLICT", "Another page is writing this reply"), {
+      keepMs: (answer) => (answer.ok && answer.result === undefined ? SPREAD_MS : 0),
+    });
   } catch (err) {
     if (err instanceof Refusal) return { id: request.id, ok: false, error: { code: err.code, message: err.message } };
     if (err instanceof Error && err.message === "Not authorized") {
@@ -253,12 +271,55 @@ async function execute(
   }
 }
 
+/**
+ * How long an assignment reply's lock outlives its write, ms: the time the Redis extension itself allows a change to
+ * reach the other instances (its `disconnectDelay`).
+ */
+const SPREAD_MS = 1000;
+
+/**
+ * The collab Redis key an assignment reply is written under. It is per annotation, not per record key: two different
+ * replies racing on two instances would each rewrite the record, and the merge would keep only one of them.
+ * @param docName - The document.
+ * @param request - The request.
+ * @returns The key, or undefined for a request that is not an assignment reply.
+ */
+function assignmentLockKey(docName: string, request: AnnotationRpcRequest): string | undefined {
+  if (request.type !== "annotation:sticky:reply" && request.type !== "annotation:comment:add") return undefined;
+  const { payload } = request;
+  if (payload.assignment === undefined) return undefined;
+  return `${env.ENV}:collab:lock:assignment-reply:${docName}:${"nodeId" in payload ? payload.nodeId : payload.threadId}`;
+}
+
+/**
+ * A thread's metadata, which holds its record beside what BlockNote keeps there.
+ * @param thread - The thread map.
+ * @returns The metadata.
+ */
+function metadataOf(thread: Y.Map<unknown>): Record<string, unknown> {
+  const metadata = thread.get("metadata");
+  return typeof metadata === "object" && metadata !== null ? (metadata as Record<string, unknown>) : {};
+}
+
+/**
+ * How many comments a thread holds.
+ * @param thread - The thread map.
+ * @returns The count.
+ */
+function commentCount(thread: Y.Map<unknown>): number {
+  const comments = thread.get("comments");
+  return comments instanceof Y.Array ? comments.length : 0;
+}
+
 /** What one write produced. */
 interface Outcome {
-  result?: { nodeId: string } | { threadId: string };
+  result?: (AnnotationRpcResponse & { ok: true })["result"];
   /** A thread store call, whose Yjs writes already ran inside the transaction. */
   pending: Promise<unknown>;
 }
+
+/** An assignment reply the annotation's record already holds: nothing is written, and the page is told so. */
+const ALREADY_WRITTEN: Outcome = { result: { alreadyWritten: true }, pending: Promise.resolve() };
 
 /**
  * Write one request into its document, inside one transaction.
@@ -275,12 +336,16 @@ function write(doc: Y.Doc, caller: AnnotationRpcCaller, request: AnnotationRpcRe
       return { ...done, result: { nodeId: createSticky(doc, caller, request.payload) } };
     case "annotation:sticky:reply": {
       const data = stickyData(doc, request.payload.nodeId);
+      const { assignment } = request.payload;
+      const record = assignmentRecord(data.get(AGENT_REPLIES_KEY));
+      if (assignment !== undefined && record.includes(assignmentRecordKey(assignment))) return ALREADY_WRITTEN;
       const reply = new Y.Map<unknown>();
       (data.get("replies") as Y.Array<Y.Map<unknown>>).push([reply]);
       reply.set("id", randomUUID());
       reply.set("content", request.payload.body);
       reply.set("createdBy", caller.userId);
       reply.set("createdAt", Date.now());
+      if (assignment !== undefined) data.set(AGENT_REPLIES_KEY, [...record, assignmentRecordKey(assignment)]);
       return done;
     }
     case "annotation:sticky:edit": {
@@ -306,8 +371,18 @@ function write(doc: Y.Doc, caller: AnnotationRpcCaller, request: AnnotationRpcRe
     case "annotation:thread:create":
       return createThread(doc, caller, request.payload);
     case "annotation:comment:add": {
-      const { threadId, body } = request.payload;
-      return { pending: storeFor(doc, caller, request.payload.target).addComment({ threadId, comment: { body } }) };
+      const { target, threadId, body, assignment } = request.payload;
+      const thread = assignment === undefined ? undefined : threadMapOf(doc, target).get(threadId);
+      const record = thread instanceof Y.Map ? assignmentRecord(metadataOf(thread)[AGENT_REPLIES_KEY]) : [];
+      if (assignment !== undefined && record.includes(assignmentRecordKey(assignment))) return ALREADY_WRITTEN;
+      const before = thread instanceof Y.Map ? commentCount(thread) : 0;
+      // BlockNote writes the comment synchronously inside this transaction and reports a refusal through the
+      // promise, so the record joins the same transaction only when the comment really landed.
+      const pending = storeFor(doc, caller, target).addComment({ threadId, comment: { body } });
+      if (assignment !== undefined && thread instanceof Y.Map && commentCount(thread) > before) {
+        thread.set("metadata", { ...metadataOf(thread), [AGENT_REPLIES_KEY]: [...record, assignmentRecordKey(assignment)] });
+      }
+      return { pending };
     }
     case "annotation:comment:update": {
       const { threadId, commentId, body } = request.payload;

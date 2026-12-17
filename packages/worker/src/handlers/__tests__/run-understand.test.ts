@@ -13,6 +13,7 @@
  * run produces an asset, so nothing here reaches for a URL.
  */
 
+import { failedCallOf, UpstreamRequestRejected } from "@breatic/provider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 
@@ -521,6 +522,13 @@ describe("running one transcription", () => {
   it("reads a refusal the upstream said was a content block as a block", async () => {
     vi.mocked(understandMediaAt).mockRejectedValue(new UnderstandRefused(403, "SAFETY", "deployment", true));
     await expect(runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT)).rejects.toBeInstanceOf(TranscriptionBlocked);
+  });
+
+  it("keeps the refusal under a block, so its log names the model and the upstream (inner#2417)", async () => {
+    vi.mocked(understandMediaAt).mockRejectedValue(new UnderstandRefused(403, "SAFETY", "deployment", true, new UpstreamRequestRejected("google/gemini-3.8-flash", "orime", "SAFETY", [], { status: 403 })));
+    const thrown = await runUnderstand(TRANSCRIBE, recorder(), DEADLINE_AT).catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(TranscriptionBlocked);
+    expect(failedCallOf(thrown)).toEqual({ model: "google/gemini-3.8-flash", upstream: "orime" });
   });
 
   it("lets any other refusal through as it is", async () => {

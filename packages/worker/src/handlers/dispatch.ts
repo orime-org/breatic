@@ -33,9 +33,9 @@ import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
 import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
-import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
+import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } from "@breatic/provider";
 import { ticketState, type MediaOutput } from "@breatic/provider/media";
-import { failureOutcome, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
+import { failureOutcome, gradeFailure, keyOwnerOf, RESULT_STEP, RUN_STEP_JOB, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
 import {
@@ -88,7 +88,7 @@ import { OUTPUT_COUNT_TASK_TYPES, outputCountFor, requestsFor, type NodeResultCe
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, stepTickets, type ModelTask } from "@worker/handlers/model-task.js";
 import { MediaRunFailed, ToolNotOffered, type MediaRunDone } from "@worker/handlers/media-run.js";
-import type { CatalogModality } from "@worker/handlers/model-params.js";
+import { displayNameOf, type CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
   cellBilledCredits,
@@ -226,15 +226,32 @@ function laidOut(
 }
 
 /**
- * The results a mini-tool's model run writes, in node order, for the way its params chose (inner#2082).
+ * The model a mini-tool's model run is pinned to and the results it writes, in node order, for the way its params
+ * chose (inner#2082).
  * @param toolId - The mini-tool, when the run is one.
  * @param params - The run's params, which pick among a tool's ways to run.
- * @returns The results, or undefined for a run that is no model tool's.
+ * @returns The model and the results, or undefined for a run that is no model tool's.
  */
-export function miniToolOutputsOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): readonly MiniToolOutput[] | undefined {
+export function miniToolRunOf(toolId: string | undefined, params: Readonly<Record<string, unknown>>): { model: string; outputs: readonly MiniToolOutput[] } | undefined {
   const spec = toolId === undefined ? undefined : miniToolById(toolId);
-  if (spec === undefined || !isModelTool(spec)) return undefined;
-  return modelRunOf(spec, params).outputs;
+  return spec === undefined || !isModelTool(spec) ? undefined : modelRunOf(spec, params);
+}
+
+/**
+ * The catalog model a task's run went out on, and its modality: the job's own for a generation, the tool's pinned one
+ * for a model mini-tool's.
+ * @param data - The job's data.
+ * @param data.taskType - The task's type.
+ * @param data.model - The model the job names, when it names one.
+ * @param data.source - Where the task came from.
+ * @param data.toolId - The mini-tool, when the task is one.
+ * @param data.params - The run's params.
+ * @returns The model and its modality, or undefined for a run of no catalog model.
+ */
+function modelRunIn(data: { taskType: string; model?: string; source?: string; toolId?: string; params: Readonly<Record<string, unknown>> }): { modality: CatalogModality; model: string } | undefined {
+  if (data.model !== undefined && MODEL_TASK_TYPES.has(data.taskType)) return { modality: data.taskType as CatalogModality, model: data.model };
+  const run = data.source === "mini_tool" ? miniToolRunOf(data.toolId, data.params) : undefined;
+  return run === undefined ? undefined : { modality: run.outputs[0]!.modality as CatalogModality, model: run.model };
 }
 
 /**
@@ -959,17 +976,19 @@ async function runTaskBody(
     // function fresh.
     // A failure of the payer's own key names whose key it was; both of a task's rows belong to the one payer.
     const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(keyId ?? llmKeyId);
-    const errorMsg = storedFailure(
-      taskType,
-      err,
-      typeof params.source_url === "string" ? params.source_url : undefined,
-      isTranscription(params) ? "transcribe" : undefined,
+    const ran = modelRunIn({ taskType, params, ...(model !== undefined && { model }), ...(source !== undefined && { source }), ...(toolId !== undefined && { toolId }) });
+    const errorMsg = storedFailure(taskType, err, {
+      ...(typeof params.source_url === "string" && { sourceUrl: params.source_url }),
+      ...(isTranscription(params) && { reading: "transcribe" }),
       keyOwner,
-    );
+      ...(ran !== undefined && { model: displayNameOf(ran.modality, ran.model) }),
+    });
     // The error itself, beside what the row will hold. A reading stores a
     // code of ours, and `internal` says only that a part of this broke —
-    // which part is what `err` carries, and the log is where it lands.
-    logger.error({ err: thrown, taskId, error: errorMsg }, "provider_call_failed");
+    // which part is what `err` carries, and the log is where it lands. How the
+    // run ends says whose fault it is: a wait cut at the deadline is the deadline's.
+    const { level, ...why } = gradeFailure(err);
+    logger[level]({ err: thrown, ...why, ...(ran !== undefined && { model: ran.model }), taskId, error: errorMsg }, "provider_call_failed");
     // Two ways this is the last word on the run: the queue has no attempts
     // left, or the failure itself settles now — a further attempt reaches the
     // same answer, or the failed call relies only on the transport's own
@@ -1416,8 +1435,9 @@ async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamSt
   }
   if (!(err instanceof DeadlinePassed) && failureOutcome(deadlineAt) === "expired") err = new DeadlinePassed();
   const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(cells.keyId ?? cells.llmKeyId);
-  const reason = storedFailure(cells.taskType, err, undefined, undefined, keyOwner);
-  logger.error({ err: thrown, taskId, cell: index, error: reason }, "provider_call_failed");
+  const reason = storedFailure(cells.taskType, err, { keyOwner, model: displayNameOf(cells.taskType as CatalogModality, cells.model) });
+  const { level, ...why } = gradeFailure(err);
+  logger[level]({ err: thrown, ...why, model: cells.model, taskId, cell: index, error: reason }, "provider_call_failed");
   const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
   if (!settlesNow(err, false) && attempts < (cells.job.opts?.attempts ?? 1)) {
     await upstreamStepRepo.mergeStepOutput(taskId, step.id, { attempts });
@@ -3333,7 +3353,7 @@ export async function runUnderstand(
     // word says which. A block was measured once in three sends of the same
     // audio, so a transcription takes it as one worth asking again.
     if (transcribing && err instanceof UnderstandRefused && err.blocked) {
-      throw new TranscriptionBlocked("content_blocked");
+      throw new TranscriptionBlocked("content_blocked", err);
     }
     throw err;
   }
@@ -3348,6 +3368,7 @@ export async function runUnderstand(
     // above says what it cost; a run that fails charges nothing.
     if (answer.text === "") throw new AnsweredNothing();
   } catch (err) {
+    noteFailedCall(err, { model: UNDERSTAND_PINS.model, upstream: servedBy });
     await recordUnpriced();
     throw err;
   }

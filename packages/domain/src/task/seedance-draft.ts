@@ -24,7 +24,7 @@ const DAY_MS = 86_400_000;
 /** What a draft's final is estimated with: the draft's length, ratio and the seconds of video it read. */
 export interface DraftEstimate {
   duration: number;
-  /** Null when the first frame or the source video decided the ratio. */
+  /** Null when the first frame decided the ratio. */
   aspectRatio: string | null;
   videoSeconds: number;
 }
@@ -53,9 +53,8 @@ export async function storedClipSeconds(url: string): Promise<number | null> {
 
 /**
  * What a draft run's final is estimated with, read off the draft's params: its length (the model's default when it
- * names none), its ratio, and the seconds of reference or source video it read, an unknown clip counting as the most
- * the final takes. A draft that continues a source clip (`video`, an extension) outputs the clip and the new part, so
- * its length is both, up to the most the final takes.
+ * names none), its ratio, and the seconds of reference video it read, an unknown clip counting as the most the final
+ * takes.
  * @param model - The model the draft ran.
  * @param params - The draft's params.
  * @param clipSeconds - How long a clip is; null when unknown.
@@ -67,7 +66,7 @@ export async function draftEstimateOf(
 ): Promise<DraftEstimate> {
   const fallback = typeof params.duration === "number" ? undefined : declared(model, "duration")?.default;
   const duration = typeof params.duration === "number" ? params.duration : typeof fallback === "number" ? fallback : 0;
-  const clips = [params.videos, params.video].flat().filter((url): url is string => typeof url === "string");
+  const clips = [params.videos].flat().filter((url): url is string => typeof url === "string");
   let videoSeconds = 0;
   if (clips.length > 0) {
     const most = declared(DRAFT_FINAL_MODEL, "video_seconds")?.max ?? 0;
@@ -75,10 +74,8 @@ export async function draftEstimateOf(
     for (const url of clips) seconds += (await clipSeconds(url)) ?? most;
     videoSeconds = Math.min(most, Math.ceil(seconds));
   }
-  const continued = typeof params.video === "string";
-  const longest = declared(DRAFT_FINAL_MODEL, "duration")?.max ?? duration + videoSeconds;
   return {
-    duration: continued ? Math.min(longest, duration + videoSeconds) : duration,
+    duration,
     aspectRatio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
     videoSeconds,
   };

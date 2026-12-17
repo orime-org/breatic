@@ -29,7 +29,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // reaches agent/model-call and therefore the `ai` SDK. `ai` is stubbed: the real SDK
 // is replaced with a double that reaches no network, so this suite needs no
 // API key and the SDK stays out of its module graph.
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(),
   generateText: vi.fn(),

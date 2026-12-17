@@ -49,7 +49,8 @@ vi.mock("@breatic/domain", async (importOriginal) => ({
     }),
   },
 }));
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   generateText: vi.fn(),
   streamText: vi.fn(),

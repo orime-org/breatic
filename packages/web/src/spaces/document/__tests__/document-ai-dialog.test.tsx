@@ -452,7 +452,7 @@ describe('a failure', () => {
     const { call } = await polishing();
 
     await act(async () => {
-      call.emit({ type: 'error', message: 'The text tool failed.', keyFailure: { reason: 'account_key_failed', upstream: 'openrouter' } });
+      call.emit({ type: 'error', message: 'The text tool failed.', callFailure: { reason: 'account_key_failed', upstream: 'openrouter' } });
     });
 
     expect(toastError).toHaveBeenCalledWith('The openrouter key failed. Check it in BYOK settings.');

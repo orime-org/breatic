@@ -367,7 +367,7 @@ describe('the "make the final" strip (acceptance 3, 4; design 6.6)', () => {
     await waitFor(() => expect(estimated.filter((e) => e.model === FINAL).at(-1)?.params.resolution).toBe('4k'));
   });
 
-  it('shows on a node an Extend run left a draft on, which holds no model of its own', async () => {
+  it('shows on a node that holds a draft and no model of its own', async () => {
     await openPanel({ draft: draftInfo(NOW - DAY) });
     expect(await screen.findByTestId('draft-final-strip')).toBeInTheDocument();
   });

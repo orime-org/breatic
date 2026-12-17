@@ -87,6 +87,8 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   understand_unsupported_type: { reason: "failed", retryable: false },
   no_credits: { reason: "failed", retryable: false },
   declined: { reason: "failed", retryable: false },
+  content_blocked: { reason: "failed", retryable: false },
+  generation_failed: { reason: "failed", retryable: false },
   tool_failed: { reason: "failed", retryable: false },
   media_refused: { reason: "failed", retryable: false },
   no_audio_track: { reason: "failed", retryable: false },

@@ -28,9 +28,10 @@ import type { ProjectRole } from '@breatic/shared';
 
 import { FilterButton } from '@web/components/FilterButton';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
+import { useAssignAnnotation } from '@web/features/annotation-assign/assign-host';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
-import { NEW_THREADS, postThreadReply, repliesTo, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
+import { NEW_THREADS, postThreadReply, threadSendGroup } from '@web/spaces/document/document-comment-thread-store';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -76,11 +77,11 @@ import {
   writeReply,
 } from '@web/spaces/document/document-comment-unsent';
 import { DocumentCommentDraftCard, DroppedCommentCard } from '@web/spaces/document/DocumentCommentDraftCard';
-import { commentedElement, mediaQuoteOf, sameMediaQuote, type MediaQuote } from '@web/spaces/document/document-comment-media';
+import { commentedElement, mediaNameOf, mediaQuoteOf, sameMediaQuote, type MediaQuote } from '@web/spaces/document/document-comment-media';
 import { useEditorSnapshot, type SnapshotEditor } from '@web/spaces/document/use-editor-snapshot';
 import { aimSendingComments, onSendingChange, sendingIn, sendingPlace, type SendingPlace } from '@web/spaces/document/document-comment-sending-range';
 import { DocumentCommentSendingCard } from '@web/spaces/document/DocumentCommentSendingCard';
-import { discardAnnotation, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { discardAnnotation, repliesTo, useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
 import { revealInTable } from '@web/spaces/document/document-table-reveal';
 import {
   useCommentCards,
@@ -297,7 +298,25 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
     );
   }, [editor, cards]);
 
-  // One object, memoised: every card takes the same nine, and a fresh object
+  // Read at the press through a ref, so a card's memo does not break on every new list.
+  const cardsNow = React.useRef(cards);
+  cardsNow.current = cards;
+  const assign = useAssignAnnotation();
+  const onAssign = React.useCallback(
+    (threadId: string, conversationId: string): void => {
+      assign(conversationId, () => {
+        const thread = commentsOn(editor)?.threadStore.getThreads().get(threadId);
+        const card = cardsNow.current.unresolved.find((c) => c.id === threadId);
+        if (thread === undefined || card === undefined) return null;
+        const names = new Map(card.entries.map((entry) => [entry.authorId, entry.author]));
+        const quote = card.media === null ? card.quote : mediaNameOf(card.media, t);
+        return { surface: 'document', thread, quote, nameOf: (userId: string) => names.get(userId) ?? '' };
+      });
+    },
+    [assign, editor, t],
+  );
+
+  // One object, memoised: every card takes the same ten, and a fresh object
   // per render would stop `DocumentCommentCard`'s memo ever bailing out.
   const handling: CardHandling = React.useMemo(
     () => ({
@@ -310,6 +329,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
       onReopen,
       onDelete,
       onDeleteReply,
+      onAssign,
     }),
     [
       myRole,
@@ -321,6 +341,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
       onReopen,
       onDelete,
       onDeleteReply,
+      onAssign,
     ],
   );
 

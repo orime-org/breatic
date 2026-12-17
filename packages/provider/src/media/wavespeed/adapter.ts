@@ -100,7 +100,7 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
   if (data.status === "failed") {
     const error = data.error === undefined || data.error === null ? undefined : String(data.error);
     const detail = { ...(data.code === undefined ? {} : { code: data.code }), ...(data.error === undefined ? {} : { error: data.error }) };
-    const failed = Object.keys(detail).length > 0 ? { state: "failed" as const, error, detail } : { state: "failed" as const, error };
+    const failed = { state: "failed" as const, error, ...(Object.keys(detail).length > 0 && { detail }), ...(data.code === CONTENT_MODERATION && { contentBlocked: true }) };
     return data.code === INSUFFICIENT_CREDITS ? { ...failed, refusal: "insufficient_balance" } : failed;
   }
   return { state: "running" };
@@ -143,6 +143,9 @@ const MODEL_NOT_FOUND = "Model not found.";
  * failed task's `code`, and the envelope `code` of a refusal before a task, whatever its HTTP status.
  */
 const INSUFFICIENT_CREDITS = 1407;
+
+/** WaveSpeed's code for content its review refused (https://wavespeed.ai/docs/error-codes). */
+const CONTENT_MODERATION = 1200;
 
 /**
  * How the message of a 400 starts for an account without enough credits, which carries the HTTP status as its code
@@ -218,6 +221,7 @@ export const wavespeedAdapter: MediaAdapter = {
   billed,
   refusal,
   refusalWords: (error) => refused(error).message,
+  contentBlocked: (error) => refused(error).code === CONTENT_MODERATION,
   gone: vendorCloneGone,
   steps: STEPS,
 };

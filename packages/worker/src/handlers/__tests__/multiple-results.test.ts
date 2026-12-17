@@ -352,7 +352,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 });
 
 import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
-import { DeadlinePassed } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
@@ -397,7 +397,7 @@ const done = (i: number, usd: number): Record<string, unknown> => ({
   passedOverCosts: [],
 });
 /** The reason a vendor failure of a cell is stored with. */
-const VENDOR_REASON = "reseller task failed: nsfw";
+const VENDOR_REASON = encodeTaskFailure("generation_failed", { model: "Nano Banana 2", said: "nsfw" });
 /** A vendor failure of a cell, which cost `usd` upstream. */
 const vendorFailure = (usd = 0): MediaRunFailed =>
   new MediaRunFailed(new UpstreamTaskFailed("reseller", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
@@ -659,6 +659,10 @@ describe("N results, some cells failing", () => {
       { index: 2, status: "done", output: storedOutput(2), credits: 3 },
       { index: 3, status: "failed", reason: new DeadlinePassed().message },
     ]);
+    // The upstream failed one cell and time ran out on the other: neither is ours to mend (inner#2417).
+    const failedCells = h.logger.warn.mock.calls.filter(([, event]) => event === "provider_call_failed").map(([fields]) => fields as { cell: number; cause?: string });
+    expect(failedCells.map(({ cell, cause }) => [cell, cause])).toEqual([[1, "upstream_failed"], [3, "deadline"]]);
+    expect(h.logger.error).not.toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
     expect(historyRows()).toEqual([[0, nodeResult(0).content], [2, nodeResult(2).content]]);
     expect(h.settleTaskForNode).toHaveBeenCalledOnce();
     expect(h.settleTaskForNode).toHaveBeenCalledWith(
@@ -1427,28 +1431,6 @@ describe("Seedance 2.5 drafts (inner#2410 design 5.3)", () => {
     expect(JSON.stringify(h.recordGenerationSuccess.mock.calls)).not.toContain("orf_");
     // Each result is charged as its own draft; the run is billed once with both.
     expect(billed()).toEqual({ credits: toChargeCredits(3), amounts: [toChargeCredits(3)] });
-  });
-
-  it("lands an Extend draft's info on the tool's result node and keeps its reference on the task row", async () => {
-    answerCells({ 0: () => draftDone(0, 1) });
-
-    await pickup(jobOf(1, {
-      source: "mini_tool",
-      toolId: "video.extend",
-      model: undefined,
-      taskType: "video",
-      params: { prompt: "keep going", video: `${OURS}video/src.mp4`, draft: true, duration: 6, resolution: "480p", generate_audio: true },
-    }));
-
-    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
-    expect(ending().result.content).toBe(nodeResult(0).content);
-    expect(h.world.row.result?.draftRef).toBe(ref(0));
-    const draft = ending().result.draft as Record<string, unknown> | undefined;
-    // An extension outputs its source and the new part; this source's length is unknown, so it counts as the most a
-    // final takes and the joined length is capped there.
-    expect(draft).toMatchObject({ taskId: TASK, resultIndex: 0, duration: 30, videoSeconds: 30 });
-    expect(new Date((draft as { createdAt: string | number }).createdAt).getTime()).toBe(NOW);
-    expect(JSON.stringify(h.settleTaskForNode.mock.calls)).not.toContain("orf_");
   });
 
   it("gives every draft info of one run the same createdAt: the node's, each cell's and each history row's", async () => {

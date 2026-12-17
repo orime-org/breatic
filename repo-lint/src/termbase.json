@@ -700,7 +700,6 @@
     "keys": [
       "canvas.generatePanel.draft.badge",
       "canvas.generatePanel.draft.badgeExpired",
-      "canvas.generatePanel.draft.toolNote",
       "canvas.generatePanel.draftFinal.expired",
       "canvas.generatePanel.draftFinal.note",
       "canvas.generatePanel.draftFinal.title",
@@ -1807,10 +1806,12 @@
       "canvas.generatePanel.voiceModelChanged",
       "canvas.miniTool.videoUI.lipSyncDurationRange",
       "canvas.task.failure.account_key_failed",
+      "canvas.task.failure.content_blocked",
       "canvas.task.failure.declined",
       "canvas.task.failure.erase_mismatch",
       "canvas.task.failure.erase_rejected",
       "canvas.task.failure.expand_rejected",
+      "canvas.task.failure.generation_failed",
       "canvas.task.failure.input_refused",
       "canvas.task.failure.lipsync_model_failed",
       "canvas.task.failure.lipsync_rejected",
@@ -7037,6 +7038,28 @@
       ]
     },
     "family": "assigned"
+  },
+  {
+    "id": "assign-to-agent",
+    "family": "assigned",
+    "sense": "assign: hand an annotation to one of the user's own Agents to handle (the annotation's assign entry and the reply written when it is assigned)",
+    "keys": [
+      "annotation.assign.assignedReply",
+      "annotation.assign.entry",
+      "annotation.assign.menuTitle"
+    ],
+    "approved": {
+      "zh-CN": "指派",
+      "zh-TW": "指派",
+      "ja": "割り当て",
+      "ko": "맡기"
+    },
+    "forbidden": {},
+    "accepted": {
+      "ko": [
+        "맡겼"
+      ]
+    }
   },
   {
     "id": "pacing",

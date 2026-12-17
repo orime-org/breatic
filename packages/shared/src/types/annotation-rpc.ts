@@ -17,6 +17,7 @@ import { MediaAnnotationAnchorSchema } from "@shared/canvas/media-annotation.js"
 import { WebAnimationAnchorSchema } from "@shared/timeline/web-animation-anchor.js";
 import { SpaceRpcErrorCodeSchema } from "@shared/types/space-rpc.js";
 import { STUDIO_NAME_MAX_CHARS } from "@shared/schemas/api.js";
+import { AssignmentMarkSchema } from "@shared/annotation-assignment.js";
 
 /**
  * How much one person may write on one note or comment, in characters, a
@@ -147,7 +148,9 @@ export const AnnotationRpcRequestSchema = z.discriminatedUnion("type", [
   z.object({
     ...envelope,
     type: z.literal("annotation:sticky:reply"),
-    payload: z.object({ spaceId: SpaceIdSchema, nodeId: IdSchema, body: StickyBodySchema }).strict(),
+    payload: z
+      .object({ spaceId: SpaceIdSchema, nodeId: IdSchema, body: StickyBodySchema, assignment: AssignmentMarkSchema.optional() })
+      .strict(),
   }),
   z.object({
     ...envelope,
@@ -165,7 +168,7 @@ export const AnnotationRpcRequestSchema = z.discriminatedUnion("type", [
   z.object({
     ...envelope,
     type: z.literal("annotation:comment:add"),
-    payload: z.object({ ...threadOp, body: CommentBodySchema }).strict(),
+    payload: z.object({ ...threadOp, body: CommentBodySchema, assignment: AssignmentMarkSchema.optional() }).strict(),
   }),
   z.object({
     ...envelope,
@@ -197,8 +200,14 @@ export const AnnotationRpcResponseSchema = z.discriminatedUnion("ok", [
   z.object({
     id: z.string().min(1).max(64),
     ok: z.literal(true),
-    /** A sticky create answers with the node collab made, a thread create with its thread. */
-    result: z.union([z.object({ nodeId: z.string() }).strict(), z.object({ threadId: z.string() }).strict()]).optional(),
+    /** A sticky create answers with the node collab made, a thread create with its thread, an assignment reply already on its annotation with that. */
+    result: z
+      .union([
+        z.object({ nodeId: z.string() }).strict(),
+        z.object({ threadId: z.string() }).strict(),
+        z.object({ alreadyWritten: z.literal(true) }).strict(),
+      ])
+      .optional(),
   }),
   z.object({
     id: z.string().min(1).max(64),

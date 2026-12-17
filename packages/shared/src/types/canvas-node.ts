@@ -683,9 +683,9 @@ export interface DraftInfo {
   createdAt: string | number;
   /** The draft's length in seconds. */
   duration: number;
-  /** Its aspect ratio; null when the first frame or the source video decided it. */
+  /** Its aspect ratio; null when the first frame decided it. */
   aspectRatio: string | null;
-  /** Seconds of reference or source video it read, which its final is billed on too. */
+  /** Seconds of reference video it read, which its final is billed on too. */
   videoSeconds: number;
 }
 

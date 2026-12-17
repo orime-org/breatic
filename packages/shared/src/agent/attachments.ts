@@ -137,11 +137,15 @@ export function writeReferences<C extends { readonly id: string }>(
  * The typed words for a conversation's name: a reference to a named
  * attachment reads as that name, one to an unnamed attachment as nothing.
  * The model's own headings are English and stay out of what a user sees.
+ * A message that assigns an annotation is named by the annotation: its words
+ * are the same instruction every time (inner#2413).
  * @param chips - What the user attached to the message.
  * @param message - What the user typed.
  * @returns The words.
  */
 export function wordsForTitle(chips: readonly ChatAttachedChip[], message: string): string {
+  const assigned = chips.find((chip) => chip.type === "annotation" && chip.data_snapshot.assigned === true);
+  if (assigned?.name) return assigned.name;
   return writeReferences(chips, message, (chip) => chip.name);
 }
 

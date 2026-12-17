@@ -1176,8 +1176,7 @@
       "draft": {
         "hint": "480p。{days} 日以内に本番を作成できます",
         "badge": "ドラフト · 残り {days} 日",
-        "badgeExpired": "ドラフト · 期限切れ",
-        "toolNote": "ドラフトは新しいノードに作成されます。そのノードの生成パネルで本番を作成してください。"
+        "badgeExpired": "ドラフト · 期限切れ"
       },
       "draftFinal": {
         "title": "ドラフトから本番を作成",
@@ -1335,6 +1334,8 @@
         "no_credits": "利用できるクレジットがありません。",
         "credits_held": "クレジットが実行中のタスクに確保されています。",
         "declined": "モデルがこのリクエストを拒否しました。",
+        "content_blocked": "この内容はモデルの審査を通過しませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}プロンプトまたはファイルを変更して、もう一度お試しください。",
+        "generation_failed": "{said, select, none {{model} はこの生成を完了できませんでした。もう一度お試しください。} other {{model} はこの生成を完了できませんでした。モデルのメッセージ：「{said}」。もう一度お試しください。}}",
         "media_refused": "モデルがこのファイルを受け付けませんでした。",
         "tool_failed": "ツールでこのファイルを処理できませんでした。",
         "no_audio_track": "{kind, select, audio {この音声から音を読み取れません。} other {この動画には音声トラックがありません。}}",
@@ -6372,6 +6373,14 @@
       "spaceGone": "このスペースは削除されました",
       "commentGone": "このコメントは削除されました",
       "threadGone": "この注釈は削除されました"
+    },
+    "assign": {
+      "entry": "エージェントに割り当て",
+      "instruction": "この注釈に沿って対応してください。",
+      "assignedReply": "自分のエージェント「{name}」に割り当てました",
+      "finishedReply": "自分のエージェント「{name}」が対応を終えました",
+      "loading": "エージェントを読み込み中…",
+      "menuTitle": "自分のエージェントに割り当て"
     }
   },
   "annotationSend": {

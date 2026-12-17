@@ -19,7 +19,7 @@
 import { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadsDataSchema, type AcceptedAgentUpload } from "@breatic/shared";
 import { getToolName, isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
-import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
+import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
 import type { ChatAttachedChip, ChatKeyRefusal, MessageData, MessagePart, StoredMessageMetadata, ToolFailure } from "@breatic/shared";
 import { NOTHING_OF_IT_RAN } from "@server/agent/tool-ending.js";
 
@@ -29,29 +29,8 @@ type UiParts = UIMessage["parts"];
 /** One part of one message on the wire. */
 type UiPart = UiParts[number];
 
-/** The data part type carrying a turn that was stopped. */
-const INTERRUPTED = "data-interrupted";
-
-/** The data part type carrying a turn that could not be finished. */
-const FAILED = "data-failed";
-
-/** The data part type carrying a turn the output ceiling cut off. */
-const TRUNCATED = "data-truncated";
-
-/**
- * The data part type a turn stored before inner#1542 carries when it stopped
- * to ask; read back for those rows, never written now.
- */
-const BLOCKED = "data-blocked";
-
-/** The data part naming the questionnaire a turn stopped at (inner#1542). */
-const ASK_AWAITING = "data-ask-awaiting";
-
 /** How long the turn thought, as the wire names it. */
 const THINKING_TIME = "data-thinking-time";
-
-/** A message the user sent while the turn ran, taken in at a step (inner#1717). */
-const USER_MESSAGE = "data-user-message";
 
 /**
  * How far a tool got, from the state the SDK last reported.
@@ -141,23 +120,24 @@ function storedUserMessage(data: unknown): MessagePart | undefined {
 }
 
 /** The failure reasons a stored reply keeps; any other failure is stored as an ordinary one. */
-const STORED_FAILURE_REASONS: ReadonlySet<string> = new Set(["too_long", "shutdown", ...ACCOUNT_KEY_FAILURE_KINDS]);
+const STORED_FAILURE_REASONS: ReadonlySet<string> = new Set(["too_long", "shutdown", "content_blocked", ...ACCOUNT_KEY_FAILURE_KINDS]);
 
 /** Why an upstream refused the payer's own key, as a stored failure keeps it (inner#1953). */
 const KEY_REFUSALS: ReadonlySet<string> = new Set(ACCOUNT_KEY_FAILURE_REASONS);
 
 /**
  * A failed mark, as the store keeps it: its reason when it is one the reply keeps, and for a failure of the payer's
- * own key (inner#1953) the upstream, the key's own reason and whose key it was, so a reload still tells the user what to
- * do.
+ * own key (inner#1953) the upstream, the key's own reason and whose key it was, or for refused content (inner#2417) the
+ * model's own words, so a reload still tells the user what to do.
  * @param data - The mark's data as it was streamed.
  * @returns The stored part.
  */
 function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> {
-  const { reason, upstream, keyReason, keyOwner } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown };
+  const { reason, upstream, keyReason, keyOwner, said } = (data ?? {}) as { reason?: unknown; upstream?: unknown; keyReason?: unknown; keyOwner?: unknown; said?: unknown };
   if (typeof reason !== "string" || !STORED_FAILURE_REASONS.has(reason)) return { type: "failed" };
   const kept = { type: "failed", reason } as Extract<MessagePart, { type: "failed" }>;
   if (reason === "too_long" || reason === "shutdown") return kept;
+  if (reason === "content_blocked") return { ...kept, ...(typeof said === "string" && said !== "" ? { said } : {}) };
   return {
     ...kept,
     ...(typeof upstream === "string" && upstream !== "" ? { upstream } : {}),
@@ -185,16 +165,16 @@ export function toStoredParts(parts: UiParts): MessagePart[] {
     }
     else if (part.type === "text") stored.push({ type: "text", text: part.text });
     else if (part.type === "reasoning") stored.push({ type: "reasoning", text: part.text });
-    else if (part.type === INTERRUPTED) {
+    else if (part.type === INTERRUPTED_DATA_PART) {
       const reason = (part as { data?: { reason?: unknown } }).data?.reason;
       stored.push(reason === "account_access" ? { type: "interrupted", reason } : { type: "interrupted" });
     }
-    else if (part.type === FAILED) stored.push(storedFailure((part as { data?: unknown }).data));
-    else if (part.type === USER_MESSAGE) {
+    else if (part.type === FAILED_DATA_PART) stored.push(storedFailure((part as { data?: unknown }).data));
+    else if (part.type === USER_MESSAGE_DATA_PART) {
       const said = storedUserMessage((part as { data?: unknown }).data);
       if (said !== undefined) stored.push(said);
     }
-    else if (part.type === TRUNCATED) stored.push({ type: "truncated" });
+    else if (part.type === TRUNCATED_DATA_PART) stored.push({ type: "truncated" });
     else if (part.type === THINKING_TIME) {
       const ms = (part as { data?: { ms?: unknown } }).data?.ms;
       if (typeof ms === "number" && Number.isFinite(ms) && ms >= 0) {
@@ -227,7 +207,7 @@ export function toUiParts(parts: MessagePart[]): UiParts {
       : toUiPart(part),
   );
   const marks = parts.flatMap((part): UiPart[] =>
-    part.type === "tool" && part.status === "awaiting" ? [{ type: ASK_AWAITING, data: { toolCallId: part.toolCallId } }] : [],
+    part.type === "tool" && part.status === "awaiting" ? [{ type: ASK_AWAITING_DATA_PART, data: { toolCallId: part.toolCallId } }] : [],
   );
   const accepted = parts.flatMap((part): UiPart[] => part.type === "tool" && part.acceptedUploads?.length
     ? [{ type: ACCEPTED_AGENT_UPLOADS_PART, data: { toolCallId: part.toolCallId, uploads: part.acceptedUploads } }]
@@ -259,19 +239,19 @@ function underUserKey(failure: ToolFailure): ToolFailure {
 function toUiPart(part: MessagePart): UiPart {
   if (part.type === "text") return { type: "text", text: part.text };
   if (part.type === "reasoning") return { type: "reasoning", text: part.text };
-  if (part.type === "interrupted") return { type: INTERRUPTED, data: part.reason === "account_access" ? { reason: part.reason } : {} };
+  if (part.type === "interrupted") return { type: INTERRUPTED_DATA_PART, data: part.reason === "account_access" ? { reason: part.reason } : {} };
   if (part.type === "failed") {
     const { type: _failed, ...data } = part;
-    return { type: FAILED, data };
+    return { type: FAILED_DATA_PART, data };
   }
-  if (part.type === "truncated") return { type: TRUNCATED, data: {} };
-  if (part.type === "blocked") return { type: BLOCKED, data: {} };
+  if (part.type === "truncated") return { type: TRUNCATED_DATA_PART, data: {} };
+  if (part.type === "blocked") return { type: BLOCKED_DATA_PART, data: {} };
   if (part.type === "thinking-time") return { type: THINKING_TIME, data: { ms: part.ms } };
   if (part.type === "attachment") return attachmentPart(part.chip);
   if (part.type === "user-message") {
     const words = part.parts.flatMap((one) => (one.type === "text" ? [one.text] : [])).join("");
     const chips = part.parts.flatMap((one) => (one.type === "attachment" ? [one.chip] : []));
-    return { type: USER_MESSAGE, data: { id: part.id, words, chips, sentAt: part.sentAt } };
+    return { type: USER_MESSAGE_DATA_PART, data: { id: part.id, words, chips, sentAt: part.sentAt } };
   }
 
 

@@ -151,6 +151,29 @@ function mentionsReach(where: string, thing: string, rewritable: boolean): strin
 }
 
 /**
+ * How an Editor or the Owner hands an annotation to one of their own Agents (inner#2413), said of one kind of
+ * annotation.
+ * @param entry - Where the entry is, as the section names it.
+ * @param thing - What the annotation is called where it is described: a note, a comment.
+ * @param column - What picking an Agent does with the Agent column, where that is not plain to see.
+ * @returns The sentences.
+ * @throws {never} Never.
+ */
+function assignsToAgent(entry: string, thing: string, column = "opens the Agent column on that Agent"): string {
+  const sampleAgent = "Scout";
+  return `An Editor or the Owner sees ${entry}, ${quoted(t("annotation.assign.entry"))}, on a ${thing} that is not resolved or ` +
+    `locked; it lists their own Agents under ${quoted(t("annotation.assign.menuTitle"))} (${quoted(t("annotation.assign.loading"))} ` +
+    `while the list loads), each with its picture, name and role. Picking one ${column} and sends ` +
+    `it ${quoted(t("annotation.assign.instruction"))} as the user's own message, with the ${thing} attached (its Space, ` +
+    "what it is on and every comment with its writer); whatever was being typed to that Agent stays in its box, and a message " +
+    "sent while the Agent is still answering waits in its queue as any other. Once the message is taken, the user's reply " +
+    `${quoted(t("annotation.assign.assignedReply", { name: sampleAgent }))} appears on the ${thing}, naming the Agent (here Scout), and when ` +
+    `the Agent's turn ends normally a second reply, ${quoted(t("annotation.assign.finishedReply", { name: sampleAgent }))}; a turn that ` +
+    "fails, is stopped or is cut off adds nothing. The finished reply is written by the user's page, so with the page closed it " +
+    "is written once they are back on that Agent. Clicking the attached annotation in the sent message opens it. ";
+}
+
+/**
  * A message as the user's screen shows it, quoted.
  * @param message - The message, already translated.
  * @returns The message between double quotes.
@@ -1105,7 +1128,13 @@ export function renderProductGuide(): string {
       "the node when it is deleted, come back when that is undone, and are not copied with it. A node with open notes on " +
       "what it shows carries a small speech-bubble mark with their count at its top right, above the full-screen button " +
       "on a picture or video; with none open the mark has no number and shows only while the pointer is on the node. " +
-      "Pressing it opens the annotations, so anyone on the project can reach them without the node menu. Closing with words " +
+      "Pressing it opens the annotations, so anyone on the project can reach them without the node menu. " +
+      assignsToAgent(
+        "a button in an open note's card, after its resolve button",
+        "note",
+        "opens the Agent column on that Agent behind this window, seen once the window is closed,",
+      ) +
+      "Closing with words " +
       `not yet sent asks ${quoted(t("canvas.mediaAnnotation.discardTitle"))}`,
     `- ${quoted(t("canvas.contextMenu.copy"))} (Cmd/Ctrl+C) and ${quoted(t("canvas.contextMenu.duplicate"))} ` +
       "(Cmd/Ctrl+D), which places a copy slightly below and to the right, a step further while another node " +
@@ -1163,6 +1192,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.annotation.delete"))} on anyone's. ${quoted(t("canvas.annotation.delete"))} on the ` +
       "note itself removes the whole note with every reply. An edited entry is marked " +
       `${quoted(t("canvas.annotation.edited"))}. A locked note shows no three dots. ` +
+      assignsToAgent("a robot icon before the note's own three dots", "note") +
       "Deleting someone else's note from the canvas, unless you own the project, shows " +
       `${quoted(t("canvas.gate.notYours"))}`,
     `Below a thin line the left menu has a keyboard icon, ${quoted(t("menu.item.shortcuts"))}, which opens a ` +
@@ -1483,8 +1513,7 @@ export function renderProductGuide(): string {
       `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note"))} ` +
       "under it; the final lands on the same node as its new content, the draft stays in its history and can be put " +
       `back. An expired draft's strip reads ${quoted(t("canvas.generatePanel.draftFinal.expired"))} and its button cannot ` +
-      "be pressed. The Extend tool on a video node has the same switch at the top of its settings; with it on, " +
-      `${quoted(t("canvas.generatePanel.draft.toolNote"))} shows at the bottom of the tool.`,
+      "be pressed.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
       "pill with a four-arrow icon follows the settings pill. Clicking it opens the commands laid out in rows by " +
       `axis (for example ${["Truck left", "Pan right", "Push in", "Static shot"].map(modelValueName).join(", ")}); ` +
@@ -2965,7 +2994,9 @@ export function renderProductGuide(): string {
       "asking, for whoever wrote the first comment or the project's Owner; each later reply has a small X for its " +
       `writer or the Owner. ${quoted(t("spaces.document.comment.resolve"))} takes the highlight away and moves ` +
       `the card under ${quoted(t("spaces.document.comment.filterAll"))}, where ` +
-      `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. Viewers can open the panel and read, but ` +
+      `${quoted(t("spaces.document.comment.reopen"))} brings it back; a resolved card takes no replies until it is reopened. ` +
+      assignsToAgent(`a button after ${quoted(t("spaces.document.comment.resolve"))} in an open card`, "comment") +
+      "Viewers can open the panel and read, but " +
       "not comment, answer, resolve or delete. A card whose words or media block are all deleted leaves the panel " +
       `until undo brings them back. A change that fails shows ${quoted(t("spaces.document.comment.writeFailed"))} What ` +
       `was typed is kept. With no comments the panel shows ${quoted(t("spaces.document.comment.empty"))} ` +

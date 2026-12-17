@@ -101,6 +101,13 @@ describe("anything else", () => {
   });
 });
 
+describe("a reading whose content was blocked (inner#2417)", () => {
+  it("is declined, whichever status the block came with", () => {
+    expect(understandFailureCode(new UnderstandRefused(403, "SAFETY", "deployment", true))).toBe("declined");
+    expect(understandFailureCode(new UnderstandRefused(403, "no", "deployment"))).toBe("internal");
+  });
+});
+
 describe("what a failed run's row is given", () => {
   // A read's failures are ours to name, so the row holds a code and the
   // user is told it in their own language.
@@ -127,7 +134,7 @@ describe("what a failed run's row is given", () => {
     const stored = storedFailure(
       "understand",
       new MediaUnavailable("unsupported-type", { declaredType: "audio/mp4" }),
-      "https://cdn.invalid/upload/2026-09-20/1758_a1b2.m4a",
+      { sourceUrl: "https://cdn.invalid/upload/2026-09-20/1758_a1b2.m4a" },
     );
 
     expect(JSON.parse(stored)).toEqual({
@@ -143,7 +150,7 @@ describe("what a failed run's row is given", () => {
     const stored = storedFailure(
       "understand",
       new MediaUnavailable("unsupported-type", {}),
-      "https://cdn.invalid/upload/2026-09-20/1758_a1b2.m4a",
+      { sourceUrl: "https://cdn.invalid/upload/2026-09-20/1758_a1b2.m4a" },
     );
 
     expect(JSON.parse(stored)).toEqual({
@@ -159,7 +166,7 @@ describe("what a failed run's row is given", () => {
       storedFailure(
         "understand",
         new MediaUnavailable("slow", { declaredType: "audio/mp4" }),
-        "https://cdn.invalid/upload/2026-09-20/1758_a1b2.m4a",
+        { sourceUrl: "https://cdn.invalid/upload/2026-09-20/1758_a1b2.m4a" },
       ),
     ).toBe("source_cut_off");
   });
@@ -229,8 +236,7 @@ describe("what a transcription that put nothing on the node is stored as", () =>
     const stored = storedFailure(
       "understand",
       new CutShort(),
-      "https://assets.invalid/video/a.mp4",
-      "transcribe",
+      { sourceUrl: "https://assets.invalid/video/a.mp4", reading: "transcribe" },
     );
     expect(readTaskFailure(stored)).toEqual({
       reason: "cut_short",
@@ -242,8 +248,7 @@ describe("what a transcription that put nothing on the node is stored as", () =>
     const stored = storedFailure(
       "understand",
       new MediaUnavailable("too-large", { bytes: 99 }),
-      "https://assets.invalid/audio/1_a.m4a",
-      "transcribe",
+      { sourceUrl: "https://assets.invalid/audio/1_a.m4a", reading: "transcribe" },
     );
     expect(readTaskFailure(stored)).toEqual({
       reason: "understand_over_cap",
@@ -254,7 +259,7 @@ describe("what a transcription that put nothing on the node is stored as", () =>
   });
 
   it("names no reading for an understanding", () => {
-    const stored = storedFailure("understand", new AnsweredNothing(), "https://assets.invalid/a.png");
+    const stored = storedFailure("understand", new AnsweredNothing(), { sourceUrl: "https://assets.invalid/a.png" });
     expect(readTaskFailure(stored)).toEqual({ reason: "no_result" });
   });
 });

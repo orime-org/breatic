@@ -16,10 +16,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
 import { getMiniToolsConfig } from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
+import { gradeFailure } from "@breatic/domain";
 import type { miniToolAnalysisService } from "@breatic/domain";
 import { miniToolAnalysisRecordSchema } from "@breatic/shared/mini-tools";
 import { UNOPENED, planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
+import type { TrackedMaskFailed } from "@worker/handlers/mini-tool/model-steps.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { FROZEN_PRESENTATION } from "./frozen-presentation.js";
 
@@ -116,6 +118,16 @@ describe("a tracked mask pickup reads before it opens (execution design §12.4; 
     expect(opened(h.clip, reverseClip)).toEqual([]);
     expect(opened(h.generate, () => true)).toEqual([]);
     expect(h.join).not.toHaveBeenCalled();
+  });
+
+  it("TR10 marks a track's failure as told by its model step, and leaves a preparation's to be told (inner#2417)", async () => {
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => (planned.order === "forward" ? FORWARD_READY : REVERSE_READY));
+    h.generate.mockResolvedValue({ failed: "failed", message: "tool_failed" });
+    const track: unknown = await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch((e: unknown) => e);
+    expect([(track as TrackedMaskFailed).failure.step, gradeFailure(track).level]).toEqual(["track", "warn"]);
+    h.clip.mockResolvedValue({ failed: "tool_failed" });
+    const prepare: unknown = await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch((e: unknown) => e);
+    expect([(prepare as TrackedMaskFailed).failure.step, gradeFailure(prepare).level]).toEqual(["prepare", "error"]);
   });
 
   it("TR03 an empty selection the join found ends the analysis with tracking_empty", async () => {

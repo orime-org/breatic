@@ -170,6 +170,7 @@ try {
   await exitProcess(1);
 }
 import { runTask } from "@worker/handlers/dispatch.js";
+import { logFailedJob } from "@worker/handlers/log-failed-job.js";
 import { reclaimFailedJobById } from "@worker/handlers/failed-job-cleanup.js";
 import { runUrlIngest, type UrlIngestJobData } from "@worker/handlers/url-ingest.js";
 import { settleStalledIngest } from "@worker/handlers/abort-ingest.js";
@@ -407,7 +408,7 @@ export async function startWorker(): Promise<void> {
   const providerSync = createWorker<ProviderSyncJobData>(PROVIDER_SYNC_QUEUE, (job) => runProviderSync(job));
 
   providerSync.on("failed", (job, err) => {
-    logger.error({ err, jobId: job?.id, taskId: job?.data.taskId }, "provider_sync_job_failed");
+    logFailedJob(job, err, "provider_sync_job_failed");
   });
 
   const urlIngest = createWorker<UrlIngestJobData>("url-ingest", runUrlIngest);
@@ -523,17 +524,7 @@ export async function startWorker(): Promise<void> {
   // this net exists for — a worker that hard-crashed runs no callback. The
   // cross-process `QueueEvents` handler below owns the write-back (#1580 #6).
   worker.on("failed", (job, err) => {
-    // #1628: attempt counters make retry progression visible ("attempt 2/3"),
-    // distinguishing a retry-in-progress from a terminal failure in logs.
-    logger.error(
-      {
-        err,
-        jobId: job?.id,
-        attemptsMade: job?.attemptsMade,
-        attemptsAllowed: job?.opts?.attempts,
-      },
-      "job_failed",
-    );
+    logFailedJob(job, err, "job_failed");
   });
 
   // #1569 hole ② / #1580 #6 — cross-process failed-job node write-back.

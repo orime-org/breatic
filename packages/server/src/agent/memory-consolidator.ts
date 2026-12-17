@@ -38,7 +38,8 @@ import {
   provider,
   resolveKeys,
 } from "@breatic/domain";
-import { watchModelCalls, type UsageRecorder } from "@breatic/domain";
+import { gradeFailure, ModelStopped, watchModelCalls, type UsageRecorder } from "@breatic/domain";
+import { noteFailedCall } from "@breatic/provider";
 import { getAgentConfig, logger, MEMORY_CONTENT_MAX_CHARS, MEMORY_TITLE_MAX_CHARS } from "@breatic/core";
 import { memoryService } from "@server/modules";
 import type { ConsolidationInput } from "@server/modules/memory/memory.service.js";
@@ -400,10 +401,25 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
   }
 
   /**
+   * A stop of the consolidation model, noted with the model and the upstream that gave it, so its log names them.
+   * @param reason - Why the answer stopped.
+   * @param message - What to say of it in the log.
+   * @param upstream - The upstream that gave the answer.
+   * @returns The error.
+   */
+  function stopped(reason: string, message: string, upstream: string): ModelStopped {
+    const error = new ModelStopped(reason, message);
+    noteFailedCall(error, { model: config.consolidation_model, upstream });
+    return error;
+  }
+
+  /**
    * Ask the model for the fold, again with what was wrong, up to the configured attempts, and write the answer.
    * @returns How the fold ended.
    */
   async function foldWithModel(): Promise<ConsolidationOutcome> {
+    // Why the last answer stopped, and the upstream that gave it.
+    let stoppedFor = { reason: "stop", upstream: "" };
     try {
       for (let attempt = 1; attempt <= config.consolidation_answer_attempts; attempt += 1) {
         // One call; provider retries and moves to the next upstream inside it.
@@ -439,8 +455,9 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
         // An answer cut off by the output limit is cut off again when asked
         // the same way; the fold fails here.
         if (result.finishReason === "length") {
-          throw new Error(`consolidation answer was cut off by the output limit at attempt ${String(attempt)}`);
+          throw stopped("length", `consolidation answer was cut off by the output limit at attempt ${String(attempt)}`, upstream);
         }
+        stoppedFor = { reason: result.finishReason, upstream };
 
         const read = readConsolidationAnswer(result.text, rules);
         if (read.ok) {
@@ -466,12 +483,15 @@ export async function consolidateWindow(window: ConsolidationWindow): Promise<Co
         logger.warn({ ...where, attempt, errors }, "memory_consolidation_answer_refused");
         messages.push({ role: "assistant", content: result.text }, { role: "user", content: refusal(errors) });
       }
-      throw new Error(`consolidation answer failed its checks ${String(config.consolidation_answer_attempts)} times: ${errors.join("; ")}`);
+      const failedChecks = `consolidation answer failed its checks ${String(config.consolidation_answer_attempts)} times: ${errors.join("; ")}`;
+      // An answer the model stopped short of, a content filter's, fails as that stop (inner#2417).
+      throw stoppedFor.reason === "stop" ? new Error(failedChecks) : stopped(stoppedFor.reason, failedChecks, stoppedFor.upstream);
     } catch (err) {
       if (userLeft(err)) return "aborted";
       // The watermark is where it was and nothing was written: the next fold
       // reads these turns again.
-      logger.error({ err, ...where }, "memory_consolidation_failed");
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, ...where }, "memory_consolidation_failed");
       return "failed";
     }
   }

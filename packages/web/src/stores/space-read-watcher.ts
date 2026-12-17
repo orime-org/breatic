@@ -37,7 +37,7 @@
  * while the page is closed, offline or hidden is made up only by those list
  * reads.
  */
-import { newId, spaceRequestInputSchema } from '@breatic/shared';
+import { newId, spaceRequestInputSchema, ASK_AWAITING_DATA_PART } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { tabVisible } from '@web/lib/tab-visible';
@@ -76,9 +76,6 @@ interface WaitingRead {
 
 /** The tool whose calls the page answers. */
 const READ_TOOL_PART = 'tool-request_space_content';
-
-/** The part the server names a waiting call with. */
-const AWAITING = 'data-ask-awaiting';
 
 /** The page open now, or null. */
 let opened: Opened | null = null;
@@ -159,7 +156,7 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
   for (const message of [...messages].reverse()) {
     if (message.role !== 'assistant') continue;
     const named = new Set(
-      message.parts.flatMap((p) => (p.type === AWAITING ? [(p as { data?: { toolCallId?: unknown } }).data?.toolCallId] : [])),
+      message.parts.flatMap((p) => (p.type === ASK_AWAITING_DATA_PART ? [(p as { data?: { toolCallId?: unknown } }).data?.toolCallId] : [])),
     );
     for (const part of message.parts) {
       const call = part as { type: string; toolCallId?: unknown; state?: unknown; input?: unknown };

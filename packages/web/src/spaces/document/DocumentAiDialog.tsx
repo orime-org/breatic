@@ -269,10 +269,10 @@ export function DocumentAiDialog({ editor, viewport, children }: DocumentAiDialo
             if (event.type === 'text_delta') send({ type: 'delta', seq, text: event.text });
             else if (event.type === 'done') send({ type: 'done', seq });
             else if (event.type === 'error') {
-              // A failure of the payer's own key names the key, the upstream and why, as a canvas task does (inner#1953).
-              const keyFailure = event.keyFailure;
-              failure.current = keyFailure !== undefined
-                ? failureSentence(encodeTaskFailure(keyFailure.reason, keyFailure), t, undefined, keyWords)
+              // A failure of the payer's own key (inner#1953) or a content refusal (inner#2417) says why, as a canvas task does.
+              const callFailure = event.callFailure;
+              failure.current = callFailure !== undefined
+                ? failureSentence(encodeTaskFailure(callFailure.reason, callFailure), t, undefined, keyWords)
                 : event.message === '' ? null : event.message;
               send({ type: 'error', seq });
             }

@@ -146,3 +146,17 @@ describe("how many references a message carries", () => {
     expect(referenceCount([], attachmentMarker("a1"))).toBe(0);
   });
 });
+
+describe("wordsForTitle — a message that assigns an annotation (inner#2413)", () => {
+  const annotation = (name: string, assigned: boolean): never =>
+    ({ id: "annotation-1", type: "annotation", name, data_snapshot: { assigned } }) as never;
+
+  it("names the conversation after the annotation, not the instruction every assignment sends", () => {
+    expect(wordsForTitle([annotation("make the sky warmer", true)], "Please handle this annotation.")).toBe("make the sky warmer");
+  });
+
+  it("keeps the typed words when the annotation has no words or was not assigned", () => {
+    expect(wordsForTitle([annotation("", true)], "Please handle this annotation.")).toBe("Please handle this annotation.");
+    expect(wordsForTitle([annotation("make the sky warmer", false)], "what is this")).toBe("what is this");
+  });
+});

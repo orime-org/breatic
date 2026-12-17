@@ -1176,8 +1176,7 @@
       "draft": {
         "hint": "480p，{days} 天内可出成片",
         "badge": "样片 · 剩 {days} 天",
-        "badgeExpired": "样片 · 已过期",
-        "toolNote": "样片落在新节点上，在那个节点的生成面板里出成片。"
+        "badgeExpired": "样片 · 已过期"
       },
       "draftFinal": {
         "title": "由样片出成片",
@@ -1335,6 +1334,8 @@
         "no_credits": "没有可用积分。",
         "credits_held": "积分正被运行中的任务冻结。",
         "declined": "模型拒绝了这次请求。",
+        "content_blocked": "内容没有通过模型的审核。{said, select, none {} other {模型的原话：「{said}」。}}请修改提示词或文件后再试。",
+        "generation_failed": "{said, select, none {{model} 没有完成这次生成，请再试一次。} other {{model} 没有完成这次生成。模型的原话：「{said}」。请再试一次。}}",
         "media_refused": "模型不接受这个文件。",
         "tool_failed": "工具没能处理这个文件。",
         "no_audio_track": "{kind, select, audio {这段音频没有可读取的声音。} other {这个视频没有音轨。}}",
@@ -6372,6 +6373,14 @@
       "spaceGone": "这个空间已删除",
       "commentGone": "这条批注已删除",
       "threadGone": "这条批注已删除"
+    },
+    "assign": {
+      "entry": "指派给智能体",
+      "instruction": "请按这条批注处理。",
+      "assignedReply": "我已指派给我的智能体「{name}」处理",
+      "finishedReply": "我的智能体「{name}」已处理完毕",
+      "loading": "正在加载你的智能体…",
+      "menuTitle": "指派给我的智能体"
     }
   },
   "annotationSend": {

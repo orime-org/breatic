@@ -124,6 +124,7 @@ export interface ErrorBody {
   code?: unknown;
   type?: unknown;
   metadata?: unknown;
+  error_type?: unknown;
 }
 
 /**
@@ -134,6 +135,18 @@ export interface ErrorBody {
 export function errorOf(body: unknown): ErrorBody {
   const error = (body as { error?: unknown } | null | undefined)?.error;
   return typeof error === "object" && error !== null ? error : {};
+}
+
+/**
+ * Whether an error body says the content was refused: OpenRouter's error type for its filters or for a model's own
+ * refusal, in the error's metadata or, on Messages, on the error itself; our gateway types its upstreams' refusals alike.
+ * @param body - The parsed body.
+ * @returns True when it says so.
+ */
+export function contentBlockedIn(body: unknown): boolean {
+  const { metadata, error_type: own } = errorOf(body);
+  const type = (metadata as { error_type?: unknown } | null | undefined)?.error_type ?? own;
+  return type === "content_policy_violation" || type === "refusal";
 }
 
 /**

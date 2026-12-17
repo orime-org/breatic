@@ -624,7 +624,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     labelKey: key("video.extend", "label"),
     guide: "continues the video past its end with a part you describe",
     icon: "StretchHorizontal",
-    params: [{ key: "resolution" }, { key: "duration" }, { key: "generate_audio" }, { key: "draft" }],
+    params: [{ key: "resolution" }, { key: "duration" }, { key: "generate_audio" }],
     slots: [],
     outputs: [{ modality: "video", namePrefix: "EXTEND" }],
     sourceParam: "video",

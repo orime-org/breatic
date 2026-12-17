@@ -49,7 +49,9 @@ vi.mock("@breatic/core", () => ({
   NotFoundError: class extends Error {},
   logger: { info: vi.fn(), warn: vi.fn(), error: mockLogError, debug: vi.fn() },
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real grading, so a failed run is logged and stored as it is.
+  ...(await import("@domain/provider/grade-failure.js")),
   creditHoldService: { releaseHold: mockReleaseHold },
   buildAgentConfig: vi.fn(),
   generateTextRetry: vi.fn(),
@@ -65,7 +67,8 @@ vi.mock("@breatic/domain", () => ({
   UNDERSTAND_PINS: {},
   extractPromptText: vi.fn(),
 }));
-vi.mock("@breatic/shared", () => ({
+vi.mock("@breatic/shared", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   canvasSpaceDocName: (p: string, s: string) => `project-${p}/canvas-${s}`,
   extractPromptText: vi.fn(),
 }));

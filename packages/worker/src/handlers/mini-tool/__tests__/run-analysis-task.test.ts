@@ -6,7 +6,8 @@ import { DelayedError, type Job } from "bullmq";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { MiniToolAnalysisJob, miniToolAnalysisService } from "@breatic/domain";
-import { AccountKeyFailure } from "@breatic/provider";
+import { markTold } from "@breatic/domain";
+import { AccountKeyFailure, SendNotAccepted } from "@breatic/provider";
 import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
 import { miniToolAnalysisRecordSchema, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
@@ -245,6 +246,24 @@ describe("tracked mask failures (execution design §10.3, §12.3)", () => {
     h.execute.mockRejectedValue(new (await failed())(failure));
     expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: failure.code });
     expect(h.finish.mock.calls[0]?.[1]).toEqual({ kind: "error", error: failure });
+  });
+
+  it("TA06 logs what is ours as an error, and what its model step logged or an upstream caused as a warning, ending or going back to the queue (inner#2417)", async () => {
+    const Failed = await failed();
+    for (const [thrown, level, event, attempt] of [
+      [new Failed({ code: "failed", message: "tool_failed", step: "prepare" }), "error", "mini_tool_analysis_computation_failed", 0],
+      [markTold(new Failed({ code: "model_rejected", message: "tracking_rejected", step: "track" }), undefined), "warn", "mini_tool_analysis_computation_failed", 0],
+      [new SendNotAccepted("wavespeed", new Error("503")), "warn", "mini_tool_analysis_pickup_failed", 0],
+      [new SendNotAccepted("wavespeed", new Error("503")), "warn", "mini_tool_analysis_computation_failed", 2],
+      [new TypeError("x is undefined"), "error", "mini_tool_analysis_pickup_failed", 0],
+    ] as const) {
+      h.error.mockClear(); h.warn.mockClear();
+      h.start.mockResolvedValue(trackedFixture());
+      h.execute.mockRejectedValue(thrown);
+      await runMiniToolAnalysisTask(job(attempt), "token", h.execute).catch(() => undefined);
+      expect(h[level]).toHaveBeenCalledWith(expect.objectContaining({ err: thrown }), event);
+      expect(h[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalled();
+    }
   });
 
   it("TA02 a passed deadline ends a tracked mask analysis expired, as every analysis does", async () => {

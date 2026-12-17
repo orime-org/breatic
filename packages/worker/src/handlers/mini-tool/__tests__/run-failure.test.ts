@@ -22,7 +22,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { AccountKeyFailure, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@breatic/provider";
-import { clearRegisteredSecrets, DeadlinePassed, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
+import { clearRegisteredSecrets, DeadlinePassed, encodeTaskFailure, readTaskFailure, registerSecret, TASK_FAILURE_REASONS } from "@breatic/shared";
 import { CONTAINER_FAILURES } from "@breatic/shared/mini-tools";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { videoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
@@ -124,6 +124,16 @@ describe("rows 3–6: the model's refusal per tool (execution design §12.3 rows
 
   it("RF12 an erase composite whose result frame count differs from the range stores erase_mismatch", () => {
     expect(videoToolFailure("video.erase", "composite", { reason: "model_output_mismatch" })).toEqual({ code: "mini_tool_failed", message: "erase_mismatch", step: "composite" });
+  });
+});
+
+describe("a model's refusal of the content (inner#2417)", () => {
+  const blocked = (): MediaRunFailed => failed(new UpstreamTaskFailed("wavespeed", "Flagged", { code: 1200 }, "content_blocked"));
+  it("RF34 says a content refusal in the model's words for a removal, an erase and an expand; a lip-sync keeps its model-failed sentence with the person and the model's words", () => {
+    for (const tool of ["video.remove-bg", "video.erase", "video.expand"] as const) {
+      expect(videoToolFailure(tool, "generate", { thrown: blocked() })).toEqual({ code: "mini_tool_failed", message: encodeTaskFailure("content_blocked", { said: "Flagged" }), step: "generate" });
+    }
+    expect(readTaskFailure(videoToolFailure("video.lip-sync", "generate", { thrown: blocked() }, undefined, 2).message)).toMatchObject({ reason: "lipsync_model_failed", person: 2, said: "Flagged" });
   });
 });
 
@@ -305,32 +315,37 @@ describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => 
 // model not finishing (a failed task, or a result too short to place) is told with its words and a Run again; any other
 // container reason the composite or a still gives is ours.
 describe("a segment retake's failure (inner#2262)", () => {
-  it("RF30 Seedance refusing the request stores retake_rejected with the upstream's own words", () => {
+  it("RF40 Seedance refusing the request stores retake_rejected with the upstream's own words", () => {
     const refusal = new UpstreamRequestRejected("m", "wavespeed", 'Request to https://api.example/v3/seedance answered 400: {"message":"prompt flagged"}', [], { status: 400, upstreamError: "prompt flagged" });
     const stored = videoToolFailure("video.retake", "generate", { thrown: failed(refusal) });
     expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
     expect(readTaskFailure(stored.message)).toEqual({ reason: "retake_rejected", said: "prompt flagged" });
   });
 
-  it("RF31 a refusal with no words stores retake_rejected alone", () => {
+  it("RF41 a refusal with no words stores retake_rejected alone", () => {
     expect(readTaskFailure(videoToolFailure("video.retake", "generate", { thrown: refused(400), category: "model_rejected" }).message)).toEqual({ reason: "retake_rejected" });
   });
 
-  it.each([["head", "tool_failed", "tool_failed"], ["generate", "expired", "expired"]] as const)("RF32 %s answering %s stores %s", (step, reason, code) => {
+  it.each([["head", "tool_failed", "tool_failed"], ["generate", "expired", "expired"]] as const)("RF42 %s answering %s stores %s", (step, reason, code) => {
     expect(videoToolFailure("video.retake", step, { reason }).message).toBe(code);
   });
 
-  it("RF34 a task the model accepted and then failed stores retake_model_failed with its own words", () => {
+  it("RF44 a task the model accepted and then failed stores retake_model_failed with its own words", () => {
     const stored = videoToolFailure("video.retake", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", "output may contain sensitive content")) });
     expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
     expect(readTaskFailure(stored.message)).toEqual({ reason: "retake_model_failed", said: "output may contain sensitive content" });
   });
 
-  it("RF35 a model failure with no words stores retake_model_failed alone", () => {
+  it("RF45 a model failure with no words stores retake_model_failed alone", () => {
     expect(readTaskFailure(videoToolFailure("video.retake", "generate", { thrown: failed(new UpstreamTaskFailed("wavespeed", undefined)) }).message)).toEqual({ reason: "retake_model_failed" });
   });
 
-  it("RF36 a result too short to place is retake_model_failed, the model not finishing", () => {
+  it("RF46 a result too short to place is retake_model_failed, the model not finishing", () => {
     expect(readTaskFailure(videoToolFailure("video.retake", "composite", { reason: "model_output_mismatch" }).message)).toEqual({ reason: "retake_model_failed" });
+  });
+
+  it("RF47 a content refusal is told as one, in the model's words, as for an erase", () => {
+    const blocked = failed(new UpstreamTaskFailed("wavespeed", "Flagged", { code: 1200 }, "content_blocked"));
+    expect(videoToolFailure("video.retake", "generate", { thrown: blocked })).toEqual({ code: "mini_tool_failed", message: encodeTaskFailure("content_blocked", { said: "Flagged" }), step: "generate" });
   });
 });

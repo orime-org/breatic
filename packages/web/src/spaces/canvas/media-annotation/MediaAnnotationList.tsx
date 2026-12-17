@@ -23,7 +23,7 @@ import { cn } from '@web/lib/utils';
 import type { DraftAnchor } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 import { formatAnnotationTime, openOnly, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { DocumentCommentWriteBox } from '@web/spaces/document/DocumentCommentWriteBox';
-import { ThreadStoreCard } from '@web/spaces/document/ThreadStoreCard';
+import { ThreadStoreCard, type ThreadStoreCardProps } from '@web/spaces/document/ThreadStoreCard';
 import { textBoxAt } from '@web/lib/is-editable-target';
 import { AnnotationSendEntries } from '@web/features/annotation-send/AnnotationSendEntries';
 import { useQueuedAnnotations, type QueuedAnnotation } from '@web/stores/annotation-send-queue';
@@ -136,6 +136,8 @@ interface MediaAnnotationListProps {
   noticeTarget: (threadId: string) => AnnotationTarget;
   /** Where this picture's sent notes wait for collab (inner#2291 design 7.1). */
   sendGroup: string;
+  /** Assigns a thread to the picked Agent (inner#2413). */
+  onAssign?: ThreadStoreCardProps['onAssign'];
 }
 
 /**
@@ -152,6 +154,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
   const authorIds = React.useMemo(() => listed.map((item) => item.thread.comments[0]?.userId ?? '').filter(Boolean), [listed]);
   const profiles = useUserProfiles(authorIds);
   const selected = listed.find((item) => item.id === selectedId);
+  const selectedQuote = selected === undefined ? '' : timeLabel(selected.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : '');
   // Unsent replies by thread, kept while the dialog is open so a card that closes gets its words back.
   const [replies, setReplies] = React.useState<ReadonlyMap<string, string>>(() => new Map());
   const onDraftReply = React.useCallback((threadId: string, body: string): void => setReplies((held) => {
@@ -197,7 +200,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                 <div data-testid='media-annotation-card' className='px-2 pb-2'>
                   <ThreadStoreCard
                     thread={selected.thread}
-                    quote={timeLabel(selected.anchor.time) ?? (timed ? t('canvas.mediaAnnotation.whole') : '')}
+                    quote={selectedQuote}
                     store={store}
                     myRole={myRole}
                     viewerId={viewerId}
@@ -207,6 +210,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
                     failedMessage={t('canvas.mediaAnnotation.failed')}
                     editable
                     noticeTarget={props.noticeTarget}
+                    onAssign={props.onAssign}
                   />
                 </div>
               ) : null}

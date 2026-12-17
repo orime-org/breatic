@@ -71,7 +71,8 @@ vi.mock("@breatic/domain", async () => ({
   creditLotService: { chargeOnce: h.chargeOnce },
 }));
 
-vi.mock("ai", () => ({ stepCountIs: () => () => false }));
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()), stepCountIs: () => () => false }));
 vi.mock("@server/config/text-tools.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getModelForTool: () => "openai/gpt-4o-mini",

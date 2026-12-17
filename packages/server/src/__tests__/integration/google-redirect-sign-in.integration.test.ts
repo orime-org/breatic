@@ -18,7 +18,8 @@ import type * as BreaticCore from "@breatic/core";
 import type * as GoogleAuthLibrary from "google-auth-library";
 import type * as RateLimits from "@server/config/rate-limits.js";
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({
     fullStream: (async function* () {})(),

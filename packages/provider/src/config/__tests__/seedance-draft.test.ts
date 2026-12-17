@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Seedance 2.5 draft mode (inner#2410, design 5.2): the three Seedance 2.5 models take a `draft` switch that forces a
- * 480p run; only our gateway serves a draft, so WaveSpeed and OpenRouter take the run with the switch off alone; the
+ * Seedance 2.5 draft mode (inner#2410, design 5.2): Seedance 2.5 text-to-video and image-to-video take a `draft` switch that
+ * forces a 480p run; only our gateway serves a draft, so WaveSpeed and OpenRouter take the run with the switch off alone; the
  * final model `seedance-2.5-draft-final` has no written binding, is generated on the gateway alone, and is available
  * only while the exclusive gateway holds its key.
  */
@@ -15,8 +15,7 @@ import { createProvider } from "../../provider.js";
 import { catalog, directKeys, resolvedParams, shipped, type CatalogModel } from "./shipped.js";
 
 const FINAL = "seedance-2.5-draft-final";
-const DRAFTABLE = ["seedance-2.5-text-to-video", "seedance-2.5-image-to-video", "seedance-2.5-video-extend"] as const;
-const PANEL = ["seedance-2.5-text-to-video", "seedance-2.5-image-to-video"] as const;
+const DRAFTABLE = ["seedance-2.5-text-to-video", "seedance-2.5-image-to-video"] as const;
 
 const direct = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 const gateway = createProvider({ config: shipped(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
@@ -33,20 +32,16 @@ function model(name: string): CatalogModel {
   return entry!;
 }
 
-describe("the draft switch on the three Seedance 2.5 models", () => {
-  it("is offered only on Seedance 2.5 text-to-video, image-to-video and extend", () => {
+describe("the draft switch on the Seedance 2.5 models", () => {
+  it("is offered only on Seedance 2.5 text-to-video and image-to-video", () => {
     // The final's own `draft` param is the draft's reference, a text, not the switch.
     const switches = models.filter((m) => m.params.draft?.values?.every((v) => typeof v === "boolean") === true);
     expect(switches.map((m) => m.name).sort()).toEqual([...DRAFTABLE].sort());
   });
 
-  it.each(PANEL)("is a panel switch, off by default, on %s", (name) => {
+  it.each(DRAFTABLE)("is a panel switch, off by default, on %s", (name) => {
     expect(model(name).params.draft).toMatchObject({ default: false, values: [true, false], fill: "panel" });
     expect(typeof (model(name).params.draft as { label?: unknown }).label).toBe("string");
-  });
-
-  it("is a tool param, off by default, on the extend model", () => {
-    expect(model("seedance-2.5-video-extend").params.draft).toMatchObject({ default: false, values: [true, false], fill: "tool" });
   });
 
   it.each(DRAFTABLE)("forces %s to 480p, locked, while the switch is on", (name) => {
@@ -67,7 +62,7 @@ describe.each(DRAFTABLE)("routing a draft of %s", (name) => {
   it("refuses a draft on every direct binding, and takes the run with the switch off", async () => {
     const rules = direct.pricingRules(name);
     const bindings = direct.config.models[name]!;
-    expect(bindings.map((b) => b.upstream).sort()).toEqual(name === "seedance-2.5-video-extend" ? ["wavespeed"] : ["openrouter", "wavespeed"]);
+    expect(bindings.map((b) => b.upstream).sort()).toEqual(["openrouter", "wavespeed"]);
     for (const { upstream } of bindings) {
       expect(await rejectedInput(rules, upstream, run(true)), upstream).toEqual({ param: "draft", value: true });
       expect(await rejectedInput(rules, upstream, run(false)), upstream).not.toMatchObject({ param: "draft" });
