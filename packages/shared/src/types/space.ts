@@ -52,14 +52,14 @@ export function spaceTypeNameKey(type: SpaceType): string {
 }
 
 /**
- * Whether a Space of this type has content the Agent can read. A Timeline's,
- * a 3D Space's or a Motion Space's cannot: only its name and type are known.
+ * Whether a Space of this type has content the Agent can read. A 3D Space's
+ * or a Motion Space's cannot: only its name and type are known.
  * @param type - The Space's type.
  * @returns True when its content is read.
  * @throws {never} Never.
  */
 export function spaceContentReadable(type: SpaceType): boolean {
-  return type === "canvas" || type === "document";
+  return type === "canvas" || type === "document" || type === "timeline";
 }
 
 /**

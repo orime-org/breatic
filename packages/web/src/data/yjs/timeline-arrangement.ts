@@ -110,6 +110,18 @@ function playedFrames(clip: TimelineClip, extent: TimelineSourceExtent, fps: Tim
 }
 
 /**
+ * Whether one clip of a track plays over another where both cover a frame: the one starting later, ties by id with the
+ * smaller id on top (inner#1709). What the preview plays and what the Agent is told is covered both follow it.
+ * @param a - One clip.
+ * @param b - The other.
+ * @returns True when `a` plays over `b`.
+ * @throws {never} Never.
+ */
+export function timelineClipAbove(a: TimelineClip, b: TimelineClip): boolean {
+  return a.startFrame > b.startFrame || (a.startFrame === b.startFrame && compareTimelineIds(a.id, b.id) < 0);
+}
+
+/**
  * The one clip of a track that plays at a frame (inner#1709): of the clips covering it, the one starting
  * last, ties by id with the smaller id on top.
  * @param clips - The view's clips.
@@ -122,7 +134,7 @@ export function pickTimelineClipAt(clips: Readonly<Record<string, TimelineClip>>
   let picked: TimelineClip | undefined;
   for (const clip of Object.values(clips)) {
     if (clip.trackId !== trackId || frame < clip.startFrame || frame >= clip.startFrame + clip.durationFrames) continue;
-    if (picked === undefined || clip.startFrame > picked.startFrame || (clip.startFrame === picked.startFrame && compareTimelineIds(clip.id, picked.id) < 0)) picked = clip;
+    if (picked === undefined || timelineClipAbove(clip, picked)) picked = clip;
   }
   return picked;
 }

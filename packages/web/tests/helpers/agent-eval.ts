@@ -53,6 +53,14 @@ export interface Scenario {
   /** What the Space holds, handed over when the agent asks to read it. */
   readonly spaceContent?: string;
   /**
+   * Where the user is on the Timeline the Project opens on (inner#1451), sent with each message as the page sends
+   * the playhead and the selected clip.
+   */
+  readonly timelineView?: {
+    readonly playhead_seconds: number;
+    readonly selected_clip?: { readonly id: string; readonly name: string; readonly kind: 'video' | 'image' | 'audio' | 'text' | 'web-animation'; readonly seconds: readonly [number, number] };
+  };
+  /**
    * The fields of the nodes `spaceContent` shows, sent beside it as the page
    * sends a read canvas's record (inner#2039 design 5.1); the run fills in the
    * canvas it made. A proposal on these nodes is checked against them.

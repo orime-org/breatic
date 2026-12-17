@@ -24,6 +24,7 @@ import { documentBodyFragment, READ_ONLY_COLLAB_TOKEN, spaceRequestAnswerSchema 
 import type { ModelCatalog } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import { MAIN, seededDoc, timeline as timelineOf, track } from '@web/data/yjs/__tests__/timeline-document-fixtures';
 import type * as SpaceContextModule from '@web/pages/project/chat/space-context';
 
 interface FakeSocket {
@@ -38,7 +39,9 @@ interface FakeProvider {
   config: Record<string, unknown>;
 }
 
-const { wsInstances, providerInstances, destroyedDocs, editors, packs } = vi.hoisted(() => ({
+const { wsInstances, providerInstances, destroyedDocs, editors, packs, peerStates } = vi.hoisted(() => ({
+  /** What the other pages on a document say in awareness, as every connection hears it. */
+  peerStates: new Map<number, Record<string, unknown>>(),
   wsInstances: [] as FakeSocket[],
   providerInstances: [] as FakeProvider[],
   destroyedDocs: new WeakSet<object>(),
@@ -74,6 +77,7 @@ vi.mock('@hocuspocus/provider', () => ({
     onOpen = vi.fn();
     isAuthenticated = false;
     authorizedScope: string | undefined = undefined;
+    awareness = { getStates: () => peerStates };
     listeners: Record<string, Array<(data?: unknown) => void>> = {};
     on = vi.fn((event: string, cb: (data?: unknown) => void) => {
       (this.listeners[event] ??= []).push(cb);
@@ -121,6 +125,8 @@ const { ChunkingWebSocket } = await import('@web/data/yjs/chunking-websocket');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
 const { readRequestedSpaces } = await import('@web/pages/project/chat/space-request-read');
+const { timelineApi } = await import('@web/data/api/timeline');
+const { evictTimelineEditSession, getTimelineEditSession } = await import('@web/data/yjs/timeline-edit-session');
 
 type Requested = Parameters<typeof readRequestedSpaces>[0]['requested'];
 type Got = Awaited<ReturnType<typeof readRequestedSpaces>>;
@@ -135,7 +141,8 @@ const canvas: ProjectSpace = { id: 'c1', name: 'Cast', type: 'canvas', createdAt
 const doc: ProjectSpace = { id: 'd1', name: 'Storyboard', type: 'document', createdAt: 2 };
 const timeline: ProjectSpace = { id: 't1', name: 'Edit', type: 'timeline', createdAt: 3 };
 const doc2: ProjectSpace = { id: 'd2', name: 'Notes', type: 'document', createdAt: 4 };
-const spaces = [canvas, doc, timeline, doc2];
+const scene: ProjectSpace = { id: 'x1', name: 'Set', type: '3d', createdAt: 5 };
+const spaces = [canvas, doc, timeline, doc2, scene];
 
 /**
  * A client with the model catalog cached and never stale, as a canvas that
@@ -299,11 +306,121 @@ describe('a Space that cannot be read over a connection', () => {
   });
 
   it('is unreadable when its kind holds nothing the Agent can be given', async () => {
-    const got = await read([{ id: 't1' }]);
+    const got = await read([{ id: 'x1' }]);
 
-    expect(got).toEqual([{ id: 't1', name: 'Edit', kind: 'timeline', state: 'unreadable' }]);
+    expect(got).toEqual([{ id: 'x1', name: 'Set', kind: '3d', state: 'unreadable' }]);
     expect(wsInstances).toHaveLength(0);
     expect(providerInstances).toHaveLength(0);
+  });
+});
+
+describe('a Timeline (inner#1451)', () => {
+  it('keeps what an open Timeline shows of its web copies when resolving them again fails (implementation adversary round 2)', async () => {
+    const result = '40000000-0000-4000-8000-0000000000dd';
+    const copy = {
+      id: '30000000-0000-4000-8000-0000000000dd', trackId: MAIN, kind: 'web-animation', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      contentBinding: { baseSourceResultId: result, operationId: null },
+    };
+    const name = docName.timelineSpace(PID, timeline.id);
+    holdSynced(name, Y.encodeStateAsUpdate(seededDoc(timelineOf([copy as never], [track(MAIN, 0)]))));
+    getTimelineEditSession(getDoc(name), name).setWebResolution({
+      sources: { [result]: { executionId: 'e1', spaceId: 'm1', origin: 'web_animation_space', kind: 'web_animation_create', request: 'Logo slides in', durationFrames: 48, fps: { num: 24, den: 1 }, viewport: { width: 1920, height: 1080 } } },
+      executions: {},
+    } as never);
+    const refused = vi.spyOn(timelineApi, 'resolveWebSources').mockRejectedValue(new Error('web-sources down'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const got = (await read([{ id: 't1' }]))[0] as { state: string; content?: string };
+
+      expect(got.state).toBe('read');
+      const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+      expect(clips).toEqual([expect.objectContaining({ id: copy.id, name: 'Logo slides in' })]);
+      expect(clips[0]).not.toHaveProperty('status');
+    } finally {
+      refused.mockRestore();
+      quiet.mockRestore();
+      evictTimelineEditSession(name);
+    }
+  });
+
+  it('says a placeholder another page is uploading is uploading, read over the read\'s own connection (implementation adversary round 1)', async () => {
+    const placeholder = {
+      id: '30000000-0000-4000-8000-0000000000bb', trackId: MAIN, kind: 'upload', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      upload: { uploadId: '50000000-0000-4000-8000-0000000000bb', name: 'sea.mp4', kind: 'video', durationSeconds: 2 },
+    };
+    peerStates.set(7, { uploads: { [placeholder.upload.uploadId]: 'uploading' } });
+    try {
+      const pending = read([{ id: 't1' }]);
+      const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+      serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([placeholder as never], [track(MAIN, 0)]))));
+      const got = (await pending)[0] as { content?: string };
+
+      const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+      expect(clips).toEqual([expect.objectContaining({ id: placeholder.id, status: 'uploading' })]);
+    } finally {
+      peerStates.clear();
+    }
+  });
+
+  it('reads a placeholder as unfinished when the connection it is read over hears no pages (audit)', async () => {
+    const placeholder = {
+      id: '30000000-0000-4000-8000-0000000000ee', trackId: MAIN, kind: 'upload', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      upload: { uploadId: '50000000-0000-4000-8000-0000000000ee', name: 'sea.mp4', kind: 'video', durationSeconds: 2 },
+    };
+    const name = docName.timelineSpace(PID, timeline.id);
+    const tab = holdSynced(name, Y.encodeStateAsUpdate(seededDoc(timelineOf([placeholder as never], [track(MAIN, 0)]))));
+    (tab as unknown as { awareness: null }).awareness = null;
+
+    const got = (await read([{ id: 't1' }]))[0] as { state: string; content?: string };
+
+    expect(got.state).toBe('read');
+    const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+    expect(clips).toEqual([expect.objectContaining({ id: placeholder.id, status: 'unfinished' })]);
+  });
+
+  it('reads the rest of a Timeline when its web copies cannot be resolved, each copy unavailable (implementation adversary round 1)', async () => {
+    const copy = {
+      id: '30000000-0000-4000-8000-0000000000aa', trackId: MAIN, kind: 'web-animation', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      contentBinding: { baseSourceResultId: '40000000-0000-4000-8000-0000000000aa', operationId: null },
+    };
+    const refused = vi.spyOn(timelineApi, 'resolveWebSources').mockRejectedValue(new Error('web-sources down'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const pending = read([{ id: 't1' }]);
+      const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+      serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([copy as never], [track(MAIN, 0)]))));
+      const got = (await pending)[0] as { state: string; content?: string };
+
+      expect(got.state).toBe('read');
+      const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+      expect(clips).toEqual([expect.objectContaining({ id: copy.id, status: 'unavailable' })]);
+    } finally {
+      refused.mockRestore();
+      quiet.mockRestore();
+    }
+  });
+
+  it('is read like a canvas or a document, never answered as unreadable', async () => {
+    const pending = read([{ id: 't1' }]);
+    const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+    serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([], [track(MAIN, 0)]))));
+
+    const got = await pending;
+
+    expect(got[0]).toMatchObject({ id: 't1', name: 'Edit', kind: 'timeline', state: 'read', timeline: { detail: 'full', clips_total: 0, clips_listed: 0 } });
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', spaces: got }).success).toBe(true);
+  });
+
+  it('answers the span of seconds it was asked for', async () => {
+    const pending = read([{ id: 't1', seconds: { from: 10 } }]);
+    const reader = await readerFor(docName.timelineSpace(PID, timeline.id));
+    serve(reader, Y.encodeStateAsUpdate(seededDoc(timelineOf([], [track(MAIN, 0)]))));
+
+    expect((await pending)[0]).toMatchObject({ id: 't1', state: 'read', part: { seconds: { from: 10 } } });
   });
 });
 
@@ -538,13 +655,13 @@ describe('a Space this tab does not hold', () => {
   });
 
   it('gives every requested Space its own ending, in the order asked', async () => {
-    const pending = read([{ id: 'missing' }, { id: 't1' }, { id: 'c1' }]);
+    const pending = read([{ id: 'missing' }, { id: 'x1' }, { id: 'c1' }]);
     const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
     serve(reader, canvasUpdate(['a']));
 
     const got = await pending;
 
-    expect(got.map((s) => [s.id, s.state])).toEqual([['missing', 'gone'], ['t1', 'unreadable'], ['c1', 'read']]);
+    expect(got.map((s) => [s.id, s.state])).toEqual([['missing', 'gone'], ['x1', 'unreadable'], ['c1', 'read']]);
   });
 });
 

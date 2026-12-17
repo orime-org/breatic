@@ -99,6 +99,7 @@ describe("an answer held to the request it answers", () => {
     expect(spaceAnswerMismatch(byNodes, sharing({ ...READ_CANVAS, part: { node_ids: ["n1"] }, nodes_missing: 0 }))).toEqual(
       expect.any(String),
     );
+    expect(spaceAnswerMismatch(byNodes, sharing({ ...READ_CANVAS, nodes_missing: 0 }))).toEqual("Space c1 was asked for by nodes.");
   });
 
   it("carries a block count for a range asked for and may for a whole document, and a missing-node count only for nodes asked for", () => {

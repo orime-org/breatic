@@ -3,13 +3,14 @@
 
 import * as React from 'react';
 import {
-  TIMELINE_LAYER_TRANSFORM_LIMITS, normalizeTimelineLayerTransform, sameTimelineLayerTransform, timelineLayerOffsetPixels, type TimelineLayerTransform,
+  TIMELINE_LAYER_TRANSFORM_LIMITS, normalizeTimelineLayerTransform, sameTimelineLayerTransform, type TimelineLayerTransform,
 } from '@breatic/shared';
 
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
+import { shownTransformValue, timelineTransformValues, type TimelineTransformField as Field, type TimelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
 
 /** One clip's position, scale and rotation. */
 interface TimelineTransformFieldsProps {
@@ -24,25 +25,6 @@ interface TimelineTransformFieldsProps {
   onCommit: (transform: TimelineLayerTransform) => void;
 }
 
-type Field = 'x' | 'y' | 'scaleX' | 'scaleY' | 'rotation';
-
-/** The parts the fields show: the offset in canvas pixels of the frame, the rest as stored. */
-type FieldValues = Record<Field, number>;
-
-/**
- * The values the fields show for a stored transform.
- * @param transform - The stored transform.
- * @param frame - The frame size.
- * @param frame.width - Frame width in canvas pixels.
- * @param frame.height - Frame height in canvas pixels.
- * @returns The shown values.
- * @throws {never} Never.
- */
-function fieldValuesOf(transform: TimelineLayerTransform, frame: { width: number; height: number }): FieldValues {
-  const { x, y } = timelineLayerOffsetPixels(frame, transform);
-  return { x, y, scaleX: transform.scaleX, scaleY: transform.scaleY, rotation: transform.rotation };
-}
-
 const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
   { field: 'x', testId: 'timeline-clip-x', label: 'timeline.edit.positionX' },
   { field: 'y', testId: 'timeline-clip-y', label: 'timeline.edit.positionY' },
@@ -53,18 +35,6 @@ const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
 const LABEL = 'text-xs text-muted-foreground';
 const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)$/;
 const { scale } = TIMELINE_LAYER_TRANSFORM_LIMITS;
-
-/**
- * A part as the field shows it: whole pixels of the frame, a percentage or degrees with one decimal.
- * @param field - The part.
- * @param value - Its value: X and Y in pixels of the frame, the rest as stored.
- * @returns The shown text.
- * @throws {never} Never.
- */
-function shownOf(field: Field, value: number): string {
-  if (field === 'x' || field === 'y') return String(Math.round(value));
-  return String(Math.round((field === 'rotation' ? value : value * 100) * 10) / 10);
-}
 
 /**
  * The value a field's text means, X and Y in pixels of the frame and the rest as stored, or null when it is not a
@@ -96,11 +66,11 @@ interface FieldDraft { shown: string; value: string; error: boolean }
  * @returns The same drafts when nothing restarts, else new ones.
  * @throws {never} Never.
  */
-function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: FieldValues): Record<Field, FieldDraft> {
+function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: TimelineTransformValues): Record<Field, FieldDraft> {
   let changed = drafts === null;
   const next = {} as Record<Field, FieldDraft>;
   for (const { field } of FIELDS) {
-    const shown = shownOf(field, values[field]);
+    const shown = String(shownTransformValue(field, values[field]));
     const kept = drafts?.[field];
     if (kept?.shown === shown) next[field] = kept;
     else {
@@ -129,7 +99,7 @@ function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: FieldValue
 export function TimelineTransformFields({ spaceId, transform, frame, atFrame, readOnly, onCommit }: TimelineTransformFieldsProps): React.JSX.Element {
   const t = useTranslation();
   const { width: frameWidth, height: frameHeight } = frame;
-  const values = React.useMemo(() => fieldValuesOf(transform, { width: frameWidth, height: frameHeight }), [transform, frameWidth, frameHeight]);
+  const values = React.useMemo(() => timelineTransformValues(transform, { width: frameWidth, height: frameHeight }), [transform, frameWidth, frameHeight]);
   const [drafts, setDrafts] = React.useState(() => syncDrafts(null, values));
   const current = syncDrafts(drafts, values);
   if (current !== drafts) setDrafts(current);
