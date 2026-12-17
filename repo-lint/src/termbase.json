@@ -8361,6 +8361,7 @@
     "en": "(?:\\bcamera\\b)|(?:\\bcameras?\\b)",
     "except": [
       "canvas.generatePanel.cameraCommands",
+      "canvas.miniTool.videoUI.retakePrompt",
       "canvas.template.bullet-time-mishap.description",
       "canvas.template.character-showcase-orbit.description",
       "canvas.template.mv-chorus-performance.description",

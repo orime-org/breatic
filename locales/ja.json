@@ -1857,7 +1857,7 @@
         "retakeTooShort": "この動画は短すぎます。区間の撮り直しには {min} 秒以上が必要です。",
         "retakeAspect": "区間の撮り直しに使えるのは、幅が高さの {min}〜{max} 倍の動画です。",
         "retakePromptMissing": "この範囲で何が起こるかを書いてください。",
-        "retakePrompt": "この範囲で起こることを入力",
+        "retakePrompt": "この範囲で起こること。例：カメラを見て親指を立て、そのまま右へ滑っていく",
         "anchorOutsideRange": "範囲内のフレームで選択範囲を指定してください。",
         "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
         "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。",

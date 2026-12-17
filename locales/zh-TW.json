@@ -1857,7 +1857,7 @@
         "retakeTooShort": "這個影片太短。片段重拍至少需要 {min} 秒。",
         "retakeAspect": "片段重拍支援寬度是高度 {min}–{max} 倍的影片。",
         "retakePromptMissing": "寫一下這段區間裡要發生什麼。",
-        "retakePrompt": "描述這段區間裡發生什麼",
+        "retakePrompt": "這段區間裡發生什麼，例如：他看向鏡頭豎起大拇指，然後繼續向右滑",
         "anchorOutsideRange": "請在區間內的影格上框出選取範圍。",
         "expandTooLong": "外擴支援最長 {max} 秒的影片。",
         "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。",

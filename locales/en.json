@@ -1857,7 +1857,7 @@
         "retakeTooShort": "This video is too short. Segment retake needs at least {min} s.",
         "retakeAspect": "Segment retake takes videos whose width is {min}–{max} times their height.",
         "retakePromptMissing": "Write what should happen in the range.",
-        "retakePrompt": "Describe what happens in this range",
+        "retakePrompt": "What happens in this range, for example: he looks at the camera, gives a thumbs-up, then keeps rolling right",
         "anchorOutsideRange": "Mark the selection on a frame inside the range.",
         "expandTooLong": "Expand takes videos up to {max} s long.",
         "expandTooLarge": "The expanded video can be at most {max} px on its long side.",

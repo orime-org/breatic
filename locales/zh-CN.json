@@ -1857,7 +1857,7 @@
         "retakeTooShort": "这个视频太短。片段重拍至少需要 {min} 秒。",
         "retakeAspect": "片段重拍支持宽度是高度 {min}–{max} 倍的视频。",
         "retakePromptMissing": "写一下这段区间里要发生什么。",
-        "retakePrompt": "描述这段区间里发生什么",
+        "retakePrompt": "这段区间里发生什么，例如：他看向镜头竖起大拇指，然后继续向右滑",
         "anchorOutsideRange": "请在区间内的帧上框出选区。",
         "expandTooLong": "外扩支持最长 {max} 秒的视频。",
         "expandTooLarge": "外扩后的视频长边最多 {max} 像素。",

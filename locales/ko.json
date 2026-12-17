@@ -1857,7 +1857,7 @@
         "retakeTooShort": "동영상이 너무 짧습니다. 구간 재촬영에는 최소 {min}초가 필요합니다.",
         "retakeAspect": "구간 재촬영은 너비가 높이의 {min}~{max}배인 동영상을 지원합니다.",
         "retakePromptMissing": "이 구간에서 일어날 일을 적어 주세요.",
-        "retakePrompt": "이 구간에서 일어날 일을 입력하세요",
+        "retakePrompt": "이 구간에서 일어날 일. 예: 카메라를 보며 엄지를 치켜세우고 계속 오른쪽으로 미끄러져 간다",
         "anchorOutsideRange": "구간 안의 프레임에서 선택 영역을 표시하세요.",
         "expandTooLong": "확장은 최대 {max}초 길이의 동영상을 지원합니다.",
         "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다.",
