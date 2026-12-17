@@ -590,7 +590,7 @@ models:
           kind: formula
           base_price: 246000
           formula: '{"total_price": (resolution = "480p" ? 66000 : base_price) * duration}'
-          discount_rate: 90
+          discount_rate: 100
   kling-v4.5-preview-image-to-video:
     rejects:
       - when: duration < 3 or duration > 45 or duration != $floor(duration)
@@ -618,7 +618,7 @@ models:
           kind: formula
           base_price: 246000
           formula: '{"total_price": (resolution = "480p" ? 66000 : base_price) * duration}'
-          discount_rate: 90
+          discount_rate: 100
   muse-video-2-text-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -643,7 +643,7 @@ models:
           kind: formula
           base_price: 88000
           formula: '{"total_price": base_price * duration}'
-          discount_rate: 90
+          discount_rate: 100
       - upstream: openrouter
         weight: 2
         model_id: meta/muse-video-2
@@ -691,7 +691,7 @@ models:
           kind: formula
           base_price: 88000
           formula: '{"total_price": base_price * duration}'
-          discount_rate: 90
+          discount_rate: 100
   muse-video-2-reference-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -730,7 +730,7 @@ models:
           kind: formula
           base_price: 88000
           formula: '{"total_price": base_price * duration}'
-          discount_rate: 90
+          discount_rate: 100
       - upstream: openrouter
         weight: 2
         model_id: meta/muse-video-2

@@ -5,7 +5,8 @@
  * Every WaveSpeed binding of the shipped configuration carries its pricing contract,
  * and that contract prices the examples WaveSpeed's own readme gives for the
  * endpoint. `usd` is the readme's figure before `discount_rate`; the test
- * applies the discount from the binding, so a wrong rate fails here too.
+ * applies the discount from the binding. Whether that discount is WaveSpeed's
+ * is held by CHARGED below, from what `/model/price` charged.
  *
  * Two endpoints are priced from the formula, not the readme, because the two
  * disagree and the formula is what the contract API publishes:
@@ -535,6 +536,28 @@ describe("WaveSpeed pricing contracts in the shipped configuration", () => {
         const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
         expect(usd).toBeCloseTo((c.usd * discount_rate) / 100, 6);
       }
+    });
+  }
+});
+
+// What WaveSpeed's /model/price charged each endpoint's default run on 2026-12-17 (pnpm provider:prices), the discount
+// included: these endpoints carry no WaveSpeed discount, so the binding must charge the readme price (inner#2425).
+const CHARGED: Readonly<Record<string, { input: Readonly<Record<string, unknown>>; usd: number }>> = {
+  "kwaivgi/kling-v4.5-preview/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "1080p" }, usd: 1.23 },
+  "kwaivgi/kling-v4.5-preview/image-to-video": { input: { duration: 5, resolution: "1080p" }, usd: 1.23 },
+  "meta/muse-video-2/text-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.44 },
+  "meta/muse-video-2/image-to-video": { input: { duration: 5 }, usd: 0.44 },
+  "meta/muse-video-2/reference-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.44 },
+};
+
+describe("WaveSpeed bindings charge what WaveSpeed charges", () => {
+  const endpoints = wavespeedEndpoints();
+  for (const [endpoint, charged] of Object.entries(CHARGED)) {
+    it(`charges ${endpoint} at WaveSpeed's quoted price`, async () => {
+      const pricing = endpoints.get(endpoint);
+      expect(pricing, `no WaveSpeed binding for ${endpoint}`).toBeDefined();
+      const { base_price, formula, discount_rate } = pricing!;
+      expect(await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, charged.input, {})).toBeCloseTo(charged.usd, 6);
     });
   }
 });
