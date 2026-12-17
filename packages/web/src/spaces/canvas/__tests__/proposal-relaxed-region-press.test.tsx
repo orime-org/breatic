@@ -348,3 +348,44 @@ describe('Apply and run from mainland China is judged by the requests the run wo
     expect(toast.warning).not.toHaveBeenCalledWith(t(REFUSED));
   });
 });
+
+describe('Apply and run from mainland China on a card that also places new nodes', () => {
+  it('is refused when, after Apply, the user turns relaxed moderation on for the new node the card placed', async () => {
+    const hero = seed('loose', { loose: {} });
+    const card = onExisting(hero, 'loose', { rerun: true, name: 'Hero night' });
+    const added = { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'loose', takesPrompt: true, params: {} } as Node;
+    mount({ ...card, nodes: [...card.nodes, added] }, plan({ inMainlandChina: true }));
+    await applyFirst(hero);
+    const sky = canvasSpace.nodesLandedBy(PID, SID, 'call-1').get(1)?.nodeId;
+    expect(sky).toBeDefined();
+    expect(sky).not.toBe(hero);
+    canvasSpace.setNodeMode(PID, SID, sky as string, 't2i', 'loose', { loose: { relaxed_moderation: true } });
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(t(REFUSED)));
+    expect(createRun).not.toHaveBeenCalled();
+    await expectFreed();
+  });
+
+  it('runs when a node with relaxed moderation on is only the source of a new node the card generates', async () => {
+    const hero = seed('loose', { loose: { relaxed_moderation: true } });
+    const proposal: CanvasProposal = {
+      nodes: [
+        { existing: hero, role: 'source', type: 'image', name: 'Hero' } as Node,
+        { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'loose', takesPrompt: true, params: {} } as Node,
+      ],
+      edges: [{ fromIndex: 0, toIndex: 1 }],
+      rationale: 'Build on the hero shot',
+      spaceId: SID,
+      spaceName: 'Board',
+    } as CanvasProposal;
+    mount(proposal, plan({ inMainlandChina: true }));
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(runSentRelaxed()).toBe(false);
+    expect(toast.warning).not.toHaveBeenCalledWith(t(REFUSED));
+  });
+});
