@@ -20,6 +20,7 @@ import {
   isModelTool,
   localParamLabelKey,
   outputsOf,
+  noteKeyOf,
   pickedCellsOf,
   promptOf,
   UPRIGHT,
@@ -471,6 +472,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   // one that holds Run back is the tool's main input, drawn before the params.
   // The picked way's prompt box, which a way without one does not draw (inner#2441).
   const box = promptOf(spec, params);
+  const note = noteKeyOf(spec, params);
   const promptFirst = box?.defaultText === undefined;
   const promptArea = box !== undefined ? (
     <Textarea
@@ -707,9 +709,9 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
               ) : null}
             </>
           )}
-          {spec.noteKey === undefined ? null : (
+          {note === undefined ? null : (
             <p data-testid='mini-tool-note' className='text-xs text-muted-foreground'>
-              {t(spec.noteKey)}
+              {t(note)}
             </p>
           )}
           {/* A tool with ways to run says which nodes the picked one makes (inner#2082). */}

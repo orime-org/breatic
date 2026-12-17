@@ -1918,7 +1918,7 @@ models:
         model_id: wavespeed-ai/video-restorer
         prompt_field: prompt
         params:
-          mode:
+          repair:
             field: mode
           target_resolution:
             field: target_resolution

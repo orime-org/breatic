@@ -1123,7 +1123,16 @@
         "vocal_gender": "Vocal gender",
         "max_mode": "Max mode",
         "continue_at": "Continue from",
-        "draft": "Draft"
+        "draft": "Draft",
+        "desired_increase": "Scale",
+        "upscale_factor": "Scale",
+        "preserve_alpha": "Keep transparent background",
+        "force_background_removal": "Refine edges",
+        "autocrop": "Crop to object",
+        "repair": "Repair",
+        "fps": "Frame rate",
+        "save_audio": "Keep original sound",
+        "method": "Way"
       },
       "paramField": {
         "speaker": "Name",
@@ -1402,8 +1411,22 @@
         "remove-bg": {
           "label": "Remove background"
         },
+        "extract": {
+          "label": "Extract object",
+          "prompt": "What to cut out, e.g. the red car; leave empty for the main subject"
+        },
         "upscale": {
-          "label": "Upscale"
+          "label": "Upscale",
+          "variant": {
+            "detail": "Detail",
+            "natural": "Natural texture",
+            "lossless": "Lossless (no repainting, keeps transparency)"
+          },
+          "note": {
+            "detail": "Adds more detail as it enlarges.",
+            "natural": "Keeps textures and edges natural as it enlarges.",
+            "lossless": "Only raises the resolution; the picture stays the same and transparency can be kept."
+          }
         },
         "inpaint": {
           "label": "Inpaint",
@@ -1469,7 +1492,13 @@
       },
       "video": {
         "upscale": {
-          "label": "Upscale"
+          "label": "Upscale",
+          "variant": {
+            "standard": "Standard",
+            "degraded": "Degraded footage (blurry or heavily compressed)",
+            "creative": "Creative (adds detail from a prompt, up to 20 s)"
+          },
+          "prompt": "What detail to bring out; optional"
         },
         "interpolate": {
           "label": "Interpolate"
@@ -1566,6 +1595,17 @@
         },
         "translate": {
           "label": "Translate video"
+        },
+        "restore": {
+          "label": "Restore video",
+          "prompt": "Describe the scene, optional; for old film, give the period, place and colours"
+        },
+        "replace": {
+          "label": "Replace person",
+          "slot": {
+            "characters": "Pick one to three pictures of the character"
+          },
+          "prompt": "Optional; by default the character goes into the video with its original motion"
         }
       },
       "audio": {
@@ -3861,6 +3901,7 @@
       "ERASE": "ERASE",
       "EXPAND": "EXPAND",
       "EXTEND": "EXTEND",
+      "EXTRACT": "EXTRACT",
       "FRAME": "FRAME",
       "FX": "FX",
       "GRID": "GRID",
@@ -3882,6 +3923,8 @@
       "PERCUSSION": "PERCUSSION",
       "PITCH": "PITCH",
       "RELIGHT": "RELIGHT",
+      "REPLACE": "REPLACE",
+      "RESTORE": "RESTORE",
       "RESTYLE": "RESTYLE",
       "RETAKE": "RETAKE",
       "REVERB": "REVERB",

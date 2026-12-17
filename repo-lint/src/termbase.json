@@ -232,8 +232,12 @@
       "canvas.miniTool.image.angle.prompt",
       "canvas.miniTool.image.relight.prompt",
       "canvas.miniTool.image.restyle.prompt",
+      "canvas.miniTool.image.upscale.note.detail",
+      "canvas.miniTool.video.upscale.variant.creative",
       "canvas.shortcuts.row.toggleSelect",
+      "model-catalog:descriptions.flux-3-video-upscale",
       "model-catalog:descriptions.seedance-2.5-video-extend",
+      "model-catalog:values.Add detail",
       "server.mail.credit_arrival.lead_compensation",
       "server.mail.credit_arrival.lead_enterprise",
       "server.mail.credit_arrival.lead_gift",
@@ -438,6 +442,8 @@
     "family": "restore",
     "en": "(?:\\bcredits (were |have been )?restored\\b)|(?:\\brestor(e|es|ed|ing)\\b)",
     "except": [
+      "canvas.miniTool.video.restore.label",
+      "canvas.nodeNamePrefix.RESTORE",
       "chat.agent.roleEditor.restore",
       "credits.refundReason.restored",
       "notifications.headline.creditRefundRestored",
@@ -2461,6 +2467,7 @@
       "canvas.generatePanel.removeLeftAudio",
       "canvas.generatePanel.selectLeftAudioFromCanvas",
       "canvas.miniTool.image.expand.prompt",
+      "canvas.miniTool.image.extract.prompt",
       "canvas.miniTool.param.pan.label",
       "canvas.miniTool.videoUI.expandPrompt",
       "canvas.miniTool.videoUI.trackingPrompt",
@@ -2626,6 +2633,7 @@
     "keys": [
       "canvas.generatePanel.relaxedModeration.mailBody",
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
+      "canvas.miniTool.video.replace.label",
       "canvas.miniTool.videoUI.dialoguePairs",
       "canvas.miniTool.videoUI.identifyingPeople",
       "canvas.miniTool.videoUI.lipSyncTrackingRange",
@@ -2754,6 +2762,7 @@
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "canvas.template.name-as-world-typography.description",
       "canvas.template.name-as-world-typography.name",
+      "model-catalog:descriptions.bria-extract-object",
       "server.chat.selected_nodes_too_many",
       "studio.container.members.inviteEmailPlaceholder"
     ],
@@ -2967,6 +2976,7 @@
       "canvas.generatePanel.errorNoFirstFrame",
       "canvas.generatePanel.firstFrame",
       "canvas.generatePanel.mode.first_last",
+      "canvas.generatePanel.param.fps",
       "canvas.generatePanel.removeEndFrame",
       "canvas.generatePanel.removeFirstFrame",
       "canvas.generatePanel.selectEndFrameFromCanvas",
@@ -3115,6 +3125,7 @@
     "id": "subject",
     "sense": "subject: the person or thing a template films",
     "keys": [
+      "canvas.miniTool.image.extract.prompt",
       "canvas.template.fisheye-clone-pov.description",
       "canvas.template.fisheye-clone-pov.input.subject.name",
       "canvas.template.fisheye-clone-pov.input.subject.note",
@@ -4109,6 +4120,7 @@
     "en": "\\bcolou?rs?\\b",
     "except": [
       "canvas.miniTool.image.restyle.prompt",
+      "canvas.miniTool.video.restore.prompt",
       "canvas.template.era-walkthrough-montage.node.widescreen.name",
       "canvas.template.era-walkthrough-montage.prompt#note",
       "canvas.template.variant-carousel-ad.description",
@@ -4117,6 +4129,7 @@
       "canvas.template.variant-carousel-ad.input.variant-3.note",
       "canvas.template.variant-carousel-ad.name",
       "chat.agent.roleDesc.art_director",
+      "model-catalog:values.Old film (worn film to clean colour)",
       "template-styles:canvas.template.styleSet.film-styles.style.bw-colour-accent.name",
       "template-styles:canvas.template.styleSet.film-styles.style.gongbi-silk.name"
     ]
@@ -4293,6 +4306,8 @@
     "family": "wire",
     "en": "(?:\\b(wire[sd]?|wiring|connect(s|ed|ing)?)\\b)|(?:\\b(wires?|connections?|edges?)\\b)",
     "except": [
+      "canvas.generatePanel.param.force_background_removal",
+      "canvas.miniTool.image.upscale.note.natural",
       "canvas.miniTool.videoUI.connectionUnavailable",
       "connection.banner.disconnected.text",
       "membership.card.connections",
@@ -4671,6 +4686,8 @@
     "family": "scale",
     "en": "\\bscal(e|es|ed|ing)\\b",
     "except": [
+      "canvas.generatePanel.param.desired_increase",
+      "canvas.generatePanel.param.upscale_factor",
       "membership.contactEnterprise",
       "membership.tierNote",
       "timeline.edit.scaleX",
@@ -5351,6 +5368,7 @@
     "sense": "sound: audio heard with a video or scene (not sound effects)",
     "keys": [
       "canvas.generatePanel.param.keep_original_sound",
+      "canvas.generatePanel.param.save_audio",
       "canvas.generatePanel.selectSoundVideoFromCanvas",
       "canvas.generatePanel.sfxPromptPlaceholder",
       "canvas.task.failure.no_audio_track",
@@ -5693,6 +5711,9 @@
     "family": "texture",
     "en": "\\btextures?\\b",
     "except": [
+      "canvas.miniTool.image.upscale.note.natural",
+      "canvas.miniTool.image.upscale.variant.natural",
+      "model-catalog:descriptions.clarity-flux-upscaler",
       "template-styles:canvas.template.styleSet.film-styles.style.linen-postcard.name"
     ]
   },
@@ -6115,7 +6136,10 @@
       "zh-TW": [
         "canvas.template.goal.drama"
       ]
-    }
+    },
+    "except": [
+      "canvas.miniTool.video.restore.prompt"
+    ]
   },
   {
     "id": "scene-2",
@@ -6351,6 +6375,7 @@
     "except": [
       "canvas.miniTool.audio.eq.preset.bass_cut",
       "canvas.miniTool.audio.eq.preset.treble_cut",
+      "canvas.miniTool.image.extract.prompt",
       "canvas.miniTool.video.lip-sync.syncMode.cut_off",
       "canvas.miniTool.videoUI.transitionCut",
       "canvas.template.beat-synced-music-clip.description",
@@ -7199,6 +7224,8 @@
       "canvas.generatePanel.selectCharacterImageFromCanvas",
       "canvas.miniTool.video.animate.slot.character",
       "canvas.miniTool.video.motion.slot.character",
+      "canvas.miniTool.video.replace.prompt",
+      "canvas.miniTool.video.replace.slot.characters",
       "canvas.template.3d-cartoon-short.description",
       "canvas.template.3d-cartoon-short.node.design.name",
       "canvas.template.3d-cartoon-short.prompt#note",
@@ -7296,6 +7323,7 @@
       "chat.empty.role.screenwriter.quick.q4",
       "model-catalog:descriptions.dreamactor-v2",
       "model-catalog:descriptions.happywan-motion-control",
+      "model-catalog:descriptions.p-video-replace",
       "model-catalog:voices.Callum",
       "spaces.document.extract.empty.character",
       "spaces.document.rail.extract.character",
@@ -8540,6 +8568,7 @@
       "canvas.generatePanel.selectDrivingVideoFromCanvas",
       "canvas.miniTool.video.motion.label",
       "canvas.miniTool.video.motion.prompt",
+      "canvas.miniTool.video.replace.prompt",
       "canvas.nodeNamePrefix.MOTION",
       "model-catalog:values.Motion Control"
     ],
@@ -8638,6 +8667,7 @@
     "en": "(?:\\b(places|locations)\\b)|(?:\\bplac(e|ed|ing)\\b(?! of))|(?:\\bplaces?\\b)",
     "except": [
       "auth.recovery.ack",
+      "canvas.miniTool.video.restore.prompt",
       "studio.container.credits.spendCap.invalidAmount"
     ]
   },
@@ -8838,7 +8868,11 @@
       ]
     },
     "family": "object",
-    "en": "(?:\\bobject(-carried)?\\b)|(?:\\bobject\\b)|(?:\\bobjects?\\b)"
+    "en": "(?:\\bobject(-carried)?\\b)|(?:\\bobject\\b)|(?:\\bobjects?\\b)",
+    "except": [
+      "canvas.generatePanel.param.autocrop",
+      "canvas.miniTool.image.extract.label"
+    ]
   },
   {
     "id": "object-2",
@@ -9005,10 +9039,16 @@
     "sense": "detail: a small visual part of a subject or image, and how much fine detail an image has",
     "keys": [
       "canvas.miniTool.adjustGroup.detail",
+      "canvas.miniTool.image.upscale.note.detail",
+      "canvas.miniTool.image.upscale.variant.detail",
+      "canvas.miniTool.video.upscale.prompt",
+      "canvas.miniTool.video.upscale.variant.creative",
       "canvas.template.character-bible.description",
       "canvas.template.costume-sheet.description",
       "canvas.template.try-on-still.description",
+      "model-catalog:descriptions.flux-3-video-upscale",
       "model-catalog:descriptions.seedream-v5.5-text-to-image",
+      "model-catalog:values.Add detail",
       "model-catalog:values.More detail"
     ],
     "approved": {

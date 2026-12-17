@@ -101,7 +101,7 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "bria-extract-object": ["image", "force_background_removal", "autocrop"],
   "clarity-flux-upscaler": ["image", "target_megapixels", "creativity"],
   "bria-increase-resolution": ["image", "desired_increase", "preserve_alpha"],
-  "video-restorer": ["video", "mode", "target_resolution"],
+  "video-restorer": ["video", "repair", "target_resolution"],
   "flashvsr": ["video", "target_resolution"],
   "flux-3-video-upscale": ["video", "upscale_factor", "creativity"],
   "p-video-replace": ["video", "images", "resolution", "fps", "save_audio"],

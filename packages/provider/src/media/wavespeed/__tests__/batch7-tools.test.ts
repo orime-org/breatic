@@ -73,8 +73,8 @@ describe("batch 7 tool bindings", () => {
     });
   });
 
-  it("sends the restore mode, size and scene line", () => {
-    expect(bodyOf("video-restorer", { video: VIDEO, mode: "old_film" }, "a city street in the 1950s")).toEqual({
+  it("sends what to repair as the restorer's mode, with the size and scene line", () => {
+    expect(bodyOf("video-restorer", { video: VIDEO, repair: "old_film" }, "a city street in the 1950s")).toEqual({
       video: VIDEO, mode: "old_film", target_resolution: "720p", prompt: "a city street in the 1950s",
     });
   });

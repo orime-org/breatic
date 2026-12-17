@@ -159,6 +159,18 @@ export function promptOf(spec: MiniToolSpec, params: Readonly<Record<string, unk
 }
 
 /**
+ * The line the panel shows under the settings: the picked way's own, or the tool's.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
+ * @returns The message key, or undefined when there is none.
+ */
+export function noteKeyOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): string | undefined {
+  if (!isModelTool(spec) || spec.variant === undefined) return spec.noteKey;
+  const way = spec.variant.options.find((option) => option.value === (params[spec.variant!.key] ?? spec.variant!.default));
+  return way?.noteKey ?? spec.noteKey;
+}
+
+/**
  * The param a tool's chosen way to run is sent under.
  * @param spec - The tool.
  * @returns The key, or undefined for a tool that offers no choice.

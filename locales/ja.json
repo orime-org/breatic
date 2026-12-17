@@ -238,7 +238,7 @@
       "foreignSource": "このファイルは処理できません。",
       "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
       "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-      "sourceFormat": "このツールは {formats} ファイルのみ処理できます。",
+      "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
       "resultTooLarge": "この画像は大きすぎるため、この倍率では拡大できません。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、結合できません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -1102,7 +1102,16 @@
         "vocal_gender": "ボーカルの性別",
         "max_mode": "最高音質モード",
         "continue_at": "続きの開始位置",
-        "draft": "ドラフト"
+        "draft": "ドラフト",
+        "desired_increase": "倍率",
+        "upscale_factor": "倍率",
+        "preserve_alpha": "背景透過を保持",
+        "force_background_removal": "輪郭を整える",
+        "autocrop": "オブジェクトの大きさにトリミング",
+        "repair": "修復内容",
+        "fps": "フレームレート",
+        "save_audio": "元の音を保持",
+        "method": "方式"
       },
       "paramField": {
         "speaker": "名前",
@@ -1402,8 +1411,22 @@
         "remove-bg": {
           "label": "背景を削除"
         },
+        "extract": {
+          "label": "名前で切り抜き",
+          "prompt": "切り抜くもの（例：赤い車）。空欄なら主な被写体"
+        },
         "upscale": {
-          "label": "アップスケール"
+          "label": "アップスケール",
+          "variant": {
+            "detail": "細部強化",
+            "natural": "自然な質感",
+            "lossless": "ロスレス（描き直さず、背景透過を保持）"
+          },
+          "note": {
+            "detail": "拡大時に細部を補います。",
+            "natural": "拡大時に自然な質感と輪郭を保ちます。",
+            "lossless": "解像度だけを上げ、画像の内容は変わりません。背景透過も保持できます。"
+          }
         },
         "inpaint": {
           "label": "部分修正",
@@ -1469,7 +1492,13 @@
       },
       "video": {
         "upscale": {
-          "label": "アップスケール"
+          "label": "アップスケール",
+          "variant": {
+            "standard": "標準",
+            "degraded": "劣化素材（ぼやけや強い圧縮のある動画）",
+            "creative": "クリエイティブ（プロンプトで細部を補う、20 秒以内）"
+          },
+          "prompt": "補いたい細部（任意）"
         },
         "interpolate": {
           "label": "フレーム補間"
@@ -1566,6 +1595,17 @@
         },
         "translate": {
           "label": "動画を翻訳"
+        },
+        "restore": {
+          "label": "動画修復",
+          "prompt": "画面の内容（任意）。古いフィルムの場合は年代・場所・色を書いてください"
+        },
+        "replace": {
+          "label": "人物置き換え",
+          "slot": {
+            "characters": "キャラクターの画像を 1〜3 枚選んでください"
+          },
+          "prompt": "任意。空欄ならデフォルトで、キャラクターを元の動きのまま動画に入れます"
         }
       },
       "audio": {
@@ -1752,7 +1792,7 @@
         "ratioTooLarge": "この画像は拡張できる最大サイズを超えます",
         "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
         "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
-        "sourceFormat": "このツールは {formats} ファイルのみ処理できます。",
+        "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
         "noUsableFactor": "この画像は大きすぎるため、この方法では拡大できません。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
@@ -3861,6 +3901,7 @@
       "ERASE": "消去",
       "EXPAND": "拡張",
       "EXTEND": "延長",
+      "EXTRACT": "切り抜き",
       "FRAME": "フレーム",
       "FX": "効果音",
       "GRID": "グリッド",
@@ -3882,6 +3923,8 @@
       "PERCUSSION": "パーカッション",
       "PITCH": "ピッチ",
       "RELIGHT": "ライティング",
+      "REPLACE": "置き換え",
+      "RESTORE": "修復",
       "RESTYLE": "スタイル変換",
       "RETAKE": "撮り直し",
       "REVERB": "リバーブ",

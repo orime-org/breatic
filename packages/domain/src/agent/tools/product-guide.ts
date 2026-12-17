@@ -1747,12 +1747,21 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.grid.pickNone"))} while every tile is picked and ` +
       `${quoted(t("canvas.miniTool.grid.pickAll"))} otherwise. Changing the rows or columns, or the picture ` +
       "changing, picks every tile again. The upward-arrow button stays greyed out at 1 by 1 and while no tile is picked. " +
-      `${quoted(t("canvas.miniTool.image.upscale.label"))} for a picture offers ` +
+      `${quoted(t("canvas.miniTool.image.upscale.label"))} for a picture first asks ${quoted(t("canvas.generatePanel.param.method"))}: ` +
+      `${quoted(t("canvas.miniTool.image.upscale.variant.detail"))}, ${quoted(t("canvas.miniTool.image.upscale.variant.natural"))} or ` +
+      `${quoted(t("canvas.miniTool.image.upscale.variant.lossless"))}, with a line under the settings saying what the picked way does, ` +
+      "and the settings below change with the way. The first two offer " +
       `three output sizes, 2K, 4K and 8K, each showing the pixel size it comes to on that picture (its long edge ` +
       "becomes 2048, 4096 or 8192); a size no larger than the picture, or past what the model makes, is greyed out, " +
       `and when none can be used pressing the upward-arrow button says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
-      "detail of its own. " +
+      `detail of its own. ${quoted(t("canvas.miniTool.image.upscale.variant.lossless"))} asks ` +
+      `${quoted(t("canvas.generatePanel.param.desired_increase"))}, 2x or 4x, a factor that would make the picture larger than ` +
+      "8192 by 8192 pixels greyed out (when both are, pressing the upward-arrow button says " +
+      `${quoted(t("canvas.miniTool.panel.noUsableFactor"))}), and has a ${quoted(t("canvas.generatePanel.param.preserve_alpha"))} switch. ` +
+      `${quoted(t("canvas.miniTool.image.extract.label"))} cuts one thing out of a picture onto a transparent background: its box ` +
+      "takes what to cut out, and left empty it cuts out the main subject; " +
+      `${quoted(t("canvas.generatePanel.param.force_background_removal"))} and ${quoted(t("canvas.generatePanel.param.autocrop"))} are switches. ` +
       `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
       "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
       "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
@@ -1796,6 +1805,20 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
       `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
+      `${quoted(t("canvas.miniTool.video.upscale.label"))} for a video first asks ${quoted(t("canvas.generatePanel.param.method"))}: ` +
+      `${quoted(t("canvas.miniTool.video.upscale.variant.standard"))} and ${quoted(t("canvas.miniTool.video.upscale.variant.degraded"))} ` +
+      `take ${quoted(t("canvas.generatePanel.param.target_resolution"))} and a clip no longer than ten minutes; ` +
+      `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
+      `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
+      "clip of up to 20 seconds and 50 MB; on another clip pressing the upward-arrow button says why. " +
+      `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a video without enlarging it: ` +
+      `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
+      "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +
+      `${quoted(t("canvas.miniTool.video.replace.label"))} puts the character from one to three pictures, picked from the canvas, in place of the ` +
+      "person in the video, keeping its motion, timing and sound; it has " +
+      `${quoted(t("canvas.generatePanel.param.resolution"))}, ${quoted(t("canvas.generatePanel.param.fps"))} and ` +
+      `${quoted(t("canvas.generatePanel.param.save_audio"))}, and a box for how to place the character that can be left empty. ` +
+      "Each of these makes one new node. " +
       `${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
       "sounds on a sound node. Opened from the menu of several selected clips (see the Node menus section), it lists " +
       "them as they lie on the canvas, left to right and, in one column, top to bottom; opened from one node's " +

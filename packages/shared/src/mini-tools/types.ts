@@ -277,6 +277,8 @@ export interface MiniToolVariantOption {
   readonly outputs: readonly MiniToolOutput[];
   readonly params?: readonly MiniToolModelParam[];
   readonly prompt?: MiniToolPrompt;
+  /** A line the panel shows under the settings while this way is picked. */
+  readonly noteKey?: string;
 }
 
 /**

@@ -238,7 +238,7 @@
       "foreignSource": "이 파일은 처리할 수 없습니다.",
       "sourceTooLong": "이 도구는 {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
       "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
-      "sourceFormat": "이 도구는 {formats} 파일만 처리합니다.",
+      "sourceFormat": "이 도구는 {formats} 형식의 파일만 처리합니다.",
       "resultTooLarge": "이 이미지는 너무 커서 이 배율로 확대할 수 없습니다.",
       "clipsTooLarge": "이 클립들은 합친 크기가 너무 커서 이어 붙일 수 없습니다.",
       "joinClipCount": "이어 붙이기는 클립 2~{max}개까지 할 수 있습니다.",
@@ -1102,7 +1102,16 @@
         "vocal_gender": "보컬 성별",
         "max_mode": "최고 음질 모드",
         "continue_at": "이어서 시작할 위치",
-        "draft": "초안"
+        "draft": "초안",
+        "desired_increase": "배율",
+        "upscale_factor": "배율",
+        "preserve_alpha": "투명 배경 유지",
+        "force_background_removal": "가장자리 정리",
+        "autocrop": "개체 크기로 자르기",
+        "repair": "복원 유형",
+        "fps": "프레임 레이트",
+        "save_audio": "원본 소리 유지",
+        "method": "방식"
       },
       "paramField": {
         "speaker": "이름",
@@ -1402,8 +1411,22 @@
         "remove-bg": {
           "label": "배경 제거"
         },
+        "extract": {
+          "label": "이름으로 잘라내기",
+          "prompt": "잘라낼 대상(예: 빨간 차). 비워 두면 주요 피사체"
+        },
         "upscale": {
-          "label": "업스케일"
+          "label": "업스케일",
+          "variant": {
+            "detail": "디테일 강화",
+            "natural": "자연스러운 질감",
+            "lossless": "무손실(다시 그리지 않고 투명 배경 유지)"
+          },
+          "note": {
+            "detail": "확대하면서 디테일을 더합니다.",
+            "natural": "확대하면서 자연스러운 질감과 가장자리를 유지합니다.",
+            "lossless": "해상도만 높이고 이미지 내용은 그대로입니다. 투명 배경도 유지할 수 있습니다."
+          }
         },
         "inpaint": {
           "label": "부분 수정",
@@ -1469,7 +1492,13 @@
       },
       "video": {
         "upscale": {
-          "label": "업스케일"
+          "label": "업스케일",
+          "variant": {
+            "standard": "표준",
+            "degraded": "열화 영상(흐릿하거나 압축이 심한 영상)",
+            "creative": "크리에이티브(프롬프트로 디테일 추가, 20초 이내)"
+          },
+          "prompt": "더할 디테일(선택)"
         },
         "interpolate": {
           "label": "프레임 보간"
@@ -1566,6 +1595,17 @@
         },
         "translate": {
           "label": "동영상 번역"
+        },
+        "restore": {
+          "label": "동영상 복원",
+          "prompt": "화면 내용(선택). 오래된 필름은 시대, 장소, 색을 적어 주세요"
+        },
+        "replace": {
+          "label": "인물 바꾸기",
+          "slot": {
+            "characters": "캐릭터 이미지를 1~3장 선택하세요"
+          },
+          "prompt": "선택 사항. 비워 두면 기본으로 원본 동작 그대로 캐릭터를 동영상에 넣습니다"
         }
       },
       "audio": {
@@ -1752,7 +1792,7 @@
         "ratioTooLarge": "확장으로 만들 수 있는 최대 이미지 크기를 넘습니다",
         "sourceTooLong": "이 도구는 {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
         "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
-        "sourceFormat": "이 도구는 {formats} 파일만 처리합니다.",
+        "sourceFormat": "이 도구는 {formats} 형식의 파일만 처리합니다.",
         "noUsableFactor": "이 이미지는 너무 커서 이 방식으로는 확대할 수 없습니다.",
         "joinClips": "클립 · 순서대로 이어 붙임, 드래그해 순서 변경",
         "joinCrossfadeCap": "최대 {cap}초: 가장 짧은 클립({shortest}초)의 절반",
@@ -3861,6 +3901,7 @@
       "ERASE": "지우기",
       "EXPAND": "확장",
       "EXTEND": "연장",
+      "EXTRACT": "잘라내기",
       "FRAME": "프레임",
       "FX": "효과음",
       "GRID": "격자",
@@ -3882,6 +3923,8 @@
       "PERCUSSION": "퍼커션",
       "PITCH": "피치",
       "RELIGHT": "조명변경",
+      "REPLACE": "바꾸기",
+      "RESTORE": "복원",
       "RESTYLE": "스타일변환",
       "RETAKE": "재촬영",
       "REVERB": "리버브",

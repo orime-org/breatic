@@ -3212,11 +3212,11 @@ models:
     generation_time: 120
     icon: "video-restorer"
     params:
-      mode:
+      repair:
         description: "What to repair"
         default: "decompress"
         values: ["decompress", "deblur", "old_film"]
-        value_labels: {"decompress": "Compression", "deblur": "Out of focus", "old_film": "Old film"}
+        value_labels: {"decompress": "Compression artifacts (blocks, banding)", "deblur": "Out-of-focus blur", "old_film": "Old film (worn film to clean colour)"}
         fill: "tool"
       target_resolution:
         description: "Output resolution"
@@ -3282,7 +3282,7 @@ models:
         description: "Precise stays with the source, creative adds detail"
         default: 1
         values: [0, 1]
-        value_labels: {0: "Precise", 1: "Creative"}
+        value_labels: {0: "Faithful", 1: "Add detail"}
         fill: "tool"
       upscale_factor:
         description: "How many times larger"
@@ -3310,8 +3310,7 @@ models:
     usage:
       strengths: "Pruna's P-Video Replace places reference subjects into a source video while preserving the original motion and timing, with the audio kept or dropped. It takes one to three reference pictures and an optional instruction on how to place them."
       limits: "Output is 720p or 1080p; the frame rate can stay as the source or be set to 24 or 48. Input length and size limits are not stated on the endpoint page."
-      inputs:
-        images: "One to three pictures of the character that goes into the video."
+      inputs: {}
       prompt: "Optional: how the character should be placed into the video."
       sources:
         - "https://wavespeed.ai/models/pruna-ai/p-video/replace/llms.txt"
@@ -3331,7 +3330,7 @@ models:
         min_items: 1
         max_items: 3
         accepts: "image"
-        fill: "canvas"
+        fill: "tool"
       resolution:
         description: "Output resolution"
         default: "720p"

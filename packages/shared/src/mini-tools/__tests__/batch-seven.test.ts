@@ -10,6 +10,7 @@ import {
   miniToolPrompt,
   miniToolRequestSchema,
   modelOf,
+  noteKeyOf,
   outputsOf,
   paramsOf,
   promptOf,
@@ -59,7 +60,7 @@ describe("batch-seven tools", () => {
 
   it("lets the restore tool pick a mode and an output size, with an optional scene line", () => {
     const restore = modelTool("video.restore");
-    expect(toolParamKeys(restore)).toEqual(["mode", "target_resolution"]);
+    expect(toolParamKeys(restore)).toEqual(["repair", "target_resolution"]);
     expect(restore.prompt).toBeDefined();
   });
 });
@@ -100,6 +101,13 @@ describe("upscale ways", () => {
     const video = modelTool("video.upscale");
     expect(toolParamKeys(video, { method: "creative" })).toEqual(["upscale_factor", "creativity", "method"]);
     expect(toolParamKeys(video, { method: "degraded" })).toEqual(["target_resolution", "method"]);
+  });
+
+  it("says under the settings what each image way does, and nothing under the video ways", () => {
+    const image = modelTool("image.upscale");
+    expect(noteKeyOf(image, {})).toBe("canvas.miniTool.image.upscale.note.detail");
+    expect(noteKeyOf(image, { method: "lossless" })).toBe("canvas.miniTool.image.upscale.note.lossless");
+    expect(noteKeyOf(modelTool("video.upscale"), { method: "creative" })).toBeUndefined();
   });
 
   it("offers the 2K, 4K and 8K sizes on both megapixel ways", () => {
