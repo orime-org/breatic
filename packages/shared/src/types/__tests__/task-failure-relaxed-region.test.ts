@@ -3,7 +3,7 @@
 
 /**
  * A run with relaxed moderation on, pressed in mainland China, is refused with a cause of its own (inner#2429), which
- * the user reads in their own language, the Chinese sentence in the user's own words.
+ * the user reads in their own language, the Chinese sentence as the maintainer worded it.
  */
 
 import { readFileSync } from "node:fs";
@@ -40,7 +40,7 @@ describe("the mainland China refusal of relaxed moderation", () => {
     expect((sentence as string).length).toBeGreaterThan(0);
   });
 
-  it("says in Chinese exactly what the user asked it to say", () => {
+  it("says in Chinese exactly the sentence the maintainer set", () => {
     expect(sentenceIn("zh-CN")).toBe("中国大陆用户不可以使用宽松审核");
   });
 });
