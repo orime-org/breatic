@@ -730,6 +730,8 @@ function VideoGeneratePanelBody({
   const draftFinal = React.useMemo(
     () => (nodeDraft !== undefined && finalModel !== undefined && validDays !== undefined ? (
       <DraftFinalStrip
+        // A draft of another family offers another final: its strip starts over from that final's own resolution.
+        key={finalModel.name}
         projectId={projectId}
         spaceId={spaceId}
         nodeId={nodeId}

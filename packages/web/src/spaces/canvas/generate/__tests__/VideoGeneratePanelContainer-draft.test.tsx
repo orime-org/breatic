@@ -379,6 +379,23 @@ describe('the strip of a Kling 4.5 draft makes the Kling 4.5 final (inner#2425)'
     expect(create.mock.calls[0]?.[0]).toMatchObject({ model: KLING_FINAL, params: { draft_of: { taskId: 'task-k', resultIndex: 0 }, resolution: '1080p' } });
   });
 
+  it('offers the Kling final\'s own resolution once the node\'s draft turns from a Seedance one into a Kling one', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    const view = await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
+    fireEvent.click(within(await screen.findByTestId('draft-final-resolution')).getByText('4K'));
+
+    act(() => {
+      const node = nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target');
+      getDoc(docName.canvasSpace('p', 's')).transact(() => node?.set('draft', klingDraft));
+    });
+    view.rerender(panelTree({ draft: klingDraft }));
+
+    await waitFor(() => expect(within(screen.getByTestId('draft-final-strip')).queryByText('4K')).toBeNull());
+    fireEvent.click(screen.getByTestId('draft-final-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ model: KLING_FINAL, params: { resolution: '1080p' } });
+  });
+
   it('makes the Seedance 2.5 final of a draft written before drafts named their final', async () => {
     const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
     await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
