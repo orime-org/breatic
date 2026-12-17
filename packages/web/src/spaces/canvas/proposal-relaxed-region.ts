@@ -8,11 +8,10 @@
  */
 
 import { runsOnRun, type CanvasProposal, type ModelCatalog } from '@breatic/shared';
-import { catalogEntryOf } from '@breatic/shared/mini-tools';
 import type { KeyPlan } from '@web/data/api/byok';
 import { modelByModeWith, readCanvasGraph, type CanvasNodeView } from '@web/data/yjs/canvas-space';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
-import { relaxedRefusedHere, withGatewayParams } from '@web/spaces/canvas/generate/gateway-params';
+import { relaxedRefusedHere } from '@web/spaces/canvas/generate/gateway-params';
 import { taskRequestForNode, type FirstVoiceOf } from '@web/spaces/canvas/generate/node-task-request';
 import { landedGeneration, namedExisting, withCurrentProposalModels } from '@web/spaces/canvas/use-node-creation';
 
@@ -29,8 +28,8 @@ export interface LandingTarget {
  * Whether any step the card runs would send relaxed moderation from mainland China, judged by the very request the
  * run sends for it (`runStepsFor` builds each with {@link taskRequestForNode}) on the canvas as this landing leaves
  * it: a node the card has already landed as it stands now, which a press again does not write; a node already on the
- * canvas with the mode, model and records placement writes on it. A new node has no record but the card's params,
- * which go through {@link withGatewayParams} as its request's do.
+ * canvas with the mode, model and records placement writes on it. A new node holds only the card's params, which
+ * never ask relaxed moderation: the Agent's catalog leaves the switch out (`mode-catalog.ts`, inner#2376).
  * @param asked - The card's group.
  * @param target - The canvas and what requests are built with.
  * @param landed - The card's steps already on the canvas from an earlier press, by index.
@@ -59,9 +58,6 @@ export function landingRefusedHere(asked: CanvasProposal, target: LandingTarget,
   return proposal.nodes.some((node, i) => {
     if (!runsOnRun(node)) return false;
     const nodeId = landed.get(i)?.nodeId ?? named.get(i)?.nodeId;
-    const params = nodeId === undefined
-      ? node.model === undefined ? {} : withGatewayParams(catalogEntryOf(catalog, node.model), node.params ?? {}, keyPlan)
-      : taskRequestForNode({ ...target, nodeId }, { nodes, edges: live.edges }).params ?? {};
-    return relaxedRefusedHere(params, keyPlan);
+    return nodeId !== undefined && relaxedRefusedHere(taskRequestForNode({ ...target, nodeId }, { nodes, edges: live.edges }).params ?? {}, keyPlan);
   });
 }
