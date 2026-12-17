@@ -8,7 +8,7 @@
  */
 
 import * as React from 'react';
-import { DRAFT_FINAL_MODEL, type DraftInfo, type ModelEntry } from '@breatic/shared';
+import type { DraftInfo, ModelEntry } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { readCanvasGraph } from '@web/data/yjs/canvas-space';
@@ -64,15 +64,19 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
   );
   const onSelect = React.useCallback((value: string | number) => setResolution(String(value)), []);
   const expired = draftDaysLeft(draft, validDays, Date.now()) === 0;
-  const estimateInput = React.useMemo(() => ({
-    params: {
-      resolution,
-      duration: draft.duration,
-      ...(draft.aspectRatio === null ? {} : { aspect_ratio: draft.aspectRatio }),
-      video_seconds: draft.videoSeconds,
-    },
-    prompt: '',
-  }), [resolution, draft.duration, draft.aspectRatio, draft.videoSeconds]);
+  // The final model's own params alone: a Kling 4.5 final reads no ratio and no input video seconds (inner#2425).
+  const estimateInput = React.useMemo(() => {
+    const declared = finalModel.params ?? {};
+    return {
+      params: {
+        resolution,
+        ...('duration' in declared ? { duration: draft.duration } : {}),
+        ...(draft.aspectRatio === null || !('aspect_ratio' in declared) ? {} : { aspect_ratio: draft.aspectRatio }),
+        ...('video_seconds' in declared ? { video_seconds: draft.videoSeconds } : {}),
+      },
+      prompt: '',
+    };
+  }, [resolution, finalModel, draft.duration, draft.aspectRatio, draft.videoSeconds]);
   const { creditText, creditDetail } = useRunCheck(finalModel, estimateInput, creditMultiplier, projectId);
   const running = useGenerating(spaceId, nodeId);
 
@@ -86,7 +90,7 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
       buildPayload: () => {
         const shown = validDraft((readCanvasGraph(projectId, spaceId).nodes.find((n) => n.id === nodeId)?.data as { draft?: unknown } | undefined)?.draft) ?? draft;
         const envelope = buildOverwriteTaskPayload({
-          taskType: 'video', nodeId, projectId, spaceId, model: DRAFT_FINAL_MODEL, params: {}, generation: { mode: 'final', declared: finalModel.params },
+          taskType: 'video', nodeId, projectId, spaceId, model: finalModel.name, params: {}, generation: { mode: 'final', declared: finalModel.params },
         });
         // The draft is named, never its reference: the server and the worker read that from the draft's task.
         return { ...envelope, params: { draft_of: { taskId: shown.taskId, resultIndex: shown.resultIndex }, resolution } };

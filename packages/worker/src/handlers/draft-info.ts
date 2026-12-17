@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a Seedance 2.5 draft's results carry about it (inner#2410): the run's length, ratio and the seconds of video it
- * read, which its final is estimated with, and when its results were written back, one time for all of them; each
- * result adds its place.
+ * What a draft's results carry about it (inner#2410, inner#2425): the run's length, ratio and the seconds of video it
+ * read, which its final is estimated with, the model that makes its final, and when its results were written back, one
+ * time for all of them; each result adds its place.
  */
 
 import { logger } from "@breatic/core";

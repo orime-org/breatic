@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Seedance 2.5 drafts (inner#2410): a final is asked for with `draft_of`, naming the draft's task and result; the
+ * Drafts (inner#2410, inner#2425): a final is asked for with `draft_of`, naming the draft's task and result; the
  * server and the worker each read the draft's reference from that task, so the reference never travels with a request.
+ * Each drafting model names its final model in the catalog (`draft_final`), and a draft's info carries it.
  */
 
 import { z } from "zod";
 
-/** The model that makes a draft's 1080p or 4K final, served only by our gateway. */
-export const DRAFT_FINAL_MODEL = "seedance-2.5-draft-final";
+/** The final of a draft whose info names none: only Seedance 2.5 made drafts before drafts named their final (inner#2425). */
+export const LEGACY_DRAFT_FINAL_MODEL = "seedance-2.5-draft-final";
 
 /** The draft a final is made from: its task and its place among that run's results. */
 export const draftOfSchema = z.strictObject({
@@ -32,4 +33,15 @@ export const draftInfoSchema = z.object({
   duration: z.number().nonnegative(),
   aspectRatio: z.string().max(16).nullable(),
   videoSeconds: z.number().nonnegative(),
+  finalModel: z.string().min(1).max(128).optional(),
 });
+
+/**
+ * The model that makes a draft's final.
+ * @param draft - The draft's info.
+ * @param draft.finalModel - The final model it names, absent on a draft written before drafts named theirs.
+ * @returns The final model's name.
+ */
+export function finalModelOf(draft: { finalModel?: string }): string {
+  return draft.finalModel ?? LEGACY_DRAFT_FINAL_MODEL;
+}

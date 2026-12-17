@@ -15,7 +15,7 @@ import { getStorageAdapter, getUnderstandConfig, getWorkerConfig, logger } from 
 import {
   assetRepo, assetService, createUsageRecorder, draftRefOf, keysById, provider, RESULT_STEP, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
 } from "@breatic/domain";
-import { DRAFT_FINAL_MODEL, draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
+import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
@@ -125,12 +125,12 @@ function generationSent(legacy: LegacyRows): boolean {
 export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const own = { ...task.params };
   for (const field of TASK_FIELDS) delete own[field];
-  // A draft's final names the draft; its reference is read here, on each pickup, and goes to the gateway as `draft`.
-  // No other model names a draft: the server refuses one that does, and nothing is read for it here.
-  if (task.model === DRAFT_FINAL_MODEL) own.draft = await finalDraftRef(own.draft_of);
+  const declared = entryOf(task.modality, task.model);
+  // A draft's final (a model of mode `final`) names the draft; its reference is read here, on each pickup, and goes to
+  // the gateway as `draft`. No other model names a draft: the server refuses one that does, and nothing is read for it.
+  if ((declared as { mode?: unknown }).mode === "final") own.draft = await finalDraftRef(own.draft_of);
   delete own.draft_of;
   const [prompt, , validated] = takePromptAndValidate(own, task.model, (model, params) => validateModelParams(task.modality, model, params));
-  const declared = entryOf(task.modality, task.model);
   const entry = declared as unknown as SendableModel;
   const route: Route = task.params.route === undefined ? { mode: "default" } : routeSchema.parse(task.params.route);
   const studioId = task.projectId === undefined ? null : await assetService.resolveOwnerStudioId(task.projectId);
@@ -202,7 +202,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
 }
 
 /**
- * The gateway's reference to the Seedance 2.5 draft a final names (inner#2410). The server checked it exists when it
+ * The gateway's reference to the draft a final names (inner#2410, inner#2425). The server checked it exists when it
  * admitted the final.
  * @param of - The final's `draft_of` param.
  * @returns The reference.
