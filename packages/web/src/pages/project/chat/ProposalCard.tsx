@@ -189,7 +189,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       if (outcome === 'failed') {
         if (!toldByPage) toast.error(t('chat.proposal.failed'));
       } else if (outcome === 'conflict') {
-        // The canvas named the nodes that changed since the Agent read them (inner#2039).
+        // The canvas has said why it stopped the press (inner#2039, inner#2429).
       } else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
     const placement: ProposalPlacement = { spaceId: target, proposal, card: toolCallId, kind, settle };

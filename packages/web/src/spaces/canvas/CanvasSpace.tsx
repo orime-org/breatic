@@ -2726,9 +2726,9 @@ function CanvasSpaceInner({
           return;
         }
       }
-      // A Run asking relaxed moderation from mainland China lands nothing (inner#2429), judged by what would land.
+      // A Run asking relaxed moderation from mainland China lands nothing (inner#2429), judged by the requests it sends.
       if (kind === 'run' && models !== undefined
-        && landingRefusedHere(proposal, readCanvasGraph(projectId, spaceId).nodes, models, queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)))) {
+        && landingRefusedHere(proposal, { projectId, spaceId, catalog: models, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)), firstVoiceOf: cachedFirstVoiceOf(queryClient) }, landed)) {
         toast.warning(t('canvas.task.failure.relaxed_moderation_region'));
         settle('conflict');
         return;

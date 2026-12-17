@@ -6,10 +6,11 @@
  * mounted (inner#2429).
  *
  * The canvas judges the region at the moment the card's group lands, in the same tick as the press check and before
- * anything is written, and only for Run: each step that runs is judged by the params placement writes for it. On the
- * same model as the node runs, that is the canvas record for that model with the card's params laid over it, so
- * relaxed moderation the node holds is caught even though the Agent's read of the node never carries it. A refused
- * press shows the warning, writes nothing, sends no run and frees the card.
+ * anything is written, and only for Run: each step that runs is judged by the request the run sends for it, built on
+ * the canvas as the landing leaves it. A node the card lands on takes the mode, model and records placement writes; a
+ * node the card landed on an earlier press is read as the user has left it. So relaxed moderation the node holds is
+ * caught even though the Agent's read of the node never carries it, and a record the model no longer declares is
+ * dropped as the run drops it. A refused press shows the warning, writes nothing, sends no run and frees the card.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -89,10 +90,10 @@ function gatewayModel(name: string): Record<string, unknown> {
   };
 }
 
-/** Two image models on our gateway, each with the relaxed moderation switch. */
+/** Two image models on our gateway with the relaxed moderation switch, and one whose switch was taken off. */
 const CATALOG = {
-  image: [gatewayModel('loose'), gatewayModel('loose-two')],
-  video: [], audio: [], tts: [], three_d: [], total: 2, credit_multiplier: 1,
+  image: [gatewayModel('loose'), gatewayModel('loose-two'), { ...gatewayModel('strict'), params: {} }],
+  video: [], audio: [], tts: [], three_d: [], total: 3, credit_multiplier: 1,
 } as unknown as ModelCatalog;
 
 /**
@@ -177,6 +178,25 @@ function modelOf(id: string): unknown {
   return (canvasSpace.readCanvasGraph(PID, SID).nodes.find((n) => n.id === id)?.data as { model?: unknown }).model;
 }
 
+/**
+ * Whether any step of the one run sent carries relaxed moderation.
+ * @returns True when a step's params ask it.
+ */
+function runSentRelaxed(): boolean {
+  expect(createRun).toHaveBeenCalledTimes(1);
+  return createRun.mock.calls[0][0].steps.some((step) => step.request.params.relaxed_moderation === true);
+}
+
+/**
+ * Press Apply, which runs nothing, and wait until the card's group has landed on the node and the button is free.
+ * @param id - The node the card runs.
+ */
+async function applyFirst(id: string): Promise<void> {
+  fireEvent.click(screen.getByTestId('proposal-apply'));
+  await waitFor(() => expect((canvasSpace.readCanvasGraph(PID, SID).nodes.find((n) => n.id === id)?.data as { name?: string }).name).toBe('Hero night'));
+  await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
+}
+
 let createRun: MockInstance<typeof canvasApi.createRun>;
 
 beforeEach(() => {
@@ -244,6 +264,17 @@ describe('Apply and run from mainland China on a node whose canvas record has re
     expect(toast.warning).not.toHaveBeenCalledWith(t(REFUSED));
   });
 
+  it('runs when the card moves a node running with relaxed moderation on to a model whose record has it off', async () => {
+    const hero = seed('loose-two', { 'loose-two': { relaxed_moderation: true } });
+    mount(onExisting(hero, 'loose-two', { params: {} }), plan({ inMainlandChina: true }));
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(modelOf(hero)).toBe('loose');
+    expect(toast.warning).not.toHaveBeenCalledWith(t(REFUSED));
+  });
+
   it('lands on Apply, which runs nothing, without the region warning', async () => {
     const hero = seed('loose', { loose: { relaxed_moderation: true } });
     mount(onExisting(hero, 'loose', { rerun: true, name: 'Hero night' }), plan({ inMainlandChina: true }));
@@ -276,5 +307,44 @@ describe('Apply and run on a node whose canvas record has relaxed moderation on,
 
     await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
     expect(toast.warning).not.toHaveBeenCalled();
+  });
+});
+
+describe('Apply and run from mainland China is judged by the requests the run would send from the node as it stands', () => {
+  it('is refused when, after Apply, the user moves the node to another model with relaxed moderation on', async () => {
+    const hero = seed('loose', { loose: {} });
+    mount(onExisting(hero, 'loose', { rerun: true, name: 'Hero night' }), plan({ inMainlandChina: true }));
+    await applyFirst(hero);
+    canvasSpace.setNodeMode(PID, SID, hero, 't2i', 'loose-two', { loose: {}, 'loose-two': { relaxed_moderation: true } });
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(t(REFUSED)));
+    expect(createRun).not.toHaveBeenCalled();
+    await expectFreed();
+  });
+
+  it('runs when, after Apply, the user moves the node to another model with relaxed moderation off', async () => {
+    const hero = seed('loose', { loose: { relaxed_moderation: true } });
+    mount(onExisting(hero, 'loose', { rerun: true, name: 'Hero night' }), plan({ inMainlandChina: true }));
+    await applyFirst(hero);
+    canvasSpace.setNodeMode(PID, SID, hero, 't2i', 'loose-two', { loose: { relaxed_moderation: true }, 'loose-two': {} });
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(runSentRelaxed()).toBe(false);
+    expect(toast.warning).not.toHaveBeenCalledWith(t(REFUSED));
+  });
+
+  it('runs a node whose model no longer offers relaxed moderation though its record still holds it on', async () => {
+    const hero = seed('strict', { strict: { relaxed_moderation: true } });
+    mount(onExisting(hero, 'strict', { rerun: true, model: 'strict' }), plan({ inMainlandChina: true }));
+
+    fireEvent.click(screen.getByTestId('proposal-apply-run'));
+
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    expect(runSentRelaxed()).toBe(false);
+    expect(toast.warning).not.toHaveBeenCalledWith(t(REFUSED));
   });
 });
