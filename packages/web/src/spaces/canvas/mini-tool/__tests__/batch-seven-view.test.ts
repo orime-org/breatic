@@ -1,0 +1,96 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+import { describe, it, expect } from 'vitest';
+import { type ModelEntry, type ParamDescriptor } from '@breatic/shared';
+import { miniToolById, type MiniToolSpec } from '@breatic/shared/mini-tools';
+import { blockedValuesOf, miniToolRefusal, resolvedParams } from '@web/spaces/canvas/mini-tool/mini-tool-view';
+
+/**
+ * A catalog entry declaring the given params.
+ * @param params - Its params.
+ * @param takesPrompt - Whether the model reads a prompt.
+ * @returns The entry.
+ */
+function entry(params: Record<string, ParamDescriptor>, takesPrompt = false): ModelEntry {
+  return {
+    name: 'm',
+    display_name: 'M',
+    modality: 'image',
+    mode: ['upscale'],
+    description: '',
+    guide: '',
+    tier: 'optional',
+    generation_time: 10,
+    takes_prompt: takesPrompt,
+    params,
+    availability: { upstreams: [{ upstream: 'wavespeed', weight: 1, configured: false, envVar: 'WAVESPEED_API_KEY' }] },
+    pricing_rules: undefined,
+  } as ModelEntry;
+}
+
+/**
+ * The tool with this id.
+ * @param id - The tool id.
+ * @returns The tool.
+ * @throws {Error} When no tool has the id.
+ */
+function tool(id: string): MiniToolSpec {
+  const spec = miniToolById(id);
+  if (!spec) throw new Error(id);
+  return spec;
+}
+
+// inner#2441 design §5.2: the lossless way doubles or quadruples the picture, never past 8192 by 8192.
+const LOSSLESS = entry({
+  image: { description: '', fill: 'tool' },
+  desired_increase: { description: '', values: [2, 4], default: 2, fill: 'tool', max_result_pixels: 67_108_864 },
+  preserve_alpha: { description: '', values: [true, false], default: true, fill: 'tool' },
+} as Record<string, ParamDescriptor>);
+
+// inner#2441 design §5.3: the creative way takes MP4 only, up to 20 seconds and 50 MB.
+const CREATIVE = entry(
+  {
+    video: { description: '', fill: 'tool', max_total_duration: 20, max_bytes: 52_428_800, containers: ['mp4'] },
+    upscale_factor: { description: '', default: 2, min: 1.5, max: 3, fill: 'tool' },
+    creativity: { description: '', values: [0, 1], default: 1, fill: 'tool' },
+  } as Record<string, ParamDescriptor>,
+  true,
+);
+
+const base = { prompt: '', slots: {}, sourceShown: true, exporting: false };
+
+describe('upscale ways in the panel', () => {
+  it('sends only the chosen way settings, keeping what another way was given in the draft unsent', () => {
+    const sent = resolvedParams(tool('image.upscale'), LOSSLESS, { method: 'lossless', target_megapixels: '8K', creativity: 3 }, { width: 1600, height: 900 });
+    expect(sent).toEqual({ method: 'lossless', desired_increase: 2, preserve_alpha: true });
+  });
+
+  it('lets a small picture run losslessly, measuring no size tier for that way', () => {
+    const spec = tool('image.upscale');
+    const params = { method: 'lossless' };
+    expect(miniToolRefusal({ ...base, spec, entry: LOSSLESS, params, source: { width: 1600, height: 900 } })).toBeNull();
+  });
+
+  it('greys out a factor whose result passes 8192 by 8192', () => {
+    const spec = tool('image.upscale');
+    expect(blockedValuesOf(spec, LOSSLESS, { method: 'lossless' }, { width: 3000, height: 2400 })).toEqual({ desired_increase: [4] });
+    expect(blockedValuesOf(spec, LOSSLESS, { method: 'lossless' }, { width: 1600, height: 900 })).toEqual({});
+  });
+
+  it('refuses a lossless run when every factor passes the cap, and runs when the picked one fits', () => {
+    const spec = tool('image.upscale');
+    const huge = { width: 6000, height: 4000 };
+    expect(miniToolRefusal({ ...base, spec, entry: LOSSLESS, params: { method: 'lossless' }, source: huge })).toBe('noUsableFactor');
+    const mid = { width: 3000, height: 2400 };
+    expect(miniToolRefusal({ ...base, spec, entry: LOSSLESS, params: { method: 'lossless', desired_increase: 2 }, source: mid })).toBeNull();
+  });
+
+  it('says the creative way takes MP4 only, and holds it to 20 seconds', () => {
+    const spec = tool('video.upscale');
+    const params = { method: 'creative' };
+    expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 12, mimeType: 'video/quicktime' } })).toBe('sourceFormat');
+    expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 21, mimeType: 'video/mp4' } })).toBe('sourceTooLong');
+    expect(miniToolRefusal({ ...base, spec, entry: CREATIVE, params, source: { duration: 12, mimeType: 'video/mp4' } })).toBeNull();
+  });
+});
