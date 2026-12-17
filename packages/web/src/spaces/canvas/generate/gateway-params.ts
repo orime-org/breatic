@@ -4,7 +4,7 @@
 /**
  * The params only our gateway serves, on a generation panel: relaxed moderation (inner#2376), which only a Project
  * whose payer has an enterprise agreement in force may turn on and the server judges again before a run, and a
- * Seedance 2.5 draft (inner#2410), which its final is made from on the same gateway.
+ * draft (inner#2410, inner#2425), which its final is made from on the same gateway.
  */
 
 import { RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';

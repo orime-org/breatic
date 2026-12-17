@@ -165,7 +165,7 @@ export interface RunDone {
   recordAs?: RecordAs;
   /** The nodes the run made no output for, each with its reason (inner#2082). */
   missing?: MissingOutput[];
-  /** The gateway's reference to the Seedance 2.5 draft the run made (inner#2410); kept off the node and the history. */
+  /** The gateway's reference to the draft the run made (inner#2410, inner#2425); kept off the node and the history. */
   draftRef?: string;
 }
 
@@ -2509,7 +2509,7 @@ export async function recordGenerationForNodes(
   // A mini-tool run writing several nodes splits what it was charged across the nodes that got a result, so their
   // rows add up to it rather than each carrying the whole charge.
   const charged = ctx.metadata.credits;
-  // A Seedance 2.5 draft's results each say which draft they are; the gateway's reference stays on the task (inner#2410).
+  // A draft's results each say which draft they are; the gateway's reference stays on the task (inner#2410, inner#2425).
   const draftBase = await draftBaseOf(ctx.taskId, ctx.metadata.model, ctx.metadata.params);
   const delivered = outputs.filter((o) => o.cells === undefined && typeof o.content === "string");
   const nodeShares = outputs.length > 1 && charged !== undefined ? evenShares(charged, delivered.length) : [];

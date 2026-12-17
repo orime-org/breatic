@@ -130,7 +130,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   const locale = getLocale();
   const controls = React.useMemo(() => {
     const shown = (given ?? modelControls(model, mode)).filter((control) => (include?.(control) ?? true) && conditionHolds(model, control, value));
-    // A Seedance 2.5 draft decides what the rest can be (a draft is 480p), so its switch comes first (inner#2410). Whether
+    // A draft decides what the rest can be (a draft is 480p), so its switch comes first (inner#2410, inner#2425). Whether
     // relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
     const rest = shown.filter((control) => control.name !== DRAFT && control.name !== RELAXED_MODERATION);
     return [...shown.filter((control) => control.name === DRAFT), ...rest, ...shown.filter((control) => control.name === RELAXED_MODERATION)];
@@ -278,7 +278,7 @@ function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowPr
 }
 
 /**
- * The Seedance 2.5 draft switch (inner#2410): it says a draft is 480p and for how many days its final can be made.
+ * The draft switch (inner#2410, inner#2425): it says a draft is 480p and for how many days its final can be made.
  * @param root0 - Props.
  * @param root0.label - Its name on screen.
  * @param root0.shown - What it is set to.

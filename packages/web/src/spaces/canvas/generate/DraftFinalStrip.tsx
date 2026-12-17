@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The "final from draft" strip at the top of a video node's generation panel (inner#2410): while the node shows a
- * Seedance 2.5 draft, it offers its 1080p or 4K final, priced from the draft's own length, ratio and input video, and
- * sends it with one press. An expired draft says so and takes no press.
+ * The "final from draft" strip at the top of a video node's generation panel (inner#2410, inner#2425): while the node
+ * shows a draft, it offers the resolutions of the final model the draft names, priced from the params that final takes
+ * from the draft, and sends it with one press. An expired draft says so and takes no press.
  */
 
 import * as React from 'react';

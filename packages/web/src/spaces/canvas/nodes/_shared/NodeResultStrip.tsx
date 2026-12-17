@@ -91,7 +91,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
                 )}
               >
                 <CellPicture result={cell.result} medium={medium} />
-                {/* A Seedance 2.5 draft cell says so over its picture, as the Motion video tag does (inner#2410). */}
+                {/* A draft cell says so over its picture, as the Motion video tag does (inner#2410, inner#2425). */}
                 {cell.result.draft === undefined ? null : (
                   <span data-testid='result-cell-draft' className='pointer-events-none absolute left-0.5 top-0.5 rounded-chrome-sm bg-black/60 px-1 text-2xs text-white'>
                     {draftLabel}
