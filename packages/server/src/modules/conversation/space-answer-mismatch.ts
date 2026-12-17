@@ -20,12 +20,12 @@ function spaceMismatch(asked: AskedSpace, shared: SharedSpace): string | null {
   const part = shared.part;
   const byBlocks = asked.blocks !== undefined;
   const byNodes = asked.node_ids !== undefined;
-  if (byBlocks) {
+  if (asked.blocks !== undefined) {
     if (part === undefined || !("blocks" in part)) return `Space ${asked.id} was asked for by blocks.`;
-    if (part.blocks.from !== asked.blocks?.from || part.blocks.to !== asked.blocks.to) {
+    if (part.blocks.from !== asked.blocks.from || part.blocks.to !== asked.blocks.to) {
       return `Space ${asked.id} answers another range of blocks.`;
     }
-  } else if (byNodes) {
+  } else if (asked.node_ids !== undefined) {
     if (part === undefined || !("node_ids" in part)) return `Space ${asked.id} was asked for by nodes.`;
     if (JSON.stringify(part.node_ids) !== JSON.stringify(asked.node_ids)) return `Space ${asked.id} answers other nodes.`;
   } else if (asked.seconds !== undefined) {

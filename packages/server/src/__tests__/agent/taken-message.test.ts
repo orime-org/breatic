@@ -63,3 +63,43 @@ describe("a queued message says where the user is on the current Timeline (inner
     expect(taken.space).toEqual({ spaces, spaces_total: 1, current_space_id: "t1", timeline_view: view });
   });
 });
+
+describe("a queued message keeps only what it was sent with", () => {
+  it("leaves the Space empty when the message named no Space", () => {
+    const taken = takenMessageOf({
+      id: "m1",
+      sentAt: "2026-12-17T00:00:00.000Z",
+      userId: "u1",
+      accessVersion: 0,
+      acceptLanguage: "en",
+      message: "hello",
+      attached_chips: [],
+    });
+    expect(taken.space).toEqual({});
+    expect(taken).not.toHaveProperty("timeZone");
+    expect(taken).not.toHaveProperty("model");
+  });
+
+  it("keeps the selected-node count, the time zone and the model it was sent with", () => {
+    const spaces = [{ id: "c1", name: "Cast", kind: "canvas" as const }];
+    const selected = [{ id: "n1", name: "Hero", type: "image" }];
+    const taken = takenMessageOf({
+      id: "m1",
+      sentAt: "2026-12-17T00:00:00.000Z",
+      userId: "u1",
+      accessVersion: 0,
+      acceptLanguage: "en",
+      message: "change these",
+      attached_chips: [],
+      spaces,
+      current_space_id: "c1",
+      selected_nodes: selected,
+      selected_nodes_total: 40,
+      time_zone: "Asia/Singapore",
+      model: "deepseek-v4-flash-1017",
+    });
+    expect(taken.space).toEqual({ spaces, current_space_id: "c1", selected_nodes: selected, selected_nodes_total: 40 });
+    expect(taken.timeZone).toBe("Asia/Singapore");
+    expect(taken.model).toBe("deepseek-v4-flash-1017");
+  });
+});
