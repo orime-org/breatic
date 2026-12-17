@@ -1474,7 +1474,8 @@ export function renderProductGuide(): string {
       `and clicking it opens ${quoted(t("canvas.generatePanel.relaxedModeration.title"))}, a dialog with the email ` +
       `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
       `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
-      "there for a model that runs on the payer's own key, and only the user can turn it on.",
+      "there for a model that runs on the payer's own key, and only the user can turn it on. A run with it on, pressed " +
+      `from mainland China, does not go out: the user is told ${quoted(t("canvas.task.failure.relaxed_moderation_region"))}`,
     `- Seedance 2.5 text-to-video and image-to-video have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
       `the top of their settings, with ${quoted(t("canvas.generatePanel.draft.hint", { days: draftDays }))} under it; it is ` +
       "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
