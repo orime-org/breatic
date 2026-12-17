@@ -79,7 +79,8 @@ describe("the browser's zone on a prepaid membership request (CP-T3)", () => {
 
     const res = await post(userId, web, { ...body, return_url: RETURN_URL, consented: true, time_zone: "x".repeat(65) });
 
-    expect(res.status).toBe(400);
+    // Every product route answers a body that fails its schema with 422 (`validate` in @breatic/core).
+    expect(res.status).toBe(422);
     expect(suite.received).toEqual([]);
   });
 });
