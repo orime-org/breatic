@@ -364,6 +364,23 @@ describe('a Timeline (inner#1451)', () => {
     }
   });
 
+  it('reads a placeholder as unfinished when the connection it is read over hears no pages (audit)', async () => {
+    const placeholder = {
+      id: '30000000-0000-4000-8000-0000000000ee', trackId: MAIN, kind: 'upload', startFrame: 0, sourceInFrame: 0, durationFrames: 48,
+      rate: { num: 1, den: 1 }, gain: 1, mute: false, transform: { frameX: 0, frameY: 0, scaleX: 1, scaleY: 1, rotation: 0 },
+      upload: { uploadId: '50000000-0000-4000-8000-0000000000ee', name: 'sea.mp4', kind: 'video', durationSeconds: 2 },
+    };
+    const name = docName.timelineSpace(PID, timeline.id);
+    const tab = holdSynced(name, Y.encodeStateAsUpdate(seededDoc(timelineOf([placeholder as never], [track(MAIN, 0)]))));
+    (tab as unknown as { awareness: null }).awareness = null;
+
+    const got = (await read([{ id: 't1' }]))[0] as { state: string; content?: string };
+
+    expect(got.state).toBe('read');
+    const clips = (JSON.parse(got.content ?? '{}') as { tracks: Array<{ clips: Array<Record<string, unknown>> }> }).tracks.flatMap((t) => t.clips);
+    expect(clips).toEqual([expect.objectContaining({ id: placeholder.id, status: 'unfinished' })]);
+  });
+
   it('reads the rest of a Timeline when its web copies cannot be resolved, each copy unavailable (implementation adversary round 1)', async () => {
     const copy = {
       id: '30000000-0000-4000-8000-0000000000aa', trackId: MAIN, kind: 'web-animation', startFrame: 0, sourceInFrame: 0, durationFrames: 48,

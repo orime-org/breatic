@@ -108,3 +108,26 @@ describe('a message with a web copy selected (implementation adversary round 1)'
     expect(view.selected_clip).toMatchObject({ id: copyId, kind: 'web-animation', name: 'Logo slides in', seconds: [1, 3] });
   });
 });
+
+describe('a message with a Timeline whose content or selection is not on screen (audit)', () => {
+  it('says nothing of the playhead when the open Timeline holds no content this page can read', () => {
+    const name = docName.timelineSpace(PID, cut.id);
+    synced.add(name);
+    getTimelineEditSession(getDoc(name), name).setPlayhead(24);
+
+    const view = sent();
+    expect(view).not.toHaveProperty('timeline_view');
+    expect(view.current_space_id).toBe('t1');
+  });
+
+  it('names a selected clip the screen does not lay out by its stored place and length', () => {
+    const name = docName.timelineSpace(PID, cut.id);
+    const hidden = '20000000-0000-4000-8000-0000000000dd';
+    Y.applyUpdate(getDoc(name), Y.encodeStateAsUpdate(seededDoc(timeline([clip(hidden, 'gone-track', 24, 48)], [track(MAIN, 0)]))));
+    synced.add(name);
+    getTimelineEditSession(getDoc(name), name).select(hidden);
+
+    const view = sent().timeline_view as { selected_clip: Record<string, unknown> };
+    expect(view.selected_clip).toMatchObject({ id: hidden, seconds: [1, 3] });
+  });
+});

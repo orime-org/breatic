@@ -357,3 +357,37 @@ describe('a web copy whose animation is not resolved (implementation adversary r
     expect(entry).not.toHaveProperty('source');
   });
 });
+
+describe('the rest of what a clip can be (audit)', () => {
+  const resolved: TimelineWebResolution = {
+    sources: { r1: { executionId: 'e1', spaceId: 'm1', origin: 'web_animation_space', kind: 'web_animation_create', request: 'Logo slides in', durationFrames: 240, fps: FPS, viewport: FRAME } },
+    executions: {},
+  } as unknown as TimelineWebResolution;
+
+  it('gives a web copy played faster its speed', () => {
+    const doc = documentOf([clip('w', 'v2', 0, 2, { kind: 'web-animation', rate: { num: 2, den: 1 }, contentBinding: { baseSourceResultId: 'r1', operationId: null } })]);
+    const entry = entryOf(read(sourceOf(doc, { web: resolved })).body, 'w');
+
+    expect(entry?.source).toEqual({ seconds: [0, 4], length: 10, speed: 2 });
+  });
+
+  it('says the state of a web copy whose run is still going', () => {
+    const web = {
+      sources: {},
+      executions: { op1: { executionId: 'op1', request: 'Logo slides in', status: 'running', phase: 'writing', failureReason: null, acceptedDurationFrames: 96, fps: FPS, viewport: FRAME } },
+    } as unknown as TimelineWebResolution;
+    const doc = documentOf([clip('w', 'v2', 0, 4, { kind: 'web-animation', contentBinding: { baseSourceResultId: null, operationId: 'op1' } })]);
+
+    expect(entryOf(read(sourceOf(doc, { web })).body, 'w')?.status).toBe('running');
+  });
+
+  it('names apart a clip on a track that is gone, and one whose material has nothing left to play', () => {
+    const doc = documentOf(
+      [clip('a', 'gone', 0, 4, { kind: 'video', sourceId: 's1' }), clip('b', 'visual-1', 0, 4, { kind: 'video', sourceId: 's1', sourceInFrame: 480 })],
+      [media('s1', 'video', 20)],
+    );
+    const { body } = read(sourceOf(doc));
+
+    expect(body.not_shown).toEqual(expect.arrayContaining([{ id: 'a', reason: 'no_track' }, { id: 'b', reason: 'nothing_to_play' }]));
+  });
+});

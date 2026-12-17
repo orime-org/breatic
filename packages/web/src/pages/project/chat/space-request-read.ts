@@ -129,7 +129,7 @@ async function readWhole(
   space: ProjectSpace,
   asked: Asked,
   source: RequestedSpacesSource,
-  awareness: Awareness | undefined,
+  awareness: Awareness | null | undefined,
 ): Promise<Unpacked> {
   const head = { id: space.id, name: space.name, kind: space.type, state: 'read' as const };
   if (space.type === 'timeline') return readTimelineSpace(doc, name, head, asked, source, awareness);
@@ -185,7 +185,7 @@ async function readTimelineSpace(
   head: ReadHead,
   asked: Asked,
   source: RequestedSpacesSource,
-  awareness: Awareness | undefined,
+  awareness: Awareness | null | undefined,
 ): Promise<Unpacked> {
   const { document, damaged } = readTimelineContent(doc);
   const session = peekTimelineEditSession(name);
@@ -225,7 +225,7 @@ async function overConnection(
   name: string,
   socket: HocuspocusProviderWebsocket,
   source: RequestedSpacesSource,
-  withSynced: (doc: Y.Doc, awareness: Awareness | undefined) => Promise<SharedSpace | Unpacked>,
+  withSynced: (doc: Y.Doc, awareness: Awareness | null | undefined) => Promise<SharedSpace | Unpacked>,
 ): Promise<SharedSpace | Unpacked | Unsynced> {
   const { signal } = source;
   const doc = new Y.Doc();
@@ -254,7 +254,7 @@ async function overConnection(
       // A provider handed a socket does not attach itself.
       provider.attach();
     });
-    return ending === 'synced' ? await withSynced(doc, provider.awareness ?? undefined) : ending;
+    return ending === 'synced' ? await withSynced(doc, provider.awareness) : ending;
   } finally {
     provider.destroy();
     doc.destroy();
@@ -298,7 +298,7 @@ async function readOne(
    * @param awareness - What the pages on its document say, heard on the connection it was read over.
    * @returns It, read and waiting to be packed, or failed.
    */
-  const packed = async (doc: Y.Doc, awareness: Awareness | undefined): Promise<SharedSpace | Unpacked> => {
+  const packed = async (doc: Y.Doc, awareness: Awareness | null | undefined): Promise<SharedSpace | Unpacked> => {
     let unpacked: Unpacked;
     try {
       unpacked = await readWhole(doc, name, space, asked, source, awareness);
@@ -313,7 +313,7 @@ async function readOne(
       }
     };
   };
-  if (holdsSynced(name)) return packed(getDoc(name), readDocProvider(name)?.awareness ?? undefined);
+  if (holdsSynced(name)) return packed(getDoc(name), readDocProvider(name)?.awareness);
   const ended = await overConnection(name, socketOf(), source, packed);
   return typeof ended === 'string' ? { ...base, state: ended } : ended;
 }
