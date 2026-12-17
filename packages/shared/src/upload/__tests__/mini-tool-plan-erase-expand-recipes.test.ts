@@ -13,7 +13,8 @@
  * - `frame_at` (§12.5): `{ inputId, time, target }`, the frame whose PTS is nearest `time` in a model result; the old
  *   `{ frameIndex, grid, source }` shape is gone.
  * - `model_composite` by `mode`: erase `{ ...windowRecipe, result, rle, range, model, matte, rleSize }`; expand
- *   `{ ...windowRecipe, backgrounds: [{ inputId, window, crop? }] }` in order.
+ *   `{ ...windowRecipe, backgrounds: [{ inputId, window, crop? }] }` in order; retake (inner#2262)
+ *   `{ ...windowRecipe, result, range, head, tail? }`, each still with its grid frame.
  *
  * A failed job may report the three restored container reasons (§12.3 row 8, the DD's CONTAINER_FAILURES row).
  */
@@ -49,6 +50,9 @@ const modelWindowMask = (): Recipe => ({ kind: "model_window_mask", model: { fps
 const frameAt = (): Recipe => ({ kind: "frame_at", inputId: RESULT, time: r(75, 8), target: STANDARD });
 const erase = (): Recipe => ({ kind: "model_composite", mode: "erase", ...windowShape, result: RESULT, rle: RLE,
   range: { startFrame: 13, frameCount: 25 }, model: { mode: "frames", rate: 25, frameCount: 25 }, matte: { dilate: 4, feather: 4 }, rleSize: { width: 320, height: 180 } });
+const [HEAD, TAIL] = ["20000000-0000-4000-8000-0000000000a0", "20000000-0000-4000-8000-0000000000a1"];
+const retake = (): Recipe => ({ kind: "model_composite", mode: "retake", ...windowShape, result: RESULT, range: { startFrame: 13, frameCount: 25 },
+  head: { inputId: HEAD, frameIndex: 12 }, tail: { inputId: TAIL, frameIndex: 38 } });
 const expand = (): Recipe => ({
   kind: "model_composite", mode: "expand", ...windowShape,
   backgrounds: [{ inputId: BACKGROUNDS[0], window: { start: r(0), end: r(10) }, crop: { x: 0, y: 0, width: 832, height: 468 } },
@@ -148,7 +152,7 @@ describe("the restored model recipes (execution design §10.2–§10.5, §12.5)"
 });
 
 describe("model_composite (§97 D15-8; frames-split §7.17, execution design §8.1, §10.4, §10.5)", () => {
-  it.each([["erase", erase], ["expand", expand]] as const)("BM01 accepts the %s composite chunk", (_name, recipe) => {
+  it.each([["erase", erase], ["expand", expand], ["retake", retake]] as const)("BM01 accepts the %s composite chunk", (_name, recipe) => {
     expect(miniToolPlanRecipeSchema.parse(recipe())).toEqual(recipe());
   });
 
@@ -166,6 +170,13 @@ describe("model_composite (§97 D15-8; frames-split §7.17, execution design §8
     ["expand with a ledger", expand, { ledger: [{ overlap: r(0), consumed: { start: r(0), end: r(9, 8) } }] }],
     ["backgrounds out of order", expand, { backgrounds: [...(expand().backgrounds as unknown[])].reverse() }],
     ["no segment target", erase, { target: undefined }],
+    ["retake without its result", retake, { result: undefined }],
+    ["retake without its range", retake, { range: undefined }],
+    ["retake without its head still", retake, { head: undefined }],
+    ["retake with erase's mask", retake, { rle: RLE }],
+    ["retake with expand's backgrounds", retake, { backgrounds: expand().backgrounds }],
+    ["erase with a retake's still", erase, { head: retake().head }],
+    ["expand with a retake's still", expand, { tail: retake().tail }],
   ] as const)("BM02 refuses %s", (_name, recipe, edits) => {
     refuses(recipe(), changed(recipe(), edits));
   });
@@ -175,6 +186,16 @@ describe("model_composite (§97 D15-8; frames-split §7.17, execution design §8
     expect(miniToolPlanJobRequestSchema.safeParse(job(erase(), [SOURCE, RESULT])).success).toBe(false);
     expect(miniToolPlanJobRequestSchema.safeParse(job(expand(), [SOURCE, ...BACKGROUNDS])).success).toBe(true);
     expect(miniToolPlanJobRequestSchema.safeParse(job(expand(), [SOURCE, BACKGROUNDS[0]!, UNBOUND])).success).toBe(false);
+    expect(miniToolPlanJobRequestSchema.safeParse(job(retake(), [SOURCE, RESULT, HEAD, TAIL])).success).toBe(true);
+    expect(miniToolPlanJobRequestSchema.safeParse(job(retake(), [SOURCE, RESULT, HEAD])).success).toBe(false);
+  });
+});
+
+describe("a retake whose span closes the video (inner#2262 design §4.2)", () => {
+  it("BM04 names no tail still and binds none", () => {
+    const { tail: _tail, ...open } = retake();
+    expect(miniToolPlanRecipeSchema.parse(open)).toEqual(open);
+    expect(miniToolPlanJobRequestSchema.safeParse(job(open, [SOURCE, RESULT, HEAD])).success).toBe(true);
   });
 });
 

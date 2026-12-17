@@ -16,9 +16,10 @@ const frameRecipe = z.strictObject({ kind: z.literal("frame"), frameIndex: index
 const segmentRecipe = z.strictObject({ kind: z.literal("segment"), range });
 const eraseRecipe = z.strictObject({ kind: z.literal("erase") });
 const expandRecipe = z.strictObject({ kind: z.literal("expand") });
+const retakeRecipe = z.strictObject({ kind: z.literal("retake") });
 const lipSyncRecipe = z.strictObject({ kind: z.literal("lip-sync") });
 const transitionsRecipe = z.strictObject({ kind: z.literal("transitions") });
-export const miniToolExecutionRecipeSchema = z.discriminatedUnion("kind", [removalRecipe, frameRecipe, segmentRecipe, eraseRecipe, expandRecipe, lipSyncRecipe, transitionsRecipe]);
+export const miniToolExecutionRecipeSchema = z.discriminatedUnion("kind", [removalRecipe, frameRecipe, segmentRecipe, eraseRecipe, expandRecipe, retakeRecipe, lipSyncRecipe, transitionsRecipe]);
 const common = { project_id: z.uuid(), space_id: z.uuid(), run_id: z.uuid(), analysis_refs: z.array(videoToolAnalysisRefSchema), presentation_ref: miniToolPresentationRefSchema };
 const destination = { outputIndex: index, nodeId: z.uuid() };
 const removal = z.strictObject({
@@ -49,6 +50,11 @@ const expand = z.strictObject({
   ...common, tool: z.literal("video.expand"), draft: videoToolDraftSchema("video.expand"),
   outputs: z.array(z.strictObject({ ...destination, recipe: expandRecipe })),
 }).refine((request) => request.analysis_refs.length === 0, { path: ["analysis_refs"], message: "An expand names no analysis" });
+// One output over the whole source with the span regenerated; it reads no analysis (inner#2262).
+const retake = z.strictObject({
+  ...common, tool: z.literal("video.retake"), draft: videoToolDraftSchema("video.retake"),
+  outputs: z.array(z.strictObject({ ...destination, recipe: retakeRecipe })),
+}).refine((request) => request.analysis_refs.length === 0, { path: ["analysis_refs"], message: "A retake names no analysis" });
 // Two clips, one on the node's current video and one on the picked input, in either order, a ref per clip input and one
 // output (execution design §13.5; frames-split §7.13).
 const transitions = z.strictObject({
@@ -69,9 +75,9 @@ const transitions = z.strictObject({
   }
 });
 /** The tools a planned run has exactly one output for. */
-const SINGLE_OUTPUT = new Set(["video.remove-bg", "video.lip-sync", "video.erase", "video.expand", "video.transitions"]);
+const SINGLE_OUTPUT = new Set(["video.remove-bg", "video.lip-sync", "video.erase", "video.expand", "video.retake", "video.transitions"]);
 /** Complete press-frozen drafts and ordered output mappings for planned execution. */
-export const miniToolPlannedRequestSchema = z.discriminatedUnion("tool", [removal, frames, split, lipSync, erase, expand, transitions]).superRefine((request, ctx) => {
+export const miniToolPlannedRequestSchema = z.discriminatedUnion("tool", [removal, frames, split, lipSync, erase, expand, retake, transitions]).superRefine((request, ctx) => {
   if (request.outputs.length === 0 || request.outputs.some((output, position) => output.outputIndex !== position)
     || (SINGLE_OUTPUT.has(request.tool) && request.outputs.length !== 1)) {
     ctx.addIssue({ code: "custom", path: ["outputs"], message: "A fresh execution requires its complete ordered output indices" });

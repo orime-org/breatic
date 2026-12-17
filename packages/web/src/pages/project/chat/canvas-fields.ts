@@ -96,6 +96,7 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   miniToolAssetUrls: 'reference',
   'miniToolDraft:video.expand': 'other',
   'miniToolDraft:video.erase': 'other',
+  'miniToolDraft:video.retake': 'other',
   'miniToolDraft:video.lip-sync': 'other',
   'miniToolDraft:video.remove-bg': 'other',
   'miniToolDraft:video.extract-frames': 'other',

@@ -60,3 +60,14 @@ export function withGatewayParams(model: ModelEntry | undefined, params: Record<
   if (!relaxedOff && !draftOff) return params;
   return { ...params, ...(relaxedOff && { [RELAXED_MODERATION]: false }), ...(draftOff && { [DRAFT]: false }) };
 }
+
+/**
+ * Whether a run's params ask relaxed moderation of a Project whose key plan says this browser is in mainland China,
+ * where it does not run (inner#2429): the params are what the run sends, past {@link withGatewayParams}.
+ * @param params - The run's params as it sends them.
+ * @param plan - The Project's key plan; undefined until it is read.
+ * @returns True when the run is stopped here.
+ */
+export function relaxedRefusedHere(params: Readonly<Record<string, unknown>>, plan: KeyPlan | undefined): boolean {
+  return params[RELAXED_MODERATION] === true && plan?.inMainlandChina === true;
+}

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Erase and expand execution admission (inner#1306 execution design §10.4, §10.5, §10.6, §10.8 server keys; inner#2048
+ * Erase, expand and segment retake (inner#2262) execution admission (inner#1306 execution design §10.4, §10.5, §10.6, §10.8 server keys; inner#2048
  * §12.4 积分与运行闸门 and 账号自己的 key rows, which replace the per-step quote and retry quote of §10.4 and §10.5:
  * frames-split §7.19 has no retry).
  *
@@ -28,7 +28,7 @@ import { fingerprintMiniToolAnalysisInput, miniToolAnalysisRecordSchema, project
 import { createProvider } from "@breatic/provider";
 import { MIN_TASK_CREDIT_COST, estimateModelCredits, estimateTaskCredits, initProvider, miniToolFrozenAnalysisSchema, readProviderConfig } from "@breatic/domain";
 import { seedDesignatedLot, seedStudioFixture, type StudioFixture } from "./studio-credit-fixtures.js";
-import { presentedSource, type PresentedSource } from "./presentation-fixtures.js";
+import { presentedSource, REMOVAL_PLAN, type PresentedOptions, type PresentedSource } from "./presentation-fixtures.js";
 
 type Range = { start: number; end: number };
 type Frame = { x: number; y: number; width: number; height: number };
@@ -48,6 +48,7 @@ const planners = miniTools as unknown as {
 const BRIA = "bria-video-eraser-mask";
 const VACE = "wan-2.1-14b-vace";
 const SAM3 = "sam3-video-rle";
+const SEEDANCE = "seedance-2.5-image-to-video";
 const TRACKED_PROFILE = { id: "sam3-video-rle", version: "wavespeed-ai/sam3-video-rle", weightsHash: null, params: { apply_mask: false, default_prompt: "object" } };
 const V = 5.055;
 const ACCEPTED_AT = "2026-11-07T08:00:00.123456Z";
@@ -93,6 +94,8 @@ function executions(): Record<string, unknown> {
       model: { name: BRIA, max_grid_fps: 30, async_rejection: { path: "code", equals: 1401 } }, matte: { dilate: 4, feather: 4 } },
     "video.expand": { container_class: "MiniToolContainerStd4", precheck_seconds: 300, max_outputs: 1,
       model: { name: VACE, max_window_seconds: 10, overlap_seconds: 0.625, model_fps: 16 }, max_duration_seconds: 180, max_target_side: 4096 },
+    "video.retake": { container_class: "MiniToolContainerStd4", precheck_seconds: 300, max_outputs: 1,
+      model: { name: SEEDANCE, min_aspect: 0.4, max_aspect: 2.5 } },
   };
 }
 
@@ -135,17 +138,18 @@ afterAll(async () => {
  * @param options - Whether the source is transparent and the Studio's credits.
  * @param options.transparent - A source whose presentation fills with transparency.
  * @param options.credits - The Studio's credits; 1000 when absent.
+ * @param options.presented - The selected version's plan and frame counts; the 1011 frames at 960x540 when absent.
  * @returns The fixture parts every request needs.
  * @throws {Error} On fixture SQL failure.
  */
-async function seedSource(options: { transparent?: boolean; credits?: number } = {}): Promise<StudioFixture & { sourceKey: string; presented: PresentedSource; binding: z.infer<typeof miniToolAnalysisRecordSchema>["binding"] }> {
+async function seedSource(options: { transparent?: boolean; credits?: number; presented?: PresentedOptions } = {}): Promise<StudioFixture & { sourceKey: string; presented: PresentedSource; binding: z.infer<typeof miniToolAnalysisRecordSchema>["binding"] }> {
   const target = await seedStudioFixture(pg, "erase");
   await pg`INSERT INTO project_members (project_id,user_id,role) VALUES (${target.projectId},${target.userId},'editor')`;
   if ((options.credits ?? 1000) > 0) await seedDesignatedLot(pg, target, options.credits ?? 1000);
   const sourceId = randomUUID(); const sourceKey = `video/erase/${sourceId}.mp4`; const hash = randomBytes(32).toString("hex");
   await pg`INSERT INTO studio_assets (id,studio_id,content_hash,storage_key,file_url,size_bytes,mime_type,kind,source,produced_by_user_id,width,height,duration_seconds)
     VALUES (${sourceId},${target.studioId},${hash},${sourceKey},${publicUrl(sourceKey)},4096,'video/mp4','video','upload',${target.userId},960,540,${V})`;
-  const presented = await presentedSource(hash, sourceKey, publicUrl, { transparent: options.transparent });
+  const presented = await presentedSource(hash, sourceKey, publicUrl, { ...options.presented, transparent: options.transparent });
   outside.snapshots.set(sourceKey, presented.snapshot);
   const binding = { assetId: sourceId, contentHash: hash, canonicalURL: publicUrl(sourceKey), kind: "video" as const, mediaInfo: { width: 960, height: 540, duration: V, mimeType: "video/mp4" } };
   return { ...target, sourceKey, presented, binding };
@@ -218,6 +222,34 @@ async function seedErase(range: Range, options: { anchorFrame?: number; status?:
 async function seedExpand(frame: Frame, options: { transparent?: boolean; prompt?: string; credits?: number } = {}): Promise<Fixture> {
   const target = await seedSource(options);
   return { ...target, body: request(target, "video.expand", { frame, ratio: "free", prompt: options.prompt ?? "" }, "expand") };
+}
+
+/**
+ * Seed a segment retake request (inner#2262).
+ * @param range - The span in grid frames.
+ * @param options - Transparency, the draft's prompt, the selected version and credits.
+ * @param options.transparent - A transparent source.
+ * @param options.prompt - The draft prompt.
+ * @param options.presented - The selected version's plan and frame counts.
+ * @param options.credits - The Studio's credits.
+ * @returns The fixture.
+ * @throws {Error} On fixture SQL failure.
+ */
+async function seedRetake(range: Range, options: { transparent?: boolean; prompt?: string; presented?: PresentedOptions; credits?: number } = {}): Promise<Fixture> {
+  const target = await seedSource(options);
+  return { ...target, body: request(target, "video.retake", { range, prompt: options.prompt ?? "He waves." }, "retake") };
+}
+
+/**
+ * A selected version at 24 fps.
+ * @param width - Its width.
+ * @param height - Its height.
+ * @param frameCount - Its frames.
+ * @returns The options of `presentedSource`.
+ */
+function at24(width: number, height: number, frameCount: number): PresentedOptions {
+  return { plan: { ...REMOVAL_PLAN, grid: { ...REMOVAL_PLAN.grid, fps: { numerator: 24, denominator: 1 } }, display: { width, height } },
+    display: { frameCount, realFrameCount: frameCount }, duration: frameCount / 24 };
 }
 
 /**
@@ -337,6 +369,9 @@ const briaCredits = async (): Promise<number> => shared.ceilToCreditCent(await e
 /** VACE's price for one 10 s window in the 832x480 frame. */
 const vaceCredits = async (): Promise<number> => shared.ceilToCreditCent(await estimateTaskCredits(VACE, { params: { duration: 10 }, durations: { video: [10] }, sources: ["video"] }));
 
+/** Seedance's price for a 4 s clip at 720p. */
+const seedanceCredits = async (): Promise<number> => shared.ceilToCreditCent(await estimateTaskCredits(SEEDANCE, { params: { duration: 4, resolution: "720p", generate_audio: false }, durations: {}, sources: ["image"] }));
+
 describe("erase fresh admission (execution design §10.4)", () => {
   it("EA01 admits a 3 s range over one completed tracked mask, freezing the eraser on WaveSpeed and holding more than Bria's price", async () => {
     const f = await seedErase({ start: 1, end: 4 });
@@ -425,6 +460,67 @@ describe("expand fresh admission (execution design §10.5)", () => {
   });
 });
 
+// inner#2262 design §4: the span's stills are the frames beside it, the model is asked for whole seconds at the step that
+// covers the source's area, and 4 to 30 s are the model's own (its catalog `duration`).
+describe("segment retake fresh admission (inner#2262)", () => {
+  const LIMITS = { min: 4, max: 30 };
+
+  it("RT01 freezes a middle span with the stills beside it, the prompt and Seedance on WaveSpeed, holding more than its price", async () => {
+    const f = await seedRetake({ start: 100, end: 910 });
+    const plan = await accept(f);
+    expect(plan).toMatchObject({ tool: "video.retake", model: SEEDANCE, route: { mode: "upstream", upstream: "wavespeed" },
+      range: { start: 100, end: 910 }, head: 99, tail: 910, seconds: 4, resolution: "720p", still: { width: 960, height: 540 }, prompt: "He waves." });
+    expect((plan.stageJobs as { stage: string; jobs: number }[])[0]).toEqual({ stage: "prepare", jobs: 2 });
+    expect(plan.credits).toBeGreaterThan(await seedanceCredits());
+    expect(await held(f.body.run_id)).toEqual([plan.credits]);
+  });
+
+  it("RT02 a span that closes the video takes one still, so the prompt decides how it ends", async () => {
+    const plan = await accept(await seedRetake({ start: 0, end: 1011 }));
+    expect(plan).toMatchObject({ head: 0, tail: null, seconds: 5 });
+    expect((plan.stageJobs as { stage: string; jobs: number }[])[0]).toEqual({ stage: "prepare", jobs: 1 });
+  });
+
+  it("RT03 admits 30 s at the source's own resolution and refuses one frame more, one frame under 4 s, or a span past the video", async () => {
+    const presented = at24(1920, 1080, 960);
+    expect(await accept(await seedRetake({ start: 100, end: 820 }, { presented, credits: 10_000 }))).toMatchObject({ seconds: 30, resolution: "1080p" });
+    await refused(await seedRetake({ start: 100, end: 821 }, { presented }), "server.mini_tool.retakeRange", LIMITS);
+    await refused(await seedRetake({ start: 100, end: 195 }, { presented }), "server.mini_tool.retakeRange", LIMITS);
+    await refused(await seedRetake({ start: 900, end: 1000 }, { presented }), "server.mini_tool.retakeRange", LIMITS);
+  });
+
+  it("RT04 refuses a video shorter than 4 s", async () => {
+    await refused(await seedRetake({ start: 0, end: 95 }, { presented: at24(960, 540, 95) }), "server.mini_tool.retakeTooShort", { min: 4 });
+  });
+
+  it("RT05 refuses a picture the model's stills cannot have", async () => {
+    await refused(await seedRetake({ start: 0, end: 120 }, { presented: at24(2600, 1000, 240) }), "server.mini_tool.retakeAspect", { min: 0.4, max: 2.5 });
+  });
+
+  it("RT06 refuses a transparent source", async () => {
+    await refused(await seedRetake({ start: 100, end: 910 }, { transparent: true }), "server.mini_tool.transparentSource");
+  });
+
+  it("RT07 sends the prompt as plain text and refuses one with nothing left", async () => {
+    expect(await accept(await seedRetake({ start: 100, end: 910 }, { prompt: "<b>He waves.</b>" }))).toMatchObject({ prompt: "He waves." });
+    await refused(await seedRetake({ start: 100, end: 910 }, { prompt: " <p></p> " }), "server.mini_tool.retakePromptMissing");
+  });
+
+  // Design §5: the panel shows its estimate while the prompt is still being written; only the run asks for one.
+  it("RT09 quotes a span whose prompt is still empty, and admission refuses it", async () => {
+    const f = await seedRetake({ start: 100, end: 910 }, { prompt: "" });
+    expect((await quoted(f)).credits).toBeGreaterThan(await seedanceCredits());
+    await refused(f, "server.mini_tool.retakePromptMissing");
+  });
+
+  it("RT08 a longer or a larger span costs more", async () => {
+    const credits = async (end: number, width: number, height: number): Promise<number> => (await quoted(await seedRetake({ start: 0, end }, { presented: at24(width, height, 960) }))).credits;
+    const short = await credits(96, 1280, 720);
+    expect(await credits(192, 1280, 720)).toBeGreaterThan(short * 1.5);
+    expect(await credits(96, 1920, 1080)).toBeGreaterThan(short * 1.5);
+  });
+});
+
 // §12.4 积分与运行闸门 and 账号自己的 key rows: the quote is computed by the same prepare, after the same key resolution,
 // as the admission that holds it.
 describe("erase and expand quote and hold (§12.4)", () => {
@@ -432,6 +528,7 @@ describe("erase and expand quote and hold (§12.4)", () => {
   const cases = [
     { tool: "erase", seed: (credits?: number): Promise<Fixture> => seedErase({ start: 1, end: 4 }, { credits }), model: BRIA, price: briaCredits },
     { tool: "expand", seed: (credits?: number): Promise<Fixture> => seedExpand(WIDER, { credits }), model: VACE, price: vaceCredits },
+    { tool: "retake", seed: (credits?: number): Promise<Fixture> => seedRetake({ start: 100, end: 910 }, { credits }), model: SEEDANCE, price: seedanceCredits },
   ];
 
   it.each(cases)("QK01 $tool on our keys: the quote is {credits, ownKey: false} and admission holds exactly those credits, recording no key row", async ({ seed }) => {

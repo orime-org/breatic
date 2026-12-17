@@ -122,6 +122,8 @@ export const TASK_FAILURE_REASONS = [
   "model_not_configured",
   /** Relaxed moderation was on for a Studio whose payer has no enterprise agreement in force (inner#2376). */
   "relaxed_moderation_not_allowed",
+  /** Relaxed moderation was on for a run pressed from mainland China (inner#2429). */
+  "relaxed_moderation_region",
   /** A Seedance 2.5 final named a draft task that no longer exists (inner#2410). */
   "draft_missing",
   /** A Seedance 2.5 final named a draft that failed, or a result that holds no draft to finish. */
@@ -167,6 +169,17 @@ export const TASK_FAILURE_REASONS = [
    * gave any; another dialogue audio, range or model may work.
    */
   "lipsync_rejected",
+  /**
+   * The segment retake's model would not take the request (inner#2262), in the model's own words when it gave any;
+   * another range or prompt may work.
+   */
+  "retake_rejected",
+  /**
+   * The segment retake's model ended without a result it could place, other than by a refusal (inner#2262): a task it
+   * failed after taking it, or a result of fewer than two frames; in the model's own words when it gave any. Running
+   * again may work.
+   */
+  "retake_model_failed",
   /**
    * A person's lip-sync model step ended without a result, other than by a refusal (inner#2047), in the model's own words
    * when it gave any; running again or choosing another model may work.

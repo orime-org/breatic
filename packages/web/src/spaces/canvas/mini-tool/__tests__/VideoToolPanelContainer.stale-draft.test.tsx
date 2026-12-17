@@ -74,7 +74,8 @@ function stored(toolId: VideoToolId): ReturnType<typeof readVideoToolDraft> {
   return readVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, toolId, selected);
 }
 
-beforeEach(() => { vi.clearAllMocks(); });
+// jsdom reports no document focus during every blur; a browser does only when the window loses focus.
+beforeEach(() => { vi.clearAllMocks(); vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
 afterEach(() => { destroyDoc(docName.canvasSpace(projectId, spaceId)); canvasSessions.of(spaceId).getState().closeActivePanel(); vi.restoreAllMocks(); });
 
 describe('a stale video tool draft (frames-split §7.13 Dv stale)', () => {

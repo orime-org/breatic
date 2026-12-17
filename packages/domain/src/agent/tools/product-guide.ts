@@ -44,6 +44,7 @@ import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
+import { retakeLimits } from "@domain/mini-tool/retake-admission.js";
 
 /**
  * The guide's sections, grouped by where in the product they apply, each
@@ -244,6 +245,30 @@ function eraseRange(): string {
   const erase = getMiniToolsConfig().executions["video.erase"];
   const limits = erase === undefined ? null : eraseModelLimits(erase.model);
   return limits === null ? "The" : `${quoted(t("canvas.miniTool.video.erase.label"))} takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
+}
+
+/**
+ * The paragraph on segment retake (inner#2262), its span and picture limits read from this deployment.
+ * @returns The paragraph, empty where the deployment offers no retake.
+ * @throws {Error} When `config/mini-tools.yaml` or the model catalog cannot be read.
+ */
+function retakeParagraph(): string {
+  const retake = getMiniToolsConfig().executions["video.retake"];
+  const limits = retake === undefined ? null : retakeLimits(retake.model);
+  if (limits === null) return "";
+  return `In ${quoted(t("canvas.miniTool.video.retake.label"))}, the range is set on the time strip as in erase; it takes a range of ` +
+    `${String(limits.minSeconds)}–${String(limits.maxSeconds)} s and the bars stop there, and it opens on ${String(limits.defaultSeconds)} s from the player cursor. ` +
+    "Write in the text box what happens in that range, then press the upward-arrow button: only the range is made again from the prompt, " +
+    "the rest of the video and its sound stay as they were, and the result is a new video node beside the original, as long and as large as it. " +
+    "The new part starts from the frame just before the range and ends on the frame just after it, so the picture joins at both ends, " +
+    "and its brightness and colour at the ends are matched to the original; when the range runs to the end of the video, the prompt decides how it ends. " +
+    "When the picture moves fast, motion can slow slightly as it enters the range; a range that starts at the first frame keeps that frame as it was; " +
+    "the new part is made at 24 frames a second, so in a faster video some of its frames repeat. " +
+    "The upward-arrow button stays unavailable, with a toast saying why, while the prompt is empty, while the video is shorter than the shortest range, " +
+    `or while the picture's width is not ${String(limits.minAspect)}–${String(limits.maxAspect)} times its height; it does not work on a video with transparency either. ` +
+    "On a video shorter than the shortest range, the range covers the whole video and its bars and time boxes cannot be changed. " +
+    "A request the model refuses says so on the output node's task row, in the model's own words when it gave any; change the range or the prompt and run it again. " +
+    "When the model fails to generate the range, the row says so, with the model's words when it gave any; run it again.";
 }
 
 /**
@@ -1482,7 +1507,8 @@ export function renderProductGuide(): string {
       `and clicking it opens ${quoted(t("canvas.generatePanel.relaxedModeration.title"))}, a dialog with the email ` +
       `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
       `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
-      "there for a model that runs on the payer's own key, and only the user can turn it on.",
+      "there for a model that runs on the payer's own key, and only the user can turn it on. A run with it on, pressed " +
+      `from mainland China, does not go out: the user is told ${quoted(t("canvas.task.failure.relaxed_moderation_region"))}`,
     `- ${draftModels} have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
       `the top of their settings, with ${quoted(t("canvas.generatePanel.draft.hint", { days: draftDays }))} under it; it is ` +
       "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
@@ -1896,6 +1922,7 @@ export function renderProductGuide(): string {
       "run the tool again from its panel. Video expansion uses the frame around the " +
       "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
       "video with transparency, such as a background removal result.",
+    retakeParagraph(),
     `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
       `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
       `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +

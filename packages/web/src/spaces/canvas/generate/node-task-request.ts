@@ -336,11 +336,12 @@ function requestOn(input: NodeTaskRequestInput, graph: Graph): TaskCreateInput {
  * The request the node's own panel sends when the user presses its generate
  * button: the image, video or audio panel by the node's type.
  * @param input - The node and the model catalog.
+ * @param graph - The canvas to read it on; the canvas as it is now by default.
  * @returns The `POST /canvas/tasks` body.
  * @throws {Error} When the node is not an image, video or audio node, or an audio node has no model.
  */
-export function taskRequestForNode(input: NodeTaskRequestInput): TaskCreateInput {
-  return requestOn(input, readCanvasGraph(input.projectId, input.spaceId));
+export function taskRequestForNode(input: NodeTaskRequestInput, graph: Graph = readCanvasGraph(input.projectId, input.spaceId)): TaskCreateInput {
+  return requestOn(input, graph);
 }
 
 /**

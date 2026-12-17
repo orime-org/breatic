@@ -407,12 +407,19 @@ function modelPickFields(
   model: string,
   paramsByModel: Record<string, Record<string, unknown>>,
 ): { model: string; paramsByModel: Record<string, Record<string, unknown>>; modelByMode: Record<string, string> } {
-  const prev = data.get('modelByMode');
-  const base =
-    prev != null && typeof prev === 'object'
-      ? (prev as Record<string, string>)
-      : {};
-  return { model, paramsByModel, modelByMode: { ...base, [mode]: model } };
+  return { model, paramsByModel, modelByMode: modelByModeWith(data.get('modelByMode'), mode, model) };
+}
+
+/**
+ * A node's per-mode model memory once a model is picked for a mode.
+ * @param prev - The node's `modelByMode` as stored, which may be missing.
+ * @param mode - The mode.
+ * @param model - The picked model.
+ * @returns The memory with the pick under the mode.
+ */
+export function modelByModeWith(prev: unknown, mode: string, model: string): Record<string, string> {
+  const base = prev != null && typeof prev === 'object' ? (prev as Record<string, string>) : {};
+  return { ...base, [mode]: model };
 }
 
 /** Who made a canvas document's writes, as far as the canvas needs to know. */

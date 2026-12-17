@@ -204,6 +204,7 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   input_refused: false,
   model_not_configured: false,
   relaxed_moderation_not_allowed: false,
+  relaxed_moderation_region: false,
   draft_missing: false,
   draft_unusable: false,
   draft_no_access: false,
@@ -226,6 +227,9 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   lipsync_no_face: false,
   lipsync_rejected: false,
   lipsync_model_failed: false,
+  // About a segment retake's model, never the file read (inner#2262).
+  retake_rejected: false,
+  retake_model_failed: false,
   // About a proposal card's run step and why it never ran, never the file (inner#2193).
   upstream_failed: false,
   missing_source: false,
