@@ -510,12 +510,13 @@ describe("the segment retake chain (inner#2262 design §4)", () => {
     expect(jobs.submitted.filter((job) => recipeOf(job) === "model_composite")).toEqual([]);
   });
 
-  it("RR04 a composite reporting model_output_mismatch fails the run as internal and opens no stitch", async () => {
+  it("RR04 a composite reporting model_output_mismatch fails the run as retake_model_failed and opens no stitch", async () => {
     jobs.answer = (job) => (recipeOf(job) === "model_composite" ? { failed: "model_output_mismatch" } : "done");
     const fx = await seedSource(pg, outside);
     const runId = await admit(fx, await requestFor("video.retake", fx));
     expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
-    expect((await rowFailure(runId)).reason).toBe("internal");
+    // A result too short to place is the model not finishing, told as such (design §4.2).
+    expect((await rowFailure(runId)).reason).toBe("retake_model_failed");
     expect(jobs.submitted.filter((job) => recipeOf(job) === "stitch")).toEqual([]);
   });
 });
