@@ -12,8 +12,11 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
+import { startNewConversation } from '../helpers/conversation';
+import { answerRuns } from '../helpers/fake-run';
 import { seedNode } from '../helpers/mini-tool';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
+import { pressProposal } from '../helpers/proposal';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 
 // The Generate panel hangs below its node; a taller window keeps it reachable.
@@ -43,6 +46,26 @@ async function onOurGateway(page: Page): Promise<void> {
 }
 
 /**
+ * Answer the key plan as of an account with an agreement; whether the page is in mainland China stays the server's.
+ * @param page - The page.
+ */
+async function withAgreement(page: Page): Promise<void> {
+  await page.route('**/api/v1/projects/*/key-plan', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Record<string, unknown> };
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, relaxedModeration: true } } });
+  });
+}
+
+/**
+ * Send every request as Cloudflare marks one from mainland China, before the page loads.
+ * @param page - The page.
+ */
+async function fromMainland(page: Page): Promise<void> {
+  await page.setExtraHTTPHeaders({ 'CF-IPCountry': 'CN' });
+}
+
+/**
  * Open an image node's settings on a model with the switch.
  * @param page - The signed-in page.
  * @param allowed - Answer the key plan as of an account with an agreement; as the server answers it when absent.
@@ -50,13 +73,7 @@ async function onOurGateway(page: Page): Promise<void> {
  */
 async function openSettings(page: Page, allowed?: true): Promise<Locator> {
   await onOurGateway(page);
-  if (allowed) {
-    await page.route('**/api/v1/projects/*/key-plan', async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as { data: Record<string, unknown> };
-      await route.fulfill({ response, json: { ...body, data: { ...body.data, relaxedModeration: true } } });
-    });
-  }
+  if (allowed) await withAgreement(page);
   await openSmokeProject(page);
   const spaceId = await createSpace(page, 'canvas', `relaxed-${Date.now()}`);
   made = { page, spaceId };
@@ -162,4 +179,95 @@ test('when the server refuses the switch the page let on, the user reads why', a
   await page.keyboard.press('Escape');
   await visibleSpace(page).getByTestId('generate-execute').click();
   await expect(page.getByText('Relaxed Moderation is only for enterprise accounts', { exact: false })).toBeVisible({ timeout: 15_000 });
+});
+
+const REGION_REFUSED = 'Relaxed Moderation isn\'t available in mainland China.';
+
+test('from mainland China, the switch still turns on, and Generate with it on says it is not available there and sends nothing (inner#2429)', async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route('**/api/v1/canvas/tasks', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'stopped by the test' } } });
+  });
+  await fromMainland(page);
+  const toggle = await openSettings(page, true);
+  await expect(toggle).not.toHaveAttribute('aria-disabled');
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.keyboard.press('Escape');
+  await visibleSpace(page).getByTestId('generate-execute').click();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: REGION_REFUSED })).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(sent).toHaveLength(0);
+});
+
+/** A card generating one picture with relaxed moderation on. */
+const RELAXED_CARD = {
+  placed: true,
+  nodes: [{
+    role: 'generate', type: 'image', name: 'Fox', mode: 't2i', model: MODEL,
+    params: { aspect_ratio: '1:1', resolution: '1k', relaxed_moderation: true }, takesPrompt: true, prompt: [{ text: 'A red fox in snow.' }],
+  }],
+  edges: [], modelNote: '', rationale: '', groupName: 'Fox',
+};
+
+/**
+ * Open a canvas as an account with an agreement, ask in chat and wait for the relaxed card the served turn proposes.
+ * @param page - The page.
+ * @param mainland - Press from mainland China.
+ * @returns The card, and the bodies of every run request the page sent, each answered with a refusal.
+ */
+async function relaxedCard(page: Page, mainland: boolean): Promise<{ card: Locator; runs: unknown[] }> {
+  if (mainland) await fromMainland(page);
+  await onOurGateway(page);
+  await withAgreement(page);
+  const runs: unknown[] = [];
+  await page.route('**/api/v1/canvas/runs', async (route) => {
+    runs.push(route.request().postDataJSON());
+    await route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'stopped by the test' } } });
+  });
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'canvas', `relaxed-card-${Date.now()}`);
+  made = { page, spaceId };
+  await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
+  await answerRuns(page, () => [
+    { type: 'data-conversation-titled', data: { title: 'relaxed card' } },
+    { type: 'start', messageId: 'm-reply' },
+    { type: 'start-step' },
+    { type: 'tool-input-available', toolCallId: 'call-1', toolName: 'propose_canvas_action', input: { action: 'add_nodes' } },
+    { type: 'tool-output-available', toolCallId: 'call-1', output: RELAXED_CARD },
+    { type: 'finish-step' },
+    { type: 'finish' },
+  ]);
+  await startNewConversation(page);
+  const composer = page.getByTestId('chat-composer-box');
+  await composer.fill('Set this up for me.');
+  await composer.press('Enter');
+  const card = page.getByTestId('proposal-card').last();
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  return { card, runs };
+}
+
+test('from mainland China, Run on a card asking relaxed moderation says it is not available there and places nothing (inner#2429)', async ({ page }) => {
+  const { card, runs } = await relaxedCard(page, true);
+  await pressProposal(page, card, { kind: 'run' });
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: REGION_REFUSED })).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(runs).toHaveLength(0);
+  await expect(visibleSpace(page).locator('.react-flow__node')).toHaveCount(0);
+});
+
+test('from mainland China, Place on the same card still places it (inner#2429)', async ({ page }) => {
+  const { card, runs } = await relaxedCard(page, true);
+  await pressProposal(page, card, { kind: 'place' });
+  await expect(visibleSpace(page).locator('.react-flow__node')).not.toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: REGION_REFUSED })).toHaveCount(0);
+  expect(runs).toHaveLength(0);
+});
+
+test('outside mainland China, Run on the same card places it and asks the server to run it (inner#2429)', async ({ page }) => {
+  const { card, runs } = await relaxedCard(page, false);
+  await pressProposal(page, card, { kind: 'run' });
+  await expect.poll(() => runs.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect(visibleSpace(page).locator('.react-flow__node')).not.toHaveCount(0);
 });
