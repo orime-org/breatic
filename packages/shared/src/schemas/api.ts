@@ -1141,6 +1141,10 @@ export const subscriptionPlanSchema = z.object({
   tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
   period: z.enum(BILLING_PERIODS),
   return_url: z.string().url(),
+  // That the buyer ticked a prepaid purchase's consent (inner#2158), the
+  // field the credit pack's checkout carries; an auto-renewing checkout and a
+  // page from before it send none.
+  consented: z.literal(true).optional(),
 });
 export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;
 
@@ -1158,6 +1162,8 @@ export const subscriptionChangeSchema = z.object({
   // Where a prepaid upgrade's cashier page sends the browser back to
   // (inner#2158); a page from before it sends none.
   return_url: z.string().url().optional(),
+  // That the buyer ticked a prepaid upgrade's consent (inner#2158).
+  consented: z.literal(true).optional(),
 });
 export type SubscriptionChangeInput = z.infer<typeof subscriptionChangeSchema>;
 

@@ -53,19 +53,26 @@ subscription.post(
   },
 );
 
-/** `POST /account/subscription/change` — move an existing membership up. */
+/**
+ * `POST /account/subscription/change` — move an existing membership up. A
+ * prepaid upgrade the buyer consented to carries the checkout snapshot a
+ * checkout does, so its consent is recorded the same way (inner#2158).
+ */
 subscription.post(
   "/change",
   validate("header", idempotencyKeyHeaderSchema),
   validate("json", subscriptionChangeSchema),
   runOnce("membership"),
-  async (c) =>
-    forwardToCommerce(c, {
+  async (c) => {
+    const userId = c.get("user").id;
+    const body = c.req.valid("json");
+    return forwardToCommerce(c, {
       method: "POST",
-      path: userPath(c.get("user").id, "/subscription/change"),
-      body: c.req.valid("json"),
+      path: userPath(userId, "/subscription/change"),
+      body: body.consented === true ? { ...body, checkoutSnapshot: await takeCheckoutSnapshot(userId) } : body,
       ...idempotencyKeyOf(c.req.valid("header")),
-    }),
+    });
+  },
 );
 
 /** `POST /account/subscription/cancel` — stop the membership renewing. */

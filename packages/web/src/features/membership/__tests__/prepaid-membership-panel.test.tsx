@@ -287,7 +287,7 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(pay);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String));
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), true);
   });
 
   it('upgrades at the same end date, for the quoted difference, behind the prepaid consent', async () => {
@@ -309,7 +309,7 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(pay);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), HREF);
+    expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), HREF, true);
   });
 
   it('buys a new term from now once the previous one ended', async () => {
@@ -329,6 +329,6 @@ describe('the confirmations (PD-17, PD-18)', () => {
     await user.click(within(dialog).getByRole('button', { name: /^去付款/ }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String));
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), true);
   });
 });

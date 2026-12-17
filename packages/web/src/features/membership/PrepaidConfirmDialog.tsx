@@ -49,8 +49,8 @@ interface PrepaidConfirmDialogProps {
   quote: { readonly amountCents: number; readonly currency: string } | null;
   /** Whether the purchase is on its way to the cashier page. */
   working: boolean;
-  /** Start paying for the offer. */
-  onConfirm: (offer: MembershipOffer) => void;
+  /** Start paying for the offer, with the consent the buyer ticked. */
+  onConfirm: (offer: MembershipOffer, consented: true) => void;
   /** Called when the dialog closes itself. */
   onOpenChange: (open: boolean) => void;
 }
@@ -69,7 +69,7 @@ interface PrepaidConfirmDialogProps {
  * @param props.heldPeriod - The period the running term was bought over.
  * @param props.quote - What the upgrade costs now, or null.
  * @param props.working - Whether the purchase is on its way.
- * @param props.onConfirm - Start paying for the offer.
+ * @param props.onConfirm - Start paying for the offer, with the consent the buyer ticked.
  * @param props.onOpenChange - Called when the dialog closes itself.
  * @returns The dialog.
  */
@@ -104,8 +104,8 @@ export function PrepaidConfirmDialog({
   // An upgrade keeps the term's period; renewing and buying take the one picked here.
   const offerPeriod = upgrading ? (heldPeriod ?? period) : period;
   const confirm = React.useCallback(() => {
-    if (purchase !== null) onConfirm({ tier: purchase.tier, period: offerPeriod });
-  }, [purchase, offerPeriod, onConfirm]);
+    if (purchase !== null && consented) onConfirm({ tier: purchase.tier, period: offerPeriod }, true);
+  }, [purchase, offerPeriod, consented, onConfirm]);
 
   /**
    * A date the way the membership panel writes one.
@@ -120,14 +120,18 @@ export function PrepaidConfirmDialog({
   if (purchase !== null) {
     const tierName = t(`membership.tier.${purchase.tier}`);
     if (upgrading) {
-      const proration = heldPeriod === 'year' ? 'Year' : 'Month';
+      const yearly = heldPeriod === 'year';
       amount = quote === null ? null : formatPrice(quote.amountCents, quote.currency, locale);
       title = t('membership.prepaidDialog.upgradeTitle', { tier: tierName });
+      let difference: string;
+      if (amount === null) {
+        difference = t(yearly ? 'membership.prepaidDialog.upgradeUnquotedYear' : 'membership.prepaidDialog.upgradeUnquotedMonth');
+      } else {
+        difference = t(yearly ? 'membership.prepaidDialog.upgradeAmountYear' : 'membership.prepaidDialog.upgradeAmountMonth', { amount });
+      }
       lines = [
         t('membership.prepaidDialog.upgradeLine', { date: currentPeriodEnd === null ? '' : day(new Date(currentPeriodEnd)) }),
-        amount === null
-          ? t(`membership.prepaidDialog.upgradeUnquoted${proration}`)
-          : t(`membership.prepaidDialog.upgradeAmount${proration}`, { amount }),
+        difference,
       ];
     } else {
       const renewing = purchase.kind === 'renew' && currentPeriodEnd !== null;

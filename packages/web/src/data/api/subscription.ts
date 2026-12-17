@@ -39,16 +39,24 @@ export interface PlanChange {
  * @param offer - The tier and the billing period being bought.
  * @param returnUrl - Where Stripe sends the browser back to, paid or not.
  * @param key - The press's `Idempotency-Key`; a re-send with it opens no second checkout.
+ * @param consented - That the buyer ticked a prepaid purchase's consent, sent
+ *   as the credit pack's checkout sends it (inner#2158); absent otherwise.
  * @returns Stripe's hosted checkout page.
  */
 export async function startSubscriptionCheckout(
   offer: MembershipOffer,
   returnUrl: string,
   key: string,
+  consented?: true,
 ): Promise<CheckoutStart> {
   return apiPost<CheckoutStart>(
     '/account/subscription/checkout',
-    { tier: offer.tier, period: offer.period, return_url: returnUrl },
+    {
+      tier: offer.tier,
+      period: offer.period,
+      return_url: returnUrl,
+      ...(consented === undefined ? {} : { consented }),
+    },
     runOnceRequest(key),
   );
 }
@@ -59,6 +67,8 @@ export async function startSubscriptionCheckout(
  * @param key - The press's `Idempotency-Key`; a re-send with it moves nothing twice.
  * @param returnUrl - Where a prepaid upgrade's cashier page sends the browser
  *   back to (inner#2158); absent for an auto-renewing subscription.
+ * @param consented - That the buyer ticked a prepaid upgrade's consent
+ *   (inner#2158); absent otherwise.
  * @returns Whether the new offer is in force, and where to pay if not; for a
  *   prepaid upgrade, the cashier page to pay on.
  */
@@ -66,12 +76,16 @@ export async function changeSubscriptionPlan(
   offer: MembershipOffer,
   key: string,
   returnUrl?: string,
+  consented?: true,
 ): Promise<PlanChange | CheckoutStart> {
   return apiPost<PlanChange | CheckoutStart>(
     '/account/subscription/change',
-    returnUrl === undefined
-      ? { tier: offer.tier, period: offer.period }
-      : { tier: offer.tier, period: offer.period, return_url: returnUrl },
+    {
+      tier: offer.tier,
+      period: offer.period,
+      ...(returnUrl === undefined ? {} : { return_url: returnUrl }),
+      ...(consented === undefined ? {} : { consented }),
+    },
     runOnceRequest(key),
   );
 }
