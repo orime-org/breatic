@@ -3,7 +3,7 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
-import { failureOutcome, keyOwnerOf, miniToolAnalysisService, type MiniToolAnalysisJob } from "@breatic/domain";
+import { failureOutcome, gradeFailure, keyOwnerOf, miniToolAnalysisService, type MiniToolAnalysisJob } from "@breatic/domain";
 import { accountKeyFailureIn } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import type { MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
@@ -83,7 +83,8 @@ export async function runMiniToolAnalysisTask(
         const error = thrown instanceof TrackedMaskFailed ? thrown
           : thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
         if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
-        logger.error({ err: thrown, ctx }, "mini_tool_analysis_computation_failed");
+        const { level, ...why } = gradeFailure(error);
+        logger[level]({ err: thrown, ...why, ctx }, "mini_tool_analysis_computation_failed");
         if (error instanceof DeadlinePassed) endReason = "deadline";
         // Every writer of analysis_failed stores the tool_failed task row code; the thrown text only goes to the log.
         const stored = error instanceof TrackedMaskFailed ? { ...error.failure } : await entryFailure(error, context.keyId ?? null);
@@ -102,7 +103,10 @@ export async function runMiniToolAnalysisTask(
     await finishMiniToolAnalysisAndNotify(context.taskId, completion, getStreamRedis());
     return marker;
   } catch (err) {
-    if (!(err instanceof StillRunning) && !(err instanceof DelayedError)) logger.error({ err, ctx }, "mini_tool_analysis_pickup_failed");
+    if (!(err instanceof StillRunning) && !(err instanceof DelayedError)) {
+      const { level, ...why } = gradeFailure(err);
+      logger[level]({ err, ...why, ctx }, "mini_tool_analysis_pickup_failed");
+    }
     throw err;
   }
 }

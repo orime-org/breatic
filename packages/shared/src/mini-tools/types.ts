@@ -94,6 +94,7 @@ export type MiniToolIcon =
   | "Highlighter"
   | "Expand"
   | "Grid3x3"
+  | "RefreshCw"
   | "Rotate3d"
   | "Lightbulb"
   | "Palette"

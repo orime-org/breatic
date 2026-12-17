@@ -26,8 +26,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
+import { logger } from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
-import { AccountKeyFailure, SendNotAccepted, UpstreamRequestRejected, type KeySet } from "@breatic/provider";
+import { AccountKeyFailure, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type KeySet } from "@breatic/provider";
 import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
 import { UNOPENED } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceGenerate, type GenerateStep, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
@@ -158,6 +159,22 @@ describe("the task row code a failed step stores (execution design §12.3)", () 
     h.run.mockRejectedValue(new MediaRunFailed(new UpstreamRequestRejected(PLANNED.model, "wavespeed", "bad input", [], { status: 400 }), [KNOWN], "Bria Video Eraser"));
     expect(await advanceGenerate({ ...RUN, tool }, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "model_rejected", message });
     expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: { kind: "failed", category: "model_rejected", error: { code: "model_rejected", message } }, costs: [KNOWN] }));
+  });
+
+  it("G23 logs a step the upstream failed or never took as a warning, and our request refused as an error (inner#2417)", async () => {
+    const run = (reason: Error): MediaRunFailed => new MediaRunFailed(reason, [], "Bria Video Eraser");
+    h.refused.mockResolvedValue(3);
+    for (const [thrown, level, cause, event] of [
+      [run(new UpstreamTaskFailed("wavespeed", "Flagged", { code: 1200 }, "content_blocked")), "warn", "content_blocked", "mini_tool_erase_provider_failed"],
+      [run(new UpstreamRequestRejected(PLANNED.model, "wavespeed", "bad input", [], { status: 400 })), "error", "request_rejected", "mini_tool_erase_provider_failed"],
+      [new SendNotAccepted("wavespeed", new Error("busy")), "warn", "upstream_unavailable", "mini_tool_erase_send_not_accepted"],
+    ] as const) {
+      vi.mocked(logger.error).mockClear(); vi.mocked(logger.warn).mockClear();
+      h.run.mockRejectedValue(thrown);
+      await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true);
+      expect(logger[level]).toHaveBeenCalledWith(expect.objectContaining({ err: thrown, cause }), event);
+      expect(logger[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalled();
+    }
   });
 
   it("G22 a failed step names the upstream of its frozen route with the costs it billed", async () => {

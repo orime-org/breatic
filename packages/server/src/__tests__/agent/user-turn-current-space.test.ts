@@ -95,22 +95,31 @@ describe("a Space whose content cannot be read", () => {
   it("says so on its own line of the list, current or not, so the model never guesses what it holds", () => {
     const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
     const scene = { id: "s1", name: "Scene", kind: "3d" as const };
-    const content = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, scene, script], spaces_total: 3, current_space_id: "t1" });
+    const motion = { id: "m1", name: "Intro", kind: "web_animation" as const };
+    const content = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, scene, motion, script], spaces_total: 4, current_space_id: "s1" });
     if (typeof content !== "string") throw new Error("a turn without pictures is text");
 
-    expect(content).toMatch(/- "Cut" \(timeline, id: t1\)[^\n]*cannot be read/);
     expect(content).toMatch(/- "Scene" \(3d, id: s1\)[^\n]*cannot be read/);
+    expect(content).toMatch(/- "Intro" \(web_animation, id: m1\)[^\n]*cannot be read/);
+    expect(content).not.toMatch(/- "Cut" \(timeline, id: t1\)[^\n]*cannot be read/);
     expect(content).not.toMatch(/- "Script" \(document, id: d1\)[^\n]*cannot be read/);
   });
 
   it("when current, also has a section of its own saying its content cannot be read", () => {
-    const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
-    const section = '## The Space the user has open: "Cut" (timeline)\n\nThe content of a timeline Space cannot be read.';
-    const turn = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, script], spaces_total: 2, current_space_id: "t1" });
-    const resumed = continuationMessageForModel("clock", { spaces: [cut, script], spaces_total: 2, current_space_id: "t1" });
+    const scene = { id: "s1", name: "Scene", kind: "3d" as const };
+    const section = '## The Space the user has open: "Scene" (3d)\n\nThe content of a 3d Space cannot be read.';
+    const turn = userTurnForModel({ chips: [], message: "move the camera", spaces: [scene, script], spaces_total: 2, current_space_id: "s1" });
+    const resumed = continuationMessageForModel("clock", { spaces: [scene, script], spaces_total: 2, current_space_id: "s1" });
 
     expect(turn).toContain(section);
     expect(resumed).toContain(section);
     expect(turnText({ current_space_id: "c1" })).not.toContain("## The Space the user has open");
+  });
+
+  it("is never said of a current Timeline, which the model reads (inner#1451)", () => {
+    const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
+    const turn = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, script], spaces_total: 2, current_space_id: "t1" });
+
+    expect(turn).not.toContain("cannot be read");
   });
 });

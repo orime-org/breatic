@@ -422,6 +422,7 @@ export {
   endMiniToolModelStep, listUnresolvedMiniToolModelSteps, type EndMiniToolModelStepInput,
 } from "@domain/mini-tool/model-step.service.js";
 export { modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
+export { retakeLimits } from "@domain/mini-tool/retake-admission.js";
 export { miniToolStepStateSchema } from "@domain/mini-tool/upstream-step.types.js";
 
 export * as miniToolExecutionService from "@domain/mini-tool/execution.service.js";
@@ -472,3 +473,4 @@ export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } fr
 export { PROMPT_REWRITTEN_MODELS } from "@domain/provider/prompt-rewritten-models.js";
 export { choiceHolds, studioKeyPlan, type KeyPurpose, type StudioKeyPlan } from "@domain/provider/account-keys.service.js";
 export { accountKeyFailureIn, type AccountKeyFailureFacts } from "@domain/provider/key-failure.js";
+export { causeOfFailure, gradeFailure, markTold, ModelStopped, type FailureGrade } from "@domain/provider/grade-failure.js";

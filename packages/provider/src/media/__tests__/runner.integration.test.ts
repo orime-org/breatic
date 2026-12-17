@@ -11,7 +11,7 @@ import { createProvider } from "../../provider.js";
 import type { Route } from "../../routing/route.js";
 import { createMediaRunner, ticketState, type MediaAnswer, type MediaClone, type MediaRunner, type MediaTicket, type PlanOptions } from "../runner.js";
 import { wavespeedAdapter } from "../wavespeed/adapter.js";
-import { accepted, billedIds, billing, driven, fakeUpstream, finishedAtOnce, result, submits, type FakeUpstream } from "./fake-upstream.js";
+import { accepted, billedIds, billing, driven, fakeUpstream, finishedAtOnce, result, submits, type FakeUpstream, type Reply } from "./fake-upstream.js";
 import { accountKeys } from "../../__tests__/keys-harness.js";
 
 const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
@@ -487,6 +487,18 @@ describe("poll", () => {
     const answer = expectState(await r.poll(await sent(r), live()), "done");
     expect(answer.costs).toHaveLength(1);
     expect(answer.costs[0]).toMatchObject({ state: "pending", lookup: { upstream: "ws_a" } });
+  });
+
+  it("reads WaveSpeed's content moderation code as a content refusal, after acceptance and at submit (inner#2417)", async () => {
+    const r = runner();
+    const flagged = (code: number): Reply => ({ status: 200, body: { code: 200, data: { id: "p1", status: "failed", code, error: "flagged" } } });
+    for (const [code, reason] of [[1200, "content_blocked"], [5000, undefined]] as const) {
+      a.answer(({ method, path }) => (path === "/billings/search" ? billing([]) : method === "POST" ? accepted("p1") : flagged(code)));
+      expect((expectState(await r.poll(await sent(r), live()), "failed").reason as UpstreamTaskFailed).reason).toBe(reason);
+      a.answer(() => ({ status: 400, body: { code, message: "flagged" } }));
+      const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+      expect((expectState(await r.send(stored(planned.ticket), live()), "failed").reason as UpstreamRequestRejected).reason).toBe(reason);
+    }
   });
 
   it("answers failed with UpstreamTaskFailed carrying the upstream's words", async () => {

@@ -488,6 +488,21 @@ describe("an answer that fails its checks", () => {
   });
 });
 
+describe("how a consolidation the model stopped is logged (inner#2417)", () => {
+  it.each([
+    ["a content filter, on every answer", "content-filter", "content_blocked", ATTEMPTS],
+    ["the output limit, at once", "length", "upstream_failed", 1],
+  ] as const)("is a warning when it stopped at %s, asked as often as before", async (_name, finishReason, cause, asked) => {
+    generateTextRetry.mockResolvedValue(reply("", finishReason));
+
+    expect(await consolidate()).toBe("failed");
+
+    expect(generateTextRetry).toHaveBeenCalledTimes(asked);
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ cause, model: CONSOLIDATION_MODEL, upstream: "openrouter" }), "memory_consolidation_failed");
+    expect(logger.error).not.toHaveBeenCalledWith(expect.anything(), "memory_consolidation_failed");
+  });
+});
+
 describe("a consolidation that fails", () => {
   it("fails when the model call never succeeds, and charges nothing", async () => {
     generateTextRetry.mockRejectedValue(new Error("502 upstream"));

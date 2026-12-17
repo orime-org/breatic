@@ -12,6 +12,7 @@
  * - remove-background: prepare (`prep`, or `prep` chunks and a stitch) → generate, whose link an ft_ instance pulls into the
  *   output its grant opened before the send;
  * - erase: prepare and mask → generate → composite chunks → stitch;
+ * - segment retake: the stills beside the span → generate → composite chunks → stitch;
  * - expand, window by window: window, window mask and (from the second window) condition → generate; then composite chunks →
  *   stitch.
  * - lip-sync: the used frames' preparation and the shared tracking clips; then each person on its own, its SAM3 tracks →
@@ -31,7 +32,7 @@ import type { VideoToolPickup } from "@worker/handlers/mini-tool/run-video-tool.
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import {
-  audioRefOf, chunkInputId, chunkRefsOf, gridOf, modelInputTarget, segmentTarget, stitchOf, toolInputOf, windowOf, type FrameWindow,
+  audioRefOf, chunkInputId, chunkRefsOf, frameTarget, gridOf, modelInputTarget, segmentTarget, stitchOf, toolInputOf, windowOf, type FrameWindow,
 } from "@worker/handlers/video-presentation-recipes.js";
 
 type ModelTool = Extract<AcceptedMiniToolExecution, { tool: VideoModelTool }>;
@@ -39,6 +40,7 @@ type Removal = Extract<ModelTool, { tool: "video.remove-bg" }>;
 type Erase = Extract<ModelTool, { tool: "video.erase" }>;
 type Expand = Extract<ModelTool, { tool: "video.expand" }>;
 type LipSync = Extract<ModelTool, { tool: "video.lip-sync" }>;
+type Retake = Extract<ModelTool, { tool: "video.retake" }>;
 /** Why a walk stopped before its end: it would open new work, a step still runs until a moment, or the run failed. */
 type Halt = { halt: "unopened" } | { halt: "waiting"; resumeAt: number } | { halt: "failed"; error: VideoToolFailure };
 /** How one walk of a pickup ended. */
@@ -48,6 +50,7 @@ type Walked = Halt | { halt: "reported" };
 const RLE = "00000000-0000-4000-8002-000000000000";
 const RESULT = "00000000-0000-4000-8004-000000000000";
 const PREVIOUS = "00000000-0000-4000-8004-000000000000";
+const [HEAD_STILL, TAIL_STILL] = ["00000000-0000-4000-8010-000000000000", "00000000-0000-4000-8010-000000000001"];
 /**
  * An expand window's background input id.
  * @param k - The window.
@@ -196,8 +199,8 @@ function chunkInputs(keys: readonly string[]): { inputId: string; storageKey: st
 }
 
 /**
- * The staged stitch of an erase or expand: its composite chunks joined into the run's one output under the tool's prefix.
- * @param plan - The erase or expand.
+ * The staged stitch of an erase, expand or segment retake: its composite chunks joined into the run's one output under the tool's prefix.
+ * @param plan - The erase, expand or retake.
  * @param run - Its run.
  * @param input - Its tool source.
  * @param output - The output target.
@@ -208,7 +211,7 @@ function chunkInputs(keys: readonly string[]): { inputId: string; storageKey: st
  * @returns Whether it was reported, or the halt.
  * @throws {Error} When persistence or grants fail.
  */
-function stitchComposite(plan: Erase | Expand, run: ModelStepRun, input: ReturnType<typeof toolInputOf>, output: MiniToolPlanTarget & { format?: "mp4-h264" | "webm-vp9" },
+function stitchComposite(plan: Erase | Expand | Retake, run: ModelStepRun, input: ReturnType<typeof toolInputOf>, output: MiniToolPlanTarget & { format?: "mp4-h264" | "webm-vp9" },
   chunks: string[], userId: string, deadlineAt: number, open: boolean): Promise<Walked> {
   return stitched(plan.tool, () => advanceStaged(run, { stepKey: "stitch", namePrefix: outputPrefix(plan.tool), container: output.format === "webm-vp9" ? "webm" : "mp4",
     retire: chunks, build: () => Promise.resolve({ recipe: stitchOf(input, plan.composite, output, true), inputs: [...input.inputs, ...chunkInputs(chunks)] }) },
@@ -360,6 +363,58 @@ async function walkErase(plan: Erase, keyId: string | null, userId: string, dead
     build: () => Promise.resolve({ recipe: { kind: "model_composite", mode: "erase", ...windowOf(input, window, { ...output, format: undefined }),
       result: RESULT, rle: RLE, range, model: plan.grid, matte: plan.matte, rleSize: { width: target.width, height: target.height } },
     inputs: [...source, { inputId: RESULT, storageKey: result }, { inputId: RLE, storageKey: plan.tracking.rleKey }] }) })), deadlineAt, open));
+  if (!Array.isArray(chunks)) return chunks;
+  return stitchComposite(plan, run, input, output, chunks, userId, deadlineAt, open);
+}
+
+/**
+ * One walk of a segment retake (inner#2262 design §4.1): the stills beside the span, the model's clip between them, the
+ * composite chunks that lay it over the span, and the stitch with the original's audio.
+ * @param plan - The retake.
+ * @param keyId - The payer's key row.
+ * @param userId - Who ran the tool.
+ * @param deadlineAt - The task deadline.
+ * @param open - Whether new work may start.
+ * @returns How the walk ended.
+ * @throws {Error} When persistence, grants or the job boundary fail.
+ */
+async function walkRetake(plan: Retake, keyId: string | null, userId: string, deadlineAt: number, open: boolean): Promise<Walked> {
+  const run = runOf(plan, keyId, plan.container);
+  const tool = plan.tool;
+  const version = plan.presentations.source;
+  const input = toolInputOf(version, plan.sourceKey);
+  const source = input.inputs.slice(0, 1);
+  // 8-bit and within the area the model takes (design §4.3); the source is opaque, so no alpha.
+  const target = { ...frameTarget(version), ...plan.still, pngBitDepth: 8 as const, alpha: "none" as const };
+  /**
+   * One still's step.
+   * @param stepKey - Its key, and its name in the run's failure.
+   * @param frameIndex - The grid frame it shows.
+   * @returns Its object's key, or the halt.
+   * @throws {Error} When persistence or the job boundary fails.
+   */
+  const still = (stepKey: string, frameIndex: number): Promise<string | Halt> => container(tool, stepKey, () => advanceAttempts(run, keyedStep(run, stepKey, { contentType: "image/png", failed,
+    build: () => Promise.resolve({ recipe: { kind: "frame", inputId: input.inputId, grid: input.grid, source: input.source, frameIndex, target }, inputs: source }) }), deadlineAt, open));
+  // One after the other, as erase advances its preparation and mask: each step is claimed on the task row in turn.
+  const head = await still("head", plan.head);
+  const tail = plan.tail === null ? null : await still("tail", plan.tail);
+  const before = haltOf(head, tail);
+  if (before !== null) return before;
+  const stills = { head: head as string, tail: tail as string | null };
+  const storage = await getStorageAdapter();
+  const result = await generated(tool, () => advanceGenerate(run, { route: plan.route, model: plan.model, itemIndex: 0, stepKey: "generate:0", contentType: "video/mp4",
+    input: () => Promise.resolve({ prompt: plan.prompt, params: { duration: plan.seconds, resolution: plan.resolution, generate_audio: false, image: storage.publicUrl(stills.head),
+      ...(stills.tail === null ? {} : { end_image: storage.publicUrl(stills.tail) }) } }) },
+  userId, deadlineAt, open));
+  if (typeof result !== "string") return result;
+  const output = segmentTarget(version, plan.container.encode);
+  const range = { startFrame: plan.range.start, frameCount: plan.range.end - plan.range.start };
+  const ends = { head: { inputId: HEAD_STILL, frameIndex: plan.head }, ...(plan.tail === null ? {} : { tail: { inputId: TAIL_STILL, frameIndex: plan.tail } }) };
+  const bound = [...source, { inputId: RESULT, storageKey: result }, { inputId: HEAD_STILL, storageKey: stills.head },
+    ...(stills.tail === null ? [] : [{ inputId: TAIL_STILL, storageKey: stills.tail }])];
+  const chunks = await chunked(tool, "composite", () => advanceChunks(run, plan.composite.map((window, k) => keyedStep(run, `composite:${k}`, { contentType: "video/mp4", failed,
+    build: () => Promise.resolve({ recipe: { kind: "model_composite", mode: "retake", ...windowOf(input, window, { ...output, format: undefined }), result: RESULT, range, ...ends },
+      inputs: bound }) })), deadlineAt, open));
   if (!Array.isArray(chunks)) return chunks;
   return stitchComposite(plan, run, input, output, chunks, userId, deadlineAt, open);
 }
@@ -643,7 +698,7 @@ async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, op
 }
 
 /**
- * One pickup of a remove-background, erase, expand or lip-sync run: walked once reading only what is opened, then, when that walk would
+ * One pickup of a remove-background, erase, expand, segment retake or lip-sync run: walked once reading only what is opened, then, when that walk would
  * open new work and nothing failed, walked again opening it (frames-split §7.19).
  * @param execution - The frozen run.
  * @param userId - Who ran the tool.
@@ -666,6 +721,7 @@ export async function runMiniToolModelTool(execution: ModelTool, userId: string,
       case "video.remove-bg": return walkRemoval(execution, keyId, userId, deadlineAt, open);
       case "video.erase": return walkErase(execution, keyId, userId, deadlineAt, open);
       case "video.expand": return walkExpand(execution, keyId, userId, deadlineAt, open);
+      case "video.retake": return walkRetake(execution, keyId, userId, deadlineAt, open);
       // A lip-sync run's two models each go out on their own frozen key row; the task row's key is shown only (§13.4).
       case "video.lip-sync": return walkLipSync(execution, userId, deadlineAt, open);
     }

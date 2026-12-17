@@ -9,6 +9,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The real grading alone: the rest of domain loads what the mocks below leave out.
+vi.mock("@breatic/domain", () => import("@domain/provider/grade-failure.js"));
+
 vi.mock("@breatic/core", () => ({
   logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
   createQueue: vi.fn(),

@@ -40,6 +40,7 @@ export const MODEL = {
   sam3: "sam3-video-rle",
   eraser: "bria-video-eraser-mask",
   vace: "wan-2.1-14b-vace",
+  seedance: "seedance-2.5-image-to-video",
 } as const;
 
 /** Each model's WaveSpeed submit path (its `model_id` in `config/provider/media/video.yaml`). */
@@ -48,6 +49,7 @@ export const SUBMIT_PATH: Record<keyof typeof MODEL, string> = {
   sam3: "/wavespeed-ai/sam3-video-rle",
   eraser: "/bria/video-eraser/mask",
   vace: "/wavespeed-ai/wan-2.1-14b-vace",
+  seedance: "/bytedance/seedance-2.5/image-to-video",
 };
 
 /** The deployment's own WaveSpeed key in these suites. */
@@ -234,6 +236,7 @@ function defaultOutputs(path: string, n: number): unknown[] {
   if (path === SUBMIT_PATH.sam3) return [{ rle_url: `https://upstream.example.test/sam3/${n}.json`, video_url: `https://upstream.example.test/sam3/${n}.mp4` }];
   if (path === SUBMIT_PATH.removeBg) return [`https://upstream.example.test/remover/${n}.webm`];
   if (path === SUBMIT_PATH.eraser) return [`https://upstream.example.test/eraser/${n}.mp4`];
+  if (path === SUBMIT_PATH.seedance) return [`https://upstream.example.test/seedance/${n}.mp4`];
   return [`https://upstream.example.test/vace/${n}.mp4`];
 }
 

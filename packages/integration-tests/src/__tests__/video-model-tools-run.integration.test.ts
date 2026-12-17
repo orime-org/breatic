@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The remove-background, erase and expand runs from a real admission to their end (inner#2048, execution design §12.3,
+ * The remove-background, erase, expand and segment retake (inner#2262) runs from a real admission to their end (inner#2048, execution design §12.3,
  * §12.4, §12.7 后端集成; frames-split §7.19 a run is one whole):
  * - every output is only staged while the run runs and is registered at the commit point: remove-background's model link
  *   is handed to an ft_ that pulls it into the output its grant opened (a `.webm` key, `assetSource: ai`, derived,
@@ -33,7 +33,7 @@ import { recoverPlannedRun } from "@worker/handlers/mini-tool/recover-planned-ru
 import { StillRunning } from "@worker/handlers/still-running.js";
 import type { FakeUpstream } from "../../../provider/src/media/__tests__/fake-upstream.js";
 import {
-  ANALYSIS_JOB, REFUSED, configureCore, deliverFetches, deployProvider, failedAsync, fetchStub, fetchesOf, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, plannedBody, post,
+  ANALYSIS_JOB, REFUSED, SUBMIT_PATH, configureCore, deliverFetches, deployProvider, failedAsync, fetchStub, fetchesOf, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, plannedBody, post,
   queuedJob, reclaimQueued, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
   type IngestJobs, type PlannedBody, type SourceFixture,
 } from "./video-model-tools-fixtures.js";
@@ -122,6 +122,8 @@ async function eraseAfterTracking(fx: SourceFixture): Promise<PlannedBody> {
   return body;
 }
 
+/** The retake span of every case: grid frames [100, 910) of the 200 fps source, 4.05 s. */
+const RETAKE_SPAN = { start: 100, end: 910 };
 /** The expand frame of every case: the whole source widened by half its width. */
 const WIDER = { x: -0.25, y: 0, width: 1.5, height: 1 };
 
@@ -131,9 +133,10 @@ const WIDER = { x: -0.25, y: 0, width: 1.5, height: 1 };
  * @param fx - Who.
  * @returns The request.
  */
-async function requestFor(tool: "video.remove-bg" | "video.erase" | "video.expand", fx: SourceFixture): Promise<PlannedBody> {
+async function requestFor(tool: "video.remove-bg" | "video.erase" | "video.expand" | "video.retake", fx: SourceFixture): Promise<PlannedBody> {
   if (tool === "video.remove-bg") return plannedBody(fx, tool, {}, "remove-bg");
   if (tool === "video.expand") return plannedBody(fx, tool, { frame: WIDER, ratio: "free", prompt: "" }, "expand");
+  if (tool === "video.retake") return plannedBody(fx, tool, { range: RETAKE_SPAN, prompt: "<p>He waves.</p>" }, "retake");
   return eraseAfterTracking(fx);
 }
 
@@ -159,7 +162,7 @@ async function assetsAt(keys: readonly string[]): Promise<{ storage_key: string;
 }
 
 describe("every output is staged while the run runs and registered at its commit point (§12.4 暂存后统一登记)", () => {
-  it.each(["video.remove-bg", "video.erase", "video.expand"] as const)("ST01 %s: no asset exists until the commit point; the next pickup registers it", async (tool) => {
+  it.each(["video.remove-bg", "video.erase", "video.expand", "video.retake"] as const)("ST01 %s: no asset exists until the commit point; the next pickup registers it", async (tool) => {
     const fx = await seedSource(pg, outside);
     const runId = await admit(fx, await requestFor(tool, fx));
     // The worker dies at its commit point once: every output is reported, none registered.
@@ -467,11 +470,63 @@ function linksOf(body: Record<string, unknown>): [string, string][] {
 // WaveSpeed's VACE reads an input's type from the end of its link and fails a work key ending ":a1" as "The job failed
 // unexpectedly", while the same bytes under the key with ".mp4" appended run (inner#2048 §12.4 中间对象 key, real requests
 // of 2026-11-08 and 2026-11-28). Every work object a model reads therefore ends in its file extension.
+describe("the segment retake chain (inner#2262 design §4)", () => {
+  it("RR01 makes the two stills beside the span, sends them with the plain prompt and whole seconds, composites the result back and stitches", async () => {
+    const fx = await seedSource(pg, outside);
+    const runId = await admit(fx, await requestFor("video.retake", fx));
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("completed");
+    const stills = jobs.submitted.filter((job) => recipeOf(job) === "frame");
+    expect(stills.map((job) => (job.outputs[0]!.recipe as { frameIndex: number }).frameIndex).sort((a, b) => a - b)).toEqual([99, 910]);
+    for (const job of stills) expect(job.outputs[0]!.recipe).toMatchObject({ target: { width: 960, height: 540, pngBitDepth: 8, alpha: "none" } });
+    const [submit] = submitsTo(upstream, "seedance");
+    expect(submit!.body).toMatchObject({ prompt: "He waves.", duration: 4, resolution: "720p", generate_audio: false });
+    expect(String(submit!.body.image)).toMatch(/\.png$/);
+    expect(String(submit!.body.last_image)).toMatch(/\.png$/);
+    const composites = jobs.submitted.filter((job) => recipeOf(job) === "model_composite");
+    expect(composites.length).toBeGreaterThan(0);
+    expect(composites[0]!.outputs[0]!.recipe).toMatchObject({ mode: "retake", range: { startFrame: 100, frameCount: 810 }, head: { frameIndex: 99 }, tail: { frameIndex: 910 } });
+    expect(jobs.submitted.some((job) => recipeOf(job) === "stitch")).toBe(true);
+  });
+
+  it("RR02 a span that closes the video makes one still and sends no last image", async () => {
+    const fx = await seedSource(pg, outside);
+    const body = await requestFor("video.retake", fx);
+    body.draft.params = { range: { start: 100, end: 1011 }, prompt: "He walks off." };
+    const runId = await admit(fx, body);
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("completed");
+    expect(jobs.submitted.filter((job) => recipeOf(job) === "frame")).toHaveLength(1);
+    expect(submitsTo(upstream, "seedance")[0]!.body).not.toHaveProperty("last_image");
+  });
+
+  it("RR03 Seedance refusing the request fails the run as retake_rejected and opens no composite", async () => {
+    await upstream.close();
+    upstream = await startWaveSpeed({ [SUBMIT_PATH.seedance]: () => REFUSED });
+    deployProvider(upstream);
+    vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
+    const fx = await seedSource(pg, outside);
+    const runId = await admit(fx, await requestFor("video.retake", fx));
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
+    expect((await rowFailure(runId)).reason).toBe("retake_rejected");
+    expect(jobs.submitted.filter((job) => recipeOf(job) === "model_composite")).toEqual([]);
+  });
+
+  it("RR04 a composite reporting model_output_mismatch fails the run as retake_model_failed and opens no stitch", async () => {
+    jobs.answer = (job) => (recipeOf(job) === "model_composite" ? { failed: "model_output_mismatch" } : "done");
+    const fx = await seedSource(pg, outside);
+    const runId = await admit(fx, await requestFor("video.retake", fx));
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
+    // A result too short to place is the model not finishing, told as such (design §4.2).
+    expect((await rowFailure(runId)).reason).toBe("retake_model_failed");
+    expect(jobs.submitted.filter((job) => recipeOf(job) === "stitch")).toEqual([]);
+  });
+});
+
 describe("every work object a model reads ends in its file extension (§12.4 中间对象 key)", () => {
   it.each([
     { tool: "video.remove-bg" as const, model: "removeBg" as const },
     { tool: "video.erase" as const, model: "eraser" as const },
     { tool: "video.expand" as const, model: "vace" as const },
+    { tool: "video.retake" as const, model: "seedance" as const },
   ])("MX01 $tool sends $model only links ending in .mp4 or .png", async ({ tool, model }) => {
     const fx = await seedSource(pg, outside);
     const runId = await admit(fx, await requestFor(tool, fx));

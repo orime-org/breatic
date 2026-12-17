@@ -14,7 +14,8 @@
  *
  * Everything one request reads is held to one length, all its Spaces
  * together: each is read whole, then packed in the order asked within what
- * the ones before it left, with `space-context.ts`'s packing; a part of a
+ * the ones before it left, a document or canvas with `space-context.ts`'s
+ * packing and a Timeline with `timeline-read.ts`'s `readTimeline`; a part of a
  * document keeps the numbers the whole would show, and a read document
  * carries the blocks its content shows.
  */
@@ -23,11 +24,21 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { yXmlFragmentToBlocks } from '@blocknote/core/yjs';
 import * as Y from 'yjs';
-import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable } from '@breatic/shared';
-import type { SharedSpace, SpaceRequestInput } from '@breatic/shared';
+import type { Awareness } from 'y-protocols/awareness';
+import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable, t } from '@breatic/shared';
+import type { SharedSpace, SpaceRequestInput, SpaceType, TimelineUploadClip } from '@breatic/shared';
+import { readTimelineContent } from '@breatic/shared/space-content';
 
-import { createCollabSocket } from '@web/data/yjs/collab-socket';
-import { docName, getDoc } from '@web/data/yjs/manager';
+import { createCollabSocket, readDocProvider } from '@web/data/yjs/collab-socket';
+import { DOC_NAME_BUILDERS } from '@web/data/yjs/space-connection';
+import { EMPTY_TIMELINE_WEB_RESOLUTION } from '@web/data/yjs/timeline-arrangement';
+import { peekTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
+import { claimIn } from '@web/lib/upload-claims';
+import { readTimeline, type TimelineUploadStatus } from '@web/pages/project/chat/timeline-read';
+import { peekTimelineUploads } from '@web/spaces/timeline/timeline-uploads';
+import { timelineUploadView } from '@web/spaces/timeline/use-timeline-upload-views';
+import { resolveTimelineWeb } from '@web/spaces/timeline/use-timeline-web-resolution';
+import { getDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipDocument, fitCanvasContent, holdsSynced, readCanvas } from '@web/pages/project/chat/space-context';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
@@ -97,6 +108,9 @@ function storedBlocks(doc: Y.Doc): ReadBlock[] {
  */
 type Unpacked = (max: number) => SharedSpace;
 
+/** How a read Space names itself. */
+type ReadHead = { id: string; name: string; kind: SpaceType; state: 'read' };
+
 /**
  * Read a synced Space as it stands, to be packed once the request knows how
  * much of its length is left for it.
@@ -105,6 +119,7 @@ type Unpacked = (max: number) => SharedSpace;
  * @param space - The Space.
  * @param asked - What was asked of it.
  * @param source - Where the read starts from.
+ * @param awareness - What the pages on its document say, heard on the connection it was read over.
  * @returns It, read and waiting to be packed.
  * @throws {Error} When the model catalog cannot be had or reading fails.
  */
@@ -114,8 +129,10 @@ async function readWhole(
   space: ProjectSpace,
   asked: Asked,
   source: RequestedSpacesSource,
+  awareness: Awareness | null | undefined,
 ): Promise<Unpacked> {
   const head = { id: space.id, name: space.name, kind: space.type, state: 'read' as const };
+  if (space.type === 'timeline') return readTimelineSpace(doc, name, head, asked, source, awareness);
   if (space.type === 'canvas') {
     const catalog = await source.queryClient.ensureQueryData(modelCatalogQuery());
     const picked = asked.node_ids;
@@ -151,6 +168,50 @@ async function readWhole(
 }
 
 /**
+ * Read a synced Timeline (inner#1451): its web copies resolved as the Timeline resolves them, each upload placeholder
+ * in the state the screen shows, and the clip selected on this page marked.
+ * @param doc - Its synced document.
+ * @param name - Its document name.
+ * @param head - How the read Space names itself.
+ * @param asked - What was asked of it.
+ * @param source - Where the read starts from.
+ * @param awareness - What the pages on its document say, heard on the connection it was read over.
+ * @returns It, read and waiting to be packed.
+ * @throws {Error} When its content is not a Timeline this page reads.
+ */
+async function readTimelineSpace(
+  doc: Y.Doc,
+  name: string,
+  head: ReadHead,
+  asked: Asked,
+  source: RequestedSpacesSource,
+  awareness: Awareness | null | undefined,
+): Promise<Unpacked> {
+  const { document, damaged } = readTimelineContent(doc);
+  const session = peekTimelineEditSession(name);
+  const web = await resolveTimelineWeb(source.queryClient, source.projectId, head.id, document).catch((err: unknown) => {
+    // As the Timeline shows it then: what an open Timeline last resolved, or each copy unresolved.
+    console.error('[chat] the web copies of a requested Timeline could not be resolved', { spaceId: head.id, err });
+    return session?.webResolution() ?? EMPTY_TIMELINE_WEB_RESOLUTION;
+  });
+  const uploads = peekTimelineUploads(name);
+  const states = (awareness?.getStates() ?? new Map()) as ReadonlyMap<number, Record<string, unknown>>;
+  /**
+   * A placeholder's state as the screen shows it.
+   * @param clip - The placeholder.
+   * @returns Its state.
+   */
+  const uploadState = (clip: TimelineUploadClip): TimelineUploadStatus =>
+    timelineUploadView({ entry: uploads?.entry(clip.upload.uploadId), claim: claimIn(states, clip.upload.uploadId), upload: clip.upload }).state;
+  const selectedClipId = session?.getSnapshot().selectedClipId ?? null;
+  const part = asked.seconds === undefined ? {} : { part: { seconds: asked.seconds } };
+  return (max) => {
+    const read = readTimeline({ document, damaged: damaged.clips, web, uploadState, selectedClipId, t }, max, asked.seconds);
+    return { ...head, ...part, content: read.content, total_chars: read.total, timeline: read.record };
+  };
+}
+
+/**
  * Connect to one Space on the read's socket and wait for it to sync, then
  * use it; the provider and Y.Doc are destroyed however it ends.
  * @param name - The document name.
@@ -164,7 +225,7 @@ async function overConnection(
   name: string,
   socket: HocuspocusProviderWebsocket,
   source: RequestedSpacesSource,
-  withSynced: (doc: Y.Doc) => Promise<SharedSpace | Unpacked>,
+  withSynced: (doc: Y.Doc, awareness: Awareness | null | undefined) => Promise<SharedSpace | Unpacked>,
 ): Promise<SharedSpace | Unpacked | Unsynced> {
   const { signal } = source;
   const doc = new Y.Doc();
@@ -193,7 +254,7 @@ async function overConnection(
       // A provider handed a socket does not attach itself.
       provider.attach();
     });
-    return ending === 'synced' ? await withSynced(doc) : ending;
+    return ending === 'synced' ? await withSynced(doc, provider.awareness) : ending;
   } finally {
     provider.destroy();
     doc.destroy();
@@ -213,15 +274,15 @@ async function readOne(
   source: RequestedSpacesSource,
   socketOf: () => HocuspocusProviderWebsocket,
 ): Promise<SharedSpace | Unpacked> {
-  const part = asked.blocks !== undefined ? { part: { blocks: asked.blocks } } : asked.node_ids !== undefined ? { part: { node_ids: asked.node_ids } } : {};
+  const part = asked.blocks !== undefined
+    ? { part: { blocks: asked.blocks } }
+    : asked.node_ids !== undefined ? { part: { node_ids: asked.node_ids } } : asked.seconds !== undefined ? { part: { seconds: asked.seconds } } : {};
   const space = source.spaces.find((s) => s.id === asked.id);
   if (space === undefined) return { id: asked.id, state: 'gone', ...part };
   const base = { id: space.id, name: space.name, kind: space.type, ...part };
-  if (!spaceContentReadable(space.type)) return { ...base, state: 'unreadable' };
-  const name =
-    space.type === 'canvas'
-      ? docName.canvasSpace(source.projectId, space.id)
-      : docName.documentSpace(source.projectId, space.id);
+  const build = DOC_NAME_BUILDERS[space.type];
+  if (!spaceContentReadable(space.type) || build === undefined) return { ...base, state: 'unreadable' };
+  const name = build(source.projectId, space.id);
   /**
    * Say it failed: told to the Agent as failed, written down for whoever looks into it.
    * @param failed - What reading or packing it threw.
@@ -234,12 +295,13 @@ async function readOne(
   /**
    * Read it, or say it failed; a packing that throws later says it failed then.
    * @param doc - Its synced document.
+   * @param awareness - What the pages on its document say, heard on the connection it was read over.
    * @returns It, read and waiting to be packed, or failed.
    */
-  const packed = async (doc: Y.Doc): Promise<SharedSpace | Unpacked> => {
+  const packed = async (doc: Y.Doc, awareness: Awareness | null | undefined): Promise<SharedSpace | Unpacked> => {
     let unpacked: Unpacked;
     try {
-      unpacked = await readWhole(doc, name, space, asked, source);
+      unpacked = await readWhole(doc, name, space, asked, source, awareness);
     } catch (failed) {
       return failedWith(failed);
     }
@@ -251,7 +313,7 @@ async function readOne(
       }
     };
   };
-  if (holdsSynced(name)) return packed(getDoc(name));
+  if (holdsSynced(name)) return packed(getDoc(name), readDocProvider(name)?.awareness);
   const ended = await overConnection(name, socketOf(), source, packed);
   return typeof ended === 'string' ? { ...base, state: ended } : ended;
 }

@@ -352,7 +352,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 });
 
 import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
-import { DeadlinePassed } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
@@ -397,7 +397,7 @@ const done = (i: number, usd: number): Record<string, unknown> => ({
   passedOverCosts: [],
 });
 /** The reason a vendor failure of a cell is stored with. */
-const VENDOR_REASON = "reseller task failed: nsfw";
+const VENDOR_REASON = encodeTaskFailure("generation_failed", { model: "Nano Banana 2", said: "nsfw" });
 /** A vendor failure of a cell, which cost `usd` upstream. */
 const vendorFailure = (usd = 0): MediaRunFailed =>
   new MediaRunFailed(new UpstreamTaskFailed("reseller", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
@@ -659,6 +659,10 @@ describe("N results, some cells failing", () => {
       { index: 2, status: "done", output: storedOutput(2), credits: 3 },
       { index: 3, status: "failed", reason: new DeadlinePassed().message },
     ]);
+    // The upstream failed one cell and time ran out on the other: neither is ours to mend (inner#2417).
+    const failedCells = h.logger.warn.mock.calls.filter(([, event]) => event === "provider_call_failed").map(([fields]) => fields as { cell: number; cause?: string });
+    expect(failedCells.map(({ cell, cause }) => [cell, cause])).toEqual([[1, "upstream_failed"], [3, "deadline"]]);
+    expect(h.logger.error).not.toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
     expect(historyRows()).toEqual([[0, nodeResult(0).content], [2, nodeResult(2).content]]);
     expect(h.settleTaskForNode).toHaveBeenCalledOnce();
     expect(h.settleTaskForNode).toHaveBeenCalledWith(

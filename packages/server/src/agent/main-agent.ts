@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { parseCreditDecimal, ASK_AWAITING_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART } from "@breatic/shared";
 
 import { createUIMessageStream, stepCountIs, wrapLanguageModel } from "ai";
-import { provider, streamTextRetry } from "@breatic/domain";
+import { gradeFailure, provider, streamTextRetry } from "@breatic/domain";
 import { ON_OUR_KEYS, turnKeysOf, type TurnKeys } from "@server/agent/turn-keys.js";
 import type { ModelMessage, Tool, ToolSet, UIMessage, UIMessageChunk, UIMessageStreamWriter } from "ai";
 import type { PreparedCall } from "@breatic/provider";
@@ -56,7 +56,7 @@ import type { Assembly, FoldResult, FoldTrigger, TurnIdentity } from "@server/ag
 import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted, trackServerEvent } from "@breatic/core";
 import { logger } from "@breatic/core";
 import { readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
-import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
+import { failureFrame } from "@server/agent/failure-frame.js";
 import { canvasReadsOfChips, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads, withoutProposed } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
@@ -1260,11 +1260,10 @@ export class MainAgent {
                 projectId,
                 forModel: ending.forModel,
               };
-              if (toolFailureOf(toolOutput.error) === undefined) {
-                logger.error(details, "agent_tool_failed");
-              } else {
-                logger.warn(details, "agent_tool_failed");
-              }
+              // A model call under it says whose fault it is (inner#2417).
+              const { level, ...why } = gradeFailure(toolOutput.error);
+              const described = toolFailureOf(toolOutput.error) !== undefined;
+              logger[described && why.cause === undefined ? "warn" : level]({ ...details, ...why }, "agent_tool_failed");
             }
             return;
           }
@@ -1297,7 +1296,8 @@ export class MainAgent {
           if (overflow === undefined) {
             const unknown400 = unrecognised400(error);
             if (unknown400 !== undefined) {
-              logger.error({ ...unknown400, userId, conversationId, turnIndex, model: modelId }, "agent_unrecognised_400");
+              const { level, ...why } = gradeFailure(error);
+              logger[level]({ ...unknown400, ...why, userId, conversationId, turnIndex, model: modelId }, "agent_unrecognised_400");
             }
             // What reaches the turn's `onError` is the line the user is shown.
             streamFailure ??= error;
@@ -1409,7 +1409,7 @@ export class MainAgent {
       }
       if (failed !== undefined) {
         if (signal?.aborted !== true) sayThoughtFor(writer);
-        writer.write({ type: FAILED_DATA_PART, data: keyFailureFrame(streamFailure, keyOwner) });
+        writer.write({ type: FAILED_DATA_PART, data: failureFrame(streamFailure, keyOwner) });
         writer.write(failed);
       }
       if (finished !== undefined) writer.write(finished);
@@ -1445,7 +1445,7 @@ export class MainAgent {
             // Said before the error frame the SDK writes for this throw: the
             // page draws a failed reply only from this mark (inner#1717).
             sayThoughtFor(writer);
-            writer.write({ type: FAILED_DATA_PART, data: keyFailureFrame(err, keyOwner) });
+            writer.write({ type: FAILED_DATA_PART, data: failureFrame(err, keyOwner) });
             throw err;
           }
         } finally {
@@ -1744,7 +1744,8 @@ export class MainAgent {
    */
   private logFailure(err: unknown): void {
     const { userId, conversationId } = this.ctx;
-    logger.error({ err, userId, conversationId }, "agent_turn_failed");
+    const { level, ...why } = gradeFailure(err);
+    logger[level]({ err, ...why, userId, conversationId }, "agent_turn_failed");
   }
 }
 

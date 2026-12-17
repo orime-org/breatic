@@ -365,8 +365,8 @@ describe('a turn that failed on the payer\'s own key (inner#1953)', () => {
     const gone = toChatMessage({ id: 'n', role: 'assistant', parts: [{ type: 'data-failed', data: { reason: 'account_key_missing' } }] });
     const plain = toChatMessage({ id: 'o', role: 'assistant', parts: [{ type: 'data-failed', data: {} }] });
 
-    expect(refused).toMatchObject({ failed: true, keyFailure: { reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'no_balance' } });
-    expect(gone.keyFailure).toEqual({ reason: 'account_key_missing' });
-    expect(plain.keyFailure).toBeUndefined();
+    expect(refused).toMatchObject({ failed: true, callFailure: { reason: 'account_key_failed', upstream: 'openrouter', keyReason: 'no_balance' } });
+    expect(gone.callFailure).toEqual({ reason: 'account_key_missing' });
+    expect(plain.callFailure).toBeUndefined();
   });
 });

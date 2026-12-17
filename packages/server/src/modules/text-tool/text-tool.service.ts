@@ -24,7 +24,8 @@ import {
 } from "@breatic/shared";
 
 import { Output, stepCountIs, type ModelMessage } from "ai";
-import { provider, streamTextRetry, type ResolvedKeys } from "@breatic/domain";
+import { noteFailedCall } from "@breatic/provider";
+import { ModelStopped, provider, streamTextRetry, type ResolvedKeys } from "@breatic/domain";
 import { getModelForTool, getPromptForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { highestScene, sectionContext, splitSections } from "@server/modules/text-tool/extract-sections.js";
 import { logger } from "@breatic/core";
@@ -243,6 +244,7 @@ export async function* executeTextTool(
     if (signal.aborted) {
       yield { type: "aborted", tokens: totalTokens, creditsUsed };
     } else {
+      noteFailedCall(err, { model: modelString ?? undefined, upstream: calls?.served() });
       // The raw error rides the event so the application caller (the SSE
       // route) can log it with full request context.
       yield { type: "error", err };
@@ -410,7 +412,7 @@ async function finishedWhole(result: FinishedCall, signal: AbortSignal, what: st
   }
   if (signal.aborted) return false;
   const finishReason = await result.finishReason;
-  if (finishReason !== "stop") throw new Error(`${what} ended with finish reason ${finishReason}`);
+  if (finishReason !== "stop") throw new ModelStopped(finishReason, `${what} ended with finish reason ${finishReason}`);
   return true;
 }
 

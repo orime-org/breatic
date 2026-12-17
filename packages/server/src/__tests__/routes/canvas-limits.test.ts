@@ -14,13 +14,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
 }));
 
 // The optional erase, expand and lip-sync executions the mocked mini-tools config carries (inner#2048, inner#2047); a test sets them.
-const optional: { erase: unknown; expand: unknown; lipSync: unknown } = vi.hoisted(() => ({ erase: undefined, expand: undefined, lipSync: undefined }));
+const optional: { erase: unknown; expand: unknown; lipSync: unknown; retake: unknown } = vi.hoisted(() => ({ erase: undefined, expand: undefined, lipSync: undefined, retake: undefined }));
+const retakeLimits = vi.hoisted(() => vi.fn<(model: unknown) => unknown>());
 const secondsRange = vi.hoisted(() => vi.fn<(model: string) => { minSeconds: number; maxSeconds: number | null }>());
 
 vi.mock("@breatic/core", async (importOriginal) => {
@@ -43,6 +45,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
         ...(optional.erase === undefined ? {} : { "video.erase": optional.erase }),
         ...(optional.expand === undefined ? {} : { "video.expand": optional.expand }),
         ...(optional.lipSync === undefined ? {} : { "video.lip-sync": optional.lipSync }),
+        ...(optional.retake === undefined ? {} : { "video.retake": optional.retake }),
       },
       // Not the shipped 20, so the case proves the route reads the accessor.
       join_max_clips: 17,
@@ -54,7 +57,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 
 vi.mock("@breatic/domain", async () => {
   const { domainMock } = await import("../helpers/mock-core.js");
-  return { ...(await domainMock()), modelSecondsRange: secondsRange };
+  return { ...(await domainMock()), modelSecondsRange: secondsRange, retakeLimits };
 });
 
 vi.mock("@server/modules", async (importOriginal) => {
@@ -82,6 +85,7 @@ describe("GET /canvas/limits", () => {
     optional.erase = undefined;
     optional.expand = undefined;
     optional.lipSync = undefined;
+    optional.retake = undefined;
     secondsRange.mockImplementation((model) => (model === "eraser-from-config" ? { minSeconds: 1, maxSeconds: 5 } : { minSeconds: 0, maxSeconds: null }));
   });
 
@@ -143,6 +147,19 @@ describe("GET /canvas/limits", () => {
     optional.erase = { model: { name: "unbounded-eraser", max_grid_fps: 30 } };
     body = (await (await createApp().request("/api/v1/canvas/limits", { headers: AUTH })).json()) as { data: Record<string, unknown> };
     expect(body.data).toHaveProperty("erase", null);
+  });
+
+  // inner#2262: the panel stops its span at the model's own seconds and says which pictures the model cannot take.
+  it("serves the segment retake's limits as domain reads them, or null where the deployment offers none", async () => {
+    let body = (await (await createApp().request("/api/v1/canvas/limits", { headers: AUTH })).json()) as { data: Record<string, unknown> };
+    expect(body.data).toHaveProperty("retake", null);
+    const model = { name: "retaker-from-config", min_aspect: 0.5, max_aspect: 2 };
+    const limits = { minSeconds: 3, maxSeconds: 12, defaultSeconds: 6, minAspect: 0.5, maxAspect: 2 };
+    optional.retake = { model };
+    retakeLimits.mockReturnValue(limits);
+    body = (await (await createApp().request("/api/v1/canvas/limits", { headers: AUTH })).json()) as { data: Record<string, unknown> };
+    expect(body.data.retake).toEqual(limits);
+    expect(retakeLimits).toHaveBeenCalledWith(model);
   });
 
   // Frames-split design §10.7: the panel refuses more outputs than one run creates before it makes any node.

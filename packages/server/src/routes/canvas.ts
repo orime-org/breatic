@@ -41,7 +41,7 @@ import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
-import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, runStepService, UNDERSTAND_PINS } from "@breatic/domain";
+import { modelSecondsRange, retakeLimits, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, runStepService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
   getNodeHistoryPageSize,
@@ -106,6 +106,7 @@ canvas.use("*", requireAuth);
  * it asks for a quote.
  * `joinMaxClips`: the most clips one join takes, its source included; the
  * join panel's add tile and slot pick stop there (inner#1825 §6.3).
+ * `retake`: the segment retake's span seconds and picture shapes, null where none is offered (inner#2262).
  * `lipSync`: the lip-sync model, tracking range and caps, null where none is offered (inner#2047).
  * `proresAlpha`: the bits per pixel and the single-video cap a transparent HDR result's length is held to (inner#2261).
  * @param c - Hono context (auth required, no params)
@@ -123,6 +124,7 @@ canvas.get("/limits", (c) => {
       quoteDebounceMs: getMiniToolsConfig().quote_debounce_ms,
       erase: eraseLimits(),
       expand: expandLimits(),
+      retake: segmentRetakeLimits(),
       lipSync: lipSyncLimits(),
       maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
@@ -153,6 +155,16 @@ function eraseLimits(): { minSeconds: number; maxSeconds: number; maxGridFps: nu
 function expandLimits(): { maxDurationSeconds: number; maxTargetSide: number } | null {
   const expand = getMiniToolsConfig().executions["video.expand"];
   return expand === undefined ? null : { maxDurationSeconds: expand.max_duration_seconds, maxTargetSide: expand.max_target_side };
+}
+
+/**
+ * The segment retake's limits the video panel stops its span at, or null where the deployment offers no retake (inner#2262).
+ * @returns The limits.
+ * @throws {Error} When the model catalog cannot be read.
+ */
+function segmentRetakeLimits(): ReturnType<typeof retakeLimits> {
+  const retake = getMiniToolsConfig().executions["video.retake"];
+  return retake === undefined ? null : retakeLimits(retake.model);
 }
 
 /**

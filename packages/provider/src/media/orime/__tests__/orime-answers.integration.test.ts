@@ -108,6 +108,22 @@ describe("the gateway's answers a run cannot use (inner#2339)", () => {
     expect((failed.reason as UpstreamTaskFailed).upstreamError).toBeUndefined();
   });
 
+  it("tells a content refusal from any other failure, after acceptance and at submit (inner#2417)", async () => {
+    const r = runner();
+    const reasonOf = async (reply: Reply, submit = false): Promise<unknown> => {
+      gw.answer(({ method }) => (method === "POST" && !submit ? queued("task_c") : reply));
+      const { answer } = await driven(r, await plan(r, "image"), { bounds: live });
+      return (expectState(answer, "failed").reason as UpstreamTaskFailed | UpstreamRequestRejected).reason;
+    };
+    const view = (extra: object): Reply => ({ status: 200, body: { id: "task_c", status: "failed", error: "InputTextSensitiveContentDetected", cost_status: "settled", cost: 0, ...extra } });
+    expect(await reasonOf(view({ error_type: "content_policy_violation" }))).toBe("content_blocked");
+    expect(await reasonOf(view({}))).toBeUndefined();
+    const refused = (error_type?: string): Reply => ({ status: 403, body: { error: { code: 403, message: "no", ...(error_type === undefined ? {} : { metadata: { error_type } }) } } });
+    expect(await reasonOf(refused("content_policy_violation"), true)).toBe("content_blocked");
+    expect(await reasonOf(refused("refusal"), true)).toBe("content_blocked");
+    expect(await reasonOf(refused(), true)).toBeUndefined();
+  });
+
   it("hands over a refused task's answer as it stands when it holds no message", async () => {
     gw.answer(() => ({ status: 400, body: { error: { code: "bad_input" } } }));
     const r = runner();

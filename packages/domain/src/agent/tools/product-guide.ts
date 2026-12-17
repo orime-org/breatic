@@ -43,6 +43,7 @@ import {
 import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
+import { retakeLimits } from "@domain/mini-tool/retake-admission.js";
 
 /**
  * The guide's sections, grouped by where in the product they apply, each
@@ -243,6 +244,30 @@ function eraseRange(): string {
   const erase = getMiniToolsConfig().executions["video.erase"];
   const limits = erase === undefined ? null : eraseModelLimits(erase.model);
   return limits === null ? "The" : `${quoted(t("canvas.miniTool.video.erase.label"))} takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
+}
+
+/**
+ * The paragraph on segment retake (inner#2262), its span and picture limits read from this deployment.
+ * @returns The paragraph, empty where the deployment offers no retake.
+ * @throws {Error} When `config/mini-tools.yaml` or the model catalog cannot be read.
+ */
+function retakeParagraph(): string {
+  const retake = getMiniToolsConfig().executions["video.retake"];
+  const limits = retake === undefined ? null : retakeLimits(retake.model);
+  if (limits === null) return "";
+  return `In ${quoted(t("canvas.miniTool.video.retake.label"))}, the range is set on the time strip as in erase; it takes a range of ` +
+    `${String(limits.minSeconds)}–${String(limits.maxSeconds)} s and the bars stop there, and it opens on ${String(limits.defaultSeconds)} s from the player cursor. ` +
+    "Write in the text box what happens in that range, then press the upward-arrow button: only the range is made again from the prompt, " +
+    "the rest of the video and its sound stay as they were, and the result is a new video node beside the original, as long and as large as it. " +
+    "The new part starts from the frame just before the range and ends on the frame just after it, so the picture joins at both ends, " +
+    "and its brightness and colour at the ends are matched to the original; when the range runs to the end of the video, the prompt decides how it ends. " +
+    "When the picture moves fast, motion can slow slightly as it enters the range; a range that starts at the first frame keeps that frame as it was; " +
+    "the new part is made at 24 frames a second, so in a faster video some of its frames repeat. " +
+    "The upward-arrow button stays unavailable, with a toast saying why, while the prompt is empty, while the video is shorter than the shortest range, " +
+    `or while the picture's width is not ${String(limits.minAspect)}–${String(limits.maxAspect)} times its height; it does not work on a video with transparency either. ` +
+    "On a video shorter than the shortest range, the range covers the whole video and its bars and time boxes cannot be changed. " +
+    "A request the model refuses says so on the output node's task row, in the model's own words when it gave any; change the range or the prompt and run it again. " +
+    "When the model fails to generate the range, the row says so, with the model's words when it gave any; run it again.";
 }
 
 /**
@@ -777,16 +802,21 @@ export function renderProductGuide(): string {
     "Each message the user sends tells the Agent which Spaces the project has -- the current Space, the one " +
       `whose tab is showing, first, then the newest others, ${String(getAgentConfig().space_list_max_items)} in ` +
       "all, and how many more there are -- which one is current, and, when the current Space is a Canvas, the " +
-      "name and type of each node selected on it (a selected group brings its members). It carries none of " +
-      "their content: when the Agent needs what a Canvas or a Document holds, it reads it itself, whether its tab " +
-      "is open or not and without asking the user, and the tabs stay as they are. It can read a whole Space, a " +
-      "range of a Document's blocks or some of a Canvas's nodes; while it reads, the reply shows a line reading " +
-      `${quoted(t("chat.tool.step.requestSpace"))}. A Timeline's, a Motion Space's or a 3D Space's content ` +
+      "name and type of each node selected on it (a selected group brings its members); when it is a Timeline " +
+      "the user has open, where its playhead stands and the selected clip, by name, kind and the seconds it " +
+      "plays. It carries none of their content: when the Agent needs what a Canvas, a Document or a Timeline " +
+      "holds, it reads it itself, whether its tab is open or not and without asking the user, and the tabs stay " +
+      "as they are. It can read a whole Space, a range of a Document's blocks, some of a Canvas's nodes or a " +
+      "span of seconds of a Timeline; a Timeline reads as its tracks from top to bottom under the names the " +
+      "screen shows, each clip with its time, the part of its file it uses, its volume and place, and its state " +
+      "while it uploads; while it reads, the reply shows a line reading " +
+      `${quoted(t("chat.tool.step.requestSpace"))}. A Motion Space's or a 3D Space's content ` +
       "cannot be read, and the Agent is told so. One read takes at most " +
       `${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all: a longer document goes as ` +
       "its start, a larger canvas goes in less detail -- nodes without their other settings, then with their " +
       "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
-      "left out, earliest first, the nodes the user has selected going last at every step -- and the Agent is " +
+      "left out, earliest first, the nodes the user has selected going last at every step -- a longer Timeline " +
+      "goes with each clip by name and time only, and on the longest ones up to a second it reads on from -- and the Agent is " +
       "told where it was cut, so it can read the rest. When the " +
       "Project page is closed or in a background browser tab while the Agent reads, the reply waits there and " +
       "goes on once the user opens the Project again or comes back to its tab. When the page cannot read or send what the Agent asked for -- out of credits, the server " +
@@ -1889,6 +1919,7 @@ export function renderProductGuide(): string {
       "run the tool again from its panel. Video expansion uses the frame around the " +
       "fixed source, with the same ratio buttons as picture expansion (see the Mini-tools section), and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
       "video with transparency, such as a background removal result.",
+    retakeParagraph(),
     `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
       `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
       `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +

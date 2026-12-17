@@ -7,7 +7,8 @@
  * catch, turns every failure into `{ code, message, step }`, `message` being the task row code the node's task row tells as
  * one sentence; a lip-sync code about one person names that person's detection number.
  */
-import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
+import { causeOfFailure } from "@breatic/domain";
+import { NoUpstreamAvailable, upstreamWordsOf, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
 import { DeadlinePassed, encodeTaskFailure, redactText, type TaskFailureReason } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { storedKeyFailure } from "@worker/handlers/stored-failure.js";
@@ -60,15 +61,15 @@ export function modelStepCategory(error: unknown, rejection: ModelAsyncRejection
 }
 
 /** A model tool whose run fails as one whole. */
-export type VideoModelTool = "video.remove-bg" | "video.erase" | "video.expand" | "video.lip-sync";
+export type VideoModelTool = "video.remove-bg" | "video.erase" | "video.expand" | "video.retake" | "video.lip-sync";
 /**
  * Whether a planned tool is one of the model tools whose run this mapping fails.
  * @param tool - The tool.
- * @returns True for remove-background, erase, expand and lip-sync.
+ * @returns True for remove-background, erase, expand, segment retake and lip-sync.
  * @throws {never} Never.
  */
 export function isVideoModelTool(tool: string): tool is VideoModelTool {
-  return tool === "video.remove-bg" || tool === "video.erase" || tool === "video.expand" || tool === "video.lip-sync";
+  return tool === "video.remove-bg" || tool === "video.erase" || tool === "video.expand" || tool === "video.retake" || tool === "video.lip-sync";
 }
 /** Why a run failed: a container step's or a report's reason, or what a model step threw with its category when known. */
 export type VideoToolFailureCause = { reason: string } | { thrown: unknown; category?: ModelStepCategory };
@@ -77,7 +78,7 @@ export interface VideoToolFailure { code: "expired" | "mini_tool_failed"; messag
 
 /** The task row code of a model refusal, per tool (§12.3 rows 3, 5, 6). */
 const REFUSED: Readonly<Record<VideoModelTool, TaskFailureReason>> = {
-  "video.erase": "erase_rejected", "video.expand": "expand_rejected", "video.remove-bg": "media_refused", "video.lip-sync": "lipsync_rejected",
+  "video.erase": "erase_rejected", "video.expand": "expand_rejected", "video.retake": "retake_rejected", "video.remove-bg": "media_refused", "video.lip-sync": "lipsync_rejected",
 };
 /** Container reasons and report refusals stored as themselves (§12.3 row 8). */
 const AS_ITSELF = new Set<string>(["tool_failed", "internal", "no_audio_track", "over_cap", "empty"]);
@@ -103,7 +104,7 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
 }
 
 /**
- * The lip-sync model's own words about a failure, with no secret in them: what its upstream said when it refused the run
+ * The model's own words about a failure, with no secret in them: what its upstream said when it refused the run
  * or failed the task.
  * @param cause - Why it failed.
  * @returns The words, or undefined when the model said none.
@@ -111,9 +112,24 @@ function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureRea
  */
 function modelWords(cause: VideoToolFailureCause): string | undefined {
   if (!("thrown" in cause) || !(cause.thrown instanceof MediaRunFailed)) return undefined;
-  const reason = cause.thrown.reason;
-  const said = reason instanceof UpstreamTaskFailed || reason instanceof UpstreamRequestRejected ? reason.upstreamError : undefined;
+  const said = upstreamWordsOf(cause.thrown.reason);
   return said === undefined ? undefined : redactText(said);
+}
+
+/**
+ * The task row code of a segment retake failure (inner#2262 design §4.2), as lip-sync's model step is told: the generate
+ * step's refusal is `retake_rejected` and every other way it fails `retake_model_failed`, and so is a result too short to
+ * place (the model did not finish); another container reason is told as the other tools tell it.
+ * @param step - Where it failed.
+ * @param cause - Why it failed.
+ * @returns The code.
+ * @throws {never} Never.
+ */
+function retakeCode(step: string, cause: VideoToolFailureCause): TaskFailureReason {
+  if ("reason" in cause) return cause.reason === "model_output_mismatch" ? "retake_model_failed" : rowCode("video.retake", cause);
+  if (step !== "generate") return "tool_failed";
+  const category = cause.category ?? modelStepCategory(cause.thrown, undefined);
+  return category === "model_rejected" ? REFUSED["video.retake"] : "retake_model_failed";
 }
 
 /**
@@ -166,6 +182,14 @@ export function videoToolFailure(tool: VideoModelTool, step: string, cause: Vide
     if (keyFailure !== undefined) return keyFailure;
     if (cause.thrown instanceof DeadlinePassed) return { code: "expired", message: "expired", step: "expired" };
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
+  if (tool !== "video.lip-sync" && "thrown" in cause && causeOfFailure(cause.thrown) === "content_blocked") {
+    return { code: "mini_tool_failed", message: encodeTaskFailure("content_blocked", { said: modelWords(cause) }), step };
+  }
+  if (tool === "video.retake") {
+    const code = retakeCode(step, cause);
+    // What the model said goes with a refusal (the user can change the prompt) and with a model that did not finish.
+    return { code: "mini_tool_failed", message: code.startsWith("retake_") ? encodeTaskFailure(code, { said: modelWords(cause) }) : code, step };
+  }
   if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
   const code = lipSyncCode(step, cause);
   return { code: "mini_tool_failed", message: code.startsWith("lipsync_") ? encodeTaskFailure(code, { person, said: modelWords(cause) }) : code, step };

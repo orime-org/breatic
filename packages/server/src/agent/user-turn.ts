@@ -79,6 +79,27 @@ function selectedNodesSection(nodes: readonly ChatSelectedNode[], total: number)
 }
 
 /**
+ * Where the user is on the current Timeline (inner#1451): the playhead and
+ * the selected clip, so "this clip" and "from here" have a meaning. What the
+ * Timeline holds is read with the read tool.
+ * @param view - The playhead and the selected clip.
+ * @returns The section.
+ * @throws {never} Never.
+ */
+function timelineViewSection(view: NonNullable<ChatSpaceContext["timeline_view"]>): string {
+  const lines = [`- Playhead: ${String(view.playhead_seconds)} s`];
+  const clip = view.selected_clip;
+  if (clip === undefined) lines.push("- No clip is selected.");
+  else {
+    lines.push(`- Selected clip: ${JSON.stringify(clip.name)} (${clip.kind}, ${String(clip.seconds[0])}-${String(clip.seconds[1])} s, id: ${clip.id})`);
+  }
+  return (
+    "## Where the user is on the current Timeline\n\n" +
+    `${lines.join("\n")}\n\nRead what the Timeline holds with request_space_content.`
+  );
+}
+
+/**
  * The current Space's own section when its content cannot be read. Marked
  * only in the list, a model told a timeline was empty without reading it in 2
  * of 20 co-create runs, and in none of 20 with this section (inner#2258).
@@ -96,7 +117,7 @@ function unreadableCurrentSection(current: ChatSpace): string {
 /**
  * The Spaces a message carries: the project's list with the current one
  * marked, the current one again when it cannot be read, then the nodes
- * selected on it.
+ * selected on it or where the user is on it.
  * @param space - The user's Spaces.
  * @returns The sections, in order; none when there are no Spaces.
  * @throws {never} Never.
@@ -108,6 +129,7 @@ function spaceSections(space: ChatSpaceContext): string[] {
   const current = spaces.find((s) => s.id === currentId);
   if (current !== undefined && !spaceContentReadable(current.kind)) sections.push(unreadableCurrentSection(current));
   if (selected.length > 0) sections.push(selectedNodesSection(selected, space.selected_nodes_total ?? selected.length));
+  if (space.timeline_view !== undefined) sections.push(timelineViewSection(space.timeline_view));
   return sections;
 }
 

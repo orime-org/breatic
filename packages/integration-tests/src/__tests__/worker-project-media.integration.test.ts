@@ -11,7 +11,8 @@ import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
 
 // Only the unused model SDK is inert. The media resolver, ledger, adapter and
 // Project associations run against their real implementations and PostgreSQL.
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({
     fullStream: (async function* () {})(),

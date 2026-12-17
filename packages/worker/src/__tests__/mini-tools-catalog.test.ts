@@ -64,9 +64,10 @@ const plannedClaims = {
 } as const;
 // Erase and expand fill every request field of their model in the worker's step runner (execution design §10.4, §10.5).
 // Lip-sync names its one model the same way (inner#2403); that model takes its audio and video from the canvas, so it
-// claims no tool field.
+// claims no tool field. The segment retake (inner#2262) sends Seedance its panel and canvas fields, so it claims none either.
 const modelRunClaims = {
   "video.lip-sync": [],
+  "video.retake": [],
   "video.erase": ["video", "mask_video", "copy_audio"],
   "video.expand": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
 } as const;

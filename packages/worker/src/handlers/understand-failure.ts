@@ -11,7 +11,7 @@
  * vocabularies meet here and nowhere else.
  */
 
-import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused } from "@breatic/domain";
+import { LongMediaBatchFailureError, MediaUnavailable, ModelStopped, UnderstandRefused } from "@breatic/domain";
 import { UnderstandInterrupted } from "@breatic/provider";
 import type { RefusalKind, UnavailableKind } from "@breatic/domain";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
@@ -62,19 +62,19 @@ const REFUSAL_AS: Readonly<Record<RefusalKind, TaskFailureReason>> = {
  * than a message because a message read back as a code is a sentence trusted
  * to stay spelled that way.
  */
-export class AnsweredNothing extends Error {
+export class AnsweredNothing extends ModelStopped {
   /** Builds the error a run with an empty answer throws. */
   public constructor() {
-    super("the model answered nothing");
+    super("stop", "the model answered nothing");
     this.name = "AnsweredNothing";
   }
 }
 
 /** A transcription stopped at the length it may write before it was done. */
-export class CutShort extends Error {
+export class CutShort extends ModelStopped {
   /** Builds the error a transcription that ran out of allowance throws. */
   public constructor() {
-    super("the transcript reached the output ceiling before it ended");
+    super("length", "the transcript reached the output ceiling before it ended");
     this.name = "CutShort";
   }
 }
@@ -84,25 +84,26 @@ export class CutShort extends Error {
  * the service refused the request as a content violation. Measured once in
  * three sends of the same audio, at no cost, so it is worth asking again.
  */
-export class TranscriptionBlocked extends Error {
+export class TranscriptionBlocked extends ModelStopped {
   /**
    * Builds the error a blocked transcription throws.
    * @param how - The stop reason or error type the block arrived as.
+   * @param cause - The refusal it was read from, when it was one.
    */
-  public constructor(how: string) {
-    super(`the transcription was blocked (${how})`);
+  public constructor(how: string, cause?: unknown) {
+    super("content-filter", `the transcription was blocked (${how})`, cause);
     this.name = "TranscriptionBlocked";
   }
 }
 
 /** A transcription the service stopped writing part way, for a reason of its own. */
-export class StoppedPartWay extends Error {
+export class StoppedPartWay extends ModelStopped {
   /**
    * Builds the error a transcription that stopped part way throws.
    * @param finishReason - The stop reason the service gave.
    */
   public constructor(finishReason: string) {
-    super(`the transcription stopped part way (${finishReason})`);
+    super(finishReason, `the transcription stopped part way (${finishReason})`);
     this.name = "StoppedPartWay";
   }
 }
@@ -157,7 +158,8 @@ export function understandFailureCode(err: unknown): TaskFailureReason {
   const keyFailure = accountKeyFailureIn(err);
   if (keyFailure !== undefined) return keyFailure.kind;
   if (err instanceof MediaUnavailable) return UNAVAILABLE_AS[err.kind];
-  if (err instanceof UnderstandRefused) return REFUSAL_AS[err.kind];
+  // A content block can come as a 403, the status of a refused key too; only the upstream's own word tells them apart.
+  if (err instanceof UnderstandRefused) return err.blocked ? "declined" : REFUSAL_AS[err.kind];
   if (err instanceof CutShort) return "cut_short";
   if (err instanceof TranscriptionBlocked) return "declined";
   if (err instanceof StoppedPartWay) return "internal";
@@ -193,6 +195,8 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   no_credits: false,
   credits_held: false,
   declined: false,
+  content_blocked: false,
+  generation_failed: false,
   media_refused: false,
   tool_failed: false,
   no_audio_track: false,
@@ -223,6 +227,9 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   lipsync_no_face: false,
   lipsync_rejected: false,
   lipsync_model_failed: false,
+  // About a segment retake's model, never the file read (inner#2262).
+  retake_rejected: false,
+  retake_model_failed: false,
   // About a proposal card's run step and why it never ran, never the file (inner#2193).
   upstream_failed: false,
   missing_source: false,

@@ -102,6 +102,7 @@ export type MiniToolPlanRecipe =
   | ({ kind: "prepare_model_input"; order?: "forward" | "reverse"; model?: MiniToolPlanModelGrid } & MiniToolPlanWindowRecipe & MiniToolPlanAudioRef)
   | MiniToolPlanEraseComposite
   | MiniToolPlanExpandComposite
+  | MiniToolPlanRetakeComposite
   | MiniToolPlanRleJoin
   | MiniToolPlanBriaMask
   | MiniToolPlanModelWindow
@@ -181,6 +182,18 @@ export type MiniToolPlanEraseComposite = {
   /** The RLE's frame size: the tracking clips' coded size, which can differ from this chunk's target by the even rounding. */
   rleSize: { width: number; height: number };
 } & MiniToolPlanWindowRecipe;
+/** A still a retake's model started from or ended on, and the grid frame it shows. */
+export interface MiniToolPlanRetakeStill { inputId: string; frameIndex: number }
+/**
+ * A retake composite chunk (inner#2262 design §4.2, §4.4): each range frame shows the result frame at its place between the
+ * stills' grid frames, with the result's colour brought back to the stills'; the rest are the source's frames.
+ */
+export type MiniToolPlanRetakeComposite = {
+  kind: "model_composite"; mode: "retake"; result: string; range: MiniToolPlanFrameRange;
+  head: MiniToolPlanRetakeStill;
+  /** Left out when the range closes the video: the result's last frame then stands on the grid's last frame. */
+  tail?: MiniToolPlanRetakeStill;
+} & MiniToolPlanWindowRecipe;
 /** The forward and reversed tracking clips' RLE joined over the range (execution design §10.2). */
 export interface MiniToolPlanRleJoin { kind: "rle_join"; inputs: { inputId: string; order: "forward" | "reverse"; frameCount: number }[]; width: number; height: number }
 /** The erase model's mask video: one lossless full-range frame per grid slot, white where its RLE frame has foreground (§10.4). */
@@ -228,6 +241,18 @@ export type MiniToolPlanLipsyncComposite = {
 } & MiniToolPlanWindowRecipe;
 
 /**
+ * The job inputs a model composite reads beside its source.
+ * @param recipe - The composite.
+ * @returns The input ids it names.
+ * @throws {never} Never.
+ */
+function compositeInputs(recipe: MiniToolPlanEraseComposite | MiniToolPlanExpandComposite | MiniToolPlanRetakeComposite): string[] {
+  if (recipe.mode === "erase") return [recipe.result, recipe.rle];
+  if (recipe.mode === "retake") return [recipe.result, recipe.head.inputId, ...(recipe.tail === undefined ? [] : [recipe.tail.inputId])];
+  return recipe.backgrounds.map((background) => background.inputId);
+}
+
+/**
  * Every job input a recipe reads: its source, a stitch's chunks, clips and stems, a transition window's clips, a composite's results, masks and backgrounds,
  * and a lip-sync step's faces, track, results and dialogue audio.
  * @param recipe - A validated recipe.
@@ -239,7 +264,7 @@ export function miniToolPlanRecipeInputs(recipe: MiniToolPlanRecipe): string[] {
     case "stitch": return [...("clips" in recipe ? recipe.clips.map((clip) => clip.inputId) : "edit" in recipe ? [] : [recipe.inputId, ...(typeof recipe.audio === "object" ? recipe.audio.inputs : [])]), ...recipe.chunks.map((chunk) => chunk.inputId)];
     case "segment": case "prepare_model_input": return [recipe.inputId, ...(recipe.audioInputId === undefined ? [] : [recipe.audioInputId])];
     case "transition_window": return recipe.clips.map((clip) => clip.inputId);
-    case "model_composite": return [recipe.inputId, ...(recipe.mode === "erase" ? [recipe.result, recipe.rle] : recipe.backgrounds.map((background) => background.inputId))];
+    case "model_composite": return [recipe.inputId, ...compositeInputs(recipe)];
     case "rle_join": return recipe.inputs.map((input) => input.inputId);
     case "model_window_mask": return [];
     case "lipsync_faces": return [recipe.inputId, recipe.track];

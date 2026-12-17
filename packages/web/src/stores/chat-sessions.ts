@@ -298,6 +298,15 @@ export type RunRead =
   | 'let-go';
 
 /**
+ * The newest message of a conversation this page holds.
+ * @param conversationId - The conversation.
+ * @returns It, or undefined when the page holds none.
+ */
+export function latestMessageIn(conversationId: string): StoredUiMessage | undefined {
+  return sessions.get(conversationId)?.messages.at(-1);
+}
+
+/**
  * Read the run that holds a conversation, from its start, until it ends.
  *
  * The history page the run joins onto is laid over the list first, by the

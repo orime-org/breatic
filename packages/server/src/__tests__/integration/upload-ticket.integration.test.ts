@@ -28,7 +28,8 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, inject, vi } fro
  * Mocked so this suite can drive both of its answers; whether the alarm was
  * really set is covered where that call is made.
  */
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({
     fullStream: (async function* () {})(),

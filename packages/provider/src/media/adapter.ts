@@ -49,6 +49,8 @@ export interface Submitted {
   charge?: UpstreamCharge;
   /** The upstream's own error fields beside `error` (such as its code and error), kept as it answered for the application to read. */
   detail?: unknown;
+  /** Whether `error` says the content was refused (inner#2417). */
+  contentBlocked?: boolean;
   /** What each output is, in the outputs' order, when the answer names it (an OpenRouter separated track's type). */
   labels?: string[];
 }
@@ -61,8 +63,8 @@ export type Asked =
    * the outputs that are values rather than files (our gateway's reference to a draft, inner#2410).
    */
   | { state: "done"; outputs: unknown[]; labels?: string[]; values?: string[] }
-  /** `error` is the upstream's own words, absent when it gave none; `refusal` says it failed the task on the account's side (its balance), as a submit refusal would; `detail` is its own error fields (such as its code and error), kept as it answered. */
-  | { state: "failed"; error?: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
+  /** `error` is the upstream's own words, absent when it gave none; `refusal` says it failed the task on the account's side (its balance), as a submit refusal would; `detail` is its own error fields (such as its code and error), kept as it answered; `contentBlocked` says it refused the content (inner#2417). */
+  | { state: "failed"; error?: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown; contentBlocked?: boolean };
 
 /** What one step answered, for the steps after it and for billing. */
 export interface StepOutput {
@@ -139,6 +141,8 @@ export interface MediaAdapter {
   refusal(error: HttpStatus): Refusal;
   /** The upstream's own words in a refused submit's answer, undefined when it holds none. */
   refusalWords(error: HttpStatus): string | undefined;
+  /** Whether a refused submit's answer says the content was refused (inner#2417). */
+  contentBlocked(error: HttpStatus): boolean;
   /** Whether the upstream's failure words say a cached clone is gone. */
   gone(kind: string, message: string, id: string): boolean;
   /** The extra step kinds this upstream speaks, and how. */

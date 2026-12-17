@@ -16,9 +16,13 @@ import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
  * @param presentationRef - The selected version's ref.
  * @param frameCount - The selected version's grid frame count, which an erase range and the current video's transitions clip
  *   start as; one frame while unknown.
+ * @param span - A segment retake's opening span (inner#2262), the whole grid when absent.
+ * @param span.start - Its first grid frame.
+ * @param span.end - The grid frame after its last.
  * @returns The current value derived from these inputs.
  */
-export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: VideoToolSourceRef, presentationRef?: MiniToolPresentationRef, frameCount = 1): VideoToolDraftById[K] {
+export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: VideoToolSourceRef, presentationRef?: MiniToolPresentationRef, frameCount = 1,
+  span?: { start: number; end: number }): VideoToolDraftById[K] {
   const shared = { version: 1 as const, draftId: newId(), revision: newId(), source, inputs: [] };
   const common = { ...shared, ...(presentationRef === undefined ? {} : { presentationRef: structuredClone(presentationRef) }) };
   // A transitions draft opens with the current video as its one clip input, its ref keyed by that input (frames-split §7.13).
@@ -26,6 +30,7 @@ export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: V
   const drafts: VideoToolDraftById = {
     'video.expand': { ...common, params: { frame: { x: 0, y: 0, width: 1, height: 1 }, ratio: 'free', prompt: '' } },
     'video.erase': { ...common, params: { range: { start: 0, end: frameCount }, anchor: { frameIndex: 0 }, region: { box: null, points: [] }, trackingPrompt: '' } },
+    'video.retake': { ...common, params: { range: span ?? { start: 0, end: frameCount }, prompt: '' } },
     'video.lip-sync': { ...common, params: { anchor: { frameIndex: 0 }, dialogues: [{ dialogueId: newId(), personId: null, analysisRunId: null, audioInputId: null, startTime: 0 }], syncMode: 'cut_off' } },
     'video.remove-bg': { ...common, params: {} },
     'video.transitions': { ...shared, inputs: [{ inputId: sourceInputId, url: source.canonicalURL, mediaInfo: source.mediaInfo, sourceNodeId: source.nodeId }],

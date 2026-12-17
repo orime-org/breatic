@@ -24,6 +24,7 @@ export {
   desktopHandoffSchema,
   desktopExchangeSchema,
   chatMessageSchema,
+  SELECTED_NODE_NAME_MAX,
   spaceRequestInputSchema,
   sharedSpaceSchema,
   chatDocumentBlockSchema,

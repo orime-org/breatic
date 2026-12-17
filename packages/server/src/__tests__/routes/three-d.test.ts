@@ -7,7 +7,8 @@ const { getSceneConfig } = vi.hoisted(() => ({
   getSceneConfig: vi.fn(),
 }));
 
-vi.mock("ai", () => ({
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   tool: (config: Record<string, unknown>) => config,
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
 }));

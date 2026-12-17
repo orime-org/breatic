@@ -149,6 +149,28 @@ describe("what only this turn can check", () => {
     expect(refusal(asking({ id: "d1", node_ids: ["n1"] }))).toContain("d1");
   });
 
+  it("takes a span of seconds only for a Timeline (inner#1451)", () => {
+    expect(accepts(asking({ id: "t1", seconds: { from: 30, to: 60 } }))).toBe(true);
+    expect(accepts(asking({ id: "t1", seconds: { from: 0 } }))).toBe(true);
+    expect(accepts(asking({ id: "d1", seconds: { from: 0 } }))).toBe(false);
+    expect(accepts(asking({ id: "c1", seconds: { from: 0 } }))).toBe(false);
+    expect(accepts(asking({ id: "x1", seconds: { from: 0 } }))).toBe(false);
+    expect(refusal(asking({ id: "c1", seconds: { from: 0 } }))).toContain("c1");
+  });
+
+  it("tells the model it reads a Timeline, whole or by seconds, and still not a 3D or Motion Space (inner#1451)", () => {
+    expect(tool.description).toMatch(/timeline/i);
+    expect(tool.description).toMatch(/seconds/);
+    expect(tool.description).toMatch(/listed_until_seconds/);
+    expect(tool.description).toMatch(/span of `seconds` that fits comes back in full/);
+    expect(tool.description).toMatch(/video, picture or sound clip[^.]*`source\.url`/);
+    expect(tool.description).toMatch(/in a full read a field left out holds its default/i);
+    expect(tool.description).toMatch(/brief read gives no `frames`, `source`, speed, `volume`, `muted`, `placement`, `text_size`, `covered` or `gaps`/);
+    expect(tool.description).toMatch(/brief read[^.]*still gives each clip's `status`/);
+    expect(tool.description).not.toMatch(/timeline[^.]*has no content to read/i);
+    expect(tool.description).toMatch(/3D[^.]*Motion|Motion[^.]*3D/);
+  });
+
   it("is checked against the list the tool was built with, so a tool built with none takes no Space", () => {
     const bare = TOOL_MAP[REQUEST_SPACE_CONTENT]!();
     expect(accepts(asking({ id: "d1" }), bare)).toBe(false);

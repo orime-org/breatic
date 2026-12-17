@@ -246,6 +246,10 @@
       "sourceUnsupported": "この動画はこのツールにまだ対応していません。",
       "tooManyOutputs": "1 回の実行で作成できる結果は最大 {max} 個です。",
       "eraseRange": "消去する範囲は {min}〜{max} 秒にしてください。",
+      "retakeRange": "区間の撮り直しの範囲は {min}〜{max} 秒にしてください。",
+      "retakeTooShort": "この動画は短すぎます。区間の撮り直しには {min} 秒以上が必要です。",
+      "retakeAspect": "区間の撮り直しに使えるのは、幅が高さの {min}〜{max} 倍の動画です。",
+      "retakePromptMissing": "この範囲で何が起こるかを書いてください。",
       "anchorOutsideRange": "選択したフレームが消去範囲の外にあります。範囲内のフレームで選択してください。",
       "trackingRunning": "追跡はまだ実行中です。完了してから再度お試しください。",
       "trackingStale": "追跡結果が現在の選択範囲と一致しなくなりました。選択範囲をもう一度追跡してください。",
@@ -1330,6 +1334,8 @@
         "no_credits": "利用できるクレジットがありません。",
         "credits_held": "クレジットが実行中のタスクに確保されています。",
         "declined": "モデルがこのリクエストを拒否しました。",
+        "content_blocked": "この内容はモデルの審査を通過しませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}プロンプトまたはファイルを変更して、もう一度お試しください。",
+        "generation_failed": "{said, select, none {{model} はこの生成を完了できませんでした。もう一度お試しください。} other {{model} はこの生成を完了できませんでした。モデルのメッセージ：「{said}」。もう一度お試しください。}}",
         "media_refused": "モデルがこのファイルを受け付けませんでした。",
         "tool_failed": "ツールでこのファイルを処理できませんでした。",
         "no_audio_track": "{kind, select, audio {この音声から音を読み取れません。} other {この動画には音声トラックがありません。}}",
@@ -1357,6 +1363,8 @@
         "track_missing": "{track, select, speaker {この音声には話し声がありません。} sfx {この音声には効果音がありません。} bgm {この音声には音楽がありません。} other {この音声にはこの種類のトラックがありません。}}",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
+        "retake_rejected": "モデルがこの範囲またはプロンプトを受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}範囲かプロンプトを変えてから、もう一度実行してください。",
+        "retake_model_failed": "モデルがこの範囲を生成できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張する部分か説明を変えて、もう一度実行してください。",
         "tracking_empty": "選択範囲が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
         "lipsync_no_face": "{person, select, none {この実行で使用する動画の範囲で顔が見つからない人物がいます。その人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。} other {この実行で使用する動画の範囲で人物 {person} の顔が見つかりません。この人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。}}",
@@ -1548,6 +1556,9 @@
             "bounce": "往復",
             "remap": "速度で合わせる"
           }
+        },
+        "retake": {
+          "label": "区間の撮り直し"
         },
         "transitions": {
           "label": "トランジション"
@@ -1844,6 +1855,11 @@
         "trackingEstimate": "見積 {credits}",
         "trackingActual": "消費 {credits}",
         "eraseRange": "消去する範囲は {min}〜{max} 秒にしてください。",
+        "retakeRange": "区間の撮り直しの範囲は {min}〜{max} 秒にしてください。",
+        "retakeTooShort": "この動画は短すぎます。区間の撮り直しには {min} 秒以上が必要です。",
+        "retakeAspect": "区間の撮り直しに使えるのは、幅が高さの {min}〜{max} 倍の動画です。",
+        "retakePromptMissing": "この範囲で何が起こるかを書いてください。",
+        "retakePrompt": "この範囲で起こること。例：カメラを見て親指を立て、そのまま右へ滑っていく",
         "anchorOutsideRange": "範囲内のフレームで選択範囲を指定してください。",
         "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
         "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。",
@@ -3864,6 +3880,7 @@
       "PITCH": "ピッチ",
       "RELIGHT": "ライティング",
       "RESTYLE": "スタイル変換",
+      "RETAKE": "撮り直し",
       "REVERB": "リバーブ",
       "ROTATE": "回転",
       "SKETCH": "スケッチ",

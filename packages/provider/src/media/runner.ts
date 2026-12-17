@@ -295,6 +295,15 @@ function classify(error: unknown, adapter: MediaAdapter): Failure | null {
 }
 
 /**
+ * The error field that says the upstream refused the content.
+ * @param contentBlocked - Whether its answer says so.
+ * @returns The field, empty when it does not.
+ */
+function blocked(contentBlocked: boolean | undefined): { reason?: "content_blocked" } {
+  return contentBlocked === true ? { reason: "content_blocked" } : {};
+}
+
+/**
  * Whether an abort of a call bounded by these came from its deadline: the deadline has
  * passed, or the caller's own signal did not fire (a timer may fire a millisecond before
  * the clock reaches the deadline).
@@ -993,7 +1002,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         }
         if (decide(failure, "media_submit", 0, 0) === "stop") {
           // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
-          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet } : /* v8 ignore next -- @preserve */ { cause: error };
+          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error, upstreamError: adapterFor(ticket.upstream).refusalWords(error) ?? error.bodySnippet, ...blocked(adapterFor(ticket.upstream).contentBlocked(error)) } : /* v8 ignore next -- @preserve */ { cause: error };
           const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
@@ -1020,7 +1029,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (answer.error !== undefined) {
         const costs: Cost[] = unbillable ? [...ticket.costs, paidInRun(ticket)({ state: "missing", reason: `${ticket.upstream} took the ${at.step.kind} step and named no id to bill it by` })] : ticket.costs;
         const warnings = unbillable ? [{ code: "cost_unavailable", detail: { model: ticket.model, upstream: ticket.upstream, step: at.step.kind } }] : [];
-        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error, answer.detail), warnings);
+        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error, answer.detail, blocked(answer.contentBlocked).reason), warnings);
       }
       if (answer.outputs !== undefined) {
         const accepted: Ticket = unbillable
@@ -1074,7 +1083,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         // A task the upstream failed on the account's side is a failure of the account's key (inner#1953), and on the
         // deployment's keys one no upstream can serve, as a submit refused that way with none left to try is.
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;
-        const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail);
+        const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail, blocked(asked.contentBlocked).reason);
         if (turned !== undefined) return endStep(ticket, at.index, bounds, keyFailureOf(ticket.model, ticket.upstream, turned, failed));
         const reason = asked.refusal === undefined
           ? failed

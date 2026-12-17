@@ -490,8 +490,9 @@ if (projectChunk !== undefined) {
 // carried the strings of all five locales; every new feature's copy lands in
 // the English catalog and in each user's own. Raised to 2,048,000 on purpose
 // when the copy of proposals that change nodes already on a canvas, and the
-// proposal schema fields they carry, took it past 1,800,000.
-const ENTRY_BUDGET = 2_048_000;
+// proposal schema fields they carry, took it past 1,800,000. Raised to
+// 4,096,000 on purpose by the maintainer (inner#2417).
+const ENTRY_BUDGET = 4_096_000;
 const sizeOf = (f) => statSync(path.join(ASSETS, f)).size;
 const entryBytes = [...entryDownloads].reduce((n, f) => n + sizeOf(f), 0)
   + Math.max(0, ...localeChunks.map(sizeOf));

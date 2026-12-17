@@ -87,6 +87,8 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   understand_unsupported_type: { reason: "failed", retryable: false },
   no_credits: { reason: "failed", retryable: false },
   declined: { reason: "failed", retryable: false },
+  content_blocked: { reason: "failed", retryable: false },
+  generation_failed: { reason: "failed", retryable: false },
   tool_failed: { reason: "failed", retryable: false },
   media_refused: { reason: "failed", retryable: false },
   no_audio_track: { reason: "failed", retryable: false },
@@ -121,6 +123,9 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   lipsync_no_face: { reason: "failed", retryable: false },
   lipsync_rejected: { reason: "failed", retryable: false },
   lipsync_model_failed: { reason: "failed", retryable: false },
+  // A segment retake's refusal (inner#2262) comes from retake runs and never from an upload.
+  retake_rejected: { reason: "failed", retryable: false },
+  retake_model_failed: { reason: "failed", retryable: false },
   // A proposal card's run step (inner#2193) ends this way and never an upload.
   upstream_failed: { reason: "failed", retryable: false },
   // The refusals of a run step's admission (inner#2193) come from generations and never from an upload.

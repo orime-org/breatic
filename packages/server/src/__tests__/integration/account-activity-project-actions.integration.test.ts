@@ -9,7 +9,8 @@ import { initCore, loadLocales } from "@breatic/core";
 import { activityRows, seedActivityProject, seedActivityUser } from "./helpers/account-activity-fixture.js";
 import type { ActivityProject } from "./helpers/account-activity-fixture.js";
 
-vi.mock("ai", () => ({ generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<object>()), generateText: async () => ({ text: "", steps: [], usage: { totalTokens: 0 } }),
   streamText: () => ({ fullStream: (async function* () {})(), text: Promise.resolve(""), usage: Promise.resolve({ totalTokens: 0 }) }),
   stepCountIs: () => () => false, tool: (config: Record<string, unknown>) => config }));
 vi.mock("@server/utils/send-best-effort-mail.js", () => ({ sendBestEffortMail: async (): Promise<void> => {} }));

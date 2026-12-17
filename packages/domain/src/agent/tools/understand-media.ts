@@ -179,12 +179,14 @@ function refusedFailure(err: UnderstandRefused): Error {
           `The service would not take this media: ${err.detail}. ` +
             "Tell the user, and do not send the same file again.",
           FAILURE_LINES.fileTooLarge,
+          err,
         )
         : toolFailed(
           `The service did not accept this media request: ${err.detail}. ` +
             "Tell the user it could not be processed. Use the reported reason to choose the next step; " +
             "do not guess the cause or which item failed.",
           FAILURE_LINES.refused,
+          err,
         );
     case "unfetchable":
       // An image travels as its address and the backend fetches it, so this
@@ -195,12 +197,14 @@ function refusedFailure(err: UnderstandRefused): Error {
         `The service could not reach that address: ${err.detail}. ` +
           "Tell the user to put the file somewhere the service can reach, or give another address.",
         FAILURE_LINES.linkUnreachable,
+        err,
       );
     case "content-filter":
       return toolFailed(
         `The service declined to answer this question about the media: ${err.detail}. ` +
           "Asking differently may work.",
         FAILURE_LINES.declined,
+        err,
       );
     case "deployment":
       // Not a word about the file. The account, the credential and the model
@@ -210,6 +214,7 @@ function refusedFailure(err: UnderstandRefused): Error {
         `Media understanding is not available right now: ${err.detail}. ` +
           "Tell the user it is unavailable, and do not blame anything they sent.",
         FAILURE_LINES.unavailable,
+        err,
       );
     case "transient":
       return serviceSilent(err, FAILURE_LINES.busy);
