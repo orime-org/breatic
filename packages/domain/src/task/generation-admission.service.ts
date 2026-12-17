@@ -133,7 +133,7 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   const role = await projectAuthService.loadProjectRole(userId, projectId);
   if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
   if (!canEditContent(role)) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
-  // inner#2410: a Seedance 2.5 final runs only from a draft its user may finish, estimated with the draft's own fields.
+  // inner#2410: a draft's final runs only from a draft its user may finish, estimated with the draft's own fields.
   const final = await admitDraftParams(model, userId, run.params);
   if ("refusal" in final) return final.refusal;
   const { params } = final;

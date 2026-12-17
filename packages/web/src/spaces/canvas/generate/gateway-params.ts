@@ -11,7 +11,7 @@ import { RELAXED_MODERATION, type ModelEntry } from '@breatic/shared';
 
 import type { KeyPlan } from '@web/data/api/byok';
 
-/** The switch that makes a Seedance 2.5 run a draft (inner#2410). */
+/** The switch that makes a run a draft (inner#2410, inner#2425). */
 export const DRAFT = 'draft';
 
 /** The params a run has only on our gateway. */

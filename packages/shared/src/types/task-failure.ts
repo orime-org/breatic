@@ -124,13 +124,13 @@ export const TASK_FAILURE_REASONS = [
   "relaxed_moderation_not_allowed",
   /** Relaxed moderation was on for a run pressed from mainland China (inner#2429). */
   "relaxed_moderation_region",
-  /** A Seedance 2.5 final named a draft task that no longer exists (inner#2410). */
+  /** A final named a draft task that no longer exists (inner#2410). */
   "draft_missing",
-  /** A Seedance 2.5 final named a draft that failed, or a result that holds no draft to finish. */
+  /** A final named a draft that failed, a result that holds no draft to finish, or a draft whose model's final is another model. */
   "draft_unusable",
-  /** A Seedance 2.5 final named a draft in a Project its user cannot edit. */
+  /** A final named a draft in a Project its user cannot edit. */
   "draft_no_access",
-  /** A Seedance 2.5 final named a draft older than the days a draft can be finished; the sentence names them. */
+  /** A final named a draft older than the days a draft can be finished; the sentence names them. */
   "draft_expired",
   /**
    * The account's own key for an upstream failed there (inner#1953): turned down, out of balance, without the model

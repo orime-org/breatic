@@ -38,9 +38,9 @@ final_check_lead_ms: 300000
 run_step_sweep_ms: 60000
 run_step_sweep_batch_size: 200
 
-# A Seedance 2.5 draft can be made into its 1080p or 4K final for this many
-# days after it finished (inner#2410). The vendor keeps a draft's task id for 14
-# days from when it was created (BytePlus ModelArk, Seedance 2.5 draft mode),
+# A draft can be made into its final for this many days after it finished
+# (inner#2410, inner#2425). Each vendor keeps a draft's task id for 14 days from
+# when it was created (BytePlus ModelArk for Seedance 2.5, Kling for Kling 4.5),
 # a few minutes before it finished, so a final asked in its last minutes can be
 # refused by the vendor, and the user is told so.
 draft_valid_days: 14

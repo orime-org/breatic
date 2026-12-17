@@ -65,7 +65,7 @@ function draftFinalOf(model: string): string | undefined {
  * @param model - The model.
  * @returns Whether it does.
  */
-export function isDraftFinalModel(model: string): boolean {
+function isDraftFinalModel(model: string): boolean {
   return entryOf(model)?.mode === "final";
 }
 
