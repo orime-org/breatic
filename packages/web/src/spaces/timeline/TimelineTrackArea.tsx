@@ -4,7 +4,8 @@
 import * as React from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent, type DragStartEvent } from '@dnd-kit/core';
 import { Trash2 } from 'lucide-react';
-import { newId, TIMELINE_MAIN_TRACK_ID, type TimelineClip as TimelineClipRecord, type TimelineDocumentV1, type TimelineExecution, type TimelineExecutionStatus, type TimelineWebResolution } from '@breatic/shared';
+import { newId, TIMELINE_MAIN_TRACK_ID, type TimelineClip as TimelineClipRecord, type TimelineDocumentV1, type TimelineWebResolution } from '@breatic/shared';
+import type { TimelineWebClipView } from '@web/spaces/timeline/timeline-web-clip-view';
 import { timelineClipSource } from '@web/data/yjs/timeline-arrangement';
 import type { TimelineEditCommand, TimelineEditPlacement } from '@web/data/yjs/timeline-edit';
 import { orderedTimelineClips, orderedTimelineTracks } from '@web/data/yjs/timeline-order';
@@ -50,25 +51,6 @@ const SELECTED_FILL = {
   video: 'bg-[color:var(--color-palette-blue-highlight)]', 'web-animation': 'bg-[color:var(--color-palette-violet-highlight)]',
   image: 'bg-[color:var(--color-palette-green-highlight)]', text: 'bg-[color:var(--color-palette-orange-highlight)]', audio: 'bg-[color:var(--color-palette-pink-highlight)]',
 };
-
-/**
- * What a web-animation copy on a track shows: its picture is ready, its execution is still running, its execution
- * ended without a result, or its reference is not resolved yet; with the request it came from and its status.
- */
-export interface TimelineWebClipView {
-  state: 'ready' | 'pending' | 'failed' | 'unresolved';
-  /** The one title rule's name for it, once its reference is resolved. */
-  title: string | null;
-  /** The whole prompt or modification instruction. */
-  request: string | null;
-  /** For a modification, the request of the result it started from. */
-  baseRequest: string | null;
-  /** The execution that made it. */
-  originExecutionId: string | null;
-  status: TimelineExecutionStatus | null;
-  phase: TimelineExecution['phase'];
-  failureReason: string | null;
-}
 
 /** What the track area needs from the editor. */
 interface TimelineTrackAreaProps {

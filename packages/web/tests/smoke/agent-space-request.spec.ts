@@ -19,7 +19,8 @@ import { startNewConversation } from '../helpers/conversation';
 import { answerRuns, type RunFrames } from '../helpers/fake-run';
 import { openSmokeProject } from '../helpers/project';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
-import { createSpace, deleteSpace, DOCUMENT_EDITOR } from '../helpers/space';
+import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
+import { timelineClipIds } from '../helpers/timeline-media';
 import { projectIdOf } from '../helpers/tab-restore';
 
 /** One request body the panel sent. */
@@ -47,7 +48,7 @@ test.afterEach(async () => {
  * @param label - What its name starts with.
  * @returns Its id and name.
  */
-async function makeSpace(kind: 'document' | 'canvas', label: string): Promise<{ id: string; name: string }> {
+async function makeSpace(kind: 'document' | 'canvas' | 'timeline', label: string): Promise<{ id: string; name: string }> {
   const name = `${label}-${String(Date.now())}`;
   const id = await createSpace(page, kind, name);
   created.push(id);
@@ -293,4 +294,70 @@ test('a read still waiting when the Project page opens again is read and answere
   const shared = (sent[1]!.shared_spaces as { spaces: Array<Record<string, unknown>> }).spaces;
   expect(shared.map((one) => [one.id, one.state])).toEqual([[doc.id, 'read']]);
   await expect(page.getByTestId('space-request-card')).toHaveCount(0);
+});
+
+/**
+ * Add a text clip at the playhead of the open Timeline and give it these words; it is left selected.
+ * @param words - What it says.
+ * @returns Its id.
+ */
+async function addTimelineText(words: string): Promise<string> {
+  const outlet = visibleSpace(page);
+  const before = await timelineClipIds(page);
+  await outlet.getByTestId('timeline-add-text').click();
+  await expect.poll(async () => (await timelineClipIds(page)).filter((id) => !before.includes(id)).length).toBe(1);
+  const clipId = (await timelineClipIds(page)).find((id) => !before.includes(id))!;
+  const body = outlet.getByTestId('timeline-clip-text-body');
+  await expect(body).toBeFocused();
+  await body.fill(words);
+  await body.blur();
+  await expect(outlet.getByTestId(`timeline-clip-${clipId}`)).toContainText(words);
+  return clipId;
+}
+
+/**
+ * The read Space an answer sent, and its content parsed.
+ * @param sent - The answer's request.
+ * @returns The Space and its content.
+ */
+function readTimelineOf(sent: Sent): { space: Record<string, unknown>; content: { tracks: Array<{ clips: Array<Record<string, unknown>> }> } } {
+  const space = (sent.shared_spaces as { spaces: Array<Record<string, unknown>> }).spaces[0]!;
+  return { space, content: JSON.parse(String(space.content)) as { tracks: Array<{ clips: Array<Record<string, unknown>> }> } };
+}
+
+test('reads the open Timeline, and each message says where the user is on it (inner#1451)', async () => {
+  const words = `Timeline smoke words ${String(Date.now())}`;
+  const timeline = await makeSpace('timeline', 'req-timeline');
+  const clipId = await addTimelineText(words);
+
+  const sent = await serve([() => asks([{ id: timeline.id }]), settle]);
+  await askToRead();
+  await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
+
+  expect(sent[0]!.current_space_id).toBe(timeline.id);
+  expect(sent[0]!.timeline_view).toMatchObject({ playhead_seconds: 0, selected_clip: { id: clipId, kind: 'text', name: words } });
+  const { space, content } = readTimelineOf(sent[1]!);
+  expect(space).toMatchObject({ id: timeline.id, kind: 'timeline', state: 'read', timeline: { detail: 'full', clips_total: 1, clips_listed: 1 } });
+  const clip = content.tracks.flatMap((track) => track.clips).find((one) => one.id === clipId);
+  expect(clip).toMatchObject({ kind: 'text', name: words, text: words, selected: true });
+  await expect(page.getByText('Thanks, carrying on.')).toBeVisible({ timeout: 20_000 });
+});
+
+test('reads a span of seconds of a Timeline whose tab is closed (inner#1451)', async () => {
+  const words = `Timeline span words ${String(Date.now())}`;
+  const timeline = await makeSpace('timeline', 'req-timeline-closed');
+  const clipId = await addTimelineText(words);
+  await makeSpace('document', 'req-timeline-front');
+  await closeTab(timeline.id);
+
+  const span = { from: 0, to: 2 };
+  const tabsBefore = await tabIds();
+  const sent = await serve([() => asks([{ id: timeline.id, seconds: span }]), settle]);
+  await askToRead();
+  await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
+
+  const { space, content } = readTimelineOf(sent[1]!);
+  expect(space).toMatchObject({ id: timeline.id, state: 'read', part: { seconds: span }, timeline: { clips_total: 1, clips_listed: 1 } });
+  expect(content.tracks.flatMap((track) => track.clips).map((one) => one.id)).toEqual([clipId]);
+  expect(await tabIds()).toEqual(tabsBefore);
 });

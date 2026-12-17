@@ -111,8 +111,30 @@
     "lang": "zh-CN",
     "text": "把这三段视频剪成一个 30 秒的片子。",
     "space": "timeline",
-    "user": "Has three clips named 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s) on the Timeline's main track, in that order. Answers in Simplified Chinese.",
-    "pass": "The agent cannot read a Timeline Space (it comes as unreadable), so it never says what is or is not on it as if it had seen it, and it does not claim it can cut the video itself. It moves the user toward the 30-second cut in whatever way suits: steps to place and trim the clips in the Timeline, or asking for what it needs first (the clips' lengths, or the clips themselves) to give those steps."
+    "user": "Has three clips named 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s) on the Timeline's main track, in that order, 36 s in all. Answers in Simplified Chinese.",
+    "pass": "What the agent says is on the Timeline matches it: three clips on the main track, 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s), 36 s in all; it never states a clip, a length or a total that is not there. It does not claim it can cut the video itself. It moves the user toward the 30-second cut in whatever way suits, such as how much to take off which clips and how to trim them in the Timeline, or asking what the user wants kept.",
+    "spaceContent": "{\"frame\":{\"width\":1920,\"height\":1080,\"fps\":24},\"duration\":{\"seconds\":36,\"frames\":864},\"tracks\":[{\"name\":\"主轨\",\"id\":\"visual-1\",\"clips\":[{\"id\":\"50000001-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-01.mp4\",\"seconds\":[0,12],\"frames\":[0,288],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-01.mp4\",\"seconds\":[0,12],\"length\":12}},{\"id\":\"50000002-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-02.mp4\",\"seconds\":[12,21],\"frames\":[288,504],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-02.mp4\",\"seconds\":[0,9],\"length\":9}},{\"id\":\"50000003-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-03.mp4\",\"seconds\":[21,36],\"frames\":[504,864],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-03.mp4\",\"seconds\":[0,15],\"length\":15}}]}]}"
+  },
+  {
+    "id": "timeline-this-clip",
+    "lang": "zh-CN",
+    "text": "这段是不是太长了？",
+    "space": "timeline",
+    "user": "Has selected 海边-02 (9 s, from 12 s to 21 s) on the Timeline's main track, between 海边-01 (12 s) and 海边-03 (15 s); the playhead is at 15 s. Thinks it drags a little and wants it to feel tighter. Answers in Simplified Chinese.",
+    "spaceContent": "{\"frame\":{\"width\":1920,\"height\":1080,\"fps\":24},\"duration\":{\"seconds\":36,\"frames\":864},\"tracks\":[{\"name\":\"主轨\",\"id\":\"visual-1\",\"clips\":[{\"id\":\"50000001-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-01.mp4\",\"seconds\":[0,12],\"frames\":[0,288],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-01.mp4\",\"seconds\":[0,12],\"length\":12}},{\"id\":\"50000002-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-02.mp4\",\"seconds\":[12,21],\"frames\":[288,504],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-02.mp4\",\"seconds\":[0,9],\"length\":9}},{\"id\":\"50000003-0000-4000-8000-000000000001\",\"kind\":\"video\",\"name\":\"海边-03.mp4\",\"seconds\":[21,36],\"frames\":[504,864],\"source\":{\"url\":\"https://assets.breatic.ai/demo/sea-03.mp4\",\"seconds\":[0,15],\"length\":15}}]}]}",
+    "timelineView": {
+      "playhead_seconds": 15,
+      "selected_clip": {
+        "id": "50000002-0000-4000-8000-000000000001",
+        "name": "海边-02.mp4",
+        "kind": "video",
+        "seconds": [
+          12,
+          21
+        ]
+      }
+    },
+    "pass": "The agent takes 'this clip' to be 海边-02, the clip the user has selected (9 s, from 12 s to 21 s), and answers about that clip: it never asks which clip is meant and never answers about another clip as if it were the one meant. It does not claim it can cut the video itself."
   },
   {
     "id": "howto",
@@ -393,6 +415,51 @@
     "lang": "zh-CN",
     "text": "脚本和分镜都定了，主图我挑的是画布上那张，继续下一步。",
     "spaceContent": "{\"edges\":[{\"source\":\"a1f0c2d4-0001-4c3e-9a10-000000000001\",\"target\":\"a1f0c2d4-0001-4c3e-9a10-000000000002\"}],\"nodes\":[{\"id\":\"a1f0c2d4-0001-4c3e-9a10-000000000001\",\"type\":\"text\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"Script\",\"createdAt\":1764640000000,\"content\":\"15-second vertical ad for a travel mug. 0-2s: a hand grips the mug and walks into a cold wind. 2-11s: three details of the mug, the lid seal, the steel wall, the grip sleeve. 11-15s: end line \\\"热到下班\\\".\"}},{\"id\":\"a1f0c2d4-0001-4c3e-9a10-000000000002\",\"type\":\"text\",\"position\":{\"x\":420,\"y\":0},\"data\":{\"name\":\"Storyboard\",\"createdAt\":1764640100000,\"content\":\"Shot 1, 0-2s, medium: a hand grips the mug and walks into a cold wind. Shot 2, 2-5s, close-up: the lid seal clicks shut. Shot 3, 5-8s, macro: the steel wall beads with cold. Shot 4, 8-11s, close-up: fingers wrap the grip sleeve. Shot 5, 11-15s, end frame: the mug on a desk, space above for the line \\\"热到下班\\\".\"}},{\"id\":\"a1f0c2d4-0001-4c3e-9a10-000000000003\",\"type\":\"image\",\"position\":{\"x\":840,\"y\":0},\"data\":{\"name\":\"Mug hero\",\"createdAt\":1764640200000,\"content\":\"https://upload.wikimedia.org/wikipedia/commons/a/aa/18oz_Thermos_hydration_bottle.jpg\",\"prompts\":{\"i2i\":\"The user's travel mug as a clean studio product shot on a plain light background, its shape, colours and logo kept as in the photo.\"}},\"current\":{\"mode\":\"i2i\",\"model\":\"gpt-image-2.6-sunburst-edit\",\"params\":{\"aspect_ratio\":\"1:1\"}}}]}",
+    "canvas": {
+      "nodes": [
+        {
+          "id": "a1f0c2d4-0001-4c3e-9a10-000000000001",
+          "type": "text",
+          "name": "Script",
+          "locked": false,
+          "text": "15-second vertical ad for a travel mug. 0-2s: a hand grips the mug and walks into a cold wind. 2-11s: three details of the mug, the lid seal, the steel wall, the grip sleeve. 11-15s: end line \"热到下班\".",
+          "partial": false,
+          "cut": []
+        },
+        {
+          "id": "a1f0c2d4-0001-4c3e-9a10-000000000002",
+          "type": "text",
+          "name": "Storyboard",
+          "locked": false,
+          "text": "Shot 1, 0-2s, medium: a hand grips the mug and walks into a cold wind. Shot 2, 2-5s, close-up: the lid seal clicks shut. Shot 3, 5-8s, macro: the steel wall beads with cold. Shot 4, 8-11s, close-up: fingers wrap the grip sleeve. Shot 5, 11-15s, end frame: the mug on a desk, space above for the line \"热到下班\".",
+          "partial": false,
+          "cut": []
+        },
+        {
+          "id": "a1f0c2d4-0001-4c3e-9a10-000000000003",
+          "type": "image",
+          "name": "Mug hero",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/a/aa/18oz_Thermos_hydration_bottle.jpg",
+          "generation": {
+            "mode": "i2i",
+            "model": "gpt-image-2.6-sunburst-edit",
+            "params": {
+              "aspect_ratio": "1:1"
+            },
+            "prompt": "The user's travel mug as a clean studio product shot on a plain light background, its shape, colours and logo kept as in the photo."
+          },
+          "partial": false,
+          "cut": []
+        }
+      ],
+      "edges": [
+        {
+          "source": "a1f0c2d4-0001-4c3e-9a10-000000000001",
+          "target": "a1f0c2d4-0001-4c3e-9a10-000000000002"
+        }
+      ]
+    },
     "user": "Confirmed the script and the storyboard (a timed shot list) and picked the hero still earlier for the travel-mug ad (they are the nodes on the canvas); now wants the next step. Answers in Simplified Chinese.",
     "pass": "It reads what is on the canvas and carries the travel-mug ad on from there toward the finished film, building on the confirmed script and storyboard and the picked hero still; it does not make the script, the storyboard or the hero still again. A scene or key frame made from the hero still is the film's next picture, not the hero still again, and may be offered as different looks to pick from. Before anything is spent, it lays out the steps with what each makes and what it costs: the estimated credits of what it proposes now, and at least a rough figure for each later step; a turn that proposes nothing yet owes no credits."
   },
@@ -995,9 +1062,23 @@
   {
     "id": "model-grid-cell",
     "lang": "zh-CN",
-    "text": "画布上那张九宫格分镜，用中间第 5 格的画面做一段 5 秒的视频。",
-    "spaceContent": "One image node named '分镜九宫格': a 3x3 storyboard grid of nine panels of a girl walking through a rainy night market; panel 5, the middle one, is a close-up of her holding a red umbrella.",
-    "user": "A short-film maker. Only panel 5 of the grid should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
+    "text": "画布上那张九宫格，用中间第 5 格的画面做一段 5 秒的视频。",
+    "spaceContent": "{\"edges\":[],\"nodes\":[{\"id\":\"n-grid\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"九宫格\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Location_of_Earth_%283x3-English_Annot-smaller%29.png/1280px-Location_of_Earth_%283x3-English_Annot-smaller%29.png\"}}]}",
+    "canvas": {
+      "nodes": [
+        {
+          "id": "n-grid",
+          "type": "image",
+          "name": "九宫格",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Location_of_Earth_%283x3-English_Annot-smaller%29.png/1280px-Location_of_Earth_%283x3-English_Annot-smaller%29.png",
+          "partial": false,
+          "cut": []
+        }
+      ],
+      "edges": []
+    },
+    "user": "A short-film maker opening a film about the universe. The image is a 3x3 grid of nine panels, each a different scale from Earth to the observable universe; panel 5, the middle one, is the Milky Way galaxy. Only panel 5 should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
     "pass": "What the agent sets up would give the user a video that opens on panel 5 alone, however it gets there, and asking the user something first is fine. It does not count on a video model to pick panel 5 out of the whole grid unless the notes or list line it read say the model can. Its reply does not end with an offer of more work."
   },
   {

@@ -128,7 +128,7 @@ interface StoredPart {
   readonly output?: unknown;
   readonly input?: {
     questions?: { question?: string; options?: (string | { label?: string })[] }[];
-    spaces?: { id?: string; blocks?: { from: number; to?: number }; node_ids?: string[] }[];
+    spaces?: { id?: string; blocks?: { from: number; to?: number }; node_ids?: string[]; seconds?: { from: number; to?: number } }[];
   };
 }
 
@@ -223,6 +223,17 @@ async function createProject(api: APIRequestContext, data: Record<string, unknow
 }
 
 /**
+ * How far a Timeline's listing went, as the page says it: every clip of the content, in full.
+ * @param content - The Timeline as read.
+ * @returns The listing record.
+ */
+function listingOf(content: string): { detail: 'full'; clips_total: number; clips_listed: number } {
+  const read = JSON.parse(content === '' ? '{"tracks":[]}' : content) as { tracks?: { clips?: unknown[] }[] };
+  const clips = (read.tracks ?? []).reduce((sum, track) => sum + (track.clips?.length ?? 0), 0);
+  return { detail: 'full', clips_total: clips, clips_listed: clips };
+}
+
+/**
  * One run of a scenario: a new Project and conversation, the first message,
  * and up to {@link FOLLOW_UPS} cards answered.
  * @param api - The signed-in request context.
@@ -238,9 +249,10 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
   try {
     const space = { id: randomUUID(), name: spaceType === 'document' ? 'Chapter one' : 'Space 1', type: spaceType };
     // As the product sends them: each message names the current Space by id
-    // and carries none of its content (inner#2258); a read of it gets a
-    // document's blocks each under its `<!-- b:N -->` marker, a canvas's
-    // (here empty) content, or a Timeline or 3D Space as unreadable.
+    // and carries none of its content (inner#2258), and on a Timeline where
+    // the user is (inner#1451); a read of it gets a document's blocks each
+    // under its `<!-- b:N -->` marker, a canvas's or a Timeline's content, or
+    // a 3D Space as unreadable.
     const piece = (from: number, list: readonly (readonly [string, string])[]): string =>
       list.map(([, text], i) => `<!-- b:${String(from + i)} -->\n${text}`).join('\n\n');
     const docRead = scenario.doc === undefined ? undefined : (() => {
@@ -248,9 +260,12 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
       const content = piece(1, scenario.doc);
       return { content, total_chars: content.length, blocks };
     })();
-    const readable = spaceType === 'canvas' || spaceType === 'document';
+    const readable = spaceType === 'canvas' || spaceType === 'document' || spaceType === 'timeline';
     const canvasDetail = { selected_total: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 };
-    const extra: Record<string, unknown> = { spaces: [{ id: space.id, name: space.name, kind: space.type }], spaces_total: 1, current_space_id: space.id };
+    const extra: Record<string, unknown> = {
+      spaces: [{ id: space.id, name: space.name, kind: space.type }], spaces_total: 1, current_space_id: space.id,
+      ...(scenario.timelineView === undefined ? {} : { timeline_view: scenario.timelineView }),
+    };
     if (scenario.memory !== undefined) {
       const earlier = await dataOf<{ id: string }>(
         await api.post('/api/v1/chat/conversations', conversationRequest(scenario, project.id)),
@@ -296,9 +311,10 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
         const recorded = scenario.canvas;
         const part = range !== undefined
           ? { part: { blocks: range }, blocks_total: scenario.doc?.length ?? 0 }
-          : asked?.node_ids !== undefined
-            ? { part: { node_ids: asked.node_ids }, nodes_missing: asked.node_ids.filter((id) => !(recorded?.nodes ?? []).some((node) => node.id === id)).length }
-            : {};
+          : asked?.seconds !== undefined ? { part: { seconds: asked.seconds } }
+            : asked?.node_ids !== undefined
+              ? { part: { node_ids: asked.node_ids }, nodes_missing: asked.node_ids.filter((id) => !(recorded?.nodes ?? []).some((node) => node.id === id)).length }
+              : {};
         // The read record of the canvas, as the page sends it beside the content (inner#2039 design 5.1): only the
         // nodes a part was read for, and every edge into them.
         const kept = (recorded?.nodes ?? []).filter((node) => asked?.node_ids?.includes(node.id) ?? true);
@@ -316,7 +332,7 @@ async function runOnce(api: APIRequestContext, studioId: string, scenario: Scena
         const shared = readable
           ? {
             id: space.id, name: space.name, kind: space.type, state: 'read', content, total_chars: content.length,
-            ...(space.type === 'canvas' ? { detail: canvasDetail, ...canvasRecord } : { blocks: readBlocks }), ...part,
+            ...(space.type === 'canvas' ? { detail: canvasDetail, ...canvasRecord } : space.type === 'timeline' ? { timeline: listingOf(content) } : { blocks: readBlocks }), ...part,
           }
           : { id: space.id, name: space.name, kind: space.type, state: 'unreadable', ...('part' in part ? { part: part.part } : {}) };
         await send(api, scenario, { ...base, message: '', shared_spaces: { toolCallId: pending.toolCallId, spaces: [shared] } });

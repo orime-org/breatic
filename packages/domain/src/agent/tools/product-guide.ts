@@ -777,16 +777,21 @@ export function renderProductGuide(): string {
     "Each message the user sends tells the Agent which Spaces the project has -- the current Space, the one " +
       `whose tab is showing, first, then the newest others, ${String(getAgentConfig().space_list_max_items)} in ` +
       "all, and how many more there are -- which one is current, and, when the current Space is a Canvas, the " +
-      "name and type of each node selected on it (a selected group brings its members). It carries none of " +
-      "their content: when the Agent needs what a Canvas or a Document holds, it reads it itself, whether its tab " +
-      "is open or not and without asking the user, and the tabs stay as they are. It can read a whole Space, a " +
-      "range of a Document's blocks or some of a Canvas's nodes; while it reads, the reply shows a line reading " +
-      `${quoted(t("chat.tool.step.requestSpace"))}. A Timeline's, a Motion Space's or a 3D Space's content ` +
+      "name and type of each node selected on it (a selected group brings its members); when it is a Timeline " +
+      "the user has open, where its playhead stands and the selected clip, by name, kind and the seconds it " +
+      "plays. It carries none of their content: when the Agent needs what a Canvas, a Document or a Timeline " +
+      "holds, it reads it itself, whether its tab is open or not and without asking the user, and the tabs stay " +
+      "as they are. It can read a whole Space, a range of a Document's blocks, some of a Canvas's nodes or a " +
+      "span of seconds of a Timeline; a Timeline reads as its tracks from top to bottom under the names the " +
+      "screen shows, each clip with its time, the part of its file it uses, its volume and place, and its state " +
+      "while it uploads; while it reads, the reply shows a line reading " +
+      `${quoted(t("chat.tool.step.requestSpace"))}. A Motion Space's or a 3D Space's content ` +
       "cannot be read, and the Agent is told so. One read takes at most " +
       `${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all: a longer document goes as ` +
       "its start, a larger canvas goes in less detail -- nodes without their other settings, then with their " +
       "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
-      "left out, earliest first, the nodes the user has selected going last at every step -- and the Agent is " +
+      "left out, earliest first, the nodes the user has selected going last at every step -- a longer Timeline " +
+      "goes with each clip by name and time only, and on the longest ones up to a second it reads on from -- and the Agent is " +
       "told where it was cut, so it can read the rest. When the " +
       "Project page is closed or in a background browser tab while the Agent reads, the reply waits there and " +
       "goes on once the user opens the Project again or comes back to its tab. When the page cannot read or send what the Agent asked for -- out of credits, the server " +

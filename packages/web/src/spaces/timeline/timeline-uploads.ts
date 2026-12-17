@@ -275,6 +275,16 @@ export function getTimelineUploads(doc: Y.Doc, name: string, inputs: TimelineUpl
 }
 
 /**
+ * The uploads of a Timeline this page has open, without creating a controller (inner#1451).
+ * @param name - Its canonical document name.
+ * @returns The controller, or undefined when this page runs none for it.
+ * @throws {never} Never.
+ */
+export function peekTimelineUploads(name: string): TimelineUploads | undefined {
+  return cache.peek(name);
+}
+
+/**
  * Stop a closed tab's uploads and release what they registered.
  * @param name - Its canonical document name.
  * @throws {never} Never.
