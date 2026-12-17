@@ -137,19 +137,14 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   const final = await admitDraftParams(model, userId, run.params);
   if ("refusal" in final) return final.refusal;
   const { params } = final;
-  // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation; a draft's
-  // final is judged by its draft's (inner#2429).
+  // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation, and
+  // inner#2429: never for a run pressed from mainland China; a draft's final is judged by its draft's.
   if (params[RELAXED_MODERATION] === true || final.relaxed === true) {
     const studioId = await projectsRepo.findOwnerStudioId(projectId);
-    if (studioId === undefined || !(await hasActiveAgreement(studioId))) {
-      const reason = "relaxed_moderation_not_allowed";
-      return { reason, error: new ForbiddenError(t(`canvas.task.failure.${reason}`)), log: { reason } };
-    }
-    // inner#2429: and never for a run pressed from mainland China.
-    if (run.inMainland) {
-      const reason = "relaxed_moderation_region";
-      return { reason, error: new ForbiddenError(t(`canvas.task.failure.${reason}`)), log: { reason } };
-    }
+    const reason = studioId === undefined || !(await hasActiveAgreement(studioId))
+      ? "relaxed_moderation_not_allowed"
+      : run.inMainland ? "relaxed_moderation_region" : undefined;
+    if (reason !== undefined) return { reason, error: new ForbiddenError(t(`canvas.task.failure.${reason}`)), log: { reason } };
   }
   // #1675: a model whose modes all need a source input, submitted without one, would only fail at the vendor.
   if (violatesSourceRequirementForModel(model, params)) {
