@@ -20,6 +20,13 @@ function key(id: string, leaf: string): string {
   return `canvas.miniTool.${id}.${leaf}`;
 }
 
+/** The output sizes the megapixel upscalers offer, by the source's long edge. */
+const UPSCALE_SIZES = [
+  { label: "2K", longEdge: 2048 },
+  { label: "4K", longEdge: 4096 },
+  { label: "8K", longEdge: 8192 },
+] as const;
+
 /** The separate tool's split into the voice and the backing. */
 const VOCALS_SPLIT = {
   model: "vocal-remover",
@@ -217,6 +224,20 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     sourceMany: false,
   },
   {
+    id: "image.extract",
+    source: "image",
+    run: { kind: "model", model: "bria-extract-object" },
+    labelKey: key("image.extract", "label"),
+    guide: "cuts out the one thing you name onto a transparent background, or the main subject when you name nothing",
+    icon: "Crosshair",
+    params: [{ key: "force_background_removal" }, { key: "autocrop" }],
+    slots: [],
+    prompt: { placeholderKey: key("image.extract", "prompt"), defaultText: "" },
+    outputs: [{ modality: "image", namePrefix: "EXTRACT" }],
+    sourceParam: "image",
+    sourceMany: false,
+  },
+  {
     id: "image.upscale",
     source: "image",
     run: { kind: "model", model: "pro-upscaler" },
@@ -226,16 +247,34 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     params: [
       {
         key: "target_megapixels",
-        sizeTiers: [
-          { label: "2K", longEdge: 2048 },
-          { label: "4K", longEdge: 4096 },
-          { label: "8K", longEdge: 8192 },
-        ],
+        sizeTiers: UPSCALE_SIZES,
       },
       { key: "creativity" },
     ],
     slots: [],
     outputs: [{ modality: "image", namePrefix: "UPSCALE" }],
+    // inner#2441: the upscalers are ways of this one tool, each with its own settings.
+    variant: {
+      key: "method",
+      default: "detail",
+      options: [
+        { value: "detail", label: "Detail", model: "pro-upscaler", outputs: [{ modality: "image", namePrefix: "UPSCALE" }] },
+        {
+          value: "natural",
+          label: "Natural",
+          model: "clarity-flux-upscaler",
+          outputs: [{ modality: "image", namePrefix: "UPSCALE" }],
+          params: [{ key: "target_megapixels", sizeTiers: UPSCALE_SIZES }, { key: "creativity" }],
+        },
+        {
+          value: "lossless",
+          label: "Lossless",
+          model: "bria-increase-resolution",
+          outputs: [{ modality: "image", namePrefix: "UPSCALE" }],
+          params: [{ key: "desired_increase" }, { key: "preserve_alpha" }],
+        },
+      ],
+    },
     sourceParam: "image",
     sourceMany: false,
   },
@@ -592,15 +631,52 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     sourceMany: false,
   },
   {
+    id: "video.restore",
+    source: "video",
+    run: { kind: "model", model: "video-restorer" },
+    labelKey: key("video.restore", "label"),
+    guide: "cleans compression blocks or defocus blur out of a video, or turns old film into clean colour, without enlarging it",
+    icon: "Sparkles",
+    params: [{ key: "mode" }, { key: "target_resolution" }],
+    slots: [],
+    prompt: { placeholderKey: key("video.restore", "prompt"), defaultText: "" },
+    outputs: [{ modality: "video", namePrefix: "RESTORE" }],
+    sourceParam: "video",
+    sourceMany: false,
+  },
+  {
     id: "video.upscale",
     source: "video",
     run: { kind: "model", model: "seedvr2-video" },
     labelKey: key("video.upscale", "label"),
-    guide: "raises the video to a higher resolution while keeping what is in the frame",
+    guide: "raises the video to a higher resolution while keeping what is in the frame; other ways suit badly degraded footage or add detail from a prompt",
     icon: "Maximize2",
     params: [{ key: "target_resolution" }],
     slots: [],
     outputs: [{ modality: "video", namePrefix: "UPSCALE" }],
+    // inner#2441: the upscalers are ways of this one tool, each with its own settings.
+    variant: {
+      key: "method",
+      default: "standard",
+      options: [
+        { value: "standard", label: "Standard", model: "seedvr2-video", outputs: [{ modality: "video", namePrefix: "UPSCALE" }] },
+        {
+          value: "degraded",
+          label: "Degraded footage",
+          model: "flashvsr",
+          outputs: [{ modality: "video", namePrefix: "UPSCALE" }],
+          params: [{ key: "target_resolution" }],
+        },
+        {
+          value: "creative",
+          label: "Creative",
+          model: "flux-3-video-upscale",
+          outputs: [{ modality: "video", namePrefix: "UPSCALE" }],
+          params: [{ key: "upscale_factor" }, { key: "creativity" }],
+          prompt: { placeholderKey: key("video.upscale", "prompt"), defaultText: "" },
+        },
+      ],
+    },
     sourceParam: "video",
     sourceMany: false,
   },
@@ -679,6 +755,20 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     sourceParam: "video",
     sourceMany: false,
     prompt: { placeholderKey: key("video.motion", "prompt") },
+  },
+  {
+    id: "video.replace",
+    source: "video",
+    run: { kind: "model", model: "p-video-replace" },
+    labelKey: key("video.replace", "label"),
+    guide: "puts the person from one to three character pictures in place of the person in the video, keeping its motion, timing and sound",
+    icon: "UserRound",
+    params: [{ key: "resolution" }, { key: "fps" }, { key: "save_audio" }],
+    slots: [{ ...slot("video.replace", "characters", "images", "image", true), required: true }],
+    prompt: { placeholderKey: key("video.replace", "prompt"), defaultText: "" },
+    outputs: [{ modality: "video", namePrefix: "REPLACE" }],
+    sourceParam: "video",
+    sourceMany: false,
   },
   {
     id: "video.animate",

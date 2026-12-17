@@ -12,7 +12,16 @@ import { extractPromptText } from "@shared/agent/extract-prompt.js";
 import { defaultDynamicsValue } from "@shared/audio-dynamics.js";
 import { defaultEqValue } from "@shared/audio-eq.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
-import type { MiniToolOutput, MiniToolParam, MiniToolSpec, ModelToolSpec, SizeTier } from "@shared/mini-tools/types.js";
+import type {
+  MiniToolModelParam,
+  MiniToolOutput,
+  MiniToolParam,
+  MiniToolPrompt,
+  MiniToolSpec,
+  MiniToolVariantOption,
+  ModelToolSpec,
+  SizeTier,
+} from "@shared/mini-tools/types.js";
 import type { EstimateInput } from "@shared/pricing/prepare.js";
 import type { ModelCatalog, ModelEntry, ParamDescriptor } from "@shared/types/model-catalog.js";
 import { paramValueAllowed } from "@shared/types/param-values.js";
@@ -113,10 +122,39 @@ export function isModelTool(spec: MiniToolSpec): spec is ModelToolSpec {
  * @returns The model and the results.
  */
 export function modelRunOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): { model: string; outputs: readonly MiniToolOutput[] } {
-  const variant = spec.variant;
-  if (variant === undefined) return { model: spec.run.model, outputs: spec.outputs };
-  const chosen = variant.options.find((option) => option.value === params[variant.key]);
+  const chosen = chosenWayOf(spec, params);
   return chosen === undefined ? { model: spec.run.model, outputs: spec.outputs } : { model: chosen.model, outputs: chosen.outputs };
+}
+
+/**
+ * The way a model tool's params picked, when the tool offers ways and the params name one of them.
+ * @param spec - The tool.
+ * @param params - The run's params.
+ * @returns The way, or undefined for the tool's default.
+ */
+function chosenWayOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): MiniToolVariantOption | undefined {
+  const variant = spec.variant;
+  return variant?.options.find((option) => option.value === params[variant.key]);
+}
+
+/**
+ * The settings a model tool shows and sends for the way its params picked (inner#2441): the way's own, or the tool's.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
+ * @returns The settings.
+ */
+export function paramsOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>> = {}): readonly MiniToolModelParam[] {
+  return chosenWayOf(spec, params)?.params ?? spec.params;
+}
+
+/**
+ * The prompt box a tool shows and sends for the way its params picked (inner#2441): the way's own, or the tool's.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
+ * @returns The prompt box, or undefined when the run takes none.
+ */
+export function promptOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): MiniToolPrompt | undefined {
+  return (isModelTool(spec) ? chosenWayOf(spec, params)?.prompt : undefined) ?? spec.prompt;
 }
 
 /**
@@ -142,11 +180,12 @@ export function modelOf(spec: MiniToolSpec, params: Readonly<Record<string, unkn
  * The yaml params a model tool's panel exposes: the only keys its draft,
  * request body and validation accept.
  * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
  * @returns The keys, empty for a browser or container tool.
  */
-export function toolParamKeys(spec: MiniToolSpec): readonly string[] {
+export function toolParamKeys(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): readonly string[] {
   if (!isModelTool(spec)) return [];
-  const keys = spec.params.map((param) => param.key);
+  const keys = paramsOf(spec, params).map((param) => param.key);
   return spec.variant === undefined ? keys : [...keys, spec.variant.key];
 }
 
@@ -265,10 +304,11 @@ export function sizeTierOptions(
 /**
  * The params a tool measures as output sizes on its source.
  * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
  * @returns Their keys; empty for a tool with none.
  */
-export function tieredParamKeys(spec: MiniToolSpec): string[] {
-  return isModelTool(spec) ? spec.params.filter((param) => param.sizeTiers !== undefined).map((param) => param.key) : [];
+export function tieredParamKeys(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): string[] {
+  return isModelTool(spec) ? paramsOf(spec, params).filter((param) => param.sizeTiers !== undefined).map((param) => param.key) : [];
 }
 
 /**
@@ -297,14 +337,16 @@ function knownDurations(values: readonly MiniToolSlotValue[]): number[] | undefi
  * before whatever the user wrote.
  * @param spec - The tool.
  * @param typed - What the user wrote.
+ * @param params - The run's params, which choose the way's prompt box.
  * @returns The prompt, before the worker cleans it.
  * @throws {never} Never.
  */
-export function miniToolPrompt(spec: MiniToolSpec, typed: string): string {
+export function miniToolPrompt(spec: MiniToolSpec, typed: string, params: Readonly<Record<string, unknown>> = {}): string {
+  const box = promptOf(spec, params);
   const empty = typed.trim() === "";
-  const preamble = spec.prompt?.preamble;
+  const preamble = box?.preamble;
   if (preamble !== undefined) return empty ? preamble : `${preamble} Also: ${typed.trim()}`;
-  return empty && spec.prompt?.defaultText !== undefined ? spec.prompt.defaultText : typed;
+  return empty && box?.defaultText !== undefined ? box.defaultText : typed;
 }
 
 /**
@@ -346,7 +388,7 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
   return {
     params,
     // The prompt as the worker sends it, so a limit on its length reads what the upstream is sent.
-    prompt: extractPromptText(miniToolPrompt(spec, snapshot.prompt)),
+    prompt: extractPromptText(miniToolPrompt(spec, snapshot.prompt, snapshot.params)),
     durations,
     sources: toolFilledParams(spec),
   };

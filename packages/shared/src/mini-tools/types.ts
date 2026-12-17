@@ -254,13 +254,29 @@ export interface MiniToolModelParam {
   readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point";
 }
 
-/** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
+/**
+ * A tool's prompt box. `defaultText`, when given, is sent in place of an empty prompt; `preamble`, when given, is always
+ * sent, with what the user wrote after it; `labelKey`, when given, heads the box.
+ */
+export interface MiniToolPrompt {
+  readonly placeholderKey: string;
+  readonly defaultText?: string;
+  readonly preamble?: string;
+  readonly labelKey?: string;
+}
+
+/**
+ * One way a model tool runs: the model it is pinned to and the results it makes (inner#2082), and, when they differ
+ * from the tool's own, the settings it shows and its prompt box (inner#2441). The tool's own are its default way's.
+ */
 export interface MiniToolVariantOption {
   readonly value: string;
   /** The option's English name; the panel shows `canvas.miniTool.<tool>.variant.<value>` in the interface language (inner#2384). */
   readonly label: string;
   readonly model: string;
   readonly outputs: readonly MiniToolOutput[];
+  readonly params?: readonly MiniToolModelParam[];
+  readonly prompt?: MiniToolPrompt;
 }
 
 /**
@@ -364,12 +380,7 @@ interface MiniToolBase {
    * wrote after it. `labelKey`, when given, heads the box, for a prompt
    * that sits among headed settings.
    */
-  readonly prompt?: {
-    readonly placeholderKey: string;
-    readonly defaultText?: string;
-    readonly preamble?: string;
-    readonly labelKey?: string;
-  };
+  readonly prompt?: MiniToolPrompt;
   /** A line the panel shows under the controls, saying what the tool fixes for the user. */
   readonly noteKey?: string;
   /**
