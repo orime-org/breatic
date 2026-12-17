@@ -35,6 +35,8 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["video", "happywan-reference-to-video", "audios", "Audio {n}"],
   ["video", "happywan-motion-control", "images", "Image {n}"],
   ["video", "happyhorse-1.1-reference-to-video", "images", "[Image {n}]"],
+  ["video", "muse-video-2-reference-to-video", "images", "@Image{n}"],
+  ["video", "muse-video-2-reference-to-video", "audios", "@Audio{n}"],
   ["video", "kling-v4.0-reference-to-video", "images", "@Image{n}"],
   ["video", "kling-v4.0-reference-to-video", "videos", "@Video{n}"],
   ["video", "kling-v4.0-reference-to-video", "audios", "@Audio{n}"],

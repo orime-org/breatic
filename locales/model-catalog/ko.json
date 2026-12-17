@@ -218,7 +218,13 @@
     "ltx-2.3-lipsync": "1080p, 화자는 선택 사항",
     "seedvr2-video": "원본 프레임에 가장 가깝게 유지",
     "rife-interpolation": "끊기는 영상을 부드러운 슬로모션으로",
-    "seed-audio-1.5-video-dubbing": "음성을 30개 언어로 더빙"
+    "seed-audio-1.5-video-dubbing": "음성을 30개 언어로 더빙",
+    "kling-v4.5-preview-text-to-video": "한 번에 최대 45초, 소리 포함",
+    "kling-v4.5-preview-image-to-video": "프레임으로 최대 45초, 소리 포함",
+    "kling-v4.5-preview-draft-final": "초안으로 만드는 1080p 최종본",
+    "muse-video-2-text-to-video": "대사가 있는 영화 같은 720p 장면",
+    "muse-video-2-image-to-video": "첫 프레임으로 720p 장면",
+    "muse-video-2-reference-to-video": "이미지와 목소리로 720p 장면"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "HappyWan Prime으로 실행합니다. 기능은 같고 더 빨리 완료됩니다",

@@ -218,7 +218,13 @@
     "ltx-2.3-lipsync": "1080p，说话人可选",
     "seedvr2-video": "最贴近原始帧",
     "rife-interpolation": "把卡顿画面补成流畅慢动作",
-    "seed-audio-1.5-video-dubbing": "将语音配成 30 种语言"
+    "seed-audio-1.5-video-dubbing": "将语音配成 30 种语言",
+    "kling-v4.5-preview-text-to-video": "单次最长 45 秒，带声音",
+    "kling-v4.5-preview-image-to-video": "单帧生成最长 45 秒，带声音",
+    "kling-v4.5-preview-draft-final": "由样片生成的 1080p 成片",
+    "muse-video-2-text-to-video": "电影感 720p 场景，带对白",
+    "muse-video-2-image-to-video": "由首帧生成 720p 场景",
+    "muse-video-2-reference-to-video": "用图片和声音生成 720p 场景"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "使用 HappyWan Prime 运行，能力相同、完成更快",

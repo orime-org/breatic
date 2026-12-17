@@ -218,7 +218,13 @@
     "ltx-2.3-lipsync": "1080p、話者が映っていなくても可",
     "seedvr2-video": "元のフレームに最も忠実",
     "rife-interpolation": "カクつく映像を滑らかなスローに",
-    "seed-audio-1.5-video-dubbing": "音声を 30 言語に吹き替え"
+    "seed-audio-1.5-video-dubbing": "音声を 30 言語に吹き替え",
+    "kling-v4.5-preview-text-to-video": "1 回で最長 45 秒、音声付き",
+    "kling-v4.5-preview-image-to-video": "1 フレームから最長 45 秒、音声付き",
+    "kling-v4.5-preview-draft-final": "ドラフトから作る 1080p の本番",
+    "muse-video-2-text-to-video": "セリフ付きの映画的な 720p シーン",
+    "muse-video-2-image-to-video": "最初のフレームから 720p のシーン",
+    "muse-video-2-reference-to-video": "画像と声から 720p のシーン"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "HappyWan Prime で実行します。機能は同じまま、より速く完了します",

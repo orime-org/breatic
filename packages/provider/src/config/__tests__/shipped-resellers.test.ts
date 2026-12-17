@@ -292,6 +292,10 @@ describe("the limits a reseller states beyond its schema", () => {
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
+    // Muse Video 2 on WaveSpeed (inner#2438): its pages cap the prompt at 10,000 characters, image to video at 9,900.
+    ["muse-video-2-text-to-video", "wavespeed", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10000"],
+    ["muse-video-2-image-to-video", "wavespeed", { prompt: "x".repeat(9901), params: { image: URL_A } }, { prompt: "x".repeat(9900), params: { image: URL_A } }, "9900"],
+    ["muse-video-2-reference-to-video", "wavespeed", { prompt: "x".repeat(10001), params: { images: [URL_A] } }, { prompt: "x".repeat(10000), params: { images: [URL_A] } }, "10000"],
     ["magi-2-image-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { image: URL_A } }, { prompt: "x".repeat(15000), params: { image: URL_A } }, "15000"],
     ["magi-2-reference-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { images: [URL_A] } }, { prompt: "x".repeat(15000), params: { images: [URL_A] } }, "15000"],
     ["minimax-h3-reference-to-video", "wavespeed", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "alone"],
@@ -469,10 +473,19 @@ describe("the limits a reseller states beyond its schema", () => {
     // Kling 4.5 Preview and Muse Video 2, in the words of their vendors' pages (inner#2425, inner#2438).
     ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 46 } }, { prompt: "a fox", params: { duration: 45 } }, "3 to 45"],
     ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "3 to 45"],
-    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "3 to 45"],
+    ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { duration: 46, image: URL_A } }, { prompt: "a fox", params: { duration: 45, image: URL_A } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { duration: 2, image: URL_A } }, { prompt: "a fox", params: { duration: 3, image: URL_A } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { duration: 5.5, image: URL_A } }, { prompt: "a fox", params: { duration: 5, image: URL_A } }, "3 to 45"],
     ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "4 to 30"],
     ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "4 to 30"],
-    ["muse-video-2-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "4 to 30"],
+    ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { duration: 31, image: URL_A } }, { prompt: "a fox", params: { duration: 30, image: URL_A } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { duration: 3, image: URL_A } }, { prompt: "a fox", params: { duration: 4, image: URL_A } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { duration: 5.5, image: URL_A } }, { prompt: "a fox", params: { duration: 5, image: URL_A } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 31, images: [URL_A] } }, { prompt: "a fox", params: { duration: 30, images: [URL_A] } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 3, images: [URL_A] } }, { prompt: "a fox", params: { duration: 4, images: [URL_A] } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 5.5, images: [URL_A] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A] } }, "4 to 30"],
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: Array(21).fill(URL_A) } }, { prompt: "a fox", params: { images: Array(20).fill(URL_A) } }, "up to 20"],
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) } }, "up to 5"],
     // Kling 4.0 and Seedance 2.0 Fast, in the words of their WaveSpeed pages (inner#2037).

@@ -564,6 +564,201 @@ models:
           base_price: 700000
           formula: '{"total_price": $min([duration, 15]) / 5 * base_price * (resolution = "768p" ? 5 / 7 : 1)}'
           discount_rate: 100
+  kling-v4.5-preview-text-to-video:
+    rejects:
+      - when: duration < 3 or duration > 45 or duration != $floor(duration)
+        reason: "Kling 4.5 Preview duration: an integer from 3 to 45 seconds"
+        source: https://kling.ai/document-api/api/video/4-5-preview/text-to-video/create-text-to-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.5-preview/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+        # Only our gateway turns a 480p run into a draft (inner#2425).
+        drops:
+          draft:
+            - false
+        # WaveSpeed's pages: $0.066 a second at 480p and $0.246 at 1080p, audio included.
+        pricing:
+          kind: formula
+          base_price: 246000
+          formula: '{"total_price": (resolution = "480p" ? 66000 : base_price) * duration}'
+          discount_rate: 90
+  kling-v4.5-preview-image-to-video:
+    rejects:
+      - when: duration < 3 or duration > 45 or duration != $floor(duration)
+        reason: "Kling 4.5 Preview duration: an integer from 3 to 45 seconds"
+        source: https://kling.ai/document-api/api/video/4-5-preview/image-to-video/create-image-to-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.5-preview/image-to-video
+        prompt_field: prompt
+        params:
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          image:
+            field: image
+          end_image:
+            field: last_image
+        drops:
+          draft:
+            - false
+        # WaveSpeed's pages: $0.066 a second at 480p and $0.246 at 1080p, audio included.
+        pricing:
+          kind: formula
+          base_price: 246000
+          formula: '{"total_price": (resolution = "480p" ? 66000 : base_price) * duration}'
+          discount_rate: 90
+  muse-video-2-text-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Meta Muse Video 2 duration: whole seconds, from 4 to 30"
+        source: https://dev.meta.ai/docs/muse-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-video-2/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+        rejects:
+          - when: $length(prompt) > 10000
+            limit: { field: prompt, measure: characters, max: 10000 }
+            reason: WaveSpeed prompt maxLength 10000
+        # WaveSpeed's pages: $0.088 a second; reference pictures and audio add nothing.
+        pricing:
+          kind: formula
+          base_price: 88000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: meta/muse-video-2
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+        # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2); references add nothing.
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+  muse-video-2-image-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Meta Muse Video 2 duration: whole seconds, from 4 to 30"
+        source: https://dev.meta.ai/docs/muse-video.md
+    upstreams:
+      # OpenRouter takes no first frame for this model (supported_frame_images is empty).
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-video-2/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          image:
+            field: image
+        rejects:
+          - when: $length(prompt) > 9900
+            limit: { field: prompt, measure: characters, max: 9900 }
+            reason: WaveSpeed prompt maxLength 9900
+        # WaveSpeed's pages: $0.088 a second; reference pictures and audio add nothing.
+        pricing:
+          kind: formula
+          base_price: 88000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 90
+  muse-video-2-reference-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Meta Muse Video 2 duration: whole seconds, from 4 to 30"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: $count(images) > 20
+        reason: "Meta Muse Video 2 reference_images: up to 20 images"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: $count(audios) > 5
+        reason: "Meta Muse Video 2 reference_audios: up to 5 voice or music clips"
+        source: https://dev.meta.ai/docs/muse-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-video-2/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: reference_images
+          audios:
+            field: reference_audios
+        # Meta's tags are case-sensitive: @Image1, @Audio1.
+        mentions:
+          images: "@Image{n}"
+          audios: "@Audio{n}"
+        rejects:
+          - when: $length(prompt) > 10000
+            limit: { field: prompt, measure: characters, max: 10000 }
+            reason: WaveSpeed prompt maxLength 10000
+        # WaveSpeed's pages: $0.088 a second; reference pictures and audio add nothing.
+        pricing:
+          kind: formula
+          base_price: 88000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 90
+      - upstream: openrouter
+        weight: 2
+        model_id: meta/muse-video-2
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+        mentions:
+          images: "@Image{n}"
+          audios: "@Audio{n}"
+        # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2); references add nothing.
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   kling-v4.0-text-to-video:
     rejects:
       - when: duration < 3 or duration > 30 or duration != $floor(duration)
@@ -1666,6 +1861,10 @@ models:
           discount_rate: 90
   # A draft's final runs only where the draft was made, on our gateway (inner#2410); no upstream is written for it.
   seedance-2.5-draft-final:
+    gateway_only: true
+    upstreams: []
+  # A Kling 4.5 draft's final runs only where the draft was made, on our gateway (inner#2425); no upstream is written for it.
+  kling-v4.5-preview-draft-final:
     gateway_only: true
     upstreams: []
   wan-3.0-video-edit:
