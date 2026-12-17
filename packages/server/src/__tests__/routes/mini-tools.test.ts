@@ -478,7 +478,7 @@ describe("POST /mini-tools", () => {
 
   // inner#2441 design §4: each upscale way runs its own model on its own settings.
   it("runs the lossless way on its own model with only its settings, keeping the pick on the task", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("image"), width: 1600, height: 900, mimeType: "image/png" } as never);
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "image", sizeBytes: 1_000, durationSeconds: null, width: 1600, height: 900, mimeType: "image/png" } as never);
     const res = await post({
       tool: "image.upscale",
       node_ids: [NODE_A],
@@ -504,7 +504,7 @@ describe("POST /mini-tools", () => {
   });
 
   it("refuses a lossless factor whose result passes 8192 by 8192 on the stored picture", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("image"), width: 6000, height: 4000, mimeType: "image/png" } as never);
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "image", sizeBytes: 1_000, durationSeconds: null, width: 6000, height: 4000, mimeType: "image/png" } as never);
     const res = await post({
       tool: "image.upscale",
       node_ids: [NODE_A],
@@ -516,7 +516,7 @@ describe("POST /mini-tools", () => {
   });
 
   it("sends the creative way's prompt to the worker", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("video"), durationSeconds: 12, mimeType: "video/mp4" } as never);
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 12, mimeType: "video/mp4" } as never);
     const res = await post({
       tool: "video.upscale",
       node_ids: [NODE_A],
@@ -531,7 +531,7 @@ describe("POST /mini-tools", () => {
   });
 
   it("refuses a creative run on a clip the ledger measured past 20 seconds, saying so in seconds", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("video"), durationSeconds: 21, mimeType: "video/mp4" } as never);
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 21, mimeType: "video/mp4" } as never);
     const res = await post({
       tool: "video.upscale",
       node_ids: [NODE_A],
@@ -540,12 +540,12 @@ describe("POST /mini-tools", () => {
     });
     expect(res.status).toBe(400);
     const message = ((await res.json()) as { error: { message: string } }).error.message;
-    expect(message).toContain("20 seconds");
+    expect(message).toBe(t("server.mini_tool.sourceTooLong", { amount: 20, unit: "seconds", kind: "video" }));
     expect(mocks.taskService.create).not.toHaveBeenCalled();
   });
 
   it("refuses a creative run on a clip the ledger files as something other than MP4", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...row("video"), durationSeconds: 12, mimeType: "video/quicktime" } as never);
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 12, mimeType: "video/quicktime" } as never);
     const res = await post({
       tool: "video.upscale",
       node_ids: [NODE_A],

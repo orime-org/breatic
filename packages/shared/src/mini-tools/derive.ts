@@ -25,6 +25,7 @@ import type {
 import type { EstimateInput } from "@shared/pricing/prepare.js";
 import type { ModelCatalog, ModelEntry, ParamDescriptor } from "@shared/types/model-catalog.js";
 import { paramValueAllowed } from "@shared/types/param-values.js";
+import { extensionOfMediaType } from "@shared/upload/media-type.js";
 
 /** One piece of media picked into a slot. */
 export interface MiniToolSlotValue {
@@ -392,4 +393,52 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
     durations,
     sources: toolFilledParams(spec),
   };
+}
+
+/**
+ * Whether a source of this media type is in a container the model takes (inner#2441): a param that names no
+ * containers takes any, and a type we cannot name an extension for is left to the model.
+ * @param declared - The source param's declaration.
+ * @param declared.containers - The extensions it takes, without the dot.
+ * @param mimeType - The source's media type, as the ledger or the node records it.
+ * @returns False only when the type maps to an extension the param does not list.
+ * @throws {never} Never.
+ */
+export function sourceContainerAllowed(declared: { containers?: readonly string[] } | undefined, mimeType: string | undefined): boolean {
+  const containers = declared?.containers;
+  if (containers === undefined || mimeType === undefined) return true;
+  const extension = extensionOfMediaType(mimeType);
+  return extension === undefined || containers.includes(extension.slice(1));
+}
+
+/**
+ * Whether a factor keeps the result within the model's pixel cap (inner#2441): the source's pixels times the
+ * factor squared.
+ * @param declared - The factor param's declaration.
+ * @param declared.max_result_pixels - The largest result in pixels.
+ * @param factor - The factor.
+ * @param size - The source's size; unknown is left to the model.
+ * @param size.width - Its width in pixels.
+ * @param size.height - Its height in pixels.
+ * @returns False only when the size is known and the result passes the cap.
+ * @throws {never} Never.
+ */
+export function resultWithinCap(
+  declared: { max_result_pixels?: number } | undefined,
+  factor: unknown,
+  size: { width?: number | null | undefined; height?: number | null | undefined },
+): boolean {
+  const cap = declared?.max_result_pixels;
+  if (cap === undefined || typeof factor !== "number" || size.width == null || size.height == null) return true;
+  return size.width * size.height * factor * factor <= cap;
+}
+
+/**
+ * A length ceiling as the user is told it: whole minutes, or seconds under a minute (inner#2441).
+ * @param seconds - The ceiling in seconds.
+ * @returns The amount and its unit, for the `sourceTooLong` messages.
+ * @throws {never} Never.
+ */
+export function lengthLimitOf(seconds: number): { amount: number; unit: "seconds" | "minutes" } {
+  return seconds < 60 ? { amount: seconds, unit: "seconds" } : { amount: Math.round(seconds / 60), unit: "minutes" };
 }

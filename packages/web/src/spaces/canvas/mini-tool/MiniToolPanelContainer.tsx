@@ -14,6 +14,7 @@ import {
   catalogEntryOf,
   defaultParamsOf,
   isModelTool,
+  lengthLimitOf,
   miniToolById,
   miniToolEstimateInput,
   modelOf,
@@ -540,7 +541,7 @@ function OpenMiniToolPanel({
       const limit = sourceLimitOf(spec, entry, source)?.limit ?? 0;
       toast.warning(
         refusal === 'sourceTooLong'
-          ? t('canvas.miniTool.panel.sourceTooLong', { minutes: Math.round(limit / 60), kind: spec.source })
+          ? t('canvas.miniTool.panel.sourceTooLong', { ...lengthLimitOf(limit), kind: spec.source })
           : t('canvas.miniTool.panel.sourceTooLarge', { size: formatBytes(limit) }),
       );
       return;
