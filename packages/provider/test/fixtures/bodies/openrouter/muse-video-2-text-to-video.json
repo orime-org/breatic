@@ -13,6 +13,11 @@
         "aspect_ratio": "16:9",
         "duration": 5,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -26,6 +31,11 @@
         "aspect_ratio": "9:16",
         "duration": 5,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -39,6 +49,11 @@
         "aspect_ratio": "1:1",
         "duration": 5,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -52,6 +67,11 @@
         "aspect_ratio": "4:3",
         "duration": 5,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -65,6 +85,11 @@
         "aspect_ratio": "3:4",
         "duration": 5,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -78,6 +103,11 @@
         "aspect_ratio": "21:9",
         "duration": 5,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -91,6 +121,11 @@
         "aspect_ratio": "16:9",
         "duration": 4,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -104,6 +139,11 @@
         "aspect_ratio": "16:9",
         "duration": 30,
         "prompt": "a red fox running through fresh snow at dawn",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     }

@@ -24,6 +24,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -48,6 +53,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -72,6 +82,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -96,6 +111,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -120,6 +140,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -144,6 +169,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -168,6 +198,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -192,6 +227,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     },
@@ -225,6 +265,11 @@
           }
         ],
         "prompt": "a red fox running through fresh snow at dawn @Image1 @Audio1",
+        "provider": {
+          "only": [
+            "meta"
+          ]
+        },
         "model": "meta/muse-video-2"
       }
     }

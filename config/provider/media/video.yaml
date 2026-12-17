@@ -654,6 +654,9 @@ models:
             field: aspect_ratio
           duration:
             field: duration
+        fixed:
+          provider.only:
+            - meta
         # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2); references add nothing.
         pricing:
           kind: formula
@@ -753,6 +756,9 @@ models:
         mentions:
           images: "@Image{n}"
           audios: "@Audio{n}"
+        fixed:
+          provider.only:
+            - meta
         # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2); references add nothing.
         pricing:
           kind: formula
