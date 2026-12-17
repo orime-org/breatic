@@ -10,7 +10,7 @@
 import { z } from "zod";
 
 /** The final of a draft whose info names none: only Seedance 2.5 made drafts before drafts named their final (inner#2425). */
-export const LEGACY_DRAFT_FINAL_MODEL = "seedance-2.5-draft-final";
+const LEGACY_DRAFT_FINAL_MODEL = "seedance-2.5-draft-final";
 
 /** The draft a final is made from: its task and its place among that run's results. */
 export const draftOfSchema = z.strictObject({

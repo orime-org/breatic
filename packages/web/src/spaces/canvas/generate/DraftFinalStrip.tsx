@@ -65,10 +65,10 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
   const onSelect = React.useCallback((value: string | number) => setResolution(String(value)), []);
   const expired = draftDaysLeft(draft, validDays, Date.now()) === 0;
   // The params the server admits the final on, so the estimate matches the hold (inner#2425).
-  const estimateInput = React.useMemo(() => {
-    const declared = finalModel.params ?? {};
-    return { params: { resolution, ...finalParamsOf(draft, (param) => param in declared) }, prompt: '' };
-  }, [resolution, finalModel, draft]);
+  const estimateInput = React.useMemo(
+    () => ({ params: { resolution, ...finalParamsOf(draft, (param) => param in finalModel.params) }, prompt: '' }),
+    [resolution, finalModel, draft],
+  );
   const { creditText, creditDetail } = useRunCheck(finalModel, estimateInput, creditMultiplier, projectId);
   const running = useGenerating(spaceId, nodeId);
 

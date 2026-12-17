@@ -638,7 +638,7 @@ models:
           - when: $length(prompt) > 10000
             limit: { field: prompt, measure: characters, max: 10000 }
             reason: WaveSpeed prompt maxLength 10000
-        # WaveSpeed's pages: $0.088 a second; reference pictures and audio add nothing.
+        # WaveSpeed's pages: $0.088 a second.
         pricing:
           kind: formula
           base_price: 88000
@@ -657,7 +657,7 @@ models:
         fixed:
           provider.only:
             - meta
-        # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2); references add nothing.
+        # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2).
         pricing:
           kind: formula
           base_price: 80000
@@ -686,7 +686,7 @@ models:
           - when: $length(prompt) > 9900
             limit: { field: prompt, measure: characters, max: 9900 }
             reason: WaveSpeed prompt maxLength 9900
-        # WaveSpeed's pages: $0.088 a second; reference pictures and audio add nothing.
+        # WaveSpeed's pages: $0.088 a second.
         pricing:
           kind: formula
           base_price: 88000
