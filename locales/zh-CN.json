@@ -246,6 +246,10 @@
       "sourceUnsupported": "此工具暂不支持该视频。",
       "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
       "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+      "retakeRange": "片段重拍的区间需在 {min}–{max} 秒之间。",
+      "retakeTooShort": "这个视频太短。片段重拍至少需要 {min} 秒。",
+      "retakeAspect": "片段重拍支持宽度是高度 {min}–{max} 倍的视频。",
+      "retakePromptMissing": "写一下这段区间里要发生什么。",
       "anchorOutsideRange": "框选所在的帧不在擦除区间内。请在区间内的帧上框选。",
       "trackingRunning": "跟踪还在运行中，完成后再试。",
       "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
@@ -1358,6 +1362,8 @@
         "track_missing": "{track, select, speaker {这段音频里没有语音。} sfx {这段音频里没有音效。} bgm {这段音频里没有音乐。} other {这段音频里没有这类音轨。}}",
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
+        "retake_rejected": "模型不接受这段区间或提示词。{said, select, none {} other {模型的原话：「{said}」。}}换一段区间或修改提示词，然后再运行。",
+        "retake_model_failed": "模型没能生成这段区间。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。",
         "expand_rejected": "模型不接受这次外扩。修改外扩区域或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
@@ -1549,6 +1555,9 @@
             "bounce": "往返",
             "remap": "变速对齐"
           }
+        },
+        "retake": {
+          "label": "片段重拍"
         },
         "transitions": {
           "label": "转场"
@@ -1845,6 +1854,11 @@
         "trackingEstimate": "预计 {credits}",
         "trackingActual": "已消耗 {credits}",
         "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+        "retakeRange": "片段重拍的区间需在 {min}–{max} 秒之间。",
+        "retakeTooShort": "这个视频太短。片段重拍至少需要 {min} 秒。",
+        "retakeAspect": "片段重拍支持宽度是高度 {min}–{max} 倍的视频。",
+        "retakePromptMissing": "写一下这段区间里要发生什么。",
+        "retakePrompt": "这段区间里发生什么，例如：他看向镜头竖起大拇指，然后继续向右滑",
         "anchorOutsideRange": "请在区间内的帧上框出选区。",
         "expandTooLong": "外扩支持最长 {max} 秒的视频。",
         "expandTooLarge": "外扩后的视频长边最多 {max} 像素。",
@@ -3865,6 +3879,7 @@
       "PITCH": "变调",
       "RELIGHT": "重新打光",
       "RESTYLE": "风格化",
+      "RETAKE": "重拍",
       "REVERB": "混响",
       "ROTATE": "旋转",
       "SKETCH": "涂鸦改图",

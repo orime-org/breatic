@@ -54,7 +54,7 @@ function footerText(toolId: VideoToolId): string {
   canvasSessions.of(spaceId).getState().openMiniTool(nodeId, toolId, { sourceContent: sourceURL, params: {} });
   const node: CanvasNodeView = { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: sourceURL, ...mediaInfo } };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><CanvasContext.Provider value={{ projectId, spaceId, readOnly: false, myRole: 'editor', caretProvider: null }}><ReactFlowProvider><VideoToolPanelContainer nodeId={nodeId} toolId={toolId} node={node} /></ReactFlowProvider></CanvasContext.Provider></TooltipProvider></QueryClientProvider>);
-  return screen.getByTestId('mini-tool-credit').textContent ?? '';
+  return screen.queryByTestId('mini-tool-credit')?.textContent ?? '';
 }
 
 beforeEach(() => { setLocale('en'); keyPlan.mockReset(); keyPlan.mockResolvedValue({ payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {} }); });

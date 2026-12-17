@@ -246,6 +246,10 @@
       "sourceUnsupported": "This video isn't supported by this tool yet.",
       "tooManyOutputs": "One run can create up to {max, plural, one {# result} other {# results}}.",
       "eraseRange": "Erase takes a range of {min}–{max} s.",
+      "retakeRange": "Segment retake takes a range of {min}–{max} s.",
+      "retakeTooShort": "This video is too short. Segment retake needs at least {min} s.",
+      "retakeAspect": "Segment retake takes videos whose width is {min}–{max} times their height.",
+      "retakePromptMissing": "Write what should happen in the range.",
       "anchorOutsideRange": "The frame you selected on is outside the erase range. Select on a frame inside the range.",
       "trackingRunning": "Tracking is still running. Try again when it finishes.",
       "trackingStale": "The tracking no longer matches this selection. Track the selection again.",
@@ -1358,6 +1362,8 @@
         "track_missing": "{track, select, speaker {This audio has no speech.} sfx {This audio has no sound effects.} bgm {This audio has no music.} other {This audio has no track of this kind.}}",
         "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
+        "retake_rejected": "The model would not take this range or prompt.{said, select, none {} other { The model said: “{said}”}} Change the range or the prompt, then run again.",
+        "retake_model_failed": "The model could not generate this range.{said, select, none {} other { The model said: “{said}”}} Run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
         "tracking_empty": "The selection was not found in the video. Change the selection or the description and track again.",
         "lipsync_no_face": "{person, select, none {A person has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.} other {Person {person} has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.}}",
@@ -1549,6 +1555,9 @@
             "bounce": "Bounce",
             "remap": "Remap"
           }
+        },
+        "retake": {
+          "label": "Segment retake"
         },
         "transitions": {
           "label": "Transitions"
@@ -1845,6 +1854,11 @@
         "trackingEstimate": "Est. {credits}",
         "trackingActual": "Used {credits}",
         "eraseRange": "Erase takes a range of {min}–{max} s.",
+        "retakeRange": "Segment retake takes a range of {min}–{max} s.",
+        "retakeTooShort": "This video is too short. Segment retake needs at least {min} s.",
+        "retakeAspect": "Segment retake takes videos whose width is {min}–{max} times their height.",
+        "retakePromptMissing": "Write what should happen in the range.",
+        "retakePrompt": "What happens in this range, for example: he looks at the camera, gives a thumbs-up, then keeps rolling right",
         "anchorOutsideRange": "Mark the selection on a frame inside the range.",
         "expandTooLong": "Expand takes videos up to {max} s long.",
         "expandTooLarge": "The expanded video can be at most {max} px on its long side.",
@@ -3865,6 +3879,7 @@
       "PITCH": "PITCH",
       "RELIGHT": "RELIGHT",
       "RESTYLE": "RESTYLE",
+      "RETAKE": "RETAKE",
       "REVERB": "REVERB",
       "ROTATE": "ROTATE",
       "SKETCH": "SKETCH",

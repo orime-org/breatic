@@ -24,6 +24,9 @@
  * timeline Dialog and export in the ingest Worker's containers; lip-sync
  * dubs one person of `driving.mp4` with a short cut of `speech.mp3`, also a
  * fixture of our own, on the only lip-sync model offered.
+ *
+ * Segment retake (inner#2262): a 4 s span in the middle and one that closes the video are made again by the
+ * first-and-last-frame model at 480p, its cheapest step, from an 8 s cut of `driving.mp4`.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -80,6 +83,8 @@ function prepareMedia(): string {
   ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '3', '-vf', 'format=yuva420p,geq=lum=\'lum(X,Y)\':cb=\'cb(X,Y)\':cr=\'cr(X,Y)\':a=\'if(lt(X,16),0,255)\'',
     '-pix_fmt', 'yuva420p', '-auto-alt-ref', '0', ...webm, join(dir, 'driving3alpha.webm'));
   ffmpeg('-i', join(FIXTURES, 'speech.mp3'), '-t', '2', ...mark, join(dir, 'speech2.mp3'));
+  // Segment retake: 480p, so the model runs at its lowest resolution.
+  ffmpeg('-i', join(FIXTURES, 'driving.mp4'), '-t', '8', '-vf', 'scale=854:480', ...mp4, join(dir, 'driving8.mp4'));
   return dir;
 }
 
@@ -1080,4 +1085,71 @@ test('expand: a square video widened to 16:9 gives one larger video as long as t
   } finally {
     await deleteSpace(page, c.spaceId);
   }
+});
+
+/**
+ * The mean RGB level of a stored video's frame at a time, read small. Read as RGB with exact rounding, since the result
+ * may be stored with another colour matrix than its source and luma values differ between matrices.
+ * @param url - The video.
+ * @param seconds - The time.
+ * @returns The mean, 0 to 255.
+ */
+function levelAt(url: string, seconds: number): number {
+  const pixels = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(seconds), '-i', url, '-frames:v', '1',
+    '-vf', 'scale=64:36:flags=area+accurate_rnd+full_chroma_int,format=rgb24', '-f', 'rawvideo', 'pipe:1']);
+  return pixels.reduce((total, value) => total + value, 0) / pixels.length;
+}
+
+/**
+ * Run a segment retake of one span through the panel and check what every retake keeps (inner#2262 design §2): one video
+ * as long and as large as the source, with its sound.
+ * @param page - The case's page.
+ * @param label - The Space's name.
+ * @param span - The span in seconds.
+ * @param span.start - Its start.
+ * @param span.end - Its end.
+ * @returns The stored result's and the source's URLs.
+ */
+async function retakeCase(page: Page, label: string, span: { start: number; end: number }): Promise<{ retaken: string; source: string }> {
+  const c = await openCanvas(page, label);
+  try {
+    await upload(c, 'driving8.mp4');
+    await presented(c, 'driving8.mp4');
+    await openTool(c, 'driving8.mp4', 'video.retake');
+    const start = c.page.getByTestId('video-range-start');
+    const end = c.page.getByTestId('video-range-end');
+    // The End first: the span opens 5 s long, and a Start moved past its last 4 s is held 4 s before the End.
+    await end.fill(String(span.end));
+    await end.press('Tab');
+    await start.fill(String(span.start));
+    await start.press('Tab');
+    await expect(start).toHaveValue(String(span.start));
+    await expect(end).toHaveValue(String(span.end));
+    // The length reads the stored span, so it shows the typed times were taken when each field was left.
+    await expect(c.page.getByTestId('video-range-length')).toHaveText(`${String(span.end - span.start)} s`);
+    await c.page.getByPlaceholder(/^What happens in this range/).fill('He turns to the camera and waves, then keeps walking.');
+    const made = await run(c, 1);
+    await c.page.keyboard.press('Escape');
+    const [retaken] = await stored(c, made);
+    expect(retaken.type).toBe('video');
+    expect(probe(retaken.content).streams.map((s) => s.codec_type)).toEqual(expect.arrayContaining(['video', 'audio']));
+    const source = await contentOf(c, 'driving8.mp4');
+    expect(Math.abs(duration(retaken.content) - duration(source))).toBeLessThanOrEqual(2 * FRAME);
+    const [before, after] = [videoStream(source), videoStream(retaken.content)];
+    expect([after.width, after.height, after.avg_frame_rate]).toEqual([before.width, before.height, before.avg_frame_rate]);
+    return { retaken: retaken.content, source };
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+}
+
+// inner#2262 design §4: the span between its neighbouring frames is made again; before and after it the source stays.
+test('segment retake: a 4 s span in the middle gives one video like the source, the same outside the span @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const { retaken, source } = await retakeCase(page, 'retake-middle', { start: 2, end: 6 });
+  for (const time of [0.5, 1.5, 6.5, 7.5]) expect(Math.abs(levelAt(retaken, time) - levelAt(source, time)), `frame at ${String(time)} s`).toBeLessThan(3);
+});
+
+test('segment retake: a span that closes the video gives one video like the source, the same before the span @needs-model @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  const { retaken, source } = await retakeCase(page, 'retake-end', { start: 4, end: 8 });
+  for (const time of [0.5, 3.5]) expect(Math.abs(levelAt(retaken, time) - levelAt(source, time)), `frame at ${String(time)} s`).toBeLessThan(3);
 });

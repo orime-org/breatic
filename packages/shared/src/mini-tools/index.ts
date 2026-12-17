@@ -22,6 +22,7 @@ export * from "@shared/mini-tools/tracking-clips.js";
 export * from "@shared/mini-tools/model-windows.js";
 export * from "@shared/mini-tools/model-grid.js";
 export * from "@shared/mini-tools/expand-layout.js";
+export * from "@shared/mini-tools/retake.js";
 export * from "@shared/mini-tools/tracked-mask-failure.js";
 export * from "@shared/mini-tools/coco-rle.js";
 export * from "@shared/mini-tools/words.js";

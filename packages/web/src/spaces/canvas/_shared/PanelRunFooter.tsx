@@ -17,7 +17,7 @@ import { cn } from '@web/lib/utils';
  * moving between them presses the same button in the same place.
  */
 export interface PanelRunFooterProps {
-  /** What the run costs, as the user reads it. */
+  /** What the run costs, as the user reads it; the cost line is left out while it is empty. */
   creditText: string;
   /** On the payer's key, the full sentence its short name stands for (inner#1953). */
   creditDetail?: string;
@@ -88,7 +88,7 @@ export function PanelRunFooter({
   const cost = (
     <div className='flex items-center gap-3'>
       {beforeCost}
-      <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId={creditTestId} />
+      {creditText === '' ? null : <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId={creditTestId} />}
       {children}
     </div>
   );

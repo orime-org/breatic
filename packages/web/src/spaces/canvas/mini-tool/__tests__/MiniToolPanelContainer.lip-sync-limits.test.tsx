@@ -360,7 +360,7 @@ describe('the lip-sync footer shows the server quote of the current draft (§13.
     await mount();
     await waitFor(() => expect(quoteBodies()).toHaveLength(1));
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    expect(footer().textContent ?? '').not.toMatch(/\d/);
+    expect(screen.queryByTestId('mini-tool-credit')?.textContent ?? '').not.toMatch(/\d/);
   });
 
   // §13.4 two-model payer key row, §12.6: the run calls SAM3 and the lip-sync model; when the quote says an account key pays

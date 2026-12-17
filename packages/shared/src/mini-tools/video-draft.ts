@@ -7,7 +7,7 @@ import { VIDEO_TOOL_SYNC_MODES } from "@shared/mini-tools/lipsync-timeline.js";
 import { miniToolAnchorSchema, trackedMaskAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
 
 /** The panel tools: each has a collaborative `miniToolDraft:<id>` field (frames-split §5.5 plan shape row). */
-export const VIDEO_TOOL_IDS = ["video.expand", "video.erase", "video.lip-sync", "video.remove-bg", "video.extract-frames", "video.transitions", "video.split"] as const;
+export const VIDEO_TOOL_IDS = ["video.expand", "video.erase", "video.retake", "video.lip-sync", "video.remove-bg", "video.extract-frames", "video.transitions", "video.split"] as const;
 export type VideoToolId = typeof VIDEO_TOOL_IDS[number];
 
 const mediaInfoShape = {
@@ -110,6 +110,11 @@ const draftSchemas = {
       region: trackedMaskAnalysisInputSchema.shape.region,
       trackingPrompt: z.string(),
     }),
+  }),
+  // The span is grid frames; the prompt says what happens in it (inner#2262).
+  "video.retake": z.strictObject({
+    ...panelDraftShape,
+    params: z.strictObject({ range: trackedMaskAnalysisInputSchema.shape.range, prompt: z.string() }),
   }),
   // The anchor is a grid frame of the selected version (frames-split §7.13); the rows share one duration mode (§9.2).
   "video.lip-sync": z.strictObject({

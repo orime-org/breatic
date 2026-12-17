@@ -58,6 +58,7 @@ const BATCH_ONE = {
     "video.erase",
     // inner#2047: lip-sync is restored right after erase.
     "video.lip-sync",
+    "video.retake",
     "video.remove-bg",
     "video.extract-frames",
     // inner#2047 (execution design §13.5): the two-clip transition export, restored.

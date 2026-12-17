@@ -14,7 +14,7 @@ import {
   lipsyncResultSourceFrames, lipsyncSourceSpan, miniToolById, miniToolChargeTo, miniToolTaskType, miniToolPlannedRequestSchema, estimateVideoJobSeconds,
   hashMiniToolValue, planModelWindows, planTransitionChunks, planVideoEncodeChunks, planVideoTimeline, plannedStageJobs, planVideoFrames, planVideoSplit,
   trackingClips, transitionOutputProfile, videoCarrierGeometry, videoExpandLayout, type FrameWindow, type FramesExecutionLayout, type InputPresentationRef,
-  type LipsyncExecutionLayout, type LipsyncTimeline, type ModelGrid, type ModelWindow, type MiniToolPlannedRequest, type MiniToolPresentationRef, type MiniToolSourceBinding,
+  type LipsyncExecutionLayout, type LipsyncTimeline, type ModelGrid, type RetakePlan, type ModelWindow, type MiniToolPlannedRequest, type MiniToolPresentationRef, type MiniToolSourceBinding,
   type MiniToolStageJobs, type TransitionExecutionLayout, type TransitionOutputProfile, type VideoDecodeKey, type VideoEncodeChunk, type VideoEncodeKey,
   type VideoEncoderRates, type VideoExecutionDialogue, type VideoExpandLayout, type VideoFrameTimeline, type VideoJobWork,
 } from "@breatic/shared/mini-tools";
@@ -22,6 +22,7 @@ import { resolveSource, toolSourceObjects } from "@domain/mini-tool/analysis.ser
 import { presentsTransparent, selectedToolInput } from "@domain/mini-tool/selected-tool-input.js";
 import { prepareVideoRemoveBackground, type PreparedVideoRemoveBackground } from "@domain/mini-tool/remove-background-preparation.service.js";
 import { eraseTracking, expandBox, type EraseTracking, type ExpandBox } from "@domain/mini-tool/erase-expand-admission.js";
+import { retakeLimits, retakePlan, retakePrompt } from "@domain/mini-tool/retake-admission.js";
 import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid, trackingClipSeconds } from "@domain/mini-tool/tracking-range.js";
 import {
   lipsyncClipCropBytes, lipsyncCompositeChunks, lipSyncDialogues, lipSyncModel, lipSyncPeople, rawDiskBytes, lipSyncTimeline, type LipSyncPerson,
@@ -120,6 +121,10 @@ export type AcceptedMiniToolExecution = ExecutionPlan & (TransitionsExecution | 
     /** The even target layout (§10.5 geometry row), the resolved prompt, the frozen seed and the windows on the presentation. */
     layout: VideoExpandLayout; prompt: string; seed: number; windows: ModelWindow[]; modelFps: number;
     composite: FrameWindow[]; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer } & ExpandBox)
+  | ({ tool: "video.retake"; route: MiniToolModelRoute;
+    /** The span, the stills' grid frames and size, what the model is asked for and the plain-text prompt (inner#2262 design §4.2, §4.3). */
+    range: FrameWindow; prompt: string;
+    composite: FrameWindow[]; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer } & Omit<RetakePlan, "last">)
   | LipSyncExecution
 )));
 /** The plan facts every tool shares, before its tool-specific fields. */
@@ -128,12 +133,14 @@ type ExecutionCommon = Omit<ExecutionPlan, "binding" | "sourceKey" | "model" | "
 type ExecutionProjection = AcceptedMiniToolExecution extends infer T ? T extends unknown ? Omit<T, "requestFingerprint" | "planFingerprint"> : never : never;
 /** A prepared plan and the account key row its model calls go out on, null on our keys (inner#2048 §12.4). */
 interface PreparedExecution { plan: ExecutionProjection; keyId: string | null }
+/** Frames a second in a retake model's result, for the composite's estimate only: the composite counts the real ones. */
+const RETAKE_RESULT_FPS = 24;
 /** The narrow admission response, without prescribing terminal public result projection. */
 export interface MiniToolExecutionAdmission { taskId: string; status: TaskStatusType }
 /** The immutable task namespace, separate from analysis and worker-only steps. */
 export interface MiniToolExecutionTaskParams extends Record<string, unknown> { miniToolExecution: AcceptedMiniToolExecution }
 const replayIdentitySchema = z.object({
-  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.erase", "video.expand", "video.lip-sync", "video.transitions"]),
+  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.erase", "video.expand", "video.retake", "video.lip-sync", "video.transitions"]),
   taskId: z.uuid(), projectId: z.uuid(), spaceId: z.uuid(), requestFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const statusSchema = z.enum(TaskStatus);
@@ -452,7 +459,7 @@ async function prepareRemoval(request: Extract<MiniToolPlannedRequest, { tool: "
  * @throws {ValidationError} When the tool input is not the selected one.
  * @throws {Error} When ingest fails.
  */
-async function modelRunSource(request: Extract<MiniToolPlannedRequest, { tool: "video.erase" | "video.expand" }>, config: MiniToolsConfig): Promise<{
+async function modelRunSource(request: Extract<MiniToolPlannedRequest, { tool: "video.erase" | "video.expand" | "video.retake" }>, config: MiniToolsConfig): Promise<{
   binding: MiniToolSourceBinding; sourceKey: string; version: VideoPresentationVersion;
 }> {
   const { binding, sourceKey } = await resolveSource(request.draft.source);
@@ -562,6 +569,52 @@ async function prepareExpand(request: Extract<MiniToolPlannedRequest, { tool: "v
     versionIds: { source: version.versionId }, chargeTo: miniToolChargeTo(request.tool), model: settings.model.name, route: miniToolRunRoute(keys),
     layout, ...box, prompt, seed: randomInt(0, 2 ** 31 - 1), windows, modelFps: settings.model.model_fps, composite, stageJobs, container,
     credits: containerCredits(container, seconds) + oursOf(modelCredits, keys) };
+  return { plan, keyId: keys.media.keyId };
+}
+
+/**
+ * Admit a segment retake (inner#2262 design §4): an opaque source whose shape the model takes, a span of 4 to 30 s, a
+ * prompt (asked for by `acceptMiniToolExecution`, so a quote is given before it is written); the quote is the stills', composite and stitch container work, plus the model's clip when our keys pay it.
+ * @param request - The fresh retake request.
+ * @param common - The plan facts every tool shares.
+ * @returns The plan projection and the key row.
+ * @throws {AppError} When a check refuses the run with its reason, or the deployment offers no retake.
+ * @throws {ValidationError} When the tool input is not the selected, ready one.
+ * @throws {Error} When ingest, a read or pricing fails.
+ */
+async function prepareRetake(request: Extract<MiniToolPlannedRequest, { tool: "video.retake" }>, common: ExecutionCommon): Promise<PreparedExecution> {
+  const config = structuredClone(getMiniToolsConfig());
+  const settings = config.executions["video.retake"];
+  if (settings === undefined) throw new AppError(400, t("server.mini_tool.unavailable"));
+  const keys = await modelRunKeys(request.project_id, settings.model.name);
+  const limits = retakeLimits(settings.model);
+  if (limits === null) throw new AppError(503, t("server.mini_tool.unavailable"));
+  const { binding, sourceKey, version } = await modelRunSource(request, config);
+  const { range } = request.draft.params;
+  const { head, tail, seconds, resolution, still } = retakePlan(version.display, range, limits);
+  // The price does not depend on the prompt, so a quote is given while it is still being written; admission asks for one.
+  const prompt = extractPromptText(request.draft.params.prompt).trim();
+  const modelCredits = await admitModelCall(settings.model.name,
+    { params: { duration: seconds, resolution, generate_audio: false }, durations: {}, sources: ["image"] }, keys);
+  const rates = videoEncoderRates(config);
+  const pixels = version.display.width * version.display.height;
+  const decode = pixels * decodePixelSeconds(version, rates);
+  // A composite frame decodes the source and, inside the span, the result, and encodes the output.
+  const frameSeconds = 2 * decode + pixels / rates.encodePixelsPerSecond;
+  const composite = compositeChunks(version, frameSeconds, config);
+  const stills = tail === null ? 1 : 2;
+  const stageJobs = plannedStageJobs({ stills, composite });
+  assertWithinParallelCap(stageJobs, config);
+  const container = runContainer(settings, config);
+  // Each chunk that meets the span reads the whole result once more, for the colour of its first and last frame.
+  const fits = composite.filter((chunk) => chunk.start < range.end && chunk.end > range.start).length;
+  const containerSeconds = stills * estimateVideoJobSeconds(spanWork(version, 1), rates) + fits * seconds * RETAKE_RESULT_FPS * decode
+    + composite.reduce((total, chunk) => total + rates.startSeconds + (chunk.end - chunk.start) * frameSeconds, 0)
+    + estimateAudioEncodeSeconds(gridSeconds(version), { startSeconds: rates.startSeconds, aacEncodeSecondsPerSecond: config.encoding.encoder.aac_encode_seconds_per_second });
+  const plan: ExecutionProjection = { ...common, tool: request.tool, binding, sourceKey, presentationRef: request.presentation_ref, presentations: { source: version },
+    versionIds: { source: version.versionId }, chargeTo: miniToolChargeTo(request.tool), model: settings.model.name, route: miniToolRunRoute(keys),
+    range, head, tail, seconds, resolution, still, prompt, composite, stageJobs, container,
+    credits: containerCredits(container, containerSeconds) + oursOf(modelCredits, keys) };
   return { plan, keyId: keys.media.keyId };
 }
 
@@ -854,6 +907,7 @@ async function prepare(request: MiniToolPlannedRequest): Promise<PreparedExecuti
   if (request.tool === "video.remove-bg") return prepareRemoval(request, common);
   if (request.tool === "video.erase") return prepareErase(request, common);
   if (request.tool === "video.expand") return prepareExpand(request, common);
+  if (request.tool === "video.retake") return prepareRetake(request, common);
   if (request.tool === "video.lip-sync") return prepareLipSync(request, common);
   if (request.tool === "video.transitions") return prepareTransitions(request, common);
   const config = structuredClone(getMiniToolsConfig());
@@ -958,6 +1012,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   const fingerprint = await hashMiniToolValue(request);
   const previous = await taskRepo.getMiniToolExecutionTask(request.run_id);
   if (previous !== null) return replay(previous, request, userId, fingerprint);
+  if (request.tool === "video.retake") retakePrompt(request.draft.params.prompt);
   const prepared = await prepare(request);
   const claim = await withActorAdmission(userId, (tx, identity) => claimPrepared(prepared, request, userId, fingerprint, tx, hold, identity.accessVersion), accessVersion);
   if (!claim.inserted) {
