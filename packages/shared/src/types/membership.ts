@@ -184,6 +184,16 @@ export const BILLING_PERIODS = ["month", "year"] as const;
 /** How often a membership is billed. */
 export type BillingPeriod = (typeof BILLING_PERIODS)[number];
 
+/**
+ * How a membership is paid for (inner#2158): a subscription that renews by
+ * itself until cancelled, or a term bought once that ends on its expiry date
+ * unless the user buys another.
+ */
+export const PLAN_KINDS = ["auto_renewing", "prepaid"] as const;
+
+/** One of the ways a membership is paid for. */
+export type PlanKind = (typeof PLAN_KINDS)[number];
+
 /** A tier sold over a billing period — one thing an account can hold or buy. */
 export interface MembershipOffer {
   /** Which tier. */
@@ -356,11 +366,14 @@ export interface SubscriptionActionAvailability {
  * one it names is not the one this question is about.
  * @param state - The situation the account's subscription puts it in.
  * @param cancelAtPeriodEnd - Whether it is set to end at the period boundary.
+ * @param _planKind - How the membership is paid for; a prepaid term has no
+ *   cancel, resume or move (inner#2158, not implemented yet).
  * @returns Which of the three actions are available.
  */
 export function subscriptionActions(
   state: SubscriptionSituation,
   cancelAtPeriodEnd: boolean,
+  _planKind: PlanKind = "auto_renewing",
 ): SubscriptionActionAvailability {
   const actionable = holdsActionableSubscription(state);
   return {
@@ -394,6 +407,8 @@ export interface SubscriptionSummary {
   readonly cancelAtPeriodEnd: boolean;
   /** Where to pay an outstanding invoice, when there is one. */
   readonly payableInvoiceUrl: string | null;
+  /** How the membership is paid for; absent means `auto_renewing` (inner#2158). */
+  readonly planKind?: PlanKind;
 }
 
 /** What one account has spent of the two allowances counted account-wide. */
@@ -443,6 +458,13 @@ export interface AccountMembership {
    * (`state: "none"`) — it is the state the offers exist for.
    */
   readonly subscription: SubscriptionSummary | null;
+  /** Whether the quoted prices include tax; absent means they do not (inner#2158). */
+  readonly taxIncluded?: boolean;
+  /**
+   * What upgrading a running prepaid term to each higher tier costs now, or
+   * null when there is nothing to upgrade or no quote could be read (inner#2158).
+   */
+  readonly upgradeQuotes?: Readonly<Partial<Record<SubscribableMembershipTier, { readonly amountCents: number; readonly currency: string }>>> | null;
 }
 
 /** Which card is being drawn: a comparable tier, or the local sales card. */
@@ -455,7 +477,9 @@ export type CardAction =
   | "choose"
   | "move"
   | "inProgress"
-  | "contactSales";
+  | "contactSales"
+  | "renew"
+  | "upgrade";
 
 /** Everything {@link cardAction} reads. */
 export interface CardActionInput {
@@ -478,6 +502,8 @@ export interface CardActionInput {
   readonly heldPeriod: BillingPeriod | null;
   /** Whether a move is on offer, waiting, or withheld. */
   readonly move: MoveOffer;
+  /** How the held membership is paid for; absent means `auto_renewing` (inner#2158). */
+  readonly planKind?: PlanKind;
 }
 
 /**

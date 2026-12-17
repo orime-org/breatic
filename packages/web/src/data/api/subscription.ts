@@ -55,11 +55,14 @@ export async function startSubscriptionCheckout(
  * Moves an existing membership to another offer.
  * @param offer - The tier and the billing period to move to.
  * @param key - The press's `Idempotency-Key`; a re-send with it moves nothing twice.
+ * @param _returnUrl - Where a prepaid upgrade's cashier page sends the browser
+ *   back to (inner#2158, not sent yet).
  * @returns Whether the new offer is in force, and where to pay if not.
  */
 export async function changeSubscriptionPlan(
   offer: MembershipOffer,
   key: string,
+  _returnUrl?: string,
 ): Promise<PlanChange> {
   return apiPost<PlanChange>(
     '/account/subscription/change',

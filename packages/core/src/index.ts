@@ -98,6 +98,8 @@ export {
   getMembershipLimits,
   getDefaultMembershipTier,
   getSubscriptionStaleAfterDays,
+  getPrepaidExpiryReminderDays,
+  getPrepaidExpiryReminderScanMinutes,
   subscriptionClock,
 } from "@core/config/membership.js";
 export type { MembershipConfig, MembershipLimits } from "@core/config/membership.js";

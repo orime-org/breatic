@@ -436,6 +436,7 @@ export * as projectTransfersRepo from "@domain/project/projectTransfers.repo.js"
 export * as transferExpiryService from "@domain/project/transfer-expiry.service.js";
 export * as deadlineSweepService from "@domain/sweep/deadline-sweep.service.js";
 export { readDatabaseClock } from "@domain/sweep/database-clock.repo.js";
+export { remindExpiringMemberships, buildMembershipExpiringMail } from "@domain/membership/expiry-reminder.service.js";
 export { mintShareToken } from "@domain/request/share-token.js";
 
 // ── Presentation pins (inner#1306 §7.15) ──

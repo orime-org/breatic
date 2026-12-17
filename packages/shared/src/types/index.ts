@@ -211,6 +211,7 @@ export type {
   ComparableMembershipTier,
   SubscribableMembershipTier,
   BillingPeriod,
+  PlanKind,
   MembershipOffer,
   SubscriptionSituation,
   SubscriptionActionAvailability,
@@ -237,6 +238,7 @@ export {
   subscriptionActions,
   isComparableMembershipTier,
   BILLING_PERIODS,
+  PLAN_KINDS,
   canMoveTo,
   cardAction,
 } from "@shared/types/membership.js";

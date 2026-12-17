@@ -149,6 +149,24 @@ export function getSubscriptionStaleAfterDays(): number {
   return getMembershipConfig().stale_after_days;
 }
 
+/**
+ * How many days before a prepaid term ends its user is reminded once
+ * (inner#2158); `prepaid_expiry_reminder_days`, 5 when the file leaves it out.
+ * @throws {Error} Always, until inner#2158 is implemented; then returns the window in days.
+ */
+export function getPrepaidExpiryReminderDays(): number {
+  throw new Error("not implemented (inner#2158)");
+}
+
+/**
+ * How often the prepaid expiry reminder scan runs (inner#2158);
+ * `prepaid_expiry_reminder_scan_minutes`, 60 when the file leaves it out.
+ * @throws {Error} Always, until inner#2158 is implemented; then returns the interval in minutes.
+ */
+export function getPrepaidExpiryReminderScanMinutes(): number {
+  throw new Error("not implemented (inner#2158)");
+}
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**

@@ -24,6 +24,7 @@ import { COMPARABLE_MEMBERSHIP_TIERS } from "@breatic/shared";
 import type {
   BillingPeriod,
   MembershipTier,
+  PlanKind,
   SubscriptionSituation,
 } from "@breatic/shared";
 
@@ -89,6 +90,11 @@ export interface SubscriptionRecord {
    * paid for has no period.
    */
   readonly currentPeriodEnd: Date | null;
+  /**
+   * How the membership is paid for; absent means `auto_renewing`. A prepaid
+   * term ends exactly at its period end, with no renewal window (inner#2158).
+   */
+  readonly planKind?: PlanKind;
 }
 
 // The situations themselves are declared in `@breatic/shared`: they are part
