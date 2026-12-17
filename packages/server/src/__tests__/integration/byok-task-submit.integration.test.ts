@@ -176,12 +176,13 @@ async function pointAt(userId: string, model: string, upstream: string, key: str
  * @param fx - Who.
  * @param path - Path under /api/v1.
  * @param body - The body.
+ * @param headers - Headers besides, as Cloudflare's country header.
  * @returns The response.
  */
-async function post(fx: Fixture, path: string, body: Record<string, unknown>): Promise<Response> {
+async function post(fx: Fixture, path: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Response> {
   return app.request(`/api/v1${path}`, {
     method: "POST",
-    headers: { Cookie: fx.cookie, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    headers: { ...headers, Cookie: fx.cookie, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
     body: JSON.stringify(body),
   });
 }
@@ -334,6 +335,31 @@ describe("a canvas generation", () => {
 
     await sql`UPDATE enterprise_memberships SET expires_at = '2000-01-01T00:00:00Z' WHERE user_id = ${fx.userId}`;
     expect((await relaxed()).status).toBe(403);
+  });
+
+  it("refuses relaxed moderation pressed from mainland China, holding and writing nothing, and takes it from elsewhere (inner#2429)", async () => {
+    deploy("ORIME_API_KEY");
+    const fx = await seed(100_000);
+    await sql`UPDATE users SET membership_tier = 'enterprise' WHERE id = ${fx.userId}`;
+    await sql`INSERT INTO enterprise_memberships (user_id, expires_at, entry_timezone, contract_number, team_studios, projects_per_studio, concurrent_editors, studio_members, project_members, storage_bytes, fallback_tier, revision)
+      VALUES (${fx.userId}, '2070-01-01T00:00:00Z', 'UTC', 'TEST-2429', 8, 20, 30, 200, 80, 1099511627776, 'base', 1)`;
+    const relaxed = (country?: string): Promise<Response> =>
+      post(
+        fx,
+        "/canvas/tasks",
+        { project_id: fx.projectId, space_id: fx.spaceId, task_type: "image", model: "seedream-v5.5-text-to-image", mode: "append", params: { prompt: "a red fox", relaxed_moderation: true } },
+        country === undefined ? {} : { "CF-IPCountry": country },
+      );
+
+    const refused = await relaxed("cn");
+    expect(refused.status).toBe(403);
+    expect(await refused.text()).toContain("Relaxed Moderation isn't available in mainland China");
+    expect(await taskCount(fx.userId)).toBe(0);
+    expect(await sql`SELECT 1 FROM credit_holds WHERE studio_id = ${fx.studioId}`).toHaveLength(0);
+
+    await acceptedTask(await relaxed("HK"));
+    await acceptedTask(await relaxed());
+    expect(await taskCount(fx.userId)).toBe(2);
   });
 
   it("refuses a run on our keys that the Studio's credits cannot cover, as before", async () => {

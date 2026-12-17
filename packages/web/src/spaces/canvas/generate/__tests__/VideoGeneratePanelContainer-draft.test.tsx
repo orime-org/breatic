@@ -142,7 +142,7 @@ function catalog(seedance: ModelEntry = SEEDANCE): ModelCatalog {
  * @returns It.
  */
 function plan(over: Partial<KeyPlan> = {}): KeyPlan {
-  return { payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {}, ...over };
+  return { payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {}, ...over };
 }
 
 /** A payer whose own key runs Seedance 2.5, so the run never reaches our gateway. */

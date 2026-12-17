@@ -34,7 +34,7 @@ function model(over: Partial<ModelEntry> = {}): ModelEntry {
  * @returns It.
  */
 function plan(over: Partial<KeyPlan> = {}): KeyPlan {
-  return { payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, models: {}, upstreamNames: {}, ...over };
+  return { payer: 'self', payerUserId: 'u1', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {}, ...over };
 }
 
 const ALLOWED = plan({ relaxedModeration: true });

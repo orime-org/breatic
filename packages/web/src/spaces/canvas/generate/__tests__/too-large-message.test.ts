@@ -75,6 +75,7 @@ async function pressAndFail(): Promise<void> {
     spaceId: 's',
     nodeId: 'n',
     panelKind: 'generate',
+    keyPlan: undefined,
     buildPayload: () => ({}) as TaskCreateInput,
   });
   await flush();

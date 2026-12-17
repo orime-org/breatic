@@ -56,6 +56,8 @@ export interface KeyPlan {
   llm: { usesAccountKey: boolean };
   /** Whether the account that pays may turn relaxed moderation on (inner#2376). */
   relaxedModeration: boolean;
+  /** Whether this browser's requests come from mainland China, where relaxed moderation does not run (inner#2429). */
+  inMainlandChina: boolean;
   /** Non-language models on the payer's key, with the availability counted on that payer's keys. */
   models: Record<string, { upstream: string; availability: ModelAvailability }>;
   /** Each upstream's name on screen, for a failure that names the upstream a key failed on. */

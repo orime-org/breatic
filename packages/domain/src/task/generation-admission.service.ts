@@ -23,6 +23,7 @@ import {
   SpendCapReachedError,
   ValidationError,
   currentConsent,
+  requestInMainlandChina,
   db,
   defaultJobOpts,
   hasActiveAgreement,
@@ -110,6 +111,8 @@ interface Judged {
   asked: Route | undefined;
   /** How many results it asks for (inner#2037); one when absent. */
   outputCount: number | undefined;
+  /** Whether whoever pressed it was in mainland China at the press (inner#2429). */
+  inMainland: boolean;
 }
 
 /** What the gates let through: what the run runs with, on which keys, and what it holds. */
@@ -134,13 +137,14 @@ async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
   const final = await admitDraftParams(model, userId, run.params);
   if ("refusal" in final) return final.refusal;
   const { params } = final;
-  // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation.
-  if (params[RELAXED_MODERATION] === true) {
+  // inner#2376: only a Studio whose payer has an enterprise agreement in force loosens a model's moderation, and
+  // inner#2429: never for a run pressed from mainland China; a draft's final is judged by its draft's.
+  if (params[RELAXED_MODERATION] === true || final.relaxed === true) {
     const studioId = await projectsRepo.findOwnerStudioId(projectId);
-    if (studioId === undefined || !(await hasActiveAgreement(studioId))) {
-      const reason = "relaxed_moderation_not_allowed";
-      return { reason, error: new ForbiddenError(t(`canvas.task.failure.${reason}`)), log: { reason } };
-    }
+    const reason = studioId === undefined || !(await hasActiveAgreement(studioId))
+      ? "relaxed_moderation_not_allowed"
+      : run.inMainland ? "relaxed_moderation_region" : undefined;
+    if (reason !== undefined) return { reason, error: new ForbiddenError(t(`canvas.task.failure.${reason}`)), log: { reason } };
   }
   // #1675: a model whose modes all need a source input, submitted without one, would only fail at the vendor.
   if (violatesSourceRequirementForModel(model, params)) {
@@ -342,7 +346,7 @@ export async function admitGenerationRequest(input: {
   const projectId = request.project_id;
   const spaceId = request.space_id;
   const failures: LogLine[] = [];
-  const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route, outputCount: request.output_count });
+  const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route, outputCount: request.output_count, inMainland: requestInMainlandChina() });
   if (isRefusal(judged)) return { outcome: "refused", refusal: judged, failures };
   const taskId = randomUUID();
   const refused = await withActorAdmission(userId, async () => (judged.credits === null ? null : hold({ projectId, userId, taskId, credits: judged.credits })), input.accessVersion);
@@ -445,12 +449,13 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing", failures: [] };
   const task = step.task;
   const projectId = task.projectId as string;
-  // The route, the result count and the press's consent ride in the params until admission settles them (`startRun`).
-  const { route: asked, output_count: outputCount, analyticsConsent, ...params } = input.params ?? task.params;
+  // The route, the result count and the press's consent and region ride in the params until admission settles them
+  // (`startRun`); a step written before the region rode along counts as outside mainland China.
+  const { route: asked, output_count: outputCount, analyticsConsent, pressedInMainland, ...params } = input.params ?? task.params;
   const consent = ConsentSnapshotSchema.safeParse(analyticsConsent);
   let judged: Admitted | AdmissionRefusal;
   try {
-    judged = await judge({ userId: task.userId, projectId, model: task.model ?? undefined, params, asked: asked as Route | undefined, outputCount: typeof outputCount === "number" ? outputCount : undefined });
+    judged = await judge({ userId: task.userId, projectId, model: task.model ?? undefined, params, asked: asked as Route | undefined, outputCount: typeof outputCount === "number" ? outputCount : undefined, inMainland: pressedInMainland === true });
   } catch (err) {
     judged = { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err };
   }

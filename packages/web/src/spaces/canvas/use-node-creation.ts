@@ -380,6 +380,27 @@ export interface PlacedProposal {
 }
 
 /**
+ * The mode, model and per-model params placing a proposal node writes on it: a new node and one the proposal
+ * generates on, never a source node or one it only refers to. A node already on the canvas keeps its records for
+ * other models.
+ * @param node - The proposal node.
+ * @param settled - The canvas node it lands on, when it is already there.
+ * @param catalog - The model catalog, once loaded, for a dialogue's switch.
+ * @returns What placement writes, or undefined when it writes none of them.
+ */
+export function landedGeneration(
+  node: CanvasProposal['nodes'][number],
+  settled: ExistingNode | undefined,
+  catalog: ModelCatalog | undefined,
+): { mode: string; model: string; paramsByModel: Record<string, Record<string, unknown>> } | undefined {
+  if (!node.mode || !node.model || (settled !== undefined && node.role !== 'generate')) return undefined;
+  const paramsByModel = settled?.paramsByModel ?? {
+    [node.model]: withStandInOn(catalog && catalogEntryOf(catalog, node.model), node.params ?? {}),
+  };
+  return { mode: node.mode, model: node.model, paramsByModel };
+}
+
+/**
  * The canvas nodes an Agent proposal names with `existing` (inner#2039), each
  * as the landing takes it: mentioned by the card's name where the card acts on
  * it and by its name on the canvas where the card only refers to it, and, where
@@ -390,7 +411,7 @@ export interface PlacedProposal {
  * @param catalog - The model catalog, once loaded, for a dialogue's switch.
  * @returns Each named node still on the canvas, by index.
  */
-function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[], catalog: ModelCatalog | undefined): Map<number, ExistingNode> {
+export function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[], catalog: ModelCatalog | undefined): Map<number, ExistingNode> {
   const byId = new Map(views.map((view) => [view.id, view]));
   return new Map(proposal.nodes.flatMap((node, i): Array<[number, ExistingNode]> => {
     const view = node.existing === undefined ? undefined : byId.get(node.existing);
@@ -420,7 +441,7 @@ function namedExisting(proposal: CanvasProposal, views: readonly CanvasNodeView[
  * @param proposal - The proposal as the Agent sent it.
  * @returns The proposal, the same object when no node names a retired model.
  */
-function withCurrentProposalModels(proposal: CanvasProposal): CanvasProposal {
+export function withCurrentProposalModels(proposal: CanvasProposal): CanvasProposal {
   if (!proposal.nodes.some((node) => node.model !== undefined && currentModelName(node.model) !== node.model)) return proposal;
   return { ...proposal, nodes: proposal.nodes.map((node) => (node.model === undefined ? node : { ...node, model: currentModelName(node.model) })) };
 }
@@ -619,14 +640,12 @@ export function useNodeCreation(
               // sees the proposed mode paired with whatever model the node
               // defaulted to. A source node carries neither. A node already on
               // the canvas keeps its records for other models.
-              if (node.mode && node.model && (settled === undefined || node.role === 'generate')) {
-                const params = settled?.paramsByModel ?? {
-                  [node.model]: withStandInOn(catalog && catalogEntryOf(catalog, node.model), node.params ?? {}),
-                };
-                setNodeMode(projectId, spaceId, id, node.mode, node.model, params);
+              const generation = landedGeneration(node, settled, catalog);
+              if (generation !== undefined) {
+                setNodeMode(projectId, spaceId, id, generation.mode, generation.model, generation.paramsByModel);
                 // And record it as a choice: written only as a mode switch it
                 // is forgotten the moment they look at another mode and come back.
-                setNodeModel(projectId, spaceId, id, node.mode, node.model, params);
+                setNodeModel(projectId, spaceId, id, generation.mode, generation.model, generation.paramsByModel);
               }
               // The count a picture, video, music or sound-effect generation asks for, in the same step (inner#2037); a
               // count the panel does not offer lands as the model's first count (inner#2370), and a speech model makes

@@ -122,6 +122,8 @@ export const TASK_FAILURE_REASONS = [
   "model_not_configured",
   /** Relaxed moderation was on for a Studio whose payer has no enterprise agreement in force (inner#2376). */
   "relaxed_moderation_not_allowed",
+  /** Relaxed moderation was on for a run pressed from mainland China (inner#2429). */
+  "relaxed_moderation_region",
   /** A Seedance 2.5 final named a draft task that no longer exists (inner#2410). */
   "draft_missing",
   /** A Seedance 2.5 final named a draft that failed, or a result that holds no draft to finish. */
