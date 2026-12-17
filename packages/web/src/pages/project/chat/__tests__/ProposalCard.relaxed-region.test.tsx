@@ -5,9 +5,10 @@
  * A proposal card's Run is stopped before anything is placed when any step would send relaxed moderation from
  * mainland China (inner#2429 design 3.5): a warning says relaxed moderation is not available there, the card places
  * nothing and sends nothing. Each step is judged by what it would really send: a new node by the card's params, a
- * node already on the canvas by its current params with the card's changes laid over them (the card lists only
- * changes), a node run again by its current params; each through the gateway filter, so a payer without an
- * enterprise agreement, whose relaxed moderation is turned off before sending, is never stopped.
+ * node already on the canvas as the Agent read it (the press lands only while the canvas still reads the same), with
+ * the card's changes laid over its params on the same model and the card's params alone on another, a node run again
+ * by its params as read; each through the gateway filter, so a payer without an enterprise agreement, whose relaxed
+ * moderation is turned off before sending, is never stopped.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,15 +53,24 @@ const CANVAS = 'c1';
 const REFUSED = 'canvas.task.failure.relaxed_moderation_region';
 const SWITCH = { description: '', label: 'Relaxed Moderation', values: [true, false], default: false, fill: 'panel' as const };
 
-/** One image model on our gateway, with the relaxed moderation switch. */
-const CATALOG = {
-  image: [{
-    name: 'loose', display_name: 'Loose', modality: 'image', mode: 't2i', description: '', guide: '', tier: 'optional',
+/**
+ * An image model on our gateway, with the relaxed moderation switch.
+ * @param name - The model.
+ * @returns Its catalog entry.
+ */
+function gatewayModel(name: string): Record<string, unknown> {
+  return {
+    name, display_name: name, modality: 'image', mode: 't2i', description: '', guide: '', tier: 'optional',
     generation_time: 10, takes_prompt: true, params: { relaxed_moderation: SWITCH, aspect_ratio: { description: '', values: ['1:1', '16:9'], default: '1:1' } },
     availability: { upstreams: [{ upstream: 'orime', weight: 0, configured: true, envVar: 'ORIME_API_KEY' }], exclusive: 'orime' },
     pricing: { base_price: 40_000, formula: '', discount_rate: 100 },
-  }],
-  video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1,
+  };
+}
+
+/** Two image models on our gateway, each with the relaxed moderation switch. */
+const CATALOG = {
+  image: [gatewayModel('loose'), gatewayModel('loose-two')],
+  video: [], audio: [], tts: [], three_d: [], total: 2, credit_multiplier: 1,
 } as unknown as ModelCatalog;
 
 const SPACES: ProjectSpace[] = [{ id: CANVAS, name: 'Storyboard', type: 'canvas', createdAt: 10 }];
@@ -213,11 +223,15 @@ describe('Apply and run on a node already on the canvas with relaxed moderation 
     await expectStopped();
   });
 
-  it('is judged by the node as it is on the canvas now, not as the Agent read it', async () => {
+  it('is judged by the node as the Agent read it; a canvas changed since is left to the edit check, not this warning', async () => {
     seedNode('n-hero', { relaxed_moderation: true });
     await renderCard(onExisting({ prompt: [{ text: 'a seaside town at night' }] }, {}), plan({ inMainlandChina: true }));
     await applyAndRun();
-    await expectStopped();
+    // The press has settled one way or another: a warning, a failure, or the group posted for placement.
+    await waitFor(() => expect(
+      warn.mock.calls.length + fail.mock.calls.length + (useCanvasStore.getState().pendingProposalPlacement === null ? 0 : 1),
+    ).toBeGreaterThan(0));
+    expect(warn).not.toHaveBeenCalledWith(t(REFUSED));
   });
 
   it('runs when the card itself turns relaxed moderation off', async () => {
@@ -239,5 +253,51 @@ describe('Apply and run on a node already on the canvas with relaxed moderation 
     await renderCard(onExisting({ rerun: true }), plan({ inMainlandChina: false }));
     await applyAndRun();
     await expectRun(['n-hero']);
+  });
+});
+
+describe('Apply and run on a node already on the canvas, judged by the node as the Agent read it', () => {
+  it('runs when the card switches the node to a model whose old stored params had relaxed moderation on', async () => {
+    addNode(PID, CANVAS, {
+      id: 'n-hero',
+      type: 'image',
+      position: { x: 0, y: 0 },
+      data: {
+        name: 'Hero', createdAt: 1000, createdBy: 'u1', locked: false, attachments: [], model: 'loose-two',
+        paramsByModel: { loose: { relaxed_moderation: true }, 'loose-two': { aspect_ratio: '1:1' } },
+      },
+    } as unknown as CanvasNodeFields);
+    const card = onExisting({
+      model: 'loose',
+      params: { aspect_ratio: '16:9' },
+      before: { name: 'Hero', generation: { mode: 't2i', model: 'loose-two', params: { aspect_ratio: '1:1' }, promptsByMode: { t2i: 'a seaside town at morning' } } },
+    });
+    await renderCard(card, plan({ inMainlandChina: true }));
+    await applyAndRun();
+    // The press has settled one way or another: a warning, a failure, or the group posted for placement.
+    await waitFor(() => expect(
+      warn.mock.calls.length + fail.mock.calls.length + (useCanvasStore.getState().pendingProposalPlacement === null ? 0 : 1),
+    ).toBeGreaterThan(0));
+    expect(warn).not.toHaveBeenCalledWith(t(REFUSED));
+  });
+
+  it('is stopped in mainland China when a node with no stored model is run again with relaxed moderation on', async () => {
+    addNode(PID, CANVAS, {
+      id: 'n-hero',
+      type: 'image',
+      position: { x: 0, y: 0 },
+      data: { name: 'Hero', createdAt: 1000, createdBy: 'u1', locked: false, attachments: [], paramsByModel: { loose: { relaxed_moderation: true } } },
+    } as unknown as CanvasNodeFields);
+    expect(readCanvasGraph(PID, CANVAS).nodes.find((n) => n.id === 'n-hero')?.data).toMatchObject({ model: undefined, paramsByModel: { loose: { relaxed_moderation: true } } });
+    await renderCard(onExisting({ rerun: true, model: undefined }), plan({ inMainlandChina: true }));
+    await applyAndRun();
+    await expectStopped();
+  });
+
+  it('is stopped in mainland China when the canvas is not loaded and the node as the Agent read it has relaxed moderation on', async () => {
+    expect(readCanvasGraph(PID, CANVAS).nodes).toEqual([]);
+    await renderCard(onExisting({ rerun: true }), plan({ inMainlandChina: true }));
+    await applyAndRun();
+    await expectStopped();
   });
 });

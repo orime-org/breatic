@@ -229,8 +229,9 @@ export const ProposalCard = React.memo(function ProposalCard({
       prepare: async () => {
         // The catalog the card drew with may still be loading; the panels read the same query.
         const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
+        const keyPlan = queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId));
         // Relaxed moderation from mainland China stops the press before anything is placed (inner#2429).
-        if (proposalRefusedHere(proposal, projectId, models, queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)))) {
+        if (proposalRefusedHere(proposal, models, keyPlan)) {
           toast.warning(t('canvas.task.failure.relaxed_moderation_region'));
           return null;
         }
@@ -238,7 +239,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         if (placed === null) return null;
         // No panel opens on Run to read a model's voices, so they are read here.
         const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
-          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)) }));
+          runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan }));
         return { project_id: projectId, space_id: placed.spaceId, steps };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
