@@ -29,7 +29,7 @@ describe('startSubscriptionCheckout consent (PD-C1)', () => {
     await startSubscriptionCheckout({ tier: 'pro', period: 'year' }, HREF, 'key-1', true);
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/checkout',
-      { tier: 'pro', period: 'year', return_url: HREF, consented: true },
+      { tier: 'pro', period: 'year', return_url: HREF, consented: true, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-1' } },
     );
   });
@@ -38,7 +38,7 @@ describe('startSubscriptionCheckout consent (PD-C1)', () => {
     await startSubscriptionCheckout({ tier: 'pro', period: 'month' }, HREF, 'key-2');
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/checkout',
-      { tier: 'pro', period: 'month', return_url: HREF },
+      { tier: 'pro', period: 'month', return_url: HREF, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-2' } },
     );
   });
@@ -49,7 +49,7 @@ describe('changeSubscriptionPlan consent (PD-C1)', () => {
     await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-3', HREF, true);
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/change',
-      { tier: 'team', period: 'month', return_url: HREF, consented: true },
+      { tier: 'team', period: 'month', return_url: HREF, consented: true, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-3' } },
     );
   });

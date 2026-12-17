@@ -1144,7 +1144,10 @@ export const subscriptionPlanSchema = z.object({
   // That the buyer ticked a prepaid purchase's consent (inner#2158), the
   // field the credit pack's checkout carries; an auto-renewing checkout and a
   // page from before it send none.
-  consented: z.literal(true).optional(),
+  consented: z.literal(true).optional(),  // The browser's IANA zone, bounded as the credit purchase's `time_zone`, so
+  // the billing service mails a prepaid order's times in the user's local
+  // time (inner#2158); a page from before it sends none.
+  time_zone: z.string().min(1).max(64).optional(),
 });
 export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;
 
@@ -1163,7 +1166,8 @@ export const subscriptionChangeSchema = z.object({
   // (inner#2158); a page from before it sends none.
   return_url: z.string().url().optional(),
   // That the buyer ticked a prepaid upgrade's consent (inner#2158).
-  consented: z.literal(true).optional(),
+  consented: z.literal(true).optional(),  // The browser's IANA zone, as on the checkout above (inner#2158).
+  time_zone: z.string().min(1).max(64).optional(),
 });
 export type SubscriptionChangeInput = z.infer<typeof subscriptionChangeSchema>;
 

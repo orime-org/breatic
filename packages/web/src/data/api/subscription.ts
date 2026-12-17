@@ -56,6 +56,9 @@ export async function startSubscriptionCheckout(
       period: offer.period,
       return_url: returnUrl,
       ...(consented === undefined ? {} : { consented }),
+      // Read where the credit pack's checkout reads it: the billing service
+      // writes the times of this order's mails in it (inner#2158).
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
     runOnceRequest(key),
   );
@@ -85,6 +88,8 @@ export async function changeSubscriptionPlan(
       period: offer.period,
       ...(returnUrl === undefined ? {} : { return_url: returnUrl }),
       ...(consented === undefined ? {} : { consented }),
+      // As on the checkout above (inner#2158).
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
     runOnceRequest(key),
   );

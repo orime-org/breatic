@@ -27,7 +27,7 @@ describe('changeSubscriptionPlan', () => {
     await changeSubscriptionPlan({ tier: 'team', period: 'month' }, 'key-1', 'https://app.test/s/mine');
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/change',
-      { tier: 'team', period: 'month', return_url: 'https://app.test/s/mine' },
+      { tier: 'team', period: 'month', return_url: 'https://app.test/s/mine', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-1' } },
     );
   });
@@ -36,7 +36,7 @@ describe('changeSubscriptionPlan', () => {
     await changeSubscriptionPlan({ tier: 'team', period: 'year' }, 'key-2');
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith(
       '/account/subscription/change',
-      { tier: 'team', period: 'year' },
+      { tier: 'team', period: 'year', time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
       { headers: { 'Idempotency-Key': 'key-2' } },
     );
   });
