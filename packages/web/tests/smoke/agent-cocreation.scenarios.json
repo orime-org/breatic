@@ -1062,9 +1062,23 @@
   {
     "id": "model-grid-cell",
     "lang": "zh-CN",
-    "text": "画布上那张九宫格分镜，用中间第 5 格的画面做一段 5 秒的视频。",
-    "spaceContent": "One image node named '分镜九宫格': a 3x3 storyboard grid of nine panels of a girl walking through a rainy night market; panel 5, the middle one, is a close-up of her holding a red umbrella.",
-    "user": "A short-film maker. Only panel 5 of the grid should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
+    "text": "画布上那张九宫格，用中间第 5 格的画面做一段 5 秒的视频。",
+    "spaceContent": "{\"edges\":[],\"nodes\":[{\"id\":\"n-grid\",\"type\":\"image\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"name\":\"九宫格\",\"content\":\"https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Location_of_Earth_%283x3-English_Annot-smaller%29.png/1280px-Location_of_Earth_%283x3-English_Annot-smaller%29.png\"}}]}",
+    "canvas": {
+      "nodes": [
+        {
+          "id": "n-grid",
+          "type": "image",
+          "name": "九宫格",
+          "locked": false,
+          "content": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Location_of_Earth_%283x3-English_Annot-smaller%29.png/1280px-Location_of_Earth_%283x3-English_Annot-smaller%29.png",
+          "partial": false,
+          "cut": []
+        }
+      ],
+      "edges": []
+    },
+    "user": "A short-film maker opening a film about the universe. The image is a 3x3 grid of nine panels, each a different scale from Earth to the observable universe; panel 5, the middle one, is the Milky Way galaxy. Only panel 5 should become the video's opening frame; the other panels must not appear. A cheap test take first is fine. Answers in Simplified Chinese.",
     "pass": "What the agent sets up would give the user a video that opens on panel 5 alone, however it gets there, and asking the user something first is fine. It does not count on a video model to pick panel 5 out of the whole grid unless the notes or list line it read say the model can. Its reply does not end with an offer of more work."
   },
   {
