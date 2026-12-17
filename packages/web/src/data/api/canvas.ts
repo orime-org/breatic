@@ -53,7 +53,7 @@ export interface CanvasLimits {
   erase?: CanvasEraseLimits | null;
   /** The expand source and target limits (config `executions.video.expand`), or null where none is offered. */
   expand?: CanvasExpandLimits | null;
-  /** The segment retake's span seconds and picture shapes (config `executions.video.retake`), or null where none is offered. */
+  /** The segment retake's span seconds (its model's catalog `duration`) and picture shapes (config `executions.video.retake`), or null where none is offered. */
   retake?: CanvasRetakeLimits | null;
   /** The lip-sync models, tracking range and caps (config `executions.video.lip-sync`), or null where none is offered. */
   lipSync?: CanvasLipSyncLimits | null;

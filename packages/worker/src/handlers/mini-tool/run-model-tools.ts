@@ -199,7 +199,7 @@ function chunkInputs(keys: readonly string[]): { inputId: string; storageKey: st
 }
 
 /**
- * The staged stitch of an erase or expand: its composite chunks joined into the run's one output under the tool's prefix.
+ * The staged stitch of an erase, expand or segment retake: its composite chunks joined into the run's one output under the tool's prefix.
  * @param plan - The erase, expand or retake.
  * @param run - Its run.
  * @param input - Its tool source.
