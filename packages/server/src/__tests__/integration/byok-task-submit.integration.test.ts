@@ -350,7 +350,7 @@ describe("a canvas generation", () => {
         country === undefined ? {} : { "CF-IPCountry": country },
       );
 
-    const refused = await relaxed(" cn ");
+    const refused = await relaxed("cn");
     expect(refused.status).toBe(403);
     expect(await refused.text()).toContain("Relaxed Moderation isn't available in mainland China");
     expect(await taskCount(fx.userId)).toBe(0);

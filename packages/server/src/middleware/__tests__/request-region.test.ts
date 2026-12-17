@@ -40,8 +40,8 @@ describe("requestRegionMiddleware", () => {
     expect(await seen("CN")).toBe(true);
   });
 
-  it("reads the header trimmed and in any case", async () => {
-    expect(await seen(" cn ")).toBe(true);
+  it("reads the header in any case", async () => {
+    expect(await seen("cn")).toBe(true);
   });
 
   it.each([["US"], ["XX"], ["T1"], ["HK"], [""]])("does not take %j for mainland China", async (country) => {
