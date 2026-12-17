@@ -45,3 +45,24 @@ export const draftInfoSchema = z.object({
 export function finalModelOf(draft: { finalModel?: string }): string {
   return draft.finalModel ?? LEGACY_DRAFT_FINAL_MODEL;
 }
+
+/**
+ * The params a draft's final takes from the draft, each only where the final model declares it: the server admits and
+ * holds on them, the panel estimates on them.
+ * @param draft - The draft's run.
+ * @param draft.duration - Its output seconds.
+ * @param draft.aspectRatio - Its ratio, null when the first frame decided it.
+ * @param draft.videoSeconds - The seconds of input video it read.
+ * @param declares - Whether the final model declares a param.
+ * @returns The params, without the resolution the user picks.
+ */
+export function finalParamsOf(
+  draft: { duration: number; aspectRatio: string | null; videoSeconds: number },
+  declares: (param: string) => boolean,
+): Record<string, string | number> {
+  return {
+    ...(declares("duration") ? { duration: draft.duration } : {}),
+    ...(draft.aspectRatio === null || !declares("aspect_ratio") ? {} : { aspect_ratio: draft.aspectRatio }),
+    ...(declares("video_seconds") ? { video_seconds: draft.videoSeconds } : {}),
+  };
+}

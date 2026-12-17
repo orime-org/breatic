@@ -9,9 +9,9 @@
  */
 
 import { getNodeTaskConfig, getStorageAdapter, projectAuthService, ValidationError } from "@breatic/core";
-import { canEditContent, draftOfSchema, t, type TaskFailureReason } from "@breatic/shared";
+import { canEditContent, draftOfSchema, finalParamsOf, t, type TaskFailureReason } from "@breatic/shared";
 import { findLiveByStorageKey } from "@domain/asset/asset.repo.js";
-import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
+import { getFullModelConfig, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import * as taskRepo from "@domain/task/task.repo.js";
 import * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
@@ -37,7 +37,7 @@ export interface DraftEstimate {
  * @param model - Its name.
  * @returns Its entry, or undefined.
  */
-function entryOf(model: string): { mode?: string | string[]; draft_final?: string; params?: Record<string, { default?: unknown; max?: number }> } | undefined {
+function entryOf(model: string): FullModelEntry | undefined {
   return getFullModelConfig("video").models.find((m) => m.name === model);
 }
 
@@ -193,9 +193,7 @@ async function admitDraftFinal(finalModel: string, userId: string, params: Reado
     params: {
       draft_of: { taskId, resultIndex },
       resolution: params.resolution,
-      ...(declared(finalModel, "duration") === undefined ? {} : { duration: estimate.duration }),
-      ...(estimate.aspectRatio === null || declared(finalModel, "aspect_ratio") === undefined ? {} : { aspect_ratio: estimate.aspectRatio }),
-      ...(declared(finalModel, "video_seconds") === undefined ? {} : { video_seconds: estimate.videoSeconds }),
+      ...finalParamsOf(estimate, (param) => declared(finalModel, param) !== undefined),
     },
   };
 }

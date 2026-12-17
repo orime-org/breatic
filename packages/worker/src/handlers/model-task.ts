@@ -128,7 +128,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const declared = entryOf(task.modality, task.model);
   // A draft's final (a model of mode `final`) names the draft; its reference is read here, on each pickup, and goes to
   // the gateway as `draft`. No other model names a draft: the server refuses one that does, and nothing is read for it.
-  if ((declared as { mode?: unknown }).mode === "final") own.draft = await finalDraftRef(own.draft_of);
+  if (declared.mode === "final") own.draft = await finalDraftRef(own.draft_of);
   delete own.draft_of;
   const [prompt, , validated] = takePromptAndValidate(own, task.model, (model, params) => validateModelParams(task.modality, model, params));
   const entry = declared as unknown as SendableModel;

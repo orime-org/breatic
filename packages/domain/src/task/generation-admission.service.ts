@@ -69,7 +69,7 @@ import { admitGeneration } from "@domain/task/admit-generation.js";
 import { failOpenedRows, openGenerationRows, RowOpenFailed, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
-import { admitDraftParams } from "@domain/task/seedance-draft.js";
+import { admitDraftParams } from "@domain/task/draft.js";
 import { failureLines, type LogLine } from "@domain/log-line.js";
 
 /** The line for node counts that did not reach the canvas. */

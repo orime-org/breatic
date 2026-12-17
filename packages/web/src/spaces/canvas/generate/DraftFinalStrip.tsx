@@ -8,7 +8,7 @@
  */
 
 import * as React from 'react';
-import type { DraftInfo, ModelEntry } from '@breatic/shared';
+import { finalParamsOf, type DraftInfo, type ModelEntry } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { readCanvasGraph } from '@web/data/yjs/canvas-space';
@@ -64,19 +64,11 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
   );
   const onSelect = React.useCallback((value: string | number) => setResolution(String(value)), []);
   const expired = draftDaysLeft(draft, validDays, Date.now()) === 0;
-  // The final model's own params alone: a Kling 4.5 final reads no ratio and no input video seconds (inner#2425).
+  // The params the server admits the final on, so the estimate matches the hold (inner#2425).
   const estimateInput = React.useMemo(() => {
     const declared = finalModel.params ?? {};
-    return {
-      params: {
-        resolution,
-        ...('duration' in declared ? { duration: draft.duration } : {}),
-        ...(draft.aspectRatio === null || !('aspect_ratio' in declared) ? {} : { aspect_ratio: draft.aspectRatio }),
-        ...('video_seconds' in declared ? { video_seconds: draft.videoSeconds } : {}),
-      },
-      prompt: '',
-    };
-  }, [resolution, finalModel, draft.duration, draft.aspectRatio, draft.videoSeconds]);
+    return { params: { resolution, ...finalParamsOf(draft, (param) => param in declared) }, prompt: '' };
+  }, [resolution, finalModel, draft]);
   const { creditText, creditDetail } = useRunCheck(finalModel, estimateInput, creditMultiplier, projectId);
   const running = useGenerating(spaceId, nodeId);
 

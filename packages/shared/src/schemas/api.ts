@@ -17,7 +17,7 @@ import { creditAmountFormatQuerySchema } from "@shared/credit-amount.js";
 import { z } from "zod";
 import { BASE64URL_32_BYTES } from "@shared/desktop-bridge.js";
 import { routeSchema } from "@shared/schemas/route.js";
-import { draftInfoSchema } from "@shared/seedance-draft.js";
+import { draftInfoSchema } from "@shared/draft.js";
 import { agentAvatarEmojiSchema, agentRoleSchema } from "@shared/schemas/agent-profile.js";
 import {
   BILLING_PERIODS,

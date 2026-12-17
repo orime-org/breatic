@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { draftEstimateOf } from "@domain/task/seedance-draft.js";
+import { draftEstimateOf } from "@domain/task/draft.js";
 
 /**
  * A clip-length reader that knows the given clips.
