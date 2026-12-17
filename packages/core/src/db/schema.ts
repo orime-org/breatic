@@ -1544,6 +1544,10 @@ export const subscriptions = pgTable(
     observedAt: timestamp("observed_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    // How the membership is paid for (0164, inner#2158): `auto_renewing` or
+    // `prepaid`, a term bought once that ends at its period end. CHECK
+    // constraint added by hand in 0164, same reason as `tier`'s.
+    planKind: varchar("plan_kind", { length: 16 }).default("auto_renewing").notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -1552,6 +1556,27 @@ export const subscriptions = pgTable(
     uniqueIndex("subscriptions_stripe_subscription_id_idx").on(
       table.stripeSubscriptionId,
     ),
+  ],
+);
+
+/**
+ * One row per prepaid end date already reminded (0164, inner#2158). The insert
+ * is the claim: the reminder round whose insert lands writes the bell and
+ * sends the mail, every later round finds `(user_id, period_end)` taken. A
+ * renewal moves the end date, so the new end is reminded once more.
+ */
+export const membershipExpiryReminders = pgTable(
+  "membership_expiry_reminders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("membership_expiry_reminders_user_period_end_idx").on(table.userId, table.periodEnd),
   ],
 );
 
@@ -2480,6 +2505,7 @@ export const notifications = pgTable(
      * - 'project.join_approved' - the owner let the requester in (0082)
      * - 'project.join_rejected' - the owner turned the request down (0082)
      * - 'membership.ended' - the account fell back to the free tier (0056)
+     * - 'membership.expiring' - a prepaid term ends within the reminder window (0164)
      * - 'membership.subscription_settled' - event-time subscription and entitlement facts
      * - 'membership.upgrade_incomplete' - an upgrade's invoice went unpaid (0056)
      * - 'storage.quota_exceeded' - a write was refused because the admin's

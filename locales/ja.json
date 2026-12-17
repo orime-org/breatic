@@ -230,6 +230,13 @@
         "subject": "{inviter} さんが {studio} に招待しています",
         "lead": "<b>{inviter}</b> さんがスタジオ <b>{studio}</b> に <code>{role, select, maintainer {メンテナー} guest {ゲスト} other {メンバー}}</code> として招待しています。",
         "action": "登録して参加"
+      },
+      "membership_expiring": {
+        "subject": "Breatic の{tier}メンバーシップはあと {days} 日で期限が切れます",
+        "lead": "<b>{tier}</b>メンバーシップは {date} に期限が切れます。",
+        "one_time": "メンバーシップは買い切りのため、期限後に自動で請求されることはありません。",
+        "renew": "引き続き使うには、メンバーシップパネルで更新してください。新しい期間は現在の期限日から延長されます。",
+        "action": "更新する"
       }
     },
     "mini_tool": {
@@ -5124,7 +5131,8 @@
       "creditRefundRestored": "{credits} クレジットがアカウントに戻りました",
       "annotationMention": "{actor} さんが「{space}」であなたをメンションしました",
       "commentReply": "{actor} さんが「{space}」のコメントに返信しました",
-      "annotationReply": "{actor} さんが「{space}」の注釈に返信しました"
+      "annotationReply": "{actor} さんが「{space}」の注釈に返信しました",
+      "membershipExpiring": "{tier}メンバーシップは {date} に期限が切れます"
     },
     "actorFallback": "誰か",
     "subtitle": {
@@ -5143,7 +5151,11 @@
       "days": "あと {count} 日で期限切れ"
     },
     "openDecision": "回答する",
-    "openAnnotation": "開く"
+    "openAnnotation": "開く",
+    "membershipExpiring": {
+      "body": "期限後はスターターに戻ります。作成済みの内容は残ります。",
+      "renew": "更新する"
+    }
   },
   "connection": {
     "banner": {
@@ -5703,7 +5715,11 @@
     "action": {
       "choose": "{tier}を選ぶ",
       "inProgress": "処理中",
-      "current": "現在"
+      "current": "現在",
+      "renew": "更新",
+      "upgrade": "アップグレード",
+      "upgradeFor": "アップグレード · 差額 {amount}",
+      "afterExpiry": "現在のメンバーシップの期限後に選択できます"
     },
     "nextCharge": "次回請求 {date}",
     "endsOn": "メンバーシップ終了 {date}",
@@ -5717,7 +5733,8 @@
     "checkout": {
       "done": "{plan}が有効になりました",
       "processing": "お支払いを処理しています",
-      "failed": "メンバーシップは有効になっていません"
+      "failed": "メンバーシップは有効になっていません",
+      "reversed": "メンバーシップは開始されませんでした。お支払いいただいた金額は元の方法で返金されました。"
     },
     "payNow": "支払う",
     "actionFailed": "実行できませんでした。もう一度お試しください。",
@@ -5755,7 +5772,34 @@
       "loadFailed": "紹介情報を読み込めませんでした。",
       "retry": "再試行"
     },
-    "quotaUnlimited": "{used} / 無制限"
+    "quotaUnlimited": "{used} / 無制限",
+    "prepaid": {
+      "expiresOn": "メンバーシップ有効期限 {date}",
+      "expiringSoon": "メンバーシップの期限まであと {days} 日です。期限後はスターターに戻ります。引き続き使うには更新してください。",
+      "endedOn": "{tier}は {date} に期限が切れました",
+      "prorateMonth": "月払い価格で残り {days} 日分を日割り",
+      "prorateYear": "年払い価格で残り {days} 日分を日割り",
+      "noAutoCharge": "メンバーシップは買い切りで、期限後に自動で請求されることはありません。"
+    },
+    "taxIncludedNote": "価格は税込みです。",
+    "prepaidDialog": {
+      "renewTitle": "{tier}を更新",
+      "upgradeTitle": "{tier}にアップグレード",
+      "buyTitle": "{tier}を購入",
+      "month": "1 か月",
+      "year": "1 年",
+      "renewLine": "現在の期限日から延長され、新しい期限日は {date} です。",
+      "buyLine": "すぐに開始し、期限日は {date} です。",
+      "noAutoCharge": "期限後に自動で請求されることはありません。",
+      "upgradeLine": "すぐに開始し、期限日は {date} のままです。",
+      "upgradeAmountMonth": "残りの期間の差額 {amount} を月払い価格で日割りしてお支払いいただきます。",
+      "upgradeAmountYear": "残りの期間の差額 {amount} を年払い価格で日割りしてお支払いいただきます。",
+      "upgradeUnquotedMonth": "残りの期間の差額を月払い価格で日割りしてお支払いいただきます。",
+      "upgradeUnquotedYear": "残りの期間の差額を年払い価格で日割りしてお支払いいただきます。",
+      "consent": "メンバーシップをすぐに開始することを希望します。開始したメンバーシップ期間は返金されません。",
+      "pay": "{amount} を支払う",
+      "payUnquoted": "支払う"
+    }
   },
   "promoter": {
     "heading": "プロモータープログラム",
@@ -5978,7 +6022,9 @@
       "confirmTax": "表示価格は税抜きです。決済ページに税込みの最終金額が表示されます。",
       "cancel": "キャンセル",
       "pay": "支払いに進む",
-      "failed": "この購入を開始できませんでした。もう一度お試しください。"
+      "failed": "この購入を開始できませんでした。もう一度お試しください。",
+      "taxIncludedNotice": "価格は税込みです。",
+      "confirmTaxIncluded": "お支払い額 {amount}（税込み）"
     },
     "purchase": {
       "processing": "処理中",

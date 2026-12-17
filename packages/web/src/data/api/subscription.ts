@@ -16,6 +16,8 @@ import type { AccountMembership, MembershipOffer } from '@breatic/shared';
 /** The membership panel's answer to a returned checkout. */
 export type ConfirmedMembership = AccountMembership & {
   conversion?: { transactionId: string; amountCents: number; currency: string } | null;
+  /** Present when a prepaid order could not be fulfilled and its payment was sent back (inner#2158). */
+  outcome?: 'reversed';
 };
 
 /** Where Stripe's hosted checkout page is. */
@@ -55,18 +57,21 @@ export async function startSubscriptionCheckout(
  * Moves an existing membership to another offer.
  * @param offer - The tier and the billing period to move to.
  * @param key - The press's `Idempotency-Key`; a re-send with it moves nothing twice.
- * @param _returnUrl - Where a prepaid upgrade's cashier page sends the browser
- *   back to (inner#2158, not sent yet).
- * @returns Whether the new offer is in force, and where to pay if not.
+ * @param returnUrl - Where a prepaid upgrade's cashier page sends the browser
+ *   back to (inner#2158); absent for an auto-renewing subscription.
+ * @returns Whether the new offer is in force, and where to pay if not; for a
+ *   prepaid upgrade, the cashier page to pay on.
  */
 export async function changeSubscriptionPlan(
   offer: MembershipOffer,
   key: string,
-  _returnUrl?: string,
-): Promise<PlanChange> {
-  return apiPost<PlanChange>(
+  returnUrl?: string,
+): Promise<PlanChange | CheckoutStart> {
+  return apiPost<PlanChange | CheckoutStart>(
     '/account/subscription/change',
-    { tier: offer.tier, period: offer.period },
+    returnUrl === undefined
+      ? { tier: offer.tier, period: offer.period }
+      : { tier: offer.tier, period: offer.period, return_url: returnUrl },
     runOnceRequest(key),
   );
 }

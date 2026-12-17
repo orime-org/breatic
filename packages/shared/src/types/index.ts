@@ -239,6 +239,7 @@ export {
   isComparableMembershipTier,
   BILLING_PERIODS,
   PLAN_KINDS,
+  DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS,
   canMoveTo,
   cardAction,
 } from "@shared/types/membership.js";

@@ -79,13 +79,14 @@ subscription.post("/resume", async (c) => forwardToCommerce(c, { method: "POST",
  * checkout. The billing service has stored the subscription through the
  * product before it answers, so the panel read here shows the tier bought.
  * @returns `200` with the membership panel and, when ads may run for this
- *   account and browser, the ad conversion the page reports (inner#1442 §4.9).
+ *   account and browser, the ad conversion the page reports (inner#1442 §4.9);
+ *   `outcome: "reversed"` when the order was paid back instead (inner#2158).
  */
 subscription.post("/confirm", validate("json", paymentConfirmSchema), async (c) => {
   const userId = c.get("user").id;
   const result = await callCommerceOrAnswer(c, { method: "POST", path: userPath(userId, "/subscription/confirm"), body: c.req.valid("json") });
   if ("response" in result) return result.response;
-  const candidate = subscriptionConfirmAnswerSchema.parse(result.answer.body).data.conversion;
+  const { conversion: candidate, outcome } = subscriptionConfirmAnswerSchema.parse(result.answer.body).data;
   const membership = await readAccountMembership(userId);
   let conversion: typeof candidate = null;
   // The subscription is already confirmed; a failed ads lookup only withholds the conversion.
@@ -94,7 +95,7 @@ subscription.post("/confirm", validate("json", paymentConfirmSchema), async (c) 
   } catch (err) {
     logger.error({ err, userId }, "ads_conversion_gate_failed");
   }
-  return c.json({ data: { ...membership, conversion } });
+  return c.json({ data: { ...membership, conversion, ...(outcome === undefined ? {} : { outcome }) } });
 });
 
 export { subscription as subscriptionRoute };

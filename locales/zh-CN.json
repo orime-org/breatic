@@ -230,6 +230,13 @@
         "subject": "{inviter} 邀请你加入 {studio}",
         "lead": "<b>{inviter}</b> 邀请你以 <code>{role, select, maintainer {维护者} guest {访客} other {成员}}</code> 身份加入工作室 <b>{studio}</b>。",
         "action": "注册并加入"
+      },
+      "membership_expiring": {
+        "subject": "你的 Breatic {tier}会员 {days} 天后到期",
+        "lead": "你的<b>{tier}</b>会员将于 {date} 到期。",
+        "one_time": "会员是一次性购买，到期不会自动扣费。",
+        "renew": "需要继续使用，请在会员页续费，新的会员期从原到期日起顺延。",
+        "action": "去续费"
       }
     },
     "mini_tool": {
@@ -5124,7 +5131,8 @@
       "creditRefundRestored": "{credits} 积分已恢复到你的账号",
       "annotationMention": "{actor} 在「{space}」提到了你",
       "commentReply": "{actor} 回复了「{space}」里的批注",
-      "annotationReply": "{actor} 回复了「{space}」里的批注"
+      "annotationReply": "{actor} 回复了「{space}」里的批注",
+      "membershipExpiring": "你的{tier}会员将于 {date} 到期"
     },
     "actorFallback": "某人",
     "subtitle": {
@@ -5143,7 +5151,11 @@
       "days": "{count} 天后过期"
     },
     "openDecision": "去答复",
-    "openAnnotation": "打开"
+    "openAnnotation": "打开",
+    "membershipExpiring": {
+      "body": "到期后回到入门版，已有内容保留。",
+      "renew": "去续费"
+    }
   },
   "connection": {
     "banner": {
@@ -5703,7 +5715,11 @@
     "action": {
       "choose": "选择{tier}",
       "inProgress": "处理中",
-      "current": "当前"
+      "current": "当前",
+      "renew": "续费",
+      "upgrade": "升级",
+      "upgradeFor": "升级 · 补 {amount}",
+      "afterExpiry": "当前会员到期后可选"
     },
     "nextCharge": "下次扣费 {date}",
     "endsOn": "会员 {date} 结束",
@@ -5717,7 +5733,8 @@
     "checkout": {
       "done": "{plan}已生效",
       "processing": "付款还在处理中",
-      "failed": "会员没有开通"
+      "failed": "会员没有开通",
+      "reversed": "会员没有开通，款项已原路退回。"
     },
     "payNow": "去付款",
     "actionFailed": "没有成功，请再试一次。",
@@ -5755,7 +5772,34 @@
       "loadFailed": "没能加载推广信息。",
       "retry": "重试"
     },
-    "quotaUnlimited": "{used} / 不限"
+    "quotaUnlimited": "{used} / 不限",
+    "prepaid": {
+      "expiresOn": "会员 {date} 到期",
+      "expiringSoon": "会员还有 {days} 天到期，到期后回到入门版。需要继续使用请续费。",
+      "endedOn": "{tier}已于 {date} 到期",
+      "prorateMonth": "按月付价折算剩余 {days} 天",
+      "prorateYear": "按年付价折算剩余 {days} 天",
+      "noAutoCharge": "会员一次性购买，到期不自动扣费。"
+    },
+    "taxIncludedNote": "价格含税。",
+    "prepaidDialog": {
+      "renewTitle": "续费{tier}",
+      "upgradeTitle": "升级到{tier}",
+      "buyTitle": "购买{tier}",
+      "month": "一个月",
+      "year": "一年",
+      "renewLine": "从原到期日顺延，新的到期日 {date}。",
+      "buyLine": "立即生效，到期日 {date}。",
+      "noAutoCharge": "到期不自动扣费。",
+      "upgradeLine": "立即生效，到期日不变（{date}）。",
+      "upgradeAmountMonth": "补付剩余会员期的差价 {amount}，按月付价折算。",
+      "upgradeAmountYear": "补付剩余会员期的差价 {amount}，按年付价折算。",
+      "upgradeUnquotedMonth": "补付剩余会员期的差价，按月付价折算。",
+      "upgradeUnquotedYear": "补付剩余会员期的差价，按年付价折算。",
+      "consent": "我要求会员立即开始；已经开始的会员期不退款。",
+      "pay": "去付款 {amount}",
+      "payUnquoted": "去付款"
+    }
   },
   "promoter": {
     "heading": "推广计划",
@@ -5978,7 +6022,9 @@
       "confirmTax": "标价不含税。结账页面会显示加上当地税额后的最终金额。",
       "cancel": "取消",
       "pay": "去付款",
-      "failed": "这笔购买没能发起，请再试一次。"
+      "failed": "这笔购买没能发起，请再试一次。",
+      "taxIncludedNotice": "价格含税。",
+      "confirmTaxIncluded": "应付 {amount}（价格含税）"
     },
     "purchase": {
       "processing": "处理中",

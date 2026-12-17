@@ -30,6 +30,7 @@ import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
 import { toast } from '@web/lib/toast';
 import { paymentHistoryKey } from '@web/features/credits/account-reads';
+import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
 
 /** Whose credit history, and whether credits are charged here. */
 interface PurchasesSectionProps {
@@ -72,6 +73,11 @@ export function PurchasesSection({
     read,
     enabled: charging && userId !== null,
   });
+  // Whether a price is quoted with tax included (inner#2158) comes with the
+  // pack list, asked for once there are purchases to price; the rows wait for
+  // it, so a figure is never first called "before tax" and then corrected.
+  const tiers = usePaymentTiers(charging && paging.rows.length > 0);
+  const taxIncluded = tiers.data?.taxIncluded === true;
 
   return (
     <Section
@@ -80,7 +86,7 @@ export function PurchasesSection({
     >
       {!charging ? (
         <Notice title={t('credits.billingOff.title')} body={t('credits.billingOff.body')} tone='info' />
-      ) : paging.isPending ? (
+      ) : paging.isPending || tiers.isLoading ? (
         <SectionSkeleton />
       ) : paging.isError ? (
         <SectionError />
@@ -100,6 +106,7 @@ export function PurchasesSection({
                 key={purchase.rowId}
                 purchase={purchase}
                 userId={userId}
+                taxIncluded={taxIncluded}
               />
             ))}
           </Rows>
@@ -135,6 +142,8 @@ interface PurchaseLineProps {
   purchase: PurchaseRow;
   /** The signed-in account, for reading the list again after a resend. */
   userId: string | null;
+  /** Whether prices are quoted with tax included, so a price is never "before tax". */
+  taxIncluded: boolean;
 }
 
 /**
@@ -147,11 +156,13 @@ interface PurchaseLineProps {
  * @param props - The purchase and the account.
  * @param props.purchase - The purchase.
  * @param props.userId - The signed-in account.
+ * @param props.taxIncluded - Whether prices are quoted with tax included.
  * @returns The row.
  */
 const PurchaseLine = React.memo(function PurchaseLine({
   purchase,
   userId,
+  taxIncluded,
 }: PurchaseLineProps): React.JSX.Element {
   const t = useTranslation();
   const client = useQueryClient();
@@ -209,9 +220,11 @@ const PurchaseLine = React.memo(function PurchaseLine({
               ? t('credits.purchase.notCharged')
               : charged !== null
                 ? formatMoney(charged, purchase.currency)
-                : t('credits.purchase.beforeTax', {
-                  amount: formatMoney(purchase.amountCents, purchase.currency),
-                })}{' '}
+                : taxIncluded
+                  ? formatMoney(purchase.amountCents, purchase.currency)
+                  : t('credits.purchase.beforeTax', {
+                    amount: formatMoney(purchase.amountCents, purchase.currency),
+                  })}{' '}
             · {formatLocalDay(purchase.createdAt)}
           {statusKey === undefined ? null : (
             <Badge

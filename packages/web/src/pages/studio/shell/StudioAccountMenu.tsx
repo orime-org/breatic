@@ -32,6 +32,7 @@ import { CreditsOverlay } from '@web/features/credits/CreditsOverlay';
 import { useCheckoutReturn } from '@web/features/credits/use-checkout-return';
 import { useCreditOverview } from '@web/features/credits/use-credit-overview';
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
+import { MEMBERSHIP_PANEL_PARAM } from '@web/features/membership/membership-query';
 import { PromoterDialog } from '@web/features/referral/PromoterDialog';
 import { usePromoterEntry } from '@web/features/referral/use-promoter-entry';
 import { LogoutOthersDialog } from '@web/pages/studio/shell/LogoutOthersDialog';
@@ -156,8 +157,22 @@ export function StudioAccountMenu(): React.JSX.Element {
   // every page; without the gate each one spends a request on a list nobody is
   // about to look at, and the buy screen's own gate is answered from a cache
   // that was filled whether it asked or not.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const returningFromPayment = params.get('session_id') !== null;
+
+  // `?panel=membership` opens the membership panel: where the prepaid expiry
+  // reminder's renew entrance leads, from the bell and the mail (inner#2158).
+  // The parameter is taken off once read, so a refresh does not reopen it.
+  const openMembershipFromAddress = params.get(MEMBERSHIP_PANEL_PARAM) === 'membership';
+  React.useEffect(() => {
+    if (!openMembershipFromAddress) return;
+    setMembershipOpen(true);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete(MEMBERSHIP_PANEL_PARAM);
+      return next;
+    }, { replace: true });
+  }, [openMembershipFromAddress, setParams]);
   const packs = usePaymentTiers(returningFromPayment);
   const back = useCheckoutReturn({
     confirmTimeoutMs: packs.data?.confirmTimeoutMs ?? CONFIRM_WAIT_BACKSTOP_MS,

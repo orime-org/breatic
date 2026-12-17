@@ -1145,8 +1145,9 @@ export const subscriptionPlanSchema = z.object({
 export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;
 
 /**
- * Moving an existing subscription to another offer (#106, #253) — no return
- * URL involved.
+ * Moving an existing subscription to another offer (#106, #253). Only a
+ * prepaid upgrade, paid on the billing service's cashier page, carries a
+ * return URL (inner#2158).
  *
  * Both halves travel, because a move can change either one: PRO monthly to
  * PRO yearly keeps the tier, and PRO yearly to Team yearly keeps the period.
@@ -1154,6 +1155,9 @@ export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;
 export const subscriptionChangeSchema = z.object({
   tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
   period: z.enum(BILLING_PERIODS),
+  // Where a prepaid upgrade's cashier page sends the browser back to
+  // (inner#2158); a page from before it sends none.
+  return_url: z.string().url().optional(),
 });
 export type SubscriptionChangeInput = z.infer<typeof subscriptionChangeSchema>;
 

@@ -8,14 +8,16 @@ import type {
   CardAction,
   ComparableMembershipTier,
   MembershipOffer,
+  AccountMembership,
   MoveOffer,
+  PlanKind,
   SubscriptionSituation,
   TierOffer,
   TierPrice,
 } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
-import { formatPrice } from '@web/features/membership/format';
+import { daysLeft, formatPrice } from '@web/features/membership/format';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
 import { formatBytes } from '@web/lib/format-bytes';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -36,6 +38,12 @@ interface TierCardsProps {
   sellsSubscriptions: boolean;
   /** Whether a move can be started right now. */
   move: MoveOffer;
+  /** How the held membership is paid for; absent means auto-renewing (inner#2158). */
+  planKind?: PlanKind;
+  /** What upgrading a running prepaid term to each higher tier costs now, or null. */
+  upgradeQuotes?: AccountMembership['upgradeQuotes'];
+  /** When the running prepaid term ends, ISO 8601, or null where none runs. */
+  termEnd?: string | null;
   /** Whether one action is already running, so the buttons wait. */
   busy: boolean;
   /** The offer being moved to right now, whose card shows it is working. */
@@ -148,6 +156,9 @@ export const TierCards = React.memo(function TierCards({
   heldPeriod,
   sellsSubscriptions,
   move,
+  planKind,
+  upgradeQuotes = null,
+  termEnd = null,
   busy,
   choosing,
   onChoose,
@@ -173,6 +184,7 @@ export const TierCards = React.memo(function TierCards({
           situation,
           heldPeriod,
           move,
+          planKind,
         });
         const price = offer.prices[selectedPeriod];
         const saving = yearSavingPercent(offer.prices);
@@ -212,9 +224,16 @@ export const TierCards = React.memo(function TierCards({
                   choosing?.tier === offer.tier && choosing.period === selectedPeriod
                 }
                 tier={offer.tier}
-                label={t('membership.action.choose', {
+                label={prepaidLabel(action, offer.tier, upgradeQuotes, t, locale) ?? t('membership.action.choose', {
                   tier: t(`membership.tier.${offer.tier}`),
                 })}
+                note={action === 'upgrade' && termEnd !== null && heldPeriod !== null
+                  ? t(heldPeriod === 'year' ? 'membership.prepaid.prorateYear' : 'membership.prepaid.prorateMonth', { days: daysLeft(termEnd) })
+                  : null}
+                // A lower tier waits for the running prepaid term to end.
+                waitLabel={termEnd !== null && offer.tier !== 'base' && action === 'blank'
+                  ? t('membership.action.afterExpiry')
+                  : null}
                 inProgressLabel={t('membership.action.inProgress')}
                 currentLabel={t('membership.action.current')}
                 contactLabel={t('membership.contactSales')}
@@ -256,6 +275,8 @@ export const TierCards = React.memo(function TierCards({
             working={false}
             tier={null}
             label=''
+            note={null}
+            waitLabel={null}
             inProgressLabel=''
             currentLabel=''
             contactLabel={t('membership.contactSales')}
@@ -352,6 +373,32 @@ function TierCard({
   );
 }
 
+/**
+ * The words on a prepaid term's renew or upgrade button (inner#2158 §8.7): an
+ * upgrade names the difference it costs now, or only says upgrade where no
+ * quote could be read.
+ * @param action - What the card offers.
+ * @param tier - The card's tier.
+ * @param quotes - The upgrade quotes, or null.
+ * @param t - The translator.
+ * @param locale - Which locale's conventions to write money in.
+ * @returns The words, or null for any other action.
+ */
+function prepaidLabel(
+  action: CardAction,
+  tier: ComparableMembershipTier,
+  quotes: AccountMembership['upgradeQuotes'],
+  t: ReturnType<typeof useTranslation>,
+  locale: string,
+): string | null {
+  if (action === 'renew') return t('membership.action.renew');
+  if (action !== 'upgrade') return null;
+  const quote = tier === 'base' ? undefined : quotes?.[tier];
+  return quote === undefined
+    ? t('membership.action.upgrade')
+    : t('membership.action.upgradeFor', { amount: formatPrice(quote.amountCents, quote.currency, locale) });
+}
+
 /** What one card's control needs. */
 interface TierCardActionProps {
   /** What this card offers, decided by the shared rule. */
@@ -366,6 +413,10 @@ interface TierCardActionProps {
   period: BillingPeriod;
   /** The button's words. */
   label: string;
+  /** A line under the button, or null. */
+  note: string | null;
+  /** On a card that waits for the running term to end, what it says instead of a button; else null. */
+  waitLabel: string | null;
   /** What it says while a bought move waits on its invoice. */
   inProgressLabel: string;
   /** What stands where a button would be on the card in force. */
@@ -393,6 +444,8 @@ interface TierCardActionProps {
  * @param props.tier - Which tier this card sells.
  * @param props.period - Which period the switcher is on.
  * @param props.label - The button's words.
+ * @param props.note - A line under the button, or null.
+ * @param props.waitLabel - What a card waiting for the term to end says, or null.
  * @param props.inProgressLabel - What it says while a move waits on payment.
  * @param props.currentLabel - What stands on the card in force.
  * @param props.contactLabel - What the card that sells nothing offers.
@@ -406,6 +459,8 @@ function TierCardAction({
   tier,
   period,
   label,
+  note,
+  waitLabel,
   inProgressLabel,
   currentLabel,
   contactLabel,
@@ -438,9 +493,17 @@ function TierCardAction({
   // bodies up against each other, and a slot that collapses moves the three
   // lines above it out of line with its neighbours.
   if (action === 'blank') {
+    // A lower tier during a running prepaid term: unavailable until it ends.
+    if (waitLabel !== null) {
+      return (
+        <Button type='button' size='sm' variant='outline' className='w-full' disabled>
+          {waitLabel}
+        </Button>
+      );
+    }
     return <span className='block h-[var(--btn-inline)]' />;
   }
-  return (
+  const button = (
     <Button
       type='button'
       size='sm'
@@ -452,5 +515,12 @@ function TierCardAction({
     >
       {action === 'inProgress' ? inProgressLabel : label}
     </Button>
+  );
+  if (note === null) return button;
+  return (
+    <div className='flex flex-col gap-1'>
+      {button}
+      <span className='text-xs text-foreground-secondary'>{note}</span>
+    </div>
   );
 }

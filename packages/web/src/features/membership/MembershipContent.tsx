@@ -21,6 +21,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { formatBytes } from '@web/lib/format-bytes';
 import { QuotaRow } from '@web/features/membership/QuotaRow';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
+import { PrepaidConfirmDialog, type PrepaidPurchase } from '@web/features/membership/PrepaidConfirmDialog';
 import { SubscriptionLines } from '@web/features/membership/SubscriptionLines';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
 import { TierCards } from '@web/features/membership/TierCards';
@@ -94,7 +95,8 @@ export function MembershipContent({
   membership,
 }: MembershipContentProps): React.JSX.Element {
   const t = useTranslation();
-  const { tier, limits, usage, catalog, subscription, storageLimitBytes } = membership;
+  const { tier, limits, usage, catalog, subscription, storageLimitBytes, taxIncluded, upgradeQuotes } = membership;
+  const planKind = subscription?.planKind;
   const onPriceList = isComparableMembershipTier(tier);
   const { choose, cancel, resume, busy, pending } =
     useSubscriptionActions(subscription);
@@ -107,8 +109,9 @@ export function MembershipContent({
       subscriptionActions(
         subscription?.state ?? 'none',
         subscription?.cancelAtPeriodEnd ?? false,
+        planKind,
       ),
-    [subscription?.state, subscription?.cancelAtPeriodEnd],
+    [subscription?.state, subscription?.cancelAtPeriodEnd, planKind],
   );
 
   // Two questions about the same column, and they have different answers.
@@ -140,17 +143,33 @@ export function MembershipContent({
     pending?.kind === 'choose' ? pending.offer.period : (boughtPeriod ?? 'year'),
   );
 
+  // A prepaid purchase is confirmed first, behind its consent (inner#2158
+  // §13); an auto-renewing one goes straight to the checkout as before.
+  const [confirming, setConfirming] = React.useState<PrepaidPurchase | null>(null);
+  const prepaidHeld = planKind === 'prepaid' && heldPeriod !== null ? subscription : null;
+
   // The table offers every comparable tier, `base` included; only the ones
   // that can be subscribed to reach the action.
   const handleChoose = React.useCallback(
     (chosen: { tier: ComparableMembershipTier; period: BillingPeriod }) => {
       // `base` has a column in the table and never a button; the narrowing
       // here is what lets the offer that travels be a subscribable one.
-      if (chosen.tier !== 'base') {
+      if (chosen.tier === 'base') return;
+      if (planKind !== 'prepaid') {
         choose({ tier: chosen.tier, period: chosen.period });
+        return;
       }
+      const kind = prepaidHeld === null ? 'buy' : chosen.tier === prepaidHeld.tier ? 'renew' : 'upgrade';
+      setConfirming({ kind, tier: chosen.tier, period: chosen.period });
     },
-    [choose],
+    [choose, planKind, prepaidHeld],
+  );
+  const closeConfirming = React.useCallback((open: boolean) => {
+    if (!open) setConfirming(null);
+  }, []);
+  const confirmingPrices = React.useMemo(
+    () => catalog.find((offer) => offer.tier === confirming?.tier)?.prices ?? null,
+    [catalog, confirming?.tier],
   );
 
   // Storage against the account's ceiling: its tier's, an agreement's, or
@@ -387,11 +406,24 @@ export function MembershipContent({
                 // cannot work.
                 sellsSubscriptions={subscription !== null}
                 move={actions.move}
+                planKind={planKind}
+                upgradeQuotes={upgradeQuotes ?? null}
+                termEnd={prepaidHeld?.currentPeriodEnd ?? null}
                 busy={busy}
                 choosing={pending?.kind === 'choose' ? pending.offer : null}
                 onChoose={handleChoose}
               />
-              <PriceNotes />
+              <PriceNotes taxIncluded={taxIncluded === true} prepaid={planKind === 'prepaid'} />
+              <PrepaidConfirmDialog
+                purchase={confirming}
+                prices={confirmingPrices}
+                currentPeriodEnd={prepaidHeld?.currentPeriodEnd ?? null}
+                heldPeriod={heldPeriod}
+                quote={confirming === null || confirming.kind !== 'upgrade' ? null : (upgradeQuotes?.[confirming.tier] ?? null)}
+                working={pending?.kind === 'choose'}
+                onConfirm={choose}
+                onOpenChange={closeConfirming}
+              />
             </section>
           ) : null}
 
@@ -482,20 +514,32 @@ const QUOTA_ROW_SKELETONS = ['team-studios', 'storage'] as const;
 const TIER_CARD_SKELETONS = [...COMPARABLE_MEMBERSHIP_TIERS, 'enterprise'] as const;
 
 /**
- * Two sentences the price list has to carry, together because both are about
+ * The sentences the price list has to carry, together because they are about
  * what a price does and does not cover. Membership and credits are separate
  * legs, and a user who assumes a tier comes with generation credits finds
- * out mid-generation; the tax line stops at "excluded" because nothing
- * anywhere calculates tax (#170), and #106 deleted the half-sentence that said
- * otherwise. The loading frame draws them too: they never depend on the answer.
- * @returns The two lines.
+ * out mid-generation; the tax line says the prices include tax where the
+ * billing service says so (inner#2158), and otherwise stops at "excluded"
+ * because nothing anywhere calculates tax (#170). A prepaid term adds that
+ * nothing renews it. The loading frame draws the untaxed lines, before the
+ * answer says otherwise.
+ * @param props - What the answer says about the prices.
+ * @param props.taxIncluded - Whether the prices include tax.
+ * @param props.prepaid - Whether the membership is a prepaid term.
+ * @returns The lines.
  */
-function PriceNotes(): React.JSX.Element {
+function PriceNotes({
+  taxIncluded = false,
+  prepaid = false,
+}: {
+  taxIncluded?: boolean;
+  prepaid?: boolean;
+}): React.JSX.Element {
   const t = useTranslation();
   return (
     <ul className='flex flex-col gap-1 text-sm text-foreground-secondary'>
       <li data-testid='membership-no-credits'>{t('membership.noCreditsIncluded')}</li>
-      <li data-testid='membership-tax-note'>{t('membership.taxNote')}</li>
+      <li data-testid='membership-tax-note'>{t(taxIncluded ? 'membership.taxIncludedNote' : 'membership.taxNote')}</li>
+      {prepaid ? <li data-testid='membership-prepaid-note'>{t('membership.prepaid.noAutoCharge')}</li> : null}
     </ul>
   );
 }

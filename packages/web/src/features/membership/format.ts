@@ -50,3 +50,41 @@ export function formatPrice(
     currency: currency.toUpperCase(),
   }).format(amountCents / 100);
 }
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Whole days left until an instant, counting a part day as a day, as the
+ * prepaid panel tells how long a term has to run (inner#2158).
+ * @param iso - The instant, ISO 8601.
+ * @returns The days left; zero or less once it has passed.
+ */
+export function daysLeft(iso: string): number {
+  return Math.ceil((new Date(iso).getTime() - Date.now()) / DAY_MS);
+}
+
+/**
+ * One billing period after an instant, on the calendar in UTC: the same day
+ * of the next month (its last day where it has no such day) or of the next
+ * year, at the same time of day. This is how a prepaid term is extended
+ * (inner#2158 §8.2).
+ * @param from - Where the period starts.
+ * @param period - Which period.
+ * @returns Where it ends.
+ */
+export function addBillingPeriod(from: Date, period: 'month' | 'year'): Date {
+  const year = from.getUTCFullYear() + (period === 'year' ? 1 : 0);
+  const month = from.getUTCMonth() + (period === 'month' ? 1 : 0);
+  // Day 0 of the month after is the last day of this one; `Date.UTC` carries a
+  // month of 12 into the next year.
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(
+    year,
+    month,
+    Math.min(from.getUTCDate(), lastDay),
+    from.getUTCHours(),
+    from.getUTCMinutes(),
+    from.getUTCSeconds(),
+    from.getUTCMilliseconds(),
+  ));
+}

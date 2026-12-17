@@ -194,6 +194,14 @@ export const PLAN_KINDS = ["auto_renewing", "prepaid"] as const;
 /** One of the ways a membership is paid for. */
 export type PlanKind = (typeof PLAN_KINDS)[number];
 
+/**
+ * How many days before a prepaid term ends its user is reminded, where the
+ * deployment's `config/membership.yaml` leaves `prepaid_expiry_reminder_days`
+ * out (inner#2158). The panel reads the deployment's own figure from
+ * {@link SubscriptionSummary.expiryReminderDays} and falls back to this one.
+ */
+export const DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS = 5;
+
 /** A tier sold over a billing period — one thing an account can hold or buy. */
 export interface MembershipOffer {
   /** Which tier. */
@@ -366,16 +374,21 @@ export interface SubscriptionActionAvailability {
  * one it names is not the one this question is about.
  * @param state - The situation the account's subscription puts it in.
  * @param cancelAtPeriodEnd - Whether it is set to end at the period boundary.
- * @param _planKind - How the membership is paid for; a prepaid term has no
- *   cancel, resume or move (inner#2158, not implemented yet).
+ * @param planKind - How the membership is paid for. A prepaid term has
+ *   nothing to cancel or resume, and no plan to move while it runs: renewing
+ *   and upgrading it are {@link cardAction}'s `renew` and `upgrade`
+ *   (inner#2158).
  * @returns Which of the three actions are available.
  */
 export function subscriptionActions(
   state: SubscriptionSituation,
   cancelAtPeriodEnd: boolean,
-  _planKind: PlanKind = "auto_renewing",
+  planKind: PlanKind = "auto_renewing",
 ): SubscriptionActionAvailability {
   const actionable = holdsActionableSubscription(state);
+  if (planKind === "prepaid") {
+    return { move: actionable ? "withheld" : "offered", cancel: false, resume: false };
+  }
   return {
     move:
       state === "retrying"
@@ -409,6 +422,12 @@ export interface SubscriptionSummary {
   readonly payableInvoiceUrl: string | null;
   /** How the membership is paid for; absent means `auto_renewing` (inner#2158). */
   readonly planKind?: PlanKind;
+  /**
+   * How many days before a prepaid term ends the panel warns that it is
+   * ending, the same window the reminder is sent in; present on a prepaid
+   * term only (inner#2158).
+   */
+  readonly expiryReminderDays?: number;
 }
 
 /** What one account has spent of the two allowances counted account-wide. */
@@ -539,6 +558,18 @@ export function cardAction(input: CardActionInput): CardAction {
   const held = holds
     ? { tier: input.accountTier, period: input.heldPeriod }
     : null;
+
+  // A running prepaid term (inner#2158): the tier held renews whatever the
+  // switcher shows, a higher tier upgrades, and the free tier and every lower
+  // tier wait for the term to end. Once it has ended the rules below make
+  // every priced card a first purchase again.
+  if (held && input.planKind === "prepaid") {
+    if (input.card === "base") return "blank";
+    const step =
+      COMPARABLE_MEMBERSHIP_TIERS.indexOf(input.card) -
+      COMPARABLE_MEMBERSHIP_TIERS.indexOf(held.tier);
+    return step === 0 ? "renew" : step > 0 ? "upgrade" : "blank";
+  }
 
   // 3. The card they are on, for the period they are on.
   if (held && input.card === held.tier && input.selectedPeriod === held.period) {

@@ -21,3 +21,10 @@ export function membershipQueryKey(
 ): readonly [...typeof MEMBERSHIP_QUERY_ROOT, string | null] {
   return [...MEMBERSHIP_QUERY_ROOT, userId];
 }
+
+/**
+ * The address parameter that opens the membership panel on the studio page,
+ * as `?panel=membership` (inner#2158): the prepaid expiry reminder's renew
+ * entrance, in the bell and in the mail, leads there.
+ */
+export const MEMBERSHIP_PANEL_PARAM = 'panel';

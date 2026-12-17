@@ -121,7 +121,13 @@ export function useSubscriptionActions(
   const choose = React.useCallback(
     (offer: MembershipOffer) => {
       if (ownPending !== null) return;
-      const changing = subscription !== null && holdsActionableSubscription(subscription.state);
+      const holding = subscription !== null && holdsActionableSubscription(subscription.state);
+      // A running prepaid term has no plan to change at Stripe (inner#2158):
+      // renewing the tier held is another checkout, and only a higher tier is
+      // a change, paid on the cashier page it answers with, so it carries the
+      // address to come back to as a checkout does.
+      const prepaid = holding && subscription.planKind === 'prepaid';
+      const changing = holding && !(prepaid && offer.tier === subscription.tier);
       // `leaving` once it has sent the browser to another page: the press
       // stays waiting from then on, since a button that comes back to life
       // while the page goes is one a second tap can reach.
@@ -131,7 +137,7 @@ export function useSubscriptionActions(
         prepare: () => ({ offer, returnUrl: window.location.href }),
         send: (key, body: { offer: MembershipOffer; returnUrl: string }) =>
           changing
-            ? changeSubscriptionPlan(body.offer, key)
+            ? changeSubscriptionPlan(body.offer, key, prepaid ? body.returnUrl : undefined)
             : startSubscriptionCheckout(body.offer, body.returnUrl, key),
         onDone: (answer: PlanChange | CheckoutStart) => {
           if ('url' in answer) {

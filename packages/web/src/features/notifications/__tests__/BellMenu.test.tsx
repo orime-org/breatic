@@ -265,6 +265,7 @@ describe('BellMenu — every waiting request is a link, not a decision', () => {
       'project.join_approved',
       'project.join_rejected',
       'membership.ended',
+      'membership.expiring',
       'membership.subscription_settled',
       'membership.upgrade_incomplete',
       'storage.quota_exceeded',

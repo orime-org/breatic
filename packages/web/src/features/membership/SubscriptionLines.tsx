@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { getLocale } from '@breatic/shared';
+import { DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS, getLocale } from '@breatic/shared';
 import type { SubscriptionSummary } from '@breatic/shared';
 
+import { daysLeft } from '@web/features/membership/format';
 import { useTranslation } from '@web/i18n/use-translation';
 
 /** What to draw under the tier name. */
@@ -38,9 +39,11 @@ export const SubscriptionLines = React.memo(function SubscriptionLines({
   // runs. Same reasoning as TierComparison, which formats the price beside
   // this date and must end up in the same language.
   const locale = getLocale();
-  if (!subscription || subscription.state === 'none') return null;
-
+  if (!subscription) return null;
   const date = formatDate(subscription.currentPeriodEnd, locale);
+  if (subscription.planKind === 'prepaid') return <PrepaidLines subscription={subscription} date={date} />;
+  if (subscription.state === 'none') return null;
+
   const notice = noticeKeyFor(subscription.state);
 
   return (
@@ -68,6 +71,47 @@ export const SubscriptionLines = React.memo(function SubscriptionLines({
     </>
   );
 });
+
+/**
+ * What a prepaid term says under the tier name (inner#2158): when it ends,
+ * never a next charge, since nothing renews it; a warning once the end is
+ * inside the reminder window; and, after it ended, which tier ended when.
+ * @param props - The term and its end date.
+ * @param props.subscription - The prepaid term.
+ * @param props.date - Its end, already formatted, or null.
+ * @returns The lines, or nothing.
+ */
+function PrepaidLines({
+  subscription,
+  date,
+}: {
+  subscription: SubscriptionSummary;
+  date: string | null;
+}): React.JSX.Element | null {
+  const t = useTranslation();
+  if (!date || subscription.currentPeriodEnd === null) return null;
+  if (subscription.state === 'none') {
+    return (
+      <div className='text-sm text-muted-foreground' data-testid='subscription-ended-line'>
+        {t('membership.prepaid.endedOn', { tier: t(`membership.tier.${subscription.tier}`), date })}
+      </div>
+    );
+  }
+  const days = daysLeft(subscription.currentPeriodEnd);
+  const reminderDays = subscription.expiryReminderDays ?? DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS;
+  return (
+    <>
+      <div className='text-sm text-muted-foreground' data-testid='subscription-billing-line'>
+        {t('membership.prepaid.expiresOn', { date })}
+      </div>
+      {days <= reminderDays ? (
+        <div className='text-sm text-foreground-secondary' data-testid='subscription-notice'>
+          {t('membership.prepaid.expiringSoon', { days })}
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 /**
  * The line about the money.

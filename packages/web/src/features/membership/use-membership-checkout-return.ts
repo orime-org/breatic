@@ -91,6 +91,13 @@ export function useMembershipCheckoutReturn(): void {
         });
       }
 
+      // A prepaid order that could no longer be fulfilled was paid back
+      // (inner#2158); whatever the account holds now is not what was bought.
+      if (membership.outcome === 'reversed') {
+        toast.error(t('membership.checkout.reversed'));
+        return;
+      }
+
       const held = membership.subscription;
       if (
         held &&

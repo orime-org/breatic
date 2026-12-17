@@ -87,7 +87,7 @@ export function BuySection({ overview }: BuySectionProps): React.JSX.Element {
         </div>
       )}
       <Footnote data-testid='buy-tax-notice'>
-        {t('credits.buy.taxNotice')}
+        {t(packs.data?.taxIncluded === true ? 'credits.buy.taxIncludedNotice' : 'credits.buy.taxNotice')}
       </Footnote>
       <Footnote data-testid='buy-assign-notice'>
         {t('credits.buy.assignNotice')}
@@ -106,6 +106,7 @@ export function BuySection({ overview }: BuySectionProps): React.JSX.Element {
         pack={chosen}
         refundLines={packs.data?.refundLines ?? []}
         consentText={packs.data?.consentText ?? ''}
+        taxIncluded={packs.data?.taxIncluded === true}
         onOpenChange={close}
       />
     </Section>

@@ -70,6 +70,8 @@ interface BuyConfirmDialogProps {
    * wording shown and the wording recorded come from the same place.
    */
   consentText: string;
+  /** Whether the price includes tax (inner#2158). */
+  taxIncluded: boolean;
   /** Called when the dialog closes itself. */
   onOpenChange: (open: boolean) => void;
 }
@@ -84,7 +86,7 @@ interface BuyConfirmDialogProps {
  * the buyer and paying — showing the sentence somewhere they can walk past is
  * not the same as their agreeing to it.
  *
- * It states the pack, what lands, and that the price excludes tax — the three
+ * It states the pack, what lands, and whether the price includes tax — the three
  * things a buyer would otherwise first learn on somebody else's page.
  *
  * The rule itself is here as well as on the screen behind, because a modal
@@ -100,6 +102,7 @@ interface BuyConfirmDialogProps {
  * @param props.pack - The chosen pack, or null when closed.
  * @param props.refundLines - The refund rule, in the user's language.
  * @param props.consentText - The sentence the tick stands for.
+ * @param props.taxIncluded - Whether the price includes tax.
  * @param props.onOpenChange - Called when the dialog closes itself.
  * @returns The dialog.
  */
@@ -107,6 +110,7 @@ export function BuyConfirmDialog({
   pack,
   refundLines,
   consentText,
+  taxIncluded,
   onOpenChange,
 }: BuyConfirmDialogProps): React.JSX.Element {
   const t = useTranslation();
@@ -138,7 +142,9 @@ export function BuyConfirmDialog({
         <DialogHeader>
           <DialogTitle>{t('credits.buy.confirmTitle')}</DialogTitle>
           <DialogDescription data-testid='confirm-tax-note'>
-            {t('credits.buy.confirmTax')}
+            {taxIncluded && pack !== null
+              ? t('credits.buy.confirmTaxIncluded', { amount: formatMoney(pack.priceCents, pack.currency) })
+              : t('credits.buy.confirmTax')}
           </DialogDescription>
         </DialogHeader>
 
