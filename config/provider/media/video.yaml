@@ -1911,6 +1911,92 @@ models:
           base_price: 100000
           formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 600]); $rate := (target_resolution = "4k" ? 300000 : target_resolution = "2k" ? 250000 : target_resolution = "1080p" ? 200000 : 100000); $billed_duration / 5 * $rate)}'
           discount_rate: 100
+  video-restorer:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/video-restorer
+        prompt_field: prompt
+        params:
+          mode:
+            field: mode
+          target_resolution:
+            field: target_resolution
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 120]); $rate := (target_resolution = "1080p" ? 100000 : target_resolution = "480p" ? 20000 : 40000); $billed_duration * $rate)}'
+          discount_rate: 100
+  flashvsr:
+    rejects:
+      - when: get_duration(video) > 600
+        limit: { field: video, measure: seconds, max: 600 }
+        reason: "WaveSpeed FlashVSR video: Max clip length per job: up to 10 minutes"
+        source: https://wavespeed.ai/models/wavespeed-ai/flashvsr
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/flashvsr
+        params:
+          target_resolution:
+            field: target_resolution
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 18000
+          formula: '{"total_price": ($billed_duration := $max([$ceil(get_duration(video)), 3]); $rate := (target_resolution = "4k" ? 160000 : target_resolution = "2k" ? 120000 : target_resolution = "720p" ? 60000 : 90000); $billed_duration / 5 * $rate)}'
+          discount_rate: 100
+  flux-3-video-upscale:
+    rejects:
+      - when: get_duration(video) > 20
+        limit: { field: video, measure: seconds, max: 20 }
+        reason: 'FLUX.3 video upscale video: "MP4 video to upscale. Maximum duration: 20 seconds. Maximum file size: 50 MB."'
+        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
+      - when: upscale_factor < 1.5 or upscale_factor > 3
+        reason: 'FLUX.3 video upscale upscale_factor: "Range: 1.5 to 3"'
+        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: black-forest-labs/flux-3/video-upscale
+        prompt_field: prompt
+        params:
+          creativity:
+            field: creativity
+          upscale_factor:
+            field: upscale_factor
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 830000
+          formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 20]) * (creativity = 0 ? 590000 : 830000)}'
+          discount_rate: 100
+  p-video-replace:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: pruna-ai/p-video/replace
+        prompt_field: prompt
+        params:
+          fps:
+            field: fps
+          images:
+            field: images
+          resolution:
+            field: resolution
+          save_audio:
+            field: save_audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 30000
+          formula: '{"total_price": $max([$ceil(get_duration(video)), 1]) * (resolution = "1080p" ? 60000 : 30000)}'
+          discount_rate: 100
   rife-interpolation:
     upstreams:
       - upstream: wavespeed

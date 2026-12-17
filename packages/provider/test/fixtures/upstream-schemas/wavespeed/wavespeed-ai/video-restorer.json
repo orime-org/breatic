@@ -1,0 +1,45 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "mode": [
+      {
+        "type": "string",
+        "enum": [
+          "decompress",
+          "deblur",
+          "old_film"
+        ],
+        "default": "decompress"
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "seed": [
+      {
+        "type": "integer"
+      }
+    ],
+    "target_resolution": [
+      {
+        "type": "string",
+        "enum": [
+          "480p",
+          "720p",
+          "1080p"
+        ],
+        "default": "720p"
+      }
+    ],
+    "video": [
+      {
+        "type": "string"
+      }
+    ]
+  },
+  "required": [
+    "video"
+  ]
+}

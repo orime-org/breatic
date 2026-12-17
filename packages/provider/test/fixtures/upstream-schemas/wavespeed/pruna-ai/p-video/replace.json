@@ -1,0 +1,62 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "fps": [
+      {
+        "type": "string",
+        "enum": [
+          "original",
+          "24",
+          "48"
+        ],
+        "default": "original"
+      }
+    ],
+    "images": [
+      {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "resolution": [
+      {
+        "type": "string",
+        "enum": [
+          "720p",
+          "1080p"
+        ],
+        "default": "720p"
+      }
+    ],
+    "save_audio": [
+      {
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "video": [
+      {
+        "type": "string"
+      }
+    ]
+  },
+  "required": [
+    "images",
+    "video"
+  ]
+}

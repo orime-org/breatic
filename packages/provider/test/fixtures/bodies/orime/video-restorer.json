@@ -1,0 +1,25 @@
+{
+  "model": "video-restorer",
+  "upstream": "orime",
+  "model_id": "video-restorer",
+  "runs": [
+    {
+      "params": {
+        "mode": "decompress",
+        "target_resolution": "720p",
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "video-restorer",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "mode": "decompress",
+          "target_resolution": "720p",
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

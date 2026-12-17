@@ -147,6 +147,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { prompt: "p", duration: 5, size: "480*832" }, usd: 0.3 },
     { input: { prompt: "p", duration: 10, size: "480*832" }, usd: 0.45 },
   ],
+  "bria/extract-object": [{ input: {}, usd: 0.02 }],
+  "bria/increase-resolution": [{ input: { desired_increase: 4 }, usd: 0.04 }],
   "bria/remove-background": [{ input: {}, usd: 0.018 }],
   "bytedance/avatar-omni-human-1.5": [{ input: { audio: "a" }, durations: { audio: [10] }, usd: 1.6 }],
   "bytedance/dreamactor-v2": [{ input: { video: "v" }, durations: { video: [10] }, usd: 0.5 }],
@@ -275,6 +277,16 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "2k", images: urls(10) }, usd: 0.115 },
   ],
   "bytedance/seedance-2.5/video-extend": [{ input: { resolution: "480p", video: "v" }, durations: { video: [5] }, usd: 1.1 }],
+  "black-forest-labs/flux-3/video-upscale": [
+    { input: { creativity: 1, video: "v" }, durations: { video: [10] }, usd: 8.3 },
+    { input: { creativity: 0, video: "v" }, durations: { video: [10] }, usd: 5.9 },
+    { input: { creativity: 1, video: "v" }, durations: { video: [25] }, usd: 16.6 },
+  ],
+  "clarity-ai/flux-upscaler": [
+    { input: { target_megapixels: 4 }, usd: 0.2 },
+    { input: { target_megapixels: 16 }, usd: 0.6 },
+    { input: { target_megapixels: 64 }, usd: 3.2 },
+  ],
   "clarity-ai/pro-upscaler": [
     { input: { target_megapixels: 4 }, usd: 0.12 },
     { input: { target_megapixels: 16 }, usd: 0.48 },
@@ -459,6 +471,20 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { text: text(300) }, usd: 0.015 },
   ],
   "wavespeed-ai/rife": [{ input: { video: "v" }, durations: { video: [10] }, usd: 0.1 }],
+  "pruna-ai/p-video/replace": [
+    { input: { resolution: "720p", video: "v" }, durations: { video: [10] }, usd: 0.3 },
+    { input: { resolution: "1080p", video: "v" }, durations: { video: [20] }, usd: 1.2 },
+  ],
+  "wavespeed-ai/flashvsr": [
+    { input: { target_resolution: "1080p", video: "v" }, durations: { video: [5] }, usd: 0.09 },
+    { input: { target_resolution: "4k", video: "v" }, durations: { video: [10] }, usd: 0.32 },
+    { input: { target_resolution: "720p", video: "v" }, durations: { video: [1] }, usd: 0.036 },
+  ],
+  "wavespeed-ai/video-restorer": [
+    { input: { target_resolution: "720p", video: "v" }, durations: { video: [1] }, usd: 0.12 },
+    { input: { target_resolution: "480p", video: "v" }, durations: { video: [10] }, usd: 0.2 },
+    { input: { target_resolution: "1080p", video: "v" }, durations: { video: [300] }, usd: 12 },
+  ],
   "wavespeed-ai/seedvr2/video": [
     { input: { target_resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 0.1 },
     { input: { target_resolution: "4k", video: "v" }, durations: { video: [5] }, usd: 0.3 },

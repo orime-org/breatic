@@ -175,6 +175,10 @@ export interface ParamDescriptor {
   max_total_duration?: number;
   /** The largest file the model takes here, in bytes (inner#1305). */
   max_bytes?: number;
+  /** The largest result the model makes, in pixels, for a param that multiplies the source's size (inner#2441). */
+  max_result_pixels?: number;
+  /** The file containers the model takes, by extension (inner#2441). */
+  containers?: readonly string[];
   /** The fewest entries a run takes; the panel keeps rows up to it. */
   min_items?: number;
   /** Another param this one stands in for: when this one is sent, that one is not. */
@@ -568,6 +572,8 @@ const paramDescriptorSchema = z
     max_items: z.number().optional().catch(undefined),
     max_total_duration: z.number().optional().catch(undefined),
     max_bytes: z.number().optional().catch(undefined),
+    max_result_pixels: z.number().optional().catch(undefined),
+    containers: z.array(z.string()).optional().catch(undefined),
     min_items: z.number().optional().catch(undefined),
     replaces: z.string().optional().catch(undefined),
     fields: z.record(z.string(), itemFieldSchema).optional().catch(undefined),

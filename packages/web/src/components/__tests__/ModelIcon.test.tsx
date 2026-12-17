@@ -33,6 +33,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'bria',
       'clarity',
       'elevenlabs',
+      'flashvsr',
       'flux',
       'gemini',
       'hunyuan',
@@ -48,6 +49,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'mureka',
       'nano-banana',
       'openai',
+      'pruna',
       'qwen',
       'recraft',
       'rife',
@@ -57,6 +59,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'sourceful',
       'suno',
       'sync',
+      'video-restorer',
       'vocal-isolator',
       'xai',
     ]);
