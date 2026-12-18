@@ -1625,7 +1625,7 @@
       "model-catalog:descriptions.kling-v4.0-flash-reference-to-video",
       "model-catalog:descriptions.lyria-3-pro-music",
       "model-catalog:descriptions.minimax-h3-reference-to-video",
-      "model-catalog:descriptions.muse-image-edit",
+      "model-catalog:descriptions.muse-image-2-edit",
       "model-catalog:descriptions.nano-banana-3-edit",
       "model-catalog:descriptions.seedance-2.5-flash-text-to-video",
       "model-catalog:descriptions.seedance-2.5-text-to-video",
@@ -9633,7 +9633,7 @@
       "canvas.template.mv-style-sheet.description",
       "chat.agent.roleDesc.director",
       "chat.empty.role.art_director.intro",
-      "model-catalog:descriptions.muse-image-edit",
+      "model-catalog:descriptions.muse-image-2-edit",
       "model-catalog:descriptions.recraft-v4-style-text-to-image"
     ],
     "approved": {

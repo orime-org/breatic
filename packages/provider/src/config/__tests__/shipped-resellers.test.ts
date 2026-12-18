@@ -343,6 +343,7 @@ describe("the limits a reseller states beyond its schema", () => {
     // Measured on WaveSpeed (2026-11-07): lyrics, prompt and melody failed; lyrics and melody completed.
     ["mureka-v9.5-generate-song", { prompt: "a song", params: { compose_from: "melody", lyrics: "la", melody: URL_A }, durations: { melody: [10] } }, { params: { compose_from: "melody", lyrics: "la", melody: URL_A }, durations: { melody: [10] } }, "combination"],
     ["mureka-v9.5-generate-bgm", { prompt: "x".repeat(1025) }, { prompt: "x".repeat(1024) }, "1024"],
+    ["muse-image-2-edit", { prompt: "a fox", params: { images: Array.from({ length: 11 }, () => URL_A) } }, { prompt: "a fox", params: { images: Array.from({ length: 10 }, () => URL_A) } }, "at most 10 input images"],
     ["elevenlabs-voice-changer", { params: { audio: URL_A, voice_id: "Aria" }, durations: { audio: [301] } }, { params: { audio: URL_A, voice_id: "Aria" }, durations: { audio: [300] } }, "300 seconds"],
     ["dreamactor-v2", { params: { image: URL_A, video: URL_A }, durations: { video: [31] } }, { params: { image: URL_A, video: URL_A }, durations: { video: [30] } }, "30 seconds"],
     ["minimax-voice-clone", { prompt: "hi", params: { audio: URL_A }, durations: { audio: [9] } }, { prompt: "hi", params: { audio: URL_A }, durations: { audio: [10] } }, "10 seconds"],

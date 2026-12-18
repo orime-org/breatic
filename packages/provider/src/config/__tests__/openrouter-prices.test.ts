@@ -140,6 +140,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k" }, usd: line("output_image", "4k") },
   ],
   "krea-v2-large-text-to-image": [{ input: {}, usd: line("output_image") }],
+  "muse-image-2-text-to-image": [{ input: {}, usd: line("output_image") }],
+  "muse-image-2-edit": [{ input: { input_references: [{ type: "image_url", image_url: { url: "https://cdn.example/a.png" } }] }, usd: line("output_image") }],
   "recraft-v4-style-text-to-image": [{ input: { input_references: urls(3) }, usd: (f) => line("output_image")(f) + line("input_reference")(f) }],
   "seedream-v4.5-edit": [{ input: { input_references: urls(1) }, usd: (f) => line("output_image")(f) + line("input_image")(f) }],
   "nano-banana-pro-edit-ultra": [

@@ -41,6 +41,9 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
  * so their WaveSpeed field is checked on its own in `body-fixture.test.ts`.
  */
 export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
+  // inner#2438: Muse Image 2, after the freeze.
+  "muse-image-2-text-to-image": ["aspect_ratio", "resolution", "output_format"],
+  "muse-image-2-edit": ["aspect_ratio", "images", "resolution", "output_format"],
   // MiniMax's language_boost, with the official values (platform.minimax.io speech-t2a-http).
   "minimax-speech-2.8-hd": ["language_boost"],
   // A model main added after the freeze (inner#1825): a voice described in words.

@@ -1,0 +1,31 @@
+{
+  "model": "muse-image-2-edit",
+  "upstream": "orime",
+  "model_id": "muse-image-2-edit",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "auto",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "2k",
+        "output_format": "png"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "muse-image-2-edit",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "aspect_ratio": "auto",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "resolution": "2k",
+          "output_format": "png"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

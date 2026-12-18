@@ -777,37 +777,186 @@ models:
             base_price: 65000
             formula: '{"total_price": ($t := {"low": {"1k": 45000, "2k": 75000, "4k": 115000}, "medium": {"1k": 65000, "2k": 115000, "4k": 195000}, "high": {"1k": 75000, "2k": 135000, "4k": 225000}, "xhigh": {"1k": 125000, "2k": 225000, "4k": 395000}, "max": {"1k": 265000, "2k": 485000, "4k": 865000}}; $lookup($lookup($t, quality), resolution) + ($count(input_references) - 1) * 15000)}'
             discount_rate: 100
-  muse-image-edit:
+  muse-image-2-text-to-image:
     upstreams:
       - upstream: wavespeed
         weight: 1
-        model_id: meta/muse-image/edit
+        model_id: meta/muse-image-2/text-to-image
         prompt_field: prompt
         params:
           aspect_ratio:
             field: aspect_ratio
             supported:
-              - auto
-              - 21:9
-              - 16:9
-              - 4:3
-              - 3:2
-              - 1:1
-              - 2:3
-              - 3:4
-              - 9:16
+              - "1:1"
+              - "3:2"
+              - "2:3"
+              - "4:3"
+              - "3:4"
+              - "16:9"
+              - "9:16"
+              - "21:9"
+              - "9:21"
+              - "4:1"
+              - "1:4"
+          resolution:
+            field: resolution
+          output_format:
+            field: output_format
+        # WaveSpeed charges $0.012 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/text-to-image).
+        pricing:
+          kind: formula
+          base_price: 12000
+          formula: ""
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: meta/muse-image-2
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            supported:
+              - "1:1"
+              - "1:2"
+              - "1:3"
+              - "1:4"
+              - "2:1"
+              - "2:3"
+              - "3:1"
+              - "2.35:1"
+              - "3:2"
+              - "3:4"
+              - "4:1"
+              - "4:3"
+              - "4:5"
+              - "5:2"
+              - "5:4"
+              - "5:7"
+              - "7:5"
+              - "9:16"
+              - "16:9"
+              - "9:19.5"
+              - "19.5:9"
+              - "9:20"
+              - "20:9"
+              - "9:21"
+              - "21:9"
+          output_format:
+            field: output_format
+        fixed:
+          provider.only:
+            - meta
+        drops:
+          resolution:
+            values: ["2k"]
+            equivalent: "OpenRouter's image API takes an aspect ratio and no size; given no size, Meta draws up to about 2.6 million pixels, 1600x1600 for a square (dev.meta.ai/docs/muse-image.md, Choose a size), nearer 2K than 1K"
+        # OpenRouter's Meta endpoint charges $0.01 an output image (images/models/meta/muse-image-2/endpoints).
+        pricing:
+          kind: formula
+          base_price: 10000
+          formula: ""
+          discount_rate: 100
+  muse-image-2-edit:
+    rejects:
+      - when: $count(images) > 10
+        reason: "Muse Image 2: at most 10 input images"
+        source: https://dev.meta.ai/docs/muse-image.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-image-2/edit
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            supported:
+              - "auto"
+              - "1:1"
+              - "3:2"
+              - "2:3"
+              - "4:3"
+              - "3:4"
+              - "16:9"
+              - "9:16"
+              - "21:9"
+              - "9:21"
+              - "4:1"
+              - "1:4"
             absent_value: auto
           images:
             field: images
+          resolution:
+            field: resolution
           output_format:
             field: output_format
         drops:
           style_images: "*"
         mentions:
-          images: image {n}
+          images: "@Image{n}"
+        # WaveSpeed charges $0.012 an image at 1k and 2k alike (wavespeed.ai/models/meta/muse-image-2/edit).
         pricing:
           kind: formula
-          base_price: 11000
+          base_price: 12000
+          formula: ""
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: meta/muse-image-2
+        api: image
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            supported:
+              - "auto"
+              - "1:1"
+              - "1:2"
+              - "1:3"
+              - "1:4"
+              - "2:1"
+              - "2:3"
+              - "3:1"
+              - "2.35:1"
+              - "3:2"
+              - "3:4"
+              - "4:1"
+              - "4:3"
+              - "4:5"
+              - "5:2"
+              - "5:4"
+              - "5:7"
+              - "7:5"
+              - "9:16"
+              - "16:9"
+              - "9:19.5"
+              - "19.5:9"
+              - "9:20"
+              - "20:9"
+              - "9:21"
+              - "21:9"
+            absent_value: auto
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          output_format:
+            field: output_format
+        fixed:
+          provider.only:
+            - meta
+        drops:
+          style_images: "*"
+          resolution:
+            values: ["2k"]
+            equivalent: "OpenRouter's image API takes an aspect ratio and no size; given no size, Meta draws up to about 2.6 million pixels, 1600x1600 for a square (dev.meta.ai/docs/muse-image.md, Choose a size), nearer 2K than 1K"
+        mentions:
+          images: "@Image{n}"
+        # OpenRouter's Meta endpoint charges $0.01 an output image (images/models/meta/muse-image-2/endpoints).
+        pricing:
+          kind: formula
+          base_price: 10000
           formula: ""
           discount_rate: 100
   nano-banana-3-edit:

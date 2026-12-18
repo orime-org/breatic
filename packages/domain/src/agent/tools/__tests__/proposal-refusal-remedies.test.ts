@@ -239,8 +239,8 @@ function NOTES(count: number): (typeof NOTE)[] {
   return Array.from({ length: count }, () => NOTE);
 }
 
-/** The values Muse Image Edit has a control for. */
-const MUSE_SETTABLE = ["aspect_ratio"];
+/** The values Muse Image 2 edit has a control for. */
+const MUSE_SETTABLE = ["aspect_ratio", "resolution"];
 
 /** A note to generate a node first. */
 const GEN_FIRST = { slot: { kind: "note" as const, label: "Generate Still first" } };
