@@ -160,7 +160,7 @@ describe("model tools against the catalog", () => {
     for (const name of names) {
       const model = catalog().get(name);
       expect(model, name).toBeDefined();
-      const modes = [model!.mode].flat();
+      const modes = [model!.mode ?? []].flat();
       expect(modes.filter((mode) => generating.has(mode)), name).toEqual([]);
     }
   });
