@@ -18,7 +18,7 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 
-import { holdsActionableSubscription } from '@breatic/shared';
+import { PREPAID_CONFIRM_UNSETTLED_REASON, holdsActionableSubscription } from '@breatic/shared';
 
 import { confirmMembershipCheckout } from '@web/data/api/subscription';
 import { ApiException } from '@web/data/api/types';
@@ -74,10 +74,10 @@ export function useMembershipCheckoutReturn(): void {
       try {
         membership = await confirmMembershipCheckout(sessionId);
       } catch (err) {
-        // A 503 is the billing service saying the payment is not confirmed
-        // yet (inner#2158): it is still going through, and the panel shows it
-        // once it settles.
-        if (err instanceof ApiException && err.status === 503) {
+        // A prepaid confirm that cannot tell yet whether the payment went
+        // through says so (inner#2158): it is still going through, and the
+        // panel shows it once it settles.
+        if (err instanceof ApiException && err.reason === PREPAID_CONFIRM_UNSETTLED_REASON) {
           toast.info(t('membership.checkout.processing'));
           return;
         }
