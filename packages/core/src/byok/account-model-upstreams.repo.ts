@@ -7,7 +7,7 @@
  * a model without one runs on the deployment's keys.
  */
 
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { currentModelName, retiredNamesOf, type AccountModelUpstream } from "@breatic/shared";
 import { db, type DbTx } from "@core/db/client.js";
 import { lockAccountRow } from "@core/auth/membership.repo.js";
@@ -67,43 +67,58 @@ function namesOf(model: string): string[] {
   return [model, ...retiredNamesOf(model)];
 }
 
+/** A stored choice with what deciding a model's choice needs: its name, when it was made and whether it is live. */
+type StoredChoice = AccountModelUpstream & { deletedAt: Date | null };
+
 /**
- * The upstream an account chose for a model: the live choice under its current name, else the latest one saved under
- * a name retired into it (inner#2438).
+ * A model's choice among the rows saved under its current name and the names retired into it (inner#2438): the live
+ * row under its current name; else the latest live row under a retired name made after every row its current name ever
+ * had, live or deleted, so a choice the user replaced or cleared under the current name never comes back.
+ * @param model - The catalog model's current name.
+ * @param rows - Its rows under every name, live and deleted.
+ * @returns The choice, or undefined when the model runs on the deployment's keys.
+ */
+function choiceAmong(model: string, rows: readonly StoredChoice[]): StoredChoice | undefined {
+  const current = rows.filter((row) => row.model === model);
+  const live = current.find((row) => row.deletedAt === null);
+  if (live !== undefined) return live;
+  const since = Math.max(-Infinity, ...current.map((row) => row.createdAt.getTime()));
+  return rows
+    .filter((row) => row.model !== model && row.deletedAt === null && row.createdAt.getTime() > since)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+}
+
+const storedColumns = { ...entityColumns, deletedAt: accountModelUpstreams.deletedAt };
+
+/**
+ * The upstream an account chose for a model, read as `choiceAmong` reads it.
  * @param userId - The account.
  * @param model - The catalog model.
  * @returns The upstream, or null when the model runs on the deployment's keys.
  */
 export async function modelUpstreamFor(userId: string, model: string): Promise<string | null> {
   const rows = await db
-    .select({ upstream: accountModelUpstreams.upstream })
+    .select(storedColumns)
     .from(accountModelUpstreams)
-    .where(and(eq(accountModelUpstreams.userId, userId), inArray(accountModelUpstreams.model, namesOf(model)), isNull(accountModelUpstreams.deletedAt)))
-    .orderBy(desc(sql`${accountModelUpstreams.model} = ${model}`), desc(accountModelUpstreams.updatedAt))
-    .limit(1);
-  return rows[0]?.upstream ?? null;
+    .where(and(eq(accountModelUpstreams.userId, userId), inArray(accountModelUpstreams.model, namesOf(model))));
+  return choiceAmong(model, rows)?.upstream ?? null;
 }
 
 /**
- * Every live choice of an account, one per model under its current name: a choice saved under a retired name counts for
- * its replacement, the one under the current name first, else the latest (inner#2438).
+ * Every choice of an account, one per model under its current name, read as `choiceAmong` reads it.
  * @param userId - The account.
  * @returns The choices, by model.
  */
 export async function liveModelUpstreamsFor(userId: string): Promise<AccountModelUpstream[]> {
-  const rows = await db
-    .select(entityColumns)
-    .from(accountModelUpstreams)
-    .where(and(eq(accountModelUpstreams.userId, userId), isNull(accountModelUpstreams.deletedAt)))
-    .orderBy(desc(accountModelUpstreams.updatedAt));
-  const byModel = new Map<string, AccountModelUpstream>();
-  for (const row of rows) {
-    const model = currentModelName(row.model);
-    const held = byModel.get(model);
-    // Rows come newest first, so the first one kept for a model is its latest; one under the current name replaces it.
-    if (held === undefined || (row.model === model && held.model !== model)) byModel.set(model, row);
+  const rows = await db.select(storedColumns).from(accountModelUpstreams).where(eq(accountModelUpstreams.userId, userId));
+  const byModel = new Map<string, StoredChoice[]>();
+  for (const row of rows) byModel.set(currentModelName(row.model), [...(byModel.get(currentModelName(row.model)) ?? []), row]);
+  const choices: AccountModelUpstream[] = [];
+  for (const [model, held] of byModel) {
+    const choice = choiceAmong(model, held);
+    if (choice !== undefined) choices.push({ id: choice.id, userId: choice.userId, model, upstream: choice.upstream, createdAt: choice.createdAt, updatedAt: choice.updatedAt });
   }
-  return [...byModel.entries()].map(([model, row]) => ({ ...row, model })).sort((a, b) => a.model.localeCompare(b.model));
+  return choices.sort((a, b) => a.model.localeCompare(b.model));
 }
 
 /**
