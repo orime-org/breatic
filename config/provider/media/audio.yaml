@@ -37,7 +37,7 @@ models:
   mureka-v9.5-generate-song:
     rejects:
       - when: $exists(melody) and ($exists(prompt) or $exists(song) or $exists(vocal))
-        reason: "Mureka song/generate melody_id: does not support combination with other control options (WaveSpeed refused lyrics, prompt and melody on 2026-11-07)"
+        reason: "Mureka song/generate melody_id: does not support combination with other control options (lyrics, prompt and melody together were refused on 2026-11-07)"
         source: https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html
       - when: $exists(lyrics) and $length(prompt) > 1024
         limit: { field: prompt, measure: characters, max: 1024 }
