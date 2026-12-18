@@ -473,6 +473,7 @@ export function renderProductGuide(): string {
   // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
   const sampleCanvas = "Board";
   const sampleNode = "Hero";
+  const sampleFinal = "Kling 4.5 Preview";
   const sampleSource = "Sketch";
   const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
   // The sample address the box shown after another window signs in names (inner#2399).
@@ -1521,8 +1522,8 @@ export function renderProductGuide(): string {
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
       `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} offers the final's resolutions to pick from, or names the one there is beside ` +
       `the title (${finalResolutions}), shows the estimate and ` +
-      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note"))} ` +
-      "under it; the final lands on the same node as its new content, the draft stays in its history and can be put " +
+      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note", { model: sampleFinal }))} ` +
+      "under it, which names the model the draft's final is made with, whatever model the panel now shows; the final lands on the same node as its new content, the draft stays in its history and can be put " +
       `back. An expired draft's strip reads ${quoted(t("canvas.generatePanel.draftFinal.expired"))} and its button cannot ` +
       "be pressed.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +

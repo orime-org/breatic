@@ -22,6 +22,9 @@ import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/
 import { submitGeneration, useGenerating } from '@web/spaces/canvas/generate/submit-generation';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 
+/** Stands in for the model name in the note's message, so the name can be drawn on its own. */
+const MODEL_MARK = '\u2063';
+
 /** Props of {@link DraftFinalStrip}. */
 interface DraftFinalStripProps {
   projectId: string;
@@ -71,6 +74,8 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
   );
   const { creditText, creditDetail } = useRunCheck(finalModel, estimateInput, creditMultiplier, projectId);
   const running = useGenerating(spaceId, nodeId);
+  // The final model's name stands out in the sentence: the message is formatted around a marker and split there.
+  const [noteBefore, noteAfter = ''] = t('canvas.generatePanel.draftFinal.note', { model: MODEL_MARK }).split(MODEL_MARK);
 
   const onFinal = React.useCallback((): void => {
     if (!mayRun()) return;
@@ -121,7 +126,9 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
           </Button>
         </div>
       </div>
-      <p className='mt-1.5 text-xs text-muted-foreground'>{t('canvas.generatePanel.draftFinal.note')}</p>
+      <p data-testid='draft-final-note' className='mt-1.5 text-xs text-muted-foreground'>
+        {noteBefore}<span className='font-medium text-foreground'>{finalModel.display_name ?? finalModel.name}</span>{noteAfter}
+      </p>
     </div>
   );
 });

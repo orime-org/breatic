@@ -103,6 +103,7 @@ function messageCalls(): MessageCall[] {
     draftDays: getNodeTaskConfig().draft_valid_days,
     sampleCanvas: "Board",
     sampleNode: "Hero",
+    sampleFinal: "Kling 4.5 Preview",
     sampleAgent: "Scout",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
