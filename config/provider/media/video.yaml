@@ -2273,7 +2273,7 @@ models:
     rejects:
       - when: get_duration(video) > 120
         limit: { field: video, measure: seconds, max: 120 }
-        reason: "WaveSpeed Video Restorer video: up to 2 minutes is processed (longer input is truncated)"
+        reason: "Video Restorer video: up to 2 minutes is processed (longer input is truncated)"
         source: https://wavespeed.ai/models/wavespeed-ai/video-restorer/llms.txt
     upstreams:
       - upstream: wavespeed
@@ -2296,7 +2296,7 @@ models:
     rejects:
       - when: get_duration(video) > 600
         limit: { field: video, measure: seconds, max: 600 }
-        reason: "WaveSpeed FlashVSR video: Max clip length per job: up to 10 minutes"
+        reason: "FlashVSR video: Max clip length per job: up to 10 minutes"
         source: https://wavespeed.ai/models/wavespeed-ai/flashvsr
     upstreams:
       - upstream: wavespeed
