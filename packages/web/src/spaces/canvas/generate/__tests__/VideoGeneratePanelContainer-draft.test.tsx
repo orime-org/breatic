@@ -341,6 +341,22 @@ describe('a draft holds the resolution at 480p (acceptance 1; design 5.4 forced 
     expect(pill.textContent).not.toContain('1080p');
   });
 
+  it('says beside 480p that it makes no final while the switch is off, and drops the note once it is on (visual review, inner#2425)', async () => {
+    await openPanel(seedanceNode({ draft: false, resolution: '720p' }));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    const note = await screen.findByTestId('generate-video-resolution-note-480p');
+    expect(note.textContent).toContain('480p');
+    fireEvent.click(screen.getByTestId('generate-param-draft-toggle'));
+    await waitFor(() => expect(screen.queryByTestId('generate-video-resolution-note-480p')).toBeNull());
+  });
+
+  it('writes no 480p note where the switch is not shown', async () => {
+    await openPanel(seedanceNode({ draft: false }), plan(), catalog({ ...SEEDANCE, availability: DIRECT }));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    await screen.findByTestId('generate-video-resolution-option-720p');
+    expect(screen.queryByTestId('generate-video-resolution-note-480p')).toBeNull();
+  });
+
   it('leaves the resolution as picked with the switch off', async () => {
     await openPanel(seedanceNode({ draft: false, resolution: '1080p' }));
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
@@ -369,6 +385,20 @@ describe('the strip of a Kling 4.5 draft makes the Kling 4.5 final (inner#2425)'
     const strip = await screen.findByTestId('draft-final-strip');
     expect(within(strip).queryByText('4K')).toBeNull();
     await waitFor(() => expect(estimated.filter((e) => e.model === KLING_FINAL).at(-1)?.params).toEqual({ resolution: '1080p', duration: 12 }));
+  });
+
+  it('writes the one resolution the Kling final makes as text beside the title, with no option to press (visual review, inner#2425)', async () => {
+    await openPanel({ draft: klingDraft }, plan(), served);
+    const strip = await screen.findByTestId('draft-final-strip');
+    expect(within(strip).queryByTestId('draft-final-resolution')).toBeNull();
+    expect(within(strip).getByTestId('draft-final-resolution-fixed').textContent).toContain('1080p');
+  });
+
+  it('keeps the options for a final that makes more than one resolution', async () => {
+    await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
+    const strip = await screen.findByTestId('draft-final-strip');
+    expect(within(strip).getByTestId('draft-final-resolution')).toBeInTheDocument();
+    expect(within(strip).queryByTestId('draft-final-resolution-fixed')).toBeNull();
   });
 
   it('sends the Kling final for the draft the node shows', async () => {

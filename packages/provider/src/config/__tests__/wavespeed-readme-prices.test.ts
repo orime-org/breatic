@@ -349,6 +349,18 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "meta/muse-video-2/text-to-video": [{ input: { duration: 5 }, usd: 0.44 }, { input: { duration: 30 }, usd: 2.64 }],
   "meta/muse-video-2/image-to-video": [{ input: { duration: 10 }, usd: 0.88 }],
   "meta/muse-video-2/reference-to-video": [{ input: { duration: 20, reference_images: urls(3) }, usd: 1.76 }],
+  // inner#2425: PixVerse V7 at its pages' table, $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k;
+  // reference video seconds are billed with the output's.
+  "pixverse/pixverse-v7/text-to-video": [
+    { input: { resolution: "480p", duration: 5 }, usd: 0.2 },
+    { input: { resolution: "2k", duration: 10 }, usd: 3 },
+    { input: { resolution: "1080p", duration: 60 }, usd: 9.6 },
+  ],
+  "pixverse/pixverse-v7/image-to-video": [{ input: { resolution: "720p", duration: 5 }, usd: 0.4 }],
+  "pixverse/pixverse-v7/reference-to-video": [
+    { input: { resolution: "720p", duration: 5, images: urls(1) }, usd: 0.4 },
+    { input: { resolution: "480p", duration: 5, videos: urls(1) }, durations: { videos: [7] }, usd: 0.48 },
+  ],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
     { input: { resolution: "720p", duration: 10 }, usd: 1.57 },

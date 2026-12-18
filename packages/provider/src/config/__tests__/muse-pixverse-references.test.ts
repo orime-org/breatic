@@ -1,0 +1,113 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Muse Video 2 reference videos and PixVerse V7 (inner#2425): which upstream takes which references, and the vendors'
+ * limits on them.
+ */
+
+import { describe, expect, it } from "vitest";
+import { rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
+import { createProvider } from "../../provider.js";
+import { catalog, directKeys, shipped, type CatalogModel } from "./shipped.js";
+
+const direct = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
+const models = catalog().models;
+
+/**
+ * A catalog model by name, failing the case when the catalog does not hold it.
+ * @param name - The model.
+ * @returns Its entry.
+ */
+function model(name: string): CatalogModel {
+  const entry = models.find((m) => m.name === name);
+  expect(entry, `${name} is in the catalog`).toBeDefined();
+  return entry!;
+}
+
+/**
+ * A run with these params and clip lengths.
+ * @param params - The params.
+ * @param durations - The measured seconds of each media param's clips.
+ * @param prompt - The prompt.
+ * @returns The input.
+ */
+const run = (params: Record<string, unknown>, durations: Record<string, number[]> = {}, prompt = "a fox"): EstimateInput => ({ params, prompt, durations, placeholders: [], durationsMissing: [] });
+
+const MUSE_REF = "muse-video-2-reference-to-video";
+const IMAGE = "https://cdn.example/a.png";
+const CLIP = "https://cdn.example/clip.mp4";
+const VOICE = "https://cdn.example/voice.mp3";
+
+describe("Muse Video 2 reference videos", () => {
+  it("takes up to five reference videos, named in the prompt as Meta names them, and any one kind of reference", () => {
+    const entry = model(MUSE_REF);
+    expect(entry.params.videos).toMatchObject({ type: "list", max_items: 5, accepts: "video", optional: true, fill: "pool", mention: "@Video{n}" });
+    expect(entry.source_groups).toEqual([{ mode: "ref", any_of: ["images", "videos", "audios"] }]);
+  });
+
+  it("is not sent to WaveSpeed with a video, nor with a voice and no picture, and goes to OpenRouter instead", async () => {
+    const rules = direct.pricingRules(MUSE_REF);
+    expect(await rejectedInput(rules, "wavespeed", run({ images: [IMAGE], videos: [CLIP] }, { videos: [6] }))).toBeDefined();
+    expect(await rejectedInput(rules, "wavespeed", run({ audios: [VOICE] }, { audios: [6] }))).toBeDefined();
+    expect(await rejectedInput(rules, "wavespeed", run({ images: [IMAGE], audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
+    expect(await rejectedInput(rules, "wavespeed", run({}))).toBeUndefined();
+    expect(await rejectedInput(rules, "openrouter", run({ videos: [CLIP] }, { videos: [6] }))).toBeUndefined();
+    expect(await rejectedInput(rules, "openrouter", run({ audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
+  });
+
+  it("refuses a reference video under 4 seconds, or more than 30 seconds of them, wherever it runs (Meta's input rules)", async () => {
+    expect(await direct.refusal(MUSE_REF, run({ videos: [CLIP] }, { videos: [3] }), { mode: "default" })).not.toBeNull();
+    expect(await direct.refusal(MUSE_REF, run({ videos: [CLIP, CLIP] }, { videos: [10, 25] }), { mode: "default" })).not.toBeNull();
+    expect(await direct.refusal(MUSE_REF, run({ videos: [CLIP, CLIP] }, { videos: [10, 20] }), { mode: "default" })).toBeNull();
+  });
+});
+
+const PIXVERSE = ["pixverse-v7-text-to-video", "pixverse-v7-image-to-video", "pixverse-v7-reference-to-video"] as const;
+
+describe.each(PIXVERSE)("%s", (name) => {
+  it("is PixVerse V7 with 3-60 seconds, four resolutions and sound on by default, bound to WaveSpeed", () => {
+    const entry = model(name);
+    expect(entry).toMatchObject({ display_name: "PixVerse V7", icon: "pixverse", takes_prompt: true });
+    expect(entry.params.duration).toMatchObject({ default: 5, min: 3, max: 60 });
+    expect(entry.params.resolution).toMatchObject({ default: "720p", values: ["480p", "720p", "1080p", "2k"] });
+    expect(entry.params.generate_audio).toMatchObject({ default: true, values: [true, false] });
+    expect(shipped().media.models[name]!.upstreams.map((b) => b.upstream)).toContain("wavespeed");
+  });
+
+  it("refuses 61 seconds and a prompt over 20,000 characters on WaveSpeed", async () => {
+    expect(await direct.refusal(name, run({ duration: 61 }), { mode: "default" })).not.toBeNull();
+    expect(await rejectedInput(direct.pricingRules(name), "wavespeed", run({}, {}, "x".repeat(20_001)))).toBeDefined();
+  });
+});
+
+describe("PixVerse V7 framing", () => {
+  it("offers eight ratios to text, the same and auto to references, and none to an image it follows", () => {
+    const eight = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"];
+    expect(model("pixverse-v7-text-to-video").params.aspect_ratio).toMatchObject({ default: "16:9", values: eight });
+    expect(model("pixverse-v7-reference-to-video").params.aspect_ratio).toMatchObject({ default: "auto", values: ["auto", ...eight] });
+    expect(model("pixverse-v7-image-to-video").params.aspect_ratio).toBeUndefined();
+    expect(model("pixverse-v7-image-to-video").params.image).toBeDefined();
+  });
+});
+
+describe("PixVerse V7 references", () => {
+  const name = "pixverse-v7-reference-to-video";
+
+  it("takes up to 30 pictures, 5 videos and 5 voices, and needs a picture or a video", () => {
+    const entry = model(name);
+    expect(entry.params.images).toMatchObject({ max_items: 30, accepts: "image", mention: "@image{n}" });
+    expect(entry.params.videos).toMatchObject({ max_items: 5, accepts: "video", mention: "@video{n}" });
+    expect(entry.params.audios).toMatchObject({ max_items: 5, accepts: "audio", mention: "@audio{n}" });
+    expect(entry.source_groups).toEqual([{ mode: "ref", any_of: ["images", "videos"] }]);
+  });
+
+  it("refuses a video under 3 seconds, more than 30 seconds of video, and more than 30 seconds of voices", async () => {
+    const refused = async (params: Record<string, unknown>, durations: Record<string, number[]>): Promise<boolean> =>
+      (await direct.refusal(name, run(params, durations), { mode: "default" })) !== null;
+    expect(await refused({ videos: [CLIP] }, { videos: [2] })).toBe(true);
+    expect(await refused({ videos: [CLIP, CLIP] }, { videos: [20, 15] })).toBe(true);
+    expect(await refused({ images: [IMAGE], audios: [VOICE, VOICE] }, { audios: [20, 15] })).toBe(true);
+    expect(await refused({ images: [IMAGE], videos: [CLIP], audios: [VOICE] }, { videos: [10], audios: [10] })).toBe(false);
+  });
+});

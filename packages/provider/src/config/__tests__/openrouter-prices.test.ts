@@ -149,7 +149,15 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "gemini-omni-1.1-flash-text-to-video": omni,
   // inner#2438: Muse Video 2 bills each second of 720p output; reference images and audio add nothing.
   "muse-video-2-text-to-video": [{ input: { duration: 5 }, usd: (f) => 5 * sku("video_output_seconds_720p")(f) }],
-  "muse-video-2-reference-to-video": [{ input: { duration: 12, input_references: ["https://cdn.example/a.png"] }, usd: (f) => 12 * sku("video_output_seconds_720p")(f) }],
+  "muse-video-2-reference-to-video": [
+    { input: { duration: 12, input_references: ["https://cdn.example/a.png"] }, usd: (f) => 12 * sku("video_output_seconds_720p")(f) },
+    // A reference clip's seconds are billed at the input-video rate (inner#2425).
+    {
+      input: { duration: 8, input_references: ["https://cdn.example/clip.mp4"] },
+      durations: { input_references: [7] },
+      usd: (f) => 8 * sku("video_output_seconds_720p")(f) + 7 * sku("video_input_seconds")(f),
+    },
+  ],
   "gemini-omni-1.1-flash-image-to-video": omni,
   "gemini-omni-1.1-flash-reference-to-video": omni,
   "happyhorse-1.1-reference-to-video": [

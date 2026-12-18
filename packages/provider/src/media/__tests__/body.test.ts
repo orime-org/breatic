@@ -222,4 +222,13 @@ describe("buildBody — list entries an upstream takes as objects", () => {
   it("writes an appending param's entries alone when nothing else wrote the field", () => {
     expect(buildBody(binding, { prompt: "", params: { end_image: "b" } }).frame_images).toEqual([{ type: "image_url", image_url: { url: "b" }, frame_type: "last_frame" }]);
   });
+
+  it("writes {n} in a fixed field as each entry's position counted from 1, so a prompt can name it (PixVerse ref_name, inner#2425)", () => {
+    const named: MediaBinding = { ...binding, params: { refs: { field: "refs", item_key: "url", item_fixed: { ref_name: "image{n}", kind: "ref" } } } };
+    expect(buildBody(named, { prompt: "", params: { refs: ["a", "b", "c"] } }).refs).toEqual([
+      { url: "a", ref_name: "image1", kind: "ref" },
+      { url: "b", ref_name: "image2", kind: "ref" },
+      { url: "c", ref_name: "image3", kind: "ref" },
+    ]);
+  });
 });
