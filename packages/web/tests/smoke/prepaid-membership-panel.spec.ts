@@ -91,6 +91,7 @@ function prepaidMembership(tier: 'base' | 'pro' | 'team', subscription: Subscrip
     subscription,
     taxIncluded: true,
     upgradeQuotes: subscription.state === 'active' && tier === 'pro' ? { team: TEAM_QUOTE } : null,
+    planKind: 'prepaid',
   };
 }
 
@@ -301,6 +302,24 @@ test('an ended prepaid term says so and sells a new term behind the same consent
   const body = await sent;
   expect(body).toMatchObject({ tier: 'pro', consented: true, time_zone: 'Asia/Singapore' });
   await page.waitForURL(`${CASHIER}/buy`);
+});
+
+test('an account that never bought one buys its first prepaid term behind the same consent', async ({ page }) => {
+  const never: SubscriptionSummary = { state: 'none', tier: 'base', period: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, payableInvoiceUrl: null };
+  const panel = await openPanel(page, prepaidMembership('base', never));
+  const sent = catchPost(page, '/account/subscription/checkout', '/first');
+
+  await expect(panel.getByTestId('membership-prepaid-note')).toHaveText(zh('membership.prepaid.noAutoCharge'));
+  await panel.getByTestId('membership-choose-pro').click();
+  const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.buyTitle', { tier: zh('membership.tier.pro') }) });
+  await expect(dialog).toBeVisible();
+  const pay = dialog.getByTestId('prepaid-pay');
+  await expect(pay).toBeDisabled();
+  await dialog.getByTestId('prepaid-consent').click();
+  await pay.click();
+
+  expect(await sent).toMatchObject({ tier: 'pro', consented: true, time_zone: 'Asia/Singapore' });
+  await page.waitForURL(`${CASHIER}/first`);
 });
 
 test('tax-included credit packs say the price includes tax and never "before tax"', async ({ page }) => {
