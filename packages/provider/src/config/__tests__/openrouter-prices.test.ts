@@ -154,7 +154,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     // A reference clip's seconds are billed at the input-video rate (inner#2425).
     {
       input: { duration: 8, input_references: ["https://cdn.example/clip.mp4"] },
-      durations: { input_references: [7] },
+      durations: { input_references: [7], videos: [7] },
       usd: (f) => 8 * sku("video_output_seconds_720p")(f) + 7 * sku("video_input_seconds")(f),
     },
   ],

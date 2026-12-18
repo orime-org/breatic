@@ -306,6 +306,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["pixverse-v7-text-to-video", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
     ["pixverse-v7-image-to-video", "wavespeed", { prompt: "x".repeat(20001), params: { image: URL_A } }, { prompt: "x".repeat(20000), params: { image: URL_A } }, "20000"],
     ["pixverse-v7-reference-to-video", "wavespeed", { prompt: "x".repeat(20001), params: { images: [URL_A] } }, { prompt: "x".repeat(20000), params: { images: [URL_A] } }, "20000"],
+    ["pixverse-v7-reference-to-video", "wavespeed", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { audios: [URL_A], videos: [URL_A] }, durations: { audios: [5], videos: [5] } }, "at least one image or video"],
     ["magi-2-image-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { image: URL_A } }, { prompt: "x".repeat(15000), params: { image: URL_A } }, "15000"],
     ["magi-2-reference-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { images: [URL_A] } }, { prompt: "x".repeat(15000), params: { images: [URL_A] } }, "15000"],
     ["minimax-h3-reference-to-video", "wavespeed", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "alone"],
@@ -517,6 +518,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds in total"],
     ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3] } }, "each clip 3-30"],
     ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [16, 15] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [15, 15] } }, "30 seconds in total"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [2.9] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [3] } }, "each clip 3-30"],
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) } }, "up to 5"],
     // Kling 4.0 and Seedance 2.0 Fast, in the words of their WaveSpeed pages (inner#2037).
     ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(3-30)"],

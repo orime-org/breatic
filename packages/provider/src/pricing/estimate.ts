@@ -364,7 +364,7 @@ function fieldNamer(rule: UpstreamPricing): (param: string) => string {
  * A run in some field names, as formulas and conditions read it: the params it is sent (a param left out or empty
  * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place. Params one
  * field takes together (OpenRouter's `input_references`) are read as one list of all their entries and clips, as they
- * are sent.
+ * are sent, and each one's clips under its own name as well.
  * @param input - The prepared run.
  * @param fieldOf - The field each of our params goes under (an upstream's `fieldNamer`); our own names when left out.
  * @returns The fields and the clip lengths.
@@ -380,6 +380,12 @@ function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param
   for (const [param, clips] of Object.entries(input.durations)) {
     const field = fieldOf(param);
     durations[field] = [...(durations[field] ?? []), ...clips];
+  }
+  // A param that shares its field with others is also read by our own name, so a formula can bill one kind of clip
+  // in a shared list (OpenRouter bills the reference videos of `input_references`, not its pictures or voices).
+  const fieldNames = new Set([...Object.keys(input.params), ...Object.keys(input.durations)].map(fieldOf));
+  for (const [param, clips] of Object.entries(input.durations)) {
+    if (fieldOf(param) !== param && !fieldNames.has(param)) durations[param] = clips;
   }
   return { fields, durations };
 }
@@ -399,7 +405,7 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
   const fieldOf = fieldNamer(rule);
   const formulas = [rule.pricing.formula, ...rule.steps.map((s) => s.pricing?.formula ?? "")];
   let unknown = input.placeholders.some((p) => reads(formulas, fieldOf(p)))
-    || input.durationsMissing.some((p) => billsBy(formulas, "get_duration", fieldOf(p)));
+    || input.durationsMissing.some((p) => billsBy(formulas, "get_duration", fieldOf(p)) || billsBy(formulas, "get_duration", p));
   const promptField = rule.prompt_field;
   const textPriced = promptField !== undefined && input.prompt === "" && billsBy(formulas, "$length", promptField);
   const ownClones = rule.reused_by !== undefined && isPresent(input.params[rule.reused_by]);

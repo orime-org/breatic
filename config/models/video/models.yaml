@@ -907,7 +907,7 @@ models:
     guide: "PixVerse V7 Fusion: up to 30 pictures, 5 video clips and 5 voice or music clips named in the prompt, 3-60 seconds, 480p to 2K."
     usage:
       strengths: "PixVerse V7 combines characters, products and scenes from up to 30 pictures, motion and camera from up to 5 video clips, and voices or music from up to 5 audio clips, each named in the prompt, into 3 to 60 seconds at 480p to 2K."
-      limits: "A picture or a video clip is required. Each video clip is 3 to 30 seconds, and the clips together at most 30 seconds; the audio clips together at most 30 seconds. Pictures and clips may be at most 4 times as long as they are wide; pictures up to 20 MB, clips up to 50 MB, audio up to 15 MB. Without a chosen ratio the video follows the references."
+      limits: "A picture or a video clip is required. Each video or audio clip is 3 to 30 seconds; the video clips together at most 30 seconds, and the audio clips together at most 30 seconds. Pictures and clips may be at most 4 times as long as they are wide; pictures up to 20 MB, clips up to 50 MB, audio up to 15 MB. Without a chosen ratio the video follows the references."
       inputs:
         images: "Pictures of characters, products and scenes, named in the prompt by their mentions."
         videos: "Clips for motion, camera movement and pacing, named in the prompt by their mentions."

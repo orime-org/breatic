@@ -784,11 +784,11 @@ models:
           provider.only:
             - meta
         # OpenRouter's price per second of 720p output and per second of input video (videos/models pricing_skus for
-        # meta/muse-video-2). The estimate reads the clips of the one input list, so voices beside a video count too.
+        # meta/muse-video-2); pictures and voices add nothing.
         pricing:
           kind: formula
           base_price: 80000
-          formula: '{"total_price": base_price * (duration + get_duration(input_references))}'
+          formula: '{"total_price": base_price * (duration + get_duration(videos))}'
           discount_rate: 100
   pixverse-v7-text-to-video:
     rejects:
@@ -873,6 +873,9 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "PixVerse V7 reference audio: at most 30 seconds in total"
         source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: get_duration(audios, min=3, max=1000000, total=1000000) > get_duration(audios)
+        reason: "PixVerse V7 reference audio: each clip 3-30 seconds"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -905,6 +908,8 @@ models:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
             reason: WaveSpeed prompt maxLength 20000
+          - when: $count(audios) > 0 and $count(images) = 0 and $count(videos) = 0
+            reason: "WaveSpeed PixVerse V7 references: at least one image or video, with audio alongside"
         # WaveSpeed's pages: $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k; reference video seconds
         # are billed with the output's.
         pricing:
