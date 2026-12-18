@@ -533,7 +533,7 @@ describe("return_url on a checkout or a plan change (inner#2158)", () => {
     expect(subscriptionChangeSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(false);
   });
 
-  it.each(["https://breatic.ai/s/mine?membership=open", "http://localhost:8800/credits"])("takes %s", (returnUrl) => {
+  it.each(["https://app.example.test/s/mine?membership=open", "http://localhost:8800/credits"])("takes %s", (returnUrl) => {
     expect(checkoutSchema.safeParse({ ...checkout, return_url: returnUrl }).success).toBe(true);
     expect(subscriptionPlanSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(true);
     expect(subscriptionChangeSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(true);

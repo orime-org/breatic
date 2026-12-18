@@ -21,7 +21,7 @@ import { readAccountMembership } from "@server/modules/account/membership.servic
 import { takeCheckoutSnapshot } from "@server/modules/analytics/checkout-snapshot.js";
 import { userPath } from "@server/modules/commerce/commerce-client.js";
 import { sendPendingReferralBinding } from "@server/modules/commerce/commerce-relay.js";
-import { callCommerceOrAnswer, forwardToCommerce, idempotencyKeyOf } from "@server/routes/commerce-forward.js";
+import { callCommerceOrAnswer, forwardToCommerce, idempotencyKeyOf, requireOurReturnUrl } from "@server/routes/commerce-forward.js";
 
 const subscription = new Hono<{ Variables: AuthVariables }>();
 
@@ -43,6 +43,7 @@ subscription.post(
   runOnce("membership"),
   async (c) => {
     const userId = c.get("user").id;
+    await requireOurReturnUrl(c.req.valid("json").return_url, userId);
     await sendPendingReferralBinding(userId);
     return forwardToCommerce(c, {
       method: "POST",
@@ -66,6 +67,7 @@ subscription.post(
   async (c) => {
     const userId = c.get("user").id;
     const body = c.req.valid("json");
+    await requireOurReturnUrl(body.return_url, userId);
     return forwardToCommerce(c, {
       method: "POST",
       path: userPath(userId, "/subscription/change"),

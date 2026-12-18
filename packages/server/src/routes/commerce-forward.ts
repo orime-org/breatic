@@ -9,7 +9,8 @@
  */
 
 import type { Context } from "hono";
-import { SignedCallError, isUnavailable, logger, type SignedCallResult } from "@breatic/core";
+import { SignedCallError, ValidationError, isTrustedFrontendOrigin, isUnavailable, logger, type SignedCallResult } from "@breatic/core";
+import { t } from "@breatic/shared";
 import { billingUnavailable, callCommerce, type CommerceCall } from "@server/modules/commerce/commerce-client.js";
 
 /**
@@ -67,4 +68,22 @@ export async function forwardToCommerce(c: Context, call: CommerceCall): Promise
 export function idempotencyKeyOf(header: { "idempotency-key"?: string | undefined }): { idempotencyKey?: string } {
   const key = header["idempotency-key"];
   return key === undefined ? {} : { idempotencyKey: key };
+}
+
+/**
+ * Refuse a return address that is not one of our frontends (inner#2158): the
+ * billing service's payment page renders it as its way back and redirects to
+ * it, so a foreign or scripted address would turn that page into a redirect
+ * or a script anyone can be sent to. Logged, so the attempt can be traced.
+ * @param returnUrl - The address the request carries, if any.
+ * @param userId - The signed-in account.
+ * @returns Once the address is ours or absent.
+ * @throws {ValidationError} When the address names a frontend we do not serve.
+ */
+export async function requireOurReturnUrl(returnUrl: string | undefined, userId: string): Promise<void> {
+  if (returnUrl === undefined) return;
+  const { origin } = new URL(returnUrl);
+  if (await isTrustedFrontendOrigin(origin)) return;
+  logger.warn({ userId, origin }, "return_url_untrusted");
+  throw new ValidationError(t("server.error.validation"));
 }

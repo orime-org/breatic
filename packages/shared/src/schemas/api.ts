@@ -1074,9 +1074,27 @@ export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
  * record of what its buyer agreed to is one we cannot account for, and the
  * disabled button only covers the callers who go through the screen.
  */
+/**
+ * Where a payment page sends the browser back to: an absolute http(s) URL. A
+ * payment page renders it as a link and redirects to it, so any other scheme
+ * (`javascript:`, `data:`) is refused here; that it names one of our
+ * frontends is checked where the frontends are known, on the server.
+ */
+const returnUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => {
+    try {
+      const { protocol } = new URL(value);
+      return protocol === "https:" || protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "return_url must be an http or https URL");
+
 export const checkoutSchema = z.object({
   price_cents: z.number().int().positive(),
-  return_url: z.string().url(),
+  return_url: returnUrlSchema,
   time_zone: z.string().min(1).max(64),
   consented: z.literal(true),
 });
@@ -1140,7 +1158,7 @@ export const subscriptionPlanSchema = z.object({
   // becomes acceptable here by itself rather than by somebody remembering.
   tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
   period: z.enum(BILLING_PERIODS),
-  return_url: z.string().url(),
+  return_url: returnUrlSchema,
   // That the buyer ticked a prepaid purchase's consent (inner#2158), the
   // field the credit pack's checkout carries; an auto-renewing checkout and a
   // page from before it send none.
@@ -1164,7 +1182,7 @@ export const subscriptionChangeSchema = z.object({
   period: z.enum(BILLING_PERIODS),
   // Where a prepaid upgrade's cashier page sends the browser back to
   // (inner#2158); a page from before it sends none.
-  return_url: z.string().url().optional(),
+  return_url: returnUrlSchema.optional(),
   // That the buyer ticked a prepaid upgrade's consent (inner#2158).
   consented: z.literal(true).optional(),  // The browser's IANA zone, as on the checkout above (inner#2158).
   time_zone: z.string().min(1).max(64).optional(),
