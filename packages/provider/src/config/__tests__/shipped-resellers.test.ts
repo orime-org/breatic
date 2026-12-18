@@ -109,6 +109,10 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "muse-video-2-text-to-video": { openrouter: "meta/muse-video-2" },
   "muse-video-2-image-to-video": {},
   "muse-video-2-reference-to-video": { openrouter: "meta/muse-video-2" },
+  // PixVerse V7 on WaveSpeed alone (inner#2425).
+  "pixverse-v7-text-to-video": {},
+  "pixverse-v7-image-to-video": {},
+  "pixverse-v7-reference-to-video": {},
   "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
@@ -296,6 +300,12 @@ describe("the limits a reseller states beyond its schema", () => {
     ["muse-video-2-text-to-video", "wavespeed", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10000"],
     ["muse-video-2-image-to-video", "wavespeed", { prompt: "x".repeat(9901), params: { image: URL_A } }, { prompt: "x".repeat(9900), params: { image: URL_A } }, "9900"],
     ["muse-video-2-reference-to-video", "wavespeed", { prompt: "x".repeat(10001), params: { images: [URL_A] } }, { prompt: "x".repeat(10000), params: { images: [URL_A] } }, "10000"],
+    // WaveSpeed takes reference audio only beside 1 to 20 reference pictures (inner#2425).
+    ["muse-video-2-reference-to-video", "wavespeed", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "beside reference audio"],
+    // PixVerse V7 on WaveSpeed (inner#2425): its pages cap the prompt at 20,000 characters.
+    ["pixverse-v7-text-to-video", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
+    ["pixverse-v7-image-to-video", "wavespeed", { prompt: "x".repeat(20001), params: { image: URL_A } }, { prompt: "x".repeat(20000), params: { image: URL_A } }, "20000"],
+    ["pixverse-v7-reference-to-video", "wavespeed", { prompt: "x".repeat(20001), params: { images: [URL_A] } }, { prompt: "x".repeat(20000), params: { images: [URL_A] } }, "20000"],
     ["magi-2-image-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { image: URL_A } }, { prompt: "x".repeat(15000), params: { image: URL_A } }, "15000"],
     ["magi-2-reference-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { images: [URL_A] } }, { prompt: "x".repeat(15000), params: { images: [URL_A] } }, "15000"],
     ["minimax-h3-reference-to-video", "wavespeed", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "alone"],
@@ -487,6 +497,26 @@ describe("the limits a reseller states beyond its schema", () => {
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 3, images: [URL_A] } }, { prompt: "a fox", params: { duration: 4, images: [URL_A] } }, "4 to 30"],
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 5.5, images: [URL_A] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A] } }, "4 to 30"],
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: Array(21).fill(URL_A) } }, { prompt: "a fox", params: { images: Array(20).fill(URL_A) } }, "up to 20"],
+    // Muse Video 2 reference videos (inner#2425): up to 5, each at least 4 seconds, 30 seconds in all.
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { videos: Array(6).fill(URL_A) }, durations: { videos: Array(6).fill(4) } }, { prompt: "a fox", params: { videos: Array(5).fill(URL_A) }, durations: { videos: Array(5).fill(4) } }, "up to 5 videos"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds in total"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [4] } }, "at least 4 seconds"],
+    // PixVerse V7 (inner#2425): 3 to 60 whole seconds; references up to 30 pictures, 5 clips and 5 voices, video clips
+    // 3-30 seconds each and 30 seconds in all, voices 30 seconds in all.
+    ...(["pixverse-v7-text-to-video", "pixverse-v7-image-to-video", "pixverse-v7-reference-to-video"] as const).flatMap((model): [string, Partial<EstimateInput>, Partial<EstimateInput>, string][] => {
+      const sources = model === "pixverse-v7-image-to-video" ? { image: URL_A } : model === "pixverse-v7-reference-to-video" ? { images: [URL_A] } : {};
+      return [
+        [model, { prompt: "a fox", params: { ...sources, duration: 61 } }, { prompt: "a fox", params: { ...sources, duration: 60 } }, "from 3 to 60"],
+        [model, { prompt: "a fox", params: { ...sources, duration: 2 } }, { prompt: "a fox", params: { ...sources, duration: 3 } }, "from 3 to 60"],
+        [model, { prompt: "a fox", params: { ...sources, duration: 5.5 } }, { prompt: "a fox", params: { ...sources, duration: 5 } }, "from 3 to 60"],
+      ];
+    }),
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: Array(31).fill(URL_A) } }, { prompt: "a fox", params: { images: Array(30).fill(URL_A) } }, "up to 30 images"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: Array(6).fill(URL_A) }, durations: { videos: Array(6).fill(3) } }, { prompt: "a fox", params: { videos: Array(5).fill(URL_A) }, durations: { videos: Array(5).fill(3) } }, "up to 5 clips"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) }, durations: { audios: Array(6).fill(3) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) }, durations: { audios: Array(5).fill(3) } }, "up to 5 clips"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds in total"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3] } }, "each clip 3-30"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [16, 15] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [15, 15] } }, "30 seconds in total"],
     ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) } }, "up to 5"],
     // Kling 4.0 and Seedance 2.0 Fast, in the words of their WaveSpeed pages (inner#2037).
     ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(3-30)"],
@@ -572,6 +602,7 @@ describe("the limits a reseller states beyond its schema", () => {
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
     "seed-audio-1.5 on wavespeed: images": "WaveSpeed's text to audio takes no reference picture",
     "seed-audio-1.5 on wavespeed: audios": "WaveSpeed's text to audio takes no voice sample",
+    "muse-video-2-reference-to-video on wavespeed: videos": "WaveSpeed's reference to video takes no reference video",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the

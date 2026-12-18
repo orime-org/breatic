@@ -95,7 +95,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "kling-v4.5-preview-image-to-video": ["image", "end_image", "duration", "resolution", "draft"],
   "muse-video-2-text-to-video": ["aspect_ratio", "duration"],
   "muse-video-2-image-to-video": ["image", "aspect_ratio", "duration"],
-  "muse-video-2-reference-to-video": ["images", "audios", "aspect_ratio", "duration"],
+  "muse-video-2-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration"],
+  // inner#2425: PixVerse V7; its bodies are checked in `pixverse-v7.test.ts`.
+  "pixverse-v7-text-to-video": ["aspect_ratio", "duration", "resolution", "generate_audio"],
+  "pixverse-v7-image-to-video": ["image", "duration", "resolution", "generate_audio"],
+  "pixverse-v7-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "resolution", "generate_audio"],
   // Nano Banana 3, added after the freeze (inner#2352); its bodies are checked in `config/__tests__/nano-banana-3.test.ts`.
   "nano-banana-3-text-to-image": ["aspect_ratio", "resolution", "transparency", "enable_web_search", "enable_image_search"],
   "nano-banana-3-edit": ["aspect_ratio", "images", "resolution", "transparency", "enable_web_search", "enable_image_search"],

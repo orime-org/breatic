@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
-import { catalog, directKeys, shipped, type CatalogModel } from "./shipped.js";
+import { catalog, directKeys, resolvedParams, shipped, type CatalogModel } from "./shipped.js";
 
 const direct = createProvider({ config: shipped(), keyOf: directKeys, llmMaxRetries: 0, cleanText: (t) => t });
 const models = catalog().models;
@@ -26,13 +26,15 @@ function model(name: string): CatalogModel {
 }
 
 /**
- * A run with these params and clip lengths.
+ * A run of a model with these params, resolved as the application resolves them, and clip lengths.
+ * @param name - The model.
  * @param params - The params.
  * @param durations - The measured seconds of each media param's clips.
  * @param prompt - The prompt.
  * @returns The input.
  */
-const run = (params: Record<string, unknown>, durations: Record<string, number[]> = {}, prompt = "a fox"): EstimateInput => ({ params, prompt, durations, placeholders: [], durationsMissing: [] });
+const run = (name: string, params: Record<string, unknown>, durations: Record<string, number[]> = {}, prompt = "a fox"): EstimateInput =>
+  ({ params: resolvedParams(model(name), params), prompt, durations, placeholders: [], durationsMissing: [] });
 
 const MUSE_REF = "muse-video-2-reference-to-video";
 const IMAGE = "https://cdn.example/a.png";
@@ -48,18 +50,18 @@ describe("Muse Video 2 reference videos", () => {
 
   it("is not sent to WaveSpeed with a video, nor with a voice and no picture, and goes to OpenRouter instead", async () => {
     const rules = direct.pricingRules(MUSE_REF);
-    expect(await rejectedInput(rules, "wavespeed", run({ images: [IMAGE], videos: [CLIP] }, { videos: [6] }))).toBeDefined();
-    expect(await rejectedInput(rules, "wavespeed", run({ audios: [VOICE] }, { audios: [6] }))).toBeDefined();
-    expect(await rejectedInput(rules, "wavespeed", run({ images: [IMAGE], audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
-    expect(await rejectedInput(rules, "wavespeed", run({}))).toBeUndefined();
-    expect(await rejectedInput(rules, "openrouter", run({ videos: [CLIP] }, { videos: [6] }))).toBeUndefined();
-    expect(await rejectedInput(rules, "openrouter", run({ audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
+    expect(await rejectedInput(rules, "wavespeed", run(MUSE_REF, { images: [IMAGE], videos: [CLIP] }, { videos: [6] }))).toBeDefined();
+    expect(await rejectedInput(rules, "wavespeed", run(MUSE_REF, { audios: [VOICE] }, { audios: [6] }))).toBeDefined();
+    expect(await rejectedInput(rules, "wavespeed", run(MUSE_REF, { images: [IMAGE], audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
+    expect(await rejectedInput(rules, "wavespeed", run(MUSE_REF, {}))).toBeUndefined();
+    expect(await rejectedInput(rules, "openrouter", run(MUSE_REF, { videos: [CLIP] }, { videos: [6] }))).toBeUndefined();
+    expect(await rejectedInput(rules, "openrouter", run(MUSE_REF, { audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
   });
 
   it("refuses a reference video under 4 seconds, or more than 30 seconds of them, wherever it runs (Meta's input rules)", async () => {
-    expect(await direct.refusal(MUSE_REF, run({ videos: [CLIP] }, { videos: [3] }), { mode: "default" })).not.toBeNull();
-    expect(await direct.refusal(MUSE_REF, run({ videos: [CLIP, CLIP] }, { videos: [10, 25] }), { mode: "default" })).not.toBeNull();
-    expect(await direct.refusal(MUSE_REF, run({ videos: [CLIP, CLIP] }, { videos: [10, 20] }), { mode: "default" })).toBeNull();
+    expect(await direct.refusal(MUSE_REF, run(MUSE_REF, { videos: [CLIP] }, { videos: [3] }), { mode: "default" })).not.toBeNull();
+    expect(await direct.refusal(MUSE_REF, run(MUSE_REF, { videos: [CLIP, CLIP] }, { videos: [10, 25] }), { mode: "default" })).not.toBeNull();
+    expect(await direct.refusal(MUSE_REF, run(MUSE_REF, { videos: [CLIP, CLIP] }, { videos: [10, 20] }), { mode: "default" })).toBeNull();
   });
 });
 
@@ -76,8 +78,8 @@ describe.each(PIXVERSE)("%s", (name) => {
   });
 
   it("refuses 61 seconds and a prompt over 20,000 characters on WaveSpeed", async () => {
-    expect(await direct.refusal(name, run({ duration: 61 }), { mode: "default" })).not.toBeNull();
-    expect(await rejectedInput(direct.pricingRules(name), "wavespeed", run({}, {}, "x".repeat(20_001)))).toBeDefined();
+    expect(await direct.refusal(name, run(name, { duration: 61 }), { mode: "default" })).not.toBeNull();
+    expect(await rejectedInput(direct.pricingRules(name), "wavespeed", run(name, {}, {}, "x".repeat(20_001)))).toBeDefined();
   });
 });
 
@@ -104,7 +106,7 @@ describe("PixVerse V7 references", () => {
 
   it("refuses a video under 3 seconds, more than 30 seconds of video, and more than 30 seconds of voices", async () => {
     const refused = async (params: Record<string, unknown>, durations: Record<string, number[]>): Promise<boolean> =>
-      (await direct.refusal(name, run(params, durations), { mode: "default" })) !== null;
+      (await direct.refusal(name, run(name, params, durations), { mode: "default" })) !== null;
     expect(await refused({ videos: [CLIP] }, { videos: [2] })).toBe(true);
     expect(await refused({ videos: [CLIP, CLIP] }, { videos: [20, 15] })).toBe(true);
     expect(await refused({ images: [IMAGE], audios: [VOICE, VOICE] }, { audios: [20, 15] })).toBe(true);

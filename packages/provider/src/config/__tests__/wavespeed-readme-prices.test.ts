@@ -346,9 +346,10 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   ],
   "kwaivgi/kling-v4.5-preview/image-to-video": [{ input: { resolution: "480p", duration: 3 }, usd: 0.198 }],
   // inner#2438: Muse Video 2 at $0.088 a second; reference images and audio add nothing.
-  "meta/muse-video-2/text-to-video": [{ input: { duration: 5 }, usd: 0.44 }, { input: { duration: 30 }, usd: 2.64 }],
-  "meta/muse-video-2/image-to-video": [{ input: { duration: 10 }, usd: 0.88 }],
-  "meta/muse-video-2/reference-to-video": [{ input: { duration: 20, reference_images: urls(3) }, usd: 1.76 }],
+  // Muse Video 2 at $0.09 a second, what /model/price charged on 2026-12-18 (its pages said $0.088 the day before).
+  "meta/muse-video-2/text-to-video": [{ input: { duration: 5 }, usd: 0.45 }, { input: { duration: 30 }, usd: 2.7 }],
+  "meta/muse-video-2/image-to-video": [{ input: { duration: 10 }, usd: 0.9 }],
+  "meta/muse-video-2/reference-to-video": [{ input: { duration: 20, reference_images: urls(3) }, usd: 1.8 }],
   // inner#2425: PixVerse V7 at its pages' table, $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k;
   // reference video seconds are billed with the output's.
   "pixverse/pixverse-v7/text-to-video": [
@@ -552,14 +553,17 @@ describe("WaveSpeed pricing contracts in the shipped configuration", () => {
   }
 });
 
-// What WaveSpeed's /model/price charged each endpoint's default run on 2026-12-17 (pnpm provider:prices), the discount
-// included: these endpoints carry no WaveSpeed discount, so the binding must charge the readme price (inner#2425).
+// What WaveSpeed's /model/price charged each endpoint's default run on 2026-12-18 (pnpm provider:prices), the discount
+// included (inner#2425): Kling 4.5 at 95% of its list price, Muse Video 2 and PixVerse V7 at their list prices.
 const CHARGED: Readonly<Record<string, { input: Readonly<Record<string, unknown>>; usd: number }>> = {
-  "kwaivgi/kling-v4.5-preview/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "1080p" }, usd: 1.23 },
-  "kwaivgi/kling-v4.5-preview/image-to-video": { input: { duration: 5, resolution: "1080p" }, usd: 1.23 },
-  "meta/muse-video-2/text-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.44 },
-  "meta/muse-video-2/image-to-video": { input: { duration: 5 }, usd: 0.44 },
-  "meta/muse-video-2/reference-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.44 },
+  "kwaivgi/kling-v4.5-preview/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "1080p" }, usd: 1.1685 },
+  "kwaivgi/kling-v4.5-preview/image-to-video": { input: { duration: 5, resolution: "1080p" }, usd: 1.1685 },
+  "meta/muse-video-2/text-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.45 },
+  "meta/muse-video-2/image-to-video": { input: { duration: 5 }, usd: 0.45 },
+  "meta/muse-video-2/reference-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.45 },
+  "pixverse/pixverse-v7/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/image-to-video": { input: { duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/reference-to-video": { input: { aspect_ratio: "auto", duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
 };
 
 describe("WaveSpeed bindings charge what WaveSpeed charges", () => {

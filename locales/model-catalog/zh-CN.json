@@ -224,7 +224,10 @@
     "kling-v4.5-preview-draft-final": "由样片生成的 1080p 成片",
     "muse-video-2-text-to-video": "电影感 720p 场景，带对白",
     "muse-video-2-image-to-video": "由首帧生成 720p 场景",
-    "muse-video-2-reference-to-video": "用图片和声音生成 720p 场景"
+    "muse-video-2-reference-to-video": "用图片、视频和声音生成 720p 场景",
+    "pixverse-v7-text-to-video": "最长 60 秒，最高 2K，带声音",
+    "pixverse-v7-image-to-video": "由图片生成最长 60 秒，最高 2K",
+    "pixverse-v7-reference-to-video": "用图片、视频和声音生成最长 60 秒，最高 2K"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "使用 HappyWan Prime 运行，能力相同、完成更快",
