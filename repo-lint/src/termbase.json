@@ -5363,6 +5363,7 @@
       "model-catalog:descriptions.kling-v4.0-text-to-video",
       "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
       "model-catalog:descriptions.kling-v4.5-preview-text-to-video",
+      "model-catalog:descriptions.pixverse-v7-text-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
@@ -5980,6 +5981,7 @@
       "model-catalog:descriptions.elevenlabs-voice-changer",
       "model-catalog:descriptions.minimax-voice-clone",
       "model-catalog:descriptions.muse-video-2-reference-to-video",
+      "model-catalog:descriptions.pixverse-v7-reference-to-video",
       "model-catalog:descriptions.qwen3-tts-voice-design",
       "model-catalog:values.Voice Design",
       "model-catalog:voices.Callum"
