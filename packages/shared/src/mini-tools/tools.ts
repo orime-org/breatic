@@ -20,13 +20,6 @@ function key(id: string, leaf: string): string {
   return `canvas.miniTool.${id}.${leaf}`;
 }
 
-/** The output sizes the megapixel upscalers offer, by the source's long edge. */
-const UPSCALE_SIZES = [
-  { label: "2K", longEdge: 2048 },
-  { label: "4K", longEdge: 4096 },
-  { label: "8K", longEdge: 8192 },
-] as const;
-
 /** The separate tool's split into the voice and the backing. */
 const VOCALS_SPLIT = {
   model: "vocal-remover",
@@ -247,12 +240,17 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     params: [
       {
         key: "target_megapixels",
-        sizeTiers: UPSCALE_SIZES,
+        sizeTiers: [
+          { label: "2K", longEdge: 2048 },
+          { label: "4K", longEdge: 4096 },
+          { label: "8K", longEdge: 8192 },
+        ],
       },
       { key: "creativity" },
     ],
     slots: [],
     outputs: [{ modality: "image", namePrefix: "UPSCALE" }],
+    noteKey: key("image.upscale", "note.detail"),
     // inner#2441: the upscalers are ways of this one tool, each with its own settings.
     variant: {
       key: "method",
@@ -263,14 +261,12 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
           label: "Detail",
           model: "pro-upscaler",
           outputs: [{ modality: "image", namePrefix: "UPSCALE" }],
-          noteKey: key("image.upscale", "note.detail"),
         },
         {
           value: "natural",
           label: "Natural",
           model: "clarity-flux-upscaler",
           outputs: [{ modality: "image", namePrefix: "UPSCALE" }],
-          params: [{ key: "target_megapixels", sizeTiers: UPSCALE_SIZES }, { key: "creativity" }],
           noteKey: key("image.upscale", "note.natural"),
         },
         {
@@ -677,7 +673,6 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
           label: "Degraded footage (blurry or heavily compressed)",
           model: "flashvsr",
           outputs: [{ modality: "video", namePrefix: "UPSCALE" }],
-          params: [{ key: "target_resolution" }],
         },
         {
           value: "creative",

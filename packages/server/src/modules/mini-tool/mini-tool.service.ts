@@ -36,6 +36,7 @@ import {
   modelOf,
   promptOf,
   resultWithinCap,
+  containersLabelOf,
   sourceContainerAllowed,
   toolParamKeys,
   variantKeyOf,
@@ -145,7 +146,7 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
     throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes) }));
   }
   if (!sourceContainerAllowed(declared, measured.mimeType ?? undefined)) {
-    throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: (declared?.containers ?? []).map((c) => c.toUpperCase()).join(", ") }));
+    throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));
   }
   for (const [name, param] of capped) {
     if (!resultWithinCap(param, body.params[name] ?? param.default, measured)) {
@@ -174,12 +175,9 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
   assertServable(model, entry.display_name, route, onAccount);
   // A tool with ways takes every way's settings in its request schema; a run carries only the picked way's (inner#2441).
   const taken = new Set(toolParamKeys(spec, body.params));
-  for (const name of Object.keys(body.params)) {
-    if (!taken.has(name)) throw new AppError(400, t("server.mini_tool.invalidParam", { name }));
-  }
   for (const [name, value] of Object.entries(body.params)) {
     const declared = entry.params?.[name];
-    if (declared && !paramValueAllowed(declared, value)) {
+    if (!taken.has(name) || (declared && !paramValueAllowed(declared, value))) {
       throw new AppError(400, t("server.mini_tool.invalidParam", { name }));
     }
   }

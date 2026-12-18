@@ -12,6 +12,7 @@ import {
   VIDEO_TOOL_IDS,
   type VideoToolId,
   catalogEntryOf,
+  containersLabelOf,
   defaultParamsOf,
   isModelTool,
   lengthLimitOf,
@@ -540,8 +541,7 @@ function OpenMiniToolPanel({
       return;
     }
     if (refusal === 'sourceFormat') {
-      const formats = entry?.params[spec.sourceParam]?.containers ?? [];
-      toast.warning(t('canvas.miniTool.panel.sourceFormat', { formats: formats.map((format) => format.toUpperCase()).join(', ') }));
+      toast.warning(t('canvas.miniTool.panel.sourceFormat', { formats: containersLabelOf(entry?.params[spec.sourceParam]) }));
       return;
     }
     if (refusal === 'sourceTooLargeToExpand') {

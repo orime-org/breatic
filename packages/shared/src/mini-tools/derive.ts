@@ -177,9 +177,7 @@ export function placeholderKeyOf(box: MiniToolPrompt, params: Readonly<Record<st
  * @returns The message key, or undefined when there is none.
  */
 export function noteKeyOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): string | undefined {
-  if (!isModelTool(spec) || spec.variant === undefined) return spec.noteKey;
-  const way = spec.variant.options.find((option) => option.value === (params[spec.variant!.key] ?? spec.variant!.default));
-  return way?.noteKey ?? spec.noteKey;
+  return (isModelTool(spec) ? chosenWayOf(spec, params)?.noteKey : undefined) ?? spec.noteKey;
 }
 
 /**
@@ -433,6 +431,16 @@ export function sourceContainerAllowed(declared: { containers?: readonly string[
   if (containers === undefined || mimeType === undefined) return true;
   const extension = extensionOfMediaType(mimeType);
   return extension === undefined || containers.includes(extension.slice(1));
+}
+
+/**
+ * The containers a source param takes, as both the server's refusal and the panel's name them (inner#2441).
+ * @param declared - The source param's declaration.
+ * @param declared.containers - The extensions it takes, without the dot.
+ * @returns The extensions upper-cased and comma-separated; empty when it names none.
+ */
+export function containersLabelOf(declared: { containers?: readonly string[] } | undefined): string {
+  return (declared?.containers ?? []).map((container) => container.toUpperCase()).join(", ");
 }
 
 /**
