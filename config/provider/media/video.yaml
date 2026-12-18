@@ -1905,6 +1905,7 @@ models:
             field: video
         rejects:
           - when: get_duration(video) > 600
+            limit: { field: video, measure: seconds, max: 600 }
             reason: "WaveSpeed video: Max clip length per job: up to 10 minutes"
         pricing:
           kind: formula
@@ -1912,6 +1913,11 @@ models:
           formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 600]); $rate := (target_resolution = "4k" ? 300000 : target_resolution = "2k" ? 250000 : target_resolution = "1080p" ? 200000 : 100000); $billed_duration / 5 * $rate)}'
           discount_rate: 100
   video-restorer:
+    rejects:
+      - when: get_duration(video) > 120
+        limit: { field: video, measure: seconds, max: 120 }
+        reason: "WaveSpeed Video Restorer video: up to 2 minutes is processed (longer input is truncated)"
+        source: https://wavespeed.ai/models/wavespeed-ai/video-restorer/llms.txt
     upstreams:
       - upstream: wavespeed
         weight: 1

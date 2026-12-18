@@ -381,6 +381,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["clarity-flux-upscaler", { params: { image: URL_A, creativity: -11 } }, { params: { image: URL_A, creativity: -10 } }, "-10 to 10"],
     ["clarity-flux-upscaler", { params: { image: URL_A, target_megapixels: 65 } }, { params: { image: URL_A, target_megapixels: 64 } }, "1 to 64"],
     ["flashvsr", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
+    ["video-restorer", { params: { video: URL_A }, durations: { video: [121] } }, { params: { video: URL_A }, durations: { video: [120] } }, "up to 2 minutes"],
     ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [21] } }, { params: { video: URL_A }, durations: { video: [20] } }, "20 seconds"],
     ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 3.1 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 3 }, durations: { video: [5] } }, "1.5 to 3"],
     ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5 to 3"],

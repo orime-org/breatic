@@ -3194,6 +3194,7 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
+        max_total_duration: 600
 
   - name: "video-restorer"
     display_name: "Video Restorer"
