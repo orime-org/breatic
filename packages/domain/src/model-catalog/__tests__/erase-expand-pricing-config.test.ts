@@ -146,7 +146,7 @@ describe("the vendors' seconds limits", () => {
   // inner#2441: a length a model declares is refused at the vendor's limit too, so no path sends a clip the vendor cuts short.
   const declaredLengths = getFullModelConfig("video").models.flatMap((model) =>
     Object.entries(model.params ?? {}).flatMap(([param, declared]) =>
-      declared.accepts === "video" && declared.max_total_duration !== undefined ? [[model.name, param, declared.max_total_duration] as const] : []));
+      declared.accepts === "video" && typeof declared.max_total_duration === "number" ? [[model.name, param, declared.max_total_duration] as const] : []));
   it("finds the video lengths models declare, the restorer and both upscalers among them", () => {
     expect(declaredLengths).toEqual(expect.arrayContaining([["video-restorer", "video", 120], ["seedvr2-video", "video", 600], ["flashvsr", "video", 600]]));
   });
