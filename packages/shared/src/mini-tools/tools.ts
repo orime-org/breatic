@@ -235,7 +235,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     source: "image",
     run: { kind: "model", model: "pro-upscaler" },
     labelKey: key("image.upscale", "label"),
-    guide: "makes the picture larger and sharper, at 2K, 4K or 8K",
+    guide: "makes the picture larger at 2K, 4K or 8K, adding detail or keeping its natural texture; another way doubles or quadruples it without repainting, keeping transparency",
     icon: "Maximize2",
     params: [
       {
