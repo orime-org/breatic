@@ -158,7 +158,7 @@ describe("cardAction on a card with no price for the period shown (inner#2158 §
     ["a prepaid upgrade", { card: "team" }],
     ["a plan move", { card: "team", planKind: "auto_renewing", move: "offered" }],
   ] as const)("offers no %s", (_name, over) => {
-    const input = prepaid(over as Partial<CardActionInput>);
+    const input = prepaid(over);
     expect(cardAction(input)).not.toBe("blank");
     expect(cardAction({ ...input, priced: false })).toBe("blank");
   });
