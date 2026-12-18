@@ -33,10 +33,19 @@ function model(name: string): CatalogModel {
 }
 
 describe("the draft switch on the Seedance 2.5 models", () => {
-  it("is offered only on Seedance 2.5 text-to-video and image-to-video", () => {
+  it("is offered exactly on the models that name a final model, Seedance 2.5's naming its own final", () => {
     // The final's own `draft` param is the draft's reference, a text, not the switch.
     const switches = models.filter((m) => m.params.draft?.values?.every((v) => typeof v === "boolean") === true);
-    expect(switches.map((m) => m.name).sort()).toEqual([...DRAFTABLE].sort());
+    const withFinal = models.filter((m) => typeof (m as { draft_final?: unknown }).draft_final === "string");
+    expect(switches.map((m) => m.name).sort()).toEqual(withFinal.map((m) => m.name).sort());
+    for (const name of DRAFTABLE) expect((model(name) as { draft_final?: unknown }).draft_final).toBe(FINAL);
+  });
+
+  it("names, on every drafting model, a final model of mode final in the catalog", () => {
+    for (const m of models) {
+      const final = (m as { draft_final?: unknown }).draft_final;
+      if (typeof final === "string") expect(models.find((f) => f.name === final)?.mode, `${m.name} -> ${final}`).toBe("final");
+    }
   });
 
   it.each(DRAFTABLE)("is a panel switch, off by default, on %s", (name) => {

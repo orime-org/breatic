@@ -407,3 +407,26 @@ describe('a control under a condition', () => {
     expect(screen.getByText('Title')).toBeInTheDocument();
   });
 });
+
+// inner#2441: a range that runs both ways around zero fills from zero, and an upscale factor reads as times.
+describe('a range around zero, and a factor', () => {
+  const upscaler = model({
+    creativity: { description: '', min: -10, max: 10, step: 1, default: 0, fill: 'tool' },
+    upscale_factor: { description: '', min: 1.5, max: 3, step: 0.5, default: 2, fill: 'tool' },
+  });
+
+  it('fills a range that crosses zero from zero, so 0 shows no fill', () => {
+    const view = render(
+      <ModelParamControls mode='upscale' model={upscaler} controls={[{ kind: 'range', name: 'creativity', min: -10, max: 10, step: 1 }]} value={{ creativity: 0 }} onChange={() => {}} />,
+    );
+    const fill = view.container.querySelector<HTMLElement>('[data-slot="slider-origin-fill"]');
+    expect(fill?.style.width).toBe('0%');
+  });
+
+  it('reads a factor with its times sign', () => {
+    render(
+      <ModelParamControls mode='upscale' model={upscaler} controls={[{ kind: 'range', name: 'upscale_factor', min: 1.5, max: 3, step: 0.5, display: 'times' }]} value={{ upscale_factor: 2.5 }} onChange={() => {}} />,
+    );
+    expect(screen.getByTestId('generate-param-upscale_factor-value')).toHaveTextContent('2.5x');
+  });
+});

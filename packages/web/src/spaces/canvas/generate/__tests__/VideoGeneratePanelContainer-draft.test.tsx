@@ -341,11 +341,93 @@ describe('a draft holds the resolution at 480p (acceptance 1; design 5.4 forced 
     expect(pill.textContent).not.toContain('1080p');
   });
 
+  it('says nothing about what 480p cannot make while the switch is off: options say what they give (inner#2425)', async () => {
+    await openPanel(seedanceNode({ draft: false, resolution: '720p' }));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    await screen.findByTestId('generate-video-resolution-option-480p');
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/no final/i);
+  });
+
   it('leaves the resolution as picked with the switch off', async () => {
     await openPanel(seedanceNode({ draft: false, resolution: '1080p' }));
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     expect(await screen.findByTestId('generate-video-resolution-option-1080p')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('generate-param-draft-toggle-hint').textContent).toContain('480p');
+  });
+});
+
+describe('the strip of a Kling 4.5 draft makes the Kling 4.5 final (inner#2425)', () => {
+  const KLING_FINAL = 'kling-v4.5-preview-draft-final';
+  const KLING_FINAL_ENTRY = {
+    ...FINAL_ENTRY,
+    name: KLING_FINAL,
+    display_name: 'Kling 4.5 Preview',
+    params: {
+      draft: { description: '', default: null, fill: 'tool' },
+      resolution: { description: '', values: ['1080p'], default: '1080p', fill: 'panel' },
+      duration: { description: '', default: 45, min: 3, max: 45, fill: 'tool' },
+    },
+  } as unknown as ModelEntry;
+  const served = { ...catalog(), video: [SEEDANCE, FINAL_ENTRY, KLING_FINAL_ENTRY], total: 3 } as unknown as ModelCatalog;
+  const klingDraft = { taskId: 'task-k', resultIndex: 0, createdAt: NOW - DAY, duration: 12, aspectRatio: '4:3', videoSeconds: 0, finalModel: KLING_FINAL };
+
+  it('estimates the Kling final on the resolution and the draft\'s length alone, offering 1080p only', async () => {
+    await openPanel({ draft: klingDraft }, plan(), served);
+    const strip = await screen.findByTestId('draft-final-strip');
+    expect(within(strip).queryByText('4K')).toBeNull();
+    await waitFor(() => expect(estimated.filter((e) => e.model === KLING_FINAL).at(-1)?.params).toEqual({ resolution: '1080p', duration: 12 }));
+  });
+
+  it('writes the one resolution the Kling final makes as text beside the title, with no option to press (visual review, inner#2425)', async () => {
+    await openPanel({ draft: klingDraft }, plan(), served);
+    const strip = await screen.findByTestId('draft-final-strip');
+    expect(within(strip).queryByTestId('draft-final-resolution')).toBeNull();
+    expect(within(strip).getByTestId('draft-final-resolution-fixed').textContent).toContain('1080p');
+  });
+
+  it('names the model that makes the final at the head of its note, the draft\'s final whatever the node now picks (inner#2425)', async () => {
+    await openPanel({ draft: klingDraft }, plan(), served);
+    expect((await screen.findByTestId('draft-final-note')).textContent).toMatch(/^With Kling 4\.5 Preview, /);
+  });
+
+  it('keeps the options for a final that makes more than one resolution', async () => {
+    await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
+    const strip = await screen.findByTestId('draft-final-strip');
+    expect(within(strip).getByTestId('draft-final-resolution')).toBeInTheDocument();
+    expect(within(strip).queryByTestId('draft-final-resolution-fixed')).toBeNull();
+  });
+
+  it('sends the Kling final for the draft the node shows', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    await openPanel({ draft: klingDraft }, plan(), served);
+    fireEvent.click(await screen.findByTestId('draft-final-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ model: KLING_FINAL, params: { draft_of: { taskId: 'task-k', resultIndex: 0 }, resolution: '1080p' } });
+  });
+
+  it('offers the Kling final\'s own resolution once the node\'s draft turns from a Seedance one into a Kling one', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    const view = await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
+    fireEvent.click(within(await screen.findByTestId('draft-final-resolution')).getByText('4K'));
+
+    act(() => {
+      const node = nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target');
+      getDoc(docName.canvasSpace('p', 's')).transact(() => node?.set('draft', klingDraft));
+    });
+    view.rerender(panelTree({ draft: klingDraft }));
+
+    await waitFor(() => expect(within(screen.getByTestId('draft-final-strip')).queryByText('4K')).toBeNull());
+    fireEvent.click(screen.getByTestId('draft-final-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ model: KLING_FINAL, params: { resolution: '1080p' } });
+  });
+
+  it('makes the Seedance 2.5 final of a draft written before drafts named their final', async () => {
+    const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({ id: 't-final' } as Awaited<ReturnType<typeof canvasApi.createTask>>);
+    await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
+    fireEvent.click(await screen.findByTestId('draft-final-execute'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ model: FINAL });
   });
 });
 

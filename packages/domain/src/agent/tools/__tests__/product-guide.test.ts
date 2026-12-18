@@ -103,6 +103,7 @@ function messageCalls(): MessageCall[] {
     draftDays: getNodeTaskConfig().draft_valid_days,
     sampleCanvas: "Board",
     sampleNode: "Hero",
+    sampleFinal: "Kling 4.5 Preview",
     sampleAgent: "Scout",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
@@ -1474,5 +1475,23 @@ describe("controls the guide names, in the user's language (inner#2384)", () => 
     const guide = runWithLocale("zh-CN", () => renderProductGuide());
     expect(guide.match(/\bthe arrow\b(?! keys| in front)|\bthe arrow button\b|\bround upward-arrow button\b|\bits round button\b/gi) ?? []).toEqual([]);
     expect(productGuide.description).not.toMatch(/such as Upscale/);
+  });
+});
+
+describe("drafts in the guide follow the catalog (inner#2425)", () => {
+  /**
+   * The guide's sentence about the draft switch.
+   * @returns It.
+   */
+  const draftLine = (): string => section("Inside the generation panel").split("\n- ").find((line) => line.includes(t("canvas.generatePanel.draftFinal.title"))) ?? "";
+
+  it("names every model with a draft switch, Kling 4.5 Preview beside Seedance 2.5", () => {
+    expect(draftLine()).toMatch(/Seedance 2\.5/);
+    expect(draftLine()).toMatch(/Kling 4\.5 Preview/);
+  });
+
+  it("gives each final its own resolutions: 1080p or 4K for Seedance 2.5, 1080p for Kling 4.5 Preview", () => {
+    expect(draftLine()).toMatch(/Seedance 2\.5[^.;]*1080p or 4K/);
+    expect(draftLine()).toMatch(/Kling 4\.5 Preview[^.;]*1080p(?! or)/);
   });
 });

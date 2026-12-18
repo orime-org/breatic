@@ -43,6 +43,7 @@ import {
 import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
+import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
 import { retakeLimits } from "@domain/mini-tool/retake-admission.js";
 
 /**
@@ -465,11 +466,14 @@ export function renderProductGuide(): string {
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.bounce")),
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.remap")),
   ];
-  // How long a Seedance 2.5 draft can be finished, as the badge counts it.
+  // How long a draft can be finished, as the badge counts it.
   const draftDays = getNodeTaskConfig().draft_valid_days;
+  // The video models with the draft switch and the resolutions each one's final offers, read from the catalog (inner#2425).
+  const { draftModels, finalResolutions } = draftsInCatalog();
   // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
   const sampleCanvas = "Board";
   const sampleNode = "Hero";
+  const sampleFinal = "Kling 4.5 Preview";
   const sampleSource = "Sketch";
   const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
   // The sample address the box shown after another window signs in names (inner#2399).
@@ -1506,7 +1510,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
       "there for a model that runs on the payer's own key, and only the user can turn it on. A run with it on, pressed " +
       `from mainland China, does not go out: the user is told ${quoted(t("canvas.task.failure.relaxed_moderation_region"))}`,
-    `- Seedance 2.5 text-to-video and image-to-video have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
+    `- ${draftModels} have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
       `the top of their settings, with ${quoted(t("canvas.generatePanel.draft.hint", { days: draftDays }))} under it; it is ` +
       "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
@@ -1515,9 +1519,10 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
       `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
-      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} picks 1080p or 4K, shows the estimate and ` +
-      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note"))} ` +
-      "under it; the final lands on the same node as its new content, the draft stays in its history and can be put " +
+      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} offers the final's resolutions to pick from, or names the one there is beside ` +
+      `the title (${finalResolutions}), shows the estimate and ` +
+      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note", { model: sampleFinal }))} ` +
+      "under it, which names the model the draft's final is made with, whatever model the panel now shows; the final lands on the same node as its new content, the draft stays in its history and can be put " +
       `back. An expired draft's strip reads ${quoted(t("canvas.generatePanel.draftFinal.expired"))} and its button cannot ` +
       "be pressed.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
@@ -1748,12 +1753,21 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.grid.pickNone"))} while every tile is picked and ` +
       `${quoted(t("canvas.miniTool.grid.pickAll"))} otherwise. Changing the rows or columns, or the picture ` +
       "changing, picks every tile again. The upward-arrow button stays greyed out at 1 by 1 and while no tile is picked. " +
-      `${quoted(t("canvas.miniTool.image.upscale.label"))} for a picture offers ` +
+      `${quoted(t("canvas.miniTool.image.upscale.label"))} for a picture first asks ${quoted(t("canvas.generatePanel.param.method"))}: ` +
+      `${quoted(t("canvas.miniTool.image.upscale.variant.detail"))}, ${quoted(t("canvas.miniTool.image.upscale.variant.natural"))} or ` +
+      `${quoted(t("canvas.miniTool.image.upscale.variant.lossless"))}, with a line under the settings saying what the picked way does, ` +
+      "and the settings below change with the way. The first two offer " +
       `three output sizes, 2K, 4K and 8K, each showing the pixel size it comes to on that picture (its long edge ` +
       "becomes 2048, 4096 or 8192); a size no larger than the picture, or past what the model makes, is greyed out, " +
       `and when none can be used pressing the upward-arrow button says ${quoted(t("canvas.miniTool.panel.noUsableTier"))} Below the ` +
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
-      "detail of its own. " +
+      `detail of its own. ${quoted(t("canvas.miniTool.image.upscale.variant.lossless"))} asks ` +
+      `${quoted(t("canvas.generatePanel.param.desired_increase"))}, 2x or 4x, a factor that would make the picture larger than ` +
+      "8192 by 8192 pixels in total area greyed out (when both are, pressing the upward-arrow button says " +
+      `${quoted(t("canvas.miniTool.panel.noUsableFactor"))}), and has a ${quoted(t("canvas.generatePanel.param.preserve_alpha"))} switch. ` +
+      `${quoted(t("canvas.miniTool.image.extract.label"))} cuts one thing out of a picture onto a transparent background: its box ` +
+      "takes what to cut out, and left empty it cuts out the main subject; " +
+      `${quoted(t("canvas.generatePanel.param.force_background_removal"))} and ${quoted(t("canvas.generatePanel.param.autocrop"))} are switches. ` +
       `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
       "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
       "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
@@ -1797,6 +1811,20 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.video.translate.label"))} dubs the speech into the ${quoted(t("canvas.generatePanel.param.language"))} ` +
       "picked from a searchable list, each language named in the interface language, keeping each speaker's voice, and " +
       `takes a ${quoted(t("canvas.generatePanel.param.glossaries"))} of terms and how to say them; the dubbed video goes into a new node. ` +
+      `${quoted(t("canvas.miniTool.video.upscale.label"))} for a video first asks ${quoted(t("canvas.generatePanel.param.method"))}: ` +
+      `${quoted(t("canvas.miniTool.video.upscale.variant.standard"))} and ${quoted(t("canvas.miniTool.video.upscale.variant.degraded"))} ` +
+      `take ${quoted(t("canvas.generatePanel.param.target_resolution"))} and a clip no longer than ten minutes; ` +
+      `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
+      `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
+      "clip of up to 20 seconds and 50 MB; on another clip pressing the upward-arrow button says why. " +
+      `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a damaged video: ` +
+      `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
+      "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +
+      `${quoted(t("canvas.miniTool.video.replace.label"))} puts the character from one to three pictures, picked from the canvas, in place of the ` +
+      "person in the video, keeping its motion, timing and sound; it has " +
+      `${quoted(t("canvas.generatePanel.param.resolution"))}, ${quoted(t("canvas.generatePanel.param.fps"))} and ` +
+      `${quoted(t("canvas.generatePanel.param.save_audio"))}, and a box for how to place the character that can be left empty. ` +
+      "Each of these makes one new node. " +
       `${quoted(t("canvas.miniTool.video.join.label"))} puts clips end to end into one, videos on a video node and ` +
       "sounds on a sound node. Opened from the menu of several selected clips (see the Node menus section), it lists " +
       "them as they lie on the canvas, left to right and, in one column, top to bottom; opened from one node's " +
@@ -3255,3 +3283,27 @@ export const productGuide: Tool<z.infer<typeof inputSchema>, string> = tool({
     _options: { abortSignal?: AbortSignal },
   ): Promise<string> => readSections(sections),
 });
+
+/**
+ * The video models that offer the draft switch, named by model and variant, and the resolutions each one's final offers.
+ * @returns The two phrases the guide writes.
+ */
+function draftsInCatalog(): { draftModels: string; finalResolutions: string } {
+  const video = getFullModelConfig("video").models;
+  const groups = new Map<string, { variants: string[]; final?: string }>();
+  for (const model of video) {
+    if (model.draft_final === undefined) continue;
+    const name = model.display_name ?? model.name;
+    const group = groups.get(name) ?? { variants: [], final: model.draft_final };
+    if (model.variant !== undefined) group.variants.push(modelValueName(model.variant).toLowerCase());
+    groups.set(name, group);
+  }
+  const named = [...groups].map(([name, { variants }]) => `${name} ${variants.join(" and ")}`);
+  const finals = [...groups].map(([name, { final }]) => {
+    const resolution = video.find((m) => m.name === final)?.params?.resolution;
+    const valueLabels = (resolution?.value_labels ?? {}) as Readonly<Record<string, string>>;
+    const labels = (resolution?.values ?? []).map((v) => valueLabels[String(v)] ?? String(v));
+    return `${name} ${labels.join(" or ")}`;
+  });
+  return { draftModels: named.join(" and "), finalResolutions: finals.join(", ") };
+}

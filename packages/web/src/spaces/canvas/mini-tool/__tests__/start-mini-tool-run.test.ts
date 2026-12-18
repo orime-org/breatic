@@ -221,6 +221,21 @@ describe('startMiniToolRun', () => {
     }, expect.any(String));
   });
 
+  // inner#2441 design §4.2: a way to run with its own prompt sends it, though the tool's default way has none.
+  it('sends the prompt typed for the creative upscale way', async () => {
+    await startMiniToolRun(press({
+      spec: tool('video.upscale'),
+      snapshot: {
+        params: { method: 'creative', upscale_factor: 2, creativity: 1 },
+        prompt: 'sharper leaves',
+        source: { url: 'https://cdn/v.mp4', duration: 12 },
+        slots: {},
+      },
+      source: { id: 'src', name: 'CLIP', position: { x: 100, y: 50 }, groupOrigin: null, mimeType: 'video/mp4' },
+    }));
+    expect(api.run).toHaveBeenCalledWith(expect.objectContaining({ tool: 'video.upscale', prompt: 'sharper leaves' }), expect.any(String));
+  });
+
   // A8, A13: a refused request opened no row, so the nodes it built say so; they stay.
   it('says a refused request on the nodes it built and keeps them', async () => {
     api.run.mockRejectedValue(new Error('network'));

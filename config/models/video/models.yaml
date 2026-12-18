@@ -831,6 +831,149 @@ models:
         values: ["480p", "720p", "1080p"]
         fill: "panel"
 
+  - name: "muse-video-2-reference-to-video"
+    display_name: "Muse Video 2"
+    variant: "Reference"
+    mode: "ref"
+    takes_prompt: true
+    tier: "optional"
+    description: "720p from pictures, clips and voices"
+    guide: "Meta's Muse Video 2 from up to 20 reference pictures, 5 video clips and 5 voice or music clips: a 720p shot of 4-30 seconds with synchronized sound."
+    usage:
+      strengths: "The model keeps characters, products, places and a style consistent from up to 20 reference pictures, edits, restyles or copies the camera move of up to 5 video clips, and reuses a voice or a song from up to 5 audio clips, in a 720p clip of 4 to 30 seconds."
+      limits: "At least one reference of any kind is required. A reference video must be MP4 or MOV, exactly one of the output sizes (such as 1280x720 or 720x1280), exactly 24 fps and without rotation metadata, each clip at least 4 seconds and all of them at most 30 seconds. References keep a character consistent but not always exactly; only the first 30 seconds of each audio clip are used. Output is 4-30 s at 720p only, with audio always on."
+      inputs:
+        images: "Reference pictures of characters, products, places, a style or the first frame, named in the prompt by their mentions."
+        videos: "Video clips to edit, restyle or take a camera move from, named in the prompt by their mentions."
+        audios: "Voice or music clips to keep a voice or reuse a sound, named in the prompt by their mentions."
+      prompt: "Write it like a shot and mention each reference where it belongs; put dialogue in quotes with the speaker. Up to 10,000 characters."
+      sources:
+        - "https://dev.meta.ai/docs/muse-video.md"
+        - "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+        - "https://wavespeed.ai/models/meta/muse-video-2/reference-to-video"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/muse-video-2/generation.md"
+    generation_time: 600
+    icon: "meta"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos", "audios"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
+        fill: "panel"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "audio"
+        optional: true
+        fill: "pool"
+        mention: "@Audio{n}"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        max_items: 20
+        accepts: "image"
+        optional: true
+        fill: "pool"
+        mention: "@Image{n}"
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "video"
+        optional: true
+        fill: "pool"
+        mention: "@Video{n}"
+
+  - name: "pixverse-v7-reference-to-video"
+    display_name: "PixVerse V7"
+    variant: "Reference"
+    mode: "ref"
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 60s at 2K from pictures and clips"
+    guide: "PixVerse V7 Fusion: up to 30 pictures, 5 video clips and 5 voice or music clips named in the prompt, 3-60 seconds, 480p to 2K."
+    usage:
+      strengths: "PixVerse V7 combines characters, products and scenes from up to 30 pictures, motion and camera from up to 5 video clips, and voices or music from up to 5 audio clips, each named in the prompt, into 3 to 60 seconds at 480p to 2K."
+      limits: "A picture or a video clip is required. Each video or audio clip is 3 to 30 seconds; the video clips together at most 30 seconds, and the audio clips together at most 30 seconds. Pictures and clips may be at most 4 times as long as they are wide; pictures up to 20 MB, clips up to 50 MB, audio up to 15 MB. Without a chosen ratio the video follows the references."
+      inputs:
+        images: "Pictures of characters, products and scenes, named in the prompt by their mentions."
+        videos: "Clips for motion, camera movement and pacing, named in the prompt by their mentions."
+        audios: "Voices, music or sound to use, named in the prompt by their mentions."
+      prompt: "Say how to use each reference by its mention, and describe the scene, action and camera; time cues such as [2s-4s] place actions on the timeline. Up to 20,000 characters."
+      sources:
+        - "https://docs.platform.pixverse.ai/text-to-video-13016634e0.md"
+        - "https://docs.platform.pixverse.ai/image-to-video-and-video-templates-13016633e0.md"
+        - "https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md"
+        - "https://wavespeed.ai/models/pixverse/pixverse-v7/reference-to-video"
+    generation_time: 600
+    icon: "pixverse"
+    source_groups:
+      - mode: "ref"
+        any_of: ["images", "videos"]
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        values: ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 60
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p", "2k"]
+        value_labels: {"2k": "2K"}
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      images:
+        description: "Reference images"
+        default: null
+        type: "list"
+        max_items: 30
+        accepts: "image"
+        optional: true
+        fill: "pool"
+        mention: "@image{n}"
+      videos:
+        description: "Reference videos"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "video"
+        optional: true
+        fill: "pool"
+        mention: "@video{n}"
+      audios:
+        description: "Reference audios"
+        default: null
+        type: "list"
+        max_items: 5
+        accepts: "audio"
+        optional: true
+        fill: "pool"
+        mention: "@audio{n}"
+
   - name: "happyhorse-1.1-reference-to-video"
     display_name: "HappyHorse 1.1"
     mode: ["ref"]
@@ -1324,6 +1467,7 @@ models:
         when: { flag_on: "draft" }
         set: { resolution: "480p" }
         lock: true
+    draft_final: "seedance-2.5-draft-final"
 
   - name: "seedance-2.5-flash-text-to-video"
     display_name: "Seedance 2.5 Flash"
@@ -1613,6 +1757,134 @@ models:
         switches_model: true
         default: false
         values: [true, false]
+        fill: "panel"
+
+  - name: "kling-v4.5-preview-text-to-video"
+    display_name: "Kling 4.5 Preview"
+    variant: "Text-to-Video"
+    mode: ["t2v"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 45s in one take, with sound"
+    guide: "Kling's preview of 4.5: one take of 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p, framed as wide as 21:9."
+    usage:
+      strengths: "Kling 4.5 Preview generates 3 to 45 seconds in one take with native audio: dialogue, music and sound effects described in the prompt. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
+      limits: "Output is 3-45 s at 480p or 1080p, framed 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16. Audio is always on. The prompt takes up to 52,000 English characters or 22,000 other characters."
+      inputs: {}
+      prompt: "Describe the subject, action, setting, camera and sound; describe how the action develops for a longer clip, who speaks each line and what sounds belong in the scene. The panel duration and ratio override the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/video/4-5-preview/text-to-video.md"
+        - "https://kling.ai/document-api/api/video/4-5-preview/image-to-video.md"
+        - "https://kling.ai/document-api/api/video/4-5-preview/draft-to-video.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.5-preview/text-to-video"
+    generation_time: 900
+    icon: "kling"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 45
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "1080p"
+        values: ["480p", "1080p"]
+        fill: "panel"
+      draft:
+        description: "A 480p draft to check the take before a 1080p final made from it"
+        label: "Draft"
+        default: false
+        values: [true, false]
+        fill: "panel"
+    # Kling's 4.5 Preview pages: "Setting 480p enables Draft Mode: generate a low-resolution draft for quick validation,
+    # then convert it to a 1080p final cut within 14 days of success."
+    forces:
+      - id: "draft_480p"
+        when: { flag_on: "draft" }
+        set: { resolution: "480p" }
+        lock: true
+    draft_final: "kling-v4.5-preview-draft-final"
+
+  - name: "pixverse-v7-text-to-video"
+    display_name: "PixVerse V7"
+    variant: "Text-to-Video"
+    mode: ["t2v"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 60s at 2K, with sound"
+    guide: "PixVerse V7: one clip of 3-60 seconds from text, 480p to 2K, framed from 21:9 to 9:16, with optional generated sound."
+    usage:
+      strengths: "PixVerse V7 makes 3 to 60 seconds in one clip at 480p, 720p, 1080p or 2K, with an optional soundtrack of dialogue, effects and ambience. A sequence of shots can be described in the prompt, and time cues such as [2s-4s] place actions on the timeline."
+      limits: "Output is 3-60 s, framed 16:9, 9:16, 1:1, 4:3, 3:4, 3:2, 2:3 or 21:9. The sound switch costs the same either way. The prompt takes up to 20,000 characters."
+      inputs: {}
+      prompt: "Describe the subject, action, scene, camera and sound; for several shots, describe them in order; time cues such as [0.5s] or [2s-4s] place actions, camera moves and lines."
+      sources:
+        - "https://docs.platform.pixverse.ai/text-to-video-13016634e0.md"
+        - "https://docs.platform.pixverse.ai/image-to-video-and-video-templates-13016633e0.md"
+        - "https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md"
+        - "https://wavespeed.ai/models/pixverse/pixverse-v7/text-to-video"
+    generation_time: 600
+    icon: "pixverse"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 60
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p", "2k"]
+        value_labels: {"2k": "2K"}
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+
+  - name: "muse-video-2-text-to-video"
+    display_name: "Muse Video 2"
+    variant: "Text-to-Video"
+    mode: ["t2v"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Cinematic 720p scenes with dialogue"
+    guide: "Meta's Muse Video 2: a cinematic 720p shot of 4-30 seconds with synchronized dialogue, sound effects and music."
+    usage:
+      strengths: "Meta trains the model for cinematic scenes: synchronized dialogue and sound effects in 720p clips of 4 to 30 seconds, framed 16:9, 9:16, 4:3, 3:4, 1:1 or 21:9."
+      limits: "Output is 4-30 s at 720p only, 24 fps, with an audio track that is always on. Famous people and iconic characters are blocked. Melody and voice can change from one clip to the next."
+      inputs: {}
+      prompt: "Write it like a shot: who, where, what happens and the camera. Put dialogue in quotes, word for word, with the speaker. Up to 10,000 characters."
+      sources:
+        - "https://dev.meta.ai/docs/muse-video.md"
+        - "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+        - "https://wavespeed.ai/models/meta/muse-video-2/text-to-video"
+    generation_time: 600
+    icon: "meta"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "16:9"
+        values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
         fill: "panel"
 
   - name: "kling-v4.0-text-to-video"
@@ -2130,6 +2402,7 @@ models:
         when: { flag_on: "draft" }
         set: { resolution: "480p" }
         lock: true
+    draft_final: "seedance-2.5-draft-final"
 
   - name: "seedance-2.5-flash-image-to-video"
     display_name: "Seedance 2.5 Flash"
@@ -2201,6 +2474,150 @@ models:
         default: false
         values: [true, false]
         fill: "panel"
+
+  - name: "kling-v4.5-preview-image-to-video"
+    display_name: "Kling 4.5 Preview"
+    variant: "Image-to-Video"
+    mode: ["i2v", "first_last"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 45s from a frame, with sound"
+    guide: "Kling's preview of 4.5 from a first frame, with an optional last frame: 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p."
+    usage:
+      strengths: "Kling 4.5 Preview animates a first frame, optionally ending on a set last frame, into 3 to 45 seconds with native audio. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
+      limits: "Output is 3-45 s at 480p or 1080p and follows the first frame's aspect ratio. Frames are JPG or PNG, up to 30 MB, at least 300 px on each side, with an aspect ratio between 2:5 and 5:2; a last frame needs a first frame. Audio is always on."
+      inputs:
+        image: "The first frame; the video starts from it."
+        end_image: "The last frame (first-and-last mode); the video ends on it."
+      prompt: "Describe the motion and sound rather than the picture; refer to the first frame as @image_1 and the last frame as @image_2 when it helps. The panel duration overrides the prompt."
+      sources:
+        - "https://kling.ai/document-api/api/video/4-5-preview/text-to-video.md"
+        - "https://kling.ai/document-api/api/video/4-5-preview/image-to-video.md"
+        - "https://kling.ai/document-api/api/video/4-5-preview/draft-to-video.md"
+        - "https://wavespeed.ai/models/kwaivgi/kling-v4.5-preview/image-to-video"
+    generation_time: 900
+    icon: "kling"
+    params:
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 45
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "1080p"
+        values: ["480p", "1080p"]
+        fill: "panel"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
+      end_image:
+        description: "Last frame image"
+        default: null
+        accepts: "image"
+        modes: ["first_last"]
+        fill: "canvas"
+      draft:
+        description: "A 480p draft to check the take before a 1080p final made from it"
+        label: "Draft"
+        default: false
+        values: [true, false]
+        fill: "panel"
+    # Kling's 4.5 Preview pages: "Setting 480p enables Draft Mode: generate a low-resolution draft for quick validation,
+    # then convert it to a 1080p final cut within 14 days of success."
+    forces:
+      - id: "draft_480p"
+        when: { flag_on: "draft" }
+        set: { resolution: "480p" }
+        lock: true
+    draft_final: "kling-v4.5-preview-draft-final"
+
+  - name: "pixverse-v7-image-to-video"
+    display_name: "PixVerse V7"
+    variant: "Image-to-Video"
+    mode: ["i2v"]
+    takes_prompt: true
+    tier: "optional"
+    description: "Up to 60s at 2K from a picture"
+    guide: "PixVerse V7 from one picture: 3-60 seconds, 480p to 2K, framed as the picture is, with optional generated sound."
+    usage:
+      strengths: "PixVerse V7 animates one picture into 3 to 60 seconds at 480p, 720p, 1080p or 2K, with an optional soundtrack of dialogue, effects and ambience."
+      limits: "The video keeps the picture's aspect ratio. The picture's longer side may be at most 4 times its shorter side, up to 20 MB. The sound switch costs the same either way. The prompt takes up to 20,000 characters."
+      inputs:
+        image: "The picture to animate; the video starts from it and keeps its shape."
+      prompt: "Describe what happens: the motion, the camera, lines and sound; time cues such as [2s-4s] place them on the timeline."
+      sources:
+        - "https://docs.platform.pixverse.ai/text-to-video-13016634e0.md"
+        - "https://docs.platform.pixverse.ai/image-to-video-and-video-templates-13016633e0.md"
+        - "https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md"
+        - "https://wavespeed.ai/models/pixverse/pixverse-v7/image-to-video"
+    generation_time: 600
+    icon: "pixverse"
+    params:
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 3
+        max: 60
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p", "2k"]
+        value_labels: {"2k": "2K"}
+        fill: "panel"
+      generate_audio:
+        description: "Generate a soundtrack with the video"
+        default: true
+        values: [true, false]
+        fill: "panel"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
+
+  - name: "muse-video-2-image-to-video"
+    display_name: "Muse Video 2"
+    variant: "Image-to-Video"
+    mode: ["i2v"]
+    takes_prompt: true
+    tier: "optional"
+    description: "720p scenes from a first frame"
+    guide: "Meta's Muse Video 2 from a first frame: a 720p shot of 4-30 seconds with synchronized dialogue, sound effects and music."
+    usage:
+      strengths: "The model animates a first frame into a 720p clip of 4 to 30 seconds with synchronized dialogue, sound effects and music."
+      limits: "Output is 4-30 s at 720p only, with audio always on. Without a chosen ratio the video takes the supported ratio closest to the frame. Famous people and iconic characters are blocked."
+      inputs:
+        image: "The first frame; the video starts from it."
+      prompt: "Describe the motion, the camera and the sound; put spoken lines in quotes with the speaker. Up to 9,900 characters."
+      sources:
+        - "https://dev.meta.ai/docs/muse-video.md"
+        - "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+        - "https://wavespeed.ai/models/meta/muse-video-2/image-to-video"
+    generation_time: 600
+    icon: "meta"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "auto"
+        absent_value: "auto"
+        values: ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"]
+        fill: "panel"
+      duration:
+        description: "Length in seconds"
+        default: 5
+        min: 4
+        max: 30
+        fill: "panel"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "canvas"
 
   - name: "kling-v4.0-image-to-video"
     display_name: "Kling 4.0"
@@ -2756,6 +3173,45 @@ models:
         fill: "none"
         note: "the worker reads it from the draft task"
 
+  - name: "kling-v4.5-preview-draft-final"
+    display_name: "Kling 4.5 Preview"
+    variant: "Final"
+    mode: "final"
+    takes_prompt: false
+    tier: "internal"
+    description: "The 1080p final of a draft"
+    guide: "Turns a Kling 4.5 Preview draft into its 1080p final, reusing everything the draft set."
+    usage:
+      strengths: "Renders the 1080p final of a Kling 4.5 Preview draft the user already checked, reusing its prompt, frames, length, ratio and sound."
+      limits: "Takes only a draft made in the last 14 days, and only 1080p; nothing the draft fixed can be changed, so a different take needs a new draft."
+      inputs: {}
+      prompt: "Takes no prompt: the draft's own prompt is reused."
+      sources:
+        - "https://kling.ai/document-api/api/video/4-5-preview/draft-to-video.md"
+        - "https://docs.toapis.com/docs/en/api-reference/videos/kling-4.5-preview/generation.md"
+    generation_time: 900
+    icon: "kling"
+    params:
+      resolution:
+        description: "Final resolution"
+        default: "1080p"
+        values: ["1080p"]
+        fill: "none"
+        note: "the draft finalize strip on the node picks it"
+      duration:
+        description: "The draft's length in seconds, for the estimate"
+        default: 45
+        min: 3
+        max: 45
+        fill: "none"
+        note: "the server copies it from the draft"
+      draft:
+        description: "The draft's reference, which the worker fills in"
+        default: null
+        type: "text"
+        fill: "none"
+        note: "the worker reads it from the draft task"
+
   - name: "wan-3.0-video-edit"
     display_name: "Wan 3.0"
     variant: "Edit"
@@ -3191,6 +3647,159 @@ models:
         default: "1080p"
         values: ["720p", "1080p", "2k", "4k"]
         value_labels: {"2k": "2K", "4k": "4K"}
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "tool"
+        max_total_duration: 600
+
+  - name: "video-restorer"
+    display_name: "Video Restorer"
+    mode: "restore"
+    takes_prompt: true
+    tier: "internal"
+    description: "Cleans damaged footage"
+    guide: "Cleans compression blocks or defocus blur out of a clip, or turns old film into clean colour video, keeping the subject, framing and motion."
+    usage:
+      strengths: "WaveSpeed's restorer has three modes: decompress removes macroblocking, ringing, banding and chroma bleed from low-bitrate footage; deblur brings out-of-focus footage back into focus; old_film turns black-and-white, sepia, tape or low-resolution copies into clean colour video, removing flicker, dirt and scratches. The aspect ratio is kept."
+      limits: "Clips over 2 minutes must be split. Deblur fixes defocus blur, not motion blur. Output is 480p, 720p or 1080p; smaller inputs are scaled up to that size."
+      inputs: {}
+      prompt: "Optional: what the video shows; for old film, the period, place and colours, which the colours are inferred from. Empty describes the video automatically."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/video-restorer/llms.txt"
+    generation_time: 120
+    icon: "video-restorer"
+    params:
+      repair:
+        description: "What to repair"
+        default: "decompress"
+        values: ["decompress", "deblur", "old_film"]
+        value_labels: {"decompress": "Compression artifacts (blocks, banding)", "deblur": "Out-of-focus blur", "old_film": "Old film (worn film to clean colour)"}
+        fill: "tool"
+      target_resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        max_total_duration: 120
+        fill: "tool"
+
+  - name: "flashvsr"
+    display_name: "FlashVSR"
+    mode: "upscale"
+    takes_prompt: false
+    tier: "internal"
+    description: "For badly degraded footage"
+    guide: "Upscales a heavily compressed, noisy or low-resolution clip of up to 10 minutes to 720p-4K without a prompt."
+    usage:
+      strengths: "FlashVSR is a one-step diffusion video super-resolution model built for real-world degraded video. Here it upscales a clip of up to 10 minutes to 720p, 1080p, 2K or 4K."
+      limits: "Clips over 10 minutes must be split."
+      inputs: {}
+      prompt: "Takes no prompt: the endpoint's inputs are the video and the target resolution."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/flashvsr"
+        - "https://wavespeed.ai/models/wavespeed-ai/flashvsr/llms.txt"
+    generation_time: 300
+    icon: "flashvsr"
+    params:
+      target_resolution:
+        description: "Output resolution"
+        default: "1080p"
+        values: ["720p", "1080p", "2k", "4k"]
+        value_labels: {"2k": "2K", "4k": "4K"}
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        max_total_duration: 600
+        fill: "tool"
+
+  - name: "flux-3-video-upscale"
+    display_name: "FLUX.3 Video Upscale"
+    mode: "upscale"
+    takes_prompt: true
+    tier: "internal"
+    description: "Upscales a short clip, adding detail"
+    guide: "Enlarges a short MP4 clip by 1.5 to 3 times; creative adds detail, optionally guided by a prompt, precise stays with the source."
+    usage:
+      strengths: "Black Forest Labs' FLUX.3 video upscaler multiplies the size by 1.5 to 3, keeping the aspect ratio. Creativity 1 enhances detail creatively and can follow a prompt; 0 stays faithful to the source."
+      limits: "Takes MP4 only, up to 20 seconds and 50 MB."
+      inputs: {}
+      prompt: "Optional: describes the detail to bring out. Empty gives a neutral upscale."
+      sources:
+        - "https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt"
+    generation_time: 70
+    icon: "flux"
+    params:
+      creativity:
+        description: "Precise stays with the source, creative adds detail"
+        default: 1
+        values: [0, 1]
+        value_labels: {0: "Faithful", 1: "Add detail"}
+        fill: "tool"
+      upscale_factor:
+        description: "How many times larger"
+        default: 2
+        min: 1.5
+        max: 3
+        step: 0.5
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        max_total_duration: 20
+        max_bytes: 52428800
+        containers: ["mp4"]
+        fill: "tool"
+
+  - name: "p-video-replace"
+    display_name: "P-Video Replace"
+    mode: "replace"
+    takes_prompt: true
+    tier: "internal"
+    description: "Puts your character in the video"
+    guide: "Replaces the person in a video with the character from one to three pictures, keeping the original motion, timing and sound."
+    usage:
+      strengths: "Pruna's P-Video Replace places reference subjects into a source video while preserving the original motion and timing, with the audio kept or dropped. It takes one to three reference pictures and an optional instruction on how to place them."
+      limits: "Output is 720p or 1080p; the frame rate can stay as the source or be set to 24 or 48. Input length and size limits are not stated on the endpoint page."
+      inputs: {}
+      prompt: "Optional: how the character should be placed into the video."
+      sources:
+        - "https://wavespeed.ai/models/pruna-ai/p-video/replace/llms.txt"
+    generation_time: 120
+    icon: "pruna"
+    params:
+      fps:
+        description: "Output frame rate"
+        default: "original"
+        values: ["original", "24", "48"]
+        value_labels: {"original": "Original", "24": "24 fps", "48": "48 fps"}
+        fill: "tool"
+      images:
+        description: "Character pictures"
+        default: null
+        type: "list"
+        min_items: 1
+        max_items: 3
+        accepts: "image"
+        fill: "tool"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["720p", "1080p"]
+        fill: "tool"
+      save_audio:
+        description: "Keep the sound"
+        default: true
+        values: [true, false]
         fill: "tool"
       video:
         description: "Source video"

@@ -11,6 +11,7 @@
 import { newId, t } from '@breatic/shared';
 import {
   outputTemplateOf,
+  promptOf,
   type MiniToolRequest,
   type MiniToolRequestSlot,
   type MiniToolSlotValue,
@@ -187,7 +188,7 @@ function requestOf(run: MiniToolRun, nodeIds: string[], uploads: PressUploads): 
       ...(snapshot.source.duration !== undefined && { duration: snapshot.source.duration }),
       ...(snapshot.source.presentationRef !== undefined && { presentation_ref: { ...snapshot.source.presentationRef } }),
     },
-    ...(spec.prompt !== undefined && { prompt: snapshot.prompt }),
+    ...(promptOf(spec, snapshot.params) !== undefined && { prompt: snapshot.prompt }),
     params: { ...snapshot.params },
     slots,
     ...(uploads.drawing !== undefined && { drawing: uploads.drawing }),

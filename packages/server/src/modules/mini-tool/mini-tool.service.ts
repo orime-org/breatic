@@ -30,9 +30,15 @@ import {
 import {
   catalogEntryOf,
   isModelTool,
+  lengthLimitOf,
   miniToolEstimateInput,
   miniToolPrompt,
   modelOf,
+  promptOf,
+  resultWithinCap,
+  containersLabelOf,
+  sourceContainerAllowed,
+  toolParamKeys,
   variantKeyOf,
   type ContainerOp,
   type MiniToolRequest,
@@ -113,29 +119,39 @@ function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry
 }
 
 /**
- * Refuse a source the pinned model takes no longer or larger than (inner#1305),
- * measured by what the ledger recorded of the stored file rather than what the
- * request claims. A file the ledger has not measured goes through, and the
- * model answers for it.
+ * Refuse a source the pinned model takes no longer, larger or in another
+ * container than (inner#1305, inner#2441), or that a factor would enlarge past
+ * the model's pixel cap, measured by what the ledger recorded of the stored
+ * file rather than what the request claims. A file the ledger has not measured
+ * goes through, and the model answers for it.
  * @param spec - The tool.
  * @param body - The validated request.
  * @param entry - The pinned model's catalog entry.
  * @returns Nothing.
- * @throws {AppError} 400 when the stored file is past either ceiling.
+ * @throws {AppError} 400 when the stored file is past a ceiling or in a container the model does not take.
  */
 async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry): Promise<void> {
   const declared = entry.params?.[spec.sourceParam];
   const maxSeconds = declared?.max_total_duration;
   const maxBytes = declared?.max_bytes;
-  if (maxSeconds === undefined && maxBytes === undefined) return;
+  const capped = Object.entries(entry.params ?? {}).filter(([, param]) => param.max_result_pixels !== undefined);
+  if (maxSeconds === undefined && maxBytes === undefined && declared?.containers === undefined && capped.length === 0) return;
   const key = (await getStorageAdapter()).keyFromUrl(body.source.url);
   const measured = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   if (measured === null) return;
   if (maxSeconds !== undefined && measured.durationSeconds !== null && measured.durationSeconds > maxSeconds) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLong", { minutes: Math.round(maxSeconds / 60), kind: spec.source }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLong", { ...lengthLimitOf(maxSeconds), kind: spec.source }));
   }
   if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
     throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes) }));
+  }
+  if (!sourceContainerAllowed(declared, measured.mimeType)) {
+    throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));
+  }
+  for (const [name, param] of capped) {
+    if (!resultWithinCap(param, body.params[name] ?? param.default, measured)) {
+      throw new AppError(400, t("server.mini_tool.resultTooLarge"));
+    }
   }
 }
 
@@ -157,9 +173,11 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
   const route = runRoute(keys, body.route);
   const onAccount = accountKeys(keys.media);
   assertServable(model, entry.display_name, route, onAccount);
+  // A tool with ways takes every way's settings in its request schema; a run carries only the picked way's (inner#2441).
+  const taken = new Set(toolParamKeys(spec, body.params));
   for (const [name, value] of Object.entries(body.params)) {
     const declared = entry.params?.[name];
-    if (declared && !paramValueAllowed(declared, value)) {
+    if (!taken.has(name) || (declared && !paramValueAllowed(declared, value))) {
       throw new AppError(400, t("server.mini_tool.invalidParam", { name }));
     }
   }
@@ -171,7 +189,7 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
   // The way the user picked stays on the task: the worker reads the run's model and results from it (inner#2082).
   const variantKey = variantKeyOf(spec);
   if (variantKey !== undefined && body.params[variantKey] !== undefined) params[variantKey] = body.params[variantKey];
-  if (spec.prompt) params.prompt = miniToolPrompt(spec, snapshot.prompt);
+  if (promptOf(spec, body.params)) params.prompt = miniToolPrompt(spec, snapshot.prompt, body.params);
   // The run is held, priced and served on one route: the task carries the one the estimate used.
   if (route !== undefined) params.route = route;
   return {

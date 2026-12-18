@@ -12,10 +12,20 @@ import { extractPromptText } from "@shared/agent/extract-prompt.js";
 import { defaultDynamicsValue } from "@shared/audio-dynamics.js";
 import { defaultEqValue } from "@shared/audio-eq.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
-import type { MiniToolOutput, MiniToolParam, MiniToolSpec, ModelToolSpec, SizeTier } from "@shared/mini-tools/types.js";
+import type {
+  MiniToolModelParam,
+  MiniToolOutput,
+  MiniToolParam,
+  MiniToolPrompt,
+  MiniToolSpec,
+  MiniToolVariantOption,
+  ModelToolSpec,
+  SizeTier,
+} from "@shared/mini-tools/types.js";
 import type { EstimateInput } from "@shared/pricing/prepare.js";
 import type { ModelCatalog, ModelEntry, ParamDescriptor } from "@shared/types/model-catalog.js";
 import { paramValueAllowed } from "@shared/types/param-values.js";
+import { extensionOfMediaType } from "@shared/upload/media-type.js";
 
 /** One piece of media picked into a slot. */
 export interface MiniToolSlotValue {
@@ -113,10 +123,62 @@ export function isModelTool(spec: MiniToolSpec): spec is ModelToolSpec {
  * @returns The model and the results.
  */
 export function modelRunOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): { model: string; outputs: readonly MiniToolOutput[] } {
-  const variant = spec.variant;
-  if (variant === undefined) return { model: spec.run.model, outputs: spec.outputs };
-  const chosen = variant.options.find((option) => option.value === params[variant.key]);
+  const chosen = chosenWayOf(spec, params);
   return chosen === undefined ? { model: spec.run.model, outputs: spec.outputs } : { model: chosen.model, outputs: chosen.outputs };
+}
+
+/**
+ * The way a model tool's params picked, or its default way when the params name none it offers.
+ * @param spec - The tool.
+ * @param params - The run's params.
+ * @returns The way, or undefined for a tool that offers no ways.
+ */
+function chosenWayOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): MiniToolVariantOption | undefined {
+  const variant = spec.variant;
+  return variant?.options.find((option) => option.value === params[variant.key])
+    ?? variant?.options.find((option) => option.value === variant.default);
+}
+
+/**
+ * The settings a model tool shows and sends for the way its params picked (inner#2441): the way's own, or the tool's.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
+ * @returns The settings.
+ */
+export function paramsOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>> = {}): readonly MiniToolModelParam[] {
+  return chosenWayOf(spec, params)?.params ?? spec.params;
+}
+
+/**
+ * The prompt box a tool shows and sends for the way its params picked (inner#2441): the way's own, or the tool's.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
+ * @returns The prompt box, or undefined when the run takes none.
+ */
+export function promptOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): MiniToolPrompt | undefined {
+  return (isModelTool(spec) ? chosenWayOf(spec, params)?.prompt : undefined) ?? spec.prompt;
+}
+
+/**
+ * The hint a prompt box shows for the settings picked.
+ * @param box - The prompt box.
+ * @param params - The run's params.
+ * @returns The message key.
+ */
+export function placeholderKeyOf(box: MiniToolPrompt, params: Readonly<Record<string, unknown>>): string {
+  const by = box.placeholderBy;
+  const value = by === undefined ? undefined : params[by.param];
+  return (typeof value === "string" ? by?.keys[value] : undefined) ?? box.placeholderKey;
+}
+
+/**
+ * The line the panel shows under the settings: the picked way's own, or the tool's.
+ * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
+ * @returns The message key, or undefined when there is none.
+ */
+export function noteKeyOf(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): string | undefined {
+  return (isModelTool(spec) ? chosenWayOf(spec, params)?.noteKey : undefined) ?? spec.noteKey;
 }
 
 /**
@@ -142,11 +204,12 @@ export function modelOf(spec: MiniToolSpec, params: Readonly<Record<string, unkn
  * The yaml params a model tool's panel exposes: the only keys its draft,
  * request body and validation accept.
  * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
  * @returns The keys, empty for a browser or container tool.
  */
-export function toolParamKeys(spec: MiniToolSpec): readonly string[] {
+export function toolParamKeys(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): readonly string[] {
   if (!isModelTool(spec)) return [];
-  const keys = spec.params.map((param) => param.key);
+  const keys = paramsOf(spec, params).map((param) => param.key);
   return spec.variant === undefined ? keys : [...keys, spec.variant.key];
 }
 
@@ -265,10 +328,11 @@ export function sizeTierOptions(
 /**
  * The params a tool measures as output sizes on its source.
  * @param spec - The tool.
+ * @param params - The run's params, which choose among a tool's ways to run.
  * @returns Their keys; empty for a tool with none.
  */
-export function tieredParamKeys(spec: MiniToolSpec): string[] {
-  return isModelTool(spec) ? spec.params.filter((param) => param.sizeTiers !== undefined).map((param) => param.key) : [];
+export function tieredParamKeys(spec: MiniToolSpec, params: Readonly<Record<string, unknown>> = {}): string[] {
+  return isModelTool(spec) ? paramsOf(spec, params).filter((param) => param.sizeTiers !== undefined).map((param) => param.key) : [];
 }
 
 /**
@@ -297,14 +361,16 @@ function knownDurations(values: readonly MiniToolSlotValue[]): number[] | undefi
  * before whatever the user wrote.
  * @param spec - The tool.
  * @param typed - What the user wrote.
+ * @param params - The run's params, which choose the way's prompt box.
  * @returns The prompt, before the worker cleans it.
  * @throws {never} Never.
  */
-export function miniToolPrompt(spec: MiniToolSpec, typed: string): string {
+export function miniToolPrompt(spec: MiniToolSpec, typed: string, params: Readonly<Record<string, unknown>> = {}): string {
+  const box = promptOf(spec, params);
+  if (box === undefined) return "";
   const empty = typed.trim() === "";
-  const preamble = spec.prompt?.preamble;
-  if (preamble !== undefined) return empty ? preamble : `${preamble} Also: ${typed.trim()}`;
-  return empty && spec.prompt?.defaultText !== undefined ? spec.prompt.defaultText : typed;
+  if (box.preamble !== undefined) return empty ? box.preamble : `${box.preamble} Also: ${typed.trim()}`;
+  return empty && box.defaultText !== undefined ? box.defaultText : typed;
 }
 
 /**
@@ -346,8 +412,66 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
   return {
     params,
     // The prompt as the worker sends it, so a limit on its length reads what the upstream is sent.
-    prompt: extractPromptText(miniToolPrompt(spec, snapshot.prompt)),
+    prompt: extractPromptText(miniToolPrompt(spec, snapshot.prompt, snapshot.params)),
     durations,
     sources: toolFilledParams(spec),
   };
+}
+
+/**
+ * Whether a source of this media type is in a container the model takes (inner#2441): a param that names no
+ * containers takes any, and a type we cannot name an extension for is left to the model.
+ * @param declared - The source param's declaration.
+ * @param declared.containers - The extensions it takes, without the dot.
+ * @param mimeType - The source's media type, as the ledger or the node records it.
+ * @returns False only when the type maps to an extension the param does not list.
+ * @throws {never} Never.
+ */
+export function sourceContainerAllowed(declared: { containers?: readonly string[] } | undefined, mimeType: string | undefined): boolean {
+  const containers = declared?.containers;
+  if (containers === undefined || mimeType === undefined) return true;
+  const extension = extensionOfMediaType(mimeType);
+  return extension === undefined || containers.includes(extension.slice(1));
+}
+
+/**
+ * The containers a source param takes, as both the server's refusal and the panel's name them (inner#2441).
+ * @param declared - The source param's declaration.
+ * @param declared.containers - The extensions it takes, without the dot.
+ * @returns The extensions upper-cased and comma-separated; empty when it names none.
+ */
+export function containersLabelOf(declared: { containers?: readonly string[] } | undefined): string {
+  return (declared?.containers ?? []).map((container) => container.toUpperCase()).join(", ");
+}
+
+/**
+ * Whether a factor keeps the result within the model's pixel cap (inner#2441): the source's pixels times the
+ * factor squared.
+ * @param declared - The factor param's declaration.
+ * @param declared.max_result_pixels - The largest result in pixels.
+ * @param factor - The factor.
+ * @param size - The source's size; unknown is left to the model.
+ * @param size.width - Its width in pixels.
+ * @param size.height - Its height in pixels.
+ * @returns False only when the size is known and the result passes the cap.
+ * @throws {never} Never.
+ */
+export function resultWithinCap(
+  declared: { max_result_pixels?: number } | undefined,
+  factor: unknown,
+  size: { width?: number | null | undefined; height?: number | null | undefined },
+): boolean {
+  const cap = declared?.max_result_pixels;
+  if (cap === undefined || typeof factor !== "number" || size.width == null || size.height == null) return true;
+  return size.width * size.height * factor * factor <= cap;
+}
+
+/**
+ * A length ceiling as the user is told it: whole minutes, or seconds under a minute (inner#2441).
+ * @param seconds - The ceiling in seconds.
+ * @returns The amount and its unit, for the `sourceTooLong` messages.
+ * @throws {never} Never.
+ */
+export function lengthLimitOf(seconds: number): { amount: number; unit: "seconds" | "minutes" } {
+  return seconds < 60 ? { amount: seconds, unit: "seconds" } : { amount: Math.round(seconds / 60), unit: "minutes" };
 }

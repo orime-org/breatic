@@ -1,0 +1,23 @@
+{
+  "model": "kling-v4.5-preview-draft-final",
+  "upstream": "orime",
+  "model_id": "kling-v4.5-preview-draft-final",
+  "runs": [
+    {
+      "params": {
+        "resolution": "1080p",
+        "duration": 45
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "kling-v4.5-preview-draft-final",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "resolution": "1080p",
+          "duration": 45
+        }
+      }
+    }
+  ],
+  "steps": []
+}

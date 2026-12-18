@@ -1617,7 +1617,7 @@ export function setNodeExtractedText(
  *   cell (inner#2037), which come back as the node's strip with that cell marked. Anything else leaves no strip.
  * @param restored.run.results - The run's cells as the node carried them.
  * @param restored.run.resultIndex - The row's own cell among them.
- * @param restored.run.draft - The Seedance 2.5 draft the row's result is (inner#2410), written back as the node's draft.
+ * @param restored.run.draft - The draft the row's result is (inner#2410, inner#2425), written back as the node's draft.
  * @param restored.sourceAnimation - For a replacement (inner#2329): the Motion link that belongs to the new content,
  *   or null when it has none. Left out, the node's link is left as it is.
  */
@@ -1713,7 +1713,7 @@ export function selectNodeResult(projectId: string, spaceId: string, nodeId: str
 }
 
 /**
- * Write the Seedance 2.5 draft a node's shown result is, or take it away when that result is none (inner#2410).
+ * Write the draft a node's shown result is, or take it away when that result is none (inner#2410, inner#2425).
  * @param data - The node's data map.
  * @param draft - The shown result's draft info, as stored; anything that is no draft removes the field.
  */

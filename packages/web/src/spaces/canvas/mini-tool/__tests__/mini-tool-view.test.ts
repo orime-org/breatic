@@ -57,9 +57,11 @@ describe('resolvedParams', () => {
     const pinned = entry({
       target_resolution: { description: '', default: '1080p', values: ['720p', '1080p'], fill: 'tool' },
     });
-    expect(resolvedParams(tool('video.upscale'), pinned, {})).toEqual({ target_resolution: '1080p' });
+    // inner#2441: the upscaler's way to run travels with it, the standard one until the user picks.
+    expect(resolvedParams(tool('video.upscale'), pinned, {})).toEqual({ target_resolution: '1080p', method: 'standard' });
     expect(resolvedParams(tool('video.upscale'), pinned, { target_resolution: '720p' })).toEqual({
       target_resolution: '720p',
+      method: 'standard',
     });
   });
 
@@ -71,7 +73,7 @@ describe('resolvedParams', () => {
 
   it('keeps only the keys a tool lists', () => {
     const pinned = entry({ target_resolution: { description: '', default: '1080p', fill: 'tool' } });
-    expect(resolvedParams(tool('video.upscale'), pinned, { stray: 1 })).toEqual({ target_resolution: '1080p' });
+    expect(resolvedParams(tool('video.upscale'), pinned, { stray: 1 })).toEqual({ target_resolution: '1080p', method: 'standard' });
   });
 
   it('hands a local tool its draft as is', () => {
@@ -104,17 +106,18 @@ describe('resolvedParams', () => {
     expect(resolvedParams(tool('image.upscale'), upscaler, {}, { width: 1024, height: 1536 })).toEqual({
       target_megapixels: 12,
       creativity: 0,
+      method: 'detail',
     });
   });
 
   it('sends the size tier the user picked', () => {
     expect(
       resolvedParams(tool('image.upscale'), upscaler, { target_megapixels: '8K' }, { width: 1024, height: 1536 }),
-    ).toEqual({ target_megapixels: 45, creativity: 0 });
+    ).toEqual({ target_megapixels: 45, creativity: 0, method: 'detail' });
   });
 
   it('sends no size while the source size is unknown', () => {
-    expect(resolvedParams(tool('image.upscale'), upscaler, {}, {})).toEqual({ creativity: 0 });
+    expect(resolvedParams(tool('image.upscale'), upscaler, {}, {})).toEqual({ creativity: 0, method: 'detail' });
   });
 
   it('keeps a dragged range', () => {

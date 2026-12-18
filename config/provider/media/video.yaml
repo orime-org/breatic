@@ -564,6 +564,359 @@ models:
           base_price: 700000
           formula: '{"total_price": $min([duration, 15]) / 5 * base_price * (resolution = "768p" ? 5 / 7 : 1)}'
           discount_rate: 100
+  kling-v4.5-preview-text-to-video:
+    rejects:
+      - when: duration < 3 or duration > 45 or duration != $floor(duration)
+        reason: "Kling 4.5 Preview duration: an integer from 3 to 45 seconds"
+        source: https://kling.ai/document-api/api/video/4-5-preview/text-to-video/create-text-to-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.5-preview/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+        # Only our gateway turns a 480p run into a draft (inner#2425).
+        drops:
+          draft:
+            - false
+        # WaveSpeed's pages: $0.066 a second at 480p and $0.246 at 1080p, audio included; /model/price charged 95% of
+        # it on 2026-12-18.
+        pricing:
+          kind: formula
+          base_price: 246000
+          formula: '{"total_price": (resolution = "480p" ? 66000 : base_price) * duration}'
+          discount_rate: 95
+  kling-v4.5-preview-image-to-video:
+    rejects:
+      - when: duration < 3 or duration > 45 or duration != $floor(duration)
+        reason: "Kling 4.5 Preview duration: an integer from 3 to 45 seconds"
+        source: https://kling.ai/document-api/api/video/4-5-preview/image-to-video/create-image-to-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.5-preview/image-to-video
+        prompt_field: prompt
+        params:
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          image:
+            field: image
+          end_image:
+            field: last_image
+        drops:
+          draft:
+            - false
+        # WaveSpeed's pages: $0.066 a second at 480p and $0.246 at 1080p, audio included; /model/price charged 95% of
+        # it on 2026-12-18.
+        pricing:
+          kind: formula
+          base_price: 246000
+          formula: '{"total_price": (resolution = "480p" ? 66000 : base_price) * duration}'
+          discount_rate: 95
+  muse-video-2-text-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Meta Muse Video 2 duration: whole seconds, from 4 to 30"
+        source: https://dev.meta.ai/docs/muse-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-video-2/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+        rejects:
+          - when: $length(prompt) > 10000
+            limit: { field: prompt, measure: characters, max: 10000 }
+            reason: WaveSpeed prompt maxLength 10000
+        # WaveSpeed charged $0.09 a second on 2026-12-18 (/model/price; its pages still said $0.088 on 2026-12-17).
+        pricing:
+          kind: formula
+          base_price: 90000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: meta/muse-video-2
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+        fixed:
+          provider.only:
+            - meta
+        # OpenRouter's price per second of 720p output (videos/models pricing_skus for meta/muse-video-2).
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+  muse-video-2-image-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Meta Muse Video 2 duration: whole seconds, from 4 to 30"
+        source: https://dev.meta.ai/docs/muse-video.md
+    upstreams:
+      # OpenRouter takes no first frame for this model (supported_frame_images is empty).
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-video-2/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          image:
+            field: image
+        rejects:
+          - when: $length(prompt) > 9900
+            limit: { field: prompt, measure: characters, max: 9900 }
+            reason: WaveSpeed prompt maxLength 9900
+        # WaveSpeed charged $0.09 a second on 2026-12-18 (/model/price; its pages still said $0.088 on 2026-12-17).
+        pricing:
+          kind: formula
+          base_price: 90000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+  muse-video-2-reference-to-video:
+    rejects:
+      - when: duration < 4 or duration > 30 or duration != $floor(duration)
+        reason: "Meta Muse Video 2 duration: whole seconds, from 4 to 30"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: $count(images) > 20
+        reason: "Meta Muse Video 2 reference_images: up to 20 images"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: $count(audios) > 5
+        reason: "Meta Muse Video 2 reference_audios: up to 5 voice or music clips"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: $count(videos) > 5
+        reason: "Meta Muse Video 2 reference_videos: up to 5 videos"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: get_duration(videos) > 30
+        limit: { field: videos, measure: seconds, max: 30 }
+        reason: "Meta Muse Video 2 input video: all input video in a request at most 30 seconds in total"
+        source: https://dev.meta.ai/docs/muse-video.md
+      - when: get_duration(videos, min=4, max=1000000, total=1000000) > get_duration(videos)
+        reason: "Meta Muse Video 2 input video: each clip at least 4 seconds"
+        source: https://dev.meta.ai/docs/muse-video.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: meta/muse-video-2/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: reference_images
+          audios:
+            field: reference_audios
+        # WaveSpeed takes no reference video.
+        drops:
+          videos: []
+        # Meta's tags are case-sensitive: @Image1, @Audio1.
+        mentions:
+          images: "@Image{n}"
+          audios: "@Audio{n}"
+        rejects:
+          - when: $length(prompt) > 10000
+            limit: { field: prompt, measure: characters, max: 10000 }
+            reason: WaveSpeed prompt maxLength 10000
+          - when: $count(reference_images) = 0 and $count(reference_audios) > 0
+            reason: "WaveSpeed reference_images: 1 to 20 images, required beside reference audio"
+        # WaveSpeed charged $0.09 a second on 2026-12-18 (/model/price); reference pictures and audio add nothing.
+        pricing:
+          kind: formula
+          base_price: 90000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: meta/muse-video-2
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+          videos:
+            field: input_references
+            item_key: video_url.url
+            item_fixed:
+              type: video_url
+            append: true
+        mentions:
+          images: "@Image{n}"
+          audios: "@Audio{n}"
+          videos: "@Video{n}"
+        fixed:
+          provider.only:
+            - meta
+        # OpenRouter's price per second of 720p output and per second of input video (videos/models pricing_skus for
+        # meta/muse-video-2); pictures and voices add nothing.
+        pricing:
+          kind: formula
+          base_price: 80000
+          formula: '{"total_price": base_price * (duration + get_duration(videos))}'
+          discount_rate: 100
+  pixverse-v7-text-to-video:
+    rejects:
+      - when: duration < 3 or duration > 60 or duration != $floor(duration)
+        reason: "PixVerse V7 duration: whole seconds, from 3 to 60"
+        source: https://docs.platform.pixverse.ai/text-to-video-13016634e0.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: pixverse/pixverse-v7/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          generate_audio:
+            field: generate_audio_switch
+        rejects:
+          - when: $length(prompt) > 20000
+            limit: { field: prompt, measure: characters, max: 20000 }
+            reason: WaveSpeed prompt maxLength 20000
+        # WaveSpeed's pages: $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k.
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * duration}'
+          discount_rate: 100
+  pixverse-v7-image-to-video:
+    rejects:
+      - when: duration < 3 or duration > 60 or duration != $floor(duration)
+        reason: "PixVerse V7 duration: whole seconds, from 3 to 60"
+        source: https://docs.platform.pixverse.ai/text-to-video-13016634e0.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: pixverse/pixverse-v7/image-to-video
+        prompt_field: prompt
+        params:
+          image:
+            field: image
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          generate_audio:
+            field: generate_audio_switch
+        rejects:
+          - when: $length(prompt) > 20000
+            limit: { field: prompt, measure: characters, max: 20000 }
+            reason: WaveSpeed prompt maxLength 20000
+        # WaveSpeed's pages: $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k.
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * duration}'
+          discount_rate: 100
+  pixverse-v7-reference-to-video:
+    rejects:
+      - when: duration < 3 or duration > 60 or duration != $floor(duration)
+        reason: "PixVerse V7 duration: whole seconds, from 3 to 60"
+        source: https://docs.platform.pixverse.ai/text-to-video-13016634e0.md
+      - when: $count(images) > 30
+        reason: "PixVerse V7 image_references: up to 30 images"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: $count(videos) > 5
+        reason: "PixVerse V7 video_references: up to 5 clips"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: $count(audios) > 5
+        reason: "PixVerse V7 audio_references: up to 5 clips"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: get_duration(videos) > 30
+        limit: { field: videos, measure: seconds, max: 30 }
+        reason: "PixVerse V7 reference videos: at most 30 seconds in total"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: get_duration(videos, min=3, max=1000000, total=1000000) > get_duration(videos)
+        reason: "PixVerse V7 reference videos: each clip 3-30 seconds"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: get_duration(audios) > 30
+        limit: { field: audios, measure: seconds, max: 30 }
+        reason: "PixVerse V7 reference audio: at most 30 seconds in total"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+      - when: get_duration(audios, min=3, max=1000000, total=1000000) > get_duration(audios)
+        reason: "PixVerse V7 reference audio: each clip 3-30 seconds"
+        source: https://docs.platform.pixverse.ai/reference-to-video-fusion-43051214e0.md
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: pixverse/pixverse-v7/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          generate_audio:
+            field: generate_audio_switch
+          images:
+            field: images
+            item_key: image
+            item_fixed:
+              ref_name: "image{n}"
+          videos:
+            field: videos
+          audios:
+            field: audios
+        # PixVerse reads a reference as @name followed by a space, for every kind; WaveSpeed names videos and audio by place.
+        mentions:
+          images: "@image{n} "
+          videos: "@video{n} "
+          audios: "@audio{n} "
+        rejects:
+          - when: $length(prompt) > 20000
+            limit: { field: prompt, measure: characters, max: 20000 }
+            reason: WaveSpeed prompt maxLength 20000
+          - when: $count(audios) > 0 and $count(images) = 0 and $count(videos) = 0
+            reason: "WaveSpeed PixVerse V7 references: at least one image or video, with audio alongside"
+        # WaveSpeed's pages: $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k; reference video seconds
+        # are billed with the output's.
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * (duration + $ceil(get_duration(videos)))}'
+          discount_rate: 100
   kling-v4.0-text-to-video:
     rejects:
       - when: duration < 3 or duration > 30 or duration != $floor(duration)
@@ -1668,6 +2021,10 @@ models:
   seedance-2.5-draft-final:
     gateway_only: true
     upstreams: []
+  # A Kling 4.5 draft's final runs only where the draft was made, on our gateway (inner#2425); no upstream is written for it.
+  kling-v4.5-preview-draft-final:
+    gateway_only: true
+    upstreams: []
   wan-3.0-video-edit:
     rejects:
       - when: get_duration(video) > 15
@@ -1905,11 +2262,103 @@ models:
             field: video
         rejects:
           - when: get_duration(video) > 600
+            limit: { field: video, measure: seconds, max: 600 }
             reason: "WaveSpeed video: Max clip length per job: up to 10 minutes"
         pricing:
           kind: formula
           base_price: 100000
           formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 600]); $rate := (target_resolution = "4k" ? 300000 : target_resolution = "2k" ? 250000 : target_resolution = "1080p" ? 200000 : 100000); $billed_duration / 5 * $rate)}'
+          discount_rate: 100
+  video-restorer:
+    rejects:
+      - when: get_duration(video) > 120
+        limit: { field: video, measure: seconds, max: 120 }
+        reason: "WaveSpeed Video Restorer video: up to 2 minutes is processed (longer input is truncated)"
+        source: https://wavespeed.ai/models/wavespeed-ai/video-restorer/llms.txt
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/video-restorer
+        prompt_field: prompt
+        params:
+          repair:
+            field: mode
+          target_resolution:
+            field: target_resolution
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: '{"total_price": ($billed_duration := $min([$max([$ceil(get_duration(video)), 3]), 120]); $rate := (target_resolution = "1080p" ? 100000 : target_resolution = "480p" ? 20000 : 40000); $billed_duration * $rate)}'
+          discount_rate: 100
+  flashvsr:
+    rejects:
+      - when: get_duration(video) > 600
+        limit: { field: video, measure: seconds, max: 600 }
+        reason: "WaveSpeed FlashVSR video: Max clip length per job: up to 10 minutes"
+        source: https://wavespeed.ai/models/wavespeed-ai/flashvsr
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/flashvsr
+        params:
+          target_resolution:
+            field: target_resolution
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 18000
+          formula: '{"total_price": ($billed_duration := $max([$ceil(get_duration(video)), 3]); $rate := (target_resolution = "4k" ? 160000 : target_resolution = "2k" ? 120000 : target_resolution = "720p" ? 60000 : 90000); $billed_duration / 5 * $rate)}'
+          discount_rate: 100
+  flux-3-video-upscale:
+    rejects:
+      - when: get_duration(video) > 20
+        limit: { field: video, measure: seconds, max: 20 }
+        reason: 'FLUX.3 video upscale video: "MP4 video to upscale. Maximum duration: 20 seconds. Maximum file size: 50 MB."'
+        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
+      - when: upscale_factor < 1.5 or upscale_factor > 3
+        reason: 'FLUX.3 video upscale upscale_factor: "Range: 1.5 to 3"'
+        source: https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: black-forest-labs/flux-3/video-upscale
+        prompt_field: prompt
+        params:
+          creativity:
+            field: creativity
+          upscale_factor:
+            field: upscale_factor
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 830000
+          formula: '{"total_price": $min([$max([$ceil(get_duration(video)), 1]), 20]) * (creativity = 0 ? 590000 : 830000)}'
+          discount_rate: 100
+  p-video-replace:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: pruna-ai/p-video/replace
+        prompt_field: prompt
+        params:
+          fps:
+            field: fps
+          images:
+            field: images
+          resolution:
+            field: resolution
+          save_audio:
+            field: save_audio
+          video:
+            field: video
+        pricing:
+          kind: formula
+          base_price: 30000
+          formula: '{"total_price": $max([$ceil(get_duration(video)), 1]) * (resolution = "1080p" ? 60000 : 30000)}'
           discount_rate: 100
   rife-interpolation:
     upstreams:
@@ -2175,7 +2624,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(input_references) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(input_references))}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(videos) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(videos))}'
           discount_rate: 100
   happywan-motion-control:
     rejects:

@@ -127,7 +127,7 @@ interface VideoGeneratePanelProps {
    * Undefined otherwise.
    */
   durationFloor?: number;
-  /** The "final from draft" strip, while the node shows a Seedance 2.5 draft (inner#2410). */
+  /** The "final from draft" strip, while the node shows a draft (inner#2410, inner#2425). */
   draftFinal?: React.ReactNode;
   /** The params a forced value of the model holds, with what a press says. */
   lockedParams?: Readonly<Record<string, string>>;

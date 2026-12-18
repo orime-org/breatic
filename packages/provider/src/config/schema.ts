@@ -68,7 +68,7 @@ const paramSchema = z.strictObject({
   item_fields: z.record(z.string(), itemFieldSchema).optional(),
   /** Each list entry is wrapped under this key; dots write it under nested objects of the entry. */
   item_key: z.string().optional(),
-  /** Fields every wrapped list entry carries beside its value (OpenRouter's `{ type: "image_url" }`). */
+  /** Fields every wrapped list entry carries beside its value (OpenRouter's `{ type: "image_url" }`); `{n}` in them is the entry's position from 1. */
   item_fixed: z.record(z.string(), z.unknown()).optional(),
   /** The entries are added after those another param already wrote to the field, as a first and a last frame share one list. */
   append: z.boolean().optional(),

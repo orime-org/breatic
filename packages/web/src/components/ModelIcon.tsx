@@ -9,7 +9,8 @@ import * as React from 'react';
  * rather than reproducing the trademarked artwork; where reproducing it would
  * be reproducing the trademark itself, or no vendor mark is recognisable (an
  * open model served by the gateway), the mark names what the model does
- * instead (`qwen`, `sonilo`, `vocal-isolator`, `infinitetalk`, `rife`).
+ * instead (`qwen`, `sonilo`, `vocal-isolator`, `infinitetalk`, `rife`,
+ * `video-restorer`, `flashvsr`).
  * ByteDance's Seed models all carry `seedream`.
  *
  * Every model a picker offers names one of these, and every one of these is
@@ -129,6 +130,10 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   alibaba: (
     <g fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round'><path d='M3 6l4 12 5-9 5 9 4-12' /></g>
   ),
+  // A bold rounded P, evoking PixVerse's lettermark.
+  pixverse: (
+    <><path fillRule='evenodd' d='M6 3h7a6 6 0 0 1 0 12h-3v6H6Zm4 4v4h3a2 2 0 0 0 0-4Z' /></>
+  ),
   // A rounded triangle, evoking Kling's mark.
   kling: (
     <><path d='M6.3 3.2c-1.4-.8-3.1.2-3.1 1.8v14c0 1.6 1.7 2.6 3.1 1.8l12.1-7c1.4-.8 1.4-2.8 0-3.6Z' /></>
@@ -156,6 +161,18 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   // A faint frame between two frames: what the model does, interpolation.
   rife: (
     <><rect x='2.5' y='6' width='7' height='12' rx='1.4' /><rect x='14.5' y='6' width='7' height='12' rx='1.4' /><rect x='10.6' y='8' width='2.8' height='8' rx='1' opacity='.45' /></>
+  ),
+  // A film frame with a sparkle in it: what the model does, restoration.
+  'video-restorer': (
+    <><path fillRule='evenodd' d='M4 5h16a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 4 5Zm.4 1.9v10.2h15.2V6.9Z' /><path d='M12 8.2 13 11l2.8 1-2.8 1-1 2.8-1-2.8-2.8-1 2.8-1Z' /></>
+  ),
+  // A small frame growing into a large one: what the model does, upscaling worn footage.
+  flashvsr: (
+    <><rect x='2.5' y='12.5' width='7' height='7' rx='1.2' /><path fillRule='evenodd' d='M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5h-7v-1.9h6.6V5.4H6.9V10H5V5A1.5 1.5 0 0 1 5 3.5Z' /><path d='M11.5 7.5h5v5h-1.6V10.2l-3 3-1.1-1.1 3-3h-2.3Z' /></>
+  ),
+  // A pruned branch: the vendor's name, Pruna.
+  pruna: (
+    <><path d='M11 21.5V9.6L6.4 5l1.3-1.3L12 8V2.5h1.8v7.2l3.5-3.5 1.3 1.3-4.8 4.8v9.2Z' /><circle cx='6' cy='3.6' r='1.4' /><circle cx='18.4' cy='6.4' r='1.4' /></>
   ),
 };
 

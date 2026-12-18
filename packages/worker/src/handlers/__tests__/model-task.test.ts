@@ -59,7 +59,7 @@ vi.mock("@worker/handlers/model-params.js", () => ({
 }));
 
 /** The catalog entries the runs below use; none declares a `prompt`. */
-const MODELS: Record<string, { name: string; takes_prompt: boolean; params: Record<string, object> }> = {
+const MODELS: Record<string, { name: string; takes_prompt: boolean; mode?: string; params: Record<string, object> }> = {
   "kling-o3-pro": { name: "kling-o3-pro", takes_prompt: true, params: { image: { fill: "canvas" }, duration: { fill: "panel" } } },
   "nano-banana-2": {
     name: "nano-banana-2",
@@ -76,7 +76,15 @@ const MODELS: Record<string, { name: string; takes_prompt: boolean; params: Reco
   "seedance-2.5-draft-final": {
     name: "seedance-2.5-draft-final",
     takes_prompt: false,
+    mode: "final",
     params: { draft: { fill: "tool" }, resolution: { fill: "panel" }, duration: { fill: "tool" }, aspect_ratio: { fill: "tool" }, video_seconds: { fill: "tool" } },
+  },
+  // The final of a Kling 4.5 draft (inner#2425): the reference, the 1080p target and the draft's length.
+  "kling-v4.5-preview-draft-final": {
+    name: "kling-v4.5-preview-draft-final",
+    takes_prompt: false,
+    mode: "final",
+    params: { draft: { fill: "tool" }, resolution: { fill: "panel" }, duration: { fill: "tool" } },
   },
 };
 
@@ -244,6 +252,15 @@ describe("the final of a Seedance 2.5 draft (inner#2410 design 5.3)", () => {
     ...TASK,
     model: "seedance-2.5-draft-final",
     params: { draft_of: { taskId: DRAFT_TASK, resultIndex }, resolution: "1080p", ...ESTIMATED },
+  });
+
+  it("reads the reference for every final model, a Kling 4.5 final as a Seedance one (inner#2425)", async () => {
+    h.getByIdInternal.mockImplementation(async (id: string) => (id === DRAFT_TASK ? { id, status: "completed", providerTaskId: null, result: { draftRef: REF } } : { id, providerTaskId: null, result: null }));
+    h.listSteps.mockResolvedValue([]);
+
+    const { input } = await handed({ ...TASK, model: "kling-v4.5-preview-draft-final", params: { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 12 } });
+
+    expect(input).toEqual({ prompt: "", params: { draft: REF, resolution: "1080p", duration: 12 } });
   });
 
   it("sends the reference of a single-result draft as the draft param, and never the draft it names", async () => {

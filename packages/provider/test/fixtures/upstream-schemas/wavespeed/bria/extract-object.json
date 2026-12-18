@@ -1,0 +1,30 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "autocrop": [
+      {
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "force_background_removal": [
+      {
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "image": [
+      {
+        "type": "string"
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ]
+  },
+  "required": [
+    "image"
+  ]
+}
