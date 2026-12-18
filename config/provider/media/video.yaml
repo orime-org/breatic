@@ -38,7 +38,7 @@ models:
     rejects:
       - when: get_duration(video) > 600
         limit: { field: video, measure: seconds, max: 600 }
-        reason: "WaveSpeed SAM 3 Video RLE: maximum video length of 10 minutes per job"
+        reason: "SAM 3 Video RLE: maximum video length of 10 minutes per job"
         source: https://wavespeed.ai/models/wavespeed-ai/sam3-video-rle
     upstreams:
       - upstream: wavespeed

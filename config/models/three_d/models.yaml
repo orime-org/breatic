@@ -13,8 +13,6 @@
 #                          locked, and the panel's reason for the lock is
 #                          spaces.threeD.force.<id> in locales/*.json. The
 #                          loader refuses forced values that never settle.
-#   model.prompt_max_length — the most characters the prompt takes, counted
-#                          on the cleaned text.
 #   param.when.equals    — the params that have to hold these values, beside
 #                          flag_on; every part has to hold.
 #   param.bounds         — ranges that replace min/max while their condition

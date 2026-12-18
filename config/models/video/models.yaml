@@ -32,6 +32,8 @@
 #                          camera commands live in mentions, into_prompt and
 #                          camera_commands. The loader refuses a model without
 #                          complete notes.
+#   model.prompt_max_length — the most characters the prompt takes, counted
+#                          on the cleaned text.
 #   model.source_groups  — per mode, params of which at least one has to carry
 #                          material, for inputs the upstream schema leaves
 #                          optional one by one but refuses all empty.
@@ -1111,6 +1113,7 @@ models:
     variant: "Reference"
     mode: ["ref"]
     takes_prompt: true
+    prompt_max_length: 15000
     tier: "optional"
     description: "30s from images, videos and audio"
     guide: "MAGI-2's reference mode: mixes reference images, video clips and audio clips in one generation, for 4–30 second clips with generated sound."
@@ -1732,6 +1735,7 @@ models:
     variant: "Text-to-Video"
     mode: ["t2v"]
     takes_prompt: true
+    prompt_max_length: 15000
     tier: "optional"
     description: "Up to 30s with sound and dialogue"
     guide: "MAGI-2 from text alone, for 4–30 second clips with generated dialogue, sound effects or music."
@@ -2339,6 +2343,7 @@ models:
     variant: "Image-to-Video"
     mode: ["i2v", "first_last"]
     takes_prompt: true
+    prompt_max_length: 15000
     tier: "optional"
     description: "30s from a frame with sound, end frame"
     guide: "MAGI-2 from a starting image, optionally guided toward a last frame, for 4–30 second clips with generated sound."
