@@ -373,7 +373,8 @@ function boundFields(rule: UpstreamPricing): ReadonlySet<string> {
  * A run in some field names, as formulas and conditions read it: the params it is sent (a param left out or empty
  * is not) under their fields and clip lengths under the same fields; the prompt is the caller's to place. Params one
  * field takes together (OpenRouter's `input_references`) are read as one list of all their entries and clips, as they
- * are sent, and each one's clips under its own name as well.
+ * are sent; a param written under another field name also has its clips under its own name, unless the binding
+ * gives that name to a field.
  * @param input - The prepared run.
  * @param fieldOf - The field each of our params goes under (an upstream's `fieldNamer`); our own names when left out.
  * @param taken - The fields the binding writes, whose names our own params never take over.
@@ -391,8 +392,9 @@ function runIn(input: EstimateInput, fieldOf: (param: string) => string = (param
     const field = fieldOf(param);
     durations[field] = [...(durations[field] ?? []), ...clips];
   }
-  // A param that shares its field with others is also read by our own name, so a formula can bill one kind of clip
-  // in a shared list (OpenRouter bills the reference videos of `input_references`, not its pictures or voices).
+  // A param the binding writes under another field name is also read by our own name, unless the binding gives that
+  // name to a field: a formula can then bill one kind of clip in a shared list (OpenRouter bills the reference videos
+  // of `input_references`, not its pictures or voices).
   for (const [param, clips] of Object.entries(input.durations)) {
     if (fieldOf(param) !== param && !taken.has(param)) durations[param] = clips;
   }
