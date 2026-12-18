@@ -27,6 +27,7 @@ vi.mock('@web/stores/current-user', async (importOriginal) => ({
 }));
 vi.mock('@web/lib/toast', () => ({ toast }));
 
+import { ApiException } from '@web/data/api/types';
 import { useMembershipCheckoutReturn } from '@web/features/membership/use-membership-checkout-return';
 import { useCurrentUserStore } from '@web/stores';
 
@@ -65,5 +66,42 @@ describe('a reversed prepaid order on return (PD-C4)', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reversed));
     expect(confirm).toHaveBeenCalledWith(PAYMENT_ID);
     expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('a prepaid order the billing service could not confirm yet (§7.3 answer table)', () => {
+  it('says the payment is still going through, with no failure, when the confirm answers 503', async () => {
+    confirm.mockRejectedValue(new ApiException({ status: 503, message: 'not confirmed yet', fromServer: true }));
+
+    returnFromCashier();
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(t('membership.checkout.processing')));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps the load failure for a confirm that never reached the server', async () => {
+    confirm.mockRejectedValue(new ApiException({ status: 0, message: 'Network Error', fromServer: false }));
+
+    returnFromCashier();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('membership.loadFailed')));
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+});
+
+describe('a renewed prepaid term under a higher granted tier', () => {
+  it('names the tier bought, not the tier in force', async () => {
+    confirm.mockResolvedValue({
+      tier: 'team',
+      subscription: { tier: 'pro', period: 'month', state: 'active' },
+      conversion: null,
+    });
+
+    returnFromCashier();
+
+    const bought = t('membership.checkout.done', {
+      plan: t('membership.tierWithPeriod', { tier: t('membership.tier.pro'), period: t('membership.period.month') }),
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(bought));
   });
 });
