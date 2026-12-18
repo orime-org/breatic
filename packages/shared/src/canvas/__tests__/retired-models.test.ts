@@ -25,6 +25,10 @@ describe('the retired model table', () => {
     expect(RETIRED_MODELS[OLD]).toBe(NEW);
   });
 
+  it('sends Muse Image edit to Muse Image 2 edit (inner#2438)', () => {
+    expect(currentModelName('muse-image-edit')).toBe('muse-image-2-edit');
+  });
+
   it('is exported from the main entry with its helpers', () => {
     expect(entry.RETIRED_MODELS).toBe(RETIRED_MODELS);
     expect(entry.currentModelName).toBe(currentModelName);

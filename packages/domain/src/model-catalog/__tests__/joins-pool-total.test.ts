@@ -21,7 +21,7 @@ const UPSTREAM_TOTAL: Readonly<Record<string, number>> = {
   "gpt-image-2.6-flare-edit": 16,
   "nano-banana-3-edit": 14,
   "nano-banana-pro-edit-ultra": 14,
-  "muse-image-edit": 10,
+  "muse-image-2-edit": 10,
   "seedream-v5.5-edit": 10,
 };
 

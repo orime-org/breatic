@@ -220,7 +220,7 @@ describe('buildGeneratePanelViewModel', () => {
 
   it('hands the prompt each mentioned picture in the words its model reads (#2156)', () => {
     const editModels = [
-      makeModel('muse-image-edit', {
+      makeModel('muse-image-2-edit', {
         mode: 'i2i',
         params: {
           images: { description: '', type: 'list', default: null, fill: 'pool', accepts: 'image', mention: 'image {n}' },
@@ -228,7 +228,7 @@ describe('buildGeneratePanelViewModel', () => {
       }),
     ];
     const nodes = [
-      node('n1', 'image', imageView({ mode: 'i2i', model: 'muse-image-edit' })),
+      node('n1', 'image', imageView({ mode: 'i2i', model: 'muse-image-2-edit' })),
       node('a', 'image', imageView({ name: 'A', content: 'https://cdn/a.png' })),
       node('b', 'image', imageView({ name: 'B', content: 'https://cdn/b.png' })),
     ];
