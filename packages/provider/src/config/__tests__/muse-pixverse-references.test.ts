@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
+import { assess, rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { catalog, directKeys, resolvedParams, shipped, type CatalogModel } from "./shipped.js";
 
@@ -33,8 +33,11 @@ function model(name: string): CatalogModel {
  * @param prompt - The prompt.
  * @returns The input.
  */
-const run = (name: string, params: Record<string, unknown>, durations: Record<string, number[]> = {}, prompt = "a fox"): EstimateInput =>
-  ({ params: resolvedParams(model(name), params), prompt, durations, placeholders: [], durationsMissing: [] });
+const run = (name: string, params: Record<string, unknown>, durations: Record<string, number[]> = {}, prompt = "a fox"): EstimateInput => {
+  // As the application prepares a run: a source with no measured length is one whose length is missing (pictures always).
+  const sources = Object.keys(params).filter((p) => Array.isArray(params[p]) || typeof params[p] === "string" && String(params[p]).startsWith("https://"));
+  return { params: resolvedParams(model(name), params), prompt, durations, placeholders: [], durationsMissing: sources.filter((p) => durations[p] === undefined) };
+};
 
 const MUSE_REF = "muse-video-2-reference-to-video";
 const IMAGE = "https://cdn.example/a.png";
@@ -56,6 +59,18 @@ describe("Muse Video 2 reference videos", () => {
     expect(await rejectedInput(rules, "wavespeed", run(MUSE_REF, {}))).toBeUndefined();
     expect(await rejectedInput(rules, "openrouter", run(MUSE_REF, { videos: [CLIP] }, { videos: [6] }))).toBeUndefined();
     expect(await rejectedInput(rules, "openrouter", run(MUSE_REF, { audios: [VOICE] }, { audios: [6] }))).toBeUndefined();
+  });
+
+  it("prices OpenRouter on its output and reference video seconds alone, exactly, so pictures and voices neither blur nor raise it", async () => {
+    const rules = direct.pricingRules(MUSE_REF);
+    const openRouter = async (input: EstimateInput): Promise<unknown> => {
+      const read = await assess(rules, "openrouter", input);
+      return read !== undefined && "estimate" in read ? read.estimate : read;
+    };
+    expect(await openRouter(run(MUSE_REF, { images: [IMAGE], duration: 5 }))).toMatchObject({ bound: "exact", usd: 0.4 });
+    expect(await openRouter(run(MUSE_REF, { images: [IMAGE], videos: [CLIP], duration: 5 }, { videos: [6] }))).toMatchObject({ bound: "exact", usd: 0.88 });
+    expect(await openRouter(run(MUSE_REF, { audios: [VOICE], duration: 5 }, { audios: [30] }))).toMatchObject({ bound: "exact", usd: 0.4 });
+    expect(await direct.estimate(MUSE_REF, run(MUSE_REF, { images: [IMAGE], duration: 5 }), { mode: "default" })).toMatchObject({ upstream: "openrouter", bound: "exact" });
   });
 
   it("refuses a reference video under 4 seconds, or more than 30 seconds of them, wherever it runs (Meta's input rules)", async () => {
@@ -96,6 +111,13 @@ describe("PixVerse V7 framing", () => {
 describe("PixVerse V7 references", () => {
   const name = "pixverse-v7-reference-to-video";
 
+  it("is not sent to WaveSpeed with voices and no picture or video", async () => {
+    const rules = direct.pricingRules(name);
+    expect(await rejectedInput(rules, "wavespeed", run(name, { audios: [VOICE] }, { audios: [5] }))).toBeDefined();
+    expect(await rejectedInput(rules, "wavespeed", run(name, { videos: [CLIP], audios: [VOICE] }, { videos: [5], audios: [5] }))).toBeUndefined();
+    expect(await rejectedInput(rules, "wavespeed", run(name, {}))).toBeUndefined();
+  });
+
   it("takes up to 30 pictures, 5 videos and 5 voices, and needs a picture or a video", () => {
     const entry = model(name);
     expect(entry.params.images).toMatchObject({ max_items: 30, accepts: "image", mention: "@image{n}" });
@@ -110,6 +132,7 @@ describe("PixVerse V7 references", () => {
     expect(await refused({ videos: [CLIP] }, { videos: [2] })).toBe(true);
     expect(await refused({ videos: [CLIP, CLIP] }, { videos: [20, 15] })).toBe(true);
     expect(await refused({ images: [IMAGE], audios: [VOICE, VOICE] }, { audios: [20, 15] })).toBe(true);
+    expect(await refused({ images: [IMAGE], audios: [VOICE] }, { audios: [2] })).toBe(true);
     expect(await refused({ images: [IMAGE], videos: [CLIP], audios: [VOICE] }, { videos: [10], audios: [10] })).toBe(false);
   });
 });

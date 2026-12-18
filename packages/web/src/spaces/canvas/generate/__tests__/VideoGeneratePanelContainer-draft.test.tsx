@@ -399,6 +399,11 @@ describe('the strip of a Kling 4.5 draft makes the Kling 4.5 final (inner#2425)'
     expect(within(strip).getByTestId('draft-final-resolution-fixed').textContent).toContain('1080p');
   });
 
+  it('names the model that makes the final at the head of its note, the draft\'s final whatever the node now picks (inner#2425)', async () => {
+    await openPanel({ draft: klingDraft }, plan(), served);
+    expect((await screen.findByTestId('draft-final-note')).textContent).toMatch(/^With Kling 4\.5 Preview, /);
+  });
+
   it('keeps the options for a final that makes more than one resolution', async () => {
     await openPanel({ draft: draftInfo(NOW - DAY) }, plan(), served);
     const strip = await screen.findByTestId('draft-final-strip');
