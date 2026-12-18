@@ -410,7 +410,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
       usd,
     })),
   ],
-  "meta/muse-image/edit": [{ input: {}, usd: 0.011 }],
+  "meta/muse-image-2/text-to-image": [{ input: { resolution: "1k" }, usd: 0.012 }, { input: { resolution: "2k" }, usd: 0.012 }],
+  "meta/muse-image-2/edit": [{ input: { resolution: "1k" }, usd: 0.012 }, { input: { resolution: "2k" }, usd: 0.012 }],
   "minimax/h3/image-to-video": [
     { input: { resolution: "768p", duration: 5 }, usd: 0.5 },
     { input: { resolution: "2k", duration: 10 }, usd: 1.4 },

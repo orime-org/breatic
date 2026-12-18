@@ -1631,7 +1631,7 @@
       "model-catalog:descriptions.kling-v4.0-flash-reference-to-video",
       "model-catalog:descriptions.lyria-3-pro-music",
       "model-catalog:descriptions.minimax-h3-reference-to-video",
-      "model-catalog:descriptions.muse-image-edit",
+      "model-catalog:descriptions.muse-image-2-edit",
       "model-catalog:descriptions.nano-banana-3-edit",
       "model-catalog:descriptions.seedance-2.5-flash-text-to-video",
       "model-catalog:descriptions.seedance-2.5-text-to-video",
@@ -2680,7 +2680,9 @@
       "server.mini_tool.lipSyncPeopleRunning",
       "server.mini_tool.lipSyncPeopleStale",
       "server.mini_tool.lipSyncTooManyPeople",
-      "server.mini_tool.lipSyncTrackingOutOfRange"
+      "server.mini_tool.lipSyncTrackingOutOfRange",
+      "model-catalog:descriptions.muse-image-2-text-to-image",
+      "model-catalog:descriptions.muse-image-2-edit"
     ],
     "approved": {
       "zh-CN": "人物",
@@ -3984,7 +3986,11 @@
       "ko": "글자"
     },
     "forbidden": {},
-    "family": "text"
+    "family": "text",
+    "keys": [
+      "model-catalog:descriptions.ideogram-v3-quality",
+      "model-catalog:descriptions.muse-image-2-text-to-image"
+    ]
   },
   {
     "id": "shot",
@@ -9674,7 +9680,6 @@
       "canvas.template.mv-style-sheet.description",
       "chat.agent.roleDesc.director",
       "chat.empty.role.art_director.intro",
-      "model-catalog:descriptions.muse-image-edit",
       "model-catalog:descriptions.recraft-v4-style-text-to-image"
     ],
     "approved": {

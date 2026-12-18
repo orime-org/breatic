@@ -41,7 +41,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "recraft-v4-style-text-to-image": { openrouter: "recraft/recraft-v4-styles" },
   "gpt-image-2.6-sunburst-edit": { openrouter: "openai/gpt-image-2.6-sunburst" },
   "gpt-image-2.6-flare-edit": { openrouter: "openai/gpt-image-2.6-flare" },
-  "muse-image-edit": {},
+  "muse-image-2-text-to-image": { openrouter: "meta/muse-image-2" },
+  "muse-image-2-edit": { openrouter: "meta/muse-image-2" },
   "nano-banana-pro-edit-ultra": { openrouter: "google/gemini-3-pro-image" },
   "seedream-v5.5-edit": { openrouter: "bytedance-seed/seedream-5-5" },
   "qwen-image-edit-multiple-angles": {},
@@ -303,6 +304,8 @@ describe("the limits a reseller states beyond its schema", () => {
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
+    // Muse Image 2 on OpenRouter (inner#2438): no size field, so only an edit of one image keeps its shape.
+    ["muse-image-2-edit", "openrouter", { prompt: "a fox", params: { images: [URL_A, URL_A], aspect_ratio: "auto", resolution: "2k" } }, { prompt: "a fox", params: { images: [URL_A], aspect_ratio: "auto", resolution: "2k" } }, "several input images"],
     // Muse Video 2 on WaveSpeed (inner#2438): its pages cap the prompt at 10,000 characters, image to video at 9,900.
     ["muse-video-2-text-to-video", "wavespeed", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10000"],
     ["muse-video-2-image-to-video", "wavespeed", { prompt: "x".repeat(9901), params: { image: URL_A } }, { prompt: "x".repeat(9900), params: { image: URL_A } }, "9900"],
@@ -349,6 +352,7 @@ describe("the limits a reseller states beyond its schema", () => {
     // Measured on WaveSpeed (2026-11-07): lyrics, prompt and melody failed; lyrics and melody completed.
     ["mureka-v9.5-generate-song", { prompt: "a song", params: { compose_from: "melody", lyrics: "la", melody: URL_A }, durations: { melody: [10] } }, { params: { compose_from: "melody", lyrics: "la", melody: URL_A }, durations: { melody: [10] } }, "combination"],
     ["mureka-v9.5-generate-bgm", { prompt: "x".repeat(1025) }, { prompt: "x".repeat(1024) }, "1024"],
+    ["muse-image-2-edit", { prompt: "a fox", params: { aspect_ratio: "1:1", images: Array.from({ length: 11 }, () => URL_A) } }, { prompt: "a fox", params: { aspect_ratio: "1:1", images: Array.from({ length: 10 }, () => URL_A) } }, "at most 10 input images"],
     ["elevenlabs-voice-changer", { params: { audio: URL_A, voice_id: "Aria" }, durations: { audio: [301] } }, { params: { audio: URL_A, voice_id: "Aria" }, durations: { audio: [300] } }, "300 seconds"],
     ["dreamactor-v2", { params: { image: URL_A, video: URL_A }, durations: { video: [31] } }, { params: { image: URL_A, video: URL_A }, durations: { video: [30] } }, "30 seconds"],
     ["minimax-voice-clone", { prompt: "hi", params: { audio: URL_A }, durations: { audio: [9] } }, { prompt: "hi", params: { audio: URL_A }, durations: { audio: [10] } }, "10 seconds"],

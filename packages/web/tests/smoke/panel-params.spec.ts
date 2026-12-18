@@ -47,11 +47,11 @@ test('an image model shows every param it stands on, named from the locales', as
   await expect(page.getByText('Quality', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Muse Image: an edit starts on Auto, the shape of the image it edits.
+  // Muse Image 2: an edit starts on Auto, the shape of the image it edits.
   await page.getByTestId('generate-mode-trigger').click();
   await page.getByTestId('generate-mode-i2i').click();
   await page.getByTestId('generate-model-trigger').click();
-  await page.getByTestId('generate-model-option-muse-image-edit').click();
+  await page.getByTestId('generate-model-option-muse-image-2-edit').click();
   await expect(pill).toContainText('Auto');
   await pill.click();
   await expect(page.getByTestId('generate-ratio-option-auto')).toHaveAttribute('aria-current', 'true');

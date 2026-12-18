@@ -19,7 +19,7 @@ import { getFullModelConfig } from "../model-catalog.js";
 
 const FOLLOWS_INPUT = [
   { category: "image", name: "gpt-image-2.6-sunburst-edit" },
-  { category: "image", name: "muse-image-edit" },
+  { category: "image", name: "muse-image-2-edit" },
   { category: "image", name: "nano-banana-3-edit" },
   { category: "image", name: "nano-banana-pro-edit-ultra" },
   { category: "image", name: "seedream-v5.5-edit" },
