@@ -341,13 +341,18 @@ describe('a draft holds the resolution at 480p (acceptance 1; design 5.4 forced 
     expect(pill.textContent).not.toContain('1080p');
   });
 
-  it('says beside 480p that it makes no final while the switch is off, and drops the note once it is on (visual review, inner#2425)', async () => {
+  it('says beside 480p that it makes no final while the switch is off (visual review, inner#2425)', async () => {
     await openPanel(seedanceNode({ draft: false, resolution: '720p' }));
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     const note = await screen.findByTestId('generate-video-resolution-note-480p');
     expect(note.textContent).toContain('480p');
-    fireEvent.click(screen.getByTestId('generate-param-draft-toggle'));
-    await waitFor(() => expect(screen.queryByTestId('generate-video-resolution-note-480p')).toBeNull());
+  });
+
+  it('writes no 480p note while the switch is on and holds 480p', async () => {
+    await openPanel(seedanceNode({ draft: true, resolution: '480p' }));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    await screen.findByTestId('generate-video-resolution-option-480p');
+    expect(screen.queryByTestId('generate-video-resolution-note-480p')).toBeNull();
   });
 
   it('writes no 480p note where the switch is not shown', async () => {

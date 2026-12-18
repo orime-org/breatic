@@ -1514,11 +1514,13 @@ export function renderProductGuide(): string {
       "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
       "heading and clicking a dimmed one says the same, the settings pill starts with the draft and still lists the ratio, 480p, the length and the rest, and the " +
-      "estimate is the 480p one. A node showing a draft has " +
+      "estimate is the 480p one. While it is off, " +
+      `${quoted(t("canvas.generatePanel.draft.plain480p"))} sits under the resolutions. A node showing a draft has ` +
       `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
       `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
-      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} picks the final's resolution (${finalResolutions}), shows the estimate and ` +
+      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} offers the final's resolutions to pick from, or names the one there is beside ` +
+      `the title (${finalResolutions}), shows the estimate and ` +
       `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note"))} ` +
       "under it; the final lands on the same node as its new content, the draft stays in its history and can be put " +
       `back. An expired draft's strip reads ${quoted(t("canvas.generatePanel.draftFinal.expired"))} and its button cannot ` +

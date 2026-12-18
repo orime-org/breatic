@@ -1175,6 +1175,7 @@
       },
       "draft": {
         "hint": "480p，{days} 天内可出成片",
+        "plain480p": "普通 480p，不能出成片",
         "badge": "样片 · 剩 {days} 天",
         "badgeExpired": "样片 · 已过期"
       },

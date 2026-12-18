@@ -105,9 +105,14 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
       <div className='flex items-center justify-between gap-3'>
         <div className='flex min-w-0 items-center gap-2'>
           <span className='shrink-0 text-sm font-medium'>{t('canvas.generatePanel.draftFinal.title')}</span>
-          <div data-testid='draft-final-resolution'>
-            <ParamOptionGroup label='' options={options} value={resolution} onSelect={onSelect} testIdPrefix='draft-final-resolution-option' />
-          </div>
+          {/* A final with one resolution (Kling 4.5's 1080p) states it; there is nothing to pick. */}
+          {options.length === 1 ? (
+            <span data-testid='draft-final-resolution-fixed' className='shrink-0 text-xs text-muted-foreground'>· {options[0]!.label}</span>
+          ) : (
+            <div data-testid='draft-final-resolution'>
+              <ParamOptionGroup label='' options={options} value={resolution} onSelect={onSelect} testIdPrefix='draft-final-resolution-option' />
+            </div>
+          )}
         </div>
         <div className='flex shrink-0 items-center gap-2'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='draft-final-credit' />}
