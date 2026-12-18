@@ -88,8 +88,8 @@ describe("an upstream choice saved under a retired model name", () => {
     expect(await accountModelUpstreamsRepo.setModelUpstream(userId, CURRENT, "openrouter")).toBe(true);
     expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, CURRENT)).toBe("openrouter");
     expect(await listed(userId)).toEqual({ [CURRENT]: "openrouter" });
-    const [{ live }] = await sql<{ live: number }[]>`SELECT count(*)::int AS live FROM account_model_upstreams WHERE user_id = ${userId} AND deleted_at IS NULL`;
-    expect(live).toBe(1);
+    const [row] = await sql<{ live: number }[]>`SELECT count(*)::int AS live FROM account_model_upstreams WHERE user_id = ${userId} AND deleted_at IS NULL`;
+    expect(row?.live).toBe(1);
   });
 
   it("gives way to a choice under the current name, in a run and on the page", async () => {

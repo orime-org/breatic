@@ -61,14 +61,11 @@ describe("Muse Image 2 in the catalog", () => {
   it("offers Meta's 25 shapes at 1K or 2K, 2K by default, square for text and the input's shape for edits", () => {
     const t2i = model(T2I).params;
     const edit = model(EDIT).params;
-    expect(t2i.aspect_ratio?.values).toEqual(RATIOS);
-    expect(t2i.aspect_ratio?.default).toBe("1:1");
-    expect(edit.aspect_ratio?.values).toEqual(["auto", ...RATIOS]);
-    expect(edit.aspect_ratio?.default).toBe("auto");
+    expect(t2i.aspect_ratio).toMatchObject({ values: RATIOS, default: "1:1" });
+    expect(edit.aspect_ratio).toMatchObject({ values: ["auto", ...RATIOS], default: "auto" });
     for (const params of [t2i, edit]) {
-      expect(params.resolution?.values).toEqual(["1k", "2k"]);
-      expect(params.resolution?.default).toBe("2k");
-      expect(params.output_format?.default).toBe("png");
+      expect(params.resolution).toMatchObject({ values: ["1k", "2k"], default: "2k" });
+      expect(params.output_format).toMatchObject({ default: "png" });
     }
   });
 
