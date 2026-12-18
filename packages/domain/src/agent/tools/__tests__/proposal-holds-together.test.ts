@@ -140,6 +140,10 @@ function pick(wanted: (at: Reachable) => boolean, why: string): Reachable {
   return found;
 }
 
+/** A speech mode stating an input cap: its box holds a script, where line breaks and marks count as text. */
+const scripted = (): Reachable =>
+  pick((at) => at.maxInputChars !== undefined && at.mode === "tts", "speech mode stating an input cap");
+
 /** A mode whose material arrives through the reference pool. */
 const pooled = (): Reachable =>
   pick((at) => at.needs.length > 0 && at.byReference, "mode fed by the reference pool");
@@ -760,7 +764,7 @@ describe("what the model is allowed to fill in", () => {
     // The canvas starts a new block at every line break and the editor puts
     // two characters between blocks, so a script with paragraphs is longer in
     // the box than in the proposal.
-    const at = pick((m) => m.maxInputChars !== undefined, "model stating an input cap");
+    const at = scripted();
     const cap = at.maxInputChars ?? 0;
     const marks = [...markTextOf(propose(at, { text: "" }))].length;
     // One line break short of the cap on its own; two characters over it once
@@ -774,7 +778,7 @@ describe("what the model is allowed to fill in", () => {
     // The editor collapses a run of block breaks back to one blank line, so a
     // script with paragraphs is no longer in the box than the panel measures.
     // Counted any other way, the agent trims the user's own words.
-    const at = pick((m) => m.maxInputChars !== undefined, "model stating an input cap");
+    const at = scripted();
     const cap = at.maxInputChars ?? 0;
     const marks = [...markTextOf(propose(at, { text: "" }))].length;
     // Two paragraphs with a blank line between them, exactly at the cap as
@@ -789,7 +793,7 @@ describe("what the model is allowed to fill in", () => {
   it("refuses a prompt the marks push past the cap", () => {
     // The brackets are text in that box like any other, so a prompt that fits
     // on its own words alone is over once they are in it.
-    const at = pick((m) => m.maxInputChars !== undefined, "model stating an input cap");
+    const at = scripted();
     const marks = markTextOf(propose(at, { text: "" }));
     if (marks === "") throw new Error("that model's proposal carries no marks to count");
 
@@ -799,7 +803,7 @@ describe("what the model is allowed to fill in", () => {
   it("stands at exactly the cap, counting what the box will hold", () => {
     // Every marked place is text in that box too, so the count is of the
     // written prompt rather than of the words alone.
-    const at = pick((m) => m.maxInputChars !== undefined, "model stating an input cap");
+    const at = scripted();
     const marks = markTextOf(propose(at, { text: "" }));
     const room = (at.maxInputChars ?? 0) - [...marks].length;
 
