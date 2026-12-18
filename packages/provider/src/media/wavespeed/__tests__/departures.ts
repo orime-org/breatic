@@ -89,6 +89,17 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution"],
   "happywan-motion-control": ["video", "images", "generate_audio", "resolution"],
   "happywan-talking-avatar": ["image", "audio", "resolution"],
+  // Kling 4.5 Preview and Muse Video 2, added after the freeze (inner#2425, inner#2438); their bodies are checked in
+  // `kling-v4.5-preview.test.ts` and `muse-video-2.test.ts`.
+  "kling-v4.5-preview-text-to-video": ["aspect_ratio", "duration", "resolution", "draft"],
+  "kling-v4.5-preview-image-to-video": ["image", "end_image", "duration", "resolution", "draft"],
+  "muse-video-2-text-to-video": ["aspect_ratio", "duration"],
+  "muse-video-2-image-to-video": ["image", "aspect_ratio", "duration"],
+  "muse-video-2-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration"],
+  // inner#2425: PixVerse V7; its bodies are checked in `pixverse-v7.test.ts`.
+  "pixverse-v7-text-to-video": ["aspect_ratio", "duration", "resolution", "generate_audio"],
+  "pixverse-v7-image-to-video": ["image", "duration", "resolution", "generate_audio"],
+  "pixverse-v7-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "resolution", "generate_audio"],
   // Nano Banana 3, added after the freeze (inner#2352); its bodies are checked in `config/__tests__/nano-banana-3.test.ts`.
   "nano-banana-3-text-to-image": ["aspect_ratio", "resolution", "transparency", "enable_web_search", "enable_image_search"],
   "nano-banana-3-edit": ["aspect_ratio", "images", "resolution", "transparency", "enable_web_search", "enable_image_search"],

@@ -15,7 +15,7 @@ const h = vi.hoisted(() => ({ getTaskById: vi.fn(), listSteps: vi.fn() }));
 vi.mock("@domain/task/task.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), getTaskById: h.getTaskById }));
 vi.mock("@domain/task/upstreamStep.repo.js", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), listSteps: h.listSteps }));
 
-const mod = await import("@domain/task/seedance-draft.js");
+const mod = await import("@domain/task/draft.js");
 const domain = await import("@domain/index.js");
 
 const TASK = "33333333-3333-4333-8333-333333333333";
@@ -32,7 +32,7 @@ type DraftRefOf = (taskId: string, resultIndex: number) => Promise<string | unde
  */
 function draftRefOf(): DraftRefOf {
   const fn = (mod as Record<string, unknown>).draftRefOf;
-  expect(typeof fn, "draftRefOf is exported from seedance-draft.ts").toBe("function");
+  expect(typeof fn, "draftRefOf is exported from draft.ts").toBe("function");
   return fn as DraftRefOf;
 }
 

@@ -313,7 +313,7 @@ export const NodeHistoryRow = React.memo(function NodeHistoryRow({
                   ? entry.content
                   : (model ?? null)}
           </span>
-          {/* A Seedance 2.5 draft's row says so beside its model (inner#2410); restoring it brings the draft back. */}
+          {/* A draft's row says so beside its model (inner#2410, inner#2425); restoring it brings the draft back. */}
           {!failed && validDraft(entry.metadata?.draft) !== undefined ? (
             <span data-testid='node-history-draft' className={'shrink-0 rounded-chrome-sm border border-border px-1 text-2xs ' + secondaryText}>
               {t('canvas.generatePanel.param.draft')}

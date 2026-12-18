@@ -1192,7 +1192,7 @@
       "draftFinal": {
         "title": "ドラフトから本番を作成",
         "execute": "本番を作成",
-        "note": "ドラフトのプロンプト、参照素材、長さ、比率、音声をそのまま使います",
+        "note": "{model} で本番を作成し、ドラフトのプロンプト、参照素材、長さ、比率、音声をそのまま使います",
         "expired": "ドラフトの期限が切れました。新しいドラフトを作成してください。"
       },
       "force": {
@@ -1364,6 +1364,7 @@
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "この環境では {model} がまだ設定されていません。{envVars} の設定が必要です。",
         "relaxed_moderation_not_allowed": "審査の緩和は契約済みのエンタープライズアカウント専用のため、実行されませんでした。",
+        "relaxed_moderation_region": "中国本土のユーザーは審査の緩和を使用できません",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。API キー設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。API キー設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでの呼び出しに失敗しました。API キー設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} がスタジオ管理者のキーを無効として拒否しました。スタジオ管理者にキーの変更を依頼してください。} no_balance {スタジオ管理者の {upstream} のキーの残高が不足しています。スタジオ管理者に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} はスタジオ管理者のキーでこのモデルを提供していません。スタジオ管理者に別のアップストリームを選ぶよう依頼してください。} rate_limited {{upstream} がスタジオ管理者のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {スタジオ管理者の {upstream} のキーでの呼び出しに失敗しました。スタジオ管理者に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。API キー設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。API キー設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでの呼び出しに失敗しました。API キー設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使ったスタジオ管理者のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったスタジオ管理者の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",

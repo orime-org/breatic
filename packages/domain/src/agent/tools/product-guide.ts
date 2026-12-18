@@ -43,6 +43,7 @@ import {
 import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
+import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
 import { retakeLimits } from "@domain/mini-tool/retake-admission.js";
 
 /**
@@ -465,11 +466,14 @@ export function renderProductGuide(): string {
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.bounce")),
     quoted(t("canvas.miniTool.video.lip-sync.syncMode.remap")),
   ];
-  // How long a Seedance 2.5 draft can be finished, as the badge counts it.
+  // How long a draft can be finished, as the badge counts it.
   const draftDays = getNodeTaskConfig().draft_valid_days;
+  // The video models with the draft switch and the resolutions each one's final offers, read from the catalog (inner#2425).
+  const { draftModels, finalResolutions } = draftsInCatalog();
   // The sample canvas and node a proposal on existing nodes is described with (inner#2039).
   const sampleCanvas = "Board";
   const sampleNode = "Hero";
+  const sampleFinal = "Kling 4.5 Preview";
   const sampleSource = "Sketch";
   const sampleConflict = t("chat.proposal.conflict.changed", { name: sampleNode });
   // The sample address the box shown after another window signs in names (inner#2399).
@@ -1504,8 +1508,9 @@ export function renderProductGuide(): string {
       `and clicking it opens ${quoted(t("canvas.generatePanel.relaxedModeration.title"))}, a dialog with the email ` +
       `applying for one already written: ${quoted(t("canvas.generatePanel.relaxedModeration.copy"))} copies it, ` +
       `${quoted(t("canvas.generatePanel.relaxedModeration.write"))} opens it in the user's mail app. The switch is not ` +
-      "there for a model that runs on the payer's own key, and only the user can turn it on.",
-    `- Seedance 2.5 text-to-video and image-to-video have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
+      "there for a model that runs on the payer's own key, and only the user can turn it on. A run with it on, pressed " +
+      `from mainland China, does not go out: the user is told ${quoted(t("canvas.task.failure.relaxed_moderation_region"))}`,
+    `- ${draftModels} have a ${quoted(t("canvas.generatePanel.param.draft"))} switch at ` +
       `the top of their settings, with ${quoted(t("canvas.generatePanel.draft.hint", { days: draftDays }))} under it; it is ` +
       "there only where the model runs on our gateway. While it is on, the resolution is held at 480p: the other " +
       `resolutions are dimmed, ${quoted(t("canvas.generatePanel.force.draft_480p"))} with a padlock sits beside the ` +
@@ -1514,9 +1519,10 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.draft.badge", { days: draftDays }))} beside its size above its top-right corner, ` +
       `counting down, or ${quoted(t("canvas.generatePanel.draft.badgeExpired"))} once it can no longer be finished; ` +
       "each draft result in its result strip is marked too. Clicking the badge opens the node's generation panel, " +
-      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} picks 1080p or 4K, shows the estimate and ` +
-      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note"))} ` +
-      "under it; the final lands on the same node as its new content, the draft stays in its history and can be put " +
+      `whose top strip ${quoted(t("canvas.generatePanel.draftFinal.title"))} offers the final's resolutions to pick from, or names the one there is beside ` +
+      `the title (${finalResolutions}), shows the estimate and ` +
+      `has ${quoted(t("canvas.generatePanel.draftFinal.execute"))}, with ${quoted(t("canvas.generatePanel.draftFinal.note", { model: sampleFinal }))} ` +
+      "under it, which names the model the draft's final is made with, whatever model the panel now shows; the final lands on the same node as its new content, the draft stays in its history and can be put " +
       `back. An expired draft's strip reads ${quoted(t("canvas.generatePanel.draftFinal.expired"))} and its button cannot ` +
       "be pressed.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
@@ -3277,3 +3283,27 @@ export const productGuide: Tool<z.infer<typeof inputSchema>, string> = tool({
     _options: { abortSignal?: AbortSignal },
   ): Promise<string> => readSections(sections),
 });
+
+/**
+ * The video models that offer the draft switch, named by model and variant, and the resolutions each one's final offers.
+ * @returns The two phrases the guide writes.
+ */
+function draftsInCatalog(): { draftModels: string; finalResolutions: string } {
+  const video = getFullModelConfig("video").models;
+  const groups = new Map<string, { variants: string[]; final?: string }>();
+  for (const model of video) {
+    if (model.draft_final === undefined) continue;
+    const name = model.display_name ?? model.name;
+    const group = groups.get(name) ?? { variants: [], final: model.draft_final };
+    if (model.variant !== undefined) group.variants.push(modelValueName(model.variant).toLowerCase());
+    groups.set(name, group);
+  }
+  const named = [...groups].map(([name, { variants }]) => `${name} ${variants.join(" and ")}`);
+  const finals = [...groups].map(([name, { final }]) => {
+    const resolution = video.find((m) => m.name === final)?.params?.resolution;
+    const valueLabels = (resolution?.value_labels ?? {}) as Readonly<Record<string, string>>;
+    const labels = (resolution?.values ?? []).map((v) => valueLabels[String(v)] ?? String(v));
+    return `${name} ${labels.join(" or ")}`;
+  });
+  return { draftModels: named.join(" and "), finalResolutions: finals.join(", ") };
+}

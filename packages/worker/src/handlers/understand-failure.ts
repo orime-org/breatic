@@ -204,6 +204,7 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   input_refused: false,
   model_not_configured: false,
   relaxed_moderation_not_allowed: false,
+  relaxed_moderation_region: false,
   draft_missing: false,
   draft_unusable: false,
   draft_no_access: false,

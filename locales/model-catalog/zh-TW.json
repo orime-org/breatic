@@ -231,7 +231,16 @@
     "video-restorer": "修復受損畫面",
     "flashvsr": "適合劣化嚴重的影片",
     "flux-3-video-upscale": "放大短影片片段，補出細節",
-    "p-video-replace": "把你的角色放進影片"
+    "p-video-replace": "把你的角色放進影片",
+    "kling-v4.5-preview-text-to-video": "一鏡到底最長 45 秒，含聲音",
+    "kling-v4.5-preview-image-to-video": "以一個影格生成最長 45 秒，含聲音",
+    "kling-v4.5-preview-draft-final": "由樣片生成的 1080p 成片",
+    "muse-video-2-text-to-video": "電影感 720p 場景，含對白",
+    "muse-video-2-image-to-video": "由第一個影格生成 720p 場景",
+    "muse-video-2-reference-to-video": "以圖片、影片片段和聲音生成 720p",
+    "pixverse-v7-text-to-video": "最長 60 秒，最高 2K，含聲音",
+    "pixverse-v7-image-to-video": "由圖片生成最長 60 秒，最高 2K",
+    "pixverse-v7-reference-to-video": "以圖片和影片片段生成最長 60 秒，最高 2K"
   },
   "switchHints": {
     "happywan-text-to-video.prime": "改用 HappyWan Prime 執行，能力相同但完成更快",

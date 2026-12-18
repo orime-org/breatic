@@ -715,6 +715,7 @@
       "canvas.task.failure.draft_missing",
       "canvas.task.failure.draft_no_access",
       "canvas.task.failure.draft_unusable",
+      "model-catalog:descriptions.kling-v4.5-preview-draft-final",
       "model-catalog:descriptions.seedance-2.5-draft-final"
     ],
     "approved": {
@@ -1867,6 +1868,7 @@
     "en": "\\bmodels?\\b",
     "except": [
       "byok.modelSaved",
+      "canvas.generatePanel.draftFinal.note",
       "canvas.task.failure.model_not_configured",
       "canvas.task.failure.upstream_not_offered",
       "canvas.template.fight-duel-locked.description",
@@ -3005,7 +3007,9 @@
       "model-catalog:descriptions.gemini-omni-1.1-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-image-to-video",
+      "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
+      "model-catalog:descriptions.muse-video-2-image-to-video",
       "model-catalog:descriptions.sam3-video-rle",
       "model-catalog:descriptions.seedance-2.0-fast-image-to-video",
       "model-catalog:descriptions.seedance-2.5-flash-image-to-video",
@@ -5376,6 +5380,9 @@
       "canvas.template.goal.sound",
       "canvas.template.space-tour-single-take.description",
       "model-catalog:descriptions.kling-v4.0-text-to-video",
+      "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
+      "model-catalog:descriptions.kling-v4.5-preview-text-to-video",
+      "model-catalog:descriptions.pixverse-v7-text-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
@@ -5727,6 +5734,7 @@
       "canvas.template.pov-continuous-shot.name",
       "canvas.template.renovation-before-after.description",
       "canvas.template.space-tour-single-take.name",
+      "model-catalog:descriptions.kling-v4.5-preview-text-to-video",
       "model-catalog:descriptions.wan-3.0-text-to-video"
     ],
     "approved": {
@@ -5994,6 +6002,7 @@
       "canvas.template.voice-from-descriptor.name",
       "model-catalog:descriptions.elevenlabs-voice-changer",
       "model-catalog:descriptions.minimax-voice-clone",
+      "model-catalog:descriptions.muse-video-2-reference-to-video",
       "model-catalog:descriptions.qwen3-tts-voice-design",
       "model-catalog:values.Voice Design",
       "model-catalog:voices.Callum"
@@ -6163,6 +6172,8 @@
       "canvas.template.travel-city-walk.description",
       "chat.empty.role.art_director.quick.q3",
       "model-catalog:descriptions.happywan-reference-to-video",
+      "model-catalog:descriptions.muse-video-2-image-to-video",
+      "model-catalog:descriptions.muse-video-2-text-to-video",
       "spaces.document.extract.empty.scene",
       "spaces.document.rail.extract.scene",
       "spaces.document.settings.heading.scene",

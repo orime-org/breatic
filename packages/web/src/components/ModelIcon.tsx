@@ -130,6 +130,10 @@ const MARKS: Readonly<Record<string, React.JSX.Element>> = {
   alibaba: (
     <g fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round'><path d='M3 6l4 12 5-9 5 9 4-12' /></g>
   ),
+  // A bold rounded P, evoking PixVerse's lettermark.
+  pixverse: (
+    <><path fillRule='evenodd' d='M6 3h7a6 6 0 0 1 0 12h-3v6H6Zm4 4v4h3a2 2 0 0 0 0-4Z' /></>
+  ),
   // A rounded triangle, evoking Kling's mark.
   kling: (
     <><path d='M6.3 3.2c-1.4-.8-3.1.2-3.1 1.8v14c0 1.6 1.7 2.6 3.1 1.8l12.1-7c1.4-.8 1.4-2.8 0-3.6Z' /></>

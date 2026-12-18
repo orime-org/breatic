@@ -438,6 +438,62 @@ describe("admitting a generation request", () => {
     });
   });
 
+  describe("the final of a Kling 4.5 draft, and which final a draft takes (inner#2425)", () => {
+    const KLING_FINAL = "kling-v4.5-preview-draft-final";
+    const SEEDANCE_FINAL = "seedance-2.5-draft-final";
+    const DRAFT_TASK = "55555555-5555-4555-8555-555555555555";
+    const REF = "orf_fedcba9876543210fedcba9876543210";
+
+    /**
+     * A single-result draft of `model` that finished two days ago.
+     * @param model - The model that made the draft.
+     * @param params - The draft's params.
+     * @returns The row.
+     */
+    const draftRow = (model: string, params: Record<string, unknown>): Record<string, unknown> => {
+      const finishedAt = new Date(Date.now() - 2 * 86_400_000);
+      return {
+        id: DRAFT_TASK, userId: "user-2", projectId: PID, spaceId: SID, taskType: "video", mode: "overwrite",
+        model, status: "completed", source: "task", params,
+        result: { outputs: [{ url: "https://cdn.test/draft.mp4" }], model, draftRef: REF },
+        createdAt: new Date(finishedAt.getTime() - 60_000), startedAt: new Date(finishedAt.getTime() - 50_000), completedAt: finishedAt, updatedAt: finishedAt,
+        errorMessage: null, deletedAt: null, billedAt: finishedAt, billedCredits: 1, creditsUsed: 1, durationMs: 50_000,
+        arqJobId: "job-0", providerResultUrl: null, providerTaskId: null,
+      };
+    };
+
+    /**
+     * Ask for the final `model` of the draft.
+     * @param model - The final model asked for.
+     * @returns The admission.
+     */
+    const finalOf = (model: string): ReturnType<typeof admit> =>
+      admit({ task_type: "video", model, params: { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", aspect_ratio: "1:1", video_seconds: 9 } });
+
+    beforeEach(() => {
+      h.catalog.video = [{ name: KLING_FINAL, display_name: "Kling 4.5 Preview" }, { name: SEEDANCE_FINAL, display_name: "Seedance 2.5" }];
+      h.loadProjectRole.mockImplementation(async (_userId: string, projectId: string) => (projectId === PID ? "editor" : "viewer"));
+    });
+
+    it("runs a Kling 4.5 final with the resolution and the draft's length alone, the params its final model declares", async () => {
+      h.getTask.mockImplementation(async (id: string) => (id === DRAFT_TASK ? draftRow("kling-v4.5-preview-text-to-video", { prompt: "a fox", draft: true, duration: 12, aspect_ratio: "4:3", resolution: "480p" }) : null));
+      const admitted = await finalOf(KLING_FINAL);
+      expect(admitted.outcome).toBe("admitted");
+      const exact = { draft_of: { taskId: DRAFT_TASK, resultIndex: 0 }, resolution: "1080p", duration: 12 };
+      expect(h.queueAdd).toHaveBeenCalledWith("execute-task", expect.objectContaining({ model: KLING_FINAL, params: exact }), expect.anything());
+    });
+
+    it("refuses a Seedance final of a Kling draft, and a Kling final of a Seedance draft, as a result that is not a draft it can finish", async () => {
+      h.getTask.mockImplementation(async (id: string) => (id === DRAFT_TASK ? draftRow("kling-v4.5-preview-image-to-video", { prompt: "a fox", draft: true, duration: 5, resolution: "480p" }) : null));
+      const seedanceOfKling = await finalOf(SEEDANCE_FINAL);
+      expect(seedanceOfKling.outcome === "refused" && seedanceOfKling.refusal.reason).toBe("draft_unusable");
+      h.getTask.mockImplementation(async (id: string) => (id === DRAFT_TASK ? draftRow("seedance-2.5-text-to-video", { prompt: "a fox", draft: true, duration: 8, resolution: "480p" }) : null));
+      const klingOfSeedance = await finalOf(KLING_FINAL);
+      expect(klingOfSeedance.outcome === "refused" && klingOfSeedance.refusal.reason).toBe("draft_unusable");
+      expect(h.queueAdd).not.toHaveBeenCalled();
+    });
+  });
+
   describe("the final of a Seedance 2.5 draft (inner#2410 design 5.3)", () => {
     const FINAL = "seedance-2.5-draft-final";
     const DRAFT_TASK = "33333333-3333-4333-8333-333333333333";

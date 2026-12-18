@@ -52,9 +52,10 @@ export type ViewportCommand =
 export type HistoryCommand = 'undo' | 'redo';
 
 /**
- * What became of a posted proposal: placed (with its nodes' ids in proposal order), failed, stopped because a node it
- * changes is not as the Agent read it (inner#2039, which the canvas has said), or refused by the size cap because the
- * Space is full, over its ceiling or resyncing (inner#1790).
+ * What became of a posted proposal: placed (with its nodes' ids in proposal order), failed, stopped by the canvas,
+ * which has said why (a node it changes is not as the Agent read it, inner#2039; a Run asking relaxed moderation from
+ * mainland China, inner#2429), or refused by the size cap because the Space is full, over its ceiling or resyncing
+ * (inner#1790).
  */
 export type ProposalOutcome = { placed: readonly string[] } | 'failed' | 'conflict' | SpaceRefusal;
 

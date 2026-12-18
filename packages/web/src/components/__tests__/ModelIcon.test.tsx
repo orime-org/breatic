@@ -49,6 +49,7 @@ describe('ModelIcon — per-vendor brand marks for the model picker', () => {
       'mureka',
       'nano-banana',
       'openai',
+      'pixverse',
       'pruna',
       'qwen',
       'recraft',

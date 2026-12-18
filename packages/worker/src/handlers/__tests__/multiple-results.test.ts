@@ -1384,7 +1384,8 @@ describe("Seedance 2.5 drafts (inner#2410 design 5.3)", () => {
   const expectInfo = (draft: unknown, index: number): void => {
     expect(draft, `the info of result ${index}`).toMatchObject({ ...INFO, resultIndex: index });
     // Exactly these fields: the reference never rides on it.
-    expect(Object.keys(draft as Record<string, unknown>).sort()).toEqual(["aspectRatio", "createdAt", "duration", "resultIndex", "taskId", "videoSeconds"]);
+    expect(Object.keys(draft as Record<string, unknown>).sort()).toEqual(["aspectRatio", "createdAt", "duration", "finalModel", "resultIndex", "taskId", "videoSeconds"]);
+    expect((draft as { finalModel?: unknown }).finalModel).toBe("seedance-2.5-draft-final");
     expect(new Date((draft as { createdAt: string | number }).createdAt).getTime()).toBe(NOW);
   };
 
