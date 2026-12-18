@@ -108,6 +108,24 @@ describe("an upstream choice saved under a retired model name", () => {
     expect(await listed(userId)).toEqual({ "sync-lipsync-3": "openrouter" });
   });
 
+  it("stays gone once a newer choice under the current name was made, even after that choice's key is deleted", async () => {
+    const userId = await accountWithKeys();
+    await storedChoice(userId, RETIRED, "wavespeed", "10 days");
+    await storedChoice(userId, CURRENT, "openrouter", "1 day");
+    await sql`UPDATE account_model_upstreams SET deleted_at = now() WHERE user_id = ${userId} AND upstream = 'openrouter'`;
+    expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, CURRENT)).toBeNull();
+    expect(await listed(userId)).toEqual({});
+  });
+
+  it("still counts when it is newer than every choice the current name had", async () => {
+    const userId = await accountWithKeys();
+    await storedChoice(userId, CURRENT, "openrouter", "10 days");
+    await sql`UPDATE account_model_upstreams SET deleted_at = now() - interval '9 days' WHERE user_id = ${userId}`;
+    await storedChoice(userId, RETIRED, "wavespeed", "1 day");
+    expect(await accountModelUpstreamsRepo.modelUpstreamFor(userId, CURRENT)).toBe("wavespeed");
+    expect(await listed(userId)).toEqual({ [CURRENT]: "wavespeed" });
+  });
+
   it("writes nothing when the choice sent is the one already read", async () => {
     const userId = await accountWithKeys();
     await storedChoice(userId, RETIRED, "wavespeed");
