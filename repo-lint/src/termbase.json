@@ -1862,6 +1862,7 @@
     "en": "\\bmodels?\\b",
     "except": [
       "byok.modelSaved",
+      "canvas.generatePanel.draftFinal.note",
       "canvas.task.failure.model_not_configured",
       "canvas.task.failure.upstream_not_offered",
       "canvas.template.fight-duel-locked.description",
