@@ -18,10 +18,8 @@ const T2I = "muse-image-2-text-to-image";
 const EDIT = "muse-image-2-edit";
 const IMAGE = "https://cdn.example/a.png";
 
-/** Meta's shapes, 1:4 to 4:1, as OpenRouter's Meta endpoint lists them (dev.meta.ai/docs/muse-image.md). */
-const RATIOS = ["1:1", "1:2", "1:3", "1:4", "2:1", "2:3", "3:1", "2.35:1", "3:2", "3:4", "4:1", "4:3", "4:5", "5:2", "5:4", "5:7", "7:5", "9:16", "16:9", "9:19.5", "19.5:9", "9:20", "20:9", "9:21", "21:9"];
-/** WaveSpeed's eleven (wavespeed.ai/models/meta/muse-image-2/text-to-image). */
-const WAVESPEED_RATIOS = ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "9:21", "4:1", "1:4"];
+/** WaveSpeed's eleven shapes (wavespeed.ai/models/meta/muse-image-2/text-to-image), the panel's list at 1K and 2K alike. */
+const RATIOS = ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "9:21", "4:1", "1:4"];
 
 /**
  * A catalog model by name, failing the case when the catalog does not hold it.
@@ -58,7 +56,7 @@ async function on(name: string, upstream: string, params: Record<string, unknown
 }
 
 describe("Muse Image 2 in the catalog", () => {
-  it("offers Meta's 25 shapes at 1K or 2K, 2K by default, square for text and the input's shape for edits", () => {
+  it("offers WaveSpeed's 11 shapes at 1K or 2K, 2K by default, square for text and the input's shape for edits", () => {
     const t2i = model(T2I).params;
     const edit = model(EDIT).params;
     expect(t2i.aspect_ratio).toMatchObject({ values: RATIOS, default: "1:1" });
@@ -92,11 +90,10 @@ describe("Muse Image 2 on its upstreams", () => {
     }
   });
 
-  it("sends WaveSpeed only its eleven shapes and OpenRouter all of Meta's", async () => {
+  it("draws every offered shape at both resolutions on WaveSpeed, and at 2K on OpenRouter too", async () => {
     for (const ratio of RATIOS) {
-      expect(await on(T2I, "wavespeed", { aspect_ratio: ratio, resolution: "1k" }) !== "refused", `wavespeed ${ratio}`).toBe(WAVESPEED_RATIOS.includes(ratio));
-      const onOpenRouter = [await on(T2I, "openrouter", { aspect_ratio: ratio, resolution: "1k" }), await on(T2I, "openrouter", { aspect_ratio: ratio, resolution: "2k" })];
-      expect(onOpenRouter.some((v) => v !== "refused"), `openrouter ${ratio}`).toBe(true);
+      for (const resolution of ["1k", "2k"]) expect(await on(T2I, "wavespeed", { aspect_ratio: ratio, resolution }), `wavespeed ${ratio} ${resolution}`).not.toBe("refused");
+      expect(await on(T2I, "openrouter", { aspect_ratio: ratio, resolution: "2k" }), `openrouter ${ratio}`).not.toBe("refused");
     }
   });
 
