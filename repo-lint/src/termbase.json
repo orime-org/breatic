@@ -2672,7 +2672,9 @@
       "server.mini_tool.lipSyncPeopleRunning",
       "server.mini_tool.lipSyncPeopleStale",
       "server.mini_tool.lipSyncTooManyPeople",
-      "server.mini_tool.lipSyncTrackingOutOfRange"
+      "server.mini_tool.lipSyncTrackingOutOfRange",
+      "model-catalog:descriptions.muse-image-2-text-to-image",
+      "model-catalog:descriptions.muse-image-2-edit"
     ],
     "approved": {
       "zh-CN": "人物",
@@ -3973,7 +3975,11 @@
       "ko": "글자"
     },
     "forbidden": {},
-    "family": "text"
+    "family": "text",
+    "keys": [
+      "model-catalog:descriptions.ideogram-v3-quality",
+      "model-catalog:descriptions.muse-image-2-text-to-image"
+    ]
   },
   {
     "id": "shot",
