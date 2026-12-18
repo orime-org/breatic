@@ -145,7 +145,7 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
   if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
     throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes) }));
   }
-  if (!sourceContainerAllowed(declared, measured.mimeType ?? undefined)) {
+  if (!sourceContainerAllowed(declared, measured.mimeType)) {
     throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));
   }
   for (const [name, param] of capped) {

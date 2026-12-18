@@ -135,7 +135,8 @@ export function modelRunOf(spec: ModelToolSpec, params: Readonly<Record<string, 
  */
 function chosenWayOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): MiniToolVariantOption | undefined {
   const variant = spec.variant;
-  return variant?.options.find((option) => option.value === params[variant.key]);
+  return variant?.options.find((option) => option.value === params[variant.key])
+    ?? variant?.options.find((option) => option.value === variant.default);
 }
 
 /**
@@ -366,10 +367,10 @@ function knownDurations(values: readonly MiniToolSlotValue[]): number[] | undefi
  */
 export function miniToolPrompt(spec: MiniToolSpec, typed: string, params: Readonly<Record<string, unknown>> = {}): string {
   const box = promptOf(spec, params);
+  if (box === undefined) return "";
   const empty = typed.trim() === "";
-  const preamble = box?.preamble;
-  if (preamble !== undefined) return empty ? preamble : `${preamble} Also: ${typed.trim()}`;
-  return empty && box?.defaultText !== undefined ? box.defaultText : typed;
+  if (box.preamble !== undefined) return empty ? box.preamble : `${box.preamble} Also: ${typed.trim()}`;
+  return empty && box.defaultText !== undefined ? box.defaultText : typed;
 }
 
 /**

@@ -377,13 +377,7 @@ interface MiniToolBase {
    * under `maskParam`.
    */
   readonly expand?: { readonly imageParam: string; readonly maskParam: string };
-  /**
-   * Present on a model tool whose pinned model takes a prompt. `defaultText`,
-   * when given, is sent in place of an empty prompt, so the user may leave
-   * it empty. `preamble`, when given, is always sent, with what the user
-   * wrote after it. `labelKey`, when given, heads the box, for a prompt
-   * that sits among headed settings.
-   */
+  /** Present on a model tool whose pinned model takes a prompt; a way to run may carry its own. */
   readonly prompt?: MiniToolPrompt;
   /** A line the panel shows under the controls, saying what the tool fixes for the user. */
   readonly noteKey?: string;

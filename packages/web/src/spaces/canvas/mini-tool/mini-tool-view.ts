@@ -192,7 +192,7 @@ export function resolvedParams(
   const way = variant === undefined
     ? {}
     : { [variant.key]: variant.options.some((option) => option.value === draft[variant.key]) ? draft[variant.key] : variant.default };
-  for (const param of paramsOf(spec, way)) {
+  for (const param of paramsOf(spec, draft)) {
     if (hidden.has(param.key)) continue;
     if (param.sizeTiers !== undefined) {
       const choice = tierOf.get(param.key);
