@@ -580,6 +580,20 @@ describe('the batch-four panels', () => {
     const param = screen.getByTestId('generate-param-resolution-option-2k');
     expect(prompt.compareDocumentPosition(param) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  // inner#2441 demo: the way is picked first, and the settings of the way picked follow it, output sizes included.
+  it('draws the way above the output sizes', () => {
+    mount({
+      spec: tool('image.upscale'),
+      modelEntry: pinned({ resolution: RESOLUTION }),
+      modelControls: [{ kind: 'choice', name: 'method', options: [{ value: 'detail', label: 'Detail' }], stack: true }],
+      params: { method: 'detail' },
+      sizeTiers: [{ key: 'target_megapixels', selected: '4K', options: [{ label: '4K', width: 1, height: 1, megapixels: 1, usable: true }] }],
+    });
+    const way = screen.getByTestId('generate-param-method-option-detail');
+    const size = screen.getByTestId('mini-tool-size-target_megapixels-4K');
+    expect(way.compareDocumentPosition(size) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 // inner#1305: the batch-five audio panels.

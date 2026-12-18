@@ -25,6 +25,7 @@ import {
   placeholderKeyOf,
   promptOf,
   UPRIGHT,
+  variantKeyOf,
   type LocalToolSpec,
   type PlannedToolSpec,
   type MiniToolMedium,
@@ -499,7 +500,10 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const visibleControls = (modelControls ?? []).filter((control) => !controlParams(control).some((key) => hidden.has(key)));
   const leftKeys = new Set(columns?.left ?? []);
   const leftControls = visibleControls.filter((control) => controlParams(control).some((key) => leftKeys.has(key)));
-  const rightControls = visibleControls.filter((control) => !leftControls.includes(control));
+  // The way is picked first; the settings of the way picked, output sizes included, follow it (inner#2441).
+  const wayKey = variantKeyOf(spec);
+  const wayControls = visibleControls.filter((control) => control.name === wayKey);
+  const rightControls = visibleControls.filter((control) => !leftControls.includes(control) && !wayControls.includes(control));
   /**
    * The model's controls, drawn on the source.
    * @param controls - Which of them.
@@ -626,6 +630,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       {pointBands}
       {slotTiles}
       {promptFirst ? promptBox : null}
+      {controlsOf(wayControls, columns ? 'contents' : undefined)}
       {sizeTierGroups}
       {controlsOf(rightControls, columns ? 'contents' : undefined)}
     </>
