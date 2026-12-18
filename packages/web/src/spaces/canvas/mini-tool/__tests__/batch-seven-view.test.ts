@@ -86,6 +86,15 @@ describe('upscale ways in the panel', () => {
     expect(miniToolRefusal({ ...base, spec, entry: LOSSLESS, params: { method: 'lossless', desired_increase: 2 }, source: mid })).toBeNull();
   });
 
+  // As an output size does: a picked factor the source has since outgrown gives way to the largest that fits.
+  it('sends the largest factor that fits when the picked one passes the cap', () => {
+    const spec = tool('image.upscale');
+    const mid = { width: 3000, height: 2400 };
+    const draft = { method: 'lossless', desired_increase: 4 };
+    expect(resolvedParams(spec, LOSSLESS, draft, mid)).toMatchObject({ desired_increase: 2 });
+    expect(miniToolRefusal({ ...base, spec, entry: LOSSLESS, params: draft, source: mid })).toBeNull();
+  });
+
   it('says the creative way takes MP4 only, and holds it to 20 seconds', () => {
     const spec = tool('video.upscale');
     const params = { method: 'creative' };

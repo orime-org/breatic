@@ -10,6 +10,7 @@ import {
   isAdjustValueNeutral,
   parseAdjustValue,
   type ModelEntry,
+  type ParamDescriptor,
 } from '@breatic/shared';
 import { isExpanded, sourceTooLargeToExpand, type ExpandFrame } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { isJoinTool, joinCrossfadeCap } from '@web/spaces/canvas/mini-tool/join';
@@ -199,7 +200,7 @@ export function resolvedParams(
       if (tier !== undefined) out[param.key] = tier.megapixels;
       continue;
     }
-    const value = param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default);
+    const value = fittingValue(entry?.params[param.key], param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default), source);
     if (value !== undefined && value !== null) out[param.key] = value;
     else if (param.display === 'point' && source.duration !== undefined) out[param.key] = defaultPointOf(source.duration);
   }
@@ -252,6 +253,19 @@ export function slotOptional(slot: MiniToolSlot, entry: ModelEntry | undefined):
 export function promptRequired(spec: MiniToolSpec, entry: ModelEntry | undefined, params: Readonly<Record<string, unknown>> = {}): boolean {
   const box = promptOf(spec, params);
   return box !== undefined && box.defaultText === undefined && entry?.takes_prompt === true;
+}
+
+/**
+ * The value a capped factor is sent at: the picked one while its result fits the model's pixel cap on the source,
+ * otherwise the largest that fits, as a picked output size gives way to one that fits (inner#2441).
+ * @param declared - The param's catalog declaration.
+ * @param value - The picked value.
+ * @param source - The source as the panel knows it.
+ * @returns The value to send; the picked one when no declared value fits.
+ */
+function fittingValue(declared: ParamDescriptor | undefined, value: unknown, source: MiniToolSourceInfo): unknown {
+  if (resultWithinCap(declared, value, source)) return value;
+  return (declared?.values ?? []).filter((candidate) => resultWithinCap(declared, candidate, source)).at(-1) ?? value;
 }
 
 /**
@@ -387,8 +401,8 @@ export function miniToolRefusal(input: {
   const limit = sourceLimitOf(spec, entry, source);
   if (limit !== null) return limit.kind === 'duration' ? 'sourceTooLong' : 'sourceTooLarge';
   if (isModelTool(spec) && !sourceContainerAllowed(entry?.params[spec.sourceParam], source.mimeType)) return 'sourceFormat';
-  // A factor is held to the model's pixel cap on the source; the panel offers only the ones that fit (inner#2441).
-  if (isModelTool(spec) && paramsOf(spec, params).some(({ key }) => !resultWithinCap(entry?.params[key], params[key] ?? entry?.params[key]?.default, source))) {
+  // A factor is held to the model's pixel cap on the source; only a source no factor fits is refused (inner#2441).
+  if (isModelTool(spec) && paramsOf(spec, params).some(({ key }) => !resultWithinCap(entry?.params[key], fittingValue(entry?.params[key], params[key] ?? entry?.params[key]?.default, source), source))) {
     return 'noUsableFactor';
   }
   if (spec.drawing !== undefined && input.inked !== true) return 'drawingEmpty';
