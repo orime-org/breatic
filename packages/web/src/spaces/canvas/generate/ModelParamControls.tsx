@@ -32,7 +32,7 @@ import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
-import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { ParamSliderRow, zeroOriginOf } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { useDraftBox } from '@web/spaces/canvas/generate/use-draft-box';
 import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
@@ -372,7 +372,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
           format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : String}
-          origin={control.min < 0 && control.max > 0 ? 0 : undefined}
+          origin={zeroOriginOf(control.min, control.max)}
           onChange={onChange}
           testIdPrefix='generate-param'
           className={undefined}

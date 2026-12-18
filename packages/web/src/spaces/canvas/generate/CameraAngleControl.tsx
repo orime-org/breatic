@@ -20,7 +20,7 @@ import { cn } from '@web/lib/utils';
 import { CAMERA_SPHERE, type AngleParams, type AngleSphere } from '@web/spaces/canvas/generate/angle-spheres';
 import type { CameraAngleSphereProps, LightTint } from '@web/spaces/canvas/generate/camera-angle-sphere-props';
 import { cameraAngleNames, optionLabel, rangeStops } from '@web/spaces/canvas/generate/model-controls';
-import { ParamSliderRow, type SliderStop } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { ParamSliderRow, type SliderStop, zeroOriginOf } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { useSphereColors } from '@web/spaces/canvas/generate/use-sphere-colors';
 
 /** How far one wheel gesture has to scroll before the distance moves a step. */
@@ -468,6 +468,7 @@ export function CameraAngleControl({
             max={steps[steps.length - 1] ?? 0}
             step={(steps[1] ?? 1) - (steps[0] ?? 0)}
             stops={stops[axis]}
+            origin={zeroOriginOf(steps[0] ?? 0, steps[steps.length - 1] ?? 0)}
             value={stored[axis]}
             draft={shownOnSliders?.[axis]}
             onDraft={drafts[axis]}
