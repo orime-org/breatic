@@ -1606,6 +1606,7 @@
           "slot": {
             "characters": "Pick one to three pictures of the character"
           },
+          "slotTitle": "Character pictures (up to {max})",
           "prompt": "Optional; by default the character goes into the video with its original motion"
         }
       },

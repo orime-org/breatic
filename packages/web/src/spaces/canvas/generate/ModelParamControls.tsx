@@ -89,6 +89,15 @@ function asPercent(value: number): string {
 }
 
 /**
+ * A factor read as times larger.
+ * @param value - The factor.
+ * @returns The factor with its times sign.
+ */
+function asTimes(value: number): string {
+  return `${String(value)}x`;
+}
+
+/**
  * The controls only this model has, drawn in a params popover after the ones
  * the panel shares (#2156, design §12). Each is named from the locales by its
  * param name; which shape each takes comes from its declaration.
@@ -362,7 +371,8 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           step={control.step}
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
-          format={control.display === 'percent' ? asPercent : String}
+          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : String}
+          origin={control.min < 0 && control.max > 0 ? 0 : undefined}
           onChange={onChange}
           testIdPrefix='generate-param'
           className={undefined}

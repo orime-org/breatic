@@ -7226,6 +7226,7 @@
       "canvas.miniTool.video.motion.slot.character",
       "canvas.miniTool.video.replace.prompt",
       "canvas.miniTool.video.replace.slot.characters",
+      "canvas.miniTool.video.replace.slotTitle",
       "canvas.template.3d-cartoon-short.description",
       "canvas.template.3d-cartoon-short.node.design.name",
       "canvas.template.3d-cartoon-short.prompt#note",

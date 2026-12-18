@@ -702,6 +702,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.video.restore.promptOldFilm": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.video.replace.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.video.replace.slot.characters": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  "canvas.miniTool.video.replace.slotTitle": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.image.upscale.note.detail": { described: /with a line under the settings saying what the picked way does/ },
   "canvas.miniTool.image.upscale.note.natural": { described: /with a line under the settings saying what the picked way does/ },
   "canvas.miniTool.image.upscale.note.lossless": { described: /with a line under the settings saying what the picked way does/ },

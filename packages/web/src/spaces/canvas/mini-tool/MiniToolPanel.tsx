@@ -45,6 +45,7 @@ import { Textarea } from '@web/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { corsUrl } from '@web/lib/cors-url';
+import { cn } from '@web/lib/utils';
 import { CanvasPanel } from '@web/spaces/canvas/_shared/CanvasPanel';
 import { PanelRunFooter } from '@web/spaces/canvas/_shared/PanelRunFooter';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
@@ -292,7 +293,7 @@ const SizeTierGroup = React.memo(function SizeTierGroup({
             className={SIZE_TIER_CLASS}
           >
             <span>{option.label}</span>
-            <span className='text-2xs tabular-nums text-muted-foreground'>
+            <span className={cn('text-2xs tabular-nums', option.label === choice.selected ? 'text-foreground' : 'text-muted-foreground')}>
               {/* The model settles the exact size on its own rounding. */}
               ≈{option.width}×{option.height}
             </span>
@@ -475,7 +476,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   // The picked way's prompt box, which a way without one does not draw (inner#2441).
   const box = promptOf(spec, params);
   const note = noteKeyOf(spec, params);
-  const promptFirst = box?.defaultText === undefined;
+  const promptFirst = box?.defaultText === undefined || box.leads === true;
   const promptArea = box !== undefined ? (
     <Textarea
       data-testid='mini-tool-prompt'
@@ -585,7 +586,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       })}
     </div>
   ) : null;
-  const titleKey = spec.slots.find((slot) => slot.titleKey !== undefined)?.titleKey;
+  const titled = spec.slots.find((slot) => slot.titleKey !== undefined);
   // A join draws its list as a numbered row it reorders (inner#1825 §6.5).
   const joinSlot = isJoinTool(spec) ? spec.slots.find((slot) => slot.many) : undefined;
   const joinClips = joinSlot === undefined ? [] : joinClipsOf(slots);
@@ -601,11 +602,11 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         onRemove={props.onRemoveSlotItem ?? IGNORE}
       />
     ) : tiles === null ? null : filledRule === undefined ? (
-      titleKey === undefined ? (
+      titled?.titleKey === undefined ? (
         tiles
       ) : (
         <div>
-          <p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t(titleKey)}</p>
+          <p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t(titled.titleKey, { max: slotCaps[titled.key] ?? 0 })}</p>
           {tiles}
         </div>
       )
@@ -720,8 +721,8 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
               {t(note)}
             </p>
           )}
-          {/* A tool with ways to run says which nodes the picked one makes (inner#2082). */}
-          {isModelTool(spec) && spec.variant !== undefined ? (
+          {/* A tool whose ways make different nodes says which the picked one makes (inner#2082, inner#2441). */}
+          {isModelTool(spec) && spec.variant !== undefined && new Set(spec.variant.options.map((option) => JSON.stringify(option.outputs))).size > 1 ? (
             <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
               {t('canvas.miniTool.panel.outputsNote', {
                 count: outputsOf(spec, params).length,

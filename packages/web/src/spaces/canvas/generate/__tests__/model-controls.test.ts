@@ -470,6 +470,16 @@ describe('controlsForKeys with a stack display', () => {
   });
 });
 
+// inner#2441: an upscale factor reads as times.
+describe('controlsForKeys with a times display', () => {
+  it('carries the display onto the range', () => {
+    const upscaler = model({ upscale_factor: { description: '', min: 1.5, max: 3, step: 0.5, default: 2, fill: 'tool' } });
+    expect(controlsForKeys(upscaler, ['upscale_factor'], { upscale_factor: 'times' })).toEqual([
+      expect.objectContaining({ kind: 'range', name: 'upscale_factor', display: 'times' }),
+    ]);
+  });
+});
+
 // inner#1305: a strength the model takes from 0 to 1 reads as a percentage.
 describe('controlsForKeys with a percent display', () => {
   it('carries the display onto the range and names no steps', () => {

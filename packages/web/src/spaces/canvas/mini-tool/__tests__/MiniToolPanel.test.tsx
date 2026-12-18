@@ -199,8 +199,9 @@ describe('MiniToolPanel', () => {
     expect(screen.getByTestId('mini-tool-size-target_megapixels-4K')).toHaveTextContent('≈3072×4096');
     expect(screen.getByTestId('mini-tool-size-target_megapixels-4K')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('mini-tool-size-target_megapixels-2K')).toBeDisabled();
-    // The pixel size is a note under the tier name: it stays muted on the selected tier too.
-    expect(screen.getByText('≈3072×4096')).toHaveClass('text-muted-foreground');
+    // The pixel size is a note under the tier name, read in the tile's own colour on the selected tier (inner#2441).
+    expect(screen.getByText('≈3072×4096')).toHaveClass('text-foreground');
+    expect(screen.getByText('≈6144×8192')).toHaveClass('text-muted-foreground');
     fireEvent.click(screen.getByTestId('mini-tool-size-target_megapixels-8K'));
     expect(props.onParams).toHaveBeenCalledWith({ target_megapixels: '8K' });
   });
@@ -593,6 +594,47 @@ describe('the batch-four panels', () => {
     const way = screen.getByTestId('generate-param-method-option-detail');
     const size = screen.getByTestId('mini-tool-size-target_megapixels-4K');
     expect(way.compareDocumentPosition(size) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // inner#2441 demo: a list of ways reads down one edge.
+  it('lines the ways up on their left edge', () => {
+    mount({
+      spec: tool('image.upscale'),
+      modelEntry: pinned({ resolution: RESOLUTION }),
+      modelControls: [{ kind: 'choice', name: 'method', options: [{ value: 'detail', label: 'Detail' }], stack: true }],
+      params: { method: 'detail' },
+    });
+    expect(screen.getByTestId('generate-param-method-option-detail')).toHaveClass('justify-start', 'text-left');
+  });
+
+  // inner#2441: every upscale way makes the same one node, so the line naming the nodes says nothing.
+  it('names the new nodes only when the ways make different ones', () => {
+    mount({ spec: tool('image.upscale'), params: { method: 'lossless' } });
+    expect(screen.queryByTestId('mini-tool-outputs-note')).toBeNull();
+  });
+
+  // inner#2441 demo: what to cut out is asked before how.
+  it('asks extract for the object before its switches', () => {
+    mount({
+      spec: tool('image.extract'),
+      modelEntry: pinned({ autocrop: { description: '', default: false, fill: 'tool' } }),
+      modelControls: [{ kind: 'toggle', name: 'autocrop' }],
+      params: { autocrop: false },
+    });
+    const prompt = screen.getByTestId('mini-tool-prompt');
+    const toggle = screen.getByTestId('generate-param-autocrop-toggle');
+    expect(prompt.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // inner#2441 demo: the character pictures are named above their tiles, with how many the model takes.
+  it('heads the person replace pictures with their role and cap', () => {
+    setLocale('zh-CN');
+    try {
+      mount({ spec: tool('video.replace'), params: {}, slotCaps: { characters: 3 }, source: { duration: 3 } });
+      expect(screen.getByText('角色图片（最多 3 张）')).toBeInTheDocument();
+    } finally {
+      setLocale('en');
+    }
   });
 });
 
