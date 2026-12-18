@@ -953,6 +953,11 @@ models:
             equivalent: "OpenRouter's image API takes an aspect ratio and no size; given no size, Meta draws up to about 2.6 million pixels, 1600x1600 for a square (dev.meta.ai/docs/muse-image.md, Choose a size), nearer 2K than 1K"
         mentions:
           images: "@Image{n}"
+        # OpenRouter takes no size, and with none Meta picks the shape from the prompt; only an edit of one image keeps
+        # that image's shape (dev.meta.ai/docs/muse-image.md, Choose a size), so several go where the first one leads.
+        rejects:
+          - when: (aspect_ratio = "auto" or $not($exists(aspect_ratio))) and $count(input_references) > 1
+            reason: "OpenRouter Muse Image 2: no size field, so with several input images the shape follows the prompt, not the first image"
         # OpenRouter's Meta endpoint charges $0.01 an output image (images/models/meta/muse-image-2/endpoints).
         pricing:
           kind: formula

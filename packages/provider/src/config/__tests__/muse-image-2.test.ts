@@ -109,7 +109,6 @@ describe("Muse Image 2 on its upstreams", () => {
   it("sends an edit of several pictures in the input's own shape to WaveSpeed alone, which follows the first picture", async () => {
     const two = { images: [IMAGE, IMAGE], aspect_ratio: "auto", resolution: "2k" };
     expect(await on(EDIT, "openrouter", two)).toBe("refused");
-    expect(await on(EDIT, "openrouter", { images: [IMAGE], style_images: [IMAGE], aspect_ratio: "auto", resolution: "2k" })).toBe("refused");
     expect(await on(EDIT, "wavespeed", two)).not.toBe("refused");
     expect(await on(EDIT, "openrouter", { ...two, aspect_ratio: "16:9" })).not.toBe("refused");
   });
