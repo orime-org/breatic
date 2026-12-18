@@ -3201,11 +3201,11 @@ models:
     mode: "restore"
     takes_prompt: true
     tier: "internal"
-    description: "Cleans damaged footage, same size"
+    description: "Cleans damaged footage"
     guide: "Cleans compression blocks or defocus blur out of a clip, or turns old film into clean colour video, keeping the subject, framing and motion."
     usage:
       strengths: "WaveSpeed's restorer has three modes: decompress removes macroblocking, ringing, banding and chroma bleed from low-bitrate footage; deblur brings out-of-focus footage back into focus; old_film turns black-and-white, sepia, tape or low-resolution copies into clean colour video, removing flicker, dirt and scratches. The aspect ratio is kept."
-      limits: "Only the first 2 minutes are processed. Deblur fixes defocus blur, not motion blur. Output is 480p, 720p or 1080p; smaller inputs are scaled up to that size."
+      limits: "Clips over 2 minutes must be split. Deblur fixes defocus blur, not motion blur. Output is 480p, 720p or 1080p; smaller inputs are scaled up to that size."
       inputs: {}
       prompt: "Optional: what the video shows; for old film, the period, place and colours, which the colours are inferred from. Empty describes the video automatically."
       sources:

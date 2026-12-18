@@ -1757,7 +1757,7 @@ export function renderProductGuide(): string {
       `sizes, ${quoted(t("canvas.generatePanel.param.creativity"))} runs from staying close to the picture to adding ` +
       `detail of its own. ${quoted(t("canvas.miniTool.image.upscale.variant.lossless"))} asks ` +
       `${quoted(t("canvas.generatePanel.param.desired_increase"))}, 2x or 4x, a factor that would make the picture larger than ` +
-      "8192 by 8192 pixels greyed out (when both are, pressing the upward-arrow button says " +
+      "8192 by 8192 pixels in total area greyed out (when both are, pressing the upward-arrow button says " +
       `${quoted(t("canvas.miniTool.panel.noUsableFactor"))}), and has a ${quoted(t("canvas.generatePanel.param.preserve_alpha"))} switch. ` +
       `${quoted(t("canvas.miniTool.image.extract.label"))} cuts one thing out of a picture onto a transparent background: its box ` +
       "takes what to cut out, and left empty it cuts out the main subject; " +
@@ -1811,7 +1811,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.video.upscale.variant.creative"))} takes ${quoted(t("canvas.generatePanel.param.upscale_factor"))}, ` +
       `${quoted(t("canvas.generatePanel.param.creativity"))} and a box for the detail to bring out, which can be left empty, and only an MP4 ` +
       "clip of up to 20 seconds and 50 MB; on another clip pressing the upward-arrow button says why. " +
-      `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a video without enlarging it: ` +
+      `${quoted(t("canvas.miniTool.video.restore.label"))} cleans a damaged video: ` +
       `${quoted(t("canvas.generatePanel.param.repair"))} picks what to fix, then ${quoted(t("canvas.generatePanel.param.target_resolution"))}, ` +
       "and a box describing the scene can be left empty (for old film, the period, place and colours guide the colours); it takes clips of up to two minutes. " +
       `${quoted(t("canvas.miniTool.video.replace.label"))} puts the character from one to three pictures, picked from the canvas, in place of the ` +

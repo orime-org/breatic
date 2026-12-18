@@ -228,7 +228,7 @@
     "bria-extract-object": "이름으로 지정한 대상 하나를 잘라냄",
     "clarity-flux-upscaler": "자연스러운 질감으로 확대",
     "bria-increase-resolution": "다시 그리지 않고 확대",
-    "video-restorer": "손상된 영상을 크기 그대로 복원",
+    "video-restorer": "손상된 영상을 복원",
     "flashvsr": "심하게 열화된 영상용",
     "flux-3-video-upscale": "짧은 클립을 확대하며 디테일 추가",
     "p-video-replace": "내 캐릭터를 동영상에 넣기"

@@ -228,7 +228,7 @@
     "bria-extract-object": "名前で指定した物体を切り抜く",
     "clarity-flux-upscaler": "自然な質感のまま拡大",
     "bria-increase-resolution": "描き直さずに拡大",
-    "video-restorer": "傷んだ映像をサイズそのままで修復",
+    "video-restorer": "傷んだ映像を修復",
     "flashvsr": "劣化の激しい動画向け",
     "flux-3-video-upscale": "短いクリップを拡大し、細部を補う",
     "p-video-replace": "あなたのキャラクターを動画に入れる"

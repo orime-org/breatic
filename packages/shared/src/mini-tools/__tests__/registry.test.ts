@@ -66,7 +66,7 @@ const BATCH_ONE = {
     // inner#2047 (execution design §13.5): the two-clip transition export, restored.
     "video.transitions",
     "video.split",
-    // inner#2441: restoring without enlarging sits before the upscaler.
+    // inner#2441: restoring sits before the upscaler.
     "video.restore",
     "video.upscale",
     "video.interpolate",

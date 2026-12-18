@@ -228,7 +228,7 @@
     "bria-extract-object": "按名字抠出一个物体",
     "clarity-flux-upscaler": "放大，保持自然质感",
     "bria-increase-resolution": "放大，不重绘画面",
-    "video-restorer": "修复受损画面，尺寸不变",
+    "video-restorer": "修复受损画面",
     "flashvsr": "适合劣化严重的视频",
     "flux-3-video-upscale": "放大短视频片段，补出细节",
     "p-video-replace": "把你的角色放进视频"

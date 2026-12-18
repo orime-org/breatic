@@ -639,7 +639,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     source: "video",
     run: { kind: "model", model: "video-restorer" },
     labelKey: key("video.restore", "label"),
-    guide: "cleans compression blocks or defocus blur out of a video, or turns old film into clean colour, without enlarging it",
+    guide: "cleans compression blocks or defocus blur out of a video, or turns old film into clean colour, at 480p, 720p or 1080p",
     icon: "Sparkles",
     params: [{ key: "repair", display: "stack" }, { key: "target_resolution" }],
     slots: [],

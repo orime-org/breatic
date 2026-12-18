@@ -119,7 +119,7 @@ video:
         for smoother motion or slow-motion effects.
     restore:
       description: >
-        Repair an existing video without enlarging it: remove compression
+        Repair an existing video: remove compression
         damage or defocus blur, or turn old film into clean colour video.
     replace:
       description: >

@@ -128,10 +128,10 @@ export function modelRunOf(spec: ModelToolSpec, params: Readonly<Record<string, 
 }
 
 /**
- * The way a model tool's params picked, when the tool offers ways and the params name one of them.
+ * The way a model tool's params picked, or its default way when the params name none it offers.
  * @param spec - The tool.
  * @param params - The run's params.
- * @returns The way, or undefined for the tool's default.
+ * @returns The way, or undefined for a tool that offers no ways.
  */
 function chosenWayOf(spec: ModelToolSpec, params: Readonly<Record<string, unknown>>): MiniToolVariantOption | undefined {
   const variant = spec.variant;
