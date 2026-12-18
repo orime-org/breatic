@@ -1196,7 +1196,6 @@
       },
       "draft": {
         "hint": "480p; make its final within {days, plural, one {# day} other {# days}}",
-        "plain480p": "Plain 480p, no final from it",
         "badge": "Draft · {days, plural, one {# day left} other {# days left}}",
         "badgeExpired": "Draft · expired"
       },

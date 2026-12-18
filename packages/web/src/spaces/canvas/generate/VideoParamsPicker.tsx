@@ -247,9 +247,6 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   const resolutions: ParamOption[] = offers(model, 'resolution')
     ? paramValues(model, 'resolution').map((v) => ({ value: String(v), label: optionLabel(resolutionSpec, String(v)) }))
     : [];
-  // With the draft switch shown and off (the switch holds the resolution while on), a picked 480p is a plain video no
-  // final is made from (inner#2425).
-  const plain480pNote = 'draft' in model.params && locked?.resolution === undefined && resolutions.some((r) => r.value === '480p');
   const durations: ParamOption[] = offers(model, 'duration')
     ? paramValues(model, 'duration')
       .filter((v): v is number => typeof v === 'number')
@@ -385,22 +382,16 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
               : undefined
           }
         />
-        <div className={resolutions.length > 0 && (durations.length > 0 || shotsShown || audioSupported) ? 'mb-3' : undefined}>
-          <ParamOptionGroup
-            label={t('canvas.generatePanel.resolution')}
-            options={resolutions}
-            value={value.resolution}
-            onSelect={onSelectResolution}
-            onLocked={lockNotice(locked?.resolution)}
-            note={locked?.resolution}
-            testIdPrefix='generate-video-resolution-option'
-          />
-          {plain480pNote && (
-            <p data-testid='generate-video-resolution-note-480p' className='mt-1.5 text-xs text-muted-foreground'>
-              {t('canvas.generatePanel.draft.plain480p')}
-            </p>
-          )}
-        </div>
+        <ParamOptionGroup
+          label={t('canvas.generatePanel.resolution')}
+          options={resolutions}
+          value={value.resolution}
+          onSelect={onSelectResolution}
+          onLocked={lockNotice(locked?.resolution)}
+          note={locked?.resolution}
+          testIdPrefix='generate-video-resolution-option'
+          className={durations.length > 0 || shotsShown || audioSupported ? 'mb-3' : undefined}
+        />
         {slider === null ? (
           <ParamOptionGroup
             label={t('canvas.generatePanel.duration')}
