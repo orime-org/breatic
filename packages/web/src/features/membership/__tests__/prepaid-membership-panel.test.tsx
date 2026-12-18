@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The membership panel for a prepaid term (inner#2158 §8.7, §13, demo tab "会员面板"), in zh-CN, the language the
+ * The membership panel for a prepaid term (inner#2158 §8.7, §13), in zh-CN, the language the
  * demo fixes the copy in:
  *
  * - the line under the tier says when the term ends, never a next charge, and there is no cancel or resume (PD-10);

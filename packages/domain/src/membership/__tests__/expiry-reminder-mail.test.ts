@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The prepaid expiry reminder mail (inner#2158 §13, demo "到期提醒", PD-33): its subject names the tier and how many
+ * The prepaid expiry reminder mail (inner#2158 §13, PD-33): its subject names the tier and how many
  * days are left, its body says when the term ends, that a prepaid term is never charged again by itself, that
  * renewing on the membership page extends from the current end, and offers the way to renew. The other four
  * languages have their own wording, so they are only held to rendering real copy rather than catalog keys.

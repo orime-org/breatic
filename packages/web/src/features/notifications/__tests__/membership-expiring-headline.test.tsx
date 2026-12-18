@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The prepaid expiry reminder in the bell (inner#2158 §13, demo tab "到期提醒", PD-33): it names the tier and the
+ * The prepaid expiry reminder in the bell (inner#2158 §13, PD-33): it names the tier and the
  * end date, says the account returns to the Starter tier with its work kept, and offers the way to renew. The
  * other four languages render their own copy, never the type or a catalog key.
  */

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Credit packs priced with tax included (inner#2158 §6.4, §13, demo tab "积分购买（含税）"): where the pack list says
+ * Credit packs priced with tax included (inner#2158 §6.4, §13): where the pack list says
  * `taxIncluded`, the buy screen, the confirmation and the purchase history say the price includes tax and never
  * call a figure "before tax" (PD-19, PD-20, PD-21). Where it says nothing, every one of them reads as today
  * (CP-6). Paying still sends the browser to the page the checkout answer names, and coming back still confirms the
