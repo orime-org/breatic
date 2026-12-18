@@ -249,9 +249,9 @@ export interface MiniToolModelParam {
    * last cell of that row; `lightAngle` the light sphere, which takes the two
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
    * whole percentage; `point` one time on the source's waveform, in seconds, null until the panel reads the source's
-   * length.
+   * length; `stack` a choice listed one to a row, for long value names.
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point" | "stack";
 }
 
 /**

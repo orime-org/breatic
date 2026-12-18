@@ -458,6 +458,18 @@ describe('controlsForKeys with a languages display', () => {
   });
 });
 
+// inner#2441 demo: long value names that tell apart by their end list one to a row.
+describe('controlsForKeys with a stack display', () => {
+  it('lists the choice one to a row', () => {
+    const restorer = model({
+      repair: { description: '', values: ['deblur', 'old_film'], default: 'deblur', fill: 'tool' },
+    });
+    expect(controlsForKeys(restorer, ['repair'], { repair: 'stack' })).toEqual([
+      { kind: 'choice', name: 'repair', options: [{ value: 'deblur', label: 'Deblur' }, { value: 'old_film', label: 'Old_film' }], stack: true },
+    ]);
+  });
+});
+
 // inner#1305: a strength the model takes from 0 to 1 reads as a percentage.
 describe('controlsForKeys with a percent display', () => {
   it('carries the display onto the range and names no steps', () => {

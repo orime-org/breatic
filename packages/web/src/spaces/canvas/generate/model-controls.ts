@@ -70,7 +70,7 @@ export interface LanguageOption extends ParamOption {
 }
 
 /** How a mini-tool's registry asks a param to be drawn (inner#1304). */
-export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point';
+export type ParamDisplay = 'swatches' | 'swatchCustom' | 'lightAngle' | 'percent' | 'languages' | 'point' | 'stack';
 
 /**
  * How a pose on a sphere reads, azimuth then elevation then distance, each step
@@ -252,6 +252,8 @@ export function controlsForKeys(
           return tag === undefined ? option : { ...option, tag };
         }),
       });
+    } else if (control?.kind === 'choice' && display[name] === 'stack') {
+      controls.push({ ...control, stack: true });
     } else if (control?.kind === 'choice' && display[name] === 'swatches') {
       controls.push({ kind: 'swatches', name, options: control.options, ...(custom !== undefined && { custom }) });
     } else if (control?.kind === 'range' && display[name] === 'percent') {

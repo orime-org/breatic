@@ -127,6 +127,10 @@ describe("upscale ways", () => {
     expect(promptOf(video, {})).toBeUndefined();
   });
 
+  it("lists the restore repairs one to a row, as their names are long", () => {
+    expect(paramsOf(modelTool("video.restore"), {}).find((p) => p.key === "repair")?.display).toBe("stack");
+  });
+
   it("hints at the period, place and colours only while old film is being restored", () => {
     const restore = modelTool("video.restore");
     const box = promptOf(restore, {});

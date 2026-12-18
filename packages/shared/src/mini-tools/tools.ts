@@ -645,7 +645,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     labelKey: key("video.restore", "label"),
     guide: "cleans compression blocks or defocus blur out of a video, or turns old film into clean colour, without enlarging it",
     icon: "Sparkles",
-    params: [{ key: "repair" }, { key: "target_resolution" }],
+    params: [{ key: "repair", display: "stack" }, { key: "target_resolution" }],
     slots: [],
     prompt: {
       placeholderKey: key("video.restore", "prompt"),
