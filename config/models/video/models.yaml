@@ -3650,6 +3650,159 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
+        max_total_duration: 600
+
+  - name: "video-restorer"
+    display_name: "Video Restorer"
+    mode: "restore"
+    takes_prompt: true
+    tier: "internal"
+    description: "Cleans damaged footage"
+    guide: "Cleans compression blocks or defocus blur out of a clip, or turns old film into clean colour video, keeping the subject, framing and motion."
+    usage:
+      strengths: "WaveSpeed's restorer has three modes: decompress removes macroblocking, ringing, banding and chroma bleed from low-bitrate footage; deblur brings out-of-focus footage back into focus; old_film turns black-and-white, sepia, tape or low-resolution copies into clean colour video, removing flicker, dirt and scratches. The aspect ratio is kept."
+      limits: "Clips over 2 minutes must be split. Deblur fixes defocus blur, not motion blur. Output is 480p, 720p or 1080p; smaller inputs are scaled up to that size."
+      inputs: {}
+      prompt: "Optional: what the video shows; for old film, the period, place and colours, which the colours are inferred from. Empty describes the video automatically."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/video-restorer/llms.txt"
+    generation_time: 120
+    icon: "video-restorer"
+    params:
+      repair:
+        description: "What to repair"
+        default: "decompress"
+        values: ["decompress", "deblur", "old_film"]
+        value_labels: {"decompress": "Compression artifacts (blocks, banding)", "deblur": "Out-of-focus blur", "old_film": "Old film (worn film to clean colour)"}
+        fill: "tool"
+      target_resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        max_total_duration: 120
+        fill: "tool"
+
+  - name: "flashvsr"
+    display_name: "FlashVSR"
+    mode: "upscale"
+    takes_prompt: false
+    tier: "internal"
+    description: "For badly degraded footage"
+    guide: "Upscales a heavily compressed, noisy or low-resolution clip of up to 10 minutes to 720p-4K without a prompt."
+    usage:
+      strengths: "FlashVSR is a one-step diffusion video super-resolution model built for real-world degraded video. Here it upscales a clip of up to 10 minutes to 720p, 1080p, 2K or 4K."
+      limits: "Clips over 10 minutes must be split."
+      inputs: {}
+      prompt: "Takes no prompt: the endpoint's inputs are the video and the target resolution."
+      sources:
+        - "https://wavespeed.ai/models/wavespeed-ai/flashvsr"
+        - "https://wavespeed.ai/models/wavespeed-ai/flashvsr/llms.txt"
+    generation_time: 300
+    icon: "flashvsr"
+    params:
+      target_resolution:
+        description: "Output resolution"
+        default: "1080p"
+        values: ["720p", "1080p", "2k", "4k"]
+        value_labels: {"2k": "2K", "4k": "4K"}
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        max_total_duration: 600
+        fill: "tool"
+
+  - name: "flux-3-video-upscale"
+    display_name: "FLUX.3 Video Upscale"
+    mode: "upscale"
+    takes_prompt: true
+    tier: "internal"
+    description: "Upscales a short clip, adding detail"
+    guide: "Enlarges a short MP4 clip by 1.5 to 3 times; creative adds detail, optionally guided by a prompt, precise stays with the source."
+    usage:
+      strengths: "Black Forest Labs' FLUX.3 video upscaler multiplies the size by 1.5 to 3, keeping the aspect ratio. Creativity 1 enhances detail creatively and can follow a prompt; 0 stays faithful to the source."
+      limits: "Takes MP4 only, up to 20 seconds and 50 MB."
+      inputs: {}
+      prompt: "Optional: describes the detail to bring out. Empty gives a neutral upscale."
+      sources:
+        - "https://wavespeed.ai/models/black-forest-labs/flux-3/video-upscale/llms.txt"
+    generation_time: 70
+    icon: "flux"
+    params:
+      creativity:
+        description: "Precise stays with the source, creative adds detail"
+        default: 1
+        values: [0, 1]
+        value_labels: {0: "Faithful", 1: "Add detail"}
+        fill: "tool"
+      upscale_factor:
+        description: "How many times larger"
+        default: 2
+        min: 1.5
+        max: 3
+        step: 0.5
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        max_total_duration: 20
+        max_bytes: 52428800
+        containers: ["mp4"]
+        fill: "tool"
+
+  - name: "p-video-replace"
+    display_name: "P-Video Replace"
+    mode: "replace"
+    takes_prompt: true
+    tier: "internal"
+    description: "Puts your character in the video"
+    guide: "Replaces the person in a video with the character from one to three pictures, keeping the original motion, timing and sound."
+    usage:
+      strengths: "Pruna's P-Video Replace places reference subjects into a source video while preserving the original motion and timing, with the audio kept or dropped. It takes one to three reference pictures and an optional instruction on how to place them."
+      limits: "Output is 720p or 1080p; the frame rate can stay as the source or be set to 24 or 48. Input length and size limits are not stated on the endpoint page."
+      inputs: {}
+      prompt: "Optional: how the character should be placed into the video."
+      sources:
+        - "https://wavespeed.ai/models/pruna-ai/p-video/replace/llms.txt"
+    generation_time: 120
+    icon: "pruna"
+    params:
+      fps:
+        description: "Output frame rate"
+        default: "original"
+        values: ["original", "24", "48"]
+        value_labels: {"original": "Original", "24": "24 fps", "48": "48 fps"}
+        fill: "tool"
+      images:
+        description: "Character pictures"
+        default: null
+        type: "list"
+        min_items: 1
+        max_items: 3
+        accepts: "image"
+        fill: "tool"
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["720p", "1080p"]
+        fill: "tool"
+      save_audio:
+        description: "Keep the sound"
+        default: true
+        values: [true, false]
+        fill: "tool"
+      video:
+        description: "Source video"
+        default: null
+        accepts: "video"
+        fill: "tool"
 
   - name: "rife-interpolation"
     display_name: "RIFE"

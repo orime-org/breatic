@@ -32,7 +32,7 @@ import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
-import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { ParamSliderRow, zeroOriginOf } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { useDraftBox } from '@web/spaces/canvas/generate/use-draft-box';
 import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
@@ -86,6 +86,15 @@ interface ModelParamControlsProps {
  */
 function asPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
+}
+
+/**
+ * A factor read as times larger.
+ * @param value - The factor.
+ * @returns The factor with its times sign.
+ */
+function asTimes(value: number): string {
+  return `${String(value)}x`;
 }
 
 /**
@@ -362,7 +371,8 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           step={control.step}
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
-          format={control.display === 'percent' ? asPercent : String}
+          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : String}
+          origin={zeroOriginOf(control.min, control.max)}
           onChange={onChange}
           testIdPrefix='generate-param'
           className={undefined}

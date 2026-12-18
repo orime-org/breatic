@@ -236,8 +236,10 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
+      "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
       "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
+      "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+      "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
       "runTooLong": "這個影片太長，一次執行處理不了（需要超過 {max} 個編碼作業）。請選擇較少或較短的輸出。",
@@ -1100,7 +1102,16 @@
         "vocal_gender": "人聲性別",
         "max_mode": "最高音質模式",
         "continue_at": "續寫起點",
-        "draft": "樣片"
+        "draft": "樣片",
+        "desired_increase": "放大倍數",
+        "upscale_factor": "放大倍數",
+        "preserve_alpha": "保留透明背景",
+        "force_background_removal": "精修邊緣",
+        "autocrop": "裁切到物體大小",
+        "repair": "修復",
+        "fps": "影格率",
+        "save_audio": "保留原始聲音",
+        "method": "方式"
       },
       "paramField": {
         "speaker": "名字",
@@ -1401,8 +1412,22 @@
         "remove-bg": {
           "label": "去除背景"
         },
+        "extract": {
+          "label": "按名摳物體",
+          "prompt": "要摳出的東西，例如：紅色的車；不寫就摳主體"
+        },
         "upscale": {
-          "label": "放大"
+          "label": "放大",
+          "variant": {
+            "detail": "細節增強",
+            "natural": "自然質感",
+            "lossless": "無損（不重繪，可保留透明背景）"
+          },
+          "note": {
+            "detail": "放大時補出更多細節。",
+            "natural": "放大時保持自然的紋理和邊緣。",
+            "lossless": "只提高解析度，圖片內容不變；透明背景可以保留。"
+          }
         },
         "inpaint": {
           "label": "局部修改",
@@ -1468,7 +1493,13 @@
       },
       "video": {
         "upscale": {
-          "label": "放大"
+          "label": "放大",
+          "variant": {
+            "standard": "標準",
+            "degraded": "劣化素材（模糊、壓縮嚴重的影片）",
+            "creative": "創意（依提示詞補細節，20 秒以內）"
+          },
+          "prompt": "想補出什麼樣的細節，可以不寫"
         },
         "interpolate": {
           "label": "補幀"
@@ -1565,6 +1596,19 @@
         },
         "translate": {
           "label": "影片翻譯"
+        },
+        "restore": {
+          "label": "影片修復",
+          "prompt": "描述一下畫面，可以不寫",
+          "promptOldFilm": "寫年代、地點和顏色，例如：1960 年代上海街頭，傍晚，暖色"
+        },
+        "replace": {
+          "label": "人物取代",
+          "slot": {
+            "characters": "選 1 到 3 張角色圖片"
+          },
+          "slotTitle": "角色圖片（最多 {max} 張）",
+          "prompt": "可以不寫；預設把角色放進影片，保持原始動作"
         }
       },
       "audio": {
@@ -1749,8 +1793,10 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
+        "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
         "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
+        "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+        "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
@@ -3858,6 +3904,7 @@
       "ERASE": "擦除",
       "EXPAND": "外擴",
       "EXTEND": "延長",
+      "EXTRACT": "摳出",
       "FRAME": "影格",
       "FX": "音效",
       "GRID": "宮格",
@@ -3879,6 +3926,8 @@
       "PERCUSSION": "打擊樂",
       "PITCH": "變調",
       "RELIGHT": "重新打光",
+      "REPLACE": "取代",
+      "RESTORE": "修復",
       "RESTYLE": "風格化",
       "RETAKE": "重拍",
       "REVERB": "殘響",

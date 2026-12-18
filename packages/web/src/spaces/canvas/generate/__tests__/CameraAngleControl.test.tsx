@@ -163,6 +163,14 @@ describe('CameraAngleControl', () => {
     expect(onChange).toHaveBeenLastCalledWith({ horizontal_angle: 0, vertical_angle: 0, distance: 1 });
   });
 
+  // inner#2441: a slider that runs both ways around zero fills from zero, as model ranges do.
+  it('fills the vertical angle from level, and the horizontal angle from its start', async () => {
+    await draw({ horizontal_angle: 45, vertical_angle: 0, distance: 1 });
+    const fill = screen.getByTestId('generate-param-vertical_angle-slider').querySelector<HTMLElement>('[data-slot="slider-origin-fill"]');
+    expect(fill?.style.width).toBe('0%');
+    expect(screen.getByTestId('generate-param-horizontal_angle-slider').querySelector('[data-slot="slider-origin-fill"]')).toBeNull();
+  });
+
   it('reads each angle beside its slider as degrees and the name of the step', async () => {
     await draw({ horizontal_angle: 45, vertical_angle: 30, distance: 2 });
     expect(screen.getByTestId('generate-param-horizontal_angle-value')).toHaveTextContent('45° Front right');

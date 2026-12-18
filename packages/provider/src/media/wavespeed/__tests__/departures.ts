@@ -108,6 +108,14 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
   "bria-video-eraser-mask": ["video", "mask_video", "copy_audio"],
   "wan-2.1-14b-vace": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
+  // The batch 7 tools' models (inner#2441); their bodies are checked in `batch7-tools.test.ts`.
+  "bria-extract-object": ["image", "force_background_removal", "autocrop"],
+  "clarity-flux-upscaler": ["image", "target_megapixels", "creativity"],
+  "bria-increase-resolution": ["image", "desired_increase", "preserve_alpha"],
+  "video-restorer": ["video", "repair", "target_resolution"],
+  "flashvsr": ["video", "target_resolution"],
+  "flux-3-video-upscale": ["video", "upscale_factor", "creativity"],
+  "p-video-replace": ["video", "images", "resolution", "fps", "save_audio"],
 };
 
 /**
