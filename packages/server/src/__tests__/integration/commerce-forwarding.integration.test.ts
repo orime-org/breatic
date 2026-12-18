@@ -103,6 +103,19 @@ describe("forwarded endpoints", () => {
     ]);
   });
 
+  it.each([
+    ["a credit checkout", "/payment/checkout", { price_cents: 1000, time_zone: "UTC", consented: true }],
+    ["a membership checkout", "/account/subscription/checkout", { tier: "pro", period: "month" }],
+    ["a plan change", "/account/subscription/change", { tier: "team", period: "year" }],
+  ])("refuses %s whose return_url is not one of our frontends, forwarding nothing", async (_name, web, body) => {
+    const userId = await insertAccount(suite.sql);
+
+    const res = await send(userId, "POST", web, { ...body, return_url: "https://evil.example/landing" }, `k-${randomUUID()}`);
+
+    expect(res.status).toBe(422);
+    expect(suite.received).toEqual([]);
+  });
+
   it("sends a refusal back as the billing service gave it", async () => {
     const userId = await insertAccount(suite.sql);
     const refusal = { error: { code: 422, message: "That code is not active.", reason: "code_inactive" } };
