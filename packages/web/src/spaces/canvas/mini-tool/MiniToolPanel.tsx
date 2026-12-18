@@ -22,6 +22,7 @@ import {
   outputsOf,
   noteKeyOf,
   pickedCellsOf,
+  placeholderKeyOf,
   promptOf,
   UPRIGHT,
   type LocalToolSpec,
@@ -478,7 +479,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     <Textarea
       data-testid='mini-tool-prompt'
       value={prompt}
-      placeholder={t(box.placeholderKey)}
+      placeholder={t(placeholderKeyOf(box, params))}
       onChange={(event) => onPrompt(event.target.value)}
       rows={3}
       className='resize-none text-sm'

@@ -647,7 +647,11 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     icon: "Sparkles",
     params: [{ key: "repair" }, { key: "target_resolution" }],
     slots: [],
-    prompt: { placeholderKey: key("video.restore", "prompt"), defaultText: "" },
+    prompt: {
+      placeholderKey: key("video.restore", "prompt"),
+      placeholderBy: { param: "repair", keys: { old_film: key("video.restore", "promptOldFilm") } },
+      defaultText: "",
+    },
     outputs: [{ modality: "video", namePrefix: "RESTORE" }],
     sourceParam: "video",
     sourceMany: false,

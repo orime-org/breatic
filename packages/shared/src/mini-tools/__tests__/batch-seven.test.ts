@@ -13,6 +13,7 @@ import {
   noteKeyOf,
   outputsOf,
   paramsOf,
+  placeholderKeyOf,
   promptOf,
   toolParamKeys,
   type ModelToolSpec,
@@ -124,6 +125,15 @@ describe("upscale ways", () => {
     expect(promptOf(video, { method: "degraded" })).toBeUndefined();
     expect(promptOf(video, { method: "creative" })).toBeDefined();
     expect(promptOf(video, {})).toBeUndefined();
+  });
+
+  it("hints at the period, place and colours only while old film is being restored", () => {
+    const restore = modelTool("video.restore");
+    const box = promptOf(restore, {});
+    expect(box).toBeDefined();
+    expect(placeholderKeyOf(box!, { repair: "old_film" })).toBe("canvas.miniTool.video.restore.promptOldFilm");
+    expect(placeholderKeyOf(box!, { repair: "deblur" })).toBe("canvas.miniTool.video.restore.prompt");
+    expect(placeholderKeyOf(box!, {})).toBe("canvas.miniTool.video.restore.prompt");
   });
 
   it("prices the creative way with the prompt the user typed", () => {

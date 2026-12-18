@@ -159,6 +159,18 @@ export function promptOf(spec: MiniToolSpec, params: Readonly<Record<string, unk
 }
 
 /**
+ * The hint a prompt box shows for the settings picked.
+ * @param box - The prompt box.
+ * @param params - The run's params.
+ * @returns The message key.
+ */
+export function placeholderKeyOf(box: MiniToolPrompt, params: Readonly<Record<string, unknown>>): string {
+  const by = box.placeholderBy;
+  const value = by === undefined ? undefined : params[by.param];
+  return (typeof value === "string" ? by?.keys[value] : undefined) ?? box.placeholderKey;
+}
+
+/**
  * The line the panel shows under the settings: the picked way's own, or the tool's.
  * @param spec - The tool.
  * @param params - The run's params, which choose among a tool's ways to run.

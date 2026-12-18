@@ -4120,7 +4120,7 @@
     "en": "\\bcolou?rs?\\b",
     "except": [
       "canvas.miniTool.image.restyle.prompt",
-      "canvas.miniTool.video.restore.prompt",
+      "canvas.miniTool.video.restore.promptOldFilm",
       "canvas.template.era-walkthrough-montage.node.widescreen.name",
       "canvas.template.era-walkthrough-montage.prompt#note",
       "canvas.template.variant-carousel-ad.description",
@@ -8667,7 +8667,7 @@
     "en": "(?:\\b(places|locations)\\b)|(?:\\bplac(e|ed|ing)\\b(?! of))|(?:\\bplaces?\\b)",
     "except": [
       "auth.recovery.ack",
-      "canvas.miniTool.video.restore.prompt",
+      "canvas.miniTool.video.restore.promptOldFilm",
       "studio.container.credits.spendCap.invalidAmount"
     ]
   },

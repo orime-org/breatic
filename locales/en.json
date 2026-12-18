@@ -1598,7 +1598,8 @@
         },
         "restore": {
           "label": "Restore video",
-          "prompt": "Describe the scene, optional; for old film, give the period, place and colours"
+          "prompt": "Describe the scene, optional",
+          "promptOldFilm": "Give the period, place and colours, e.g. a Shanghai street in the 1960s, at dusk, warm tones"
         },
         "replace": {
           "label": "Replace person",

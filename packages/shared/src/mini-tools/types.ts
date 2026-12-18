@@ -260,6 +260,8 @@ export interface MiniToolModelParam {
  */
 export interface MiniToolPrompt {
   readonly placeholderKey: string;
+  /** The hint to show instead while a setting holds one of these values, keyed by value (inner#2441). */
+  readonly placeholderBy?: { readonly param: string; readonly keys: Readonly<Record<string, string>> };
   readonly defaultText?: string;
   readonly preamble?: string;
   readonly labelKey?: string;
