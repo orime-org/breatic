@@ -18,8 +18,6 @@ export const RETIRED_MODELS: Readonly<Record<string, string>> = {
   "kling-video-o3-4k-image-to-video": "kling-v4.0-image-to-video",
   "kling-v3-pro-motion": "seedance-2.5-flash-motion-control",
   "recraft-v4.1-pro-text-to-vector": "gpt-image-2.6-sunburst-text-to-image",
-  // inner#2438: Muse Image 2 edit takes the same params.
-  "muse-image-edit": "muse-image-2-edit",
   // inner#2403: lip-sync runs on sync-lipsync-3 alone.
   "sync-lipsync-2-pro": "sync-lipsync-3",
   "sync-lipsync-2": "sync-lipsync-3",
@@ -46,16 +44,6 @@ export interface NodeModelFields {
  */
 export function currentModelName(name: string): string {
   return Object.hasOwn(RETIRED_MODELS, name) ? (RETIRED_MODELS[name] as string) : name;
-}
-
-/**
- * The retired names that now go by this one, so a record stored under one of them still counts for it.
- * @param name - A current model name.
- * @returns The names retired into it, possibly none.
- * @throws {never} Never.
- */
-export function retiredNamesOf(name: string): string[] {
-  return Object.keys(RETIRED_MODELS).filter((retired) => RETIRED_MODELS[retired] === name);
 }
 
 /**
