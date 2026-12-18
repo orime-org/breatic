@@ -54,9 +54,9 @@ export function useMembershipCheckoutReturn(): void {
     handled.current = true;
 
     const clean = new URLSearchParams(params);
-    clean.delete('membership');
-    clean.delete('session_id');
-    clean.delete('cancelled');
+    for (const key of ['membership', 'session_id', 'cancelled', 'payment_id']) {
+      clean.delete(key);
+    }
     setParams(clean, { replace: true });
 
     if (cancelled) return;
