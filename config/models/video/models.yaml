@@ -837,7 +837,7 @@ models:
     mode: "ref"
     takes_prompt: true
     tier: "optional"
-    description: "720p scenes from pictures, clips and voices"
+    description: "720p from pictures, clips and voices"
     guide: "Meta's Muse Video 2 from up to 20 reference pictures, 5 video clips and 5 voice or music clips: a 720p shot of 4-30 seconds with synchronized sound."
     usage:
       strengths: "The model keeps characters, products, places and a style consistent from up to 20 reference pictures, edits, restyles or copies the camera move of up to 5 video clips, and reuses a voice or a song from up to 5 audio clips, in a 720p clip of 4 to 30 seconds."
@@ -903,7 +903,7 @@ models:
     mode: "ref"
     takes_prompt: true
     tier: "optional"
-    description: "Up to 60s at 2K from pictures, clips and voices"
+    description: "Up to 60s at 2K from pictures and clips"
     guide: "PixVerse V7 Fusion: up to 30 pictures, 5 video clips and 5 voice or music clips named in the prompt, 3-60 seconds, 480p to 2K."
     usage:
       strengths: "PixVerse V7 combines characters, products and scenes from up to 30 pictures, motion and camera from up to 5 video clips, and voices or music from up to 5 audio clips, each named in the prompt, into 3 to 60 seconds at 480p to 2K."
@@ -1765,9 +1765,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Up to 45s in one take, with sound"
-    guide: "Kling's preview of 4.5: one take of 3-45 seconds with native sound, at 480p as a draft or 1080p, framed as wide as 21:9."
+    guide: "Kling's preview of 4.5: one take of 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p, framed as wide as 21:9."
     usage:
-      strengths: "Kling 4.5 Preview generates 3 to 45 seconds in one take with native audio: dialogue, music and sound effects described in the prompt. A 480p run is a draft that can be turned into a 1080p final within 14 days."
+      strengths: "Kling 4.5 Preview generates 3 to 45 seconds in one take with native audio: dialogue, music and sound effects described in the prompt. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
       limits: "Output is 3-45 s at 480p or 1080p, framed 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16. Audio is always on. The prompt takes up to 52,000 English characters or 22,000 other characters."
       inputs: {}
       prompt: "Describe the subject, action, setting, camera and sound; describe how the action develops for a longer clip, who speaks each line and what sounds belong in the scene. The panel duration and ratio override the prompt."
@@ -2480,9 +2480,9 @@ models:
     takes_prompt: true
     tier: "optional"
     description: "Up to 45s from a frame, with sound"
-    guide: "Kling's preview of 4.5 from a first frame, with an optional last frame: 3-45 seconds with native sound, at 480p as a draft or 1080p."
+    guide: "Kling's preview of 4.5 from a first frame, with an optional last frame: 3-45 seconds with native sound, at 480p, as a 480p draft with Draft on, or at 1080p."
     usage:
-      strengths: "Kling 4.5 Preview animates a first frame, optionally ending on a set last frame, into 3 to 45 seconds with native audio. A 480p run is a draft that can be turned into a 1080p final within 14 days."
+      strengths: "Kling 4.5 Preview animates a first frame, optionally ending on a set last frame, into 3 to 45 seconds with native audio. With Draft on, a run is a 480p draft that can be turned into a 1080p final within 14 days."
       limits: "Output is 3-45 s at 480p or 1080p and follows the first frame's aspect ratio. Frames are JPG or PNG, up to 30 MB, at least 300 px on each side, with an aspect ratio between 2:5 and 5:2; a last frame needs a first frame. Audio is always on."
       inputs:
         image: "The first frame; the video starts from it."
