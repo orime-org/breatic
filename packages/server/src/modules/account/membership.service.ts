@@ -27,6 +27,7 @@ import {
   type AccountMembership,
   type BillingPeriod,
   type ComparableMembershipTier,
+  type PlanKind,
   type TierPrice,
 } from "@breatic/shared";
 
@@ -45,6 +46,9 @@ let lastPrices: { prices: Prices; at: number } | null = null;
  */
 let lastTaxIncluded = false;
 
+/** How the deployment sells memberships, as the last read said; kept for a failed read like {@link lastTaxIncluded}. */
+let lastPlanKind: PlanKind = "auto_renewing";
+
 /** What the billing service quotes for the panel, as {@link readBillingPanel} reads it. */
 interface BillingPanel {
   /** Each tier's prices, or null when none can be quoted. */
@@ -55,6 +59,8 @@ interface BillingPanel {
   readonly taxIncluded: boolean;
   /** What upgrading a running prepaid term costs now, or null. */
   readonly upgradeQuotes: AccountMembership["upgradeQuotes"];
+  /** How the deployment sells memberships. */
+  readonly planKind: PlanKind;
 }
 
 /**
@@ -95,6 +101,7 @@ export async function readAccountMembership(
     subscription,
     taxIncluded: quoted?.taxIncluded ?? false,
     upgradeQuotes: quoted?.upgradeQuotes ?? null,
+    planKind: quoted?.planKind ?? "auto_renewing",
   };
 }
 
@@ -113,6 +120,7 @@ async function readBillingPanel(userId: string): Promise<BillingPanel> {
     );
     lastPrices = { prices: answer.data.prices, at: Date.now() };
     lastTaxIncluded = answer.data.taxIncluded;
+    lastPlanKind = answer.data.planKind;
     return answer.data;
   } catch (err) {
     logger.error({ err, userId }, "commerce_panel_read_failed");
@@ -120,7 +128,7 @@ async function readBillingPanel(userId: string): Promise<BillingPanel> {
     // An upgrade quote is priced on this account's term at this moment, so a
     // cached one would be another account's or a stale figure: the panel
     // offers the upgrade without an amount instead.
-    return { prices: fresh ? lastPrices!.prices : null, payableInvoiceUrl: null, taxIncluded: lastTaxIncluded, upgradeQuotes: null };
+    return { prices: fresh ? lastPrices!.prices : null, payableInvoiceUrl: null, taxIncluded: lastTaxIncluded, upgradeQuotes: null, planKind: lastPlanKind };
   }
 }
 

@@ -202,6 +202,19 @@ export type PlanKind = (typeof PLAN_KINDS)[number];
  */
 export const DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS = 5;
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Whole days a prepaid term has left, a part day counting as a day: the
+ * figure the panel and the expiry reminder both state (inner#2158 §13).
+ * @param end - When the term ends, as an instant or ISO 8601.
+ * @param now - The instant counted from.
+ * @returns The days left; zero or less once it has ended.
+ */
+export function daysLeftUntil(end: Date | string, now: Date): number {
+  return Math.ceil((new Date(end).getTime() - now.getTime()) / DAY_MS);
+}
+
 /** A tier sold over a billing period — one thing an account can hold or buy. */
 export interface MembershipOffer {
   /** Which tier. */
@@ -480,6 +493,12 @@ export interface AccountMembership {
   /** Whether the quoted prices include tax; absent means they do not (inner#2158). */
   readonly taxIncluded?: boolean;
   /**
+   * How this deployment sells memberships, whether or not the account holds
+   * one: a first purchase on a prepaid deployment is confirmed behind its
+   * consent too. Absent means `auto_renewing` (inner#2158 §13).
+   */
+  readonly planKind?: PlanKind;
+  /**
    * What upgrading a running prepaid term to each higher tier costs now, or
    * null when there is nothing to upgrade or no quote could be read (inner#2158).
    */
@@ -523,6 +542,12 @@ export interface CardActionInput {
   readonly move: MoveOffer;
   /** How the held membership is paid for; absent means `auto_renewing` (inner#2158). */
   readonly planKind?: PlanKind;
+  /**
+   * The tier a prepaid term was bought on, which a grant may have put below
+   * the tier in force: renewing and upgrading count from it, as the press
+   * does (inner#2158 §13). Absent means the tier in force.
+   */
+  readonly heldTier?: ComparableMembershipTier;
 }
 
 /**
@@ -567,7 +592,7 @@ export function cardAction(input: CardActionInput): CardAction {
     if (input.card === "base") return "blank";
     const step =
       COMPARABLE_MEMBERSHIP_TIERS.indexOf(input.card) -
-      COMPARABLE_MEMBERSHIP_TIERS.indexOf(held.tier);
+      COMPARABLE_MEMBERSHIP_TIERS.indexOf(input.heldTier ?? held.tier);
     return step === 0 ? "renew" : step > 0 ? "upgrade" : "blank";
   }
 

@@ -16,7 +16,7 @@ import {
   publishNotificationsChanged,
   runWithLocale,
 } from "@breatic/core";
-import { t, type MembershipTier } from "@breatic/shared";
+import { daysLeftUntil, t, type MembershipTier } from "@breatic/shared";
 import { renderMail, type RenderedMail } from "@domain/mail/mail-shell.js";
 import { enqueueMail } from "@domain/mail/mail-queue.js";
 import type { LogLine } from "@domain/log-line.js";
@@ -43,7 +43,7 @@ export async function remindExpiringMemberships(input: { now: Date }): Promise<L
   const terms = await listExpiringPrepaidTerms(input.now, new Date(input.now.getTime() + days * DAY_MS));
   const lines: LogLine[] = [];
   for (const term of terms) {
-    lines.push(...(await remindOne(term, days)));
+    lines.push(...(await remindOne(term, input.now)));
   }
   return lines;
 }
@@ -51,10 +51,10 @@ export async function remindExpiringMemberships(input: { now: Date }): Promise<L
 /**
  * Remind one term, unless its end date already was.
  * @param term - The term and its user.
- * @param days - The reminder window in days, as the mail states it.
+ * @param now - The round's instant, which the days left are counted from.
  * @returns The lines of the legs that failed.
  */
-async function remindOne(term: ExpiringTerm, days: number): Promise<LogLine[]> {
+async function remindOne(term: ExpiringTerm, now: Date): Promise<LogLine[]> {
   const fields = { userId: term.userId, periodEnd: term.periodEnd.toISOString() };
   let claimed = false;
   try {
@@ -81,7 +81,7 @@ async function remindOne(term: ExpiringTerm, days: number): Promise<LogLine[]> {
       recipientEmail: term.email,
       tier: term.tier,
       periodEnd: term.periodEnd.toISOString(),
-      daysLeft: days,
+      daysLeft: daysLeftUntil(term.periodEnd, now),
     });
     await enqueueMail({ mail, ctx: { userId: term.userId, subject: "membership_expiring" } });
   } catch (err) {
@@ -102,7 +102,7 @@ async function remindOne(term: ExpiringTerm, days: number): Promise<LogLine[]> {
  * @param input.recipientEmail - Where to send it.
  * @param input.tier - The tier whose term ends.
  * @param input.periodEnd - When it ends, ISO 8601.
- * @param input.daysLeft - The reminder window in days, as the subject states it.
+ * @param input.daysLeft - The days the term has left, as the panel counts them.
  * @returns The laid-out mail.
  * @throws {Error} When the mail layout cannot be rendered.
  */
@@ -113,10 +113,10 @@ export function buildMembershipExpiringMail(input: {
   periodEnd: string;
   daysLeft: number;
 }): Promise<RenderedMail> {
-  // The tier is named as the membership panel names it, in the recipient's language; the date is the UTC day, as
-  // the other membership mails state their instants, since the recipient's time zone is not known here.
+  // The tier is named as the membership panel names it, in the recipient's language; the end is stated in UTC and
+  // labelled so, as the other membership mails state their instants, since the recipient's time zone is not known here.
   const tier = runWithLocale(input.locale, () => t(`membership.tier.${input.tier}`));
-  const date = new Date(input.periodEnd).toLocaleDateString(input.locale, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  const date = `${new Date(input.periodEnd).toLocaleString(input.locale, { timeZone: "UTC" })} UTC`;
   return renderMail(input.locale, {
     to: input.recipientEmail,
     subject: { key: "server.mail.membership_expiring.subject", params: { tier, days: input.daysLeft } },

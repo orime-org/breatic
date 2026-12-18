@@ -169,6 +169,7 @@ export {
   BILLING_PERIODS,
   PLAN_KINDS,
   DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS,
+  daysLeftUntil,
   canMoveTo,
   cardAction,
   canConnect,

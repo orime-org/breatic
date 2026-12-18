@@ -8,6 +8,8 @@
  * the canvas shows one too, so it lives in `lib/format-bytes.ts`.
  */
 
+import { daysLeftUntil } from '@breatic/shared';
+
 /**
  * How full a progress bar should be drawn.
  *
@@ -51,8 +53,6 @@ export function formatPrice(
   }).format(amountCents / 100);
 }
 
-const DAY_MS = 86_400_000;
-
 /**
  * Whole days left until an instant, counting a part day as a day, as the
  * prepaid panel tells how long a term has to run (inner#2158).
@@ -60,7 +60,7 @@ const DAY_MS = 86_400_000;
  * @returns The days left; zero or less once it has passed.
  */
 export function daysLeft(iso: string): number {
-  return Math.ceil((new Date(iso).getTime() - Date.now()) / DAY_MS);
+  return daysLeftUntil(iso, new Date());
 }
 
 /**

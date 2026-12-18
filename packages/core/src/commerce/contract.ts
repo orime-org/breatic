@@ -400,10 +400,10 @@ const upgradeQuote = z.object({ amountCents: cents, currency: z.string().min(1).
 /**
  * `GET /v1/users/:userId/membership-panel`: what the membership panel needs
  * from the billing service — each comparable tier's price per period, and the
- * hosted page for the account's outstanding invoice. `taxIncluded` and
- * `upgradeQuotes` are optional because a billing service from before prepaid
- * membership sends neither (inner#2158 §8.6, §15.4): its prices are untaxed
- * and there is nothing to upgrade.
+ * hosted page for the account's outstanding invoice. `taxIncluded`,
+ * `upgradeQuotes` and `planKind` are optional because a billing service from
+ * before prepaid membership sends none of them (inner#2158 §8.6, §13, §15.4):
+ * its prices are untaxed, there is nothing to upgrade and it renews.
  */
 export const membershipPanelAnswerSchema = z
   .object({
@@ -413,6 +413,7 @@ export const membershipPanelAnswerSchema = z
         payableInvoiceUrl: z.string().url().nullable(),
         taxIncluded: z.boolean().default(false),
         upgradeQuotes: z.partialRecord(z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS), upgradeQuote).nullable().default(null),
+        planKind: z.enum(PLAN_KINDS).default("auto_renewing"),
       })
       .strict(),
   })

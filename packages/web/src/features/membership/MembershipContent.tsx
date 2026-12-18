@@ -96,7 +96,8 @@ export function MembershipContent({
 }: MembershipContentProps): React.JSX.Element {
   const t = useTranslation();
   const { tier, limits, usage, catalog, subscription, storageLimitBytes, taxIncluded, upgradeQuotes } = membership;
-  const planKind = subscription?.planKind;
+  // The deployment's way of selling, so a first purchase is confirmed behind its consent too (inner#2158 §13).
+  const planKind = membership.planKind ?? subscription?.planKind;
   const onPriceList = isComparableMembershipTier(tier);
   const { choose, cancel, resume, busy, pending } =
     useSubscriptionActions(subscription);
@@ -407,6 +408,7 @@ export function MembershipContent({
                 sellsSubscriptions={subscription !== null}
                 move={actions.move}
                 planKind={planKind}
+                heldTier={prepaidHeld !== null && isComparableMembershipTier(prepaidHeld.tier) ? prepaidHeld.tier : undefined}
                 upgradeQuotes={upgradeQuotes ?? null}
                 termEnd={prepaidHeld?.currentPeriodEnd ?? null}
                 busy={busy}

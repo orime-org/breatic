@@ -40,6 +40,8 @@ interface TierCardsProps {
   move: MoveOffer;
   /** How the held membership is paid for; absent means auto-renewing (inner#2158). */
   planKind?: PlanKind;
+  /** The tier a running prepaid term was bought on, which renewing and upgrading count from (inner#2158 §13). */
+  heldTier?: ComparableMembershipTier;
   /** What upgrading a running prepaid term to each higher tier costs now, or null. */
   upgradeQuotes?: AccountMembership['upgradeQuotes'];
   /** When the running prepaid term ends, ISO 8601, or null where none runs. */
@@ -157,6 +159,7 @@ export const TierCards = React.memo(function TierCards({
   sellsSubscriptions,
   move,
   planKind,
+  heldTier,
   upgradeQuotes = null,
   termEnd = null,
   busy,
@@ -185,6 +188,7 @@ export const TierCards = React.memo(function TierCards({
           heldPeriod,
           move,
           planKind,
+          heldTier,
         });
         const price = offer.prices[selectedPeriod];
         const saving = yearSavingPercent(offer.prices);
