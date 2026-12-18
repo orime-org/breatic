@@ -5,7 +5,7 @@ import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 
 const { confirm } = vi.hoisted(() => ({ confirm: vi.fn() }));
 
@@ -39,5 +39,22 @@ describe('returning from a membership checkout (inner#1868 §8)', () => {
     );
     renderHook(() => useMembershipCheckoutReturn(), { wrapper });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: referralQueryKey('u1') })));
+  });
+
+  it('takes every return parameter out of the address after a cancel on the payment page, and confirms nothing', async () => {
+    const wrapper = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/studio?tab=plan&membership=1&cancelled=1&payment_id=pay_1']}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => {
+        useMembershipCheckoutReturn();
+        return useLocation().search;
+      },
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).toBe('?tab=plan'));
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
