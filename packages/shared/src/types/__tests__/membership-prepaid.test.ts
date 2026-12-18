@@ -18,6 +18,7 @@ import {
   BILLING_PERIODS,
   SUBSCRIPTION_SITUATIONS,
   cardAction,
+  daysLeftUntil,
   subscriptionActions,
   type CardActionInput,
   type MembershipCard,
@@ -84,6 +85,14 @@ describe("cardAction for a running prepaid team term (PD-5)", () => {
   });
 });
 
+describe("cardAction for a prepaid term below a granted tier (inner#2158 §13)", () => {
+  it("renews the tier the term was bought on and upgrades only above it, whatever tier a grant put in force", () => {
+    const granted = { accountTier: "team", heldTier: "pro" } as const;
+    expect(cardAction(prepaid({ ...granted, card: "pro" }))).toBe("renew");
+    expect(cardAction(prepaid({ ...granted, card: "team" }))).toBe("upgrade");
+  });
+});
+
 describe("cardAction with no running prepaid term (PD-6)", () => {
   it.each(["pro", "team"] as const)("offers a first purchase of %s after the term ended", (card) => {
     // An ended term reads as `none` on base, like every ended membership.
@@ -127,5 +136,17 @@ describe("the auto-renewing readings are unchanged (CP-25)", () => {
       }
     }
     expect(cells).toBe(7 * 3 * 3 * 3 * 2 * 4 * 2);
+  });
+});
+
+describe("daysLeftUntil (inner#2158 §13)", () => {
+  const NOW = new Date("2027-01-10T04:00:00.000Z");
+  it.each([
+    ["exactly five days", "2027-01-15T04:00:00.000Z", 5],
+    ["two and a half days, a part day counting as one", "2027-01-12T16:00:00.000Z", 3],
+    ["one second", "2027-01-10T04:00:01.000Z", 1],
+    ["an end that has passed", "2027-01-09T04:00:00.000Z", -1],
+  ])("counts %s", (_name, end, days) => {
+    expect(daysLeftUntil(end, NOW)).toBe(days);
   });
 });

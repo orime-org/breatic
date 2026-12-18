@@ -92,6 +92,27 @@ describe("readAccountMembership where the deployment sells", () => {
   });
 });
 
+describe("readAccountMembership tells the panel how the deployment sells (inner#2158 §13)", () => {
+  it("passes on the billing service's prepaid plan kind, for an account that never bought one too", async () => {
+    vi.mocked(readStoredSubscriptionSummary).mockResolvedValue({ state: "none", tier: "base", period: null, currentPeriodEnd: null, cancelAtPeriodEnd: false });
+    vi.mocked(requestCommerce).mockResolvedValue({ data: { prices: PRICES, payableInvoiceUrl: null, taxIncluded: true, upgradeQuotes: null, planKind: "prepaid" } });
+
+    expect((await readAccountMembership(USER)).planKind).toBe("prepaid");
+  });
+
+  it("reads an answer without one as auto_renewing", async () => {
+    expect((await readAccountMembership(USER)).planKind).toBe("auto_renewing");
+  });
+
+  it("keeps the last plan kind when the billing service cannot be read", async () => {
+    vi.mocked(requestCommerce).mockResolvedValueOnce({ data: { prices: PRICES, payableInvoiceUrl: null, planKind: "prepaid" } });
+    await readAccountMembership(USER);
+    vi.mocked(requestCommerce).mockRejectedValueOnce(new Error("down"));
+
+    expect((await readAccountMembership(USER)).planKind).toBe("prepaid");
+  });
+});
+
 describe("readAccountMembership where the deployment sells nothing (acceptance 6)", () => {
   beforeEach(() => {
     envRef.SELLING = false;

@@ -61,6 +61,22 @@ const PRICES = {
   team: { month: { priceCents: 9900, currency: "cny" }, year: { priceCents: 99000, currency: "cny" } },
 };
 
+describe("membershipPanelAnswerSchema planKind (inner#2158 §13)", () => {
+  it("reads an answer from the previous billing service as auto_renewing", () => {
+    expect(membershipPanelAnswerSchema.parse({ data: { prices: PRICES, payableInvoiceUrl: null } }).data.planKind).toBe("auto_renewing");
+  });
+
+  it("takes the deployment's prepaid plan kind", () => {
+    const data = { prices: PRICES, payableInvoiceUrl: null, taxIncluded: true, upgradeQuotes: null, planKind: "prepaid" };
+    expect(membershipPanelAnswerSchema.parse({ data }).data.planKind).toBe("prepaid");
+  });
+
+  it("refuses an unknown plan kind", () => {
+    const data = { prices: PRICES, payableInvoiceUrl: null, planKind: "lifetime" };
+    expect(membershipPanelAnswerSchema.safeParse({ data }).success).toBe(false);
+  });
+});
+
 describe("membershipPanelAnswerSchema taxIncluded and upgradeQuotes (CP-5)", () => {
   it("reads an answer from the previous billing service as untaxed with no upgrade quotes", () => {
     const parsed = membershipPanelAnswerSchema.parse({ data: { prices: PRICES, payableInvoiceUrl: null } });

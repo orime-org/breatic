@@ -182,3 +182,48 @@ describe('the prepaid consent reaches the request (PD-C2, PD-C3)', () => {
     expect(api.changeSubscriptionPlan).not.toHaveBeenCalled();
   });
 });
+
+describe('a first purchase on a prepaid deployment (inner#2158 §13)', () => {
+  /**
+   * The answer for an account that never bought a membership, on a deployment that sells prepaid terms.
+   * @returns The answer.
+   */
+  function firstTime(): AccountMembership {
+    return answer({
+      tier: 'base',
+      planKind: 'prepaid',
+      upgradeQuotes: null,
+      subscription: { state: 'none', tier: 'base', period: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, payableInvoiceUrl: null },
+    });
+  }
+
+  it('shows that a term is not charged again', async () => {
+    await open(firstTime());
+    expect(screen.getByTestId('membership-prepaid-note')).toBeTruthy();
+  });
+
+  it('opens the purchase dialog and starts the checkout with the consent once the box is ticked', async () => {
+    const user = userEvent.setup();
+    api.startSubscriptionCheckout.mockResolvedValue({ url: CASHIER });
+    await open(firstTime());
+
+    await user.click(within(card('pro')).getByRole('button'));
+    const dialog = await screen.findByRole('dialog', { name: /购买专业版/ });
+    await user.click(within(dialog).getByRole('button', { name: /^去付款/ }));
+    expect(api.startSubscriptionCheckout).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(within(dialog).getByRole('button', { name: /^去付款/ }));
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), true);
+  });
+});
+
+describe('a prepaid term below a granted tier (inner#2158 §13)', () => {
+  it('labels the cards by the tier the term was bought on, as the press acts', async () => {
+    await open(answer({ tier: 'team' }));
+
+    expect(within(card('pro')).getByRole('button', { name: '续费' })).toBeTruthy();
+    expect(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' })).toBeTruthy();
+  });
+});

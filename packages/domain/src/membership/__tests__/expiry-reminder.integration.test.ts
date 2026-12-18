@@ -166,6 +166,16 @@ describe("one round", () => {
     expect(ctl.events).toEqual(["mail", "publish"]);
   });
 
+  it("says in the subject how many days the term has left, not the window's length", async () => {
+    const now = nextNow();
+    await holder(new Date(now.getTime() + 2.5 * DAY));
+
+    await remindExpiringMemberships({ now });
+
+    expect(ctl.sent).toHaveLength(1);
+    expect(ctl.sent[0]!.subject).toContain("3 天后到期");
+  });
+
   it("leaves alone a term ending just past the window, ending now, or already ended (PD-26)", async () => {
     const now = nextNow();
     const days = getPrepaidExpiryReminderDays();
