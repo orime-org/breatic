@@ -181,7 +181,7 @@ export function bodyText(body: unknown): string {
  * @param nodeId - The copy.
  * @param content - The media address.
  * @param media - Its cover and numbers.
- * @param draft - The Seedance 2.5 draft the content is, as stored (inner#2410); anything else records none.
+ * @param draft - The draft the content is, as stored (inner#2410, inner#2425); anything else records none.
  * @returns The item.
  */
 function mediaItem(nodeId: string, content: string, media: NodeMediaFields, draft: unknown): PasteHistoryItem {

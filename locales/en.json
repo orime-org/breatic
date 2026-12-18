@@ -1202,7 +1202,7 @@
       "draftFinal": {
         "title": "Final from draft",
         "execute": "Make final",
-        "note": "Keeps the draft's prompt, references, duration, ratio and audio",
+        "note": "With {model}, keeping the draft's prompt, references, duration, ratio and audio",
         "expired": "Draft expired. Make a new draft."
       },
       "force": {

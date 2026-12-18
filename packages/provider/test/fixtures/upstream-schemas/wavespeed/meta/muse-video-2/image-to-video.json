@@ -1,0 +1,41 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "aspect_ratio": [
+      {
+        "type": "string",
+        "enum": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "21:9"
+        ]
+      }
+    ],
+    "duration": [
+      {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 30,
+        "default": 5
+      }
+    ],
+    "image": [
+      {
+        "type": "string"
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string",
+        "maxLength": 9900
+      }
+    ]
+  },
+  "required": [
+    "image",
+    "prompt"
+  ]
+}

@@ -43,7 +43,7 @@ interface ContentNodeFrameProps {
    * the pointer is on the node; left out when a size badge holds the corner.
    */
   cornerAction?: React.ReactNode;
-  /** A badge beside the size in the top-right corner: a Seedance 2.5 draft's days left (inner#2410). */
+  /** A badge beside the size in the top-right corner: a draft's days left (inner#2410, inner#2425). */
   headerBadge?: React.ReactNode;
   /** The modality body rendered inside the shell. */
   children: React.ReactNode;

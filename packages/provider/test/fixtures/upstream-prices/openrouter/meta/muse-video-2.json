@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/api/v1/videos/models",
+  "price": {
+    "provider_slug": "meta",
+    "discount": 0,
+    "pricing_skus": {
+      "video_input_seconds": "0.08",
+      "video_output_seconds_720p": "0.08"
+    }
+  }
+}

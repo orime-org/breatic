@@ -92,17 +92,19 @@ function written(bound: ParamBinding, value: unknown): unknown {
   if (bound.item_fields !== undefined && Array.isArray(value)) return value.map((item: unknown) => itemWritten(item, bound.item_fields!));
   const isChoice = typeof value === "string" || typeof value === "number" || typeof value === "boolean";
   const spelled = converted(isChoice ? (bound.values?.[String(value)] ?? value) : value, bound.as);
-  return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown) => entryOf(bound, item)) : spelled;
+  return bound.item_key !== undefined && Array.isArray(spelled) ? spelled.map((item: unknown, i: number) => entryOf(bound, item, i + 1)) : spelled;
 }
 
 /**
- * One list entry wrapped under the binding's item key, beside the fields every entry carries.
+ * One list entry wrapped under the binding's item key, beside the fields every entry carries, `{n}` in those fields
+ * written as the entry's position (PixVerse names each reference by it, inner#2425).
  * @param bound - The param's binding, which has an item key.
  * @param item - The entry's value.
+ * @param n - The entry's position, counted from 1.
  * @returns The entry to send.
  */
-function entryOf(bound: ParamBinding, item: unknown): Record<string, unknown> {
-  const entry = structuredClone(bound.item_fixed ?? {});
+function entryOf(bound: ParamBinding, item: unknown, n: number): Record<string, unknown> {
+  const entry = JSON.parse(JSON.stringify(bound.item_fixed ?? {}).replaceAll("{n}", String(n))) as Record<string, unknown>;
   writeAt(entry, bound.item_key!, item);
   return entry;
 }

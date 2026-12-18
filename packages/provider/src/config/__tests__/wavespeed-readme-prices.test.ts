@@ -5,7 +5,8 @@
  * Every WaveSpeed binding of the shipped configuration carries its pricing contract,
  * and that contract prices the examples WaveSpeed's own readme gives for the
  * endpoint. `usd` is the readme's figure before `discount_rate`; the test
- * applies the discount from the binding, so a wrong rate fails here too.
+ * applies the discount from the binding. Whether that discount is WaveSpeed's
+ * is held by CHARGED below, from what `/model/price` charged.
  *
  * Two endpoints are priced from the formula, not the readme, because the two
  * disagree and the formula is what the contract API publishes:
@@ -337,6 +338,30 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
     { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
   ],
+  // inner#2425: Kling 4.5 Preview at its pages' table, $0.066 a second at 480p, $0.246 at 1080p.
+  "kwaivgi/kling-v4.5-preview/text-to-video": [
+    { input: { resolution: "480p", duration: 5 }, usd: 0.33 },
+    { input: { resolution: "1080p", duration: 5 }, usd: 1.23 },
+    { input: { resolution: "1080p", duration: 45 }, usd: 11.07 },
+  ],
+  "kwaivgi/kling-v4.5-preview/image-to-video": [{ input: { resolution: "480p", duration: 3 }, usd: 0.198 }],
+  // inner#2438: Muse Video 2 at $0.088 a second; reference images and audio add nothing.
+  // Muse Video 2 at $0.09 a second, what /model/price charged on 2026-12-18 (its pages said $0.088 the day before).
+  "meta/muse-video-2/text-to-video": [{ input: { duration: 5 }, usd: 0.45 }, { input: { duration: 30 }, usd: 2.7 }],
+  "meta/muse-video-2/image-to-video": [{ input: { duration: 10 }, usd: 0.9 }],
+  "meta/muse-video-2/reference-to-video": [{ input: { duration: 20, reference_images: urls(3) }, usd: 1.8 }],
+  // inner#2425: PixVerse V7 at its pages' table, $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k;
+  // reference video seconds are billed with the output's.
+  "pixverse/pixverse-v7/text-to-video": [
+    { input: { resolution: "480p", duration: 5 }, usd: 0.2 },
+    { input: { resolution: "2k", duration: 10 }, usd: 3 },
+    { input: { resolution: "1080p", duration: 60 }, usd: 9.6 },
+  ],
+  "pixverse/pixverse-v7/image-to-video": [{ input: { resolution: "720p", duration: 5 }, usd: 0.4 }],
+  "pixverse/pixverse-v7/reference-to-video": [
+    { input: { resolution: "720p", duration: 5, images: urls(1) }, usd: 0.4 },
+    { input: { resolution: "480p", duration: 5, videos: urls(1) }, durations: { videos: [7] }, usd: 0.48 },
+  ],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
     { input: { resolution: "720p", duration: 10 }, usd: 1.57 },
@@ -524,6 +549,31 @@ describe("WaveSpeed pricing contracts in the shipped configuration", () => {
         const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, c.durations ?? {});
         expect(usd).toBeCloseTo((c.usd * discount_rate) / 100, 6);
       }
+    });
+  }
+});
+
+// What WaveSpeed's /model/price charged each endpoint's default run on 2026-12-18 (pnpm provider:prices), the discount
+// included (inner#2425): Kling 4.5 at 95% of its list price, Muse Video 2 and PixVerse V7 at their list prices.
+const CHARGED: Readonly<Record<string, { input: Readonly<Record<string, unknown>>; usd: number }>> = {
+  "kwaivgi/kling-v4.5-preview/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "1080p" }, usd: 1.1685 },
+  "kwaivgi/kling-v4.5-preview/image-to-video": { input: { duration: 5, resolution: "1080p" }, usd: 1.1685 },
+  "meta/muse-video-2/text-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.45 },
+  "meta/muse-video-2/image-to-video": { input: { duration: 5 }, usd: 0.45 },
+  "meta/muse-video-2/reference-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.45 },
+  "pixverse/pixverse-v7/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/image-to-video": { input: { duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/reference-to-video": { input: { aspect_ratio: "auto", duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
+};
+
+describe("WaveSpeed bindings charge what WaveSpeed charges", () => {
+  const endpoints = wavespeedEndpoints();
+  for (const [endpoint, charged] of Object.entries(CHARGED)) {
+    it(`charges ${endpoint} at WaveSpeed's quoted price`, async () => {
+      const pricing = endpoints.get(endpoint);
+      expect(pricing, `no WaveSpeed binding for ${endpoint}`).toBeDefined();
+      const { base_price, formula, discount_rate } = pricing!;
+      expect(await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, charged.input, {})).toBeCloseTo(charged.usd, 6);
     });
   }
 });

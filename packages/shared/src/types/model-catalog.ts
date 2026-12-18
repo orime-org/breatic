@@ -361,7 +361,7 @@ export interface ModelCatalog {
   total: number;
   /** Credits per US cent charged upstream; the estimate converts by it. */
   credit_multiplier: number;
-  /** How many days after it finished a Seedance 2.5 draft can still be made into its final (inner#2410). */
+  /** How many days after it finished a draft can still be made into its final (inner#2410, inner#2425). */
   draft_valid_days?: number;
 }
 

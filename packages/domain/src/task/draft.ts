@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Seedance 2.5 drafts (inner#2410): what a draft's final is estimated with, and the admission of a final. A final names
+ * Drafts (inner#2410, inner#2425): what a draft's final is estimated with, and the admission of a final. A final names
  * its draft with `draft_of`; the gateway's reference to the draft stays on the draft's task row, or on its result's
- * step for a draft of several results, and is read by the worker, never sent with a request.
+ * step for a draft of several results, and is read by the worker, never sent with a request. A drafting model names
+ * its final model in the catalog (`draft_final`).
  */
 
 import { getNodeTaskConfig, getStorageAdapter, projectAuthService, ValidationError } from "@breatic/core";
-import { canEditContent, DRAFT_FINAL_MODEL, draftOfSchema, RELAXED_MODERATION, t, type TaskFailureReason } from "@breatic/shared";
+import { canEditContent, draftOfSchema, finalParamsOf, RELAXED_MODERATION, t, type TaskFailureReason } from "@breatic/shared";
 import { findLiveByStorageKey } from "@domain/asset/asset.repo.js";
-import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
+import { getFullModelConfig, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import * as taskRepo from "@domain/task/task.repo.js";
 import * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 import type { AdmissionRefusal } from "@domain/task/admission-refusal.js";
@@ -21,12 +22,23 @@ export const RESULT_STEP = "generationResult";
 /** One day, in milliseconds. */
 const DAY_MS = 86_400_000;
 
-/** What a draft's final is estimated with: the draft's length, ratio and the seconds of video it read. */
+/** What a draft's final is estimated with: the draft's length, ratio and the seconds of video it read, and its final model. */
 export interface DraftEstimate {
   duration: number;
   /** Null when the first frame decided the ratio. */
   aspectRatio: string | null;
   videoSeconds: number;
+  /** The model that makes the final; absent for a model that names none. */
+  finalModel?: string;
+}
+
+/**
+ * A model of the video catalog.
+ * @param model - Its name.
+ * @returns Its entry, or undefined.
+ */
+function entryOf(model: string): FullModelEntry | undefined {
+  return getFullModelConfig("video").models.find((m) => m.name === model);
 }
 
 /**
@@ -36,7 +48,25 @@ export interface DraftEstimate {
  * @returns Its declaration, or undefined.
  */
 function declared(model: string, param: string): { default?: unknown; max?: number } | undefined {
-  return getFullModelConfig("video").models.find((m) => m.name === model)?.params?.[param];
+  return entryOf(model)?.params?.[param];
+}
+
+/**
+ * The model that makes the final of a drafting model's drafts.
+ * @param model - The drafting model.
+ * @returns The final model's name; undefined for a model that makes no drafts.
+ */
+function draftFinalOf(model: string): string | undefined {
+  return entryOf(model)?.draft_final;
+}
+
+/**
+ * Whether a model makes a draft's final: its catalog mode is `final`.
+ * @param model - The model.
+ * @returns Whether it does.
+ */
+function isDraftFinalModel(model: string): boolean {
+  return entryOf(model)?.mode === "final";
 }
 
 /**
@@ -66,10 +96,11 @@ export async function draftEstimateOf(
 ): Promise<DraftEstimate> {
   const fallback = typeof params.duration === "number" ? undefined : declared(model, "duration")?.default;
   const duration = typeof params.duration === "number" ? params.duration : typeof fallback === "number" ? fallback : 0;
+  const finalModel = draftFinalOf(model);
   const clips = [params.videos].flat().filter((url): url is string => typeof url === "string");
   let videoSeconds = 0;
-  if (clips.length > 0) {
-    const most = declared(DRAFT_FINAL_MODEL, "video_seconds")?.max ?? 0;
+  const most = finalModel === undefined ? 0 : (declared(finalModel, "video_seconds")?.max ?? 0);
+  if (clips.length > 0 && most > 0) {
     let seconds = 0;
     for (const url of clips) seconds += (await clipSeconds(url)) ?? most;
     videoSeconds = Math.min(most, Math.ceil(seconds));
@@ -78,6 +109,7 @@ export async function draftEstimateOf(
     duration,
     aspectRatio: typeof params.aspect_ratio === "string" ? params.aspect_ratio : null,
     videoSeconds,
+    ...(finalModel === undefined ? {} : { finalModel }),
   };
 }
 
@@ -120,8 +152,8 @@ export interface AdmittedDraftParams {
 }
 
 /**
- * Admit a run's draft params: the final of a Seedance 2.5 draft is admitted by `admitDraftFinal`; any other model never
- * names a draft.
+ * Admit a run's draft params: a final model's run is admitted by `admitDraftFinal`; any other model never names a
+ * draft.
  * @param model - The model the run asks for.
  * @param userId - Who asks.
  * @param params - The run's params.
@@ -131,21 +163,23 @@ export interface AdmittedDraftParams {
 export async function admitDraftParams(
   model: string | undefined, userId: string, params: Readonly<Record<string, unknown>>,
 ): Promise<AdmittedDraftParams | { refusal: AdmissionRefusal }> {
-  if (model === DRAFT_FINAL_MODEL) return admitDraftFinal(userId, params);
+  if (model !== undefined && isDraftFinalModel(model)) return admitDraftFinal(model, userId, params);
   return params.draft_of === undefined ? { params: { ...params } } : { refusal: refusal("draft_unusable") };
 }
 
 /**
- * Admit the final of a Seedance 2.5 draft: the draft task exists, its user can edit its Project, it finished, the
- * result it names holds a draft reference, and it finished less than `draft_valid_days` ago. The final's params are
- * built here: the draft it names, the resolution asked for, and the draft's length, ratio (when the draft had one) and
- * input video seconds, which its estimate reads.
+ * Admit the final of a draft: the draft task exists, its user can edit its Project, it finished, its model's drafts
+ * are finished by this final model, the result it names holds a draft reference, and it finished less than
+ * `draft_valid_days` ago. The final's params are built here: the draft it names, the resolution asked for, and of the
+ * draft's length, ratio (when the draft had one) and input video seconds those the final model declares, which its
+ * estimate reads.
+ * @param finalModel - The final model asked for.
  * @param userId - Who asks for the final.
  * @param params - The final's params, `draft_of` among them.
  * @returns The params to judge and run the final with, or why it is refused.
  * @throws {Error} When a read fails.
  */
-async function admitDraftFinal(userId: string, params: Readonly<Record<string, unknown>>): Promise<AdmittedDraftParams | { refusal: AdmissionRefusal }> {
+async function admitDraftFinal(finalModel: string, userId: string, params: Readonly<Record<string, unknown>>): Promise<AdmittedDraftParams | { refusal: AdmissionRefusal }> {
   const of = draftOfSchema.safeParse(params.draft_of);
   if (!of.success) return { refusal: refusal("draft_missing") };
   const { taskId, resultIndex } = of.data;
@@ -156,6 +190,7 @@ async function admitDraftFinal(userId: string, params: Readonly<Record<string, u
   const role = draft.projectId === null ? null : await projectAuthService.loadProjectRole(userId, draft.projectId);
   if (role === null || !canEditContent(role)) return { refusal: refusal("draft_no_access") };
   if (draft.status !== "completed") return { refusal: refusal("draft_unusable") };
+  if (draftFinalOf(draft.model ?? "") !== finalModel) return { refusal: refusal("draft_unusable") };
   if ((await draftRefOf(taskId, resultIndex)) === undefined) return { refusal: refusal("draft_unusable") };
   const days = getNodeTaskConfig().draft_valid_days;
   const finishedAt = (draft.completedAt ?? draft.updatedAt).getTime();
@@ -167,9 +202,7 @@ async function admitDraftFinal(userId: string, params: Readonly<Record<string, u
     params: {
       draft_of: { taskId, resultIndex },
       resolution: params.resolution,
-      duration: estimate.duration,
-      ...(estimate.aspectRatio === null ? {} : { aspect_ratio: estimate.aspectRatio }),
-      video_seconds: estimate.videoSeconds,
+      ...finalParamsOf(estimate, (param) => declared(finalModel, param) !== undefined),
     },
   };
 }
