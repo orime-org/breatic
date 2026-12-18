@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { setLocale, t } from '@breatic/shared';
+import { PREPAID_CONFIRM_UNSETTLED_REASON, setLocale, t } from '@breatic/shared';
 
 const { confirm } = vi.hoisted(() => ({ confirm: vi.fn() }));
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() }));
@@ -70,13 +70,22 @@ describe('a reversed prepaid order on return (PD-C4)', () => {
 });
 
 describe('a prepaid order the billing service could not confirm yet (§7.3 answer table)', () => {
-  it('says the payment is still going through, with no failure, when the confirm answers 503', async () => {
-    confirm.mockRejectedValue(new ApiException({ status: 503, message: 'not confirmed yet', fromServer: true }));
+  it('says the payment is still going through, with no failure, when the prepaid confirm answers it is not settled', async () => {
+    confirm.mockRejectedValue(new ApiException({ status: 503, message: 'not confirmed yet', fromServer: true, reason: PREPAID_CONFIRM_UNSETTLED_REASON }));
 
     returnFromCashier();
 
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith(t('membership.checkout.processing')));
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps the load failure for any other 503, as an auto-renewing deployment answers it', async () => {
+    confirm.mockRejectedValue(new ApiException({ status: 503, message: 'not confirmed yet', fromServer: true }));
+
+    returnFromCashier();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('membership.loadFailed')));
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it('keeps the load failure for a confirm that never reached the server', async () => {

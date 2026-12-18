@@ -195,6 +195,14 @@ export const PLAN_KINDS = ["auto_renewing", "prepaid"] as const;
 export type PlanKind = (typeof PLAN_KINDS)[number];
 
 /**
+ * The `error.reason` a prepaid membership confirm carries when the billing
+ * service cannot tell yet whether the payment went through (inner#2158): the
+ * page tells the user it is still going through. An auto-renewing confirm's
+ * 503 carries none and keeps its own wording.
+ */
+export const PREPAID_CONFIRM_UNSETTLED_REASON = "prepaid_unsettled";
+
+/**
  * How many days before a prepaid term ends its user is reminded, where the
  * deployment's `config/membership.yaml` leaves `prepaid_expiry_reminder_days`
  * out (inner#2158). The panel reads the deployment's own figure from
