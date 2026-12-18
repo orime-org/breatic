@@ -227,3 +227,35 @@ describe('a prepaid term below a granted tier (inner#2158 §13)', () => {
     expect(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' })).toBeTruthy();
   });
 });
+
+describe('a membership held as prepaid (inner#2158 §13)', () => {
+  it('is treated as prepaid whatever the deployment answer says', async () => {
+    await open(answer({ planKind: 'auto_renewing' }));
+
+    expect(within(card('pro')).getByRole('button', { name: '续费' })).toBeTruthy();
+  });
+});
+
+describe('a card with no price for the period shown (inner#2158 §13)', () => {
+  const unpriced = { month: null, year: null };
+
+  it('offers no first purchase', async () => {
+    await open(answer({
+      tier: 'base',
+      planKind: 'prepaid',
+      upgradeQuotes: null,
+      subscription: { state: 'none', tier: 'base', period: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, payableInvoiceUrl: null },
+      catalog: answer().catalog.map((offer) => (offer.tier === 'pro' ? { ...offer, prices: unpriced } : offer)),
+    }));
+
+    expect(within(card('pro')).queryByRole('button')).toBeNull();
+    expect(within(card('team')).getByRole('button')).toBeTruthy();
+  });
+
+  it('offers no renewal and no upgrade', async () => {
+    await open(answer({ catalog: answer().catalog.map((offer) => (offer.tier === 'base' ? offer : { ...offer, prices: unpriced })) }));
+
+    expect(within(card('pro')).queryByRole('button')).toBeNull();
+    expect(within(card('team')).queryByRole('button')).toBeNull();
+  });
+});

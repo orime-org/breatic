@@ -150,3 +150,21 @@ describe("daysLeftUntil (inner#2158 §13)", () => {
     expect(daysLeftUntil(end, NOW)).toBe(days);
   });
 });
+
+describe("cardAction on a card with no price for the period shown (inner#2158 §13)", () => {
+  it.each([
+    ["a first purchase", { situation: "none", heldPeriod: null, planKind: "prepaid", accountTier: "base", move: "offered" }],
+    ["a prepaid renewal", {}],
+    ["a prepaid upgrade", { card: "team" }],
+    ["a plan move", { card: "team", planKind: "auto_renewing", move: "offered" }],
+  ] as const)("offers no %s", (_name, over) => {
+    const input = prepaid(over as Partial<CardActionInput>);
+    expect(cardAction(input)).not.toBe("blank");
+    expect(cardAction({ ...input, priced: false })).toBe("blank");
+  });
+
+  it("still marks the card held as current", () => {
+    const input = prepaid({ planKind: "auto_renewing", move: "offered" });
+    expect(cardAction({ ...input, priced: false })).toBe("current");
+  });
+});

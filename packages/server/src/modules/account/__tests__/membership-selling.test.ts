@@ -104,6 +104,14 @@ describe("readAccountMembership tells the panel how the deployment sells (inner#
     expect((await readAccountMembership(USER)).planKind).toBe("auto_renewing");
   });
 
+  it("says nothing about the plan kind when the billing service has never been read", async () => {
+    vi.resetModules();
+    const fresh = await import("@server/modules/account/membership.service.js");
+    vi.mocked(requestCommerce).mockRejectedValueOnce(new Error("down"));
+
+    expect((await fresh.readAccountMembership(USER)).planKind).toBeUndefined();
+  });
+
   it("keeps the last plan kind when the billing service cannot be read", async () => {
     vi.mocked(requestCommerce).mockResolvedValueOnce({ data: { prices: PRICES, payableInvoiceUrl: null, planKind: "prepaid" } });
     await readAccountMembership(USER);
