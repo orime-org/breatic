@@ -1059,22 +1059,6 @@ export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
 // ── Payment ──────────────────────────────────────────────────────────
 
 /**
- * Buying a credit pack.
- *
- * A pack is named by its face value: the name is what a buyer reads and is
- * free to be reworded, the face value is the pack. `return_url` is where the
- * buyer came from — the server derives both ways back from it, so that the
- * two only ever differ in the parameters that say which way it was.
- * `time_zone` is what the browser reports; the confirmation email prints the
- * purchase time in it, and the server checks it before storing it.
- *
- * `consented` says the buyer ticked the consent on the confirm dialog. It is
- * the only value the field accepts, so a request that omits it or answers
- * `false` is refused here and no session is ever created: a charge with no
- * record of what its buyer agreed to is one we cannot account for, and the
- * disabled button only covers the callers who go through the screen.
- */
-/**
  * Where a payment page sends the browser back to: an absolute http(s) URL. A
  * payment page renders it as a link and redirects to it, so any other scheme
  * (`javascript:`, `data:`) is refused here; that it names one of our
@@ -1092,6 +1076,22 @@ const returnUrlSchema = z
     }
   }, "return_url must be an http or https URL");
 
+/**
+ * Buying a credit pack.
+ *
+ * A pack is named by its face value: the name is what a buyer reads and is
+ * free to be reworded, the face value is the pack. `return_url` is where the
+ * buyer came from — the server derives both ways back from it, so that the
+ * two only ever differ in the parameters that say which way it was.
+ * `time_zone` is what the browser reports; the confirmation email prints the
+ * purchase time in it, and the server checks it before storing it.
+ *
+ * `consented` says the buyer ticked the consent on the confirm dialog. It is
+ * the only value the field accepts, so a request that omits it or answers
+ * `false` is refused here and no session is ever created: a charge with no
+ * record of what its buyer agreed to is one we cannot account for, and the
+ * disabled button only covers the callers who go through the screen.
+ */
 export const checkoutSchema = z.object({
   price_cents: z.number().int().positive(),
   return_url: returnUrlSchema,
