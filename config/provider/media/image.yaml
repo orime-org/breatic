@@ -1132,6 +1132,65 @@ models:
           base_price: 18000
           formula: ""
           discount_rate: 100
+  bria-extract-object:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bria/extract-object
+        prompt_field: prompt
+        params:
+          autocrop:
+            field: autocrop
+          force_background_removal:
+            field: force_background_removal
+          image:
+            field: image
+        pricing:
+          kind: formula
+          base_price: 20000
+          formula: ""
+          discount_rate: 100
+  clarity-flux-upscaler:
+    rejects:
+      - when: creativity < -10 or creativity > 10
+        reason: 'Clarity Flux Upscaler creativity: "Range: -10 to 10"'
+        source: https://wavespeed.ai/models/clarity-ai/flux-upscaler/llms.txt
+      - when: target_megapixels > 64
+        reason: 'Clarity Flux Upscaler target_megapixels: "Range: 1 to 64"'
+        source: https://wavespeed.ai/models/clarity-ai/flux-upscaler/llms.txt
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: clarity-ai/flux-upscaler
+        params:
+          creativity:
+            field: creativity
+          image:
+            field: image
+          target_megapixels:
+            field: target_megapixels
+        pricing:
+          kind: formula
+          base_price: 200000
+          formula: '{"total_price": target_megapixels <= 4 ? 200000 : target_megapixels <= 8 ? 400000 : target_megapixels <= 16 ? 600000 : target_megapixels <= 25 ? 1200000 : target_megapixels <= 50 ? 2400000 : 3200000}'
+          discount_rate: 100
+  bria-increase-resolution:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bria/increase-resolution
+        params:
+          desired_increase:
+            field: desired_increase
+          image:
+            field: image
+          preserve_alpha:
+            field: preserve_alpha
+        pricing:
+          kind: formula
+          base_price: 40000
+          formula: ""
+          discount_rate: 100
   bria-genfill:
     upstreams:
       - upstream: wavespeed

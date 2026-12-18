@@ -20,8 +20,12 @@ import {
   isModelTool,
   localParamLabelKey,
   outputsOf,
+  noteKeyOf,
   pickedCellsOf,
+  placeholderKeyOf,
+  promptOf,
   UPRIGHT,
+  variantKeyOf,
   type LocalToolSpec,
   type PlannedToolSpec,
   type MiniToolMedium,
@@ -41,6 +45,7 @@ import { Textarea } from '@web/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { corsUrl } from '@web/lib/cors-url';
+import { cn } from '@web/lib/utils';
 import { CanvasPanel } from '@web/spaces/canvas/_shared/CanvasPanel';
 import { PanelRunFooter } from '@web/spaces/canvas/_shared/PanelRunFooter';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
@@ -288,7 +293,7 @@ const SizeTierGroup = React.memo(function SizeTierGroup({
             className={SIZE_TIER_CLASS}
           >
             <span>{option.label}</span>
-            <span className='text-2xs tabular-nums text-muted-foreground'>
+            <span className={cn('text-2xs tabular-nums', option.label === choice.selected ? 'text-foreground' : 'text-muted-foreground')}>
               {/* The model settles the exact size on its own rounding. */}
               ≈{option.width}×{option.height}
             </span>
@@ -468,20 +473,23 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   }, []);
   // A prompt that may stay empty is an addition, drawn last across the panel;
   // one that holds Run back is the tool's main input, drawn before the params.
-  const promptFirst = spec.prompt?.defaultText === undefined;
-  const promptArea = spec.prompt !== undefined ? (
+  // The picked way's prompt box, which a way without one does not draw (inner#2441).
+  const box = promptOf(spec, params);
+  const note = noteKeyOf(spec, params);
+  const promptFirst = box?.defaultText === undefined || box.leads === true;
+  const promptArea = box !== undefined ? (
     <Textarea
       data-testid='mini-tool-prompt'
       value={prompt}
-      placeholder={t(spec.prompt.placeholderKey)}
+      placeholder={t(placeholderKeyOf(box, params))}
       onChange={(event) => onPrompt(event.target.value)}
       rows={3}
       className='resize-none text-sm'
     />
   ) : null;
-  const promptBox = spec.prompt?.labelKey === undefined ? promptArea : (
+  const promptBox = box?.labelKey === undefined ? promptArea : (
     <label className='flex flex-col gap-1.5'>
-      <span data-testid='mini-tool-prompt-label' className='text-xs font-medium text-muted-foreground'>{t(spec.prompt.labelKey)}</span>
+      <span data-testid='mini-tool-prompt-label' className='text-xs font-medium text-muted-foreground'>{t(box.labelKey)}</span>
       {promptArea}
     </label>
   );
@@ -493,7 +501,10 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const visibleControls = (modelControls ?? []).filter((control) => !controlParams(control).some((key) => hidden.has(key)));
   const leftKeys = new Set(columns?.left ?? []);
   const leftControls = visibleControls.filter((control) => controlParams(control).some((key) => leftKeys.has(key)));
-  const rightControls = visibleControls.filter((control) => !leftControls.includes(control));
+  // The way is picked first; the settings of the way picked, output sizes included, follow it (inner#2441).
+  const wayKey = variantKeyOf(spec);
+  const wayControls = visibleControls.filter((control) => control.name === wayKey);
+  const rightControls = visibleControls.filter((control) => !leftControls.includes(control) && !wayControls.includes(control));
   /**
    * The model's controls, drawn on the source.
    * @param controls - Which of them.
@@ -575,7 +586,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       })}
     </div>
   ) : null;
-  const titleKey = spec.slots.find((slot) => slot.titleKey !== undefined)?.titleKey;
+  const titled = spec.slots.find((slot) => slot.titleKey !== undefined);
   // A join draws its list as a numbered row it reorders (inner#1825 §6.5).
   const joinSlot = isJoinTool(spec) ? spec.slots.find((slot) => slot.many) : undefined;
   const joinClips = joinSlot === undefined ? [] : joinClipsOf(slots);
@@ -591,11 +602,11 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         onRemove={props.onRemoveSlotItem ?? IGNORE}
       />
     ) : tiles === null ? null : filledRule === undefined ? (
-      titleKey === undefined ? (
+      titled?.titleKey === undefined ? (
         tiles
       ) : (
         <div>
-          <p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t(titleKey)}</p>
+          <p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t(titled.titleKey, { max: slotCaps[titled.key] ?? 0 })}</p>
           {tiles}
         </div>
       )
@@ -620,6 +631,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       {pointBands}
       {slotTiles}
       {promptFirst ? promptBox : null}
+      {controlsOf(wayControls, columns ? 'contents' : undefined)}
       {sizeTierGroups}
       {controlsOf(rightControls, columns ? 'contents' : undefined)}
     </>
@@ -704,13 +716,13 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
               ) : null}
             </>
           )}
-          {spec.noteKey === undefined ? null : (
+          {note === undefined ? null : (
             <p data-testid='mini-tool-note' className='text-xs text-muted-foreground'>
-              {t(spec.noteKey)}
+              {t(note)}
             </p>
           )}
-          {/* A tool with ways to run says which nodes the picked one makes (inner#2082). */}
-          {isModelTool(spec) && spec.variant !== undefined ? (
+          {/* A tool whose ways make different nodes says which the picked one makes (inner#2082, inner#2441). */}
+          {isModelTool(spec) && spec.variant !== undefined && new Set(spec.variant.options.map((option) => JSON.stringify(option.outputs))).size > 1 ? (
             <p data-testid='mini-tool-outputs-note' className='text-xs text-muted-foreground'>
               {t('canvas.miniTool.panel.outputsNote', {
                 count: outputsOf(spec, params).length,

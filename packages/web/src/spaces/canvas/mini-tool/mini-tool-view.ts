@@ -10,6 +10,7 @@ import {
   isAdjustValueNeutral,
   parseAdjustValue,
   type ModelEntry,
+  type ParamDescriptor,
 } from '@breatic/shared';
 import { isExpanded, sourceTooLargeToExpand, type ExpandFrame } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { isJoinTool, joinCrossfadeCap } from '@web/spaces/canvas/mini-tool/join';
@@ -18,8 +19,12 @@ import {
   defaultSizeTier,
   gridShapeOf,
   isModelTool,
+  paramsOf,
   pickedCellsOf,
+  promptOf,
+  resultWithinCap,
   sizeTierOptions,
+  sourceContainerAllowed,
   tieredParamKeys,
   type MiniToolSlot,
   type MiniToolSlotValue,
@@ -69,6 +74,8 @@ export interface MiniToolSourceInfo {
   url?: string | undefined;
   /** What the ledger measured the stored file at, in bytes. */
   sizeBytes?: number | undefined;
+  /** The stored file's media type, as the node records it. */
+  mimeType?: string | undefined;
 }
 
 /** A param chosen as an output size: its tiers on the source and the one in use. */
@@ -88,6 +95,8 @@ export type MiniToolRefusal =
   | 'joinTooMany'
   | 'sourceTooLong'
   | 'sourceTooLarge'
+  | 'sourceFormat'
+  | 'noUsableFactor'
   | 'drawingEmpty'
   | 'adjustNeutral'
   | 'singleTile'
@@ -130,7 +139,7 @@ export function sizeTierChoices(
 ): SizeTierChoice[] {
   if (!isModelTool(spec) || source.width === undefined || source.height === undefined) return [];
   const size = { width: source.width, height: source.height };
-  return spec.params.flatMap((param) => {
+  return paramsOf(spec, draft).flatMap((param) => {
     if (param.sizeTiers === undefined) return [];
     const options = sizeTierOptions(param.sizeTiers, size, entry?.params[param.key]);
     const picked = draft[param.key];
@@ -177,7 +186,13 @@ export function resolvedParams(
   const tierOf = new Map(tiers.map((choice) => [choice.key, choice]));
   const hidden = new Set(hiddenParams(spec, slots));
   const out: Record<string, unknown> = {};
-  for (const param of spec.params) {
+  // The way the user picked travels with the run, the default one until they pick (inner#2082), and its own settings
+  // are the ones sent (inner#2441).
+  const variant = spec.variant;
+  const way = variant === undefined
+    ? {}
+    : { [variant.key]: variant.options.some((option) => option.value === draft[variant.key]) ? draft[variant.key] : variant.default };
+  for (const param of paramsOf(spec, draft)) {
     if (hidden.has(param.key)) continue;
     if (param.sizeTiers !== undefined) {
       const choice = tierOf.get(param.key);
@@ -185,17 +200,11 @@ export function resolvedParams(
       if (tier !== undefined) out[param.key] = tier.megapixels;
       continue;
     }
-    const value = param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default);
+    const value = fittingValue(entry?.params[param.key], param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default), source);
     if (value !== undefined && value !== null) out[param.key] = value;
     else if (param.display === 'point' && source.duration !== undefined) out[param.key] = defaultPointOf(source.duration);
   }
-  // The way the user picked travels with the run, the default one until they pick (inner#2082).
-  const variant = spec.variant;
-  if (variant !== undefined) {
-    const picked = draft[variant.key];
-    out[variant.key] = variant.options.some((option) => option.value === picked) ? picked : variant.default;
-  }
-  return out;
+  return { ...out, ...way };
 }
 
 /** The draft slots, by slot key. */
@@ -234,14 +243,54 @@ export function slotOptional(slot: MiniToolSlot, entry: ModelEntry | undefined):
 }
 
 /**
- * Whether the run must carry a prompt: the tool draws a prompt box and its
- * pinned model takes one.
+ * Whether the run must carry a prompt: the picked way draws a prompt box and
+ * its pinned model takes one.
  * @param spec - The tool.
  * @param entry - The pinned model's catalog entry.
+ * @param params - The run's params, which choose among a tool's ways.
  * @returns True when an empty prompt holds Execute back.
  */
-export function promptRequired(spec: MiniToolSpec, entry: ModelEntry | undefined): boolean {
-  return spec.prompt !== undefined && spec.prompt.defaultText === undefined && entry?.takes_prompt === true;
+export function promptRequired(spec: MiniToolSpec, entry: ModelEntry | undefined, params: Readonly<Record<string, unknown>> = {}): boolean {
+  const box = promptOf(spec, params);
+  return box !== undefined && box.defaultText === undefined && entry?.takes_prompt === true;
+}
+
+/**
+ * The value a capped factor is sent at: the picked one while its result fits the model's pixel cap on the source,
+ * otherwise the largest that fits, as a picked output size gives way to one that fits (inner#2441).
+ * @param declared - The param's catalog declaration.
+ * @param value - The picked value.
+ * @param source - The source as the panel knows it.
+ * @returns The value to send; the picked one when no declared value fits.
+ */
+function fittingValue(declared: ParamDescriptor | undefined, value: unknown, source: MiniToolSourceInfo): unknown {
+  if (resultWithinCap(declared, value, source)) return value;
+  return (declared?.values ?? []).filter((candidate) => resultWithinCap(declared, candidate, source)).at(-1) ?? value;
+}
+
+/**
+ * The values of each param the picked way offers that would enlarge the
+ * source past the model's pixel cap (inner#2441), which the panel greys out.
+ * @param spec - The tool.
+ * @param entry - The pinned model's catalog entry.
+ * @param params - The run's params, which choose among a tool's ways.
+ * @param source - The source as the panel knows it.
+ * @returns The blocked values by param key; a param with none is left out.
+ */
+export function blockedValuesOf(
+  spec: MiniToolSpec,
+  entry: ModelEntry | undefined,
+  params: Readonly<Record<string, unknown>>,
+  source: MiniToolSourceInfo,
+): Record<string, unknown[]> {
+  if (!isModelTool(spec)) return {};
+  const out: Record<string, unknown[]> = {};
+  for (const { key } of paramsOf(spec, params)) {
+    const declared = entry?.params[key];
+    const blocked = (declared?.values ?? []).filter((value) => !resultWithinCap(declared, value, source));
+    if (blocked.length > 0) out[key] = blocked;
+  }
+  return out;
 }
 
 /**
@@ -338,8 +387,8 @@ export function miniToolRefusal(input: {
   const measuresLength = isModelTool(spec) ? pointParamKeys(spec).length > 0 : spec.params.some((param) => param.kind === 'range');
   if (measuresLength && source.duration === undefined) return 'sourceMissing';
   // A size tier is measured on the source's pixel size, which arrives the same way.
-  if (tieredParamKeys(spec).length > 0) {
-    const choices = input.tiers ?? sizeTierChoices(spec, entry, {}, source);
+  if (tieredParamKeys(spec, params).length > 0) {
+    const choices = input.tiers ?? sizeTierChoices(spec, entry, params, source);
     if (choices.length === 0) return 'sourceMissing';
     if (choices.some((choice) => choice.selected === undefined)) return 'noUsableTier';
   }
@@ -351,6 +400,11 @@ export function miniToolRefusal(input: {
   if (isJoinTool(spec) && input.join !== undefined && input.join.clips > input.join.cap) return 'joinTooMany';
   const limit = sourceLimitOf(spec, entry, source);
   if (limit !== null) return limit.kind === 'duration' ? 'sourceTooLong' : 'sourceTooLarge';
+  if (isModelTool(spec) && !sourceContainerAllowed(entry?.params[spec.sourceParam], source.mimeType)) return 'sourceFormat';
+  // A factor is held to the model's pixel cap on the source; only a source no factor fits is refused (inner#2441).
+  if (isModelTool(spec) && paramsOf(spec, params).some(({ key }) => !resultWithinCap(entry?.params[key], fittingValue(entry?.params[key], params[key] ?? entry?.params[key]?.default, source), source))) {
+    return 'noUsableFactor';
+  }
   if (spec.drawing !== undefined && input.inked !== true) return 'drawingEmpty';
   if (laysOutInSourcePixels(spec) && (source.width === undefined || source.height === undefined)) return 'sourceMissing';
   if (spec.expand !== undefined && source.width !== undefined && source.height !== undefined) {
@@ -367,7 +421,7 @@ export function miniToolRefusal(input: {
   const shape = gridShapeOf(spec, params);
   if (shape !== null && shape.rows * shape.cols <= 1) return 'singleTile';
   if (pickedCellsOf(spec, params)?.length === 0) return 'noTilePicked';
-  if (promptRequired(spec, entry) && prompt.trim() === '') return 'promptMissing';
+  if (promptRequired(spec, entry, params) && prompt.trim() === '') return 'promptMissing';
   return null;
 }
 

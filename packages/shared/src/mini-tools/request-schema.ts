@@ -92,7 +92,9 @@ function paramSchema(param: MiniToolParam, cellsCap: number): z.ZodType {
 function paramsSchema(spec: MiniToolSpec): z.ZodType {
   if (isModelTool(spec)) {
     const variant = spec.variant === undefined ? [] : [[spec.variant.key, z.enum(spec.variant.options.map((option) => option.value) as [string, ...string[]]).optional()]];
-    return z.strictObject(Object.fromEntries([...spec.params.map((param) => [param.key, z.unknown().optional()]), ...variant]));
+    // Every way's settings are known keys here; the server holds a run to the settings of the way it picked (inner#2441).
+    const keys = new Set([...spec.params, ...(spec.variant?.options ?? []).flatMap((option) => option.params ?? [])].map((param) => param.key));
+    return z.strictObject(Object.fromEntries([...[...keys].map((key) => [key, z.unknown().optional()]), ...variant]));
   }
   const cellsCap = mostOutputsOf(spec);
   return z.strictObject(Object.fromEntries(spec.params.map((param) => [param.key, paramSchema(param, cellsCap)])));

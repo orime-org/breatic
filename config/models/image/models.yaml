@@ -1254,6 +1254,112 @@ models:
         accepts: "image"
         fill: "tool"
 
+  - name: "bria-extract-object"
+    display_name: "Bria Extract Object"
+    mode: "extract"
+    takes_prompt: true
+    tier: "internal"
+    description: "Cuts out the one thing you name"
+    guide: "Cuts one named object out of a picture onto a transparent background; with no name it cuts out the main subject."
+    usage:
+      strengths: "Bria's endpoint takes the image and a natural-language description of the object to extract, such as the red car, and returns it on a transparent background. An extra background-removal step can clean up remaining background and edge transparency, and the canvas can be tightened to the object."
+      limits: "Bria's documentation says an object it cannot find comes back as the original image. Input size and format limits are not stated on the endpoint page."
+      inputs: {}
+      prompt: "Names the object to cut out; empty cuts out the main subject."
+      sources:
+        - "https://wavespeed.ai/models/bria/extract-object/llms.txt"
+        - "https://fal.ai/models/bria/extract-object/llms.txt"
+    generation_time: 18
+    icon: "bria"
+    params:
+      autocrop:
+        description: "Crop the result to the object"
+        default: false
+        values: [true, false]
+        fill: "tool"
+      force_background_removal:
+        description: "Run an extra pass that cleans the background and edges"
+        default: false
+        values: [true, false]
+        fill: "tool"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "tool"
+
+  - name: "clarity-flux-upscaler"
+    display_name: "Clarity Flux Upscaler"
+    mode: "upscale"
+    takes_prompt: false
+    tier: "internal"
+    description: "Bigger, with natural texture"
+    guide: "Enlarges a picture to a target size with natural texture; creativity trades faithfulness for added detail."
+    usage:
+      strengths: "Clarity AI's Flux-based upscaler sizes the output by target megapixels from 1 to 64. Creativity runs from -10 to 10: negative stays strict to the source, positive lets the model add detail."
+      limits: "Output is capped at 64 megapixels. The endpoint's introduction mentions prompts and LoRA, but its parameter table takes only the image, the target size and creativity."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://wavespeed.ai/models/clarity-ai/flux-upscaler/llms.txt"
+    generation_time: 70
+    icon: "clarity"
+    params:
+      creativity:
+        description: "Below zero stays closer to the source, above zero adds generated detail"
+        default: 0
+        min: -10
+        max: 10
+        step: 1
+        value_labels: {-10: "Closer to source", 10: "More detail"}
+        fill: "tool"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "tool"
+      target_megapixels:
+        description: "Output size in megapixels"
+        default: 4
+        min: 1
+        max: 64
+        fill: "tool"
+
+  - name: "bria-increase-resolution"
+    display_name: "Bria Increase Resolution"
+    mode: "upscale"
+    takes_prompt: false
+    tier: "internal"
+    description: "Bigger without repainting"
+    guide: "Doubles or quadruples a picture's size without repainting it, keeping transparency."
+    usage:
+      strengths: "Bria's endpoint multiplies the resolution by 2 or 4 and can keep fully and partly transparent areas of the source."
+      limits: "The result is at most 8192 by 8192 pixels in total area. Turning transparency off makes the result fully opaque; it has no effect on a picture with no alpha channel."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://wavespeed.ai/models/bria/increase-resolution/llms.txt"
+    generation_time: 11
+    icon: "bria"
+    params:
+      desired_increase:
+        description: "How many times larger"
+        default: 2
+        values: [2, 4]
+        value_labels: {2: "2x", 4: "4x"}
+        max_result_pixels: 67108864
+        fill: "tool"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "tool"
+      preserve_alpha:
+        description: "Keep transparent areas"
+        default: true
+        values: [true, false]
+        fill: "tool"
+
   - name: "bria-genfill"
     display_name: "Bria GenFill"
     mode: "inpaint"

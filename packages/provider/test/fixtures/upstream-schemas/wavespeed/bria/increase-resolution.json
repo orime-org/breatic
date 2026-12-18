@@ -1,0 +1,29 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "desired_increase": [
+      {
+        "type": "integer",
+        "enum": [
+          2,
+          4
+        ],
+        "default": 2
+      }
+    ],
+    "image": [
+      {
+        "type": "string"
+      }
+    ],
+    "preserve_alpha": [
+      {
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
+  "required": [
+    "image"
+  ]
+}

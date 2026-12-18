@@ -249,18 +249,40 @@ export interface MiniToolModelParam {
    * last cell of that row; `lightAngle` the light sphere, which takes the two
    * params so marked, the azimuth first; `percent` a 0–1 range read as a
    * whole percentage; `point` one time on the source's waveform, in seconds, null until the panel reads the source's
-   * length.
+   * length; `stack` a choice listed one to a row, for long value names; `times` a range read as a factor (2x).
    */
-  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point";
+  readonly display?: "swatches" | "swatchCustom" | "lightAngle" | "percent" | "languages" | "point" | "stack" | "times";
 }
 
-/** One way a model tool runs: the model it is pinned to and the results it makes (inner#2082). */
+/**
+ * A tool's prompt box. `defaultText`, when given, is sent in place of an empty prompt; `preamble`, when given, is always
+ * sent, with what the user wrote after it; `labelKey`, when given, heads the box.
+ */
+export interface MiniToolPrompt {
+  readonly placeholderKey: string;
+  /** Drawn before the settings although it may stay empty, when it names what the tool works on (inner#2441). */
+  readonly leads?: boolean;
+  /** The hint to show instead while a setting holds one of these values, keyed by value (inner#2441). */
+  readonly placeholderBy?: { readonly param: string; readonly keys: Readonly<Record<string, string>> };
+  readonly defaultText?: string;
+  readonly preamble?: string;
+  readonly labelKey?: string;
+}
+
+/**
+ * One way a model tool runs: the model it is pinned to and the results it makes (inner#2082), and, when they differ
+ * from the tool's own, the settings it shows and its prompt box (inner#2441). The tool's own are its default way's.
+ */
 export interface MiniToolVariantOption {
   readonly value: string;
   /** The option's English name; the panel shows `canvas.miniTool.<tool>.variant.<value>` in the interface language (inner#2384). */
   readonly label: string;
   readonly model: string;
   readonly outputs: readonly MiniToolOutput[];
+  readonly params?: readonly MiniToolModelParam[];
+  readonly prompt?: MiniToolPrompt;
+  /** A line the panel shows under the settings while this way is picked. */
+  readonly noteKey?: string;
 }
 
 /**
@@ -357,19 +379,8 @@ interface MiniToolBase {
    * under `maskParam`.
    */
   readonly expand?: { readonly imageParam: string; readonly maskParam: string };
-  /**
-   * Present on a model tool whose pinned model takes a prompt. `defaultText`,
-   * when given, is sent in place of an empty prompt, so the user may leave
-   * it empty. `preamble`, when given, is always sent, with what the user
-   * wrote after it. `labelKey`, when given, heads the box, for a prompt
-   * that sits among headed settings.
-   */
-  readonly prompt?: {
-    readonly placeholderKey: string;
-    readonly defaultText?: string;
-    readonly preamble?: string;
-    readonly labelKey?: string;
-  };
+  /** Present on a model tool whose pinned model takes a prompt; a way to run may carry its own. */
+  readonly prompt?: MiniToolPrompt;
   /** A line the panel shows under the controls, saying what the tool fixes for the user. */
   readonly noteKey?: string;
   /**
