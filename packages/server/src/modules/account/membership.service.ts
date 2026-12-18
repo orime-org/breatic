@@ -46,8 +46,11 @@ let lastPrices: { prices: Prices; at: number } | null = null;
  */
 let lastTaxIncluded = false;
 
-/** How the deployment sells memberships, as the last read said; kept for a failed read like {@link lastTaxIncluded}. */
-let lastPlanKind: PlanKind = "auto_renewing";
+/**
+ * How the deployment sells memberships, as the last read said; kept for a
+ * failed read like {@link lastTaxIncluded}, and unknown until a read succeeds.
+ */
+let lastPlanKind: PlanKind | undefined;
 
 /** What the billing service quotes for the panel, as {@link readBillingPanel} reads it. */
 interface BillingPanel {
@@ -59,8 +62,8 @@ interface BillingPanel {
   readonly taxIncluded: boolean;
   /** What upgrading a running prepaid term costs now, or null. */
   readonly upgradeQuotes: AccountMembership["upgradeQuotes"];
-  /** How the deployment sells memberships. */
-  readonly planKind: PlanKind;
+  /** How the deployment sells memberships; undefined when no read has said yet. */
+  readonly planKind: PlanKind | undefined;
 }
 
 /**
@@ -101,7 +104,8 @@ export async function readAccountMembership(
     subscription,
     taxIncluded: quoted?.taxIncluded ?? false,
     upgradeQuotes: quoted?.upgradeQuotes ?? null,
-    planKind: quoted?.planKind ?? "auto_renewing",
+    // Unknown is left out: the page then goes by the membership the account holds.
+    ...(quoted?.planKind !== undefined && { planKind: quoted.planKind }),
   };
 }
 

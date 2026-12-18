@@ -96,8 +96,9 @@ export function MembershipContent({
 }: MembershipContentProps): React.JSX.Element {
   const t = useTranslation();
   const { tier, limits, usage, catalog, subscription, storageLimitBytes, taxIncluded, upgradeQuotes } = membership;
-  // The deployment's way of selling, so a first purchase is confirmed behind its consent too (inner#2158 §13).
-  const planKind = membership.planKind ?? subscription?.planKind;
+  // A prepaid membership the account holds is prepaid whatever else is said; otherwise the deployment's way of
+  // selling, so a first purchase is confirmed behind its consent too (inner#2158 §13).
+  const planKind = subscription?.planKind === 'prepaid' ? 'prepaid' : (membership.planKind ?? subscription?.planKind);
   const onPriceList = isComparableMembershipTier(tier);
   const { choose, cancel, resume, busy, pending } =
     useSubscriptionActions(subscription);

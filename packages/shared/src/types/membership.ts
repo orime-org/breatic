@@ -548,7 +548,16 @@ export interface CardActionInput {
    * does (inner#2158 §13). Absent means the tier in force.
    */
   readonly heldTier?: ComparableMembershipTier;
+  /**
+   * Whether the card has a price for the period the switcher is on; absent
+   * means it has. An unpriced card offers no purchase, renewal, upgrade or
+   * move: nobody can agree to pay an amount they cannot see.
+   */
+  readonly priced?: boolean;
 }
+
+/** The actions that take the user to a payment. */
+const PAID_ACTIONS: ReadonlySet<CardAction> = new Set(["choose", "move", "renew", "upgrade"]);
 
 /**
  * What one tier card offers, for the period the switcher is on.
@@ -565,6 +574,16 @@ export interface CardActionInput {
  * @returns What that card offers.
  */
 export function cardAction(input: CardActionInput): CardAction {
+  const action = offeredAction(input);
+  return input.priced === false && PAID_ACTIONS.has(action) ? "blank" : action;
+}
+
+/**
+ * {@link cardAction} before the price check.
+ * @param input - The account, the deployment, and which card is being drawn.
+ * @returns What that card would offer were its price known.
+ */
+function offeredAction(input: CardActionInput): CardAction {
   // 1. The sales card sits above the "sells nothing" rule: it sells no
   //    subscription either, so a deployment with no price list still shows it.
   if (input.card === "enterprise") return "contactSales";

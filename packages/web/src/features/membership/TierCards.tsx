@@ -179,6 +179,7 @@ export const TierCards = React.memo(function TierCards({
     // still start on one line.
     <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
       {offers.map((offer) => {
+        const price = offer.prices[selectedPeriod];
         const action = cardAction({
           card: offer.tier,
           selectedPeriod,
@@ -189,8 +190,8 @@ export const TierCards = React.memo(function TierCards({
           move,
           planKind,
           heldTier,
+          priced: price !== null,
         });
-        const price = offer.prices[selectedPeriod];
         const saving = yearSavingPercent(offer.prices);
         return (
           <TierCard
@@ -234,8 +235,8 @@ export const TierCards = React.memo(function TierCards({
                 note={action === 'upgrade' && termEnd !== null && heldPeriod !== null
                   ? t(heldPeriod === 'year' ? 'membership.prepaid.prorateYear' : 'membership.prepaid.prorateMonth', { days: daysLeft(termEnd) })
                   : null}
-                // A lower tier waits for the running prepaid term to end.
-                waitLabel={termEnd !== null && offer.tier !== 'base' && action === 'blank'
+                // A lower tier waits for the running prepaid term to end; a card with no price promises nothing.
+                waitLabel={termEnd !== null && offer.tier !== 'base' && price !== null && action === 'blank'
                   ? t('membership.action.afterExpiry')
                   : null}
                 inProgressLabel={t('membership.action.inProgress')}
