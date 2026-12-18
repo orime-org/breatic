@@ -73,7 +73,7 @@ const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_sk
  */
 const happyWan = (clips: boolean): PriceCase[] => (["480p", "720p", "1080p"] as const).flatMap((resolution) => [false, true].map((prime): PriceCase => ({
   input: { resolution, duration: 5, prime, ...(clips ? { input_references: ["https://cdn.example/clip.mp4"] } : {}) },
-  ...(clips ? { durations: { input_references: [7] } } : {}),
+  ...(clips ? { durations: { videos: [7] } } : {}),
   ...(prime ? { fact: "alibaba/happywan-prime" } : {}),
   usd: (f) => 5 * sku(`duration_seconds_${resolution}`)(f) + (clips ? 7 * sku(`input_video_seconds_${resolution}`)(f) : 0),
 })));
@@ -154,7 +154,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     // A reference clip's seconds are billed at the input-video rate (inner#2425).
     {
       input: { duration: 8, input_references: ["https://cdn.example/clip.mp4"] },
-      durations: { input_references: [7], videos: [7] },
+      durations: { videos: [7] },
       usd: (f) => 8 * sku("video_output_seconds_720p")(f) + 7 * sku("video_input_seconds")(f),
     },
   ],

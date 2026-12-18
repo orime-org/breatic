@@ -2532,7 +2532,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(input_references) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(input_references))}'
+          formula: '{"total_price": prime = true ? duration * (resolution = "1080p" ? 280000 : resolution = "480p" ? 68000 : 140000) + get_duration(videos) * (resolution = "1080p" ? 168000 : resolution = "480p" ? 40800 : 84000) : base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * (duration + get_duration(videos))}'
           discount_rate: 100
   happywan-motion-control:
     rejects:
