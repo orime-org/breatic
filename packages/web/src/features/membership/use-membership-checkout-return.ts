@@ -21,6 +21,7 @@ import { useSearchParams } from 'react-router-dom';
 import { holdsActionableSubscription } from '@breatic/shared';
 
 import { confirmMembershipCheckout } from '@web/data/api/subscription';
+import { ApiException } from '@web/data/api/types';
 import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { referralQueryKey } from '@web/features/referral/referral-query';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -72,7 +73,14 @@ export function useMembershipCheckoutReturn(): void {
       let membership;
       try {
         membership = await confirmMembershipCheckout(sessionId);
-      } catch {
+      } catch (err) {
+        // A 503 is the billing service saying the payment is not confirmed
+        // yet (inner#2158): it is still going through, and the panel shows it
+        // once it settles.
+        if (err instanceof ApiException && err.status === 503) {
+          toast.info(t('membership.checkout.processing'));
+          return;
+        }
         // The purchase may well have gone through; what failed is confirming
         // it. Saying it did not would be worse than saying nothing. The
         // webhook still records it, and the panel shows it once that arrives.
@@ -102,12 +110,13 @@ export function useMembershipCheckoutReturn(): void {
       if (
         held &&
         holdsActionableSubscription(held.state) &&
-        membership.tier !== 'base'
+        held.tier !== 'base'
       ) {
+        // The tier bought, which a grant above it does not change.
         toast.success(
           t('membership.checkout.done', {
             plan: t('membership.tierWithPeriod', {
-              tier: t(`membership.tier.${membership.tier}`),
+              tier: t(`membership.tier.${held.tier}`),
               period: t(`membership.period.${held.period}`),
             }),
           }),
