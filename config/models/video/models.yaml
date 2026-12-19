@@ -1698,7 +1698,7 @@ models:
     mode: ["t2v", "ref"]
     takes_prompt: true
     tier: "optional"
-    description: "Quick takes up to 30s, or up to 20 refs"
+    description: "Quick native 1080p up to 30s, or 20 refs"
     guide: "The faster, cheaper tier of Seedance 2.6: 4-30 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
     usage:
       strengths: "The flash model of the Seedance 2.6 series: one coherent clip of 4-30 seconds with native audio, from the prompt alone or from reference images, videos and audio; audio can be the only reference. References can carry subjects, motion, 3D clay-model previz, style, audio, storyboards or keyframes."
@@ -2767,7 +2767,7 @@ models:
     mode: ["i2v", "first_last"]
     takes_prompt: true
     tier: "optional"
-    description: "Quick takes up to 30s from a frame"
+    description: "Frame to quick native 1080p, up to 30s"
     guide: "The faster, cheaper tier of Seedance 2.6: start from a still, optionally end on another, and get 4-30 seconds with native sound."
     usage:
       strengths: "The flash model of the Seedance 2.6 series from a first frame, or from a first to a last frame: one coherent clip of 4-30 seconds with native audio. The output aspect ratio automatically matches the first-frame image."
