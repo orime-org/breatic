@@ -27,6 +27,10 @@ vi.mock('@breatic/shared/mini-tools', async (importOriginal) => {
 });
 import type { VideoPlaybackLiveClock } from '../video/VideoPlaybackStrip';
 
+// jsdom reports no document focus during every blur; a browser does only when the window loses focus, when a row is not left.
+beforeEach(() => { vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
+afterEach(() => { vi.restoreAllMocks(); });
+
 const source = { nodeId: '10000000-0000-4000-8000-000000000001', canonicalURL: 'https://media.example.test/source.mp4', mediaInfo: { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' } };
 const common = { version: 1 as const, draftId: '20000000-0000-4000-8000-000000000001', revision: '30000000-0000-4000-8000-000000000001', source, inputs: [] };
 const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 125 };

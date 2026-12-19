@@ -206,6 +206,13 @@ const expandSchema = containerExecutionSchema.extend({
   max_target_side: z.number().int().positive(),
 });
 
+// Segment retake (inner#2262): the first-and-last-frame model and the width over height of the stills it takes. Its clip
+// seconds are its own catalog `duration`. No default: a deployment without the block offers no retake.
+const retakeSchema = containerExecutionSchema.extend({
+  model: z.strictObject({ name: z.string().min(1), min_aspect: z.number().positive(), max_aspect: z.number().positive() })
+    .refine((model) => model.max_aspect > model.min_aspect),
+});
+
 export const miniToolsConfigSchema = z
   .object({
     /** How long past its deadline a job's last report may still arrive; calls about the job are bound by that. */
@@ -216,6 +223,7 @@ export const miniToolsConfigSchema = z
       "video.split": containerExecutionSchema.default(executionDefaults),
       "video.erase": eraseSchema.optional(),
       "video.expand": expandSchema.optional(),
+      "video.retake": retakeSchema.optional(),
       "video.lip-sync": lipSyncSchema.optional(),
       "video.transitions": transitionsSchema.optional(),
     }).default({ "video.remove-bg": removeBackgroundDefaults, "video.extract-frames": executionDefaults, "video.split": executionDefaults }),
@@ -311,7 +319,7 @@ export const miniToolsConfigSchema = z
     if (transitions !== undefined && config.classes[transitions.window_container_class]?.render_pixels_per_second === undefined) {
       ctx.addIssue({ code: "custom", path: ["executions", "video.transitions", "window_container_class"], message: "Names no declared class with a render rate" });
     }
-    for (const tool of ["video.extract-frames", "video.split", "video.erase", "video.expand", "video.lip-sync", "video.transitions"] as const) {
+    for (const tool of ["video.extract-frames", "video.split", "video.erase", "video.expand", "video.retake", "video.lip-sync", "video.transitions"] as const) {
       const execution = config.executions[tool];
       if (execution !== undefined && !(execution.container_class in config.classes)) {
         ctx.addIssue({ code: "custom", path: ["executions", tool, "container_class"], message: "Execution names an undeclared container class" });

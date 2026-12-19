@@ -39,6 +39,10 @@ image:
       description: >
         Remove the background from an image, outputting the subject
         on a transparent background with precise alpha matting.
+    extract:
+      description: >
+        Cut one named object out of an image onto a transparent
+        background, or the main subject when nothing is named.
     inpaint:
       description: >
         Repaint only the area a mask marks, as a text prompt describes,
@@ -92,7 +96,7 @@ video:
         Continue an existing video with consistent style and motion.
     final:
       description: >
-        Render the 1080p or 4K final of a Seedance 2.5 draft, reusing everything the draft fixed.
+        Render the final of a draft at a resolution its final model offers, reusing everything the draft fixed.
     edit:
       description: >
         Modify the content of an existing video (add/remove/change elements).
@@ -113,6 +117,14 @@ video:
       description: >
         Increase frame rate by inserting AI-generated intermediate frames
         for smoother motion or slow-motion effects.
+    restore:
+      description: >
+        Repair an existing video: remove compression
+        damage or defocus blur, or turn old film into clean colour video.
+    replace:
+      description: >
+        Replace the person in an existing video with a character from
+        reference pictures, keeping the motion, timing and sound.
     translate:
       description: >
         Dub a video's speech into another language, keeping the picture.

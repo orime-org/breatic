@@ -243,8 +243,10 @@
       "unavailable": "这个工具暂时不可用。",
       "invalidParam": "“{name}”的值这个工具不支持。",
       "foreignSource": "这个文件无法处理。",
-      "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的{kind, select, video {视频} other {音频}}。",
+      "sourceTooLong": "这个工具只处理 {amount} {unit, select, seconds {秒} other {分钟}}以内的{kind, select, video {视频} other {音频}}。",
       "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
+      "sourceFormat": "这个工具只处理 {formats} 格式的文件。",
+      "resultTooLarge": "这张图片太大，不能再放大这么多倍。",
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 个片段。",
       "runTooLong": "这个视频太长，一次运行处理不了（需要超过 {max} 个编码作业）。请选择更少或更短的输出。",
@@ -253,6 +255,10 @@
       "sourceUnsupported": "此工具暂不支持该视频。",
       "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
       "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+      "retakeRange": "片段重拍的区间需在 {min}–{max} 秒之间。",
+      "retakeTooShort": "这个视频太短。片段重拍至少需要 {min} 秒。",
+      "retakeAspect": "片段重拍支持宽度是高度 {min}–{max} 倍的视频。",
+      "retakePromptMissing": "写一下这段区间里要发生什么。",
       "anchorOutsideRange": "框选所在的帧不在擦除区间内。请在区间内的帧上框选。",
       "trackingRunning": "跟踪还在运行中，完成后再试。",
       "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
@@ -1103,7 +1109,16 @@
         "vocal_gender": "人声性别",
         "max_mode": "最高音质模式",
         "continue_at": "续写起点",
-        "draft": "样片"
+        "draft": "样片",
+        "desired_increase": "放大倍数",
+        "upscale_factor": "放大倍数",
+        "preserve_alpha": "保留透明背景",
+        "force_background_removal": "精修边缘",
+        "autocrop": "裁剪到物体大小",
+        "repair": "修复",
+        "fps": "帧率",
+        "save_audio": "保留原始声音",
+        "method": "方式"
       },
       "paramField": {
         "speaker": "名字",
@@ -1184,7 +1199,7 @@
       "draftFinal": {
         "title": "由样片出成片",
         "execute": "出成片",
-        "note": "沿用样片的提示词、参考素材、时长、比例和音频",
+        "note": "用 {model} 出成片，沿用样片的提示词、参考素材、时长、比例和音频",
         "expired": "样片已过期，重新出样片"
       },
       "force": {
@@ -1356,6 +1371,7 @@
         "input_refused": "{model} 无法按现在的设置运行，请修改设置或另选一个模型。",
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
         "relaxed_moderation_not_allowed": "宽松审核只给签署了协议的企业版账号使用，所以没有运行。",
+        "relaxed_moderation_region": "中国大陆用户不可以使用宽松审核",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的密钥：密钥无效。到自带密钥设置换密钥。} no_balance {你的 {upstream} 密钥余额不足。去 {upstream} 充值。} model_not_found {{upstream} 不为你的密钥提供这个模型。到自带密钥设置另选一家上游。} rate_limited {{upstream} 在限制你这个密钥的请求，稍后再试。} other {用你的 {upstream} 密钥调用失败。到自带密钥设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了工作室管理员的密钥：密钥无效。请工作室管理员换密钥。} no_balance {工作室管理员的 {upstream} 密钥余额不足。请工作室管理员去 {upstream} 充值。} model_not_found {{upstream} 不为工作室管理员的密钥提供这个模型。请工作室管理员另选一家上游。} rate_limited {{upstream} 在限制工作室管理员这个密钥的请求，稍后再试。} other {用工作室管理员的 {upstream} 密钥调用失败。请工作室管理员检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这个密钥：密钥无效。到自带密钥设置换密钥。} no_balance {{upstream} 的密钥余额不足。去 {upstream} 充值。} model_not_found {{upstream} 不为这个密钥提供这个模型。到自带密钥设置另选一家上游。} rate_limited {{upstream} 在限制这个密钥的请求，稍后再试。} other {用 {upstream} 的密钥调用失败。到自带密钥设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的密钥已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} 密钥已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的工作室管理员的密钥已被替换或删除，请重新运行。} other {这次运行用的工作室管理员的 {upstream} 密钥已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的密钥已被替换或删除，请重新运行。} other {这次运行用的 {upstream} 密钥已被替换或删除，请重新运行。}}}}",
         "upstream_unavailable": "连不上 {upstream}，稍后再试。",
@@ -1365,6 +1381,8 @@
         "track_missing": "{track, select, speaker {这段音频里没有语音。} sfx {这段音频里没有音效。} bgm {这段音频里没有音乐。} other {这段音频里没有这类音轨。}}",
         "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
         "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
+        "retake_rejected": "模型不接受这段区间或提示词。{said, select, none {} other {模型的原话：「{said}」。}}换一段区间或修改提示词，然后再运行。",
+        "retake_model_failed": "模型没能生成这段区间。{said, select, none {} other {模型的原话：「{said}」。}}再运行一次。",
         "expand_rejected": "模型不接受这次外扩。修改外扩区域或描述后再运行。",
         "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
         "lipsync_no_face": "{person, select, none {有人物在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。} other {人物 {person} 在用到的视频区间里没有出现脸。删除该人物的对白行，或换一帧重新识别后再运行。}}",
@@ -1401,8 +1419,22 @@
         "remove-bg": {
           "label": "去除背景"
         },
+        "extract": {
+          "label": "按名抠物体",
+          "prompt": "要抠出的东西，例如：红色的车；不写就抠主体"
+        },
         "upscale": {
-          "label": "放大"
+          "label": "放大",
+          "variant": {
+            "detail": "细节增强",
+            "natural": "自然质感",
+            "lossless": "无损（不重绘，可保留透明背景）"
+          },
+          "note": {
+            "detail": "放大时补出更多细节。",
+            "natural": "放大时保持自然的纹理和边缘。",
+            "lossless": "只提高分辨率，图片内容不变；透明背景可以保留。"
+          }
         },
         "inpaint": {
           "label": "局部修改",
@@ -1468,7 +1500,13 @@
       },
       "video": {
         "upscale": {
-          "label": "放大"
+          "label": "放大",
+          "variant": {
+            "standard": "标准",
+            "degraded": "劣化素材（模糊、压缩严重的视频）",
+            "creative": "创意（按提示词补细节，20 秒以内）"
+          },
+          "prompt": "想补出什么样的细节，可以不写"
         },
         "interpolate": {
           "label": "补帧"
@@ -1557,11 +1595,27 @@
             "remap": "变速对齐"
           }
         },
+        "retake": {
+          "label": "片段重拍"
+        },
         "transitions": {
           "label": "转场"
         },
         "translate": {
           "label": "视频翻译"
+        },
+        "restore": {
+          "label": "视频修复",
+          "prompt": "描述一下画面，可以不写",
+          "promptOldFilm": "写年代、地点和颜色，例如：1960 年代上海街头，傍晚，暖色"
+        },
+        "replace": {
+          "label": "人物替换",
+          "slot": {
+            "characters": "选 1 到 3 张角色图片"
+          },
+          "slotTitle": "角色图片（最多 {max} 张）",
+          "prompt": "可以不写；默认把角色放进视频，保持原始动作"
         }
       },
       "audio": {
@@ -1746,8 +1800,10 @@
         "imageTooLarge": "这张图片太大，这台设备上无法调色。",
         "sourceTooLargeToExpand": "这张图片已经到外扩能做的最大尺寸。",
         "ratioTooLarge": "超出外扩对这张图片能做的最大尺寸",
-        "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的{kind, select, video {视频} other {音频}}。",
+        "sourceTooLong": "这个工具只处理 {amount} {unit, select, seconds {秒} other {分钟}}以内的{kind, select, video {视频} other {音频}}。",
         "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
+        "sourceFormat": "这个工具只处理 {formats} 格式的文件。",
+        "noUsableFactor": "这张图片太大，用这种方式不能再放大。",
         "joinClips": "片段 · 按顺序拼接，可拖动调整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
@@ -1852,6 +1908,11 @@
         "trackingEstimate": "预计 {credits}",
         "trackingActual": "已消耗 {credits}",
         "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+        "retakeRange": "片段重拍的区间需在 {min}–{max} 秒之间。",
+        "retakeTooShort": "这个视频太短。片段重拍至少需要 {min} 秒。",
+        "retakeAspect": "片段重拍支持宽度是高度 {min}–{max} 倍的视频。",
+        "retakePromptMissing": "写一下这段区间里要发生什么。",
+        "retakePrompt": "这段区间里发生什么，例如：他看向镜头竖起大拇指，然后继续向右滑",
         "anchorOutsideRange": "请在区间内的帧上框出选区。",
         "expandTooLong": "外扩支持最长 {max} 秒的视频。",
         "expandTooLarge": "外扩后的视频长边最多 {max} 像素。",
@@ -3850,6 +3911,7 @@
       "ERASE": "擦除",
       "EXPAND": "外扩",
       "EXTEND": "延长",
+      "EXTRACT": "抠出",
       "FRAME": "抽帧",
       "FX": "音效",
       "GRID": "宫格",
@@ -3871,7 +3933,10 @@
       "PERCUSSION": "打击乐",
       "PITCH": "变调",
       "RELIGHT": "重新打光",
+      "REPLACE": "替换",
+      "RESTORE": "修复",
       "RESTYLE": "风格化",
+      "RETAKE": "重拍",
       "REVERB": "混响",
       "ROTATE": "旋转",
       "SKETCH": "涂鸦改图",

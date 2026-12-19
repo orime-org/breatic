@@ -12,12 +12,14 @@
 
 import { t, type TaskCreateInput } from '@breatic/shared';
 
+import type { KeyPlan } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
 import { toast } from '@web/lib/toast';
 import { canvasSessions, type CanvasSessionState } from '@web/stores/canvas-session';
 import { getRunning, runOnce, spaceTaskIntent, useRunning } from '@web/stores/task-actions-in-flight';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { relaxedRefusedHere } from '@web/spaces/canvas/generate/gateway-params';
 
 /** The three Generate panels. */
 type GeneratePanelKind = Extract<
@@ -63,16 +65,25 @@ export function useGenerating(spaceId: string, nodeId: string): boolean {
  * @param opts.nodeId - The node.
  * @param opts.panelKind - Which Generate panel the press came from.
  * @param opts.buildPayload - Builds the request body at the press.
+ * @param opts.keyPlan - The Project's key plan as the panel read it; a run asking relaxed moderation from mainland China
+ *   is stopped here (inner#2429). Required, so a panel that sends relaxed moderation cannot leave it out; one whose
+ *   request never carries it passes undefined.
  */
 export function submitGeneration(opts: {
   spaceId: string;
   nodeId: string;
   panelKind: GeneratePanelKind;
   buildPayload: () => TaskCreateInput;
+  keyPlan: KeyPlan | undefined;
 }): void {
   void runOnce(generateIntent(opts.spaceId, opts.nodeId), {
     scope: 'generate',
-    prepare: opts.buildPayload,
+    prepare: () => {
+      const body = opts.buildPayload();
+      if (!relaxedRefusedHere(body.params ?? {}, opts.keyPlan)) return body;
+      toast.warning(t('canvas.task.failure.relaxed_moderation_region'));
+      return null;
+    },
     // Once the server takes it, a failure line an earlier upload or tool left
     // on the node goes; the generation shows its progress in the task count.
     send: async (key, body: TaskCreateInput) => {

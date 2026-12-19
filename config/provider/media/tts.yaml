@@ -327,10 +327,10 @@ models:
   seed-audio-1.5:
     rejects:
       - when: $exists(images) and $exists(audios)
-        reason: 'OpenRouter Seed Audio 1.5 input_modalities image: "audio": "excluded" (a reference image cannot go with reference audio)'
+        reason: 'Seed Audio 1.5 input_modalities image: "audio": "excluded" (a reference image cannot go with reference audio)'
         source: https://openrouter.ai/bytedance-seed/seed-audio-1-5
       - when: voice_id != "auto" and ($exists(images) or $exists(audios))
-        reason: 'OpenRouter Seed Audio 1.5 voice: "references": "excluded" (a preset voice cannot go with input references)'
+        reason: 'Seed Audio 1.5 voice: "references": "excluded" (a preset voice cannot go with input references)'
         source: https://openrouter.ai/bytedance-seed/seed-audio-1-5
     upstreams:
       - upstream: wavespeed

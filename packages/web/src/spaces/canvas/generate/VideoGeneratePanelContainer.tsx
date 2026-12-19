@@ -37,7 +37,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import {
-  DRAFT_FINAL_MODEL,
+  finalModelOf,
   evaluateExecute,
   extractPromptText,
   storyboardSpec,
@@ -445,7 +445,8 @@ function VideoGeneratePanelBody({
   const stableLocked = useContentStable(lockedSentences);
   // The draft the node shows, which the strip at the top makes a final of (inner#2410).
   const nodeDraft = useContentStable(validDraft((nodes.find((n) => n.id === nodeId)?.data as { draft?: unknown } | undefined)?.draft));
-  const finalModel = catalog?.video.find((m) => m.name === DRAFT_FINAL_MODEL);
+  // The final model the draft names, a draft written before drafts named theirs being a Seedance 2.5 one (inner#2425).
+  const finalModel = nodeDraft === undefined ? undefined : catalog?.video.find((m) => m.name === finalModelOf(nodeDraft));
   const validDays = catalog?.draft_valid_days;
   const creditMultiplier = catalog?.credit_multiplier ?? 1;
 
@@ -729,6 +730,8 @@ function VideoGeneratePanelBody({
   const draftFinal = React.useMemo(
     () => (nodeDraft !== undefined && finalModel !== undefined && validDays !== undefined ? (
       <DraftFinalStrip
+        // A draft of another family offers another final: its strip starts over from that final's own resolution.
+        key={finalModel.name}
         projectId={projectId}
         spaceId={spaceId}
         nodeId={nodeId}
@@ -862,8 +865,10 @@ function VideoGeneratePanelBody({
       panelKind: 'generateVideo',
       // The same build a proposal card's run makes for this node (inner#2193).
       buildPayload: () => videoTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
+      keyPlan,
     });
   }, [
+    keyPlan,
     nodeId,
     projectId,
     spaceId,

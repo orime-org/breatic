@@ -23,7 +23,7 @@ const nodeTaskConfigSchema = z.object({
   run_step_sweep_ms: z.number().int().positive().default(60_000),
   /** How many such steps one round of that sweep releases at most. */
   run_step_sweep_batch_size: z.number().int().positive().default(200),
-  /** How many days after it finished a Seedance 2.5 draft can still be made into its final (inner#2410). */
+  /** How many days after it finished a draft can still be made into its final (inner#2410, inner#2425). */
   draft_valid_days: z.number().int().positive().default(14),
 });
 

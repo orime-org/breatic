@@ -1,0 +1,25 @@
+{
+  "model": "flux-3-video-upscale",
+  "upstream": "orime",
+  "model_id": "flux-3-video-upscale",
+  "runs": [
+    {
+      "params": {
+        "creativity": 1,
+        "upscale_factor": 2,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "flux-3-video-upscale",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "creativity": 1,
+          "upscale_factor": 2,
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

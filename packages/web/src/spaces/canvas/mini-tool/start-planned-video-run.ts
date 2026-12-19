@@ -50,7 +50,7 @@ export interface PlannedVideoPress extends PlannedVideoFacts { outputNodeIds: re
 type PlannedRecipe = MiniToolPlannedRequest['outputs'][number]['recipe'];
 /** The one output recipe each single-output planned video tool's request names (§10.4, §10.5 request rows). */
 const SINGLE_RECIPES: Record<Exclude<VideoToolId, 'video.extract-frames' | 'video.split'>, PlannedRecipe> = {
-  'video.remove-bg': { kind: 'remove-bg' }, 'video.erase': { kind: 'erase' }, 'video.expand': { kind: 'expand' },
+  'video.remove-bg': { kind: 'remove-bg' }, 'video.erase': { kind: 'erase' }, 'video.expand': { kind: 'expand' }, 'video.retake': { kind: 'retake' },
   'video.lip-sync': { kind: 'lip-sync' }, 'video.transitions': { kind: 'transitions' },
 };
 

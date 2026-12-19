@@ -52,6 +52,14 @@ describe('remove-bg, erase, expand and tracking configuration (execution design 
     });
   });
 
+  // inner#2262: its 4–30 s are the model's own catalog `duration`, read there by domain `retakeLimits`.
+  it('EX08 the segment retake block names Seedance and the shape of still it takes', () => {
+    expect(parsed().executions['video.retake']).toEqual({
+      container_class: 'MiniToolContainerStd4', precheck_seconds: 300, max_outputs: 1, max_outputs_per_job: 8,
+      model: { name: 'seedance-2.5-image-to-video', min_aspect: 0.4, max_aspect: 2.5 },
+    });
+  });
+
   it('EX06 the remover names its model and prepares its input on standard-4', () => {
     expect(parsed().executions['video.remove-bg']).toEqual({
       model: 'bria-fibo-video-background-remover', preparation: { container_class: 'MiniToolContainerStd4', precheck_seconds: 300 },
@@ -67,7 +75,7 @@ describe('remove-bg, erase, expand and tracking configuration (execution design 
     expect((miniToolsConfigSchema.parse(bare) as unknown as Raw).encoding.reverse_buffer_bytes).toBe(2_147_483_648);
   });
 
-  it.each([['the erase model', 'video.erase'], ['the expand model', 'video.expand']])('EX05 the schema refuses vendor seconds written into %s', (_, tool) => {
+  it.each([['the erase model', 'video.erase'], ['the expand model', 'video.expand'], ['the retake model', 'video.retake']])('EX05 the schema refuses vendor seconds written into %s', (_, tool) => {
     expect(miniToolsConfigSchema.safeParse(raw()).success).toBe(true);
     const broken = raw();
     (broken.executions[tool]!.model as Record<string, unknown>).max_seconds = 5;

@@ -243,8 +243,10 @@
       "unavailable": "このツールは現在利用できません。",
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
-      "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+      "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
       "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
+      "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+      "resultTooLarge": "この画像は大きすぎるため、この倍率では拡大できません。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、結合できません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
       "runTooLong": "この動画は 1 回の実行で処理するには長すぎます（エンコードジョブが {max} 個を超えます）。出力を減らすか短くしてください。",
@@ -253,6 +255,10 @@
       "sourceUnsupported": "この動画はこのツールにまだ対応していません。",
       "tooManyOutputs": "1 回の実行で作成できる結果は最大 {max} 個です。",
       "eraseRange": "消去する範囲は {min}〜{max} 秒にしてください。",
+      "retakeRange": "区間の撮り直しの範囲は {min}〜{max} 秒にしてください。",
+      "retakeTooShort": "この動画は短すぎます。区間の撮り直しには {min} 秒以上が必要です。",
+      "retakeAspect": "区間の撮り直しに使えるのは、幅が高さの {min}〜{max} 倍の動画です。",
+      "retakePromptMissing": "この範囲で何が起こるかを書いてください。",
       "anchorOutsideRange": "選択したフレームが消去範囲の外にあります。範囲内のフレームで選択してください。",
       "trackingRunning": "追跡はまだ実行中です。完了してから再度お試しください。",
       "trackingStale": "追跡結果が現在の選択範囲と一致しなくなりました。選択範囲をもう一度追跡してください。",
@@ -1103,7 +1109,16 @@
         "vocal_gender": "ボーカルの性別",
         "max_mode": "最高音質モード",
         "continue_at": "続きの開始位置",
-        "draft": "ドラフト"
+        "draft": "ドラフト",
+        "desired_increase": "倍率",
+        "upscale_factor": "倍率",
+        "preserve_alpha": "背景透過を保持",
+        "force_background_removal": "輪郭を整える",
+        "autocrop": "オブジェクトの大きさにトリミング",
+        "repair": "修復内容",
+        "fps": "フレームレート",
+        "save_audio": "元の音を保持",
+        "method": "方式"
       },
       "paramField": {
         "speaker": "名前",
@@ -1184,7 +1199,7 @@
       "draftFinal": {
         "title": "ドラフトから本番を作成",
         "execute": "本番を作成",
-        "note": "ドラフトのプロンプト、参照素材、長さ、比率、音声をそのまま使います",
+        "note": "{model} で本番を作成し、ドラフトのプロンプト、参照素材、長さ、比率、音声をそのまま使います",
         "expired": "ドラフトの期限が切れました。新しいドラフトを作成してください。"
       },
       "force": {
@@ -1356,6 +1371,7 @@
         "input_refused": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
         "model_not_configured": "この環境では {model} がまだ設定されていません。{envVars} の設定が必要です。",
         "relaxed_moderation_not_allowed": "審査の緩和は契約済みのエンタープライズアカウント専用のため、実行されませんでした。",
+        "relaxed_moderation_region": "中国本土のユーザーは審査の緩和を使用できません",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。API キー設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。API キー設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでの呼び出しに失敗しました。API キー設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} がスタジオ管理者のキーを無効として拒否しました。スタジオ管理者にキーの変更を依頼してください。} no_balance {スタジオ管理者の {upstream} のキーの残高が不足しています。スタジオ管理者に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} はスタジオ管理者のキーでこのモデルを提供していません。スタジオ管理者に別のアップストリームを選ぶよう依頼してください。} rate_limited {{upstream} がスタジオ管理者のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {スタジオ管理者の {upstream} のキーでの呼び出しに失敗しました。スタジオ管理者に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。API キー設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。API キー設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでの呼び出しに失敗しました。API キー設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使ったスタジオ管理者のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったスタジオ管理者の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
         "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
@@ -1365,6 +1381,8 @@
         "track_missing": "{track, select, speaker {この音声には話し声がありません。} sfx {この音声には効果音がありません。} bgm {この音声には音楽がありません。} other {この音声にはこの種類のトラックがありません。}}",
         "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
         "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
+        "retake_rejected": "モデルがこの範囲またはプロンプトを受け付けませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}範囲かプロンプトを変えてから、もう一度実行してください。",
+        "retake_model_failed": "モデルがこの範囲を生成できませんでした。{said, select, none {} other {モデルのメッセージ：「{said}」。}}もう一度実行してください。",
         "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張する部分か説明を変えて、もう一度実行してください。",
         "tracking_empty": "選択範囲が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
         "lipsync_no_face": "{person, select, none {この実行で使用する動画の範囲で顔が見つからない人物がいます。その人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。} other {この実行で使用する動画の範囲で人物 {person} の顔が見つかりません。この人物のセリフ行を削除するか、別のフレームで再検出してから、もう一度実行してください。}}",
@@ -1401,8 +1419,22 @@
         "remove-bg": {
           "label": "背景を削除"
         },
+        "extract": {
+          "label": "名前で切り抜き",
+          "prompt": "切り抜くもの（例：赤い車）。空欄なら主な被写体"
+        },
         "upscale": {
-          "label": "アップスケール"
+          "label": "アップスケール",
+          "variant": {
+            "detail": "細部強化",
+            "natural": "自然な質感",
+            "lossless": "ロスレス（描き直さず、背景透過を保持）"
+          },
+          "note": {
+            "detail": "拡大時に細部を補います。",
+            "natural": "拡大時に自然な質感と輪郭を保ちます。",
+            "lossless": "解像度だけを上げ、画像の内容は変わりません。背景透過も保持できます。"
+          }
         },
         "inpaint": {
           "label": "部分修正",
@@ -1468,7 +1500,13 @@
       },
       "video": {
         "upscale": {
-          "label": "アップスケール"
+          "label": "アップスケール",
+          "variant": {
+            "standard": "標準",
+            "degraded": "劣化素材（ぼやけや強い圧縮のある動画）",
+            "creative": "クリエイティブ（プロンプトで細部を補う、20 秒以内）"
+          },
+          "prompt": "補いたい細部（任意）"
         },
         "interpolate": {
           "label": "フレーム補間"
@@ -1557,11 +1595,27 @@
             "remap": "速度で合わせる"
           }
         },
+        "retake": {
+          "label": "区間の撮り直し"
+        },
         "transitions": {
           "label": "トランジション"
         },
         "translate": {
           "label": "動画を翻訳"
+        },
+        "restore": {
+          "label": "動画修復",
+          "prompt": "画面の内容（任意）",
+          "promptOldFilm": "年代・場所・色を書いてください。例：1960 年代の上海の街角、夕方、暖色"
+        },
+        "replace": {
+          "label": "人物置き換え",
+          "slot": {
+            "characters": "キャラクターの画像を 1〜3 枚選んでください"
+          },
+          "slotTitle": "キャラクター画像（最大 {max} 枚）",
+          "prompt": "任意。空欄ならデフォルトで、キャラクターを元の動きのまま動画に入れます"
         }
       },
       "audio": {
@@ -1746,8 +1800,10 @@
         "imageTooLarge": "この画像は大きすぎるため、この端末では色調整できません。",
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "この画像は拡張できる最大サイズを超えます",
-        "sourceTooLong": "このツールは {minutes} 分以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
+        "sourceTooLong": "このツールは {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
         "sourceTooLarge": "このツールは {size} 以内のファイルのみ処理できます。",
+        "sourceFormat": "このツールは {formats} 形式のファイルのみ処理できます。",
+        "noUsableFactor": "この画像は大きすぎるため、この方法では拡大できません。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
         "joinTotal": "≈ {seconds} 秒",
@@ -1852,6 +1908,11 @@
         "trackingEstimate": "見積 {credits}",
         "trackingActual": "消費 {credits}",
         "eraseRange": "消去する範囲は {min}〜{max} 秒にしてください。",
+        "retakeRange": "区間の撮り直しの範囲は {min}〜{max} 秒にしてください。",
+        "retakeTooShort": "この動画は短すぎます。区間の撮り直しには {min} 秒以上が必要です。",
+        "retakeAspect": "区間の撮り直しに使えるのは、幅が高さの {min}〜{max} 倍の動画です。",
+        "retakePromptMissing": "この範囲で何が起こるかを書いてください。",
+        "retakePrompt": "この範囲で起こること。例：カメラを見て親指を立て、そのまま右へ滑っていく",
         "anchorOutsideRange": "範囲内のフレームで選択範囲を指定してください。",
         "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
         "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。",
@@ -3850,6 +3911,7 @@
       "ERASE": "消去",
       "EXPAND": "拡張",
       "EXTEND": "延長",
+      "EXTRACT": "切り抜き",
       "FRAME": "フレーム",
       "FX": "効果音",
       "GRID": "グリッド",
@@ -3871,7 +3933,10 @@
       "PERCUSSION": "パーカッション",
       "PITCH": "ピッチ",
       "RELIGHT": "ライティング",
+      "REPLACE": "置き換え",
+      "RESTORE": "修復",
       "RESTYLE": "スタイル変換",
+      "RETAKE": "撮り直し",
       "REVERB": "リバーブ",
       "ROTATE": "回転",
       "SKETCH": "スケッチ",

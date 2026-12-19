@@ -58,6 +58,16 @@ interface ParamSliderRowProps {
 }
 
 /**
+ * Where a range that runs both ways around zero fills from: zero, so a neutral value shows no fill.
+ * @param min - The range's lowest value.
+ * @param max - The range's highest value.
+ * @returns Zero for a range across zero, otherwise undefined (the fill starts at the low end).
+ */
+export function zeroOriginOf(min: number, max: number): number | undefined {
+  return min < 0 && max > 0 ? 0 : undefined;
+}
+
+/**
  * One numeric param as a slider, written to the document once per gesture
  * ({@link useSliderGesture}).
  * @param root0 - Props.

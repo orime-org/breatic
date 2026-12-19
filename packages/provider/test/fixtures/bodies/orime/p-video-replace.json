@@ -1,0 +1,33 @@
+{
+  "model": "p-video-replace",
+  "upstream": "orime",
+  "model_id": "p-video-replace",
+  "runs": [
+    {
+      "params": {
+        "fps": "original",
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p",
+        "save_audio": true,
+        "video": "https://example.com/video.mp4"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "model": "p-video-replace",
+        "input": {
+          "prompt": "a red fox running through fresh snow at dawn",
+          "fps": "original",
+          "images": [
+            "https://example.com/images.png"
+          ],
+          "resolution": "720p",
+          "save_audio": true,
+          "video": "https://example.com/video.mp4"
+        }
+      }
+    }
+  ],
+  "steps": []
+}

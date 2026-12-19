@@ -182,7 +182,7 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
 }
 
 /**
- * Whether a control is the Seedance 2.5 draft switch, which the popover draws first (inner#2410).
+ * Whether a control is the draft switch, which the popover draws first (inner#2410, inner#2425).
  * @param control - The control.
  * @returns True for the draft switch.
  */

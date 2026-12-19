@@ -72,7 +72,7 @@ const MATERIALS: MaterialTable = new Map<string, MaterialFacts | "missing">([
 
 const T2I = "nano-banana-2";
 const EDIT = "nano-banana-pro-edit-ultra";
-const MUSE = "muse-image-edit";
+const MUSE = "muse-image-2-edit";
 const HEAD = "omnihuman-1.5";
 const SCORE = "sonilo-video-to-music";
 const SONG = "mureka-v9.5-generate-song";
@@ -239,8 +239,8 @@ function NOTES(count: number): (typeof NOTE)[] {
   return Array.from({ length: count }, () => NOTE);
 }
 
-/** The values Muse Image Edit has a control for. */
-const MUSE_SETTABLE = ["aspect_ratio"];
+/** The values Muse Image 2 edit has a control for. */
+const MUSE_SETTABLE = ["aspect_ratio", "resolution"];
 
 /** A note to generate a node first. */
 const GEN_FIRST = { slot: { kind: "note" as const, label: "Generate Still first" } };

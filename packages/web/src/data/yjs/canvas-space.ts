@@ -407,12 +407,19 @@ function modelPickFields(
   model: string,
   paramsByModel: Record<string, Record<string, unknown>>,
 ): { model: string; paramsByModel: Record<string, Record<string, unknown>>; modelByMode: Record<string, string> } {
-  const prev = data.get('modelByMode');
-  const base =
-    prev != null && typeof prev === 'object'
-      ? (prev as Record<string, string>)
-      : {};
-  return { model, paramsByModel, modelByMode: { ...base, [mode]: model } };
+  return { model, paramsByModel, modelByMode: modelByModeWith(data.get('modelByMode'), mode, model) };
+}
+
+/**
+ * A node's per-mode model memory once a model is picked for a mode.
+ * @param prev - The node's `modelByMode` as stored, which may be missing.
+ * @param mode - The mode.
+ * @param model - The picked model.
+ * @returns The memory with the pick under the mode.
+ */
+export function modelByModeWith(prev: unknown, mode: string, model: string): Record<string, string> {
+  const base = prev != null && typeof prev === 'object' ? (prev as Record<string, string>) : {};
+  return { ...base, [mode]: model };
 }
 
 /** Who made a canvas document's writes, as far as the canvas needs to know. */
@@ -1610,7 +1617,7 @@ export function setNodeExtractedText(
  *   cell (inner#2037), which come back as the node's strip with that cell marked. Anything else leaves no strip.
  * @param restored.run.results - The run's cells as the node carried them.
  * @param restored.run.resultIndex - The row's own cell among them.
- * @param restored.run.draft - The Seedance 2.5 draft the row's result is (inner#2410), written back as the node's draft.
+ * @param restored.run.draft - The draft the row's result is (inner#2410, inner#2425), written back as the node's draft.
  * @param restored.sourceAnimation - For a replacement (inner#2329): the Motion link that belongs to the new content,
  *   or null when it has none. Left out, the node's link is left as it is.
  */
@@ -1706,7 +1713,7 @@ export function selectNodeResult(projectId: string, spaceId: string, nodeId: str
 }
 
 /**
- * Write the Seedance 2.5 draft a node's shown result is, or take it away when that result is none (inner#2410).
+ * Write the draft a node's shown result is, or take it away when that result is none (inner#2410, inner#2425).
  * @param data - The node's data map.
  * @param draft - The shown result's draft info, as stored; anything that is no draft removes the field.
  */

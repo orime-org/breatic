@@ -1,0 +1,70 @@
+{
+  "source": "https://api.wavespeed.ai/api/v3/models",
+  "fields": {
+    "aspect_ratio": [
+      {
+        "type": "string",
+        "enum": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4",
+          "21:9"
+        ],
+        "default": "16:9"
+      }
+    ],
+    "duration": [
+      {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 30,
+        "default": 5
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string",
+        "maxLength": 10000
+      }
+    ],
+    "reference_audios": [
+      {
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ],
+    "reference_images": [
+      {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ]
+  },
+  "required": [
+    "prompt",
+    "reference_images"
+  ]
+}

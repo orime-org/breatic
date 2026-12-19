@@ -164,6 +164,44 @@ models:
         values: ["auto", "transparent", "opaque"]
         fill: "panel"
 
+  - name: "muse-image-2-text-to-image"
+    display_name: "Muse Image 2"
+    variant: "Text-to-Image"
+    mode: "t2i"
+    takes_prompt: true
+    tier: "optional"
+    description: "Clean text, consistent people & products"
+    guide: "Meta's newest image model: clean lettering and people and products that stay recognizable, at 1K or 2K in 11 shapes from 1:4 to 4:1."
+    usage:
+      strengths: "Meta says this is its most capable image model, with clean lettering, and people and products that stay recognizable across images. It pairs with Meta's video model: create the look as an image, then bring it to life as video."
+      limits: "11 shapes from 1:4 to 4:1. Output is 1K or 2K. Every call is non-deterministic, and exact text rendering varies run to run."
+      inputs: {}
+      prompt: "Describe the picture: subject, setting, style and any lettering, keeping baked-in text short."
+      sources:
+        - "https://dev.meta.ai/docs/muse-image.md"
+        - "https://wavespeed.ai/models/meta/muse-image-2/text-to-image"
+        - "https://openrouter.ai/meta/muse-image-2"
+    generation_time: 120
+    icon: "meta"
+    params:
+      aspect_ratio:
+        description: "Output aspect ratio"
+        default: "1:1"
+        values: ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "9:21", "4:1", "1:4"]
+        fill: "panel"
+      resolution:
+        description: "Output resolution"
+        default: "2k"
+        values: ["1k", "2k"]
+        value_labels: {"1k": "1K", "2k": "2K"}
+        fill: "panel"
+      output_format:
+        description: "Output file format"
+        default: "png"
+        values: ["webp", "png", "jpeg"]
+        fill: "none"
+        note: "our default: png (lossless, keeps alpha)"
+
   - name: "grok-imagine-image-v2.0-text-to-image"
     display_name: "Grok Imagine Image 2.0"
     mode: "t2i"
@@ -836,24 +874,25 @@ models:
         values: ["auto", "transparent", "opaque"]
         fill: "panel"
 
-  - name: "muse-image-edit"
-    display_name: "Muse Image"
+  - name: "muse-image-2-edit"
+    display_name: "Muse Image 2"
+    variant: "Edit"
     mode: "i2i"
     takes_prompt: true
     tier: "optional"
-    description: "A different house look, 7 refs + 3 style"
-    guide: "Meta's instruction editing and many-reference composition, which may redraw the layout instead of copying inputs exactly; output up to 1600px."
+    description: "Consistent people, 7 refs + 3 style"
+    guide: "Meta's newest image model editing or combining up to 10 pictures, at 1K or 2K, in the input's shape or 11 shapes from 1:4 to 4:1."
     usage:
-      strengths: "Meta says Muse Image edits with precision, changing exactly what the user asks for, and maintains coherence across editing turns. It composes elements from many input reference images, including people, objects, clothing, styles and environments, mapping out the full layout before drawing. It bakes short, legible lettering into the image, at up to 1600px."
-      limits: "On a multi-input compose it can rearrange the layout and redraw contents rather than reproduce the inputs exactly. Every call is non-deterministic, and exact text rendering varies run to run. The size setting is reduced to a ratio, not exact pixels. WaveSpeed takes 1 to 10 input images."
+      strengths: "Meta says this model edits and combines up to 10 input images, keeping people and products recognizable across images, with clean lettering, and each picture can be named in the prompt."
+      limits: "Up to 10 input images in all. 11 shapes from 1:4 to 4:1; Auto keeps the first image's shape. Output is 1K or 2K. Every call is non-deterministic."
       inputs:
-        images: "The pictures to edit or compose. The model looks at what is in each input and maps out the full layout; several inputs are blended into one scene, such as a subject from one dropped into the setting of another."
-        style_images: "Style references. Meta lists styles among the elements Muse Image composes from input reference images."
-      prompt: "An edit instruction; changes stay scoped to what you ask for. For compositions, steer the layout in the prompt and say what to take from each reference. Keep baked-in text short and state numbers explicitly."
+        images: "The pictures to edit or combine."
+        style_images: "Style references whose look the result takes."
+      prompt: "Say what to change, or what to take from each picture, and how to combine them."
       sources:
-        - "https://ai.meta.com/blog/introducing-muse-image-muse-video-msl/"
-        - "https://dev.meta.ai/resources/blog/build-with-muse-Image"
-        - "https://wavespeed.ai/models/meta/muse-image/edit"
+        - "https://dev.meta.ai/docs/muse-image.md"
+        - "https://wavespeed.ai/models/meta/muse-image-2/edit"
+        - "https://openrouter.ai/meta/muse-image-2"
     generation_time: 120
     icon: "meta"
     params:
@@ -861,7 +900,7 @@ models:
         description: "Output aspect ratio"
         default: "auto"
         absent_value: "auto"
-        values: ["auto", "21:9", "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16"]
+        values: ["auto", "1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "9:21", "4:1", "1:4"]
         fill: "panel"
       images:
         description: "Images to edit"
@@ -871,7 +910,7 @@ models:
         max_items: 7
         accepts: "image"
         fill: "pool"
-        mention: "image {n}"
+        mention: "@Image{n}"
       style_images:
         description: "Style reference images"
         default: null
@@ -882,6 +921,12 @@ models:
         optional: true
         joins: "images"
         prompt_note: "Style references: {list}. Apply their style to the result."
+      resolution:
+        description: "Output resolution"
+        default: "2k"
+        values: ["1k", "2k"]
+        value_labels: {"1k": "1K", "2k": "2K"}
+        fill: "panel"
       output_format:
         description: "Output file format"
         default: "png"
@@ -1207,6 +1252,112 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        fill: "tool"
+
+  - name: "bria-extract-object"
+    display_name: "Bria Extract Object"
+    mode: "extract"
+    takes_prompt: true
+    tier: "internal"
+    description: "Cuts out the one thing you name"
+    guide: "Cuts one named object out of a picture onto a transparent background; with no name it cuts out the main subject."
+    usage:
+      strengths: "Bria's endpoint takes the image and a natural-language description of the object to extract, such as the red car, and returns it on a transparent background. An extra background-removal step can clean up remaining background and edge transparency, and the canvas can be tightened to the object."
+      limits: "Bria's documentation says an object it cannot find comes back as the original image. Input size and format limits are not stated on the endpoint page."
+      inputs: {}
+      prompt: "Names the object to cut out; empty cuts out the main subject."
+      sources:
+        - "https://wavespeed.ai/models/bria/extract-object/llms.txt"
+        - "https://fal.ai/models/bria/extract-object/llms.txt"
+    generation_time: 18
+    icon: "bria"
+    params:
+      autocrop:
+        description: "Crop the result to the object"
+        default: false
+        values: [true, false]
+        fill: "tool"
+      force_background_removal:
+        description: "Run an extra pass that cleans the background and edges"
+        default: false
+        values: [true, false]
+        fill: "tool"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "tool"
+
+  - name: "clarity-flux-upscaler"
+    display_name: "Clarity Flux Upscaler"
+    mode: "upscale"
+    takes_prompt: false
+    tier: "internal"
+    description: "Bigger, with natural texture"
+    guide: "Enlarges a picture to a target size with natural texture; creativity trades faithfulness for added detail."
+    usage:
+      strengths: "Clarity AI's Flux-based upscaler sizes the output by target megapixels from 1 to 64. Creativity runs from -10 to 10: negative stays strict to the source, positive lets the model add detail."
+      limits: "Output is capped at 64 megapixels. The endpoint's introduction mentions prompts and LoRA, but its parameter table takes only the image, the target size and creativity."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://wavespeed.ai/models/clarity-ai/flux-upscaler/llms.txt"
+    generation_time: 70
+    icon: "clarity"
+    params:
+      creativity:
+        description: "Below zero stays closer to the source, above zero adds generated detail"
+        default: 0
+        min: -10
+        max: 10
+        step: 1
+        value_labels: {-10: "Closer to source", 10: "More detail"}
+        fill: "tool"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "tool"
+      target_megapixels:
+        description: "Output size in megapixels"
+        default: 4
+        min: 1
+        max: 64
+        fill: "tool"
+
+  - name: "bria-increase-resolution"
+    display_name: "Bria Increase Resolution"
+    mode: "upscale"
+    takes_prompt: false
+    tier: "internal"
+    description: "Bigger without repainting"
+    guide: "Doubles or quadruples a picture's size without repainting it, keeping transparency."
+    usage:
+      strengths: "Bria's endpoint multiplies the resolution by 2 or 4 and can keep fully and partly transparent areas of the source."
+      limits: "The result is at most 8192 by 8192 pixels in total area. Turning transparency off makes the result fully opaque; it has no effect on a picture with no alpha channel."
+      inputs: {}
+      prompt: "Takes no prompt."
+      sources:
+        - "https://wavespeed.ai/models/bria/increase-resolution/llms.txt"
+    generation_time: 11
+    icon: "bria"
+    params:
+      desired_increase:
+        description: "How many times larger"
+        default: 2
+        values: [2, 4]
+        value_labels: {2: "2x", 4: "4x"}
+        max_result_pixels: 67108864
+        fill: "tool"
+      image:
+        description: "Source image"
+        default: null
+        accepts: "image"
+        fill: "tool"
+      preserve_alpha:
+        description: "Keep transparent areas"
+        default: true
+        values: [true, false]
         fill: "tool"
 
   - name: "bria-genfill"

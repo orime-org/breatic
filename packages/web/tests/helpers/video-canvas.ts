@@ -291,6 +291,7 @@ export interface Probe {
     width?: number;
     height?: number;
     pix_fmt?: string;
+    avg_frame_rate?: string;
     duration?: string;
     tags?: Record<string, string>;
   }[];

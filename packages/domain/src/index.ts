@@ -131,7 +131,7 @@ export {
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export { admitGenerationRequest, recordJobId } from "@domain/task/generation-admission.service.js";
-export { draftEstimateOf, draftRefOf, RESULT_STEP, storedClipSeconds, type DraftEstimate } from "@domain/task/seedance-draft.js";
+export { draftEstimateOf, draftRefOf, RESULT_STEP, storedClipSeconds, type DraftEstimate } from "@domain/task/draft.js";
 export { reportRefusal } from "@domain/task/admission-refusal.js";
 export { admitGeneration } from "@domain/task/admit-generation.js";
 export {
@@ -422,6 +422,7 @@ export {
   endMiniToolModelStep, listUnresolvedMiniToolModelSteps, type EndMiniToolModelStepInput,
 } from "@domain/mini-tool/model-step.service.js";
 export { modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
+export { retakeLimits } from "@domain/mini-tool/retake-admission.js";
 export { miniToolStepStateSchema } from "@domain/mini-tool/upstream-step.types.js";
 
 export * as miniToolExecutionService from "@domain/mini-tool/execution.service.js";

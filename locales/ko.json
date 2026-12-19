@@ -243,8 +243,10 @@
       "unavailable": "이 도구는 지금 사용할 수 없습니다.",
       "invalidParam": "\"{name}\" 값은 이 도구에서 지원하지 않습니다.",
       "foreignSource": "이 파일은 처리할 수 없습니다.",
-      "sourceTooLong": "이 도구는 {minutes}분 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
+      "sourceTooLong": "이 도구는 {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
       "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
+      "sourceFormat": "이 도구는 {formats} 형식의 파일만 처리합니다.",
+      "resultTooLarge": "이 이미지는 너무 커서 이 배율로 확대할 수 없습니다.",
       "clipsTooLarge": "이 클립들은 합친 크기가 너무 커서 이어 붙일 수 없습니다.",
       "joinClipCount": "이어 붙이기는 클립 2~{max}개까지 할 수 있습니다.",
       "runTooLong": "이 동영상은 한 번의 실행으로 처리하기에 너무 깁니다(인코딩 작업이 {max}개를 넘습니다). 출력 수를 줄이거나 더 짧게 해 주세요.",
@@ -253,6 +255,10 @@
       "sourceUnsupported": "이 도구는 아직 이 동영상을 지원하지 않습니다.",
       "tooManyOutputs": "한 번 실행에 결과를 최대 {max}개까지 만들 수 있습니다.",
       "eraseRange": "지우기 구간은 {min}~{max}초여야 합니다.",
+      "retakeRange": "구간 재촬영의 구간은 {min}~{max}초여야 합니다.",
+      "retakeTooShort": "동영상이 너무 짧습니다. 구간 재촬영에는 최소 {min}초가 필요합니다.",
+      "retakeAspect": "구간 재촬영은 너비가 높이의 {min}~{max}배인 동영상을 지원합니다.",
+      "retakePromptMissing": "이 구간에서 일어날 일을 적어 주세요.",
       "anchorOutsideRange": "선택한 프레임이 지우기 구간 밖에 있습니다. 구간 안의 프레임에서 선택하세요.",
       "trackingRunning": "추적이 아직 실행 중입니다. 완료된 후 다시 시도하세요.",
       "trackingStale": "추적 결과가 현재 선택 영역과 더 이상 일치하지 않습니다. 선택 영역을 다시 추적하세요.",
@@ -1103,7 +1109,16 @@
         "vocal_gender": "보컬 성별",
         "max_mode": "최고 음질 모드",
         "continue_at": "이어서 시작할 위치",
-        "draft": "초안"
+        "draft": "초안",
+        "desired_increase": "배율",
+        "upscale_factor": "배율",
+        "preserve_alpha": "투명 배경 유지",
+        "force_background_removal": "가장자리 정리",
+        "autocrop": "개체 크기로 자르기",
+        "repair": "복원 유형",
+        "fps": "프레임 레이트",
+        "save_audio": "원본 소리 유지",
+        "method": "방식"
       },
       "paramField": {
         "speaker": "이름",
@@ -1184,7 +1199,7 @@
       "draftFinal": {
         "title": "초안으로 최종본 만들기",
         "execute": "최종본 만들기",
-        "note": "초안의 프롬프트, 참조 소재, 길이, 비율, 오디오를 그대로 사용합니다",
+        "note": "{model}(으)로 최종본을 만들고 초안의 프롬프트, 참조 소재, 길이, 비율, 오디오를 그대로 사용합니다",
         "expired": "초안이 만료되었습니다. 새 초안을 만드세요."
       },
       "force": {
@@ -1356,6 +1371,7 @@
         "input_refused": "{model}은(는) 현재 설정으로 실행할 수 없습니다. 설정을 바꾸거나 다른 모델을 선택하세요.",
         "model_not_configured": "이 배포에는 {model}이(가) 아직 설정되지 않았습니다. {envVars}을(를) 설정해야 합니다.",
         "relaxed_moderation_not_allowed": "완화된 심사는 계약한 엔터프라이즈 계정 전용이라 실행되지 않았습니다.",
+        "relaxed_moderation_region": "중국 본토 사용자는 완화된 심사를 사용할 수 없습니다",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream}에서 내 키가 잘못되었다며 거부했습니다. 자체 키 설정에서 키를 바꾸세요.} no_balance {내 {upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 내 키로 이 모델을 제공하지 않습니다. 자체 키 설정에서 다른 업스트림을 선택하세요.} rate_limited {{upstream}에서 내 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {내 {upstream} 키로 보낸 요청이 실패했습니다. 자체 키 설정에서 확인하세요.}}} admin {{keyReason, select, invalid {{upstream}에서 스튜디오 관리자의 키가 잘못되었다며 거부했습니다. 스튜디오 관리자에게 키 변경을 요청하세요.} no_balance {스튜디오 관리자의 {upstream} 키 잔액이 부족합니다. 스튜디오 관리자에게 {upstream} 충전을 요청하세요.} model_not_found {{upstream}에서 스튜디오 관리자의 키로 이 모델을 제공하지 않습니다. 스튜디오 관리자에게 다른 업스트림 선택을 요청하세요.} rate_limited {{upstream}에서 스튜디오 관리자의 키 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {스튜디오 관리자의 {upstream} 키로 보낸 요청이 실패했습니다. 스튜디오 관리자에게 확인을 요청하세요.}}} other {{keyReason, select, invalid {{upstream}에서 키가 잘못되었다며 거부했습니다. 자체 키 설정에서 키를 바꾸세요.} no_balance {{upstream} 키의 잔액이 부족합니다. {upstream}에서 충전하세요.} model_not_found {{upstream}에서 이 키로 이 모델을 제공하지 않습니다. 자체 키 설정에서 다른 업스트림을 선택하세요.} rate_limited {{upstream}에서 이 키의 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.} other {{upstream} 키로 보낸 요청이 실패했습니다. 자체 키 설정에서 확인하세요.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {이 실행에 쓴 내 키가 바뀌었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 내 {upstream} 키가 바뀌었거나 삭제되었습니다. 다시 실행하세요.}}} admin {{upstream, select, none {이 실행에 쓴 스튜디오 관리자의 키가 바뀌었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 스튜디오 관리자의 {upstream} 키가 바뀌었거나 삭제되었습니다. 다시 실행하세요.}}} other {{upstream, select, none {이 실행에 쓴 키가 바뀌었거나 삭제되었습니다. 다시 실행하세요.} other {이 실행에 쓴 {upstream} 키가 바뀌었거나 삭제되었습니다. 다시 실행하세요.}}}}",
         "upstream_unavailable": "{upstream}에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
@@ -1365,6 +1381,8 @@
         "track_missing": "{track, select, speaker {이 오디오에는 음성이 없습니다.} sfx {이 오디오에는 효과음이 없습니다.} bgm {이 오디오에는 음악이 없습니다.} other {이 오디오에는 이 종류의 트랙이 없습니다.}}",
         "erase_rejected": "모델이 이 구간이나 선택 영역을 받지 않았습니다. 구간이나 선택 영역을 바꾼 뒤 다시 실행하세요.",
         "erase_mismatch": "모델이 돌려준 프레임 수가 구간과 맞지 않습니다. 다른 구간을 선택해 다시 실행하세요.",
+        "retake_rejected": "모델이 이 구간이나 프롬프트를 받지 않았습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 구간이나 프롬프트를 바꾼 뒤 다시 실행하세요.",
+        "retake_model_failed": "모델이 이 구간을 생성하지 못했습니다.{said, select, none {} other { 모델 메시지: “{said}”.}} 다시 실행하세요.",
         "expand_rejected": "모델이 이 확장을 받지 않았습니다. 확장 영역이나 설명을 바꾼 뒤 다시 실행하세요.",
         "tracking_empty": "선택 영역을 동영상에서 찾지 못했습니다. 선택 영역이나 설명을 바꾼 뒤 다시 추적하세요.",
         "lipsync_no_face": "{person, select, none {동영상에서 사용하는 구간에 얼굴이 보이지 않는 인물이 있습니다. 그 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.} other {동영상에서 사용하는 구간에 인물 {person}의 얼굴이 보이지 않습니다. 이 인물의 대사 행을 삭제하거나 다른 프레임에서 다시 감지한 뒤 다시 실행하세요.}}",
@@ -1401,8 +1419,22 @@
         "remove-bg": {
           "label": "배경 제거"
         },
+        "extract": {
+          "label": "이름으로 잘라내기",
+          "prompt": "잘라낼 대상(예: 빨간 차). 비워 두면 주요 피사체"
+        },
         "upscale": {
-          "label": "업스케일"
+          "label": "업스케일",
+          "variant": {
+            "detail": "디테일 강화",
+            "natural": "자연스러운 질감",
+            "lossless": "무손실(다시 그리지 않고 투명 배경 유지)"
+          },
+          "note": {
+            "detail": "확대하면서 디테일을 더합니다.",
+            "natural": "확대하면서 자연스러운 질감과 가장자리를 유지합니다.",
+            "lossless": "해상도만 높이고 이미지 내용은 그대로입니다. 투명 배경도 유지할 수 있습니다."
+          }
         },
         "inpaint": {
           "label": "부분 수정",
@@ -1468,7 +1500,13 @@
       },
       "video": {
         "upscale": {
-          "label": "업스케일"
+          "label": "업스케일",
+          "variant": {
+            "standard": "표준",
+            "degraded": "열화 영상(흐릿하거나 압축이 심한 영상)",
+            "creative": "크리에이티브(프롬프트로 디테일 추가, 20초 이내)"
+          },
+          "prompt": "더할 디테일(선택)"
         },
         "interpolate": {
           "label": "프레임 보간"
@@ -1557,11 +1595,27 @@
             "remap": "속도로 맞추기"
           }
         },
+        "retake": {
+          "label": "구간 재촬영"
+        },
         "transitions": {
           "label": "전환"
         },
         "translate": {
           "label": "동영상 번역"
+        },
+        "restore": {
+          "label": "동영상 복원",
+          "prompt": "화면 내용(선택)",
+          "promptOldFilm": "시대, 장소, 색을 적어 주세요. 예: 1960년대 상하이 거리, 해 질 녘, 따뜻한 색"
+        },
+        "replace": {
+          "label": "인물 바꾸기",
+          "slot": {
+            "characters": "캐릭터 이미지를 1~3장 선택하세요"
+          },
+          "slotTitle": "캐릭터 이미지(최대 {max}장)",
+          "prompt": "선택 사항. 비워 두면 기본으로 원본 동작 그대로 캐릭터를 동영상에 넣습니다"
         }
       },
       "audio": {
@@ -1746,8 +1800,10 @@
         "imageTooLarge": "이 이미지는 너무 커서 이 기기에서 색 보정할 수 없습니다.",
         "sourceTooLargeToExpand": "이 이미지는 이미 확장할 수 있는 최대 크기입니다.",
         "ratioTooLarge": "확장으로 만들 수 있는 최대 이미지 크기를 넘습니다",
-        "sourceTooLong": "이 도구는 {minutes}분 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
+        "sourceTooLong": "이 도구는 {amount}{unit, select, seconds {초} other {분}} 이내의 {kind, select, video {동영상} other {오디오}}만 처리합니다.",
         "sourceTooLarge": "이 도구는 {size} 이내의 파일만 처리합니다.",
+        "sourceFormat": "이 도구는 {formats} 형식의 파일만 처리합니다.",
+        "noUsableFactor": "이 이미지는 너무 커서 이 방식으로는 확대할 수 없습니다.",
         "joinClips": "클립 · 순서대로 이어 붙임, 드래그해 순서 변경",
         "joinCrossfadeCap": "최대 {cap}초: 가장 짧은 클립({shortest}초)의 절반",
         "joinTotal": "≈ {seconds}초",
@@ -1852,6 +1908,11 @@
         "trackingEstimate": "예상 {credits}",
         "trackingActual": "사용 {credits}",
         "eraseRange": "지우기 구간은 {min}~{max}초여야 합니다.",
+        "retakeRange": "구간 재촬영의 구간은 {min}~{max}초여야 합니다.",
+        "retakeTooShort": "동영상이 너무 짧습니다. 구간 재촬영에는 최소 {min}초가 필요합니다.",
+        "retakeAspect": "구간 재촬영은 너비가 높이의 {min}~{max}배인 동영상을 지원합니다.",
+        "retakePromptMissing": "이 구간에서 일어날 일을 적어 주세요.",
+        "retakePrompt": "이 구간에서 일어날 일. 예: 카메라를 보며 엄지를 치켜세우고 계속 오른쪽으로 미끄러져 간다",
         "anchorOutsideRange": "구간 안의 프레임에서 선택 영역을 표시하세요.",
         "expandTooLong": "확장은 최대 {max}초 길이의 동영상을 지원합니다.",
         "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다.",
@@ -3850,6 +3911,7 @@
       "ERASE": "지우기",
       "EXPAND": "확장",
       "EXTEND": "연장",
+      "EXTRACT": "잘라내기",
       "FRAME": "프레임",
       "FX": "효과음",
       "GRID": "격자",
@@ -3871,7 +3933,10 @@
       "PERCUSSION": "퍼커션",
       "PITCH": "피치",
       "RELIGHT": "조명변경",
+      "REPLACE": "바꾸기",
+      "RESTORE": "복원",
       "RESTYLE": "스타일변환",
+      "RETAKE": "재촬영",
       "REVERB": "리버브",
       "ROTATE": "회전",
       "SKETCH": "스케치",

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The "final from draft" strip at the top of a video node's generation panel (inner#2410): while the node shows a
- * Seedance 2.5 draft, it offers its 1080p or 4K final, priced from the draft's own length, ratio and input video, and
- * sends it with one press. An expired draft says so and takes no press.
+ * The "final from draft" strip at the top of a video node's generation panel (inner#2410, inner#2425): while the node
+ * shows a draft, it offers the resolutions of the final model the draft names, priced from the params that final takes
+ * from the draft, and sends it with one press. An expired draft says so and takes no press.
  */
 
 import * as React from 'react';
-import { DRAFT_FINAL_MODEL, type DraftInfo, type ModelEntry } from '@breatic/shared';
+import { finalParamsOf, type DraftInfo, type ModelEntry } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { readCanvasGraph } from '@web/data/yjs/canvas-space';
@@ -21,6 +21,9 @@ import { optionLabel } from '@web/spaces/canvas/generate/model-controls';
 import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import { submitGeneration, useGenerating } from '@web/spaces/canvas/generate/submit-generation';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
+
+/** Stands in for the model name in the note's message, so the name can be drawn on its own. */
+const MODEL_MARK = '\u2063';
 
 /** Props of {@link DraftFinalStrip}. */
 interface DraftFinalStripProps {
@@ -64,17 +67,15 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
   );
   const onSelect = React.useCallback((value: string | number) => setResolution(String(value)), []);
   const expired = draftDaysLeft(draft, validDays, Date.now()) === 0;
-  const estimateInput = React.useMemo(() => ({
-    params: {
-      resolution,
-      duration: draft.duration,
-      ...(draft.aspectRatio === null ? {} : { aspect_ratio: draft.aspectRatio }),
-      video_seconds: draft.videoSeconds,
-    },
-    prompt: '',
-  }), [resolution, draft.duration, draft.aspectRatio, draft.videoSeconds]);
+  // The params the server admits the final on, so the estimate matches the hold (inner#2425).
+  const estimateInput = React.useMemo(
+    () => ({ params: { resolution, ...finalParamsOf(draft, (param) => param in finalModel.params) }, prompt: '' }),
+    [resolution, finalModel, draft],
+  );
   const { creditText, creditDetail } = useRunCheck(finalModel, estimateInput, creditMultiplier, projectId);
   const running = useGenerating(spaceId, nodeId);
+  // The final model's name stands out in the sentence: the message is formatted around a marker and split there.
+  const [noteBefore, noteAfter = ''] = t('canvas.generatePanel.draftFinal.note', { model: MODEL_MARK }).split(MODEL_MARK);
 
   const onFinal = React.useCallback((): void => {
     if (!mayRun()) return;
@@ -82,11 +83,13 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
       spaceId,
       nodeId,
       panelKind: 'generateVideo',
+      // A final sends no relaxed moderation; the server judges it by its draft's.
+      keyPlan: undefined,
       // The draft the node shows at the press, read live: a collaborator may have picked another result since.
       buildPayload: () => {
         const shown = validDraft((readCanvasGraph(projectId, spaceId).nodes.find((n) => n.id === nodeId)?.data as { draft?: unknown } | undefined)?.draft) ?? draft;
         const envelope = buildOverwriteTaskPayload({
-          taskType: 'video', nodeId, projectId, spaceId, model: DRAFT_FINAL_MODEL, params: {}, generation: { mode: 'final', declared: finalModel.params },
+          taskType: 'video', nodeId, projectId, spaceId, model: finalModel.name, params: {}, generation: { mode: 'final', declared: finalModel.params },
         });
         // The draft is named, never its reference: the server and the worker read that from the draft's task.
         return { ...envelope, params: { draft_of: { taskId: shown.taskId, resultIndex: shown.resultIndex }, resolution } };
@@ -107,9 +110,14 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
       <div className='flex items-center justify-between gap-3'>
         <div className='flex min-w-0 items-center gap-2'>
           <span className='shrink-0 text-sm font-medium'>{t('canvas.generatePanel.draftFinal.title')}</span>
-          <div data-testid='draft-final-resolution'>
-            <ParamOptionGroup label='' options={options} value={resolution} onSelect={onSelect} testIdPrefix='draft-final-resolution-option' />
-          </div>
+          {/* A final with one resolution (Kling 4.5's 1080p) states it; there is nothing to pick. */}
+          {options.length === 1 ? (
+            <span data-testid='draft-final-resolution-fixed' className='shrink-0 text-xs text-muted-foreground'>· {options[0]!.label}</span>
+          ) : (
+            <div data-testid='draft-final-resolution'>
+              <ParamOptionGroup label='' options={options} value={resolution} onSelect={onSelect} testIdPrefix='draft-final-resolution-option' />
+            </div>
+          )}
         </div>
         <div className='flex shrink-0 items-center gap-2'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='draft-final-credit' />}
@@ -118,7 +126,9 @@ export const DraftFinalStrip = React.memo(function DraftFinalStrip({
           </Button>
         </div>
       </div>
-      <p className='mt-1.5 text-xs text-muted-foreground'>{t('canvas.generatePanel.draftFinal.note')}</p>
+      <p data-testid='draft-final-note' className='mt-1.5 text-xs text-muted-foreground'>
+        {noteBefore}<span className='font-medium text-foreground'>{finalModel.display_name ?? finalModel.name}</span>{noteAfter}
+      </p>
     </div>
   );
 });

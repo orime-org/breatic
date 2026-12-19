@@ -243,8 +243,10 @@
       "unavailable": "這個工具暫時無法使用。",
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
-      "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
+      "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
       "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
+      "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+      "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
       "runTooLong": "這個影片太長，一次執行處理不了（需要超過 {max} 個編碼作業）。請選擇較少或較短的輸出。",
@@ -253,6 +255,10 @@
       "sourceUnsupported": "這個工具暫不支援此影片。",
       "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
       "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
+      "retakeRange": "片段重拍的區間需在 {min}–{max} 秒之間。",
+      "retakeTooShort": "這個影片太短。片段重拍至少需要 {min} 秒。",
+      "retakeAspect": "片段重拍支援寬度是高度 {min}–{max} 倍的影片。",
+      "retakePromptMissing": "寫一下這段區間裡要發生什麼。",
       "anchorOutsideRange": "你選取時所在的影格不在擦除區間內。請在區間內的影格上選取。",
       "trackingRunning": "追蹤仍在執行中，完成後再試。",
       "trackingStale": "追蹤結果與目前的選取範圍不再一致。請重新追蹤選取範圍。",
@@ -1103,7 +1109,16 @@
         "vocal_gender": "人聲性別",
         "max_mode": "最高音質模式",
         "continue_at": "續寫起點",
-        "draft": "樣片"
+        "draft": "樣片",
+        "desired_increase": "放大倍數",
+        "upscale_factor": "放大倍數",
+        "preserve_alpha": "保留透明背景",
+        "force_background_removal": "精修邊緣",
+        "autocrop": "裁切到物體大小",
+        "repair": "修復",
+        "fps": "影格率",
+        "save_audio": "保留原始聲音",
+        "method": "方式"
       },
       "paramField": {
         "speaker": "名字",
@@ -1184,7 +1199,7 @@
       "draftFinal": {
         "title": "由樣片出成片",
         "execute": "出成片",
-        "note": "沿用樣片的提示詞、參考素材、時長、比例和音訊",
+        "note": "用 {model} 出成片，沿用樣片的提示詞、參考素材、時長、比例和音訊",
         "expired": "樣片已過期，重新出樣片"
       },
       "force": {
@@ -1356,6 +1371,7 @@
         "input_refused": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
         "relaxed_moderation_not_allowed": "寬鬆審核只提供給已簽署協議的企業版帳號，因此沒有執行。",
+        "relaxed_moderation_region": "中國大陸用戶不可以使用寬鬆審核",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的金鑰：金鑰無效。到自帶金鑰設定換金鑰。} no_balance {你的 {upstream} 金鑰餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 不為你的金鑰提供這個模型。到自帶金鑰設定選另一家上游。} rate_limited {{upstream} 在限制你這把金鑰的請求，稍後再試。} other {你的 {upstream} 金鑰呼叫失敗。到自帶金鑰設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了工作室管理員的金鑰：金鑰無效。請工作室管理員換金鑰。} no_balance {工作室管理員的 {upstream} 金鑰餘額不足。請工作室管理員去 {upstream} 儲值。} model_not_found {{upstream} 不為工作室管理員的金鑰提供這個模型。請工作室管理員選另一家上游。} rate_limited {{upstream} 在限制工作室管理員這把金鑰的請求，稍後再試。} other {工作室管理員的 {upstream} 金鑰呼叫失敗。請工作室管理員檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把金鑰：金鑰無效。到自帶金鑰設定換金鑰。} no_balance {{upstream} 的金鑰餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 不為這把金鑰提供這個模型。到自帶金鑰設定選另一家上游。} rate_limited {{upstream} 在限制這把金鑰的請求，稍後再試。} other {{upstream} 的金鑰呼叫失敗。到自帶金鑰設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的金鑰已被取代或刪除，請重新執行。} other {你這次執行用的 {upstream} 金鑰已被取代或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的工作室管理員的金鑰已被取代或刪除，請重新執行。} other {這次執行用的工作室管理員的 {upstream} 金鑰已被取代或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的金鑰已被取代或刪除，請重新執行。} other {這次執行用的 {upstream} 金鑰已被取代或刪除，請重新執行。}}}}",
         "upstream_unavailable": "連不上 {upstream}，稍後再試。",
@@ -1365,6 +1381,8 @@
         "track_missing": "{track, select, speaker {這段音訊裡沒有語音。} sfx {這段音訊裡沒有音效。} bgm {這段音訊裡沒有音樂。} other {這段音訊裡沒有這類音軌。}}",
         "erase_rejected": "模型不接受這段區間或選取範圍。換一個區間或選取範圍後再執行。",
         "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
+        "retake_rejected": "模型不接受這段區間或提示詞。{said, select, none {} other {模型的原話：「{said}」。}}換一段區間或修改提示詞，然後再執行。",
+        "retake_model_failed": "模型沒能生成這段區間。{said, select, none {} other {模型的原話：「{said}」。}}再執行一次。",
         "expand_rejected": "模型不接受這次外擴。改外擴區域或描述後再執行。",
         "tracking_empty": "影片裡沒有找到選取範圍內的物件。換個選取範圍或描述後再追蹤。",
         "lipsync_no_face": "{person, select, none {有人物在用到的影片區間裡沒有出現臉。刪除該人物的對白列，或換一個影格重新偵測後再執行。} other {人物 {person} 在用到的影片區間裡沒有出現臉。刪除該人物的對白列，或換一個影格重新偵測後再執行。}}",
@@ -1401,8 +1419,22 @@
         "remove-bg": {
           "label": "去除背景"
         },
+        "extract": {
+          "label": "按名摳物體",
+          "prompt": "要摳出的東西，例如：紅色的車；不寫就摳主體"
+        },
         "upscale": {
-          "label": "放大"
+          "label": "放大",
+          "variant": {
+            "detail": "細節增強",
+            "natural": "自然質感",
+            "lossless": "無損（不重繪，可保留透明背景）"
+          },
+          "note": {
+            "detail": "放大時補出更多細節。",
+            "natural": "放大時保持自然的紋理和邊緣。",
+            "lossless": "只提高解析度，圖片內容不變；透明背景可以保留。"
+          }
         },
         "inpaint": {
           "label": "局部修改",
@@ -1468,7 +1500,13 @@
       },
       "video": {
         "upscale": {
-          "label": "放大"
+          "label": "放大",
+          "variant": {
+            "standard": "標準",
+            "degraded": "劣化素材（模糊、壓縮嚴重的影片）",
+            "creative": "創意（依提示詞補細節，20 秒以內）"
+          },
+          "prompt": "想補出什麼樣的細節，可以不寫"
         },
         "interpolate": {
           "label": "補幀"
@@ -1557,11 +1595,27 @@
             "remap": "變速對齊"
           }
         },
+        "retake": {
+          "label": "片段重拍"
+        },
         "transitions": {
           "label": "轉場"
         },
         "translate": {
           "label": "影片翻譯"
+        },
+        "restore": {
+          "label": "影片修復",
+          "prompt": "描述一下畫面，可以不寫",
+          "promptOldFilm": "寫年代、地點和顏色，例如：1960 年代上海街頭，傍晚，暖色"
+        },
+        "replace": {
+          "label": "人物取代",
+          "slot": {
+            "characters": "選 1 到 3 張角色圖片"
+          },
+          "slotTitle": "角色圖片（最多 {max} 張）",
+          "prompt": "可以不寫；預設把角色放進影片，保持原始動作"
         }
       },
       "audio": {
@@ -1746,8 +1800,10 @@
         "imageTooLarge": "這張圖片太大，這台裝置上無法調色。",
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
-        "sourceTooLong": "這個工具只處理 {minutes} 分鐘以內的{kind, select, video {影片} other {音訊}}。",
+        "sourceTooLong": "這個工具只處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
         "sourceTooLarge": "這個工具只處理 {size} 以內的檔案。",
+        "sourceFormat": "這個工具只處理 {formats} 格式的檔案。",
+        "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
         "joinTotal": "≈ {seconds} 秒",
@@ -1852,6 +1908,11 @@
         "trackingEstimate": "預計 {credits}",
         "trackingActual": "已消耗 {credits}",
         "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
+        "retakeRange": "片段重拍的區間需在 {min}–{max} 秒之間。",
+        "retakeTooShort": "這個影片太短。片段重拍至少需要 {min} 秒。",
+        "retakeAspect": "片段重拍支援寬度是高度 {min}–{max} 倍的影片。",
+        "retakePromptMissing": "寫一下這段區間裡要發生什麼。",
+        "retakePrompt": "這段區間裡發生什麼，例如：他看向鏡頭豎起大拇指，然後繼續向右滑",
         "anchorOutsideRange": "請在區間內的影格上框出選取範圍。",
         "expandTooLong": "外擴支援最長 {max} 秒的影片。",
         "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。",
@@ -3850,6 +3911,7 @@
       "ERASE": "擦除",
       "EXPAND": "外擴",
       "EXTEND": "延長",
+      "EXTRACT": "摳出",
       "FRAME": "影格",
       "FX": "音效",
       "GRID": "宮格",
@@ -3871,7 +3933,10 @@
       "PERCUSSION": "打擊樂",
       "PITCH": "變調",
       "RELIGHT": "重新打光",
+      "REPLACE": "取代",
+      "RESTORE": "修復",
       "RESTYLE": "風格化",
+      "RETAKE": "重拍",
       "REVERB": "殘響",
       "ROTATE": "旋轉",
       "SKETCH": "塗鴉改圖",

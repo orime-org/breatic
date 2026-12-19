@@ -17,7 +17,7 @@ import { creditAmountFormatQuerySchema } from "@shared/credit-amount.js";
 import { z } from "zod";
 import { BASE64URL_32_BYTES } from "@shared/desktop-bridge.js";
 import { routeSchema } from "@shared/schemas/route.js";
-import { draftInfoSchema } from "@shared/seedance-draft.js";
+import { draftInfoSchema } from "@shared/draft.js";
 import { agentAvatarEmojiSchema, agentRoleSchema } from "@shared/schemas/agent-profile.js";
 import {
   BILLING_PERIODS,
@@ -991,7 +991,7 @@ export const pasteHistoryItemSchema = z.object({
   mimeType: z.string().max(100).optional(),
   size: z.number().int().nonnegative().optional(),
   duration: z.number().nonnegative().optional(),
-  // The Seedance 2.5 draft this content is (inner#2410), recorded on the copy's history row as it is on the source's.
+  // The draft this content is (inner#2410, inner#2425), recorded on the copy's history row as it is on the source's.
   draft: draftInfoSchema.optional(),
 });
 export type PasteHistoryItem = z.infer<typeof pasteHistoryItemSchema>;

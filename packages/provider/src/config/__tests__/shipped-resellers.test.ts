@@ -41,7 +41,8 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "recraft-v4-style-text-to-image": { openrouter: "recraft/recraft-v4-styles" },
   "gpt-image-2.6-sunburst-edit": { openrouter: "openai/gpt-image-2.6-sunburst" },
   "gpt-image-2.6-flare-edit": { openrouter: "openai/gpt-image-2.6-flare" },
-  "muse-image-edit": {},
+  "muse-image-2-text-to-image": { openrouter: "meta/muse-image-2" },
+  "muse-image-2-edit": { openrouter: "meta/muse-image-2" },
   "nano-banana-pro-edit-ultra": { openrouter: "google/gemini-3-pro-image" },
   "seedream-v5.5-edit": { openrouter: "bytedance-seed/seedream-5-5" },
   "qwen-image-edit-multiple-angles": {},
@@ -49,6 +50,9 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "bria-remove-background": {},
   "bria-genfill": {},
   "bria-eraser": {},
+  "bria-extract-object": {},
+  "clarity-flux-upscaler": {},
+  "bria-increase-resolution": {},
   "seedream-v4.5-edit": { openrouter: "bytedance-seed/seedream-4.5" },
   "tripo-h3.1-t23d": {},
   "tripo-h3.1-i23d": {},
@@ -103,6 +107,16 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "happywan-image-to-video": { openrouter: "alibaba/happywan" },
   "happywan-reference-to-video": { openrouter: "alibaba/happywan" },
   "happywan-motion-control": {},
+  // Kling 4.5 Preview on WaveSpeed alone (inner#2425); Muse Video 2 on WaveSpeed and OpenRouter, image-to-video on WaveSpeed alone (inner#2438).
+  "kling-v4.5-preview-text-to-video": {},
+  "kling-v4.5-preview-image-to-video": {},
+  "muse-video-2-text-to-video": { openrouter: "meta/muse-video-2" },
+  "muse-video-2-image-to-video": {},
+  "muse-video-2-reference-to-video": { openrouter: "meta/muse-video-2" },
+  // PixVerse V7 on WaveSpeed alone (inner#2425).
+  "pixverse-v7-text-to-video": {},
+  "pixverse-v7-image-to-video": {},
+  "pixverse-v7-reference-to-video": {},
   "happywan-talking-avatar": {},
   "sync-lipsync-3": {},
   // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
@@ -117,6 +131,10 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   // Both resellers default noise_scale to 0.1, and WaveSpeed states no noise level (inner#1859).
   "seedvr2-video": {},
   "rife-interpolation": {},
+  "video-restorer": {},
+  "flashvsr": {},
+  "flux-3-video-upscale": {},
+  "p-video-replace": {},
   "seed-audio-1.5-video-dubbing": {},
 };
 
@@ -286,6 +304,19 @@ describe("the limits a reseller states beyond its schema", () => {
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
+    // Muse Image 2 on OpenRouter (inner#2438): no size field, so only an edit of one image keeps its shape.
+    ["muse-image-2-edit", "openrouter", { prompt: "a fox", params: { images: [URL_A, URL_A], aspect_ratio: "auto", resolution: "2k" } }, { prompt: "a fox", params: { images: [URL_A], aspect_ratio: "auto", resolution: "2k" } }, "several input images"],
+    // Muse Video 2 on WaveSpeed (inner#2438): its pages cap the prompt at 10,000 characters, image to video at 9,900.
+    ["muse-video-2-text-to-video", "wavespeed", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10000"],
+    ["muse-video-2-image-to-video", "wavespeed", { prompt: "x".repeat(9901), params: { image: URL_A } }, { prompt: "x".repeat(9900), params: { image: URL_A } }, "9900"],
+    ["muse-video-2-reference-to-video", "wavespeed", { prompt: "x".repeat(10001), params: { images: [URL_A] } }, { prompt: "x".repeat(10000), params: { images: [URL_A] } }, "10000"],
+    // WaveSpeed takes reference audio only beside 1 to 20 reference pictures (inner#2425).
+    ["muse-video-2-reference-to-video", "wavespeed", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "beside reference audio"],
+    // PixVerse V7 on WaveSpeed (inner#2425): its pages cap the prompt at 20,000 characters.
+    ["pixverse-v7-text-to-video", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
+    ["pixverse-v7-image-to-video", "wavespeed", { prompt: "x".repeat(20001), params: { image: URL_A } }, { prompt: "x".repeat(20000), params: { image: URL_A } }, "20000"],
+    ["pixverse-v7-reference-to-video", "wavespeed", { prompt: "x".repeat(20001), params: { images: [URL_A] } }, { prompt: "x".repeat(20000), params: { images: [URL_A] } }, "20000"],
+    ["pixverse-v7-reference-to-video", "wavespeed", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { audios: [URL_A], videos: [URL_A] }, durations: { audios: [5], videos: [5] } }, "at least one image or video"],
     ["magi-2-image-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { image: URL_A } }, { prompt: "x".repeat(15000), params: { image: URL_A } }, "15000"],
     ["magi-2-reference-to-video", "wavespeed", { prompt: "x".repeat(15001), params: { images: [URL_A] } }, { prompt: "x".repeat(15000), params: { images: [URL_A] } }, "15000"],
     ["minimax-h3-reference-to-video", "wavespeed", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "alone"],
@@ -321,6 +352,7 @@ describe("the limits a reseller states beyond its schema", () => {
     // Measured on WaveSpeed (2026-11-07): lyrics, prompt and melody failed; lyrics and melody completed.
     ["mureka-v9.5-generate-song", { prompt: "a song", params: { compose_from: "melody", lyrics: "la", melody: URL_A }, durations: { melody: [10] } }, { params: { compose_from: "melody", lyrics: "la", melody: URL_A }, durations: { melody: [10] } }, "combination"],
     ["mureka-v9.5-generate-bgm", { prompt: "x".repeat(1025) }, { prompt: "x".repeat(1024) }, "1024"],
+    ["muse-image-2-edit", { prompt: "a fox", params: { aspect_ratio: "1:1", images: Array.from({ length: 11 }, () => URL_A) } }, { prompt: "a fox", params: { aspect_ratio: "1:1", images: Array.from({ length: 10 }, () => URL_A) } }, "at most 10 input images"],
     ["elevenlabs-voice-changer", { params: { audio: URL_A, voice_id: "Aria" }, durations: { audio: [301] } }, { params: { audio: URL_A, voice_id: "Aria" }, durations: { audio: [300] } }, "300 seconds"],
     ["dreamactor-v2", { params: { image: URL_A, video: URL_A }, durations: { video: [31] } }, { params: { image: URL_A, video: URL_A }, durations: { video: [30] } }, "30 seconds"],
     ["minimax-voice-clone", { prompt: "hi", params: { audio: URL_A }, durations: { audio: [9] } }, { prompt: "hi", params: { audio: URL_A }, durations: { audio: [10] } }, "10 seconds"],
@@ -370,6 +402,14 @@ describe("the limits a reseller states beyond its schema", () => {
     ["pro-upscaler", { params: { image: URL_A, creativity: 11 } }, { params: { image: URL_A, creativity: 10 } }, "between -10 and 10"],
     ["pro-upscaler", { params: { image: URL_A, creativity: -11 } }, { params: { image: URL_A, creativity: -10 } }, "between -10 and 10"],
     ["pro-upscaler", { params: { image: URL_A, target_megapixels: 65 } }, { params: { image: URL_A, target_megapixels: 64 } }, "64 MP"],
+    ["clarity-flux-upscaler", { params: { image: URL_A, creativity: 11 } }, { params: { image: URL_A, creativity: 10 } }, "-10 to 10"],
+    ["clarity-flux-upscaler", { params: { image: URL_A, creativity: -11 } }, { params: { image: URL_A, creativity: -10 } }, "-10 to 10"],
+    ["clarity-flux-upscaler", { params: { image: URL_A, target_megapixels: 65 } }, { params: { image: URL_A, target_megapixels: 64 } }, "1 to 64"],
+    ["flashvsr", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
+    ["video-restorer", { params: { video: URL_A }, durations: { video: [121] } }, { params: { video: URL_A }, durations: { video: [120] } }, "up to 2 minutes"],
+    ["flux-3-video-upscale", { params: { video: URL_A }, durations: { video: [21] } }, { params: { video: URL_A }, durations: { video: [20] } }, "20 seconds"],
+    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 3.1 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 3 }, durations: { video: [5] } }, "1.5 to 3"],
+    ["flux-3-video-upscale", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5 to 3"],
     ["realtime-tts-2", { prompt: "x".repeat(2001) }, { prompt: "x".repeat(2000) }, "2,000"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 1.55 } }, { prompt: "hi", params: { speed: 1.5 } }, "[0.5, 1.5]"],
     ["realtime-tts-2", { prompt: "hi", params: { speed: 0.45 } }, { prompt: "hi", params: { speed: 0.5 } }, "[0.5, 1.5]"],
@@ -460,6 +500,45 @@ describe("the limits a reseller states beyond its schema", () => {
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true, texture: null, pbr: false } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000001 } }, { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000000 } }, "Ultra mode ceiling"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A, URL_A, URL_A, URL_A] } }, { params: { images: [URL_A, URL_A, URL_A, URL_A] } }, "Exactly 4 strings"],
+    // Kling 4.5 Preview and Muse Video 2, in the words of their vendors' pages (inner#2425, inner#2438).
+    ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 46 } }, { prompt: "a fox", params: { duration: 45 } }, "3 to 45"],
+    ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "3 to 45"],
+    ["kling-v4.5-preview-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { duration: 46, image: URL_A } }, { prompt: "a fox", params: { duration: 45, image: URL_A } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { duration: 2, image: URL_A } }, { prompt: "a fox", params: { duration: 3, image: URL_A } }, "3 to 45"],
+    ["kling-v4.5-preview-image-to-video", { prompt: "a fox", params: { duration: 5.5, image: URL_A } }, { prompt: "a fox", params: { duration: 5, image: URL_A } }, "3 to 45"],
+    ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "4 to 30"],
+    ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "4 to 30"],
+    ["muse-video-2-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { duration: 31, image: URL_A } }, { prompt: "a fox", params: { duration: 30, image: URL_A } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { duration: 3, image: URL_A } }, { prompt: "a fox", params: { duration: 4, image: URL_A } }, "4 to 30"],
+    ["muse-video-2-image-to-video", { prompt: "a fox", params: { duration: 5.5, image: URL_A } }, { prompt: "a fox", params: { duration: 5, image: URL_A } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 31, images: [URL_A] } }, { prompt: "a fox", params: { duration: 30, images: [URL_A] } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 3, images: [URL_A] } }, { prompt: "a fox", params: { duration: 4, images: [URL_A] } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { duration: 5.5, images: [URL_A] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A] } }, "4 to 30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: Array(21).fill(URL_A) } }, { prompt: "a fox", params: { images: Array(20).fill(URL_A) } }, "up to 20"],
+    // Muse Video 2 reference videos (inner#2425): up to 5, each at least 4 seconds, 30 seconds in all.
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { videos: Array(6).fill(URL_A) }, durations: { videos: Array(6).fill(4) } }, { prompt: "a fox", params: { videos: Array(5).fill(URL_A) }, durations: { videos: Array(5).fill(4) } }, "up to 5 videos"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds in total"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [4] } }, "at least 4 seconds"],
+    // PixVerse V7 (inner#2425): 3 to 60 whole seconds; references up to 30 pictures, 5 clips and 5 voices, video clips
+    // 3-30 seconds each and 30 seconds in all, voices 30 seconds in all.
+    ...(["pixverse-v7-text-to-video", "pixverse-v7-image-to-video", "pixverse-v7-reference-to-video"] as const).flatMap((model): [string, Partial<EstimateInput>, Partial<EstimateInput>, string][] => {
+      const sources = model === "pixverse-v7-image-to-video" ? { image: URL_A } : model === "pixverse-v7-reference-to-video" ? { images: [URL_A] } : {};
+      return [
+        [model, { prompt: "a fox", params: { ...sources, duration: 61 } }, { prompt: "a fox", params: { ...sources, duration: 60 } }, "from 3 to 60"],
+        [model, { prompt: "a fox", params: { ...sources, duration: 2 } }, { prompt: "a fox", params: { ...sources, duration: 3 } }, "from 3 to 60"],
+        [model, { prompt: "a fox", params: { ...sources, duration: 5.5 } }, { prompt: "a fox", params: { ...sources, duration: 5 } }, "from 3 to 60"],
+      ];
+    }),
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: Array(31).fill(URL_A) } }, { prompt: "a fox", params: { images: Array(30).fill(URL_A) } }, "up to 30 images"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: Array(6).fill(URL_A) }, durations: { videos: Array(6).fill(3) } }, { prompt: "a fox", params: { videos: Array(5).fill(URL_A) }, durations: { videos: Array(5).fill(3) } }, "up to 5 clips"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) }, durations: { audios: Array(6).fill(3) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) }, durations: { audios: Array(5).fill(3) } }, "up to 5 clips"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 15] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds in total"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [3] } }, "each clip 3-30"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [16, 15] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [15, 15] } }, "30 seconds in total"],
+    ["pixverse-v7-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [2.9] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [3] } }, "each clip 3-30"],
+    ["muse-video-2-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: Array(6).fill(URL_A) } }, { prompt: "a fox", params: { images: [URL_A], audios: Array(5).fill(URL_A) } }, "up to 5"],
     // Kling 4.0 and Seedance 2.0 Fast, in the words of their WaveSpeed pages (inner#2037).
     ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "(3-30)"],
     ["kling-v4.0-text-to-video", { prompt: "a fox", params: { duration: 2 } }, { prompt: "a fox", params: { duration: 3 } }, "(3-30)"],
@@ -544,6 +623,7 @@ describe("the limits a reseller states beyond its schema", () => {
     "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
     "seed-audio-1.5 on wavespeed: images": "WaveSpeed's text to audio takes no reference picture",
     "seed-audio-1.5 on wavespeed: audios": "WaveSpeed's text to audio takes no voice sample",
+    "muse-video-2-reference-to-video on wavespeed: videos": "WaveSpeed's reference to video takes no reference video",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the

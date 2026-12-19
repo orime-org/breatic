@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The badge a video node showing a Seedance 2.5 draft carries beside its size (inner#2410): how many days its final can
+ * The badge a video node showing a draft carries beside its size (inner#2410, inner#2425): how many days its final can
  * still be made, or that it can no longer be. Pressed, it opens the node's generation panel, where the final is made;
  * for someone who may only view or comment it is text alone.
  */

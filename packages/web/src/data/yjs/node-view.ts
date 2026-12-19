@@ -207,7 +207,7 @@ export interface RunResultsView {
   results?: NodeResultCell[];
   /** The cell the node shows. */
   selectedResult?: number;
-  /** The Seedance 2.5 draft the shown result is (inner#2410). */
+  /** The draft the shown result is (inner#2410, inner#2425). */
   draft?: DraftInfo;
 }
 
@@ -375,7 +375,7 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
 }
 
 /**
- * A stored draft info the canvas can read: every field of a Seedance 2.5 draft result (inner#2410). The node, a
+ * A stored draft info the canvas can read: every field of a draft result (inner#2410, inner#2425). The node, a
  * history row's metadata and a clipboard all read it through this one guard.
  * @param value - The stored value.
  * @returns The draft, or undefined when the value is no draft.

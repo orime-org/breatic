@@ -24,6 +24,7 @@ import {
 } from "@domain/model-catalog/mode-config.js";
 import { assertNamesTellApart } from "@domain/model-catalog/model-names.js";
 import { assertParamDeclarations } from "@domain/model-catalog/param-declaration.js";
+import { assertDraftFinals } from "@domain/model-catalog/draft-finals.js";
 import { assertForces } from "@domain/model-catalog/forces.js";
 import { assertTakesPromptDeclared } from "@domain/model-catalog/takes-prompt.js";
 import {
@@ -148,6 +149,8 @@ export interface FullModelEntry {
   camera_commands?: DeclaredCameraCommand[];
   /** Values the model forces while their conditions hold, in order (inner#1691). */
   forces?: ParamForce[];
+  /** The model that makes the final of this model's drafts (inner#2425). */
+  draft_final?: string;
   /** The most characters the prompt takes once cleaned (inner#1691). */
   prompt_max_length?: number;
   /** The condition the prompt is taken under, read through shared `promptTaken`. */
@@ -234,6 +237,7 @@ export function getFullModelConfig(modality: string): FullModalityConfig {
   assertModesDeclared(modality, models, getModeConfig());
   assertParamDeclarations(modality, models);
   assertForces(modality, models);
+  assertDraftFinals(modality, models);
   assertNamesTellApart(modality, models);
   assertCameraCommands(modality, models);
   assertCameraAngle(modality, models);

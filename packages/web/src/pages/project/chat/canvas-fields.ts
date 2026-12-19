@@ -74,7 +74,7 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   // The last run's results point at its pictures and clips; which one the node shows says nothing of its own.
   results: 'reference',
   selectedResult: 'other',
-  // The Seedance 2.5 draft the shown result is (inner#2410): its run, its place and how long it can still be finished.
+  // The draft the shown result is (inner#2410, inner#2425): its run, its place and how long it can still be finished.
   draft: 'other',
   coverUrl: 'reference',
   styleImageUrls: 'reference',
@@ -96,6 +96,7 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   miniToolAssetUrls: 'reference',
   'miniToolDraft:video.expand': 'other',
   'miniToolDraft:video.erase': 'other',
+  'miniToolDraft:video.retake': 'other',
   'miniToolDraft:video.lip-sync': 'other',
   'miniToolDraft:video.remove-bg': 'other',
   'miniToolDraft:video.extract-frames': 'other',

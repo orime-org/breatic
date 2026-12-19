@@ -302,6 +302,7 @@ export {
   currentConsent,
   runWithConsent,
 } from "@core/analytics/consent-context.js";
+export { requestInMainlandChina, runInRequestRegion } from "@core/infra/request-region.js";
 export {
   flushServerAnalytics,
   initServerAnalytics,

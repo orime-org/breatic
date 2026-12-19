@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-/** How long a Seedance 2.5 draft can still be made into its final (inner#2410). */
+/** How long a draft can still be made into its final (inner#2410, inner#2425). */
 
 import type { DraftInfo } from '@breatic/shared';
 

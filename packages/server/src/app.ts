@@ -13,6 +13,7 @@ import { Hono } from "hono";
 import { corsMiddleware } from "@server/middleware/cors.js";
 import { localeMiddleware } from "@server/middleware/i18n.js";
 import { analyticsConsentMiddleware } from "@server/middleware/analytics-consent.js";
+import { requestRegionMiddleware } from "@server/middleware/request-region.js";
 import { loggerMiddleware } from "@server/middleware/logger.js";
 import { metricsMiddleware } from "@server/infra/metrics.js";
 import { requestBodyLimit } from "@server/middleware/request-body-limit.js";
@@ -70,6 +71,8 @@ export function createApp(): Hono {
   // Consent wraps the handlers for the same reason: services that send
   // analytics events read it from the request context.
   app.use("*", analyticsConsentMiddleware);
+  // Admission refuses relaxed moderation pressed from mainland China (inner#2429).
+  app.use("*", requestRegionMiddleware);
   app.use("*", loggerMiddleware);
   app.use("*", metricsMiddleware);
   // Before every route, signed-in or not: a body past the limit is refused

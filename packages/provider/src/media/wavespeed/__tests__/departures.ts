@@ -15,7 +15,7 @@ const SUNO = ["suno-generate-song", "suno-cover", "suno-extend", "suno-stems", "
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-text-to-image", "seed-audio-1.5-stem-separation", "seed-tts-3.0", ...SUNO]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -27,7 +27,6 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   // Google deprecates control strings such as <IMAGE_REF_0> and asks for plain words (inner#2040); the prompt before provider wrote images as <IMAGE_REF_0>, ... from 0.
   "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/<IMAGE_REF_(\d+)>/g, (_m, i: string) => `the reference image ${Number(i) + 1}`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
-  "muse-image-edit": { rename: { image_urls: "images" } },
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-reference-to-video": { rename: { enable_audio: "generate_audio" } },
@@ -42,6 +41,9 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
  * so their WaveSpeed field is checked on its own in `body-fixture.test.ts`.
  */
 export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
+  // inner#2438: Muse Image 2, after the freeze.
+  "muse-image-2-text-to-image": ["aspect_ratio", "resolution", "output_format"],
+  "muse-image-2-edit": ["aspect_ratio", "images", "resolution", "output_format"],
   // MiniMax's language_boost, with the official values (platform.minimax.io speech-t2a-http).
   "minimax-speech-2.8-hd": ["language_boost"],
   // A model main added after the freeze (inner#1825): a voice described in words.
@@ -89,6 +91,17 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "happywan-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "generate_audio", "resolution"],
   "happywan-motion-control": ["video", "images", "generate_audio", "resolution"],
   "happywan-talking-avatar": ["image", "audio", "resolution"],
+  // Kling 4.5 Preview and Muse Video 2, added after the freeze (inner#2425, inner#2438); their bodies are checked in
+  // `kling-v4.5-preview.test.ts` and `muse-video-2.test.ts`.
+  "kling-v4.5-preview-text-to-video": ["aspect_ratio", "duration", "resolution", "draft"],
+  "kling-v4.5-preview-image-to-video": ["image", "end_image", "duration", "resolution", "draft"],
+  "muse-video-2-text-to-video": ["aspect_ratio", "duration"],
+  "muse-video-2-image-to-video": ["image", "aspect_ratio", "duration"],
+  "muse-video-2-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration"],
+  // inner#2425: PixVerse V7; its bodies are checked in `pixverse-v7.test.ts`.
+  "pixverse-v7-text-to-video": ["aspect_ratio", "duration", "resolution", "generate_audio"],
+  "pixverse-v7-image-to-video": ["image", "duration", "resolution", "generate_audio"],
+  "pixverse-v7-reference-to-video": ["images", "videos", "audios", "aspect_ratio", "duration", "resolution", "generate_audio"],
   // Nano Banana 3, added after the freeze (inner#2352); its bodies are checked in `config/__tests__/nano-banana-3.test.ts`.
   "nano-banana-3-text-to-image": ["aspect_ratio", "resolution", "transparency", "enable_web_search", "enable_image_search"],
   "nano-banana-3-edit": ["aspect_ratio", "images", "resolution", "transparency", "enable_web_search", "enable_image_search"],
@@ -97,6 +110,14 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
   "bria-video-eraser-mask": ["video", "mask_video", "copy_audio"],
   "wan-2.1-14b-vace": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
+  // The batch 7 tools' models (inner#2441); their bodies are checked in `batch7-tools.test.ts`.
+  "bria-extract-object": ["image", "force_background_removal", "autocrop"],
+  "clarity-flux-upscaler": ["image", "target_megapixels", "creativity"],
+  "bria-increase-resolution": ["image", "desired_increase", "preserve_alpha"],
+  "video-restorer": ["video", "repair", "target_resolution"],
+  "flashvsr": ["video", "target_resolution"],
+  "flux-3-video-upscale": ["video", "upscale_factor", "creativity"],
+  "p-video-replace": ["video", "images", "resolution", "fps", "save_audio"],
 };
 
 /**
@@ -107,7 +128,6 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
 export const LEFT_CATALOG: Readonly<Record<string, Readonly<Record<string, readonly unknown[]>>>> = {
   "nano-banana-2-relight": { output_format: ["webp"] },
   "nano-banana-2-quick-edit": { output_format: ["webp"] },
-  "muse-image-edit": { aspect_ratio: ["9:21"] },
   "sfx-1.6-text-to-audio": { loop: [true], double_output: [true] },
 };
 

@@ -32,7 +32,7 @@ import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { ChoiceMenu } from '@web/spaces/canvas/generate/ChoiceMenu';
 import { ParamOptionGroup, type ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
-import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { ParamSliderRow, zeroOriginOf } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ParamToggleRow } from '@web/spaces/canvas/generate/ParamToggleRow';
 import { useDraftBox } from '@web/spaces/canvas/generate/use-draft-box';
 import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
@@ -89,6 +89,15 @@ function asPercent(value: number): string {
 }
 
 /**
+ * A factor read as times larger.
+ * @param value - The factor.
+ * @returns The factor with its times sign.
+ */
+function asTimes(value: number): string {
+  return `${String(value)}x`;
+}
+
+/**
  * The controls only this model has, drawn in a params popover after the ones
  * the panel shares (#2156, design §12). Each is named from the locales by its
  * param name; which shape each takes comes from its declaration.
@@ -130,7 +139,7 @@ export const ModelParamControls = React.memo(function ModelParamControls({
   const locale = getLocale();
   const controls = React.useMemo(() => {
     const shown = (given ?? modelControls(model, mode)).filter((control) => (include?.(control) ?? true) && conditionHolds(model, control, value));
-    // A Seedance 2.5 draft decides what the rest can be (a draft is 480p), so its switch comes first (inner#2410). Whether
+    // A draft decides what the rest can be (a draft is 480p), so its switch comes first (inner#2410, inner#2425). Whether
     // relaxed moderation may be on is the paying account's, not the model's: it goes last, in a section of its own (inner#2376).
     const rest = shown.filter((control) => control.name !== DRAFT && control.name !== RELAXED_MODERATION);
     return [...shown.filter((control) => control.name === DRAFT), ...rest, ...shown.filter((control) => control.name === RELAXED_MODERATION)];
@@ -278,7 +287,7 @@ function RelaxedModerationRow({ label, shown, onChange }: Pick<ModelControlRowPr
 }
 
 /**
- * The Seedance 2.5 draft switch (inner#2410): it says a draft is 480p and for how many days its final can be made.
+ * The draft switch (inner#2410, inner#2425): it says a draft is 480p and for how many days its final can be made.
  * @param root0 - Props.
  * @param root0.label - Its name on screen.
  * @param root0.shown - What it is set to.
@@ -362,7 +371,8 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           step={control.step}
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
-          format={control.display === 'percent' ? asPercent : String}
+          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : String}
+          origin={zeroOriginOf(control.min, control.max)}
           onChange={onChange}
           testIdPrefix='generate-param'
           className={undefined}

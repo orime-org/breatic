@@ -143,6 +143,18 @@ describe("the vendors' seconds limits", () => {
     expect(await inputRefusalFor("bria-video-eraser-mask", { params: ERASE, durations: { video: [seconds] }, sources: ["video"] })).toBeNull();
   });
 
+  // inner#2441: a length a model declares is refused at the vendor's limit too, so no path sends a clip the vendor cuts short.
+  const declaredLengths = getFullModelConfig("video").models.flatMap((model) =>
+    Object.entries(model.params ?? {}).flatMap(([param, declared]) =>
+      declared.accepts === "video" && typeof declared.max_total_duration === "number" ? [[model.name, param, declared.max_total_duration] as const] : []));
+  it("finds the video lengths models declare, the restorer and both upscalers among them", () => {
+    expect(declaredLengths).toEqual(expect.arrayContaining([["video-restorer", "video", 120], ["seedvr2-video", "video", 600], ["flashvsr", "video", 600]]));
+  });
+  it.each(declaredLengths)("refuses %s's %s past its declared %s s", async (name, param, max) => {
+    expect(await inputRefusalFor(name, { params: { [param]: URL }, durations: { [param]: [max + 0.5] }, sources: [param] }))
+      .toMatchObject({ limit: { field: param, measure: "seconds", max } });
+  });
+
   it("refuses a SAM3 track past ten minutes and takes one of exactly ten", async () => {
     expect(await inputRefusalFor("sam3-video-rle", { params: TRACK, prompt: "object", durations: { video: [600.5] }, sources: ["video"] }))
       .toMatchObject({ limit: { field: "video", measure: "seconds", max: 600 } });

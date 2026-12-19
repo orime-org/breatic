@@ -189,7 +189,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       if (outcome === 'failed') {
         if (!toldByPage) toast.error(t('chat.proposal.failed'));
       } else if (outcome === 'conflict') {
-        // The canvas named the nodes that changed since the Agent read them (inner#2039).
+        // The canvas has said why it stopped the press (inner#2039, inner#2429).
       } else if (outcome.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
     };
     const placement: ProposalPlacement = { spaceId: target, proposal, card: toolCallId, kind, settle };
@@ -226,10 +226,11 @@ export const ProposalCard = React.memo(function ProposalCard({
     void runOnce(runIntent, {
       scope: 'generate',
       prepare: async () => {
+        // The catalog the card drew with may still be loading; the panels read the same query. It is read before the
+        // group goes out, so the canvas judges the landing with it (inner#2429).
+        const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
         const placed = await place('run', canvas);
         if (placed === null) return null;
-        // The catalog the card drew with may still be loading; the panels read the same query.
-        const models: ModelCatalog = catalog ?? (await queryClient.ensureQueryData(modelCatalogQuery()));
         // No panel opens on Run to read a model's voices, so they are read here.
         const steps = await withFirstVoices(queryClient, (firstVoiceOf) =>
           runStepsFor({ projectId, spaceId: placed.spaceId, proposal, nodeIds: placed.nodeIds, catalog: models, firstVoiceOf, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)) }));

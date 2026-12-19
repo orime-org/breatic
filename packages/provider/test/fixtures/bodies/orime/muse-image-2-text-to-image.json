@@ -1,25 +1,21 @@
 {
-  "model": "muse-image-edit",
+  "model": "muse-image-2-text-to-image",
   "upstream": "orime",
-  "model_id": "muse-image-edit",
+  "model_id": "muse-image-2-text-to-image",
   "runs": [
     {
       "params": {
-        "aspect_ratio": "auto",
-        "images": [
-          "https://example.com/images.png"
-        ],
+        "aspect_ratio": "1:1",
+        "resolution": "2k",
         "output_format": "png"
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
-        "model": "muse-image-edit",
+        "model": "muse-image-2-text-to-image",
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
-          "aspect_ratio": "auto",
-          "images": [
-            "https://example.com/images.png"
-          ],
+          "aspect_ratio": "1:1",
+          "resolution": "2k",
           "output_format": "png"
         }
       }

@@ -243,8 +243,10 @@
       "unavailable": "This tool is unavailable right now.",
       "invalidParam": "\"{name}\" has a value this tool does not take.",
       "foreignSource": "This file cannot be processed.",
-      "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {minutes} minutes long.",
+      "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
       "sourceTooLarge": "This tool takes files up to {size}.",
+      "sourceFormat": "This tool takes only {formats} files.",
+      "resultTooLarge": "This picture is too large to enlarge that many times.",
       "clipsTooLarge": "These clips are too large to join together.",
       "joinClipCount": "A join takes 2 to {max} clips.",
       "runTooLong": "This video is too long to process in one run: it would need more than {max, plural, one {# encoding job} other {# encoding jobs}}. Choose fewer or shorter outputs.",
@@ -253,6 +255,10 @@
       "sourceUnsupported": "This video isn't supported by this tool yet.",
       "tooManyOutputs": "One run can create up to {max, plural, one {# result} other {# results}}.",
       "eraseRange": "Erase takes a range of {min}–{max} s.",
+      "retakeRange": "Segment retake takes a range of {min}–{max} s.",
+      "retakeTooShort": "This video is too short. Segment retake needs at least {min} s.",
+      "retakeAspect": "Segment retake takes videos whose width is {min}–{max} times their height.",
+      "retakePromptMissing": "Write what should happen in the range.",
       "anchorOutsideRange": "The frame you selected on is outside the erase range. Select on a frame inside the range.",
       "trackingRunning": "Tracking is still running. Try again when it finishes.",
       "trackingStale": "The tracking no longer matches this selection. Track the selection again.",
@@ -1124,7 +1130,16 @@
         "vocal_gender": "Vocal gender",
         "max_mode": "Max mode",
         "continue_at": "Continue from",
-        "draft": "Draft"
+        "draft": "Draft",
+        "desired_increase": "Scale",
+        "upscale_factor": "Scale",
+        "preserve_alpha": "Keep transparent background",
+        "force_background_removal": "Refine edges",
+        "autocrop": "Crop to object",
+        "repair": "Repair",
+        "fps": "Frame rate",
+        "save_audio": "Keep original sound",
+        "method": "Way"
       },
       "paramField": {
         "speaker": "Name",
@@ -1205,7 +1220,7 @@
       "draftFinal": {
         "title": "Final from draft",
         "execute": "Make final",
-        "note": "Keeps the draft's prompt, references, duration, ratio and audio",
+        "note": "With {model}, keeping the draft's prompt, references, duration, ratio and audio",
         "expired": "Draft expired. Make a new draft."
       },
       "force": {
@@ -1356,6 +1371,7 @@
         "input_refused": "{model} can’t take this run as set up. Change the settings or pick another model.",
         "model_not_configured": "{model} is not set up on this deployment: it needs {envVars}.",
         "relaxed_moderation_not_allowed": "Relaxed Moderation is only for enterprise accounts with a signed agreement, so this did not run.",
+        "relaxed_moderation_region": "Relaxed Moderation isn't available in mainland China.",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
         "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
@@ -1365,6 +1381,8 @@
         "track_missing": "{track, select, speaker {This audio has no speech.} sfx {This audio has no sound effects.} bgm {This audio has no music.} other {This audio has no track of this kind.}}",
         "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
         "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
+        "retake_rejected": "The model would not take this range or prompt.{said, select, none {} other { The model said: “{said}”}} Change the range or the prompt, then run again.",
+        "retake_model_failed": "The model could not generate this range.{said, select, none {} other { The model said: “{said}”}} Run again.",
         "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
         "tracking_empty": "The selection was not found in the video. Change the selection or the description and track again.",
         "lipsync_no_face": "{person, select, none {A person has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.} other {Person {person} has no face in the part of the video this run uses. Delete their dialogue rows or detect people on another frame, then run again.}}",
@@ -1401,8 +1419,22 @@
         "remove-bg": {
           "label": "Remove background"
         },
+        "extract": {
+          "label": "Extract object",
+          "prompt": "What to cut out, e.g. the red car; leave empty for the main subject"
+        },
         "upscale": {
-          "label": "Upscale"
+          "label": "Upscale",
+          "variant": {
+            "detail": "Detail",
+            "natural": "Natural texture",
+            "lossless": "Lossless (no repainting, keeps transparency)"
+          },
+          "note": {
+            "detail": "Adds more detail as it enlarges.",
+            "natural": "Keeps textures and edges natural as it enlarges.",
+            "lossless": "Only raises the resolution; the picture stays the same and transparency can be kept."
+          }
         },
         "inpaint": {
           "label": "Inpaint",
@@ -1468,7 +1500,13 @@
       },
       "video": {
         "upscale": {
-          "label": "Upscale"
+          "label": "Upscale",
+          "variant": {
+            "standard": "Standard",
+            "degraded": "Degraded footage (blurry or heavily compressed)",
+            "creative": "Creative (adds detail from a prompt, up to 20 s)"
+          },
+          "prompt": "What detail to bring out; optional"
         },
         "interpolate": {
           "label": "Interpolate"
@@ -1557,11 +1595,27 @@
             "remap": "Remap"
           }
         },
+        "retake": {
+          "label": "Segment retake"
+        },
         "transitions": {
           "label": "Transitions"
         },
         "translate": {
           "label": "Translate video"
+        },
+        "restore": {
+          "label": "Restore video",
+          "prompt": "Describe the scene, optional",
+          "promptOldFilm": "Give the period, place and colours, e.g. a Shanghai street in the 1960s, at dusk, warm tones"
+        },
+        "replace": {
+          "label": "Replace person",
+          "slot": {
+            "characters": "Pick one to three pictures of the character"
+          },
+          "slotTitle": "Character pictures (up to {max})",
+          "prompt": "Optional; by default the character goes into the video with its original motion"
         }
       },
       "audio": {
@@ -1746,8 +1800,10 @@
         "imageTooLarge": "This picture is too large to adjust on this device.",
         "sourceTooLargeToExpand": "This picture is already as large as Expand can make it.",
         "ratioTooLarge": "Larger than Expand can make this picture",
-        "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {minutes} minutes long.",
+        "sourceTooLong": "This tool takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
         "sourceTooLarge": "This tool takes files up to {size}.",
+        "sourceFormat": "This tool takes only {formats} files.",
+        "noUsableFactor": "This picture is already too large for this way to enlarge.",
         "joinClips": "Clips · joined in order, drag to reorder",
         "joinCrossfadeCap": "Up to {cap} s: half the shortest clip ({shortest} s)",
         "joinTotal": "≈ {seconds} s",
@@ -1852,6 +1908,11 @@
         "trackingEstimate": "Est. {credits}",
         "trackingActual": "Used {credits}",
         "eraseRange": "Erase takes a range of {min}–{max} s.",
+        "retakeRange": "Segment retake takes a range of {min}–{max} s.",
+        "retakeTooShort": "This video is too short. Segment retake needs at least {min} s.",
+        "retakeAspect": "Segment retake takes videos whose width is {min}–{max} times their height.",
+        "retakePromptMissing": "Write what should happen in the range.",
+        "retakePrompt": "What happens in this range, for example: he looks at the camera, gives a thumbs-up, then keeps rolling right",
         "anchorOutsideRange": "Mark the selection on a frame inside the range.",
         "expandTooLong": "Expand takes videos up to {max} s long.",
         "expandTooLarge": "The expanded video can be at most {max} px on its long side.",
@@ -3850,6 +3911,7 @@
       "ERASE": "ERASE",
       "EXPAND": "EXPAND",
       "EXTEND": "EXTEND",
+      "EXTRACT": "EXTRACT",
       "FRAME": "FRAME",
       "FX": "FX",
       "GRID": "GRID",
@@ -3871,7 +3933,10 @@
       "PERCUSSION": "PERCUSSION",
       "PITCH": "PITCH",
       "RELIGHT": "RELIGHT",
+      "REPLACE": "REPLACE",
+      "RESTORE": "RESTORE",
       "RESTYLE": "RESTYLE",
+      "RETAKE": "RETAKE",
       "REVERB": "REVERB",
       "ROTATE": "ROTATE",
       "SKETCH": "SKETCH",

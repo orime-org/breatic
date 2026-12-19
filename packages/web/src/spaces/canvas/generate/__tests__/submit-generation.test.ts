@@ -54,6 +54,7 @@ function press(): void {
     spaceId: 's',
     nodeId: 'n',
     panelKind: 'generate',
+    keyPlan: undefined,
     buildPayload: () => ({}) as TaskCreateInput,
   });
 }
@@ -77,6 +78,7 @@ describe('submitGeneration', () => {
       spaceId: 's',
       nodeId: 'n',
       panelKind: 'generate',
+      keyPlan: undefined,
       buildPayload: () => ({}) as TaskCreateInput,
     });
     await flush();
@@ -97,6 +99,7 @@ describe('submitGeneration', () => {
       spaceId: 's',
       nodeId: 'n',
       panelKind: 'generate',
+      keyPlan: undefined,
       buildPayload: () => ({}) as TaskCreateInput,
     });
     canvasSessions.drop('s');

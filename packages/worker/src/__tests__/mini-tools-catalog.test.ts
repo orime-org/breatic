@@ -7,8 +7,10 @@
  * worker loads.
  */
 
-import { MINI_TOOLS, isModelTool, modelOf, toolFilledParams, toolParamKeys, variantKeyOf, type MiniToolSpec } from "@breatic/shared/mini-tools";
+import { MINI_TOOLS, isModelTool, modelOf, promptOf, toolFilledParams, toolParamKeys, variantKeyOf, type MiniToolSpec } from "@breatic/shared/mini-tools";
 import {
+  IMAGE_GENERATION_MODES,
+  VIDEO_GENERATION_MODES,
   DEFAULT_LIGHT_ANGLE,
   LIGHT_ANGLE_GRID,
   LIGHT_COLORS,
@@ -43,30 +45,35 @@ function catalog(): Map<string, FullModel> {
 const modelTools = MINI_TOOLS.filter((tool) => tool.run.kind === "model");
 
 /**
- * Every model a tool runs on: its one pinned model, or each of its ways to run (inner#2082).
+ * Every way a tool runs: its one pinned model, or each of its ways with the params that pick it (inner#2082, inner#2441).
  * @param tool - The tool.
- * @returns The model names.
+ * @returns The model names, each with the params choosing it.
  */
-const modelsOf = (tool: MiniToolSpec): string[] =>
-  isModelTool(tool) && tool.variant !== undefined ? tool.variant.options.map((option) => option.model) : [modelOf(tool)!];
+const waysOf = (tool: MiniToolSpec): { name: string; picked: Record<string, unknown> }[] =>
+  isModelTool(tool) && tool.variant !== undefined
+    ? tool.variant.options.map((option) => ({ name: option.model, picked: { [tool.variant!.key]: option.value } }))
+    : [{ name: modelOf(tool)!, picked: {} }];
 
 /**
- * The tool's params its model reads: every listed key but the way the user picked, which picks the model (inner#2082).
+ * The params one way of a tool sends its model: every key that way lists but the way itself, which picks the model.
  * @param tool - The tool.
+ * @param picked - The params choosing the way.
  * @returns The keys.
  */
-const modelParamKeysOf = (tool: MiniToolSpec): string[] => toolParamKeys(tool).filter((key) => key !== variantKeyOf(tool));
+const modelParamKeysOf = (tool: MiniToolSpec, picked: Record<string, unknown> = {}): string[] =>
+  toolParamKeys(tool, picked).filter((key) => key !== variantKeyOf(tool));
 
-/** One row per tool and model it runs on. */
-const toolModels = modelTools.flatMap((tool) => modelsOf(tool).map((name) => [`${tool.id} on ${name}`, tool, name] as const));
+/** One row per tool and way it runs. */
+const toolModels = modelTools.flatMap((tool) => waysOf(tool).map(({ name, picked }) => [`${tool.id} on ${name}`, tool, name, picked] as const));
 const plannedClaims = {
   "video.remove-bg": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
 } as const;
 // Erase and expand fill every request field of their model in the worker's step runner (execution design §10.4, §10.5).
 // Lip-sync names its one model the same way (inner#2403); that model takes its audio and video from the canvas, so it
-// claims no tool field.
+// claims no tool field. The segment retake (inner#2262) sends Seedance its panel and canvas fields, so it claims none either.
 const modelRunClaims = {
   "video.lip-sync": [],
+  "video.retake": [],
   "video.erase": ["video", "mask_video", "copy_audio"],
   "video.expand": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
 } as const;
@@ -127,7 +134,7 @@ describe("model tools against the catalog", () => {
   });
   it.each(toolModels)(
     "%s names a served model whose params it declares",
-    (_id, tool, name) => {
+    (_id, tool, name, picked) => {
       const model = catalog().get(name);
       expect(model).toBeDefined();
       const params = model!.params ?? {};
@@ -139,12 +146,24 @@ describe("model tools against the catalog", () => {
         expect(params[slot.param]?.accepts).toBe(slot.accepts);
         if (slot.many) expect(params[slot.param]?.max_items).toBeGreaterThan(0);
       }
-      for (const key of modelParamKeysOf(tool)) {
+      for (const key of modelParamKeysOf(tool, picked)) {
         expect(["tool", "panel"]).toContain(params[key]?.fill ?? "none");
       }
-      expect(tool.prompt !== undefined).toBe(model!.takes_prompt);
+      expect(promptOf(tool, picked) !== undefined).toBe(model!.takes_prompt);
     },
   );
+
+  // inner#2441 design §5: the generation panels offer a model by its mode, so the batch-7 models carry none of theirs.
+  it("keeps the batch-7 models out of the generation panels by their modes", () => {
+    const generating = new Set<string>([...IMAGE_GENERATION_MODES, ...VIDEO_GENERATION_MODES]);
+    const names = ["bria-extract-object", "clarity-flux-upscaler", "bria-increase-resolution", "video-restorer", "flashvsr", "flux-3-video-upscale", "p-video-replace"];
+    for (const name of names) {
+      const model = catalog().get(name);
+      expect(model, name).toBeDefined();
+      const modes = [model!.mode ?? []].flat();
+      expect(modes.filter((mode) => generating.has(mode)), name).toEqual([]);
+    }
+  });
 
   // inner#1304: what a tool declares about a catalog param must hold in the catalog.
   it.each(toolModels)(
@@ -196,8 +215,8 @@ describe("model tools against the catalog", () => {
   it("leaves no fill: tool param unclaimed", () => {
     const claimed = new Set<string>();
     for (const tool of modelTools) {
-      for (const name of modelsOf(tool)) {
-        for (const key of [...toolFilledParams(tool), ...modelParamKeysOf(tool)]) claimed.add(`${name}.${key}`);
+      for (const { name, picked } of waysOf(tool)) {
+        for (const key of [...toolFilledParams(tool), ...modelParamKeysOf(tool, picked)]) claimed.add(`${name}.${key}`);
       }
     }
     const executions = plannedModelExecutions();

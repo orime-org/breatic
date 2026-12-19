@@ -134,6 +134,9 @@ import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { handToAgent, pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { cachedFirstVoiceOf, withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { conflictsPressedAgain, editConflicts } from '@web/spaces/canvas/edit-conflicts';
+import { landingRefusedHere } from '@web/spaces/canvas/proposal-relaxed-region';
+import type { KeyPlan } from '@web/data/api/byok';
+import { keyPlanKey } from '@web/features/byok/byok-query';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -2710,21 +2713,29 @@ function CanvasSpaceInner({
     const write = (proposal: CanvasProposal, models: ModelCatalog | undefined): void => {
       const center = screenToFlowPosition(middle);
       // Checked in the same tick as the write, so nothing changes between the two (inner#2039 design 5.5).
+      let landed: ReturnType<typeof nodesLandedBy> = new Map();
       if (proposal.spaceId !== undefined && models !== undefined) {
         const doc = getDoc(docName.canvasSpace(projectId, spaceId));
         const conflicts = editConflicts(proposal, { graph: readCanvasGraph(projectId, spaceId), readers: pickReaders(models, doc, cachedFirstVoiceOf(queryClient)) });
-        const landed = nodesLandedBy(projectId, spaceId, card);
+        landed = nodesLandedBy(projectId, spaceId, card);
         const stopped = landed.size === 0 ? conflicts : conflictsPressedAgain(proposal, conflicts, landed);
-        if (landed.size > 0 && stopped.length === 0) {
-          settle({ placed: proposal.nodes.map((node, at) => landed.get(at)?.nodeId ?? node.existing ?? '') });
-          return;
-        }
         if (stopped.length > 0) {
           const said = stopped.map((one) => t(`chat.proposal.conflict.${one.reason}`, { name: one.name }));
           toast.warning(t('chat.proposal.conflicted', { list: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(said) }));
           settle('conflict');
           return;
         }
+      }
+      // A Run asking relaxed moderation from mainland China lands nothing (inner#2429), judged by the requests it sends.
+      if (kind === 'run' && models !== undefined
+        && landingRefusedHere(proposal, { projectId, spaceId, catalog: models, keyPlan: queryClient.getQueryData<KeyPlan>(keyPlanKey(projectId)), firstVoiceOf: cachedFirstVoiceOf(queryClient) }, landed)) {
+        toast.warning(t('canvas.task.failure.relaxed_moderation_region'));
+        settle('conflict');
+        return;
+      }
+      if (landed.size > 0) {
+        settle({ placed: proposal.nodes.map((node, at) => landed.get(at)?.nodeId ?? node.existing ?? '') });
+        return;
       }
       try {
         // Sized as `occupiedRects` describes, from the document and the

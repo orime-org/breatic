@@ -232,8 +232,12 @@
       "canvas.miniTool.image.angle.prompt",
       "canvas.miniTool.image.relight.prompt",
       "canvas.miniTool.image.restyle.prompt",
+      "canvas.miniTool.image.upscale.note.detail",
+      "canvas.miniTool.video.upscale.variant.creative",
       "canvas.shortcuts.row.toggleSelect",
+      "model-catalog:descriptions.flux-3-video-upscale",
       "model-catalog:descriptions.seedance-2.5-video-extend",
+      "model-catalog:values.Add detail",
       "server.mail.credit_arrival.lead_compensation",
       "server.mail.credit_arrival.lead_enterprise",
       "server.mail.credit_arrival.lead_gift",
@@ -438,6 +442,8 @@
     "family": "restore",
     "en": "(?:\\bcredits (were |have been )?restored\\b)|(?:\\brestor(e|es|ed|ing)\\b)",
     "except": [
+      "canvas.miniTool.video.restore.label",
+      "canvas.nodeNamePrefix.RESTORE",
       "chat.agent.roleEditor.restore",
       "credits.refundReason.restored",
       "notifications.headline.creditRefundRestored",
@@ -709,6 +715,7 @@
       "canvas.task.failure.draft_missing",
       "canvas.task.failure.draft_no_access",
       "canvas.task.failure.draft_unusable",
+      "model-catalog:descriptions.kling-v4.5-preview-draft-final",
       "model-catalog:descriptions.seedance-2.5-draft-final"
     ],
     "approved": {
@@ -1624,7 +1631,7 @@
       "model-catalog:descriptions.kling-v4.0-flash-reference-to-video",
       "model-catalog:descriptions.lyria-3-pro-music",
       "model-catalog:descriptions.minimax-h3-reference-to-video",
-      "model-catalog:descriptions.muse-image-edit",
+      "model-catalog:descriptions.muse-image-2-edit",
       "model-catalog:descriptions.nano-banana-3-edit",
       "model-catalog:descriptions.seedance-2.5-flash-text-to-video",
       "model-catalog:descriptions.seedance-2.5-text-to-video",
@@ -1820,6 +1827,8 @@
       "canvas.task.failure.model_retired",
       "canvas.task.failure.param_too_short",
       "canvas.task.failure.prompt_not_taken",
+      "canvas.task.failure.retake_model_failed",
+      "canvas.task.failure.retake_rejected",
       "canvas.task.failure.too_many_inputs",
       "canvas.task.failure.tracking_rejected",
       "chat.modelPicker.label",
@@ -1859,6 +1868,7 @@
     "en": "\\bmodels?\\b",
     "except": [
       "byok.modelSaved",
+      "canvas.generatePanel.draftFinal.note",
       "canvas.task.failure.model_not_configured",
       "canvas.task.failure.upstream_not_offered",
       "canvas.template.fight-duel-locked.description",
@@ -2459,6 +2469,7 @@
       "canvas.generatePanel.removeLeftAudio",
       "canvas.generatePanel.selectLeftAudioFromCanvas",
       "canvas.miniTool.image.expand.prompt",
+      "canvas.miniTool.image.extract.prompt",
       "canvas.miniTool.param.pan.label",
       "canvas.miniTool.videoUI.expandPrompt",
       "canvas.miniTool.videoUI.trackingPrompt",
@@ -2624,6 +2635,7 @@
     "keys": [
       "canvas.generatePanel.relaxedModeration.mailBody",
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
+      "canvas.miniTool.video.replace.label",
       "canvas.miniTool.videoUI.dialoguePairs",
       "canvas.miniTool.videoUI.identifyingPeople",
       "canvas.miniTool.videoUI.lipSyncTrackingRange",
@@ -2668,7 +2680,9 @@
       "server.mini_tool.lipSyncPeopleRunning",
       "server.mini_tool.lipSyncPeopleStale",
       "server.mini_tool.lipSyncTooManyPeople",
-      "server.mini_tool.lipSyncTrackingOutOfRange"
+      "server.mini_tool.lipSyncTrackingOutOfRange",
+      "model-catalog:descriptions.muse-image-2-text-to-image",
+      "model-catalog:descriptions.muse-image-2-edit"
     ],
     "approved": {
       "zh-CN": "人物",
@@ -2752,6 +2766,7 @@
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
       "canvas.template.name-as-world-typography.description",
       "canvas.template.name-as-world-typography.name",
+      "model-catalog:descriptions.bria-extract-object",
       "server.chat.selected_nodes_too_many",
       "studio.container.members.inviteEmailPlaceholder"
     ],
@@ -2965,6 +2980,7 @@
       "canvas.generatePanel.errorNoFirstFrame",
       "canvas.generatePanel.firstFrame",
       "canvas.generatePanel.mode.first_last",
+      "canvas.generatePanel.param.fps",
       "canvas.generatePanel.removeEndFrame",
       "canvas.generatePanel.removeFirstFrame",
       "canvas.generatePanel.selectEndFrameFromCanvas",
@@ -2993,7 +3009,9 @@
       "model-catalog:descriptions.gemini-omni-1.1-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-image-to-video",
+      "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
+      "model-catalog:descriptions.muse-video-2-image-to-video",
       "model-catalog:descriptions.sam3-video-rle",
       "model-catalog:descriptions.seedance-2.0-fast-image-to-video",
       "model-catalog:descriptions.seedance-2.5-flash-image-to-video",
@@ -3113,6 +3131,7 @@
     "id": "subject",
     "sense": "subject: the person or thing a template films",
     "keys": [
+      "canvas.miniTool.image.extract.prompt",
       "canvas.template.fisheye-clone-pov.description",
       "canvas.template.fisheye-clone-pov.input.subject.name",
       "canvas.template.fisheye-clone-pov.input.subject.note",
@@ -3967,7 +3986,11 @@
       "ko": "글자"
     },
     "forbidden": {},
-    "family": "text"
+    "family": "text",
+    "keys": [
+      "model-catalog:descriptions.ideogram-v3-quality",
+      "model-catalog:descriptions.muse-image-2-text-to-image"
+    ]
   },
   {
     "id": "shot",
@@ -4107,6 +4130,7 @@
     "en": "\\bcolou?rs?\\b",
     "except": [
       "canvas.miniTool.image.restyle.prompt",
+      "canvas.miniTool.video.restore.promptOldFilm",
       "canvas.template.era-walkthrough-montage.node.widescreen.name",
       "canvas.template.era-walkthrough-montage.prompt#note",
       "canvas.template.variant-carousel-ad.description",
@@ -4115,6 +4139,7 @@
       "canvas.template.variant-carousel-ad.input.variant-3.note",
       "canvas.template.variant-carousel-ad.name",
       "chat.agent.roleDesc.art_director",
+      "model-catalog:values.Old film (worn film to clean colour)",
       "template-styles:canvas.template.styleSet.film-styles.style.bw-colour-accent.name",
       "template-styles:canvas.template.styleSet.film-styles.style.gongbi-silk.name"
     ]
@@ -4291,6 +4316,8 @@
     "family": "wire",
     "en": "(?:\\b(wire[sd]?|wiring|connect(s|ed|ing)?)\\b)|(?:\\b(wires?|connections?|edges?)\\b)",
     "except": [
+      "canvas.generatePanel.param.force_background_removal",
+      "canvas.miniTool.image.upscale.note.natural",
       "canvas.miniTool.videoUI.connectionUnavailable",
       "connection.banner.disconnected.text",
       "membership.card.connections",
@@ -4669,6 +4696,8 @@
     "family": "scale",
     "en": "\\bscal(e|es|ed|ing)\\b",
     "except": [
+      "canvas.generatePanel.param.desired_increase",
+      "canvas.generatePanel.param.upscale_factor",
       "membership.contactEnterprise",
       "membership.tierNote",
       "timeline.edit.scaleX",
@@ -5349,6 +5378,7 @@
     "sense": "sound: audio heard with a video or scene (not sound effects)",
     "keys": [
       "canvas.generatePanel.param.keep_original_sound",
+      "canvas.generatePanel.param.save_audio",
       "canvas.generatePanel.selectSoundVideoFromCanvas",
       "canvas.generatePanel.sfxPromptPlaceholder",
       "canvas.task.failure.no_audio_track",
@@ -5356,6 +5386,9 @@
       "canvas.template.goal.sound",
       "canvas.template.space-tour-single-take.description",
       "model-catalog:descriptions.kling-v4.0-text-to-video",
+      "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
+      "model-catalog:descriptions.kling-v4.5-preview-text-to-video",
+      "model-catalog:descriptions.pixverse-v7-text-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
@@ -5691,6 +5724,9 @@
     "family": "texture",
     "en": "\\btextures?\\b",
     "except": [
+      "canvas.miniTool.image.upscale.note.natural",
+      "canvas.miniTool.image.upscale.variant.natural",
+      "model-catalog:descriptions.clarity-flux-upscaler",
       "template-styles:canvas.template.styleSet.film-styles.style.linen-postcard.name"
     ]
   },
@@ -5704,6 +5740,7 @@
       "canvas.template.pov-continuous-shot.name",
       "canvas.template.renovation-before-after.description",
       "canvas.template.space-tour-single-take.name",
+      "model-catalog:descriptions.kling-v4.5-preview-text-to-video",
       "model-catalog:descriptions.wan-3.0-text-to-video"
     ],
     "approved": {
@@ -5971,6 +6008,7 @@
       "canvas.template.voice-from-descriptor.name",
       "model-catalog:descriptions.elevenlabs-voice-changer",
       "model-catalog:descriptions.minimax-voice-clone",
+      "model-catalog:descriptions.muse-video-2-reference-to-video",
       "model-catalog:descriptions.qwen3-tts-voice-design",
       "model-catalog:values.Voice Design",
       "model-catalog:voices.Callum"
@@ -6113,7 +6151,10 @@
       "zh-TW": [
         "canvas.template.goal.drama"
       ]
-    }
+    },
+    "except": [
+      "canvas.miniTool.video.restore.prompt"
+    ]
   },
   {
     "id": "scene-2",
@@ -6137,6 +6178,8 @@
       "canvas.template.travel-city-walk.description",
       "chat.empty.role.art_director.quick.q3",
       "model-catalog:descriptions.happywan-reference-to-video",
+      "model-catalog:descriptions.muse-video-2-image-to-video",
+      "model-catalog:descriptions.muse-video-2-text-to-video",
       "spaces.document.extract.empty.scene",
       "spaces.document.rail.extract.scene",
       "spaces.document.settings.heading.scene",
@@ -6349,6 +6392,7 @@
     "except": [
       "canvas.miniTool.audio.eq.preset.bass_cut",
       "canvas.miniTool.audio.eq.preset.treble_cut",
+      "canvas.miniTool.image.extract.prompt",
       "canvas.miniTool.video.lip-sync.syncMode.cut_off",
       "canvas.miniTool.videoUI.transitionCut",
       "canvas.template.beat-synced-music-clip.description",
@@ -7197,6 +7241,9 @@
       "canvas.generatePanel.selectCharacterImageFromCanvas",
       "canvas.miniTool.video.animate.slot.character",
       "canvas.miniTool.video.motion.slot.character",
+      "canvas.miniTool.video.replace.prompt",
+      "canvas.miniTool.video.replace.slot.characters",
+      "canvas.miniTool.video.replace.slotTitle",
       "canvas.template.3d-cartoon-short.description",
       "canvas.template.3d-cartoon-short.node.design.name",
       "canvas.template.3d-cartoon-short.prompt#note",
@@ -7294,6 +7341,7 @@
       "chat.empty.role.screenwriter.quick.q4",
       "model-catalog:descriptions.dreamactor-v2",
       "model-catalog:descriptions.happywan-motion-control",
+      "model-catalog:descriptions.p-video-replace",
       "model-catalog:voices.Callum",
       "spaces.document.extract.empty.character",
       "spaces.document.rail.extract.character",
@@ -8382,6 +8430,7 @@
     "en": "(?:\\bcamera\\b)|(?:\\bcameras?\\b)",
     "except": [
       "canvas.generatePanel.cameraCommands",
+      "canvas.miniTool.videoUI.retakePrompt",
       "canvas.template.bullet-time-mishap.description",
       "canvas.template.character-showcase-orbit.description",
       "canvas.template.mv-chorus-performance.description",
@@ -8537,6 +8586,7 @@
       "canvas.generatePanel.selectDrivingVideoFromCanvas",
       "canvas.miniTool.video.motion.label",
       "canvas.miniTool.video.motion.prompt",
+      "canvas.miniTool.video.replace.prompt",
       "canvas.nodeNamePrefix.MOTION",
       "model-catalog:values.Motion Control"
     ],
@@ -8635,6 +8685,7 @@
     "en": "(?:\\b(places|locations)\\b)|(?:\\bplac(e|ed|ing)\\b(?! of))|(?:\\bplaces?\\b)",
     "except": [
       "auth.recovery.ack",
+      "canvas.miniTool.video.restore.promptOldFilm",
       "studio.container.credits.spendCap.invalidAmount"
     ]
   },
@@ -8736,6 +8787,8 @@
       "canvas.task.failure.param_too_short",
       "canvas.task.failure.prompt_not_taken",
       "canvas.task.failure.relaxed_moderation_not_allowed",
+      "canvas.task.failure.retake_model_failed",
+      "canvas.task.failure.retake_rejected",
       "canvas.task.failure.spend_cap_reached",
       "canvas.task.failure.storage_full",
       "canvas.task.failure.too_many_inputs",
@@ -8833,7 +8886,11 @@
       ]
     },
     "family": "object",
-    "en": "(?:\\bobject(-carried)?\\b)|(?:\\bobject\\b)|(?:\\bobjects?\\b)"
+    "en": "(?:\\bobject(-carried)?\\b)|(?:\\bobject\\b)|(?:\\bobjects?\\b)",
+    "except": [
+      "canvas.generatePanel.param.autocrop",
+      "canvas.miniTool.image.extract.label"
+    ]
   },
   {
     "id": "object-2",
@@ -9000,10 +9057,16 @@
     "sense": "detail: a small visual part of a subject or image, and how much fine detail an image has",
     "keys": [
       "canvas.miniTool.adjustGroup.detail",
+      "canvas.miniTool.image.upscale.note.detail",
+      "canvas.miniTool.image.upscale.variant.detail",
+      "canvas.miniTool.video.upscale.prompt",
+      "canvas.miniTool.video.upscale.variant.creative",
       "canvas.template.character-bible.description",
       "canvas.template.costume-sheet.description",
       "canvas.template.try-on-still.description",
+      "model-catalog:descriptions.flux-3-video-upscale",
       "model-catalog:descriptions.seedream-v5.5-text-to-image",
+      "model-catalog:values.Add detail",
       "model-catalog:values.More detail"
     ],
     "approved": {
@@ -9617,7 +9680,6 @@
       "canvas.template.mv-style-sheet.description",
       "chat.agent.roleDesc.director",
       "chat.empty.role.art_director.intro",
-      "model-catalog:descriptions.muse-image-edit",
       "model-catalog:descriptions.recraft-v4-style-text-to-image"
     ],
     "approved": {

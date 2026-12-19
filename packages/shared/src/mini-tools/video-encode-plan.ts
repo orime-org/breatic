@@ -486,6 +486,8 @@ export type RemovalExecutionLayout = { preparation: FrameWindow[] };
 export type EraseExecutionLayout = { preparation: FrameWindow; composite: FrameWindow[] };
 /** Expand: no preparation; the windows (each its own stage), the model composite chunks and one stitch (execution design §10.5). */
 export type ExpandExecutionLayout = { windows: number; composite: FrameWindow[] };
+/** Segment retake (inner#2262): its one or two stills, the model composite chunks and one stitch. */
+export type RetakeExecutionLayout = { stills: number; composite: FrameWindow[] };
 /**
  * Lip-sync: the preparation chunks, the people it generates for, the composite chunks and the jobs preparing the tracking
  * clips (execution design §10.2): `forward` the one prepare:fwd job, none when the clip is the preparation itself or
@@ -496,7 +498,7 @@ export type LipsyncExecutionLayout = { preparation: FrameWindow[]; persons: numb
 export type TransitionExecutionLayout = { encode: FrameWindow[]; window: FrameWindow[] };
 /** The job layout an execution freezes at admission, by tool. */
 export type MiniToolExecutionLayout =
-  | FramesExecutionLayout | RemovalExecutionLayout | EraseExecutionLayout | ExpandExecutionLayout | LipsyncExecutionLayout | TransitionExecutionLayout;
+  | FramesExecutionLayout | RemovalExecutionLayout | EraseExecutionLayout | ExpandExecutionLayout | RetakeExecutionLayout | LipsyncExecutionLayout | TransitionExecutionLayout;
 /** A stage of a planned execution and the container jobs it sends at once. */
 export type MiniToolStageJobs = {
   stage: "prepare" | "prepare_stitch" | "track_prepare" | "track_prepare_stitch" | "track_join" | "encode" | "stitch" | "faces" | "clip_stem" |
@@ -509,7 +511,7 @@ export type MiniToolStageJobs = {
  * execution design §12.4): frames and split encode every batch and chunk, then stitch each chunked output; remove-bg prepares
  * its model input and stitches the chunks only when there are several; erase prepares once, makes its mask, composites and
  * stitches; expand runs its windows one after another (`model_window` and `model_window_mask`, and `frame_at` from the
- * second window), then composites and stitches; lip-sync prepares, prepares its tracking clips side by side and stitches a
+ * second window), then composites and stitches; a retake makes its stills, composites and stitches; lip-sync prepares, prepares its tracking clips side by side and stitches a
  * chunked reversed one, joins each person's track (`track_join`), runs each person's faces and its clip and stem, then
  * composites and stitches; transitions encode the encode and window chunks in one stage and stitch once.
  * @param layout - The frozen layout.
@@ -544,6 +546,10 @@ export function plannedStageJobs(layout: MiniToolExecutionLayout): MiniToolStage
     add("stitch", 1);
   } else if ("windows" in layout) {
     for (let window = 0; window < layout.windows; window += 1) add("window", window === 0 ? 2 : 3);
+    add("model_composite", layout.composite.length);
+    add("stitch", 1);
+  } else if ("stills" in layout) {
+    add("prepare", layout.stills);
     add("model_composite", layout.composite.length);
     add("stitch", 1);
   } else if ("composite" in layout) {
