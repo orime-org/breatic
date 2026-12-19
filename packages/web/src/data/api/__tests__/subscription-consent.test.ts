@@ -4,7 +4,7 @@
 /**
  * The consent a buyer ticks on a prepaid renewal or upgrade travels in the request body as `consented: true`, the
  * way a credit pack's does (inner#2158 §13, §21 Q-consent-control; PD-C1). The calls take it as a trailing optional
- * argument; without it the body is the one sent today.
+ * argument; without it the body carries no `consented` field.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

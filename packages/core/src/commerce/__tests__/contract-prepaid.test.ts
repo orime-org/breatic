@@ -3,7 +3,7 @@
 
 /**
  * The two contract fields prepaid membership adds (inner#2158 §8.5, §8.6, §15.4). The product ships first, so it
- * must take what the billing service sends today, which carries neither field, and read it as before: a fact
+ * must take a billing service that sends neither field yet and read its messages as it reads them now: a fact
  * without a plan kind is an auto-renewing subscription, and a panel answer without the tax flag or upgrade quotes
  * quotes untaxed prices and offers no upgrade quote. `.strict()` stays: an unknown field or value is still refused.
  */
