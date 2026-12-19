@@ -31,23 +31,25 @@ const DAY_MS = 86_400_000;
 /** Where the membership writes send the browser in place of the cashier. */
 const CASHIER = 'https://cashier.example.test';
 
-const ZH: unknown = JSON.parse(readFileSync(join(__dirname, '../../../../locales/zh-CN.json'), 'utf8'));
-
 /**
- * A message from the Simplified Chinese catalog, with its placeholders filled.
- * @param path - Dotted key path.
- * @param vars - Placeholder values.
- * @returns The message as the page shows it.
- * @throws {Error} When the catalog has no string at that path.
+ * A reader of one language's catalog.
+ * @param code - The language.
+ * @returns A function giving a message from that catalog, with its placeholders filled.
  */
-function zh(path: string, vars: Record<string, string | number> = {}): string {
-  const value = path.split('.').reduce<unknown>(
-    (node, part) => (node !== null && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
-    ZH,
-  );
-  if (typeof value !== 'string') throw new Error(`locales/zh-CN.json has no string at ${path}`);
-  return value.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
+function catalog(code: string): (path: string, vars?: Record<string, string | number>) => string {
+  const messages: unknown = JSON.parse(readFileSync(join(__dirname, `../../../../locales/${code}.json`), 'utf8'));
+  return (path, vars = {}) => {
+    const value = path.split('.').reduce<unknown>(
+      (node, part) => (node !== null && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+      messages,
+    );
+    if (typeof value !== 'string') throw new Error(`locales/${code}.json has no string at ${path}`);
+    return value.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole));
+  };
 }
+
+/** A message from the Simplified Chinese catalog, with its placeholders filled. */
+const zh = catalog('zh-CN');
 
 const LIMITS: MembershipLimits = {
   team_studios: 1,
@@ -116,33 +118,44 @@ function term(tier: 'pro' | 'team', days: number): SubscriptionSummary {
 }
 
 /**
- * Show this page in Simplified Chinese without touching the account: the
- * stored choice covers the first frame and `/auth/me` is told the account
- * reads Chinese, so nothing switches it back.
+ * Show this page in one language without touching the account: the stored
+ * choice covers the first frame and `/auth/me` is told the account reads it,
+ * so nothing switches it back.
  * @param page - The page, before it loads.
+ * @param code - The language.
  */
-async function inChinese(page: Page): Promise<void> {
-  await page.addInitScript(() => window.localStorage.setItem('breatic.locale', 'zh-CN'));
+async function inLanguage(page: Page, code: string): Promise<void> {
+  await page.addInitScript((locale) => window.localStorage.setItem('breatic.locale', locale), code);
   await page.route('**/api/v1/auth/me', async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as { data: Record<string, unknown> };
-    await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: 'zh-CN' } } });
+    await route.fulfill({ response, json: { ...body, data: { ...body.data, locale: code } } });
   });
+}
+
+/**
+ * Show this page in Simplified Chinese without touching the account.
+ * @param page - The page, before it loads.
+ */
+async function inChinese(page: Page): Promise<void> {
+  await inLanguage(page, 'zh-CN');
 }
 
 /**
  * Open the membership panel from the account menu, answered with a prepaid term.
  * @param page - The page.
  * @param membership - The panel's answer.
+ * @param code - The interface language.
  * @returns The panel.
  */
-async function openPanel(page: Page, membership: AccountMembership): Promise<Locator> {
-  await inChinese(page);
+async function openPanel(page: Page, membership: AccountMembership, code = 'zh-CN'): Promise<Locator> {
+  const say = catalog(code);
+  await inLanguage(page, code);
   await page.route('**/api/v1/account/membership', (route) => route.fulfill({ json: { data: membership } }));
   await page.route((url) => url.origin === CASHIER, (route) => route.fulfill({ contentType: 'text/html', body: '<p>cashier</p>' }));
   await page.goto('/studio');
-  await page.getByRole('button', { name: zh('studio.topBar.account'), exact: true }).click();
-  await page.getByTestId('account-menu').getByRole('menuitem', { name: new RegExp(`^${zh('studio.topBar.membership')}`) }).click();
+  await page.getByRole('button', { name: say('studio.topBar.account'), exact: true }).click();
+  await page.getByTestId('account-menu').getByRole('menuitem', { name: new RegExp(`^${say('studio.topBar.membership')}`) }).click();
   const panel = page.getByRole('dialog');
   await expect(panel.getByTestId('current-tier-name')).toBeVisible({ timeout: 20_000 });
   return panel;
@@ -358,4 +371,44 @@ test('tax-included credit packs say the price includes tax and never "before tax
   await expect(dialog).not.toContainText(zh('credits.buy.confirmTax'));
   await expect(page.getByText(zh('credits.buy.taxNotice'))).toHaveCount(0);
   await expect(page.getByText(zh('credits.purchase.beforeTax', { amount: '' }).trim())).toHaveCount(0);
+});
+
+/**
+ * Whether every button of a card is drawn inside the card.
+ * @param card - The card.
+ * @returns The labels of the buttons that reach past its edges.
+ */
+async function buttonsOutside(card: Locator): Promise<string[]> {
+  return card.evaluate((element) => {
+    const frame = element.getBoundingClientRect();
+    return [...element.querySelectorAll('button, a')].flatMap((button) => {
+      const box = button.getBoundingClientRect();
+      const inside = box.left >= frame.left - 0.5 && box.right <= frame.right + 0.5 && button.scrollWidth <= button.clientWidth + 1;
+      return inside ? [] : [button.textContent ?? ''];
+    });
+  });
+}
+
+for (const held of ['pro', 'team'] as const) {
+  test(`in English, every card's button stays inside its card while a prepaid ${held} term runs`, async ({ page }) => {
+    const panel = await openPanel(page, prepaidMembership(held, term(held, 20)), 'en');
+    for (const tier of ['base', 'pro', 'team', 'enterprise']) {
+      expect(await buttonsOutside(panel.getByTestId(`tier-card-${tier}`)), tier).toEqual([]);
+    }
+  });
+}
+
+test('choosing the other period in a prepaid confirmation leaves its buttons where they are', async ({ page }) => {
+  const panel = await openPanel(page, prepaidMembership('pro', term('pro', 20)));
+  await panel.getByTestId('membership-choose-pro').click();
+  const dialog = page.getByRole('dialog', { name: zh('membership.prepaidDialog.renewTitle', { tier: zh('membership.tier.pro') }) });
+  const cancel = dialog.getByRole('button', { name: zh('common.cancel'), exact: true });
+  const pay = dialog.getByTestId('prepaid-pay');
+  await dialog.getByTestId('prepaid-period-month').click();
+  const before = { cancel: await cancel.boundingBox(), pay: await pay.boundingBox() };
+
+  await dialog.getByTestId('prepaid-period-year').click();
+
+  await expect(pay).toContainText(await zhMoney(page, 49000));
+  expect({ cancel: await cancel.boundingBox(), pay: await pay.boundingBox() }).toEqual(before);
 });

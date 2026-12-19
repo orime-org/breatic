@@ -17,7 +17,7 @@ import type {
 } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
-import { daysLeft, formatPrice } from '@web/features/membership/format';
+import { daysLeft, formatPrice, yearSavingPercent } from '@web/features/membership/format';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
 import { formatBytes } from '@web/lib/format-bytes';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -55,31 +55,6 @@ interface TierCardsProps {
     tier: ComparableMembershipTier;
     period: BillingPeriod;
   }) => void;
-}
-
-/**
- * How much less a year costs than twelve months bought one at a time.
- *
- * Worked out from the two prices rather than written down, so the sentence it
- * feeds stays true when either price changes. Rounded to a whole percent,
- * which is what the sentence says it is.
- *
- * A year that costs the same as twelve months, or more, answers null: the
- * sentence this feeds says a year saves something, and a function that can
- * hand it a zero or a negative is a function that can make it read "saves
- * about 0%". The caller draws nothing on null, so the claim holds by
- * construction rather than by the price list happening to agree with it.
- * @param prices - The tier's price over each period.
- * @returns The saving as a whole percent, or null where either price is
- *   missing or a year saves nothing.
- */
-function yearSavingPercent(
-  prices: Readonly<Record<BillingPeriod, TierPrice | null>>,
-): number | null {
-  const { month, year } = prices;
-  if (!month || !year) return null;
-  const saving = Math.round((1 - year.priceCents / (month.priceCents * 12)) * 100);
-  return saving > 0 ? saving : null;
 }
 
 /**
@@ -193,21 +168,38 @@ export const TierCards = React.memo(function TierCards({
           priced: price !== null,
         });
         const saving = yearSavingPercent(offer.prices);
+        // A prepaid term is bought for a period chosen at checkout, so its
+        // card quotes both: the month as the figure, the year under it.
+        const prepaid = planKind === 'prepaid';
+        const yearly = offer.prices.year;
+        // The held tier of a prepaid term is the account's own card even
+        // though it carries a renew button rather than the current label.
+        const held = prepaid && heldTier === offer.tier && action === 'renew';
         return (
           <TierCard
             key={offer.tier}
             testId={`tier-card-${offer.tier}`}
             name={t(`membership.tier.${offer.tier}`)}
-            current={action === 'current'}
-            price={priceSlot(offer, price, selectedPeriod, t, locale)}
+            current={action === 'current' || held}
+            heldLabel={held ? t('membership.action.current') : null}
+            price={prepaid
+              ? priceSlot(offer, offer.prices.month, 'month', t, locale)
+              : priceSlot(offer, price, selectedPeriod, t, locale)}
             priceTestId={`tier-price-${offer.tier}`}
             // Only on the yearly view, and only where both prices exist to
             // compare. The monthly view is the price it is comparing against,
             // and the free tier has nothing to save.
             note={
-              selectedPeriod === 'year' && saving !== null
-                ? t('membership.yearSaving', { percent: saving })
-                : null
+              prepaid && yearly !== null
+                ? (
+                  <>
+                    {t('membership.priceSuffix.year', { amount: formatPrice(yearly.priceCents, yearly.currency, locale) })}
+                    {saving === null ? null : <span> · {t('membership.yearSaving', { percent: saving })}</span>}
+                  </>
+                )
+                : selectedPeriod === 'year' && saving !== null
+                  ? t('membership.yearSaving', { percent: saving })
+                  : null
             }
             noteTestId={`tier-note-${offer.tier}`}
             lines={[
@@ -257,6 +249,7 @@ export const TierCards = React.memo(function TierCards({
         testId='tier-card-enterprise'
         name={t('membership.tier.enterprise')}
         current={false}
+        heldLabel={null}
         price={t('membership.priceOnRequest')}
         priceTestId='tier-price-enterprise'
         note={null}
@@ -302,12 +295,14 @@ interface TierCardProps {
   name: string;
   /** Whether this is the card the account is on. */
   current: boolean;
+  /** Beside the name on the card a prepaid term holds, what says it is held; else null. */
+  heldLabel: string | null;
   /** The price, or what stands in for one. */
   price: React.ReactNode;
   /** Identifies the price slot for tests. */
   priceTestId: string;
   /** The small line under the price, or null where there is none. */
-  note: string | null;
+  note: React.ReactNode;
   /** Identifies the small line for tests. */
   noteTestId: string;
   /** Two or three lines summarising what the tier gives. */
@@ -326,6 +321,7 @@ interface TierCardProps {
  * @param props.testId - Identifies the card for tests.
  * @param props.name - The tier's name.
  * @param props.current - Whether this is the card the account is on.
+ * @param props.heldLabel - What says a prepaid term holds this card, or null.
  * @param props.price - The price, or what stands in for one.
  * @param props.priceTestId - Identifies the price slot for tests.
  * @param props.note - The small line under the price, or null.
@@ -338,6 +334,7 @@ function TierCard({
   testId,
   name,
   current,
+  heldLabel,
   price,
   priceTestId,
   note,
@@ -356,8 +353,15 @@ function TierCard({
       }
     >
       <div className='flex flex-col gap-1'>
-        <div className='text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground'>
-          {name}
+        <div className='flex items-center justify-between gap-2'>
+          <div className='text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground'>
+            {name}
+          </div>
+          {heldLabel === null ? null : (
+            <span className='text-xs font-semibold text-foreground' data-testid={`${testId.replace('tier-card-', 'tier-held-')}`}>
+              {heldLabel}
+            </span>
+          )}
         </div>
         <div className='text-xl font-bold tabular-nums' data-testid={priceTestId}>
           {price}
@@ -403,6 +407,14 @@ function prepaidLabel(
     ? t('membership.action.upgrade')
     : t('membership.action.upgradeFor', { amount: formatPrice(quote.amountCents, quote.currency, locale) });
 }
+
+/**
+ * A card button's frame. The cards are a fixed quarter of the panel, and a
+ * label such as an upgrade with its amount or the wait for a term to end runs
+ * longer than that in some languages, so the label wraps inside its own card
+ * and the button grows to hold it.
+ */
+const CARD_BUTTON = 'h-auto min-h-[var(--btn-inline)] w-full whitespace-normal py-1 text-center';
 
 /** What one card's control needs. */
 interface TierCardActionProps {
@@ -501,7 +513,7 @@ function TierCardAction({
     // A lower tier during a running prepaid term: unavailable until it ends.
     if (waitLabel !== null) {
       return (
-        <Button type='button' size='sm' variant='outline' className='w-full' disabled>
+        <Button type='button' size='sm' variant='outline' className={CARD_BUTTON} disabled>
           {waitLabel}
         </Button>
       );
@@ -512,7 +524,7 @@ function TierCardAction({
     <Button
       type='button'
       size='sm'
-      className='w-full'
+      className={CARD_BUTTON}
       disabled={busy || action === 'inProgress'}
       loading={working}
       data-testid={`membership-choose-${tier}`}

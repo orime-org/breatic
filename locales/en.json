@@ -5796,7 +5796,7 @@
       "upgradeAmountYear": "You pay the difference for the rest of the term, {amount}, prorated at the yearly price.",
       "upgradeUnquotedMonth": "You pay the difference for the rest of the term, prorated at the monthly price.",
       "upgradeUnquotedYear": "You pay the difference for the rest of the term, prorated at the yearly price.",
-      "consent": "I ask for the membership to start now; a membership term that has started is not refunded.",
+      "consent": "I ask for the membership to start now; **a membership term that has started is not refunded**.",
       "pay": "Pay {amount}",
       "payUnquoted": "Pay"
     }

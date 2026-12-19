@@ -5,6 +5,7 @@ import * as React from 'react';
 import { DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS, getLocale } from '@breatic/shared';
 import type { SubscriptionSummary } from '@breatic/shared';
 
+import { Notice } from '@web/features/credits/section-chrome';
 import { daysLeft } from '@web/features/membership/format';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -105,8 +106,8 @@ function PrepaidLines({
         {t('membership.prepaid.expiresOn', { date })}
       </div>
       {days <= reminderDays ? (
-        <div className='text-sm text-foreground-secondary' data-testid='subscription-notice'>
-          {t('membership.prepaid.expiringSoon', { days })}
+        <div className='mt-1'>
+          <Notice body={t('membership.prepaid.expiringSoon', { days })} tone='warning' data-testid='subscription-notice' />
         </div>
       ) : null}
     </>

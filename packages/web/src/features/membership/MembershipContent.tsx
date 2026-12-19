@@ -345,8 +345,10 @@ export function MembershipContent({
               <div className='flex flex-wrap items-center justify-between gap-3'>
                 <SectionHeading>{t('membership.chooseTier')}</SectionHeading>
                 {/* No switcher where nothing is sold: the periods it offers are
-                  two prices, and this deployment quotes neither. */}
-                {subscription ? (
+                  two prices, and this deployment quotes neither. Nor for a
+                  prepaid term, whose cards quote both periods and whose
+                  period is chosen in its confirmation. */}
+                {subscription && planKind !== 'prepaid' ? (
                   <div className='flex items-center gap-3'>
                     {/* What the yearly price saves, so it belongs to the yearly
                       view. Beside monthly prices it describes something other

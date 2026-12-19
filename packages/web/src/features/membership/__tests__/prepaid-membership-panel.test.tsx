@@ -332,3 +332,65 @@ describe('the confirmations (PD-17, PD-18)', () => {
     expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), true);
   });
 });
+
+describe('the panel as the visual review settled it (inner#2158)', () => {
+  it('marks the held tier as current while it still offers to renew it', async () => {
+    await open(answer());
+    expect(card('pro')).toHaveAttribute('aria-current', 'true');
+    expect(within(card('pro')).getByTestId('tier-held-pro')).toHaveTextContent('当前');
+    expect(within(card('pro')).getByRole('button', { name: '续费' })).toBeEnabled();
+    expect(card('team')).not.toHaveAttribute('aria-current');
+  });
+
+  it('shows both periods on every priced card and no period switch', async () => {
+    await open(answer());
+    expect(screen.queryByTestId('membership-period-switch')).toBeNull();
+    expect(card('pro')).toHaveTextContent('¥49.00 / 月');
+    expect(card('pro')).toHaveTextContent('¥490.00 / 年');
+    expect(card('pro')).toHaveTextContent('年付约省 17%');
+    expect(card('team')).toHaveTextContent('¥99.00 / 月');
+    expect(card('team')).toHaveTextContent('¥990.00 / 年');
+  });
+
+  it('keeps the period switch for an auto-renewing subscription', async () => {
+    await open(answer({ subscription: prepaid({ planKind: 'auto_renewing' }), upgradeQuotes: null }));
+    expect(screen.getByTestId('membership-period-switch')).toBeInTheDocument();
+  });
+
+  it('puts the warning that a term is ending in a warning block', async () => {
+    await open(answer({ subscription: prepaid({ currentPeriodEnd: new Date(T0.getTime() + 3 * DAY).toISOString() }) }));
+    expect(screen.getByTestId('subscription-notice').closest('.bg-status-warning-bg')).not.toBeNull();
+  });
+
+  it('lets a card button wrap, so a long label stays inside its card', async () => {
+    await open(answer({ tier: 'team', subscription: prepaid({ tier: 'team' }), upgradeQuotes: null }));
+    expect(within(card('pro')).getByRole('button', { name: '当前会员到期后可选' })).toHaveClass('whitespace-normal');
+    expect(within(card('team')).getByRole('button', { name: '续费' })).toHaveClass('whitespace-normal');
+  });
+
+  it('marks the chosen period, states the facts, the saving and the no-refund clause in the renewal', async () => {
+    const user = userEvent.setup();
+    await open(answer());
+
+    await user.click(within(card('pro')).getByRole('button', { name: '续费' }));
+
+    const dialog = await screen.findByRole('dialog', { name: /续费专业版/ });
+    expect(within(dialog).getByTestId('prepaid-period-month')).toHaveClass('aria-pressed:bg-accent-strong', 'aria-pressed:hover-enabled:bg-accent-strong');
+    expect(within(dialog).getByTestId('prepaid-period-year')).toHaveTextContent('年付约省 17%');
+    expect(within(dialog).getByText(/^从原到期日顺延/)).toHaveClass('text-foreground-secondary');
+    expect(within(dialog).getByText('到期不自动扣费。')).not.toHaveClass('text-foreground-secondary');
+    expect(within(dialog).getByText('已经开始的会员期不退款').tagName).toBe('STRONG');
+    expect(within(dialog).getByRole('button', { name: /^去付款/ })).toHaveClass('min-w-36');
+  });
+
+  it('states the upgrade facts at the same strength', async () => {
+    const user = userEvent.setup();
+    await open(answer());
+
+    await user.click(within(card('team')).getByRole('button', { name: '升级 · 补 ¥33.33' }));
+
+    const dialog = await screen.findByRole('dialog', { name: /升级到团队版/ });
+    expect(within(dialog).getByText(/^立即生效，到期日不变/)).toHaveClass('text-foreground-secondary');
+    expect(within(dialog).getByText(/^补付剩余会员期的差价/)).toHaveClass('text-foreground-secondary');
+  });
+});

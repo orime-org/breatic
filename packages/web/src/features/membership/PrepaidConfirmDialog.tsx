@@ -22,8 +22,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@web/components/ui/dialog';
-import { addBillingPeriod, formatPrice } from '@web/features/membership/format';
+import { addBillingPeriod, formatPrice, yearSavingPercent } from '@web/features/membership/format';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withEmphasis } from '@web/lib/emphasis';
 
 /** Which prepaid purchase is being confirmed. */
 export interface PrepaidPurchase {
@@ -101,6 +102,7 @@ export function PrepaidConfirmDialog({
   }, [onOpenChange]);
 
   const upgrading = purchase?.kind === 'upgrade';
+  const saving = prices === null ? null : yearSavingPercent(prices);
   // An upgrade keeps the term's period; renewing and buying take the one picked here.
   const offerPeriod = upgrading ? (heldPeriod ?? period) : period;
   const confirm = React.useCallback(() => {
@@ -115,7 +117,9 @@ export function PrepaidConfirmDialog({
   const day = (at: Date): string => at.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
 
   let title = '';
-  let lines: string[] = [];
+  // Each line, and whether it is a fact about this purchase (drawn at the
+  // body's strength) or a standing note (left at the description's).
+  let lines: Array<{ text: string; fact: boolean }> = [];
   let amount: string | null = null;
   if (purchase !== null) {
     const tierName = t(`membership.tier.${purchase.tier}`);
@@ -130,8 +134,8 @@ export function PrepaidConfirmDialog({
         difference = t(yearly ? 'membership.prepaidDialog.upgradeAmountYear' : 'membership.prepaidDialog.upgradeAmountMonth', { amount });
       }
       lines = [
-        t('membership.prepaidDialog.upgradeLine', { date: currentPeriodEnd === null ? '' : day(new Date(currentPeriodEnd)) }),
-        difference,
+        { text: t('membership.prepaidDialog.upgradeLine', { date: currentPeriodEnd === null ? '' : day(new Date(currentPeriodEnd)) }), fact: true },
+        { text: difference, fact: true },
       ];
     } else {
       const renewing = purchase.kind === 'renew' && currentPeriodEnd !== null;
@@ -140,8 +144,8 @@ export function PrepaidConfirmDialog({
       amount = price === null ? null : formatPrice(price.priceCents, price.currency, locale);
       title = t(purchase.kind === 'renew' ? 'membership.prepaidDialog.renewTitle' : 'membership.prepaidDialog.buyTitle', { tier: tierName });
       lines = [
-        t(renewing ? 'membership.prepaidDialog.renewLine' : 'membership.prepaidDialog.buyLine', { date: ends }),
-        t('membership.prepaidDialog.noAutoCharge'),
+        { text: t(renewing ? 'membership.prepaidDialog.renewLine' : 'membership.prepaidDialog.buyLine', { date: ends }), fact: true },
+        { text: t('membership.prepaidDialog.noAutoCharge'), fact: false },
       ];
     }
   }
@@ -163,7 +167,10 @@ export function PrepaidConfirmDialog({
                     type='button'
                     variant='outline'
                     aria-pressed={option === period}
-                    className='h-auto flex-1 flex-col items-start gap-0.5 py-2 aria-pressed:border-active-border aria-pressed:bg-accent'
+                    // Chosen one step above hover, as the panel's period switch
+                    // marks it, so hovering the other option cannot make it
+                    // look chosen too.
+                    className='h-auto flex-1 flex-col items-start gap-0.5 py-2 aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
                     data-testid={`prepaid-period-${option}`}
                     onClick={() => setPeriod(option)}
                   >
@@ -171,6 +178,9 @@ export function PrepaidConfirmDialog({
                     <span className='text-sm text-foreground-secondary'>
                       {price === null ? '—' : formatPrice(price.priceCents, price.currency, locale)}
                     </span>
+                    {option === 'year' && saving !== null ? (
+                      <span className='text-xs text-foreground-secondary'>{t('membership.yearSaving', { percent: saving })}</span>
+                    ) : null}
                   </Button>
                 );
               })}
@@ -178,7 +188,9 @@ export function PrepaidConfirmDialog({
           )}
           <DialogDescription asChild>
             <div className='flex flex-col gap-1 text-sm'>
-              {lines.map((line) => <span key={line}>{line}</span>)}
+              {lines.map((line) => (
+                <span key={line.text} className={line.fact ? 'text-foreground-secondary' : undefined}>{line.text}</span>
+              ))}
             </div>
           </DialogDescription>
           <label className='flex items-start gap-2 text-sm'>
@@ -189,15 +201,18 @@ export function PrepaidConfirmDialog({
                 setConsented(next === true);
               }}
             />
-            <span>{t('membership.prepaidDialog.consent')}</span>
+            <span>{withEmphasis(t('membership.prepaidDialog.consent'))}</span>
           </label>
         </DialogBody>
         <DialogFooter>
           <Button variant='outline' onClick={cancel}>
             {t('common.cancel')}
           </Button>
+          {/* Wide enough for either period's amount, so choosing the other
+            period changes the words and leaves both buttons where they are. */}
           <Button
             data-testid='prepaid-pay'
+            className='min-w-36'
             disabled={!consented || working}
             loading={working}
             onClick={confirm}

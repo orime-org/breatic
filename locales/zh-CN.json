@@ -5796,7 +5796,7 @@
       "upgradeAmountYear": "补付剩余会员期的差价 {amount}，按年付价折算。",
       "upgradeUnquotedMonth": "补付剩余会员期的差价，按月付价折算。",
       "upgradeUnquotedYear": "补付剩余会员期的差价，按年付价折算。",
-      "consent": "我要求会员立即开始；已经开始的会员期不退款。",
+      "consent": "我要求会员立即开始；**已经开始的会员期不退款**。",
       "pay": "去付款 {amount}",
       "payUnquoted": "去付款"
     }
