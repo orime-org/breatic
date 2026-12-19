@@ -56,13 +56,13 @@ afterEach(() => {
 });
 
 describe('a reversed prepaid order on return (PD-C4)', () => {
-  it('says the membership did not start and the payment went back, and shows no success', async () => {
+  it('says the payment was not used and will go back, and shows no success', async () => {
     confirm.mockResolvedValue({ tier: 'base', subscription: null, conversion: null, outcome: 'reversed' });
 
     returnFromCashier();
 
     const reversed = t('membership.checkout.reversed');
-    expect(reversed).toBe('会员没有开通，款项将原路退回。');
+    expect(reversed).toBe('这笔付款没有用上，会原路退回。');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reversed));
     expect(confirm).toHaveBeenCalledWith(PAYMENT_ID);
     expect(toast.success).not.toHaveBeenCalled();

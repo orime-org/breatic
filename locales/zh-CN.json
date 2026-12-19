@@ -5734,7 +5734,7 @@
       "done": "{plan}已生效",
       "processing": "付款还在处理中",
       "failed": "会员没有开通",
-      "reversed": "会员没有开通，款项将原路退回。"
+      "reversed": "这笔付款没有用上，会原路退回。"
     },
     "payNow": "去付款",
     "actionFailed": "没有成功，请再试一次。",
