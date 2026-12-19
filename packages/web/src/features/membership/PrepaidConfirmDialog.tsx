@@ -32,7 +32,7 @@ export interface PrepaidPurchase {
   readonly kind: 'renew' | 'upgrade' | 'buy';
   /** The tier bought. */
   readonly tier: SubscribableMembershipTier;
-  /** The period the switcher was on when the card was pressed. */
+  /** The period the confirmation starts on: a month for a first term, the held period for a renewal. */
   readonly period: BillingPeriod;
 }
 
