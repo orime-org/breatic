@@ -1702,7 +1702,7 @@ models:
     guide: "The faster, cheaper tier of Seedance 2.6: 4-30 seconds with native sound from the prompt alone, or from reference images, reference videos and reference audio."
     usage:
       strengths: "The flash model of the Seedance 2.6 series: one coherent clip of 4-30 seconds with native audio, from the prompt alone or from reference images, videos and audio; audio can be the only reference. References can carry subjects, motion, 3D clay-model previz, style, audio, storyboards or keyframes."
-      limits: "At most 10 reference images, 5 videos and 5 audio clips. Renders at 720p or 1080p; there is no 480p, no 4K and no draft. Directly uploaded reference images or videos containing real human faces are not supported. Reference videos and audio clips may run 30 s in total per type."
+      limits: "At most 10 reference images, 5 videos and 5 audio clips. Renders at 720p or 1080p; there is no 480p, no 4K and no draft. Reference videos and audio clips may run 30 s in total per type."
       inputs:
         audios: "Reference audio clips (wav or mp3), numbered by upload order; each can supply music, dialogue, voice or timbre, and the prompt binds it to a character. Audio can be the only reference."
         images: "Reference images numbered by upload order: a subject (person, object, scene or virtual character; multi-view supported), lighting and filters, a line-art storyboard (best at 15 panels or fewer, followed loosely) or keyframes (followed closely). The prompt states each role and which part to use."
@@ -2771,7 +2771,7 @@ models:
     guide: "The faster, cheaper tier of Seedance 2.6: start from a still, optionally end on another, and get 4-30 seconds with native sound."
     usage:
       strengths: "The flash model of the Seedance 2.6 series from a first frame, or from a first to a last frame: one coherent clip of 4-30 seconds with native audio. The output aspect ratio automatically matches the first-frame image."
-      limits: "Renders at 720p or 1080p; there is no 480p, no 4K and no draft. The aspect ratio is locked to the first frame. A last frame of a different aspect ratio is stretched. Images: width/height 0.4-2.5, sides 300-6000 px, under 30 MB."
+      limits: "Renders at 720p or 1080p; there is no 480p, no 4K and no draft. The aspect ratio is locked to the first frame."
       inputs:
         image: "First frame: the clip opens on this picture and takes its aspect ratio."
         end_image: "Last frame, used only in first-last-frame mode: the clip ends on this picture; give it the same aspect ratio as the first frame."

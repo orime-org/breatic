@@ -337,17 +337,17 @@ models:
     rejects:
       - when: get_duration(videos) > 30
         limit: { field: videos, measure: seconds, max: 30 }
-        reason: "Seedance 2.6 reference videos: up to 10 reference videos with a total duration of no more than 30 seconds"
+        reason: "Seedance 2.6 reference videos: The total duration of all videos must not exceed 30 s."
         source: https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md
       - when: get_duration(videos, min=2, max=1000000, total=1000000) > get_duration(videos)
-        reason: "Seedance 2.6 reference videos: Non-video-editing tasks: each video must be 2-30 seconds long"
+        reason: "Seedance 2.6 reference videos: Each video must be [2, 30] s long."
         source: https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md
       - when: get_duration(audios) > 30
         limit: { field: audios, measure: seconds, max: 30 }
-        reason: "Seedance 2.6 reference audio: up to 10 clips, total duration no more than 30 seconds"
+        reason: "Seedance 2.6 reference audio: the total duration of all audio clips must not exceed 30 s."
         source: https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md
       - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
-        reason: "Seedance 2.6 reference audio: each audio clip must be 2-30 seconds long"
+        reason: "Seedance 2.6 reference audio: The duration of a single audio clip is [2, 30] s"
         source: https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "Seedance 2.6 duration: integer, supports [4, 30] or -1"
