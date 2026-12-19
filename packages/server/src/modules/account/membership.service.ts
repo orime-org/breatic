@@ -27,6 +27,7 @@ import {
   type AccountMembership,
   type BillingPeriod,
   type ComparableMembershipTier,
+  type PlanKind,
   type TierPrice,
 } from "@breatic/shared";
 
@@ -37,6 +38,33 @@ type Prices = Readonly<Record<string, Readonly<Record<BillingPeriod, TierPrice |
 
 /** The last prices the billing service quoted, kept for a read that fails. */
 let lastPrices: { prices: Prices; at: number } | null = null;
+
+/**
+ * Whether the last prices quoted included tax, kept for a read that fails
+ * (inner#2158 §21 Q-quote-fallback): how a deployment taxes does not change
+ * between reads, so a failed read keeps saying what the last one said.
+ */
+let lastTaxIncluded = false;
+
+/**
+ * How the deployment sells memberships, as the last read said; kept for a
+ * failed read like {@link lastTaxIncluded}, and unknown until a read succeeds.
+ */
+let lastPlanKind: PlanKind | undefined;
+
+/** What the billing service quotes for the panel, as {@link readBillingPanel} reads it. */
+interface BillingPanel {
+  /** Each tier's prices, or null when none can be quoted. */
+  readonly prices: Prices | null;
+  /** The hosted page for an outstanding invoice, when there is one. */
+  readonly payableInvoiceUrl: string | null;
+  /** Whether the prices include tax. */
+  readonly taxIncluded: boolean;
+  /** What upgrading a running prepaid term costs now, or null. */
+  readonly upgradeQuotes: AccountMembership["upgradeQuotes"];
+  /** How the deployment sells memberships; undefined when no read has said yet. */
+  readonly planKind: PlanKind | undefined;
+}
 
 /**
  * Reads everything the membership panel needs for one account.
@@ -74,6 +102,10 @@ export async function readAccountMembership(
       prices: pricesOf(offered, quoted?.prices ?? null),
     })),
     subscription,
+    taxIncluded: quoted?.taxIncluded ?? false,
+    upgradeQuotes: quoted?.upgradeQuotes ?? null,
+    // Unknown is left out: the page then goes by the membership the account holds.
+    ...(quoted?.planKind !== undefined && { planKind: quoted.planKind }),
   };
 }
 
@@ -82,19 +114,25 @@ export async function readAccountMembership(
  * failed read falls back to the prices it last quoted, while they are younger
  * than `catalog_cache_seconds`, and to none after that.
  * @param userId - The account.
- * @returns The prices (null when none can be quoted) and the invoice page.
+ * @returns The prices (null when none can be quoted), the invoice page, the
+ *   tax flag and the upgrade quotes.
  */
-async function readBillingPanel(userId: string): Promise<{ prices: Prices | null; payableInvoiceUrl: string | null }> {
+async function readBillingPanel(userId: string): Promise<BillingPanel> {
   try {
     const answer = membershipPanelAnswerSchema.parse(
       await requestCommerce({ method: "GET", path: userPath(userId, "/membership-panel"), quick: true }),
     );
     lastPrices = { prices: answer.data.prices, at: Date.now() };
+    lastTaxIncluded = answer.data.taxIncluded;
+    lastPlanKind = answer.data.planKind;
     return answer.data;
   } catch (err) {
     logger.error({ err, userId }, "commerce_panel_read_failed");
     const fresh = lastPrices !== null && Date.now() - lastPrices.at < getCommerceConfig().catalog_cache_seconds * 1000;
-    return { prices: fresh ? lastPrices!.prices : null, payableInvoiceUrl: null };
+    // An upgrade quote is priced on this account's term at this moment, so a
+    // cached one would be another account's or a stale figure: the panel
+    // offers the upgrade without an amount instead.
+    return { prices: fresh ? lastPrices!.prices : null, payableInvoiceUrl: null, taxIncluded: lastTaxIncluded, upgradeQuotes: null, planKind: lastPlanKind };
   }
 }
 

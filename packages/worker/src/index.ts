@@ -28,6 +28,7 @@ import {
   InfraNotReadyError,
   logger,
   getRedis,
+  getPrepaidExpiryReminderScanMinutes,
   getQueueRedis,
   getStreamRedis,
   pingDb,
@@ -195,6 +196,7 @@ import { PROVIDER_SYNC_QUEUE, type ProviderSyncJobData } from "@worker/handlers/
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
+import { MEMBERSHIP_EXPIRY_REMINDER_QUEUE, runMembershipExpiryReminders } from "@worker/handlers/membership-expiry-reminder.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
 import { startCompletionPullLoop } from "@worker/completions/pull-loop.js";
@@ -396,6 +398,21 @@ export async function startWorker(): Promise<void> {
     { name: deadlineSweepJob, data: {}, opts: defaultJobOpts() },
   ).catch((err: unknown) => {
     logger.error({ err }, "deadline_sweep_schedule_failed");
+  });
+
+  // Prepaid membership terms about to end (inner#2158): each end date is reminded once, in the bell and by mail.
+  const membershipExpiryReminderQueue = createQueue(MEMBERSHIP_EXPIRY_REMINDER_QUEUE);
+  const membershipExpiryReminder = createWorker<Record<string, never>>(MEMBERSHIP_EXPIRY_REMINDER_QUEUE, () => runMembershipExpiryReminders());
+  membershipExpiryReminder.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id }, "membership_expiry_reminder_failed");
+  });
+  const membershipExpiryReminderJob = "membership-expiry-reminder";
+  void membershipExpiryReminderQueue.upsertJobScheduler(
+    membershipExpiryReminderJob,
+    { every: getPrepaidExpiryReminderScanMinutes() * 60_000 },
+    { name: membershipExpiryReminderJob, data: {}, opts: defaultJobOpts() },
+  ).catch((err: unknown) => {
+    logger.error({ err }, "membership_expiry_reminder_schedule_failed");
   });
 
   // Its own queue, because `runTask` is a generation: past the dispatch it
@@ -667,6 +684,7 @@ export async function startWorker(): Promise<void> {
       () => timelineWorker.close(),
       () => timelineSweep.close(),
       () => deadlineSweep.close(),
+      () => membershipExpiryReminder.close(),
       () => creditChargeSweep.close(),
       () => lotMirror?.close() ?? Promise.resolve(),
       () => slotWaitSweep.close(),

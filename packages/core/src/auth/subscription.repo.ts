@@ -19,7 +19,7 @@
 import { and, desc, eq, isNull, lte, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgDatabase } from "drizzle-orm/pg-core";
 import type { PostgresJsQueryResultHKT } from "drizzle-orm/postgres-js";
-import type { BillingPeriod, MembershipTier } from "@breatic/shared";
+import type { BillingPeriod, MembershipTier, PlanKind } from "@breatic/shared";
 import type { DbTx } from "@core/db/client.js";
 import { subscriptions } from "@core/db/schema.js";
 import type {
@@ -49,6 +49,8 @@ export interface StoredSubscription extends SubscriptionRecord {
   readonly payableInvoiceUrl: string | null;
   /** When the Stripe snapshot behind this row was taken. */
   readonly observedAt: Date;
+  /** How the membership is paid for (inner#2158). */
+  readonly planKind: PlanKind;
 }
 
 /** What Stripe currently says about one subscription. */
@@ -95,6 +97,8 @@ export interface SubscriptionWrite {
    * the gap between the two is exactly what this exists to arbitrate.
    */
   readonly observedAt: Date;
+  /** How the membership is paid for; absent means `auto_renewing` (inner#2158). */
+  readonly planKind?: PlanKind;
 }
 
 /** The row shape drizzle returns, before it is narrowed. */
@@ -114,7 +118,8 @@ export function subscriptionFactsForMembership(userId: AnyPgColumn): SQL<Subscri
       'period', ${subscriptions.period},
       'cancelAtPeriodEnd', ${subscriptions.cancelAtPeriodEnd},
       'hasPendingUpdate', ${subscriptions.hasPendingUpdate},
-      'currentPeriodEnd', ${subscriptions.currentPeriodEnd}
+      'currentPeriodEnd', ${subscriptions.currentPeriodEnd},
+      'planKind', ${subscriptions.planKind}
     )), '[]'::jsonb)
     from ${subscriptions}
     where ${subscriptions.userId} = ${userId} and ${subscriptions.deletedAt} is null
@@ -145,6 +150,8 @@ function toStored(row: SubscriptionRow): StoredSubscription {
     pendingPeriod: (row.pendingPeriod as BillingPeriod | null) ?? null,
     payableInvoiceUrl: row.payableInvoiceUrl,
     observedAt: row.observedAt,
+    // Checked by the database against the two kinds (0164).
+    planKind: row.planKind as PlanKind,
   };
 }
 
@@ -211,6 +218,7 @@ export async function upsertSubscription(
     pendingPeriod: write.pendingPeriod,
     payableInvoiceUrl: write.payableInvoiceUrl,
     observedAt: write.observedAt,
+    planKind: write.planKind ?? "auto_renewing",
   };
 
   const rows = await insertOrUpdate(conn, values);
@@ -289,6 +297,7 @@ type SubscriptionValues = Required<
     | "pendingPeriod"
     | "payableInvoiceUrl"
     | "observedAt"
+    | "planKind"
   >
 >;
 

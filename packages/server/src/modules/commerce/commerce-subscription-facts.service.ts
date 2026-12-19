@@ -53,6 +53,7 @@ export async function applySubscriptionFact(deliveryId: string, request: Subscri
           pendingPeriod: fact.pendingPeriod,
           payableInvoiceUrl: null,
           observedAt: new Date(fact.observedAt),
+          planKind: fact.planKind ?? "auto_renewing",
         },
         // The Stripe event or user action the billing service read the fact for.
         referenceId: request.referenceId,

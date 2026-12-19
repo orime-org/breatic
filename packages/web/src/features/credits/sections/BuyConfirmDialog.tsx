@@ -18,45 +18,8 @@ import type { CreditPack } from '@web/data/api/payment';
 import { startCreditsCheckout, useCheckoutPack } from '@web/features/credits/sections/credits-checkout';
 import { RuleLines, formatMoney } from '@web/features/credits/section-chrome';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withEmphasis } from '@web/lib/emphasis';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
-
-/**
- * Where the stored legal wording marks the clause it stresses.
- *
- * The same string is read in three places — this dialog, the plain-text
- * confirmation and the HTML one — and each renders the emphasis its own way.
- * Reaching a user untranslated, the markers are asterisks in the middle of
- * the sentence the buyer is agreeing to.
- */
-const EMPHASIS = /\*\*(.+?)\*\*/g;
-
-/**
- * The stored wording with its emphasis rendered.
- *
- * Split rather than set as markup: the sentence is ours, but putting any
- * string into the DOM as HTML is a habit this codebase does not keep.
- *
- * The weight is pinned. Preflight ships `strong { font-weight: bolder }`, and
- * `bolder` steps up from the inherited weight, so the same mark lands on a
- * different weight depending on what it sits inside — measured here as 900
- * under a 600 parent, while the repository's own scale stops at 700. The two
- * other renderers of this markup pin it the same way (`index.css`, for the
- * document body and the chat).
- * @param text - The stored wording, as the server hands it over.
- * @returns The words, with the stressed clause in `<strong>`.
- */
-function withEmphasis(text: string): React.ReactNode[] {
-  return text.split(EMPHASIS).map((part, index) =>
-    // `split` on a capturing group alternates: plain, captured, plain…
-    index % 2 === 0 ? (
-      part
-    ) : (
-      <strong className='font-bold' key={`${String(index)}-${part}`}>
-        {part}
-      </strong>
-    ),
-  );
-}
 
 /** The pack being confirmed, and what the dialog reports. */
 interface BuyConfirmDialogProps {
@@ -70,6 +33,8 @@ interface BuyConfirmDialogProps {
    * wording shown and the wording recorded come from the same place.
    */
   consentText: string;
+  /** Whether the price includes tax (inner#2158). */
+  taxIncluded: boolean;
   /** Called when the dialog closes itself. */
   onOpenChange: (open: boolean) => void;
 }
@@ -84,7 +49,7 @@ interface BuyConfirmDialogProps {
  * the buyer and paying — showing the sentence somewhere they can walk past is
  * not the same as their agreeing to it.
  *
- * It states the pack, what lands, and that the price excludes tax — the three
+ * It states the pack, what lands, and whether the price includes tax — the three
  * things a buyer would otherwise first learn on somebody else's page.
  *
  * The rule itself is here as well as on the screen behind, because a modal
@@ -100,6 +65,7 @@ interface BuyConfirmDialogProps {
  * @param props.pack - The chosen pack, or null when closed.
  * @param props.refundLines - The refund rule, in the user's language.
  * @param props.consentText - The sentence the tick stands for.
+ * @param props.taxIncluded - Whether the price includes tax.
  * @param props.onOpenChange - Called when the dialog closes itself.
  * @returns The dialog.
  */
@@ -107,6 +73,7 @@ export function BuyConfirmDialog({
   pack,
   refundLines,
   consentText,
+  taxIncluded,
   onOpenChange,
 }: BuyConfirmDialogProps): React.JSX.Element {
   const t = useTranslation();
@@ -138,7 +105,9 @@ export function BuyConfirmDialog({
         <DialogHeader>
           <DialogTitle>{t('credits.buy.confirmTitle')}</DialogTitle>
           <DialogDescription data-testid='confirm-tax-note'>
-            {t('credits.buy.confirmTax')}
+            {taxIncluded && pack !== null
+              ? t('credits.buy.confirmTaxIncluded', { amount: formatMoney(pack.priceCents, pack.currency) })
+              : t('credits.buy.confirmTax')}
           </DialogDescription>
         </DialogHeader>
 

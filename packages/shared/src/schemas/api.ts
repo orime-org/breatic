@@ -1059,6 +1059,24 @@ export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
 // ── Payment ──────────────────────────────────────────────────────────
 
 /**
+ * Where a payment page sends the browser back to: an absolute http(s) URL. A
+ * payment page renders it as a link and redirects to it, so any other scheme
+ * (`javascript:`, `data:`) is refused here; that it names one of our
+ * frontends is checked where the frontends are known, on the server.
+ */
+const returnUrlSchema = z
+  .string()
+  .url()
+  .refine((value) => {
+    try {
+      const { protocol } = new URL(value);
+      return protocol === "https:" || protocol === "http:";
+    } catch {
+      return false;
+    }
+  }, "return_url must be an http or https URL");
+
+/**
  * Buying a credit pack.
  *
  * A pack is named by its face value: the name is what a buyer reads and is
@@ -1076,7 +1094,7 @@ export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
  */
 export const checkoutSchema = z.object({
   price_cents: z.number().int().positive(),
-  return_url: z.string().url(),
+  return_url: returnUrlSchema,
   time_zone: z.string().min(1).max(64),
   consented: z.literal(true),
 });
@@ -1140,13 +1158,22 @@ export const subscriptionPlanSchema = z.object({
   // becomes acceptable here by itself rather than by somebody remembering.
   tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
   period: z.enum(BILLING_PERIODS),
-  return_url: z.string().url(),
+  return_url: returnUrlSchema,
+  // That the buyer ticked a prepaid purchase's consent (inner#2158), the
+  // field the credit pack's checkout carries; an auto-renewing checkout and a
+  // page from before it send none.
+  consented: z.literal(true).optional(),
+  // The browser's IANA zone, bounded as the credit purchase's `time_zone`, so
+  // the billing service mails a prepaid order's times in the user's local
+  // time (inner#2158); a page from before it sends none.
+  time_zone: z.string().min(1).max(64).optional(),
 });
 export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;
 
 /**
- * Moving an existing subscription to another offer (#106, #253) — no return
- * URL involved.
+ * Moving an existing subscription to another offer (#106, #253). Only a
+ * prepaid upgrade, paid on the billing service's cashier page, carries a
+ * return URL (inner#2158).
  *
  * Both halves travel, because a move can change either one: PRO monthly to
  * PRO yearly keeps the tier, and PRO yearly to Team yearly keeps the period.
@@ -1154,6 +1181,13 @@ export type SubscriptionPlanInput = z.infer<typeof subscriptionPlanSchema>;
 export const subscriptionChangeSchema = z.object({
   tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS),
   period: z.enum(BILLING_PERIODS),
+  // Where a prepaid upgrade's cashier page sends the browser back to
+  // (inner#2158); a page from before it sends none.
+  return_url: returnUrlSchema.optional(),
+  // That the buyer ticked a prepaid upgrade's consent (inner#2158).
+  consented: z.literal(true).optional(),
+  // The browser's IANA zone, as on the checkout above (inner#2158).
+  time_zone: z.string().min(1).max(64).optional(),
 });
 export type SubscriptionChangeInput = z.infer<typeof subscriptionChangeSchema>;
 

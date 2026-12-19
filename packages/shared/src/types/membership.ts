@@ -184,6 +184,45 @@ export const BILLING_PERIODS = ["month", "year"] as const;
 /** How often a membership is billed. */
 export type BillingPeriod = (typeof BILLING_PERIODS)[number];
 
+/**
+ * How a membership is paid for (inner#2158): a subscription that renews by
+ * itself until cancelled, or a term bought once that ends on its expiry date
+ * unless the user buys another.
+ */
+export const PLAN_KINDS = ["auto_renewing", "prepaid"] as const;
+
+/** One of the ways a membership is paid for. */
+export type PlanKind = (typeof PLAN_KINDS)[number];
+
+/**
+ * The `error.reason` a prepaid membership confirm carries when the billing
+ * service cannot tell yet whether the payment went through (inner#2158): the
+ * page tells the user it is still going through. An auto-renewing confirm's
+ * 503 carries none and keeps its own wording.
+ */
+export const PREPAID_CONFIRM_UNSETTLED_REASON = "prepaid_unsettled";
+
+/**
+ * How many days before a prepaid term ends its user is reminded, where the
+ * deployment's `config/membership.yaml` leaves `prepaid_expiry_reminder_days`
+ * out (inner#2158). The panel reads the deployment's own figure from
+ * {@link SubscriptionSummary.expiryReminderDays} and falls back to this one.
+ */
+export const DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS = 5;
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Whole days a prepaid term has left, a part day counting as a day: the
+ * figure the panel and the expiry reminder both state (inner#2158 §13).
+ * @param end - When the term ends, as an instant or ISO 8601.
+ * @param now - The instant counted from.
+ * @returns The days left; zero or less once it has ended.
+ */
+export function daysLeftUntil(end: Date | string, now: Date): number {
+  return Math.ceil((new Date(end).getTime() - now.getTime()) / DAY_MS);
+}
+
 /** A tier sold over a billing period — one thing an account can hold or buy. */
 export interface MembershipOffer {
   /** Which tier. */
@@ -356,13 +395,21 @@ export interface SubscriptionActionAvailability {
  * one it names is not the one this question is about.
  * @param state - The situation the account's subscription puts it in.
  * @param cancelAtPeriodEnd - Whether it is set to end at the period boundary.
+ * @param planKind - How the membership is paid for. A prepaid term has
+ *   nothing to cancel or resume, and no plan to move while it runs: renewing
+ *   and upgrading it are {@link cardAction}'s `renew` and `upgrade`
+ *   (inner#2158).
  * @returns Which of the three actions are available.
  */
 export function subscriptionActions(
   state: SubscriptionSituation,
   cancelAtPeriodEnd: boolean,
+  planKind: PlanKind = "auto_renewing",
 ): SubscriptionActionAvailability {
   const actionable = holdsActionableSubscription(state);
+  if (planKind === "prepaid") {
+    return { move: actionable ? "withheld" : "offered", cancel: false, resume: false };
+  }
   return {
     move:
       state === "retrying"
@@ -394,6 +441,14 @@ export interface SubscriptionSummary {
   readonly cancelAtPeriodEnd: boolean;
   /** Where to pay an outstanding invoice, when there is one. */
   readonly payableInvoiceUrl: string | null;
+  /** How the membership is paid for; absent means `auto_renewing` (inner#2158). */
+  readonly planKind?: PlanKind;
+  /**
+   * How many days before a prepaid term ends the panel warns that it is
+   * ending, the same window the reminder is sent in; present on a prepaid
+   * term only (inner#2158).
+   */
+  readonly expiryReminderDays?: number;
 }
 
 /** What one account has spent of the two allowances counted account-wide. */
@@ -443,6 +498,20 @@ export interface AccountMembership {
    * (`state: "none"`) — it is the state the offers exist for.
    */
   readonly subscription: SubscriptionSummary | null;
+  /** Whether the quoted prices include tax; absent means they do not (inner#2158). */
+  readonly taxIncluded?: boolean;
+  /**
+   * How this deployment sells memberships, whether or not the account holds
+   * one: a first purchase on a prepaid deployment is confirmed behind its
+   * consent too. Absent when no read of the billing service has said yet; the
+   * page then goes by the membership the account holds (inner#2158 §13).
+   */
+  readonly planKind?: PlanKind;
+  /**
+   * What upgrading a running prepaid term to each higher tier costs now, or
+   * null when there is nothing to upgrade or no quote could be read (inner#2158).
+   */
+  readonly upgradeQuotes?: Readonly<Partial<Record<SubscribableMembershipTier, { readonly amountCents: number; readonly currency: string }>>> | null;
 }
 
 /** Which card is being drawn: a comparable tier, or the local sales card. */
@@ -455,7 +524,9 @@ export type CardAction =
   | "choose"
   | "move"
   | "inProgress"
-  | "contactSales";
+  | "contactSales"
+  | "renew"
+  | "upgrade";
 
 /** Everything {@link cardAction} reads. */
 export interface CardActionInput {
@@ -478,7 +549,25 @@ export interface CardActionInput {
   readonly heldPeriod: BillingPeriod | null;
   /** Whether a move is on offer, waiting, or withheld. */
   readonly move: MoveOffer;
+  /** How the held membership is paid for; absent means `auto_renewing` (inner#2158). */
+  readonly planKind?: PlanKind;
+  /**
+   * The tier a prepaid term was bought on, which a grant may have put below
+   * the tier in force: renewing and upgrading count from it, as the press
+   * does (inner#2158 §13). Absent means the tier in force.
+   */
+  readonly heldTier?: ComparableMembershipTier;
+  /**
+   * Whether the card has a price for the period the switcher is on (on a
+   * prepaid panel, which has none, the period the panel quotes); absent means
+   * it has. An unpriced card offers no purchase, renewal, upgrade or
+   * move: nobody can agree to pay an amount they cannot see.
+   */
+  readonly priced?: boolean;
 }
+
+/** The actions that take the user to a payment. */
+const PAID_ACTIONS: ReadonlySet<CardAction> = new Set(["choose", "move", "renew", "upgrade"]);
 
 /**
  * What one tier card offers, for the period the switcher is on.
@@ -495,6 +584,16 @@ export interface CardActionInput {
  * @returns What that card offers.
  */
 export function cardAction(input: CardActionInput): CardAction {
+  const action = offeredAction(input);
+  return input.priced === false && PAID_ACTIONS.has(action) ? "blank" : action;
+}
+
+/**
+ * {@link cardAction} before the price check.
+ * @param input - The account, the deployment, and which card is being drawn.
+ * @returns What that card would offer were its price known.
+ */
+function offeredAction(input: CardActionInput): CardAction {
   // 1. The sales card sits above the "sells nothing" rule: it sells no
   //    subscription either, so a deployment with no price list still shows it.
   if (input.card === "enterprise") return "contactSales";
@@ -513,6 +612,18 @@ export function cardAction(input: CardActionInput): CardAction {
   const held = holds
     ? { tier: input.accountTier, period: input.heldPeriod }
     : null;
+
+  // A running prepaid term (inner#2158), whose panel has no period switcher:
+  // the tier held renews, a higher tier upgrades, and the free tier and every lower
+  // tier wait for the term to end. Once it has ended the rules below make
+  // every priced card a first purchase again.
+  if (held && input.planKind === "prepaid") {
+    if (input.card === "base") return "blank";
+    const step =
+      COMPARABLE_MEMBERSHIP_TIERS.indexOf(input.card) -
+      COMPARABLE_MEMBERSHIP_TIERS.indexOf(input.heldTier ?? held.tier);
+    return step === 0 ? "renew" : step > 0 ? "upgrade" : "blank";
+  }
 
   // 3. The card they are on, for the period they are on.
   if (held && input.card === held.tier && input.selectedPeriod === held.period) {

@@ -211,6 +211,7 @@ export type {
   ComparableMembershipTier,
   SubscribableMembershipTier,
   BillingPeriod,
+  PlanKind,
   MembershipOffer,
   SubscriptionSituation,
   SubscriptionActionAvailability,
@@ -237,6 +238,10 @@ export {
   subscriptionActions,
   isComparableMembershipTier,
   BILLING_PERIODS,
+  PLAN_KINDS,
+  PREPAID_CONFIRM_UNSETTLED_REASON,
+  DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS,
+  daysLeftUntil,
   canMoveTo,
   cardAction,
 } from "@shared/types/membership.js";

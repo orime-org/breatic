@@ -14,6 +14,7 @@ import type {
 import type { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+import { MEMBERSHIP_PANEL_PARAM } from '@web/features/membership/membership-query';
 
 /**
  * The bell headline is an i18n sentence with two DATA slots — the actor (a user)
@@ -262,6 +263,12 @@ function actorNode(
   );
 }
 
+/**
+ * The studio page opened on the membership panel; the reminder mail links to
+ * the same place (`packages/domain/src/membership/expiry-reminder.service.ts`).
+ */
+const MEMBERSHIP_PANEL_PATH = `/studio?${MEMBERSHIP_PANEL_PARAM}=membership`;
+
 /** The paid tiers a membership notice names. */
 const PAID_TIERS: ReadonlySet<string> = new Set(['pro', 'team']);
 
@@ -316,6 +323,27 @@ export function notificationHeadline(
     return t('notifications.headline.membershipEnded', {
       tier: tierName(t, str(n.payload, 'fromTier')),
     });
+  }
+  // A prepaid term about to end (inner#2158): when, what follows, and the way
+  // to renew, which opens the membership panel on the studio page.
+  if (n.type === 'membership.expiring') {
+    const periodEnd = str(n.payload, 'periodEnd');
+    const date = periodEnd === ''
+      ? ''
+      : new Date(periodEnd).toLocaleDateString(getLocale(), { year: 'numeric', month: 'long', day: 'numeric' });
+    return (
+      <>
+        <span className='block'>
+          {t('notifications.headline.membershipExpiring', { tier: tierName(t, str(n.payload, 'tier')), date })}
+        </span>
+        <span className='block text-xs font-normal text-muted-foreground'>
+          {t('notifications.membershipExpiring.body')}
+        </span>
+        <Link to={MEMBERSHIP_PANEL_PATH} className='text-sm underline underline-offset-2'>
+          {t('notifications.membershipExpiring.renew')}
+        </Link>
+      </>
+    );
   }
   if (n.type === 'membership.upgrade_incomplete') {
     const tier = tierName(t, str(n.payload, 'toTier'));

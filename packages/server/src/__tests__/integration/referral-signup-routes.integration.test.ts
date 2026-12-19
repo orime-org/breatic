@@ -41,7 +41,7 @@ import crypto from "node:crypto";
 import { env, getRedis, initCore } from "@breatic/core";
 import type { Hono } from "hono";
 import { withPeer } from "../helpers/peer.js";
-import { initSellingCore, useCommerceApp } from "./commerce-harness.js";
+import { initSellingCore, SELLING_FRONTEND, useCommerceApp } from "./commerce-harness.js";
 import { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } from "./google-redirect-harness.js";
 import { answerGoogleFrom, signInWithGoogle } from "./google-redirect-steps.js";
 
@@ -65,7 +65,7 @@ function start(selling: boolean, emailBackend: "disabled" | "console" = "disable
   process.env["GOOGLE_CLIENT_ID"] = GOOGLE_CLIENT_ID;
   process.env["GOOGLE_CLIENT_SECRET"] = GOOGLE_CLIENT_SECRET;
   if (selling) initSellingCore(suite.billingUrl);
-  else initCore(process.env);
+  else initCore({ ...process.env, ALLOWED_ORIGINS: SELLING_FRONTEND });
 }
 
 beforeAll(() => {
@@ -231,7 +231,7 @@ describe("two-step sign-up with a referral code", () => {
  * @returns Where the callback sent the browser.
  */
 async function googleSignIn(sub: string, email: string, fields: { referralCode?: string; referralSource?: string } = {}): Promise<URL> {
-  const { location } = await signInWithGoogle(app, { origin: "http://localhost:8000" }, { sub, email }, { page: "register", next: "/studio", ...fields });
+  const { location } = await signInWithGoogle(app, { origin: SELLING_FRONTEND }, { sub, email }, { page: "register", next: "/studio", ...fields });
   return location;
 }
 
@@ -240,7 +240,7 @@ describe("Google sign-in with a referral code", () => {
     inactiveCodes();
     const email = `ref-google-${crypto.randomUUID()}@gmail.com`;
     const to = await googleSignIn(crypto.randomUUID(), email, { referralCode: "NOPE-NOPE", referralSource: "signup_typed" });
-    expect(`${to.origin}${to.pathname}`).toBe("http://localhost:8000/register");
+    expect(`${to.origin}${to.pathname}`).toBe(`${SELLING_FRONTEND}/register`);
     expect(to.searchParams.get("googleError")).toBe("referral_invalid");
     expect(to.searchParams.get("next")).toBe("/studio");
     expect(to.searchParams.get("referralCode")).toBeNull();

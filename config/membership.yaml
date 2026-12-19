@@ -101,3 +101,10 @@ tiers:
 # every service that reads a tier has this file; collab reads it when it sizes
 # a document's editor seats.
 stale_after_days: 14
+
+# A prepaid membership term is bought once and ends on its end date, with
+# nothing renewing it. Its user is reminded once, this many days before the
+# end (a renewal moves the end, which is reminded again), by a worker scan that
+# runs every `prepaid_expiry_reminder_scan_minutes`.
+prepaid_expiry_reminder_days: 5
+prepaid_expiry_reminder_scan_minutes: 60
