@@ -173,8 +173,12 @@ export const TierCards = React.memo(function TierCards({
         const prepaid = planKind === 'prepaid';
         const yearly = offer.prices.year;
         // The held tier of a prepaid term is the account's own card even
-        // though it carries a renew button rather than the current label.
-        const held = prepaid && heldTier === offer.tier && action === 'renew';
+        // though it carries a renew button rather than the current label;
+        // with no term running, the free tier is.
+        const held = prepaid && (
+          (heldTier === offer.tier && action === 'renew')
+          || (offer.tier === 'base' && currentTier === 'base' && heldTier === undefined)
+        );
         return (
           <TierCard
             key={offer.tier}
@@ -193,8 +197,8 @@ export const TierCards = React.memo(function TierCards({
               prepaid && yearly !== null
                 ? (
                   <>
-                    {t('membership.priceSuffix.year', { amount: formatPrice(yearly.priceCents, yearly.currency, locale) })}
-                    {saving === null ? null : <span> · {t('membership.yearSaving', { percent: saving })}</span>}
+                    <span className='block'>{t('membership.priceSuffix.year', { amount: formatPrice(yearly.priceCents, yearly.currency, locale) })}</span>
+                    {saving === null ? null : <span className='block'>{t('membership.yearSaving', { percent: saving })}</span>}
                   </>
                 )
                 : selectedPeriod === 'year' && saving !== null
@@ -354,7 +358,13 @@ function TierCard({
     >
       <div className='flex flex-col gap-1'>
         <div className='flex items-center justify-between gap-2'>
-          <div className='text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground'>
+          {/* On the current card's accent fill the panel's muted grey falls
+            under 4.5:1 in the dark theme; the row token is the one made for
+            recessive text on that fill. */}
+          <div className={current
+            ? 'text-xs font-bold uppercase tracking-[0.04em] text-row-foreground-muted'
+            : 'text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground'}
+          >
             {name}
           </div>
           {heldLabel === null ? null : (

@@ -215,7 +215,8 @@ describe('a first purchase on a prepaid deployment (inner#2158 §13)', () => {
     await user.click(within(dialog).getByRole('button', { name: /^去付款/ }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'year' }, HREF, expect.any(String), true);
+    // A first purchase starts on the month its card quotes.
+    expect(api.startSubscriptionCheckout).toHaveBeenCalledWith({ tier: 'pro', period: 'month' }, HREF, expect.any(String), true);
   });
 });
 

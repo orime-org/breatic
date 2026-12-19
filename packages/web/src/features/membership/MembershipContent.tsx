@@ -162,9 +162,12 @@ export function MembershipContent({
         return;
       }
       const kind = prepaidHeld === null ? 'buy' : chosen.tier === prepaidHeld.tier ? 'renew' : 'upgrade';
-      setConfirming({ kind, tier: chosen.tier, period: chosen.period });
+      // A prepaid panel has no period switch: a first purchase starts on the
+      // month its card quotes, a renewal on the period the term was bought for.
+      const period = kind === 'buy' ? 'month' : (heldPeriod ?? chosen.period);
+      setConfirming({ kind, tier: chosen.tier, period });
     },
-    [choose, planKind, prepaidHeld],
+    [choose, planKind, prepaidHeld, heldPeriod],
   );
   const closeConfirming = React.useCallback((open: boolean) => {
     if (!open) setConfirming(null);

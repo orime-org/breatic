@@ -90,7 +90,7 @@ export function PrepaidConfirmDialog({
   const [period, setPeriod] = React.useState<BillingPeriod>('month');
 
   // Every purchase is confirmed on its own, starting on the period the
-  // switcher showed.
+  // panel hands over.
   React.useEffect(() => {
     if (purchase === null) return;
     setConsented(false);
@@ -170,7 +170,7 @@ export function PrepaidConfirmDialog({
                     // Chosen one step above hover, as the panel's period switch
                     // marks it, so hovering the other option cannot make it
                     // look chosen too.
-                    className='h-auto flex-1 flex-col items-start gap-0.5 py-2 aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
+                    className='h-auto flex-1 flex-col items-start justify-start gap-0.5 py-2 aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
                     data-testid={`prepaid-period-${option}`}
                     onClick={() => setPeriod(option)}
                   >

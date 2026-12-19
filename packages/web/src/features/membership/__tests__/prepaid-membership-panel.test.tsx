@@ -394,3 +394,46 @@ describe('the panel as the visual review settled it (inner#2158)', () => {
     expect(within(dialog).getByText(/^补付剩余会员期的差价/)).toHaveClass('text-foreground-secondary');
   });
 });
+
+describe('the panel as the second visual review settled it (inner#2158)', () => {
+  it('names the held tier in the recessive colour made for the current fill', async () => {
+    await open(answer());
+    expect(within(card('pro')).getByText('专业版')).toHaveClass('text-row-foreground-muted');
+    expect(within(card('team')).getByText('团队版')).toHaveClass('text-muted-foreground');
+  });
+
+  it('puts the yearly saving on a line of its own under the yearly price', async () => {
+    await open(answer());
+    expect(within(card('pro')).getByText('¥490.00 / 年')).toBeInTheDocument();
+    expect(within(card('pro')).getByText('年付约省 17%')).toBeInTheDocument();
+  });
+
+  it('marks the free tier as current once no prepaid term runs', async () => {
+    await open(answer({ tier: 'base', subscription: prepaid({ state: 'none', currentPeriodEnd: '2027-01-08T04:00:00.000Z' }), upgradeQuotes: null }));
+    expect(card('base')).toHaveAttribute('aria-current', 'true');
+    expect(within(card('base')).getByTestId('tier-held-base')).toHaveTextContent('当前');
+    expect(card('pro')).not.toHaveAttribute('aria-current');
+  });
+
+  it('opens a first purchase on the month, with the options aligned at the top', async () => {
+    const user = userEvent.setup();
+    await open(answer({ tier: 'base', subscription: prepaid({ state: 'none', currentPeriodEnd: '2027-01-08T04:00:00.000Z' }), upgradeQuotes: null }));
+
+    await user.click(screen.getByTestId('membership-choose-pro'));
+
+    const dialog = await screen.findByRole('dialog', { name: /购买专业版/ });
+    expect(within(dialog).getByTestId('prepaid-period-month')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByTestId('prepaid-period-month')).toHaveClass('justify-start');
+    expect(within(dialog).getByRole('button', { name: /^去付款/ })).toHaveTextContent('¥49.00');
+  });
+
+  it('opens a renewal on the period the term was bought for', async () => {
+    const user = userEvent.setup();
+    await open(answer({ subscription: prepaid({ period: 'year' }), upgradeQuotes: null }));
+
+    await user.click(within(card('pro')).getByRole('button', { name: '续费' }));
+
+    const dialog = await screen.findByRole('dialog', { name: /续费专业版/ });
+    expect(within(dialog).getByTestId('prepaid-period-year')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
