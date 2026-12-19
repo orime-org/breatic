@@ -27,7 +27,7 @@ import type { AuthVariables } from "@server/middleware/auth.js";
 import { takeCheckoutSnapshot } from "@server/modules/analytics/checkout-snapshot.js";
 import { userPath } from "@server/modules/commerce/commerce-client.js";
 import { readPurchaseHistory } from "@server/modules/commerce/purchase-history.service.js";
-import { forwardToCommerce, idempotencyKeyOf } from "@server/routes/commerce-forward.js";
+import { forwardToCommerce, idempotencyKeyOf, requireOurReturnUrl } from "@server/routes/commerce-forward.js";
 
 const payment = new Hono<{ Variables: AuthVariables }>();
 
@@ -47,6 +47,7 @@ payment.post(
   runOnce("credits-checkout"),
   async (c) => {
     const userId = c.get("user").id;
+    await requireOurReturnUrl(c.req.valid("json").return_url, userId);
     return forwardToCommerce(c, {
       method: "POST",
       path: userPath(userId, "/payment/checkout"),

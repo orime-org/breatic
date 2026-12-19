@@ -21,7 +21,7 @@ import { readAccountMembership } from "@server/modules/account/membership.servic
 import { takeCheckoutSnapshot } from "@server/modules/analytics/checkout-snapshot.js";
 import { userPath } from "@server/modules/commerce/commerce-client.js";
 import { sendPendingReferralBinding } from "@server/modules/commerce/commerce-relay.js";
-import { callCommerceOrAnswer, forwardToCommerce, idempotencyKeyOf } from "@server/routes/commerce-forward.js";
+import { callCommerceOrAnswer, forwardToCommerce, idempotencyKeyOf, requireOurReturnUrl } from "@server/routes/commerce-forward.js";
 
 const subscription = new Hono<{ Variables: AuthVariables }>();
 
@@ -43,6 +43,7 @@ subscription.post(
   runOnce("membership"),
   async (c) => {
     const userId = c.get("user").id;
+    await requireOurReturnUrl(c.req.valid("json").return_url, userId);
     await sendPendingReferralBinding(userId);
     return forwardToCommerce(c, {
       method: "POST",
@@ -53,19 +54,27 @@ subscription.post(
   },
 );
 
-/** `POST /account/subscription/change` — move an existing membership up. */
+/**
+ * `POST /account/subscription/change` — move an existing membership up. A
+ * prepaid upgrade the buyer consented to carries the checkout snapshot a
+ * checkout does, so its consent is recorded the same way (inner#2158).
+ */
 subscription.post(
   "/change",
   validate("header", idempotencyKeyHeaderSchema),
   validate("json", subscriptionChangeSchema),
   runOnce("membership"),
-  async (c) =>
-    forwardToCommerce(c, {
+  async (c) => {
+    const userId = c.get("user").id;
+    const body = c.req.valid("json");
+    await requireOurReturnUrl(body.return_url, userId);
+    return forwardToCommerce(c, {
       method: "POST",
-      path: userPath(c.get("user").id, "/subscription/change"),
-      body: c.req.valid("json"),
+      path: userPath(userId, "/subscription/change"),
+      body: body.consented === true ? { ...body, checkoutSnapshot: await takeCheckoutSnapshot(userId) } : body,
       ...idempotencyKeyOf(c.req.valid("header")),
-    }),
+    });
+  },
 );
 
 /** `POST /account/subscription/cancel` — stop the membership renewing. */
@@ -79,13 +88,14 @@ subscription.post("/resume", async (c) => forwardToCommerce(c, { method: "POST",
  * checkout. The billing service has stored the subscription through the
  * product before it answers, so the panel read here shows the tier bought.
  * @returns `200` with the membership panel and, when ads may run for this
- *   account and browser, the ad conversion the page reports (inner#1442 §4.9).
+ *   account and browser, the ad conversion the page reports (inner#1442 §4.9);
+ *   `outcome: "reversed"` when the payment is to be returned instead (inner#2158).
  */
 subscription.post("/confirm", validate("json", paymentConfirmSchema), async (c) => {
   const userId = c.get("user").id;
   const result = await callCommerceOrAnswer(c, { method: "POST", path: userPath(userId, "/subscription/confirm"), body: c.req.valid("json") });
   if ("response" in result) return result.response;
-  const candidate = subscriptionConfirmAnswerSchema.parse(result.answer.body).data.conversion;
+  const { conversion: candidate, outcome } = subscriptionConfirmAnswerSchema.parse(result.answer.body).data;
   const membership = await readAccountMembership(userId);
   let conversion: typeof candidate = null;
   // The subscription is already confirmed; a failed ads lookup only withholds the conversion.
@@ -94,7 +104,7 @@ subscription.post("/confirm", validate("json", paymentConfirmSchema), async (c) 
   } catch (err) {
     logger.error({ err, userId }, "ads_conversion_gate_failed");
   }
-  return c.json({ data: { ...membership, conversion } });
+  return c.json({ data: { ...membership, conversion, ...(outcome === undefined ? {} : { outcome }) } });
 });
 
 export { subscription as subscriptionRoute };

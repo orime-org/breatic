@@ -21,6 +21,16 @@ vi.mock("ai", async (importOriginal) => ({
   tool: (config: Record<string, unknown>) => config,
 }));
 
+/** Every log line, by level; core's logger is a proxy a spy cannot see into. */
+const logged = vi.hoisted(() => {
+  const record = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn(), trace: vi.fn() };
+  return { ...record, child: () => record };
+});
+vi.mock("@breatic/core", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  logger: logged,
+}));
+
 import { initCore } from "@breatic/core";
 import { initSellingCore, insertAccount, loginCookie, useCommerceApp } from "./commerce-harness.js";
 
@@ -101,6 +111,22 @@ describe("forwarded endpoints", () => {
         body: { ...body, checkoutSnapshot: { consent: expect.any(Object), click: null, influencer: "official" } },
       }),
     ]);
+  });
+
+  it.each([
+    ["a credit checkout", "/payment/checkout", { price_cents: 1000, time_zone: "UTC", consented: true }],
+    ["a membership checkout", "/account/subscription/checkout", { tier: "pro", period: "month" }],
+    ["a plan change", "/account/subscription/change", { tier: "team", period: "year" }],
+  ])("refuses %s whose return_url is not one of our frontends, forwarding nothing", async (_name, web, body) => {
+    const userId = await insertAccount(suite.sql);
+
+    logged.warn.mockClear();
+
+    const res = await send(userId, "POST", web, { ...body, return_url: "https://evil.example/landing" }, `k-${randomUUID()}`);
+
+    expect(res.status).toBe(422);
+    expect(suite.received).toEqual([]);
+    expect(logged.warn).toHaveBeenCalledWith(expect.objectContaining({ userId, origin: "https://evil.example" }), "return_url_untrusted");
   });
 
   it("sends a refusal back as the billing service gave it", async () => {

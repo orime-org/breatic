@@ -230,6 +230,13 @@
         "subject": "{inviter} invited you to join {studio}",
         "lead": "<b>{inviter}</b> invited you to join the studio <b>{studio}</b> as <code>{role, select, maintainer {Maintainer} guest {Guest} other {Member}}</code>.",
         "action": "Register and join"
+      },
+      "membership_expiring": {
+        "subject": "Your Breatic {tier} membership ends in {days, plural, one {# day} other {# days}}",
+        "lead": "Your <b>{tier}</b> membership ends on {date}.",
+        "one_time": " The membership was bought once and is never charged again automatically.",
+        "renew": "To keep using it, renew your membership; the new term continues from the current end date.",
+        "action": "Renew"
       }
     },
     "mini_tool": {
@@ -5189,7 +5196,8 @@
       "creditRefundRestored": "{credits} credits have been restored to your account",
       "annotationMention": "{actor} mentioned you in “{space}”",
       "commentReply": "{actor} replied to a comment in “{space}”",
-      "annotationReply": "{actor} replied to an annotation in “{space}”"
+      "annotationReply": "{actor} replied to an annotation in “{space}”",
+      "membershipExpiring": "Your {tier} membership ends on {date}"
     },
     "actorFallback": "Someone",
     "subtitle": {
@@ -5208,7 +5216,11 @@
       "days": "expires in {count}d"
     },
     "openDecision": "Answer",
-    "openAnnotation": "Open"
+    "openAnnotation": "Open",
+    "membershipExpiring": {
+      "body": "After that you return to Starter; everything you made is kept.",
+      "renew": "Renew"
+    }
   },
   "connection": {
     "banner": {
@@ -5768,7 +5780,11 @@
     "action": {
       "choose": "Choose {tier}",
       "inProgress": "In progress",
-      "current": "Current"
+      "current": "Current",
+      "renew": "Renew",
+      "upgrade": "Upgrade",
+      "upgradeFor": "Upgrade · pay {amount}",
+      "afterExpiry": "Available when your current membership ends"
     },
     "nextCharge": "Next charge {date}",
     "endsOn": "Membership ends {date}",
@@ -5782,7 +5798,8 @@
     "checkout": {
       "done": "{plan} is active",
       "processing": "Payment is still going through",
-      "failed": "Membership not activated"
+      "failed": "Membership not activated",
+      "reversed": "This payment was not used; it will be returned the way you paid."
     },
     "payNow": "Pay now",
     "actionFailed": "That did not go through. Try again.",
@@ -5820,7 +5837,34 @@
       "loadFailed": "Couldn't load referral information.",
       "retry": "Retry"
     },
-    "quotaUnlimited": "{used} / Unlimited"
+    "quotaUnlimited": "{used} / Unlimited",
+    "prepaid": {
+      "expiresOn": "Membership valid until {date}",
+      "expiringSoon": "Your membership ends in {days, plural, one {# day} other {# days}}. After that you return to Starter. Renew to keep using it.",
+      "endedOn": "Your {tier} membership ended on {date}",
+      "prorateMonth": "Prorated at the monthly price over the remaining {days, plural, one {# day} other {# days}}",
+      "prorateYear": "Prorated at the yearly price over the remaining {days, plural, one {# day} other {# days}}",
+      "noAutoCharge": "Membership is bought once and is never charged again automatically."
+    },
+    "taxIncludedNote": "Prices include tax.",
+    "prepaidDialog": {
+      "renewTitle": "Renew {tier}",
+      "upgradeTitle": "Upgrade to {tier}",
+      "buyTitle": "Buy {tier}",
+      "month": "One month",
+      "year": "One year",
+      "renewLine": "Extends from your current end date; the new end date is {date}.",
+      "buyLine": "Starts now and ends on {date}.",
+      "noAutoCharge": "It is never charged again automatically.",
+      "upgradeLine": "Starts now; the end date stays {date}.",
+      "upgradeAmountMonth": "You pay the difference for the rest of the term, {amount}, prorated at the monthly price.",
+      "upgradeAmountYear": "You pay the difference for the rest of the term, {amount}, prorated at the yearly price.",
+      "upgradeUnquotedMonth": "You pay the difference for the rest of the term, prorated at the monthly price.",
+      "upgradeUnquotedYear": "You pay the difference for the rest of the term, prorated at the yearly price.",
+      "consent": "I ask for the membership to start now; **a membership term that has started is not refunded**.",
+      "pay": "Pay {amount}",
+      "payUnquoted": "Pay"
+    }
   },
   "promoter": {
     "heading": "Promoter program",
@@ -6043,7 +6087,9 @@
       "confirmTax": "The price excludes tax. The checkout page shows the final amount with the tax where you are.",
       "cancel": "Cancel",
       "pay": "Continue to payment",
-      "failed": "That purchase could not be started. Try again."
+      "failed": "That purchase could not be started. Try again.",
+      "taxIncludedNotice": "Prices include tax.",
+      "confirmTaxIncluded": "Amount due {amount} (tax included)"
     },
     "purchase": {
       "processing": "Processing",

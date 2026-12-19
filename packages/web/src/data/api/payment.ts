@@ -47,6 +47,11 @@ export interface PackList {
    * Decided on the server, where the value lives; the timer runs here.
    */
   confirmTimeoutMs: number;
+  /**
+   * Whether the listed prices include tax; absent on a deployment that adds
+   * tax at checkout (inner#2158).
+   */
+  taxIncluded?: boolean;
 }
 
 /** What starting a checkout takes. */

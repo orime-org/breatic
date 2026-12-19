@@ -11,6 +11,7 @@
  * server's SMTP at.
  */
 
+import path from 'node:path';
 import { expect, type APIRequestContext } from 'playwright/test';
 
 import { loadRootEnv } from '../../dev-ports.mjs';
@@ -33,7 +34,8 @@ interface MailpitMessage {
  * @returns The inbox URL.
  */
 function mailpitUrl(): string {
-  const port = (loadRootEnv('development', __dirname).MAILPIT_HTTP_PORT ?? '').trim() || '8025';
+  // loadRootEnv reads two levels above the directory it is given, so it is given the web package.
+  const port = (loadRootEnv('development', path.resolve(__dirname, '../..')).MAILPIT_HTTP_PORT ?? '').trim() || '8025';
   return `http://127.0.0.1:${port}`;
 }
 

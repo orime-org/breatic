@@ -7,10 +7,13 @@ import {
   canvasPasteSchema,
   chatAttachedChipSchema,
   chatMessageSchema,
+  checkoutSchema,
   emailSchema,
   projectCreateSchema,
   sceneGenerationBodySchema,
   spaceRequestAnswerSchema,
+  subscriptionChangeSchema,
+  subscriptionPlanSchema,
   taskCreateSchema,
 } from "@shared/schemas/api.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
@@ -517,5 +520,22 @@ describe("canvasPasteSchema — history per result (inner#2329)", () => {
 
   it("refuses more than that", () => {
     expect(canvasPasteSchema.safeParse(body(4001)).success).toBe(false);
+  });
+});
+
+describe("return_url on a checkout or a plan change (inner#2158)", () => {
+  const checkout = { price_cents: 1000, time_zone: "UTC", consented: true as const };
+  const plan = { tier: "pro" as const, period: "month" as const };
+
+  it.each(["javascript:alert(1)", "data:text/html,<p>x</p>", "ftp://example.test/x"])("refuses %s, which a browser must never be sent back to", (returnUrl) => {
+    expect(checkoutSchema.safeParse({ ...checkout, return_url: returnUrl }).success).toBe(false);
+    expect(subscriptionPlanSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(false);
+    expect(subscriptionChangeSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(false);
+  });
+
+  it.each(["https://app.example.test/s/mine?membership=open", "http://localhost:8800/credits"])("takes %s", (returnUrl) => {
+    expect(checkoutSchema.safeParse({ ...checkout, return_url: returnUrl }).success).toBe(true);
+    expect(subscriptionPlanSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(true);
+    expect(subscriptionChangeSchema.safeParse({ ...plan, return_url: returnUrl }).success).toBe(true);
   });
 });

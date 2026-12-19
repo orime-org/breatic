@@ -435,8 +435,8 @@ export function Rows({ children }: RowsProps): React.JSX.Element {
 
 /** A block of guidance, and how loud it is. */
 interface NoticeProps {
-  /** Its first line. */
-  title: string;
+  /** Its first line, set in bold; a one-sentence notice has none. */
+  title?: string;
   /** The explanation under it. */
   body: string;
   /**
@@ -451,7 +451,7 @@ interface NoticeProps {
 /**
  * A block saying what the user may want to do next.
  * @param props - Its text and tone.
- * @param props.title - Its first line.
+ * @param props.title - Its first line, if it has one.
  * @param props.body - The explanation under it.
  * @param props.tone - Whether something needs doing.
  * @param props.'data-testid' - A hook for tests to name this particular block.
@@ -473,8 +473,8 @@ export function Notice({
           : 'border-border bg-muted',
       )}
     >
-      <div className='font-semibold'>{title}</div>
-      <div className='mt-0.5 text-sm'>{body}</div>
+      {title === undefined ? null : <div className='font-semibold'>{title}</div>}
+      <div className={title === undefined ? undefined : 'mt-0.5 text-sm'}>{body}</div>
     </div>
   );
 }

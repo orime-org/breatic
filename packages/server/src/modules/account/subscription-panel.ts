@@ -14,9 +14,11 @@
 
 import {
   db,
+  getPrepaidExpiryReminderDays,
   listSubscriptions,
   subscriptionClock,
   subscriptionSituation,
+  type StoredSubscription,
 } from "@breatic/core";
 import type { SubscriptionSummary } from "@breatic/shared";
 
@@ -58,17 +60,33 @@ const EMPTY_SUMMARY: StoredSubscriptionSummary = {
 export async function readStoredSubscriptionSummary(
   userId: string,
 ): Promise<StoredSubscriptionSummary> {
-  const { situation, record } = subscriptionSituation(
+  const { situation, record, lapsed } = subscriptionSituation(
     await listSubscriptions(db, userId),
     subscriptionClock(),
   );
-  if (!record) return EMPTY_SUMMARY;
+  if (!record) {
+    // A prepaid term that ran out stays on its row unchanged (inner#2158
+    // §14.3), so the panel can still say which tier ended and when, while
+    // the state says there is nothing held.
+    const ended = lapsed.find((row) => row.planKind === "prepaid");
+    return ended === undefined ? EMPTY_SUMMARY : { ...summaryOf(ended), state: "none" };
+  }
+  return { ...summaryOf(record), state: situation };
+}
 
+/**
+ * One stored row as the panel describes it, less its situation.
+ * @param record - The row.
+ * @returns Its tier, period, end, how it is paid for and, for a prepaid term,
+ *   the reminder window.
+ */
+function summaryOf(record: StoredSubscription): Omit<StoredSubscriptionSummary, "state"> {
   return {
-    state: situation,
     tier: record.tier,
     period: record.period,
     currentPeriodEnd: record.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: record.cancelAtPeriodEnd,
+    planKind: record.planKind,
+    ...(record.planKind === "prepaid" ? { expiryReminderDays: getPrepaidExpiryReminderDays() } : {}),
   };
 }

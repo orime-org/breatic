@@ -18,7 +18,9 @@
  * concurrency one, and worker enforces the running-task limit when it picks a
  * task up (inner#1968). Collab may not import server.
  *
- * Unlike the sibling loaders in this directory, **no field has a default**. A
+ * Unlike the sibling loaders in this directory, **no quota has a default**.
+ * The two prepaid expiry reminder figures are the exception: they decide when
+ * a reminder goes out, not what anybody may do (inner#2158). A
  * quota that silently falls back to a number we invented would leave the
  * operator believing the value they wrote in the file is the one being
  * enforced; a loud failure will not.
@@ -36,6 +38,7 @@
 import { z } from "zod";
 import {
   CONFIGURED_MEMBERSHIP_TIERS,
+  DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS,
   tierLimitsSchema,
   type ConfiguredMembershipTier,
   type MembershipLimits,
@@ -91,6 +94,13 @@ export const membershipConfigSchema = z.object({
    * seats among them) has this file (inner#1636).
    */
   stale_after_days: z.number().int().positive(),
+  /**
+   * How many days before a prepaid term ends its user is reminded, once per
+   * end date (inner#2158 §13).
+   */
+  prepaid_expiry_reminder_days: z.number().int().positive().default(DEFAULT_PREPAID_EXPIRY_REMINDER_DAYS),
+  /** How often, in minutes, the worker looks for prepaid terms to remind (inner#2158 §21). */
+  prepaid_expiry_reminder_scan_minutes: z.number().int().positive().default(60),
 });
 
 /** Validated membership configuration. */
@@ -147,6 +157,28 @@ export function getDefaultMembershipTier(): ConfiguredMembershipTier {
  */
 export function getSubscriptionStaleAfterDays(): number {
   return getMembershipConfig().stale_after_days;
+}
+
+/**
+ * How many days before a prepaid term ends its user is reminded once
+ * (inner#2158); `prepaid_expiry_reminder_days`, 5 when the file leaves it out.
+ * @returns The window in days.
+ * @throws {z.ZodError} if the config file is malformed (first call only)
+ * @throws {Error} if `config/membership.yaml` cannot be read (first call only)
+ */
+export function getPrepaidExpiryReminderDays(): number {
+  return getMembershipConfig().prepaid_expiry_reminder_days;
+}
+
+/**
+ * How often the prepaid expiry reminder scan runs (inner#2158);
+ * `prepaid_expiry_reminder_scan_minutes`, 60 when the file leaves it out.
+ * @returns The interval in minutes.
+ * @throws {z.ZodError} if the config file is malformed (first call only)
+ * @throws {Error} if `config/membership.yaml` cannot be read (first call only)
+ */
+export function getPrepaidExpiryReminderScanMinutes(): number {
+  return getMembershipConfig().prepaid_expiry_reminder_scan_minutes;
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;

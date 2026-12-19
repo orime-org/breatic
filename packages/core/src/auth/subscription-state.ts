@@ -24,6 +24,7 @@ import { COMPARABLE_MEMBERSHIP_TIERS } from "@breatic/shared";
 import type {
   BillingPeriod,
   MembershipTier,
+  PlanKind,
   SubscriptionSituation,
 } from "@breatic/shared";
 
@@ -89,6 +90,11 @@ export interface SubscriptionRecord {
    * paid for has no period.
    */
   readonly currentPeriodEnd: Date | null;
+  /**
+   * How the membership is paid for; absent means `auto_renewing`. A prepaid
+   * term ends exactly at its period end, with no renewal window (inner#2158).
+   */
+  readonly planKind?: PlanKind;
 }
 
 // The situations themselves are declared in `@breatic/shared`: they are part
@@ -133,8 +139,9 @@ export interface SituationClock {
 /**
  * Whether a live row is past the moment its silence means it has ended.
  *
- * A cancelling row ends at its period end: nothing renews it. A row that may
- * still renew gets the retry window first, because Stripe is collecting for it
+ * A cancelling row ends at its period end: nothing renews it, and nothing
+ * renews a prepaid term either (inner#2158). A row that may still renew gets
+ * the retry window first, because Stripe is collecting for it
  * the whole time. An unsettled first invoice has no period to judge.
  * @param record - A row whose status is in {@link LIVE_STATUSES}.
  * @param clock - The moment and the renewal window.
@@ -144,7 +151,7 @@ function hasLapsed(record: SubscriptionRecord, clock: SituationClock): boolean {
   if (record.status === "incomplete" || record.currentPeriodEnd === null) {
     return false;
   }
-  const grace = record.cancelAtPeriodEnd ? 0 : clock.staleAfterMs;
+  const grace = record.cancelAtPeriodEnd || record.planKind === "prepaid" ? 0 : clock.staleAfterMs;
   return clock.now.getTime() > record.currentPeriodEnd.getTime() + grace;
 }
 

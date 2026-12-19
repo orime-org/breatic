@@ -13,12 +13,14 @@ import {
   BILLING_PERIODS,
   ConsentSnapshotSchema,
   MEMBERSHIP_TIERS,
+  PLAN_KINDS,
   PROMOTER_CHANNEL_INPUT_MAX,
   PROMOTER_CHANNELS_MAX,
   PROMOTER_PLAN_INPUT_MAX,
   REFERRAL_CODE_INPUT_MAX,
   REQUEST_SHAPE_PARAMS,
   SIGNUP_REFERRAL_SOURCES,
+  SUBSCRIBABLE_MEMBERSHIP_TIERS,
   type AnalyticsEventName,
 } from "@breatic/shared";
 import { ADS_CONVERSIONS } from "@core/ads/ads-types.js";
@@ -132,6 +134,8 @@ export type ConversionAnswer = z.infer<typeof conversionAnswerSchema>;
  * One subscription as the billing service last read it from Stripe: the
  * product's `SubscriptionWrite` less what only the billing service acts on
  * (the item id, the invoice page), plus when it was first paid for.
+ * `planKind` is optional because a billing service from before prepaid
+ * membership sends none (inner#2158 §15.4); its facts are auto-renewing.
  */
 export const subscriptionFactSchema = z
   .object({
@@ -146,6 +150,7 @@ export const subscriptionFactSchema = z
     pendingPeriod: z.enum(BILLING_PERIODS).nullable(),
     observedAt: instant,
     firstActiveAt: instant.nullable(),
+    planKind: z.enum(PLAN_KINDS).default("auto_renewing"),
   })
   .strict();
 export type SubscriptionFact = z.infer<typeof subscriptionFactSchema>;
@@ -182,7 +187,12 @@ export const subscriptionFactRequestSchema = z
     referenceId: z.string().min(1).max(255),
   })
   .strict();
-export type SubscriptionFactRequest = z.infer<typeof subscriptionFactRequestSchema>;
+/**
+ * A fact request as the billing service may send it: one from before prepaid
+ * membership carries no `planKind` (inner#2158 §15.4), which the receiver
+ * reads as `auto_renewing`, as parsing does.
+ */
+export type SubscriptionFactRequest = z.input<typeof subscriptionFactRequestSchema>;
 
 /** The answer to a subscription fact: the tier now in force and the paid tier it ended, if any. */
 export const subscriptionFactAnswerSchema = z
@@ -323,13 +333,17 @@ export type InboxAnswer = z.infer<typeof inboxAnswerSchema>;
 
 /**
  * The billing service's answer to a membership checkout confirm: the ad
- * conversion the page may report once the subscription is active.
+ * conversion the page may report once the subscription is active, and
+ * `outcome: "reversed"` when a prepaid order could not be fulfilled and its
+ * payment was sent back (inner#2158 §21 Q-membership-confirm); optional, since
+ * an earlier billing service sends none.
  */
 export const subscriptionConfirmAnswerSchema = z
   .object({
     data: z
       .object({
         conversion: z.object({ transactionId: z.string().min(1).max(64), amountCents: cents, currency: z.string().min(1).max(10) }).strict().nullable(),
+        outcome: z.literal("reversed").optional(),
       })
       .strict(),
   })
@@ -380,10 +394,16 @@ export const mailStatusAnswerSchema = z.object({ data: z.record(uuid, z.boolean(
 
 const tierPrice = z.object({ priceCents: cents, currency: z.string().min(1).max(10) }).strict().nullable();
 
+/** What upgrading a running prepaid term to one higher tier costs now (inner#2158 §8.3). */
+const upgradeQuote = z.object({ amountCents: cents, currency: z.string().min(1).max(10) }).strict();
+
 /**
  * `GET /v1/users/:userId/membership-panel`: what the membership panel needs
  * from the billing service — each comparable tier's price per period, and the
- * hosted page for the account's outstanding invoice.
+ * hosted page for the account's outstanding invoice. `taxIncluded`,
+ * `upgradeQuotes` and `planKind` are optional because a billing service from
+ * before prepaid membership sends none of them (inner#2158 §8.6, §13, §15.4):
+ * its prices are untaxed, there is nothing to upgrade and it renews.
  */
 export const membershipPanelAnswerSchema = z
   .object({
@@ -391,6 +411,9 @@ export const membershipPanelAnswerSchema = z
       .object({
         prices: z.record(z.string(), z.object({ month: tierPrice, year: tierPrice }).strict()),
         payableInvoiceUrl: z.string().url().nullable(),
+        taxIncluded: z.boolean().default(false),
+        upgradeQuotes: z.partialRecord(z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS), upgradeQuote).nullable().default(null),
+        planKind: z.enum(PLAN_KINDS).default("auto_renewing"),
       })
       .strict(),
   })

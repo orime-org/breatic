@@ -18,9 +18,10 @@ import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 
-import { holdsActionableSubscription } from '@breatic/shared';
+import { PREPAID_CONFIRM_UNSETTLED_REASON, holdsActionableSubscription } from '@breatic/shared';
 
 import { confirmMembershipCheckout } from '@web/data/api/subscription';
+import { ApiException } from '@web/data/api/types';
 import { membershipQueryKey } from '@web/features/membership/membership-query';
 import { referralQueryKey } from '@web/features/referral/referral-query';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -54,9 +55,9 @@ export function useMembershipCheckoutReturn(): void {
     handled.current = true;
 
     const clean = new URLSearchParams(params);
-    clean.delete('membership');
-    clean.delete('session_id');
-    clean.delete('cancelled');
+    for (const key of ['membership', 'session_id', 'cancelled', 'payment_id']) {
+      clean.delete(key);
+    }
     setParams(clean, { replace: true });
 
     if (cancelled) return;
@@ -72,7 +73,14 @@ export function useMembershipCheckoutReturn(): void {
       let membership;
       try {
         membership = await confirmMembershipCheckout(sessionId);
-      } catch {
+      } catch (err) {
+        // A prepaid confirm that cannot tell yet whether the payment went
+        // through says so (inner#2158): it is still going through, and the
+        // panel shows it once it settles.
+        if (err instanceof ApiException && err.reason === PREPAID_CONFIRM_UNSETTLED_REASON) {
+          toast.info(t('membership.checkout.processing'));
+          return;
+        }
         // The purchase may well have gone through; what failed is confirming
         // it. Saying it did not would be worse than saying nothing. The
         // webhook still records it, and the panel shows it once that arrives.
@@ -91,16 +99,24 @@ export function useMembershipCheckoutReturn(): void {
         });
       }
 
+      // A prepaid order that could no longer be fulfilled is being paid back
+      // (inner#2158); whatever the account holds now is not what was bought.
+      if (membership.outcome === 'reversed') {
+        toast.error(t('membership.checkout.reversed'));
+        return;
+      }
+
       const held = membership.subscription;
       if (
         held &&
         holdsActionableSubscription(held.state) &&
-        membership.tier !== 'base'
+        held.tier !== 'base'
       ) {
+        // The tier bought, which a grant above it does not change.
         toast.success(
           t('membership.checkout.done', {
             plan: t('membership.tierWithPeriod', {
-              tier: t(`membership.tier.${membership.tier}`),
+              tier: t(`membership.tier.${held.tier}`),
               period: t(`membership.period.${held.period}`),
             }),
           }),

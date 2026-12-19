@@ -66,6 +66,10 @@ const NO_SOFT_DELETE: ReadonlyMap<string, string> = new Map([
     "consent receipts (0094, inner#1442 §4.4.6): a receipt is the record that a person made that choice, so it is never edited; it is removed whole when it lapses or the account is erased, and a soft-deleted receipt would still be a choice on file",
   ],
   [
+    "membershipExpiryReminders",
+    "claims for prepaid end dates reminded once (0164, inner#2158), like analyticsMilestones: a row is the record that the reminder already went out, so removing it would remind the same end date a second time",
+  ],
+  [
     "analyticsMilestones",
     "claims for milestones reported once (0094, inner#1442): a row is the record that the milestone already happened, so removing it would report the same milestone a second time",
   ],
