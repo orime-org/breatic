@@ -242,6 +242,61 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     // Reference images and audio cost nothing.
     { input: { resolution: "480p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 0.6 },
   ],
+  // inner#2428: Seedance 2.6 and 2.6 Flash list prices from WaveSpeed's pages (2026-12-19): 2.6 at $0.38, $0.95 and
+  // $1.52 a second for 720p, 1080p and 4k, $0.23, $0.575 and $0.92 a second of reference input plus output with
+  // reference videos; Flash at $0.16 and $0.32, $0.095 and $0.19 with reference videos. Reference clips are counted as
+  // for 2.5 Flash; reference images and audio cost nothing.
+  "bytedance/seedance-2.6/text-to-video": [
+    ...([
+      ["720p", 5, 1.9],
+      ["1080p", 5, 4.75],
+      ["4k", 5, 7.6],
+      ["720p", 30, 11.4],
+    ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration, reference_videos: [] }, usd })),
+    ...([
+      ["720p", 5, [2], 2.07],
+      ["720p", 5, [5], 2.3],
+      ["720p", 5, [10], 3.45],
+      ["720p", 30, [30], 13.8],
+      ["1080p", 5, [5], 5.75],
+      ["4k", 5, [5], 9.2],
+    ] as const).map(([resolution, duration, clips, usd]) => ({
+      input: { resolution, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
+      usd,
+    })),
+    { input: { resolution: "720p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 1.9 },
+  ],
+  "bytedance/seedance-2.6/image-to-video": ([
+    ["720p", 5, 1.9],
+    ["1080p", 5, 4.75],
+    ["4k", 5, 7.6],
+    ["720p", 30, 11.4],
+  ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration }, usd })),
+  "bytedance/seedance-2.6-flash/text-to-video": [
+    ...([
+      ["720p", 5, 0.8],
+      ["1080p", 5, 1.6],
+      ["720p", 30, 4.8],
+      ["1080p", 30, 9.6],
+    ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration, reference_videos: [] }, usd })),
+    ...([
+      ["720p", 5, [2], 0.855],
+      ["720p", 5, [5], 0.95],
+      ["720p", 5, [10], 1.425],
+      ["720p", 30, [30], 5.7],
+      ["1080p", 5, [5], 1.9],
+    ] as const).map(([resolution, duration, clips, usd]) => ({
+      input: { resolution, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
+      usd,
+    })),
+  ],
+  "bytedance/seedance-2.6-flash/image-to-video": ([
+    ["720p", 5, 0.8],
+    ["1080p", 5, 1.6],
+    ["720p", 30, 4.8],
+  ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration }, usd })),
   "bytedance/seedance-2.5-flash/image-to-video": ([
     ["480p", 5, 0.6],
     ["720p", 5, 1.2],
