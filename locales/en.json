@@ -5734,7 +5734,7 @@
       "done": "{plan} is active",
       "processing": "Payment is still going through",
       "failed": "Membership not activated",
-      "reversed": "The membership was not started, and what you paid has been returned the way you paid it."
+      "reversed": "The membership was not started; what you paid will be returned the way you paid it."
     },
     "payNow": "Pay now",
     "actionFailed": "That did not go through. Try again.",

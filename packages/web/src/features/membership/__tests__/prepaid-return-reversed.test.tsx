@@ -62,7 +62,7 @@ describe('a reversed prepaid order on return (PD-C4)', () => {
     returnFromCashier();
 
     const reversed = t('membership.checkout.reversed');
-    expect(reversed).toBe('会员没有开通，款项已原路退回。');
+    expect(reversed).toBe('会员没有开通，款项将原路退回。');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(reversed));
     expect(confirm).toHaveBeenCalledWith(PAYMENT_ID);
     expect(toast.success).not.toHaveBeenCalled();
