@@ -4,7 +4,7 @@
 /**
  * The plan change request (inner#2158 §13, PD-8, CP-26): a prepaid upgrade is paid on the billing service's
  * cashier page, so its request carries where that page sends the browser back to; a change of an auto-renewing
- * subscription sends the body it always sent.
+ * subscription sends no return address.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -59,8 +59,8 @@ interface PrepaidConfirmDialogProps {
 /**
  * The step between pressing renew, upgrade or a first purchase of a prepaid
  * term and the cashier page (inner#2158 §13, the demo's renew and upgrade
- * dialogs). It states when the term will end and that nothing renews it, and
- * holds its pay button behind the consent that the term starts at once and is
+ * dialogs). It states when the term will end, and for a renewal or first
+ * purchase that nothing renews it, and holds its pay button behind the consent that the term starts at once and is
  * not refunded once it has, as the credit pack confirmation does
  * (`BuyConfirmDialog.tsx`); it opens unticked every time.
  * @param props - The purchase and what it is priced and dated from.

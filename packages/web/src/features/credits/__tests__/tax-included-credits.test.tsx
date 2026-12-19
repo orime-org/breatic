@@ -36,13 +36,13 @@ const PAYMENT_ID = '22222222-2222-4222-8222-222222222222';
 const CASHIER = `https://pay.example.test/pay/${PAYMENT_ID}`;
 
 /**
- * The pack list, one pack of 830 credits at ¥70.
+ * The pack list, one pack of 1,000 credits at ¥80.
  * @param taxIncluded - The flag, or absent.
  * @returns The list.
  */
 function tiers(taxIncluded?: boolean): Record<string, unknown> {
   return {
-    packs: [{ credits: 830, priceCents: 7000, currency: 'cny' }],
+    packs: [{ credits: 1000, priceCents: 8000, currency: 'cny' }],
     confirmTimeoutMs: 15000,
     refundLines: ['退款规则'],
     consentText: '我要求立即交付积分。',
@@ -51,7 +51,7 @@ function tiers(taxIncluded?: boolean): Record<string, unknown> {
 }
 
 /**
- * One ¥70 purchase still clearing, with no final total yet.
+ * One ¥80 purchase still clearing, with no final total yet.
  * @returns The row.
  */
 function clearing(): PurchaseRow {
@@ -59,11 +59,11 @@ function clearing(): PurchaseRow {
     rowId: PAYMENT_ID,
     sourceKind: 'payment',
     paymentId: PAYMENT_ID,
-    amountCents: 7000,
+    amountCents: 8000,
     totalCents: null,
     taxCents: null,
     currency: 'cny',
-    creditsGranted: '830.000000' as CreditDecimal,
+    creditsGranted: '1000.000000' as CreditDecimal,
     remainingCredits: null,
     lifecycle: null,
     designatedStudioId: null,
@@ -117,7 +117,7 @@ describe('tax included', () => {
   it('prices the pack and says the price includes tax on the buy screen (PD-19)', async () => {
     show(<BuySection overview={OVERVIEW} />);
     const [pack] = await screen.findAllByTestId('credit-pack');
-    expect(pack).toHaveTextContent('¥70.00');
+    expect(pack).toHaveTextContent('¥80.00');
     expect(screen.getByTestId('buy-tax-notice')).toHaveTextContent(/^价格含税。$/);
     expect(document.body.textContent).not.toContain('标价不含税');
   });
@@ -129,14 +129,14 @@ describe('tax included', () => {
     await user.click(within(pack!).getByRole('button'));
 
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('应付 ¥70.00（价格含税）');
+    expect(dialog).toHaveTextContent('应付 ¥80.00（价格含税）');
     expect(dialog).not.toHaveTextContent('结账页面会显示加上当地税额后的最终金额');
   });
 
   it('shows a clearing purchase at its price, not as a figure before tax (PD-21)', async () => {
     show(<PurchasesSection userId='u1' charging />);
     const row = await screen.findByTestId('purchase-row');
-    expect(row).toHaveTextContent('¥70.00');
+    expect(row).toHaveTextContent('¥80.00');
     expect(row).not.toHaveTextContent('（税前）');
   });
 
@@ -149,7 +149,7 @@ describe('tax included', () => {
     await user.click(screen.getByTestId('confirm-pay'));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith(CASHIER));
-    expect(pay.checkout.mock.calls[0]![0]).toMatchObject({ price_cents: 7000, return_url: 'https://app.test/s/mine', consented: true });
+    expect(pay.checkout.mock.calls[0]![0]).toMatchObject({ price_cents: 8000, return_url: 'https://app.test/s/mine', consented: true });
   });
 });
 
@@ -174,7 +174,7 @@ describe('tax not included, as today (CP-6)', () => {
 
   it('keeps the before-tax figure in the history', async () => {
     show(<PurchasesSection userId='u1' charging />);
-    expect(await screen.findByTestId('purchase-row')).toHaveTextContent('¥70.00（税前）');
+    expect(await screen.findByTestId('purchase-row')).toHaveTextContent('¥80.00（税前）');
   });
 });
 

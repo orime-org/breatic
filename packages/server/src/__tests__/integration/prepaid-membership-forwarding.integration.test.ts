@@ -83,7 +83,7 @@ describe("the credit pack list (PD-22)", () => {
   it("passes the tax flag to the page as the billing service wrote it", async () => {
     const userId = await insertAccount(suite.sql);
     const tiers = {
-      data: { packs: [{ credits: 830, priceCents: 7000, currency: "cny" }], confirmTimeoutMs: 15000, refundLines: ["r"], consentText: "c", taxIncluded: true },
+      data: { packs: [{ credits: 1000, priceCents: 8000, currency: "cny" }], confirmTimeoutMs: 15000, refundLines: ["r"], consentText: "c", taxIncluded: true },
     };
     suite.reply = () => ({ status: 200, body: tiers });
 

@@ -503,7 +503,8 @@ export interface AccountMembership {
   /**
    * How this deployment sells memberships, whether or not the account holds
    * one: a first purchase on a prepaid deployment is confirmed behind its
-   * consent too. Absent means `auto_renewing` (inner#2158 §13).
+   * consent too. Absent when no read of the billing service has said yet; the
+   * page then goes by the membership the account holds (inner#2158 §13).
    */
   readonly planKind?: PlanKind;
   /**
@@ -557,8 +558,9 @@ export interface CardActionInput {
    */
   readonly heldTier?: ComparableMembershipTier;
   /**
-   * Whether the card has a price for the period the switcher is on; absent
-   * means it has. An unpriced card offers no purchase, renewal, upgrade or
+   * Whether the card has a price for the period the switcher is on (on a
+   * prepaid panel, which has none, the period the panel quotes); absent means
+   * it has. An unpriced card offers no purchase, renewal, upgrade or
    * move: nobody can agree to pay an amount they cannot see.
    */
   readonly priced?: boolean;
@@ -611,8 +613,8 @@ function offeredAction(input: CardActionInput): CardAction {
     ? { tier: input.accountTier, period: input.heldPeriod }
     : null;
 
-  // A running prepaid term (inner#2158): the tier held renews whatever the
-  // switcher shows, a higher tier upgrades, and the free tier and every lower
+  // A running prepaid term (inner#2158), whose panel has no period switcher:
+  // the tier held renews, a higher tier upgrades, and the free tier and every lower
   // tier wait for the term to end. Once it has ended the rules below make
   // every priced card a first purchase again.
   if (held && input.planKind === "prepaid") {

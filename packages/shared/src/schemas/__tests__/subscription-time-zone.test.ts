@@ -5,7 +5,7 @@
  * A prepaid membership order is mailed about the way a credit pack's is, and a payment sent back is mailed with its
  * time in the buyer's zone (inner#2158 §9, §13, §21). The membership checkout and change requests therefore carry the
  * browser's IANA zone as `time_zone`, within the credit purchase's bounds (1 to 64 characters); a request without one
- * stays valid, as an auto-renewing subscription and a page from before the release send none (CP-T1, CP-T2).
+ * stays valid, as a page from before the release sends none (CP-T1, CP-T2).
  */
 
 import { describe, expect, it } from "vitest";

@@ -62,7 +62,7 @@ const LIMITS: MembershipLimits = {
 };
 
 /**
- * A price in fen, the currency a prepaid term is sold in.
+ * A price in CNY minor units, the sample currency these cases are written in.
  * @param priceCents - The amount.
  * @returns The price.
  */
@@ -346,7 +346,7 @@ test('tax-included credit packs say the price includes tax and never "before tax
   await page.route('**/api/v1/payment/tiers', (route) => route.fulfill({
     json: {
       data: {
-        packs: [{ credits: 830, priceCents: 7000, currency: 'cny' }],
+        packs: [{ credits: 1000, priceCents: 8000, currency: 'cny' }],
         refundLines: ['Refund rule.'],
         consentText: 'I agree.',
         confirmTimeoutMs: 60_000,
@@ -366,7 +366,7 @@ test('tax-included credit packs say the price includes tax and never "before tax
   await pack.getByRole('button', { name: zh('credits.buy.action') }).click();
 
   const note = page.getByTestId('confirm-tax-note');
-  await expect(note).toHaveText(zh('credits.buy.confirmTaxIncluded', { amount: await zhMoney(page, 7000) }));
+  await expect(note).toHaveText(zh('credits.buy.confirmTaxIncluded', { amount: await zhMoney(page, 8000) }));
   const dialog = page.getByRole('dialog', { name: zh('credits.buy.confirmTitle') });
   await expect(dialog).not.toContainText(zh('credits.buy.confirmTax'));
   await expect(page.getByText(zh('credits.buy.taxNotice'))).toHaveCount(0);

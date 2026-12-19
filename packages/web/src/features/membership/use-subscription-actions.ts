@@ -138,7 +138,7 @@ export function useSubscriptionActions(
         scope: 'membership',
         meta: offer,
         prepare: () => ({ offer, returnUrl: window.location.href }),
-        // The consent rides only when given, so an auto-renewing call is the one it always was.
+        // The consent rides only when given, so an auto-renewing call carries none.
         send: (key, body: { offer: MembershipOffer; returnUrl: string }) => {
           const returnUrl = prepaid ? body.returnUrl : undefined;
           if (changing) {
