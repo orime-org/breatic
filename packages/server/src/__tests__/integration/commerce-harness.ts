@@ -46,6 +46,9 @@ export interface CommerceSuite {
   billingUrl: string;
 }
 
+/** The frontend `initSellingCore` trusts, which the suites' return addresses and sign-ins name. */
+export const SELLING_FRONTEND = "https://app.example.test";
+
 /**
  * Core configured to sell through the stand-in.
  * @param billingUrl - Where the stand-in listens.
@@ -58,8 +61,7 @@ export function initSellingCore(billingUrl: string): void {
     INTERNAL_API_SECRET: "internal-secret-current-0123456789abcdef",
     COMMERCE_API_URL: billingUrl,
     COMMERCE_API_SECRET: PRODUCT_SECRET,
-    // The frontend the suites' return addresses name.
-    ALLOWED_ORIGINS: "https://app.example.test",
+    ALLOWED_ORIGINS: SELLING_FRONTEND,
   });
 }
 
