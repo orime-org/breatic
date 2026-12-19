@@ -385,12 +385,40 @@
         },
         "model": "bytedance/seedance-2.6"
       }
-    }
-  ],
-  "untaken": [
+    },
     {
-      "param": "resolution",
-      "value": "4k"
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "4k",
+        "relaxed_moderation": false
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "generate_audio": true,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "4K",
+        "prompt": "a red fox running through fresh snow at dawn @image1",
+        "provider": {
+          "only": [
+            "seed"
+          ]
+        },
+        "model": "bytedance/seedance-2.6"
+      }
     }
   ],
   "steps": []

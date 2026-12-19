@@ -214,20 +214,20 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * (927408 * 24 / 1024) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(2520, 1080) * sku("video_tokens_1080p")(f) },
   ],
-  // inner#2428: Seedance 2.6 at the size OpenRouter lists (supported_sizes), 4K spelled the way OpenRouter takes it.
+  // inner#2428: Seedance 2.6 at the size OpenRouter lists (supported_sizes).
   "seedance-2.6-text-to-video": [
     { input: { resolution: "720p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(1280, 720) * sku("video_tokens")(f) },
     { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1470, 630) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", aspect_ratio: "1:1", duration: 10 }, usd: (f) => 10 * seedanceTokens(1080, 1080) * sku("video_tokens_1080p")(f) },
     { input: { resolution: "1080p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(1080, 1920) * sku("video_tokens_1080p")(f) },
-    { input: { resolution: "4K", aspect_ratio: "16:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(3840, 2160) * sku("video_tokens_4k")(f) },
-    { input: { resolution: "4K", aspect_ratio: "21:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(5040, 2160) * sku("video_tokens_4k")(f) },
+    { input: { resolution: "4k", aspect_ratio: "16:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(3840, 2160) * sku("video_tokens_4k")(f) },
+    { input: { resolution: "4k", aspect_ratio: "21:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(5040, 2160) * sku("video_tokens_4k")(f) },
   ],
   "seedance-2.6-image-to-video": [
     // The image decides the shape; the estimate takes the largest size OpenRouter lists for the resolution, an upper bound.
     { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * (927408 * 24 / 1024) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(2520, 1080) * sku("video_tokens_1080p")(f) },
-    { input: { resolution: "4K", duration: 5 }, usd: (f) => 5 * seedanceTokens(5040, 2160) * sku("video_tokens_4k")(f) },
+    { input: { resolution: "4k", duration: 5 }, usd: (f) => 5 * seedanceTokens(5040, 2160) * sku("video_tokens_4k")(f) },
   ],
   // Seedance 2.5 Flash and 2.0 Fast at the size OpenRouter lists for each resolution and ratio (supported_sizes), inner#2037.
   "seedance-2.5-flash-text-to-video": seedanceGrid({

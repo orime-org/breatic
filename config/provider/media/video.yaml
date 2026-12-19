@@ -440,7 +440,7 @@ models:
         pricing:
           kind: formula
           base_price: 11.7
-          formula: '{"total_price": ($pixels := $lookup($lookup({"720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}, "4K": {"16:9": 8294400, "4:3": 6220800, "1:1": 4665600, "3:4": 6220800, "9:16": 8294400, "21:9": 10886400}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "4K" ? 5.2 : resolution = "1080p" ? 12.8 : base_price))}'
+          formula: '{"total_price": ($pixels := $lookup($lookup({"720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}, "4k": {"16:9": 8294400, "4:3": 6220800, "1:1": 4665600, "3:4": 6220800, "9:16": 8294400, "21:9": 10886400}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "4k" ? 5.2 : resolution = "1080p" ? 12.8 : base_price))}'
           discount_rate: 100
   seedance-2.5-flash-text-to-video:
     rejects:
@@ -1452,7 +1452,7 @@ models:
         pricing:
           kind: formula
           base_price: 11.7
-          formula: '{"total_price": duration * (resolution = "4K" ? 10886400 * 5.2 : resolution = "1080p" ? 2721600 * 12.8 : 927408 * base_price) * 24 / 1024}'
+          formula: '{"total_price": duration * (resolution = "4k" ? 10886400 * 5.2 : resolution = "1080p" ? 2721600 * 12.8 : 927408 * base_price) * 24 / 1024}'
           discount_rate: 100
           bound: at_most
   seedance-2.5-flash-image-to-video:
