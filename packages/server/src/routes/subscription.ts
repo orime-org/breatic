@@ -89,7 +89,7 @@ subscription.post("/resume", async (c) => forwardToCommerce(c, { method: "POST",
  * product before it answers, so the panel read here shows the tier bought.
  * @returns `200` with the membership panel and, when ads may run for this
  *   account and browser, the ad conversion the page reports (inner#1442 §4.9);
- *   `outcome: "reversed"` when the order was paid back instead (inner#2158).
+ *   `outcome: "reversed"` when the payment is to be returned instead (inner#2158).
  */
 subscription.post("/confirm", validate("json", paymentConfirmSchema), async (c) => {
   const userId = c.get("user").id;
