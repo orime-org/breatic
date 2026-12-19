@@ -23,6 +23,7 @@ const RELAXED = [
   "kling-v4.0-flash-text-to-video", "kling-v4.0-flash-image-to-video", "kling-v4.0-flash-reference-to-video",
   "seedance-2.5-text-to-video", "seedance-2.5-image-to-video",
   "seedance-2.5-flash-text-to-video", "seedance-2.5-flash-image-to-video",
+  "seedance-2.6-text-to-video", "seedance-2.6-image-to-video",
   "seedance-2.0-fast-text-to-video", "seedance-2.0-fast-image-to-video",
 ];
 
