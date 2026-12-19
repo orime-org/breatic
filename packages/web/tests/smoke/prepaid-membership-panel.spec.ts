@@ -60,20 +60,20 @@ const LIMITS: MembershipLimits = {
 };
 
 /**
- * A price in US cents.
+ * A price in fen, the currency a prepaid term is sold in.
  * @param priceCents - The amount.
  * @returns The price.
  */
-const usd = (priceCents: number): { priceCents: number; currency: string } => ({ priceCents, currency: 'usd' });
+const cny = (priceCents: number): { priceCents: number; currency: string } => ({ priceCents, currency: 'cny' });
 
 const CATALOG: AccountMembership['catalog'] = [
   { tier: 'base', limits: { ...LIMITS, team_studios: 0 }, prices: { month: null, year: null } },
-  { tier: 'pro', limits: LIMITS, prices: { month: usd(1500), year: usd(15000) } },
-  { tier: 'team', limits: { ...LIMITS, team_studios: 3 }, prices: { month: usd(4500), year: usd(45000) } },
+  { tier: 'pro', limits: LIMITS, prices: { month: cny(4900), year: cny(49000) } },
+  { tier: 'team', limits: { ...LIMITS, team_studios: 3 }, prices: { month: cny(9900), year: cny(99000) } },
 ];
 
 /** What upgrading the running Pro term to Team costs now. */
-const TEAM_QUOTE = { amountCents: 2000, currency: 'usd' };
+const TEAM_QUOTE = { amountCents: 3333, currency: 'cny' };
 
 /**
  * The panel's answer for an account on a prepaid term.
@@ -188,7 +188,7 @@ function zhDate(page: Page, iso: string): Promise<string> {
  * @returns The amount.
  */
 function zhMoney(page: Page, cents: number): Promise<string> {
-  return page.evaluate((c) => new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'USD' }).format(c / 100), cents);
+  return page.evaluate((c) => new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' }).format(c / 100), cents);
 }
 
 test('a running prepaid Pro term shows its end, renews Pro, upgrades to Team with the quote and holds nothing else', async ({ page }) => {
@@ -333,7 +333,7 @@ test('tax-included credit packs say the price includes tax and never "before tax
   await page.route('**/api/v1/payment/tiers', (route) => route.fulfill({
     json: {
       data: {
-        packs: [{ credits: 1000, priceCents: 1000, currency: 'usd' }],
+        packs: [{ credits: 830, priceCents: 7000, currency: 'cny' }],
         refundLines: ['Refund rule.'],
         consentText: 'I agree.',
         confirmTimeoutMs: 60_000,
@@ -353,7 +353,7 @@ test('tax-included credit packs say the price includes tax and never "before tax
   await pack.getByRole('button', { name: zh('credits.buy.action') }).click();
 
   const note = page.getByTestId('confirm-tax-note');
-  await expect(note).toHaveText(zh('credits.buy.confirmTaxIncluded', { amount: await zhMoney(page, 1000) }));
+  await expect(note).toHaveText(zh('credits.buy.confirmTaxIncluded', { amount: await zhMoney(page, 7000) }));
   const dialog = page.getByRole('dialog', { name: zh('credits.buy.confirmTitle') });
   await expect(dialog).not.toContainText(zh('credits.buy.confirmTax'));
   await expect(page.getByText(zh('credits.buy.taxNotice'))).toHaveCount(0);
