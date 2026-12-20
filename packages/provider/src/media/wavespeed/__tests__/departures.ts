@@ -68,6 +68,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Seedance 2.5 Flash, added after the freeze (inner#2037); its bodies are checked in `seedance-2.5-flash.test.ts`.
   "seedance-2.5-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.5-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
+  // Seedance 2.6 and 2.6 Flash, added after the freeze (inner#2428); their bodies are checked in `seedance-2.6.test.ts`.
+  "seedance-2.6-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
+  "seedance-2.6-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
+  "seedance-2.6-flash-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
+  "seedance-2.6-flash-image-to-video": ["duration", "generate_audio", "image", "end_image", "resolution"],
   // GPT Image 2.6, added after the freeze (inner#2082); its bodies are checked in `gpt-image-2.6.test.ts`.
   "gpt-image-2.6-sunburst-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],

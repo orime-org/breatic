@@ -23,7 +23,9 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["gemini-omni-1.1-flash-text-to-video", ["t2v"]],
   ["wan-3.0-text-to-video", ["t2v"]],
   ["seedance-2.5-text-to-video", ["t2v", "ref"]],
+  ["seedance-2.6-text-to-video", ["t2v", "ref"]],
   ["seedance-2.5-flash-text-to-video", ["t2v", "ref"]],
+  ["seedance-2.6-flash-text-to-video", ["t2v", "ref"]],
   ["minimax-h3-text-to-video", ["t2v"]],
   ["kling-v4.0-text-to-video", ["t2v"]],
   ["kling-v4.0-flash-text-to-video", ["t2v"]],
@@ -33,7 +35,9 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["minimax-h3-image-to-video", ["i2v"]],
   ["wan-3.0-image-to-video", ["i2v"]],
   ["seedance-2.5-image-to-video", ["i2v"]],
+  ["seedance-2.6-image-to-video", ["i2v"]],
   ["seedance-2.5-flash-image-to-video", ["i2v"]],
+  ["seedance-2.6-flash-image-to-video", ["i2v"]],
   ["kling-v4.0-image-to-video", ["i2v"]],
   ["kling-v4.0-flash-image-to-video", ["i2v"]],
   ["magi-2-image-to-video", ["i2v"]],
@@ -188,7 +192,7 @@ describe("the model each mode opens on", () => {
 
   it("lists the Seedance models last in reference to video", () => {
     const ref = getFullModelConfig("video").models.filter((m) => modesOf(m).includes("ref")).map((m) => m.name);
-    expect(ref.slice(-3)).toEqual(["seedance-2.5-text-to-video", "seedance-2.5-flash-text-to-video", "seedance-2.0-fast-text-to-video"]);
+    expect(ref.slice(-5)).toEqual(["seedance-2.5-text-to-video", "seedance-2.6-text-to-video", "seedance-2.5-flash-text-to-video", "seedance-2.6-flash-text-to-video", "seedance-2.0-fast-text-to-video"]);
   });
 });
 
