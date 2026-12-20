@@ -643,9 +643,9 @@ const CHARGED: Readonly<Record<string, { input: Readonly<Record<string, unknown>
   "meta/muse-video-2/text-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.45 },
   "meta/muse-video-2/image-to-video": { input: { duration: 5 }, usd: 0.45 },
   "meta/muse-video-2/reference-to-video": { input: { aspect_ratio: "16:9", duration: 5 }, usd: 0.45 },
-  "pixverse/pixverse-v7/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
-  "pixverse/pixverse-v7/image-to-video": { input: { duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
-  "pixverse/pixverse-v7/reference-to-video": { input: { aspect_ratio: "auto", duration: 5, resolution: "720p", generate_audio_switch: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/text-to-video": { input: { aspect_ratio: "16:9", duration: 5, resolution: "720p", generate_audio: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/image-to-video": { input: { duration: 5, resolution: "720p", generate_audio: true }, usd: 0.4 },
+  "pixverse/pixverse-v7/reference-to-video": { input: { aspect_ratio: "auto", duration: 5, resolution: "720p", generate_audio: true }, usd: 0.4 },
 };
 
 describe("WaveSpeed bindings charge what WaveSpeed charges", () => {
