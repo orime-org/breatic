@@ -964,7 +964,7 @@ models:
           resolution:
             field: resolution
           generate_audio:
-            field: generate_audio_switch
+            field: generate_audio
         rejects:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
@@ -993,7 +993,7 @@ models:
           resolution:
             field: resolution
           generate_audio:
-            field: generate_audio_switch
+            field: generate_audio
         rejects:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
@@ -1045,7 +1045,7 @@ models:
           resolution:
             field: resolution
           generate_audio:
-            field: generate_audio_switch
+            field: generate_audio
           images:
             field: images
             item_key: image

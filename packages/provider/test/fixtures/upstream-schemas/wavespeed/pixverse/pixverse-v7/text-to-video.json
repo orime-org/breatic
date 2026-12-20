@@ -25,7 +25,7 @@
         "default": 5
       }
     ],
-    "generate_audio_switch": [
+    "generate_audio": [
       {
         "type": "boolean",
         "default": true
