@@ -49,3 +49,12 @@ export const BELOW = { top: 500, bottom: 540 };
 
 /** A held row already inside the 200px view. */
 export const SHOWN = { top: 40, bottom: 80 };
+
+/**
+ * Whether every ScrollArea viewport on screen keeps a gap between a revealed row and its edge.
+ * @returns True when each viewport carries the scroll padding class.
+ */
+export function viewportsKeepAGap(): boolean {
+  const viewports = [...document.querySelectorAll('[data-radix-scroll-area-viewport]')];
+  return viewports.length > 0 && viewports.every((viewport) => viewport.classList.contains('scroll-py-1'));
+}

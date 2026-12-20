@@ -56,6 +56,22 @@ describe('revealWithin', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 290, behavior: 'smooth' });
   });
 
+  it('stops short of the edge by the scroller’s scroll padding, as the browser’s own scrolling does', () => {
+    const viewport = boxed(100, 300);
+    viewport.style.scrollPaddingTop = '4px';
+    viewport.style.scrollPaddingBottom = '4px';
+    viewport.scrollTop = 50;
+    const scrollTo = vi.fn();
+    viewport.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
+    revealWithin(viewport, boxed(350, 420));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 174, behavior: 'smooth' });
+    revealWithin(viewport, boxed(60, 90));
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 6, behavior: 'smooth' });
+    scrollTo.mockClear();
+    revealWithin(viewport, boxed(102, 298));
+    expect(scrollTo).toHaveBeenCalled();
+  });
+
   it('jumps when told to, for a list that opens already showing the item', () => {
     const viewport = boxed(100, 300);
     const scrollTo = vi.fn();

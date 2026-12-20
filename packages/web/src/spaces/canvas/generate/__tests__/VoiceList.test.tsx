@@ -24,7 +24,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AudioSettingsPicker } from '@web/spaces/canvas/generate/AudioSettingsPicker';
 import { expectChosenFill } from '@web/test-utils/selection-fill';
-import { BELOW, layOutHeldRow, SHOWN } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
+import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import type { VoiceListState } from '@web/spaces/canvas/generate/voice-list-state';
 import { setLocale, type ModelEntry, type Voice } from '@breatic/shared';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -647,6 +647,7 @@ describe('the voice list opens with the chosen voice in view', () => {
   it('scrolls the list to a chosen voice below its first screen', () => {
     layout = layOutHeldRow(BELOW);
     open({ selectedId: 'beta', selectedName: 'Beta' });
+    expect(viewportsKeepAGap()).toBe(true);
     expect(layout.scrollTo).toHaveBeenCalledWith({ top: 340, behavior: 'instant' });
   });
 

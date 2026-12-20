@@ -7,7 +7,7 @@ import { setLocale, setModelWords, type ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
-import { BELOW, layOutHeldRow, SHOWN } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
+import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import {
   expectChosenFill,
@@ -292,6 +292,7 @@ describe('opens with the held model in view', () => {
     layout = layOutHeldRow(BELOW);
     render(<ModelPicker models={MODELS} value='midjourney_v7' onChange={() => {}} />);
     fireEvent.click(screen.getByTestId('generate-model-trigger'));
+    expect(viewportsKeepAGap()).toBe(true);
     expect(layout.scrollTo).toHaveBeenCalledWith({ top: 340, behavior: 'instant' });
   });
 

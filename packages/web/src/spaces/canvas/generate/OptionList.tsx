@@ -103,7 +103,7 @@ export function OptionList({
             {t('canvas.generatePanel.audioOptionEmpty')}
           </p>
         ) : (
-          <ScrollArea viewportRef={setScroller} className='h-full'>
+          <ScrollArea viewportRef={setScroller} className='h-full' viewportClassName='scroll-py-1'>
             <div className='flex flex-col gap-0.5'>
               {shown.map((option) => {
                 const chosen = option.value === value;

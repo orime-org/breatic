@@ -103,7 +103,7 @@ export const ModelPicker = React.memo(function ModelPicker({
         {/* ScrollArea (#1773): overlay scrollbar (scroll-only, no layout
             space, hover = color change). The height cap and inner padding
             live on the viewport — the element that actually scrolls. */}
-        <ScrollArea viewportRef={setScroller} viewportClassName='max-h-52 p-1'>
+        <ScrollArea viewportRef={setScroller} viewportClassName='max-h-52 scroll-py-1 p-1'>
           {/* Same option pattern as LangSwitcher / ThemeToggle: a gap-0.5
               column of ghost menu-item Buttons — the gap keeps the hover and
               chosen highlights visually separate. Single-choice, so the fill is

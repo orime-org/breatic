@@ -5,6 +5,7 @@ import * as React from 'react';
 
 /**
  * Scroll an item into a panel's scroller and nothing else: by the least distance, and not at all when it shows already.
+ * The scroller's `scroll-padding` keeps that much room between the item and the edge, as the browser's own scrolling does.
  * An item taller than the scroller is aligned to its top, so it is read from its start.
  * @param viewport - The scroller.
  * @param item - The item.
@@ -16,8 +17,11 @@ export function revealWithin(viewport: HTMLElement, item: HTMLElement, behavior:
   const box = item.getBoundingClientRect();
   // Rects are drawn pixels and scrollTop is layout pixels; they differ while an ancestor scales the scroller (a popover's open zoom).
   const scale = viewport.offsetHeight > 0 ? view.height / viewport.offsetHeight : 1;
-  const shift = box.top < view.top ? box.top - view.top
-    : box.bottom > view.bottom ? Math.min(box.top - view.top, box.bottom - view.bottom) : null;
+  const style = getComputedStyle(viewport);
+  const top = view.top + (parseFloat(style.scrollPaddingTop) || 0) * scale;
+  const bottom = view.bottom - (parseFloat(style.scrollPaddingBottom) || 0) * scale;
+  const shift = box.top < top ? box.top - top
+    : box.bottom > bottom ? Math.min(box.top - top, box.bottom - bottom) : null;
   if (shift !== null) viewport.scrollTo({ top: viewport.scrollTop + shift / scale, behavior });
 }
 

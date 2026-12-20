@@ -177,7 +177,7 @@ export const VoiceList = React.memo(function VoiceList({
           </div>
         )}
         {(list.status === 'ready' || list.status === 'idle') && (
-          <ScrollArea viewportRef={setScroller} className='h-full'>
+          <ScrollArea viewportRef={setScroller} className='h-full' viewportClassName='scroll-py-1'>
             {/* The rows stop short of the rail: the scrollbar overlays the
                 viewport's last 8px, and a row running under it put the
                 sample button and its playing ring beneath the thumb. */}
