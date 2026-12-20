@@ -15,6 +15,7 @@ import {
   PopoverTrigger,
 } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
+import { useRevealHeld } from '@web/lib/reveal-within';
 import { cn } from '@web/lib/utils';
 import { ModelIcon } from '@web/components/ModelIcon';
 import { ToolTip } from '@web/spaces/canvas/generate/generate-tools';
@@ -60,6 +61,9 @@ export const ModelPicker = React.memo(function ModelPicker({
   // pan/zoom, so the popover would drift off its trigger — the same fix the
   // ratio / camera pickers use. Inert while closed.
   useFollowCanvasViewport(open);
+  // The list opens on the held model, wherever it sits in the catalog.
+  const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
+  useRevealHeld(scroller);
   const current = models.find((m) => m.name === value);
   const label = current ? modelLabel(current, models) : value;
   return (
@@ -99,7 +103,7 @@ export const ModelPicker = React.memo(function ModelPicker({
         {/* ScrollArea (#1773): overlay scrollbar (scroll-only, no layout
             space, hover = color change). The height cap and inner padding
             live on the viewport — the element that actually scrolls. */}
-        <ScrollArea viewportClassName='max-h-52 p-1'>
+        <ScrollArea viewportRef={setScroller} viewportClassName='max-h-52 p-1'>
           {/* Same option pattern as LangSwitcher / ThemeToggle: a gap-0.5
               column of ghost menu-item Buttons — the gap keeps the hover and
               chosen highlights visually separate. Single-choice, so the fill is

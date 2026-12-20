@@ -6,6 +6,7 @@ import * as React from 'react';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
+import { useRevealHeld } from '@web/lib/reveal-within';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import type { ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
@@ -75,6 +76,9 @@ export function OptionList({
 }: OptionListProps): React.JSX.Element {
   const t = useTranslation();
   const [query, setQuery] = React.useState('');
+  // The list opens on the held option, wherever it sits.
+  const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
+  useRevealHeld(scroller);
   const shown = React.useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return needle === ''
@@ -99,7 +103,7 @@ export function OptionList({
             {t('canvas.generatePanel.audioOptionEmpty')}
           </p>
         ) : (
-          <ScrollArea className='h-full'>
+          <ScrollArea viewportRef={setScroller} className='h-full'>
             <div className='flex flex-col gap-0.5'>
               {shown.map((option) => {
                 const chosen = option.value === value;

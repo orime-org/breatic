@@ -9,6 +9,7 @@ import { getLocale, voiceDescriptionText, type Voice } from '@breatic/shared';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
+import { useRevealHeld } from '@web/lib/reveal-within';
 import { useTranslation } from '@web/i18n/use-translation';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
 import { cn } from '@web/lib/utils';
@@ -90,6 +91,8 @@ export const VoiceList = React.memo(function VoiceList({
   // renders into a portal, so on the render that opens it the viewport does
   // not exist yet and an effect reading a ref would find null.
   const [scroller, setScroller] = React.useState<HTMLDivElement | null>(null);
+  // The list opens on the chosen voice when the pages loaded so far hold it.
+  useRevealHeld(scroller);
   const hasMore = list.hasMore;
   const loadingMore = list.loadingMore;
   React.useEffect(() => {
