@@ -4,8 +4,9 @@
 import * as React from 'react';
 
 /**
- * Scroll an item into a panel's scroller and nothing else: by the least distance, and not at all when it shows already.
- * The scroller's `scroll-padding` keeps that much room between the item and the edge, as the browser's own scrolling does.
+ * Scroll an item into a panel's scroller and nothing else: by the least distance, and not at all when it already shows
+ * clear of the scroller's `scroll-padding`, which keeps that much room between the item and the edge, as the browser's own
+ * scrolling does.
  * An item taller than the scroller is aligned to its top, so it is read from its start.
  * @param viewport - The scroller.
  * @param item - The item.
