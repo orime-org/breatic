@@ -24,6 +24,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AudioSettingsPicker } from '@web/spaces/canvas/generate/AudioSettingsPicker';
 import { expectChosenFill } from '@web/test-utils/selection-fill';
+import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import type { VoiceListState } from '@web/spaces/canvas/generate/voice-list-state';
 import { setLocale, type ModelEntry, type Voice } from '@breatic/shared';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -636,5 +637,23 @@ describe('the voice list while the first page is on its way', () => {
     const line = screen.getByTestId('generate-voice-loading');
     expect(line).toHaveTextContent('canvas.generatePanel.voiceLoading');
     expect(line.querySelector('svg')).toBeInTheDocument();
+  });
+});
+
+describe('the voice list opens with the chosen voice in view', () => {
+  let layout: ReturnType<typeof layOutHeldRow> | undefined;
+  afterEach(() => layout?.restore());
+
+  it('scrolls the list to a chosen voice below its first screen', () => {
+    layout = layOutHeldRow(BELOW);
+    open({ selectedId: 'beta', selectedName: 'Beta' });
+    expect(viewportsKeepAGap()).toBe(true);
+    expect(layout.scrollTo).toHaveBeenCalledWith({ top: 340, behavior: 'instant' });
+  });
+
+  it('leaves the list at its top when the chosen voice already shows', () => {
+    layout = layOutHeldRow(SHOWN);
+    open({ selectedId: 'beta', selectedName: 'Beta' });
+    expect(layout.scrollTo).not.toHaveBeenCalled();
   });
 });

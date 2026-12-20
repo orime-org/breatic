@@ -7,6 +7,7 @@ import { setLocale, setModelWords, type ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
+import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import {
   expectChosenFill,
@@ -280,5 +281,25 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
         option.querySelectorAll('span.text-muted-foreground'),
       ).toHaveLength(0);
     });
+  });
+});
+
+describe('opens with the held model in view', () => {
+  let layout: ReturnType<typeof layOutHeldRow> | undefined;
+  afterEach(() => layout?.restore());
+
+  it('scrolls the list to a held model below its first screen', () => {
+    layout = layOutHeldRow(BELOW);
+    render(<ModelPicker models={MODELS} value='midjourney_v7' onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-model-trigger'));
+    expect(viewportsKeepAGap()).toBe(true);
+    expect(layout.scrollTo).toHaveBeenCalledWith({ top: 340, behavior: 'instant' });
+  });
+
+  it('leaves the list at its top when the held model already shows', () => {
+    layout = layOutHeldRow(SHOWN);
+    render(<ModelPicker models={MODELS} value='midjourney_v7' onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-model-trigger'));
+    expect(layout.scrollTo).not.toHaveBeenCalled();
   });
 });
