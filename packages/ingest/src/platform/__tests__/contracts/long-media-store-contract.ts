@@ -190,7 +190,7 @@ export async function plannedJob(store: LongMediaJobStore, jobId: string, segmen
  * @param tag - Makes the mutation, grants and keys unique to this split.
  * @returns The split plan.
  */
-export async function splitPlan(
+async function splitPlan(
   parent: LongMediaPlanRequest["intervals"][number],
   expectedVersion: number,
   tag: string,
@@ -431,7 +431,7 @@ export function longMediaStoreContract(name: string, harness: () => Promise<Long
         const split = await splitPlan(parent!, 1, "d");
         const accepted = await store.applyLongMediaPlan(split);
         const replayed = await store.applyLongMediaPlan(split);
-        const sameRevision = await store.applyLongMediaPlan({ ...(await splitPlan(other!, 1, "d2")) });
+        const sameRevision = await store.applyLongMediaPlan(await splitPlan(other!, 1, "d2"));
         const notOversize = await store.applyLongMediaPlan(await splitPlan(other!, 2, "d3"));
         const secondRoot = await store.applyLongMediaPlan({ ...(await rootPlan(evenRanges(1), "understand/again")), expectedVersion: 2, mutationId: "root-plan-again" });
         return { accepted, replayed, sameRevision, notOversize, secondRoot };

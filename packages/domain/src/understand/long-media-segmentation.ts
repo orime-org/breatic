@@ -253,7 +253,8 @@ export async function advanceLongMediaSegmentation(
   const oversize = segments.filter((segment) => segment.status === "oversize");
   let manifestRevision = 1 + (segments.length - planned.length) / 2;
   // A split lands while the job runs; the `/run` below hands the halves to the container (inner#2457).
-  let activeSegments = segments.filter((segment) => segment.status !== "superseded").length;
+  const active = segments.filter((segment) => segment.status !== "superseded");
+  let activeSegments = active.length;
   for (const parent of oversize) {
     input.signal?.throwIfAborted();
     // A split replaces one segment with two; past the job's budget the Worker refuses it as invalid.
@@ -297,7 +298,6 @@ export async function advanceLongMediaSegmentation(
     manifestRevision += 1;
   }
 
-  const active = segments.filter((segment) => segment.status !== "superseded");
   if (active.some((segment) => segment.status === "planned" || segment.status === "paused" || segment.status === "oversize")) {
     const runResponse = await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}/run`, "POST", headers, {}, input.signal);
     await jsonResponse<unknown>(runResponse, "start long-media segments");

@@ -109,7 +109,7 @@ export type LongMediaFailureReason = "segment_failed" | "job_failed" | "job_expi
 
 /** What was known when a split was refused, for the log; nothing of the media or any credential. */
 export interface LongMediaFailureFacts {
-  /** The Worker's answer to the plan (`stale`, `conflict`, `invalid`). */
+  /** The Worker's answer to the plan (`stale`, `conflict`, `invalid`), or `unreadable` when its body carried none. */
   answer?: string;
   /** The job's phase read after the refusal. */
   phase?: string;

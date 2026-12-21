@@ -569,39 +569,12 @@ describe("POST /long-media/jobs", () => {
     if (parentId === undefined) throw new Error("The root segment is missing");
     await expect(stub.applySegmentEvent(parentId, 0, { type: "run" })).resolves.toMatchObject({ status: "encoding" });
     await expect(stub.applySegmentEvent(parentId, 1, { type: "oversize" })).resolves.toMatchObject({ status: "oversize" });
-    const input = probeReport.mediaInputs[0];
-    if (input === undefined) throw new Error("The probe input is missing");
-    const child = (startUs: string, endUs: string, suffix: string) => ({
-      id: `${input.mediaInputId}:${startUs}:${endUs}`,
-      mediaInputId: input.mediaInputId,
-      descriptor: input.descriptor,
-      core: { startUs, endUs },
-      decode: { startUs, endUs },
-      mode: "prepare" as const,
-      suffix,
-    });
-    const left = child("0", "5000000", "left");
-    const right = child("5000000", "10000000", "right");
-    const replacement: LongMediaPlanRequest = {
-      ...root,
-      expectedVersion: 1,
-      mutationId: "split-audio-0",
-      parentId,
-      intervals: [left, right].map((segment) => ({
-        id: segment.id,
-        mediaInputId: segment.mediaInputId,
-        descriptor: segment.descriptor,
-        core: segment.core,
-        decode: segment.decode,
-        mode: segment.mode,
-      })),
-      grants: [left, right].map((segment) => ({
-        segmentId: segment.id,
-        candidateId: `candidate-${segment.suffix}`,
-        grantId: `grant-${segment.suffix}`,
-        storageKey: `understand/${segment.suffix}.mp3`,
-      })),
-    };
+    const replacement = await splitInputPlan(parentId, 1, [
+      { startUs: "0", endUs: "5000000" },
+      { startUs: "5000000", endUs: "10000000" },
+    ], "audio-0");
+    const [left, right] = replacement.intervals;
+    if (left === undefined || right === undefined) throw new Error("The split plan is incomplete");
 
     await expect(stub.applyLongMediaPlan(replacement)).resolves.toMatchObject({
       kind: "accepted",
@@ -639,30 +612,11 @@ describe("POST /long-media/jobs", () => {
     if (parent === undefined || sibling === undefined) throw new Error("The root plan is incomplete");
     await expect(stub.applyCurrentSegmentEvent(parent.id, { type: "oversize" })).resolves.toMatchObject({ status: "oversize" });
 
-    const input = probeReport.mediaInputs[0];
-    if (input === undefined) throw new Error("The probe input is missing");
-    const halves = [{ startUs: "0", endUs: "2500000" }, { startUs: "2500000", endUs: "5000000" }].map((core, index) => ({
-      id: `${input.mediaInputId}:${core.startUs}:${core.endUs}`,
-      mediaInputId: input.mediaInputId,
-      descriptor: input.descriptor,
-      core,
-      decode: core,
-      mode: "prepare" as const,
-      index,
-    }));
-    const split: LongMediaPlanRequest = {
-      ...root,
-      expectedVersion: 1,
-      mutationId: "running-split",
-      parentId: parent.id,
-      intervals: halves.map(({ index: _index, ...segment }) => segment),
-      grants: halves.map((segment) => ({
-        segmentId: segment.id,
-        candidateId: `candidate-running-${segment.index}`,
-        grantId: `grant-running-${segment.index}`,
-        storageKey: `understand/running-${segment.index}.mp3`,
-      })),
-    };
+    const split = await splitInputPlan(parent.id, 1, [
+      { startUs: "0", endUs: "2500000" },
+      { startUs: "2500000", endUs: "5000000" },
+    ], "running");
+    const halves = split.intervals;
     const answer = await call(`/long-media/jobs/${encodeURIComponent(runningPayload.jobId)}/plan`, {
       method: "PUT",
       body: JSON.stringify(split),
@@ -791,6 +745,34 @@ describe("POST /long-media/jobs/{id}/cancel", () => {
     expect(invalid.status).toBe(400);
   });
 });
+
+/**
+ * Build a plan that splits one segment of the first probe input into the given ranges.
+ * @param parentId - The segment the ranges replace.
+ * @param expectedVersion - The plan revision the split expects.
+ * @param ranges - The halves.
+ * @param tag - Names the plan's mutation, candidates, grants and keys.
+ * @returns The split plan.
+ */
+async function splitInputPlan(
+  parentId: string,
+  expectedVersion: number,
+  ranges: readonly { startUs: string; endUs: string }[],
+  tag: string,
+): Promise<LongMediaPlanRequest> {
+  const plan = await rootInputPlan(0, expectedVersion, ranges);
+  return {
+    ...plan,
+    mutationId: `split-${tag}`,
+    parentId,
+    grants: plan.intervals.map((segment, index) => ({
+      segmentId: segment.id,
+      candidateId: `candidate-${tag}-${index}`,
+      grantId: `grant-${tag}-${index}`,
+      storageKey: `understand/${tag}-${index}.mp3`,
+    })),
+  };
+}
 
 /** Create one complete root interval mutation for a required media input.
  * @throws {Error} when the probe report does not contain the requested input.

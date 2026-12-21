@@ -67,6 +67,10 @@ interface FakeJob {
   endUs: string;
   segments: Record<string, unknown>[];
   planAnswer: { status: number; body: Record<string, unknown> };
+  /** How a GET of the job reads after a refused plan. */
+  readBack?: { phase: string; terminalIntent: string | null; deadlineAt: number };
+  /** The segments once a plan was refused. */
+  segmentsAfterRefusal?: Record<string, unknown>[];
 }
 
 /** Every request the round made, as "METHOD /suffix". */
@@ -133,6 +137,7 @@ function fakeIngest(job: FakeJob): void {
         version: 1,
         deadlineAt: Date.now() + 600_000,
         terminalIntent: null,
+        ...(method === "GET" ? job.readBack : undefined),
       }, { status: method === "POST" ? 201 : 200 });
     }
     if (suffix === "/probe") {
@@ -152,6 +157,8 @@ function fakeIngest(job: FakeJob): void {
         job.segments = plan.parentId === null
           ? planned
           : [...job.segments.map((item) => item.id === plan.parentId ? { ...item, status: "superseded" } : item), ...planned];
+      } else if (job.segmentsAfterRefusal) {
+        job.segments = job.segmentsAfterRefusal;
       }
       return Response.json(job.planAnswer.body, { status: job.planAnswer.status });
     }
@@ -221,25 +228,17 @@ describe("inner#2457: a split refused because the job is ending says why", () =>
     [{ phase: "stopping", terminalIntent: "failed", failedSegment: true }, "segment_failed"],
     [{ phase: "running", terminalIntent: null }, "split_rejected"],
   ] as const)("job read back as %o after the refusal throws %s", async (jobNow, reason) => {
-    const job = runningWithOversize({ planAnswer: { status: 409, body: { kind: "stale" } } });
-    fakeIngest(job);
-    const inner = h.httpRequest.getMockImplementation()!;
-    h.httpRequest.mockImplementation(async (url: string, init: RequestInit) => {
-      const suffix = url.replace(/^https:\/\/ingest\.example\/long-media\/jobs\/?[^/]*/, "") || "/";
-      if ((init.method ?? "GET") === "GET" && suffix === "/" ) {
-        requests.push("GET /");
-        return Response.json({
-          jobId: "understand_operation-1_0", operationId: "operation-1", sourceIndex: 0, version: 3,
-          phase: jobNow.phase, terminalIntent: jobNow.terminalIntent,
-          deadlineAt: "pastDeadline" in jobNow ? Date.now() - 1 : Date.now() + 600_000,
-        });
-      }
-      if (suffix === "/segments" && "failedSegment" in jobNow && requests.includes("PUT /plan")) {
-        requests.push("GET /segments");
-        return Response.json([segment("parent", "oversize", "0", "20000000"), segment("other", "failed", "20000000", "30000000")]);
-      }
-      return inner(url, init);
-    });
+    fakeIngest(runningWithOversize({
+      planAnswer: { status: 409, body: { kind: "stale" } },
+      readBack: {
+        phase: jobNow.phase,
+        terminalIntent: jobNow.terminalIntent,
+        deadlineAt: "pastDeadline" in jobNow ? Date.now() - 1 : Date.now() + 600_000,
+      },
+      ...("failedSegment" in jobNow && {
+        segmentsAfterRefusal: [segment("parent", "oversize", "0", "20000000"), segment("other", "failed", "20000000", "30000000")],
+      }),
+    }));
 
     await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason });
   });
