@@ -212,7 +212,46 @@ describe("advanceLongMediaSegmentation with an oversized segment", () => {
   });
 });
 
+describe("inner#2457: a split refused because the job is ending says why", () => {
+  it.each([
+    [{ phase: "stopping", terminalIntent: "expired" }, "job_expired"],
+    [{ phase: "expired", terminalIntent: "expired" }, "job_expired"],
+    [{ phase: "running", terminalIntent: null, pastDeadline: true }, "job_expired"],
+    [{ phase: "stopping", terminalIntent: "cancelled" }, "job_failed"],
+    [{ phase: "stopping", terminalIntent: "failed", failedSegment: true }, "segment_failed"],
+    [{ phase: "running", terminalIntent: null }, "split_rejected"],
+  ] as const)("job read back as %o after the refusal throws %s", async (jobNow, reason) => {
+    const job = runningWithOversize({ planAnswer: { status: 409, body: { kind: "stale" } } });
+    fakeIngest(job);
+    const inner = h.httpRequest.getMockImplementation()!;
+    h.httpRequest.mockImplementation(async (url: string, init: RequestInit) => {
+      const suffix = url.replace(/^https:\/\/ingest\.example\/long-media\/jobs\/?[^/]*/, "") || "/";
+      if ((init.method ?? "GET") === "GET" && suffix === "/" ) {
+        requests.push("GET /");
+        return Response.json({
+          jobId: "understand_operation-1_0", operationId: "operation-1", sourceIndex: 0, version: 3,
+          phase: jobNow.phase, terminalIntent: jobNow.terminalIntent,
+          deadlineAt: "pastDeadline" in jobNow ? Date.now() - 1 : Date.now() + 600_000,
+        });
+      }
+      if (suffix === "/segments" && "failedSegment" in jobNow && requests.includes("PUT /plan")) {
+        requests.push("GET /segments");
+        return Response.json([segment("parent", "oversize", "0", "20000000"), segment("other", "failed", "20000000", "30000000")]);
+      }
+      return inner(url, init);
+    });
+
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason });
+  });
+});
+
 describe("advanceLongMediaSegmentation when the media cannot be processed", () => {
+  it("inner#2457: a source needing more segments than a job may hold throws LongMediaProcessingFailed for its length", async () => {
+    // 600 hours of video: far more 69-second segments than max_active_leaves.
+    fakeIngest(runningWithOversize({ phase: "planning", descriptor: VIDEO, endUs: String(600 * 3600 * 1_000_000), segments: [] }));
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "too_long" });
+  });
+
   it("inner#2457: a failed segment throws LongMediaProcessingFailed for the segment", async () => {
     fakeIngest(runningWithOversize({ segments: [segment("parent", "failed", "0", "20000000")] }));
     await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "segment_failed" });

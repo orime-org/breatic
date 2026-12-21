@@ -68,8 +68,11 @@ describe("inner#2457: what a long-media job that could not process the file is s
     ["job_failed", "tool_failed"],
     ["job_expired", "expired"],
     ["split_rejected", "internal"],
-  ] as const)("reads %s as %s", (reason, code) => {
-    expect(understandFailureCode(new LongMediaProcessingFailed(reason))).toBe(code);
+    ["too_long", "tool_failed"],
+  ] as const)("reads %s as %s and settles it at once, with no queue retry", (reason, code) => {
+    const failure = new LongMediaProcessingFailed(reason);
+    expect(understandFailureCode(failure)).toBe(code);
+    expect(settlesNow(failure, false)).toBe(true);
   });
 });
 

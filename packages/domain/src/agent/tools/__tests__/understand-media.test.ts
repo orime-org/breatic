@@ -339,6 +339,7 @@ describe("understand_media — a call that worked", () => {
     ["segment_failed", "chat.tool.failure.mediaProcessingFailed"],
     ["job_failed", "chat.tool.failure.mediaProcessingFailed"],
     ["job_expired", "chat.tool.failure.mediaProcessingFailed"],
+    ["too_long", "chat.tool.failure.mediaProcessingFailed"],
     ["split_rejected", FAILURE_LINES.ourFault],
   ] as const)("inner#2457: a long-media job that ended %s is told to the user as %s, never as no connection", async (reason, line) => {
     const config = getAgentConfig();
