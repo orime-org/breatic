@@ -155,6 +155,7 @@ vi.mock("@breatic/domain", async () => ({
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},
   LongMediaBatchFailureError: class extends Error {},
+  LongMediaProcessingFailed: class extends Error {},
   createUsageRecorder: h.createUsageRecorder,
   keysById: h.keysById,
   keyOwnerOf: h.keyOwnerOf,
