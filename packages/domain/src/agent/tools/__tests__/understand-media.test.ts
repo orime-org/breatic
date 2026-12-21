@@ -69,7 +69,7 @@ const { AUDIO_FORMAT_NAMES, IMAGE_FORMAT_NAMES, MediaUnavailable, UnderstandRefu
   await import("@domain/understand/index.js");
 const { TOOL_MAP, BASELINE_TOOLS, buildToolSet } = await import("@domain/agent/tools/index.js");
 const { UNDERSTAND_PINS } = await import("@domain/understand/index.js");
-const { understandMediaInBatches, advanceLongMediaSegmentation, cancelLongMediaSegmentation } =
+const { understandMediaInBatches, advanceLongMediaSegmentation, cancelLongMediaSegmentation, openLongMediaBatchOperation } =
   await import("@domain/understand/index.js");
 const { toolOptions, usageSpy } = await import("@domain/agent/__tests__/helpers/usage-spy.js");
 
@@ -372,7 +372,11 @@ describe("understand_media — a call that worked", () => {
     expect(forModel.length).toBeGreaterThan(0);
   });
 
-  it("inner#2457: a long-media wait that ends at the deadline is told to the user as a processing failure", async () => {
+  it.each([
+    ["the last recheck lands on the deadline and the next round refuses to start", "recheck"],
+    ["a round crosses the deadline and the Worker refuses its registration", "crossing"],
+    ["a round returns ready past the deadline and the operation lease has expired", "ready"],
+  ] as const)("inner#2457: when %s, the Agent tells a processing failure", async (_when, timing) => {
     const config = getAgentConfig();
     const resolveCanonicalMediaSource = vi.fn(async () => ({
       key: "video/source.mp4",
@@ -381,18 +385,26 @@ describe("understand_media — a call that worked", () => {
       mimeType: "video/mp4",
     }));
     let deadline = 0;
-    // As the real round does: past its deadline it refuses to start.
+    let rounds = 0;
+    // As the real round does: past its deadline it refuses to start, and the Worker refuses what lands past it.
     vi.mocked(advanceLongMediaSegmentation).mockImplementation(async (input) => {
       deadline = input.deadlineAt;
+      rounds += 1;
       if (input.deadlineAt <= Date.now()) throw new RangeError("The long-media source limit or deadline is invalid.");
-      return { kind: "pending" };
+      if (rounds === 1) return { kind: "pending" };
+      vi.setSystemTime(deadline);
+      if (timing === "crossing") throw new Error("Could not acknowledge long-media registration: ingest answered 409.");
+      return { kind: "ready", segments: [] };
     });
-    // No message arrives, and the last recheck lands on the deadline, as `nextCheckAt` schedules it.
+    if (timing === "ready") {
+      vi.mocked(openLongMediaBatchOperation).mockRejectedValueOnce(new Error("The long-media operation lease is expired."));
+    }
+    // No message arrives; for `recheck` the wait ends on the deadline, as `nextCheckAt` schedules the last recheck.
     const waits: CompletionWaits = {
       register: (key) => ({
         waiter: { inbox: "00000000-0000-4000-8000-000000000001", key },
         next: async () => {
-          vi.setSystemTime(deadline);
+          if (timing === "recheck") vi.setSystemTime(deadline);
           return null;
         },
         close: () => undefined,
