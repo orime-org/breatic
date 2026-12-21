@@ -123,9 +123,10 @@ export class LongMediaProcessingFailed extends Error {
    * Build one.
    * @param reason - Why the job could not process the file.
    * @param facts - What was known about a refused split.
+   * @param options - The failure that caused it, when there is one.
    */
-  constructor(readonly reason: LongMediaFailureReason, readonly facts: LongMediaFailureFacts = {}) {
-    super(`The long-media job could not process the file (${reason}${facts.answer === undefined ? "" : `: ${facts.answer} in ${facts.phase ?? "unknown phase"} at revision ${String(facts.revision)}`}).`);
+  constructor(readonly reason: LongMediaFailureReason, readonly facts: LongMediaFailureFacts = {}, options?: ErrorOptions) {
+    super(`The long-media job could not process the file (${reason}${facts.answer === undefined ? "" : `: ${facts.answer} in ${facts.phase ?? "unknown phase"} at revision ${String(facts.revision)}`}).`, options);
     this.name = "LongMediaProcessingFailed";
   }
 }

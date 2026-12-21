@@ -24,6 +24,7 @@ import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
 import type { SaveToStorage } from "@domain/agent/tools/save-image.js";
 import { nextCheckAt, type CompletionWaits } from "@domain/agent/completion-waits.js";
+import { failureOutcome } from "@domain/node-task/failure-outcome.js";
 import type { RegisteredLongMediaSegment } from "@domain/understand/index.js";
 import {
   AUDIO_FORMAT_NAMES,
@@ -535,8 +536,6 @@ async function understandLongMedia(input: {
   try {
     while (true) {
       if (input.signal?.aborted) throw stoppedByUser();
-      // The last recheck lands on the deadline, and a round past it refuses to start.
-      if (Date.now() >= deadlineAt) throw new LongMediaProcessingFailed("job_expired");
       const progress = await advanceLongMediaSegmentation({
         source: input.source,
         sourceUrl: input.sourceUrl,
@@ -587,7 +586,14 @@ async function understandLongMedia(input: {
       await durableOperation.release();
     }
   } catch (err) {
-    if (!input.signal?.aborted) throw err;
+    if (!input.signal?.aborted) {
+      // Every call of the reading is bounded by its deadline, so a reading cut there fails with whatever the cut call
+      // threw; its ending is the deadline's all the same, as the canvas settles it (`failureOutcome`, inner#1367).
+      if (failureOutcome(deadlineAt) === "expired" && !(err instanceof LongMediaProcessingFailed && err.reason === "job_expired")) {
+        throw new LongMediaProcessingFailed("job_expired", {}, { cause: err });
+      }
+      throw err;
+    }
     let cleanupError = err instanceof LongMediaCancellationError ? err : undefined;
     try {
       await cancelLongMediaSegmentation(operationId, deadlineAt);
