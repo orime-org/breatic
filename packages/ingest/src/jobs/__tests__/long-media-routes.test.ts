@@ -28,13 +28,13 @@ const payload = {
   profileVersion: "source-file-v1",
   encodingProfile: {
     audioCodec: "libmp3lame",
-    audioBitrate: "128k",
+    audioBitrate: 128000,
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
     videoAudioBitrate: 128_000,
-    videoMaxWidth: 1280,
-    videoMaxHeight: 720,
+    videoMaxLongSide: 1280,
+    videoMaxShortSide: 720,
     videoMaxBitrate: 2_000_000,
     videoBufferBits: 4_000_000,
   },
@@ -355,7 +355,7 @@ describe("POST /long-media/jobs", () => {
     await stub.startAttempt("segment-probe", Date.now());
     await stub.applyAttemptEvent({ type: "accepted", attemptId: "segment-probe", epoch: 1 }, Date.now());
     await stub.applyProbeReport("segment-probe", 1, probeReport, Date.now());
-    await expect(stub.transition({ type: "planAck", hasRunnableSegments: true }, Date.now())).resolves.toBeNull();
+    await expect(stub.transition({ type: "planAck" }, Date.now())).resolves.toBeNull();
     const segments = [{
       id: `source-audio-0:0:10000000`,
       mediaInputId: "source-audio-0",
@@ -367,7 +367,7 @@ describe("POST /long-media/jobs", () => {
     await expect(stub.seedSegmentPlan(segments, 0)).resolves.toMatchObject({ kind: "accepted", revision: 1 });
     await expect(stub.seedSegmentPlan(segments, 0)).resolves.toMatchObject({ kind: "replayed", revision: 1 });
     await expect(stub.readSegments()).resolves.toMatchObject(segments.map((segment) => ({ ...segment, status: "planned", version: 0 })));
-    await expect(stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now())).resolves.toMatchObject({
+    await expect(stub.transition({ type: "planAck" }, Date.now())).resolves.toMatchObject({
       snapshot: { phase: "running" },
       effects: ["startMediaAttempt"],
     });
@@ -417,7 +417,7 @@ describe("POST /long-media/jobs", () => {
       storageKey: root.grants.find((grant) => grant.segmentId === segment.id)?.storageKey,
     })));
     await expect(stub.applyLongMediaPlan(root)).resolves.toMatchObject({ kind: "replayed", revision: 1 });
-    await expect(stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now())).resolves.toMatchObject({
+    await expect(stub.transition({ type: "planAck" }, Date.now())).resolves.toMatchObject({
       snapshot: { phase: "running" },
       effects: ["startMediaAttempt"],
     });
@@ -695,7 +695,7 @@ describe("POST /long-media/jobs", () => {
     await stub.applyProbeReport("segment-report-probe", 1, probeReport, Date.now());
     const plan = await rootInputPlan(0, 0);
     await stub.applyLongMediaPlan(plan);
-    await stub.transition({ type: "planAck", hasRunnableSegments: true }, Date.now());
+    await stub.transition({ type: "planAck" }, Date.now());
     const segmentId = plan.intervals[0]?.id;
     if (segmentId === undefined) throw new Error("The root segment is missing");
     await stub.applySegmentEvent(segmentId, 0, { type: "run" });

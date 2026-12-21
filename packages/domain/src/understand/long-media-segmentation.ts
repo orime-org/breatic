@@ -38,7 +38,7 @@ export interface RegisteredLongMediaSegment {
  * @returns The segment length in seconds.
  * @throws {RangeError} When not even one second fits, which only a misconfiguration does.
  */
-export function videoSegmentSeconds(limitBytes: number, config: ReturnType<typeof getUnderstandConfig>["long_media"]): number {
+function videoSegmentSeconds(limitBytes: number, config: ReturnType<typeof getUnderstandConfig>["long_media"]): number {
   const budgetBits = limitBytes * 8 * (1 - config.segment_headroom_ratio) - config.video_buffer_bits;
   const seconds = Math.floor(budgetBits / (config.video_max_bitrate + config.video_audio_bitrate));
   if (!Number.isSafeInteger(seconds) || seconds < 1) {
@@ -173,8 +173,8 @@ export async function advanceLongMediaSegmentation(
       videoCrf: config.video_crf,
       videoAudioCodec: config.video_audio_codec,
       videoAudioBitrate: config.video_audio_bitrate,
-      videoMaxWidth: config.video_max_width,
-      videoMaxHeight: config.video_max_height,
+      videoMaxLongSide: config.video_max_long_side,
+      videoMaxShortSide: config.video_max_short_side,
       videoMaxBitrate: config.video_max_bitrate,
       videoBufferBits: config.video_buffer_bits,
     },

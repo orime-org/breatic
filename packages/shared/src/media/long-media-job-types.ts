@@ -16,15 +16,16 @@ export interface LongMediaJobRequest {
   profileVersion: string;
   encodingProfile: {
     audioCodec: string;
-    audioBitrate: string;
+    /** Audio bits per second in an audio segment. */
+    audioBitrate: number;
     videoCodec: string;
     videoCrf: number;
     videoAudioCodec: string;
     /** Audio bits per second in a video segment. */
     videoAudioBitrate: number;
-    /** The larger frame side a video segment is shrunk to fit, and the smaller one (only shrunk, never enlarged). */
-    videoMaxWidth: number;
-    videoMaxHeight: number;
+    /** The most a video segment's longer and shorter frame sides may be (only shrunk, never enlarged). */
+    videoMaxLongSide: number;
+    videoMaxShortSide: number;
     /** Video peak bits per second and decoder buffer bits: with the audio rate they bound a segment's size before it is encoded. */
     videoMaxBitrate: number;
     videoBufferBits: number;

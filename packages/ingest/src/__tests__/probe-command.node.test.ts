@@ -28,13 +28,13 @@ import {
 const URL_FOR_KEY = "http://r2.local/video/2026-09-10/1_clip.mp4";
 const ENCODING_PROFILE = {
   audioCodec: "libmp3lame",
-  audioBitrate: "128k",
+  audioBitrate: 128000,
   videoCodec: "libx264",
   videoCrf: 23,
   videoAudioCodec: "aac",
   videoAudioBitrate: 128_000,
-  videoMaxWidth: 1280,
-  videoMaxHeight: 720,
+  videoMaxLongSide: 1280,
+  videoMaxShortSide: 720,
   videoMaxBitrate: 2_000_000,
   videoBufferBits: 4_000_000,
 };
@@ -51,7 +51,7 @@ describe("what FFmpeg is asked to encode for long media", () => {
     // The MP3 muxer takes exactly one audio stream; mapping every track fails the segment.
     expect(args.filter((_value, at) => args[at - 1] === "-map")).toEqual(["0:a:0?"]);
     expect(args).toContain("libmp3lame");
-    expect(args).toContain("128k");
+    expect(args.slice(args.indexOf("-b:a"), args.indexOf("-b:a") + 2)).toEqual(["-b:a", "128000"]);
     expect(args.slice(args.indexOf("-f"))).toEqual(["-f", "mp3", "pipe:1"]);
     expect(args).not.toContain("-movflags");
     expect(args).toContain("pipe:1");

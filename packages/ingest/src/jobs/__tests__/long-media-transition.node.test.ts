@@ -22,21 +22,18 @@ describe("long media job transitions", () => {
 
   it("moves through plan acknowledgement and a sealed complete manifest", () => {
     const planning = at("planning");
-    expect(transitionLongMediaJob(planning, { type: "planAck", hasRunnableSegments: true }, 1)).toMatchObject({
+    expect(transitionLongMediaJob(planning, { type: "planAck" }, 1)).toMatchObject({
       state: { phase: "running" },
       effects: ["startMediaAttempt"],
     });
-    expect(transitionLongMediaJob(planning, { type: "planAck", hasRunnableSegments: false }, 1).effects).toEqual([]);
     // inner#2457: a /run on a job already running changes nothing unless its container must start, so no message
     // is written and the waiter is not woken again.
     const running = at("running", true);
-    expect(transitionLongMediaJob(running, { type: "planAck", hasRunnableSegments: true }, 1)).toEqual({ state: running, effects: [] });
-    expect(transitionLongMediaJob(at("running", false), { type: "planAck", hasRunnableSegments: true }, 1)).toMatchObject({
+    expect(transitionLongMediaJob(running, { type: "planAck" }, 1)).toEqual({ state: running, effects: [] });
+    expect(transitionLongMediaJob(at("running", false), { type: "planAck" }, 1)).toMatchObject({
       state: { phase: "running", version: at("running", false).version + 1 },
       effects: ["startMediaAttempt"],
     });
-    expect(transitionLongMediaJob(at("running", false), { type: "planAck", hasRunnableSegments: false }, 1))
-      .toEqual({ state: at("running", false), effects: [] });
     expect(transitionLongMediaJob(at("probing"), { type: "containerStarted" }, 1).state?.activeContainer).toBe(true);
     expect(transitionLongMediaJob(planning, { type: "seal", complete: false }, 1).state?.phase).toBe("planning");
     expect(transitionLongMediaJob(planning, { type: "seal", complete: true }, 1).state?.phase).toBe("done");

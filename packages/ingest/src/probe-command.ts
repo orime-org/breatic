@@ -77,8 +77,7 @@ export function longMediaSegmentArgs(
   // (`[n:a:0]`): a segment's size is bounded only for one of each, and the MP3 muxer takes exactly one audio stream.
   if (mediaKind === "video") {
     if (videoStreamIndex === null) throw new RangeError("A long-media video segment needs the probe's video stream.");
-    const long = profile.videoMaxWidth;
-    const short = profile.videoMaxHeight;
+    const { videoMaxLongSide: long, videoMaxShortSide: short } = profile;
     args.push(
       "-map", `0:${String(videoStreamIndex)}`,
       "-map", "0:a:0?",
@@ -97,7 +96,7 @@ export function longMediaSegmentArgs(
       "-map", "0:a:0?",
       "-vn",
       "-c:a", profile.audioCodec,
-      "-b:a", profile.audioBitrate,
+      "-b:a", String(profile.audioBitrate),
     );
   }
   args.push("-sn", "-dn");

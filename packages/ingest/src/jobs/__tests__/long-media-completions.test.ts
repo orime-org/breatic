@@ -34,13 +34,13 @@ const basePayload = {
   profileVersion: "source-file-v1",
   encodingProfile: {
     audioCodec: "libmp3lame",
-    audioBitrate: "128k",
+    audioBitrate: 128000,
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
     videoAudioBitrate: 128_000,
-    videoMaxWidth: 1280,
-    videoMaxHeight: 720,
+    videoMaxLongSide: 1280,
+    videoMaxShortSide: 720,
     videoMaxBitrate: 2_000_000,
     videoBufferBits: 4_000_000,
   },
@@ -212,7 +212,7 @@ describe("the messages a long-media job writes", () => {
     const stub = objectOf(payload.jobId);
     const segment = SEGMENT;
     await stub.seedSegmentPlan([segment], 0);
-    await stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now());
+    await stub.transition({ type: "planAck" }, Date.now());
     await stub.applySegmentEvent(segment.id, 0, { type: "run" });
     await drain(waiter.inbox);
 

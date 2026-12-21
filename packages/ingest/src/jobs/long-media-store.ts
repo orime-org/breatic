@@ -712,7 +712,7 @@ export class LongMediaJobStore {
       const state = stateOf(currentJob);
       // A split replaces a segment the container already finished with, so it lands while the job runs; the next
       // `/run` hands the halves to the container (inner#2457). The root plan is the job's first and only in planning.
-      const accepting = plan.parentId === null ? state.phase === "planning" : state.phase === "planning" || state.phase === "running";
+      const accepting = state.phase === "planning" || (plan.parentId !== null && state.phase === "running");
       if (!accepting || Date.now() >= state.deadlineAt) return { kind: "stale" };
       const duplicate = await tx.one<LongMediaPlanMutationRow>(
         "SELECT * FROM long_media_plan_mutations WHERE job_id = ? AND mutation_id = ?",
@@ -1165,14 +1165,14 @@ export class LongMediaJobStore {
    * @param tx - The transaction.
    * @param event - The lifecycle event.
    * @param now - The event's epoch milliseconds.
-   * @returns The committed state and effects, or null when no job exists.
+   * @returns The committed state and effects, or null when no job exists, or for a plan acknowledgement when the root
+   * plan is incomplete or no segment is runnable.
    * @throws {RangeError} When the lifecycle revision cannot advance safely.
    */
   private async transitionIn(tx: LongMediaTx, event: LongMediaJobEvent, now: number): Promise<LongMediaTransitionResult | null> {
     const row = await this.jobIn(tx);
     if (row === undefined) return null;
     const current = stateOf(row);
-    let validatedEvent = event;
     if (event.type === "planAck") {
       const plan = await tx.one<{ revision: number }>(
         "SELECT revision FROM long_media_segment_plans WHERE job_id = ?",
@@ -1185,9 +1185,8 @@ export class LongMediaJobStore {
         row.job_id,
       );
       if ((runnable?.count ?? 0) === 0) return null;
-      validatedEvent = { type: "planAck", hasRunnableSegments: true };
     }
-    const next = transitionLongMediaJob(current, validatedEvent, now);
+    const next = transitionLongMediaJob(current, event, now);
     await persistLifecycle(tx, row, next, now);
     return lifecycleResult(row, next);
   }

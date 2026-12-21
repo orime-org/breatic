@@ -67,16 +67,16 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
   const profile = sent.profile as Record<string, unknown>;
   const profileKeys = [
     "audioCodec", "audioBitrate", "videoCodec", "videoCrf", "videoAudioCodec", "videoAudioBitrate",
-    "videoMaxWidth", "videoMaxHeight", "videoMaxBitrate", "videoBufferBits",
+    "videoMaxLongSide", "videoMaxShortSide", "videoMaxBitrate", "videoBufferBits",
   ];
   const positive = (field: unknown): boolean => Number.isSafeInteger(field) && (field as number) > 0;
   if (Object.keys(profile).length !== profileKeys.length || profileKeys.some((key) => !(key in profile)) ||
       typeof profile.audioCodec !== "string" || profile.audioCodec.length < 1 || profile.audioCodec.length > 32 ||
-      typeof profile.audioBitrate !== "string" || profile.audioBitrate.length < 1 || profile.audioBitrate.length > 16 ||
+      !positive(profile.audioBitrate) ||
       typeof profile.videoCodec !== "string" || profile.videoCodec.length < 1 || profile.videoCodec.length > 32 ||
       !Number.isInteger(profile.videoCrf) || (profile.videoCrf as number) < 0 || (profile.videoCrf as number) > 51 ||
       typeof profile.videoAudioCodec !== "string" || profile.videoAudioCodec.length < 1 || profile.videoAudioCodec.length > 32 ||
-      !positive(profile.videoAudioBitrate) || !positive(profile.videoMaxWidth) || !positive(profile.videoMaxHeight) ||
+      !positive(profile.videoAudioBitrate) || !positive(profile.videoMaxLongSide) || !positive(profile.videoMaxShortSide) ||
       !positive(profile.videoMaxBitrate) || !positive(profile.videoBufferBits)) return null;
 
   return {
@@ -88,13 +88,13 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
     videoStreamIndex: videoStreamIndex as number | null,
     profile: {
       audioCodec: profile.audioCodec,
-      audioBitrate: profile.audioBitrate,
+      audioBitrate: profile.audioBitrate as number,
       videoCodec: profile.videoCodec,
       videoCrf: profile.videoCrf as number,
       videoAudioCodec: profile.videoAudioCodec,
       videoAudioBitrate: profile.videoAudioBitrate as number,
-      videoMaxWidth: profile.videoMaxWidth as number,
-      videoMaxHeight: profile.videoMaxHeight as number,
+      videoMaxLongSide: profile.videoMaxLongSide as number,
+      videoMaxShortSide: profile.videoMaxShortSide as number,
       videoMaxBitrate: profile.videoMaxBitrate as number,
       videoBufferBits: profile.videoBufferBits as number,
     },

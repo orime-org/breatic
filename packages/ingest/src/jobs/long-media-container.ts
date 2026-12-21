@@ -439,7 +439,7 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    */
   async startMediaSegments(): Promise<LongMediaJobSnapshot | null> {
     const jobs = this.jobStore();
-    const transition = await jobs.transition({ type: "planAck", hasRunnableSegments: true }, Date.now());
+    const transition = await jobs.transition({ type: "planAck" }, Date.now());
     if (transition === null || transition.snapshot.phase !== "running") return jobs.report();
     const job = await jobs.request();
     if (job === null) return null;
@@ -981,7 +981,7 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    */
   async startMediaSegments(): Promise<LongMediaJobSnapshot | null> {
     const jobs = this.jobStore();
-    const transition = await jobs.transition({ type: "planAck", hasRunnableSegments: true }, Date.now());
+    const transition = await jobs.transition({ type: "planAck" }, Date.now());
     if (transition === null || transition.snapshot.phase !== "running") return jobs.report();
     await this.markPlannedSegmentsEncoding();
     return jobs.report();

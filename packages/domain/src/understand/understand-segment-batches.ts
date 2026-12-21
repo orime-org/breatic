@@ -199,8 +199,8 @@ export async function understandMediaInBatches(
  * @throws {RangeError} When the timestamp is not an integer string.
  */
 function formatClockTime(value: string): string {
-  if (!/^(0|-?[1-9][0-9]*)$/.test(value)) throw new RangeError("Source timestamps must be integer microseconds.");
-  const totalSeconds = BigInt(value) < 0n ? 0n : BigInt(value) / 1_000_000n;
+  const us = sourceUs(value);
+  const totalSeconds = us < 0n ? 0n : us / 1_000_000n;
   const hours = totalSeconds / 3600n;
   const minutes = (totalSeconds / 60n) % 60n;
   const seconds = totalSeconds % 60n;
@@ -215,8 +215,7 @@ function formatClockTime(value: string): string {
  * @throws {RangeError} When the timestamp is not an integer string.
  */
 function formatSourceTimeUs(value: string): string {
-  if (!/^(0|-?[1-9][0-9]*)$/.test(value)) throw new RangeError("Source timestamps must be integer microseconds.");
-  const timestampUs = BigInt(value);
+  const timestampUs = sourceUs(value);
   const sign = timestampUs < 0n ? "-" : "";
   const absoluteUs = timestampUs < 0n ? -timestampUs : timestampUs;
   const hours = absoluteUs / 3_600_000_000n;
@@ -225,4 +224,15 @@ function formatSourceTimeUs(value: string): string {
   const microseconds = absoluteUs % 1_000_000n;
   return `${sign}${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:` +
     `${seconds.toString().padStart(2, "0")}.${microseconds.toString().padStart(6, "0")}`;
+}
+
+/**
+ * Read a source timestamp written as integer microseconds.
+ * @param value - The timestamp text.
+ * @returns The timestamp.
+ * @throws {RangeError} When the text is not an integer.
+ */
+function sourceUs(value: string): bigint {
+  if (!/^(0|-?[1-9][0-9]*)$/.test(value)) throw new RangeError("Source timestamps must be integer microseconds.");
+  return BigInt(value);
 }

@@ -60,18 +60,18 @@ long_media:
   # Changes whenever a value below changes how a segment is encoded.
   profile_version: source-file-v2
   audio_codec: libmp3lame
-  audio_bitrate: 128k
+  # Bits per second, here and for the audio in a video segment.
+  audio_bitrate: 128000
   video_codec: libx264
   video_crf: 23
   video_audio_codec: aac
-  # Bits per second.
   video_audio_bitrate: 128000
-  # A video frame is shrunk (never enlarged) to fit a box this wide and tall, or
-  # this tall and wide for a portrait frame. The model reads a video one frame a
-  # second at a fixed token cost per frame, so a larger frame adds bytes and no
-  # detail the model keeps.
-  video_max_width: 1280
-  video_max_height: 720
+  # A video frame is shrunk (never enlarged) so its longer side is at most
+  # video_max_long_side and its shorter side at most video_max_short_side. The
+  # model reads a video one frame a second at a fixed token cost per frame, so a
+  # larger frame adds bytes and no detail the model keeps.
+  video_max_long_side: 1280
+  video_max_short_side: 720
   # The video's peak bits per second and the decoder buffer in bits. With the
   # audio rate they bound a segment's size before it is encoded.
   video_max_bitrate: 2000000

@@ -64,13 +64,13 @@ export async function longMediaRequest(jobId: string, maxConcurrentSegments = 1)
     profileVersion: PROFILE_VERSION,
     encodingProfile: {
       audioCodec: "libmp3lame",
-      audioBitrate: "128k",
+      audioBitrate: 128000,
       videoCodec: "libx264",
       videoCrf: 23,
       videoAudioCodec: "aac",
       videoAudioBitrate: 128_000,
-      videoMaxWidth: 1280,
-      videoMaxHeight: 720,
+      videoMaxLongSide: 1280,
+      videoMaxShortSide: 720,
       videoMaxBitrate: 2_000_000,
       videoBufferBits: 4_000_000,
     },
@@ -179,7 +179,7 @@ export async function plannedJob(store: LongMediaJobStore, jobId: string, segmen
   expect(await store.applyProbeReport(attemptId, 1, PROBE_REPORT, Date.now())).toMatchObject({ kind: "accepted" });
   const plan = await rootPlan(evenRanges(segments), keyPrefix);
   expect(await store.applyLongMediaPlan(plan)).toMatchObject({ kind: "accepted", complete: true });
-  expect(await store.transition({ type: "planAck", hasRunnableSegments: true }, Date.now())).toMatchObject({ snapshot: { phase: "running" } });
+  expect(await store.transition({ type: "planAck" }, Date.now())).toMatchObject({ snapshot: { phase: "running" } });
   return plan;
 }
 
@@ -452,7 +452,7 @@ export function longMediaStoreContract(name: string, harness: () => Promise<Long
         expect(await store.markPlannedSegmentsEncoding(1)).toHaveLength(1);
         const before = await store.announcementFacts();
         // What `startMediaSegments` does for each `/run`.
-        await store.transition({ type: "planAck", hasRunnableSegments: true }, Date.now());
+        await store.transition({ type: "planAck" }, Date.now());
         const marked = await store.markPlannedSegmentsEncoding(1);
         return { before, after: await store.announcementFacts(), marked };
       });
