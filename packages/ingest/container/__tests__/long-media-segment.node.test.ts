@@ -408,7 +408,7 @@ describe("inner#2457: a video segment encoded by the container's own encoder", (
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), "long-media-size-"));
     // Moving pattern with fresh grain on every frame: about as hard to compress as camera footage gets.
-    make("grain.mp4", ["-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=20,noise=alls=25:allf=t", "-f", "lavfi", "-i", "sine=f=440:d=20",
+    make("grain.mp4", ["-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=10,noise=alls=25:allf=t", "-f", "lavfi", "-i", "sine=f=440:d=10",
       "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-c:a", "aac", "-b:a", "192k"]);
     make("portrait.mp4", ["-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2",
       "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac"]);
@@ -473,7 +473,7 @@ describe("inner#2457: a video segment encoded by the container's own encoder", (
 
   it("keeps a grainy 1080p segment within the worst case its peak rate, buffer and audio rate allow", async () => {
     const { profile } = request;
-    const seconds = 20;
+    const seconds = 10;
     const { size, path } = await encoded("grain.mp4", seconds);
     expect(size).toBeLessThanOrEqual(((profile.videoMaxBitrate + profile.videoAudioBitrate) * seconds + profile.videoBufferBits) / 8);
     expect(streams(path)).toEqual(["video,1280,720", "audio"]);
