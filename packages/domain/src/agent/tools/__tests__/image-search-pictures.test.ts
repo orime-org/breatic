@@ -9,7 +9,10 @@ import { imageSearch, makeImageSearchTool, renderImagesForModel } from "@domain/
 import type { ImageSearchAnswer } from "@domain/agent/tools/image-search.js";
 import { toolOptions } from "@domain/agent/__tests__/helpers/usage-spy.js";
 
-vi.mock("@domain/agent/tools/brave.js", () => ({ braveJson: vi.fn() }));
+vi.mock("@domain/agent/tools/brave.js", () => ({
+  braveJson: vi.fn(),
+  searchRoute: () => ({ base: "https://api.search.brave.com", headers: { "X-Subscription-Token": "unit-test-key" }, provider: "brave", viaGateway: false }),
+}));
 vi.mock("@breatic/core", async (importOriginal) => {
   const actual = await importOriginal<typeof coreModule>();
   return { ...actual, env: { BRAVE_SEARCH_API_KEY: "unit-test-key" } };

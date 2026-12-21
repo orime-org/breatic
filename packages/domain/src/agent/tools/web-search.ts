@@ -10,10 +10,10 @@
  */
 import { tool, type Tool } from "ai";
 import { z } from "zod";
-import { env, getAgentConfig } from "@breatic/core";
+import { getAgentConfig } from "@breatic/core";
 import { FAILURE_LINES, reasonOf, toolFailureOf } from "@breatic/shared";
 
-import { braveJson } from "@domain/agent/tools/brave.js";
+import { braveJson, searchRoute } from "@domain/agent/tools/brave.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
 import {
@@ -334,12 +334,11 @@ export function makeSearchTools(numbers: CitationNumbers = citationNumbers()): {
       // through it.
       const query = onOneLine(asked);
       const shown = keepInside(query);
-      // BRAVE_SEARCH_API_KEY is a typed config field (defaults to "");
-      // read via the injected config Proxy, not process.env directly.
-      const apiKey = env.BRAVE_SEARCH_API_KEY;
-      if (!apiKey) {
+      // The gateway or Brave, as the deployment's keys and switch decide.
+      const route = searchRoute();
+      if (!route) {
         // Defensive: `buildToolSet` leaves this tool out of the set entirely
-        // when the key is missing, so a turn should never reach here.
+        // when there is no route, so a turn should never reach here.
         throw toolFailed(
           reason(
             "Web search is not available on this deployment: it has no search credentials.",
@@ -353,7 +352,7 @@ export function makeSearchTools(numbers: CitationNumbers = citationNumbers()): {
         getAgentConfig();
 
       try {
-        const url = new URL("https://api.search.brave.com/res/v1/llm/context");
+        const url = new URL(`${route.base}/res/v1/llm/context`);
         url.searchParams.set("q", query);
         // How many sources to ask for. What comes back is what the search found.
         url.searchParams.set("maximum_number_of_urls", String(count));
@@ -380,17 +379,18 @@ export function makeSearchTools(numbers: CitationNumbers = citationNumbers()): {
 
         const data = await braveJson({
           url,
-          apiKey,
+          route,
           voice: VOICE,
           query: shown,
           budgetMs,
           ...(abortSignal ? { abortSignal } : {}),
-          onBilled: () =>
+          onBilled: (costUsd) =>
             context.usage.recordServiceCall({
               source: "tool:web_search",
               service: "brave_web_search",
-              provider: "brave",
+              provider: route.provider,
               requests: 1,
+              ...(costUsd === undefined ? {} : { costUsd, costSource: "provider" as const }),
             }),
         });
 

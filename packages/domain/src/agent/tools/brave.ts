@@ -11,6 +11,8 @@
  * invariant among them -- a subscription token must not travel to a host a
  * redirect names -- is stated in one place rather than copied per endpoint.
  */
+import { env } from "@breatic/core";
+import { exclusiveOn } from "@breatic/provider";
 import { httpRequest, reasonOf, readWithin } from "@breatic/shared";
 
 import {
@@ -22,13 +24,57 @@ import {
   stoppedByUser,
 } from "@domain/agent/tools/failure.js";
 import type { FailureVoice } from "@domain/agent/tools/failure.js";
+import { provider } from "@domain/provider/instance.js";
+
+const BRAVE = "https://api.search.brave.com";
+
+/** Where a search goes: the address Brave's paths follow, the headers that carry the key, and whose service it is. */
+export interface SearchRoute {
+  /** Brave's own paths (`/res/v1/...`) are appended to it. */
+  base: string;
+  headers: Record<string, string>;
+  /** Whose service answers it, as the usage records name it: the gateway upstream's name, or `brave`. */
+  provider: string;
+  /** Whether it goes through our gateway, which states its charge in `X-Orime-Cost`. */
+  viaGateway: boolean;
+}
+
+/**
+ * Where this deployment sends a search (inner#2460). With ORIME_SEARCH_ENABLED on and the gateway routing the
+ * deployment's model calls, to the gateway's Brave endpoint with the gateway key: that endpoint takes official keys
+ * only, so a deployment declares that its key may search. Otherwise to Brave with its own key; with neither, nowhere.
+ * @returns The route, or null when this deployment cannot search.
+ */
+export function searchRoute(): SearchRoute | null {
+  if (env.ORIME_SEARCH_ENABLED) {
+    const { config, deploymentKeys } = provider();
+    const gateway = exclusiveOn(config, deploymentKeys);
+    const key = gateway === undefined ? undefined : deploymentKeys.keyOf(gateway);
+    if (gateway !== undefined && key) {
+      return { base: `${config.upstreams[gateway]!.base_url}/brave`, headers: { Authorization: `Bearer ${key}` }, provider: gateway, viaGateway: true };
+    }
+  }
+  const braveKey = env.BRAVE_SEARCH_API_KEY;
+  return braveKey ? { base: BRAVE, headers: { "X-Subscription-Token": braveKey }, provider: "brave", viaGateway: false } : null;
+}
+
+/**
+ * What the gateway charged for a search, from its `X-Orime-Cost` header: a finite amount of dollars, not below zero.
+ * @param res - The gateway's answer.
+ * @returns The charge, or undefined when the header is missing or unreadable.
+ */
+function gatewayCharge(res: Response): number | undefined {
+  const raw = res.headers.get("x-orime-cost");
+  const usd = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(usd) && usd >= 0 ? usd : undefined;
+}
 
 /** What one call to Brave needs to know. */
 export interface BraveRequest {
   /** The endpoint, with its query already on it. */
   url: URL;
-  /** The subscription token. */
-  apiKey: string;
+  /** Where the search goes and the headers that carry its key. */
+  route: SearchRoute;
   /** How the calling tool names what it does, for the sentences it may fail with. */
   voice: FailureVoice;
   /** What was searched for, as it should read in those sentences. */
@@ -42,9 +88,10 @@ export interface BraveRequest {
    * request it bills: its rate-limiting guide says "Only successful requests
    * (non-error responses) are counted against your quota and billed". Called
    * before the body is read, so a body that then fails to arrive or parse is
-   * still recorded.
+   * still recorded. Through the gateway it is handed the gateway's charge
+   * (`X-Orime-Cost`), undefined when that cannot be read.
    */
-  onBilled: () => void;
+  onBilled: (costUsd?: number) => void;
 }
 
 /**
@@ -63,7 +110,7 @@ export interface BraveRequest {
  * @throws {Error} Carrying tool failure detail, or the user's stop.
  */
 export async function braveJson(request: BraveRequest): Promise<unknown> {
-  const { url, apiKey, voice, query, budgetMs, abortSignal, onBilled } = request;
+  const { url, route, voice, query, budgetMs, abortSignal, onBilled } = request;
 
   // Through the shared transport, which owns the retrying. Either search is a
   // read: its only effect is the response, so a delivery that produced none
@@ -85,7 +132,7 @@ export async function braveJson(request: BraveRequest): Promise<unknown> {
     {
       headers: {
         Accept: "application/json",
-        "X-Subscription-Token": apiKey,
+        ...route.headers,
       },
       redirect: "manual",
     },
@@ -113,7 +160,7 @@ export async function braveJson(request: BraveRequest): Promise<unknown> {
     void res.body?.cancel();
     throw failedWith(refusalReason(voice, query, res.status));
   }
-  onBilled();
+  onBilled(route.viaGateway ? gatewayCharge(res) : undefined);
 
   let text: string;
   try {
