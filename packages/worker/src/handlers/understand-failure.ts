@@ -60,6 +60,7 @@ const LONG_MEDIA_FAILURE_AS: Readonly<Record<LongMediaFailureReason, TaskFailure
   job_failed: "tool_failed",
   job_expired: "expired",
   split_rejected: "internal",
+  too_long: "tool_failed",
 };
 
 /**
@@ -150,7 +151,9 @@ export function settlesNow(err: unknown, reading: boolean): boolean {
     err instanceof MediaUnavailable ||
     err instanceof UnderstandRefused ||
     err instanceof UnderstandInterrupted ||
-    err instanceof LongMediaBatchFailureError
+    err instanceof LongMediaBatchFailureError ||
+    // A long-media job that could not process the file ends the same way on a rerun (inner#2457).
+    err instanceof LongMediaProcessingFailed
   ) return true;
   // The same output allowance applies on the next attempt.
   if (err instanceof CutShort) return true;

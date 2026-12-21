@@ -480,6 +480,7 @@ const LONG_MEDIA_FAILURE_FOR_MODEL: Record<LongMediaProcessingFailed["reason"], 
   job_failed: "The video or audio could not be processed: its processing job ended without a result.",
   job_expired: "The video or audio could not be processed in the time a reading is allowed.",
   split_rejected: "The video or audio could not be processed because of a fault on our side while cutting it into parts.",
+  too_long: "The video or audio is longer than one reading can cover, so it could not be processed.",
 };
 
 /**

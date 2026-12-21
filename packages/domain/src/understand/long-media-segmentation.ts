@@ -7,6 +7,7 @@ import {
   computeLongMediaInputsDigest,
   computeLongMediaJobRequestDigest,
   httpRequest,
+  LongMediaPlanTooLongError,
   planLongMediaSegments,
   type LongMediaJobPayload,
   type LongMediaPlanRequest,
@@ -17,7 +18,7 @@ import {
 import { applyIngestReport } from "@domain/asset/ingest-report.service.js";
 import { issueGrant, voidGrant } from "@domain/asset/upload-grant.repo.js";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
-import { LongMediaProcessingFailed } from "@domain/understand/types.js";
+import { LongMediaProcessingFailed, type LongMediaFailureFacts } from "@domain/understand/types.js";
 
 /** A measured and registered output segment in source-time order. */
 export interface RegisteredLongMediaSegment {
@@ -105,6 +106,31 @@ interface LongMediaSegmentSnapshot {
 }
 
 /**
+ * Say why the Worker refused a split, from the job as it stands after the refusal: a job past its time or ending is
+ * refused for that reason, and only a split refused while the job still runs is a fault of ours (inner#2457).
+ * @param job - The job read after the refusal.
+ * @param segments - The segments read after the refusal.
+ * @param facts - What the log records about the refusal.
+ * @returns The failure to throw.
+ */
+function refusedSplit(
+  job: LongMediaJobSnapshot,
+  segments: readonly LongMediaSegmentSnapshot[],
+  facts: LongMediaFailureFacts,
+): LongMediaProcessingFailed {
+  if (job.phase === "expired" || job.terminalIntent === "expired" || Date.now() >= job.deadlineAt) {
+    return new LongMediaProcessingFailed("job_expired", facts);
+  }
+  if (job.terminalIntent !== null || job.phase === "failed" || job.phase === "cancelled" || job.phase === "done") {
+    return new LongMediaProcessingFailed(
+      segments.some((segment) => segment.status === "failed") ? "segment_failed" : "job_failed",
+      facts,
+    );
+  }
+  return new LongMediaProcessingFailed("split_rejected", facts);
+}
+
+/**
  * Advance the durable Container job without holding a worker slot while it runs.
  * @param input - The registered source and the caller's operation ownership.
  * @returns Pending until every canonical segment is registered, then the ordered assets.
@@ -183,15 +209,21 @@ export async function advanceLongMediaSegmentation(
   const probe = await jsonResponse<LongMediaProbeReport>(probeResponse, "read long-media probe");
   const mediaInput = probe.mediaInputs[0];
   if (mediaInput === undefined) throw new Error("The long-media probe returned no source file.");
-  const planned = planLongMediaSegments([{
-    mediaInputId: mediaInput.mediaInputId,
-    descriptor: mediaInput.descriptor,
-    sourceRange: mediaInput.sourceRange,
-  }], {
-    audioCoreSeconds: config.audio_core_seconds,
-    videoCoreSeconds,
-    maxActiveLeaves: config.max_active_leaves,
-  });
+  let planned: ReturnType<typeof planLongMediaSegments>;
+  try {
+    planned = planLongMediaSegments([{
+      mediaInputId: mediaInput.mediaInputId,
+      descriptor: mediaInput.descriptor,
+      sourceRange: mediaInput.sourceRange,
+    }], {
+      audioCoreSeconds: config.audio_core_seconds,
+      videoCoreSeconds,
+      maxActiveLeaves: config.max_active_leaves,
+    });
+  } catch (err) {
+    if (err instanceof LongMediaPlanTooLongError) throw new LongMediaProcessingFailed("too_long");
+    throw err;
+  }
   const inputsDigest = await computeLongMediaInputsDigest(input.source.sha256, config.profile_version, probe.mediaInputs);
   let segments = await readSegments(baseUrl, jobId, headers, input.signal);
   if (segments.length === 0) {
@@ -221,8 +253,11 @@ export async function advanceLongMediaSegmentation(
   const oversize = segments.filter((segment) => segment.status === "oversize");
   let manifestRevision = 1 + (segments.length - planned.length) / 2;
   // A split lands while the job runs; the `/run` below hands the halves to the container (inner#2457).
+  let activeSegments = segments.filter((segment) => segment.status !== "superseded").length;
   for (const parent of oversize) {
     input.signal?.throwIfAborted();
+    // A split replaces one segment with two; past the job's budget the Worker refuses it as invalid.
+    if (activeSegments + 1 > config.max_active_leaves) throw new LongMediaProcessingFailed("too_long");
     const children = bisectSegment(parent);
     const grants = await createSegmentGrants(input, children, segmentLimit, input.signal);
     const replacement: LongMediaPlanRequest = {
@@ -241,9 +276,7 @@ export async function advanceLongMediaSegmentation(
       if (input.signal?.aborted) await voidSegmentGrants(grants);
       throw err;
     });
-    if (planResponse.status !== 409) {
-      await jsonResponse<unknown>(planResponse, "write long-media split plan");
-    } else {
+    if (planResponse.status === 409 || planResponse.status === 400) {
       const answer = await planResponse.json().then((body: { kind?: unknown }) => body.kind, () => undefined);
       const latest = await readSegments(baseUrl, jobId, headers, input.signal);
       if (!latest.some((segment) => segment.id === parent.id && segment.status === "superseded")) {
@@ -251,12 +284,15 @@ export async function advanceLongMediaSegmentation(
           await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}`, "GET", headers, undefined, input.signal),
           "read long-media job",
         );
-        throw new LongMediaProcessingFailed("split_rejected", {
+        throw refusedSplit(jobNow, latest, {
           answer: typeof answer === "string" ? answer : "unreadable",
           phase: jobNow.phase,
           revision: manifestRevision,
         });
       }
+    } else {
+      await jsonResponse<unknown>(planResponse, "write long-media split plan");
+      activeSegments += 1;
     }
     manifestRevision += 1;
   }

@@ -102,13 +102,14 @@ export interface UnavailableDetail {
  *
  * `segment_failed`: the container could not encode a segment of the file. `job_failed`: the job ended failed or
  * cancelled. `job_expired`: it ran out of its time. `split_rejected`: the Worker refused the split of an oversize
- * segment and the segment was not replaced, which is a fault of ours.
+ * segment and the segment was not replaced, which is a fault of ours. `too_long`: the source needs more segments than
+ * one job may hold.
  */
-export type LongMediaFailureReason = "segment_failed" | "job_failed" | "job_expired" | "split_rejected";
+export type LongMediaFailureReason = "segment_failed" | "job_failed" | "job_expired" | "split_rejected" | "too_long";
 
 /** What was known when a split was refused, for the log; nothing of the media or any credential. */
 export interface LongMediaFailureFacts {
-  /** The Worker's answer to the plan (`stale`, `conflict`). */
+  /** The Worker's answer to the plan (`stale`, `conflict`, `invalid`). */
   answer?: string;
   /** The job's phase read after the refusal. */
   phase?: string;

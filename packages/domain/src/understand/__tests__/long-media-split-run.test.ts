@@ -246,6 +246,17 @@ describe("inner#2457: a split refused because the job is ending says why", () =>
 });
 
 describe("advanceLongMediaSegmentation when the media cannot be processed", () => {
+  it("inner#2457: a split that would take the job past its segment budget throws too_long and sends no plan", async () => {
+    // 512 five-minute audio segments, the job's whole budget; the last one came back oversize.
+    const width = 300_000_000;
+    const segments = Array.from({ length: 512 }, (_, index) =>
+      segment(`s${String(index)}`, index === 511 ? "oversize" : "ready", String(index * width), String((index + 1) * width)));
+    fakeIngest(runningWithOversize({ endUs: String(512 * width), segments }));
+
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "too_long" });
+    expect(requests).not.toContain("PUT /plan");
+  });
+
   it("inner#2457: a source needing more segments than a job may hold throws LongMediaProcessingFailed for its length", async () => {
     // 600 hours of video: far more 69-second segments than max_active_leaves.
     fakeIngest(runningWithOversize({ phase: "planning", descriptor: VIDEO, endUs: String(600 * 3600 * 1_000_000), segments: [] }));
