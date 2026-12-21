@@ -25,6 +25,7 @@ import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
 import type { UsageRecorder } from "@domain/credit/usage-recorder.js";
 import { idleWaits } from "@domain/agent/__tests__/helpers/idle-waits.js";
+import type { CompletionWaits } from "@domain/agent/completion-waits.js";
 
 const understandMediaAtMock = vi.fn();
 
@@ -369,6 +370,53 @@ describe("understand_media — a call that worked", () => {
     expect(userKey).toBe(line);
     expect(userKey).not.toBe(FAILURE_LINES.noConnection);
     expect(forModel.length).toBeGreaterThan(0);
+  });
+
+  it("inner#2457: a long-media wait that ends at the deadline is told to the user as a processing failure", async () => {
+    const config = getAgentConfig();
+    const resolveCanonicalMediaSource = vi.fn(async () => ({
+      key: "video/source.mp4",
+      sha256: "a".repeat(64),
+      sizeBytes: config.understand_media_max_bytes + 1,
+      mimeType: "video/mp4",
+    }));
+    let deadline = 0;
+    // As the real round does: past its deadline it refuses to start.
+    vi.mocked(advanceLongMediaSegmentation).mockImplementation(async (input) => {
+      deadline = input.deadlineAt;
+      if (input.deadlineAt <= Date.now()) throw new RangeError("The long-media source limit or deadline is invalid.");
+      return { kind: "pending" };
+    });
+    // No message arrives, and the last recheck lands on the deadline, as `nextCheckAt` schedules it.
+    const waits: CompletionWaits = {
+      register: (key) => ({
+        waiter: { inbox: "00000000-0000-4000-8000-000000000001", key },
+        next: async () => {
+          vi.setSystemTime(deadline);
+          return null;
+        },
+        close: () => undefined,
+      }),
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const execute = TOOL_MAP.understand_media?.().execute;
+      if (!execute) throw new Error("understand_media has no execute");
+      const { userKey } = await failureOf(execute(
+        { items: [{ url: "https://assets.example/video/source.mp4" }], question: "What happens?" },
+        toolOptions({ context: {
+          usage: usageSpy().recorder,
+          studioId: "studio-1",
+          projectId: "project-1",
+          actorUserId: "user-1",
+          resolveCanonicalMediaSource,
+          completionWaits: waits,
+        } }) as never,
+      ));
+      expect(userKey).toBe("chat.tool.failure.mediaProcessingFailed");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("cancels the durable long-media job when the caller aborts during understanding", async () => {
