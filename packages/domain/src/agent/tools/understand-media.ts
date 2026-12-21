@@ -535,6 +535,8 @@ async function understandLongMedia(input: {
   try {
     while (true) {
       if (input.signal?.aborted) throw stoppedByUser();
+      // The last recheck lands on the deadline, and a round past it refuses to start.
+      if (Date.now() >= deadlineAt) throw new LongMediaProcessingFailed("job_expired");
       const progress = await advanceLongMediaSegmentation({
         source: input.source,
         sourceUrl: input.sourceUrl,
@@ -550,7 +552,6 @@ async function understandLongMedia(input: {
         segments = progress.segments;
         break;
       }
-      if (Date.now() >= deadlineAt) throw new LongMediaProcessingFailed("job_expired");
       await wait.next(nextCheckAt(Date.now(), { startedAt, deadlineAt }), input.signal);
     }
     const durableOperation = await openLongMediaBatchOperation({
