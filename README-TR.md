@@ -97,7 +97,7 @@ Kişisel Studio’nuzu ayarlayın, bir Project oluşturun ve **+** ile Document,
 
 ### Kendi sunucunuzda çalıştırmadan önce
 
-Kurulum; web, API, arka plan işleri ve iş birliği için yayımlanmış Docker imajlarını, PostgreSQL’i ve Redis’i kullanır. Yükleme ve medya işleme **kendi Cloudflare hesabınızdaki** Ingest Worker ve medya konteyneriyle yapılır; dosyalar R2 bucket’ınızda saklanır. Yapay zekâ çağrıları kendi sağlayıcı hesaplarınızı ve kotalarınızı kullanır.
+Kurulum; web, API, arka plan işleri ve iş birliği için yayımlanmış Docker imajlarını, PostgreSQL’i ve Redis’i kullanır. Yükleme ve medya işleme **kendi Cloudflare hesabınızdaki** Ingest Worker ve medya konteyneriyle yapılır; dosyalar R2 bucket’ınızda saklanır. Yapay zekâ çağrıları kendi sağlayıcı hesaplarınızı ve kotalarınızı ya da tüm modelleri kapsayan tek bir [Orime ağ geçidi](https://token.orime.ai) anahtarını kullanır.
 
 Bu, çevrim dışı veya bütünüyle yerel bir kurulum değildir. LAN erişimi güvenilir HTTPS gerektirir. Bulut hizmetleri ve model çağrıları ücret doğurabilir; SMTP, Google ile giriş ve arama isteğe bağlı entegrasyonlardır; kredi veya üyelik satışı yalnızca Orime, Inc.’in yazılı izniyle etkinleştirilebilir (LICENSE bölüm 10 ve 11). Bulut kurulumu ve doğrulama için kılavuzu izleyin. İlk Node/pnpm/Wrangler adımı dağıtım içindir; günlük kullanım için geliştirme sunucusu çalıştırmak gerekmez.
 

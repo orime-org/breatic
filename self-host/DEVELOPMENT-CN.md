@@ -20,7 +20,7 @@
 | Docker | Docker Engine / Docker Desktop，并带 Compose v2；必须已启动 |
 | FFmpeg | 宿主机的 `ffmpeg`、`ffprobe` 用于媒体验证和语音样本开发工具；应用中的媒体处理在 Ingest 容器运行 |
 | Cloudflare | 开通 R2，准备一个专用于本地试用的 bucket 和该 bucket 的读写凭据 |
-| AI 供应商 | 文本聊天可配置 OpenRouter；图片、视频等需要所选模型对应供应商的密钥 |
+| AI 供应商 | 文本聊天可配置 OpenRouter；图片、视频等需要所选模型对应供应商的密钥；也可以只用一个 [Orime 网关](https://token.orime.ai)密钥调用全部模型 |
 
 macOS / Linux 使用终端。Windows 使用 WSL2 的 Linux 终端，并启用 Docker Desktop 对该 WSL 发行版的集成；Node、pnpm、FFmpeg 和源码都放在同一 WSL 环境中。以下不是 PowerShell 命令。
 
@@ -178,7 +178,7 @@ INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 
 OpenRouter 的密钥也能跑绑在 OpenRouter 上的图像、视频、音频和语音模型，其余模型跑在 WaveSpeed 上，要配 `WAVESPEED_API_KEY`。每个模型的上游列在 `config/provider/media/<类型>.yaml`。无论配了什么，模型都会出现在列表里；一家可用上游都没有的模型，发起生成时会被拒绝，并写明缺哪些环境变量。没配的模型不作为本次验收项。
 
-`ORIME_API_KEY` 是 Orime 模型网关的密钥。留空时，模型调用照上面的直连密钥走；填上后，用部署密钥的全部模型调用（媒体生成、文本模型、读媒体、网页动画）都只经网关，价格按网关公布的算，不管还配了哪些密钥；用户自己的密钥（BYOK）照旧直连各自的服务商。
+`ORIME_API_KEY` 是 [Orime 模型网关](https://token.orime.ai)的密钥。留空时，模型调用照上面的直连密钥走；填上后，用部署密钥的全部模型调用（媒体生成、文本模型、读媒体、网页动画）都只经网关，价格按网关公布的算，不管还配了哪些密钥；用户自己的密钥（BYOK）照旧直连各自的服务商。
 
 Google 登录、真实 SMTP 邮件和 Brave 搜索是独立可选集成，不是启动前置条件。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。需要这些功能时，再按 `.env.dev` 对应配置段提供凭据；不要通过打开 `CHARGING_ENABLED` 来解决 AI 供应商额度问题。
 
