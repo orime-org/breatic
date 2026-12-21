@@ -32,38 +32,57 @@ const ENCODING_PROFILE = {
   videoCodec: "libx264",
   videoCrf: 23,
   videoAudioCodec: "aac",
-  videoAudioBitrate: "128k",
+  videoAudioBitrate: 128_000,
+  videoMaxWidth: 1280,
+  videoMaxHeight: 720,
+  videoMaxBitrate: 2_000_000,
+  videoBufferBits: 4_000_000,
 };
+const VIDEO_STREAM = 0;
 
 describe("what FFmpeg is asked to encode for long media", () => {
-  it("cuts an audio segment on the absolute source timeline and encodes its audio streams together", () => {
-    const args = longMediaSegmentArgs(URL_FOR_KEY, "audio", { startUs: "1250000", endUs: "3012500" }, ENCODING_PROFILE);
+  it("cuts an audio segment on the absolute source timeline and encodes the first audio track alone", () => {
+    const args = longMediaSegmentArgs(URL_FOR_KEY, "audio", { startUs: "1250000", endUs: "3012500" }, ENCODING_PROFILE, null);
 
     expect(args.slice(args.indexOf("-seek_timestamp"), args.indexOf("-i"))).toEqual([
       "-seek_timestamp", "1", "-ss", "1.250000",
     ]);
     expect(args.slice(args.indexOf("-t"), args.indexOf("-map"))).toEqual(["-t", "1.762500"]);
-    expect(args).toContain("0:a?");
+    // The MP3 muxer takes exactly one audio stream; mapping every track fails the segment.
+    expect(args.filter((_value, at) => args[at - 1] === "-map")).toEqual(["0:a:0?"]);
     expect(args).toContain("libmp3lame");
     expect(args).toContain("128k");
     expect(args.slice(args.indexOf("-f"))).toEqual(["-f", "mp3", "pipe:1"]);
     expect(args).not.toContain("-movflags");
     expect(args).toContain("pipe:1");
-    expect(args).not.toContain("0:a:0");
   });
 
   it("cuts a video segment with its audio on the same source timeline", () => {
-    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "-500000", endUs: "59500000" }, ENCODING_PROFILE);
+    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "-500000", endUs: "59500000" }, ENCODING_PROFILE, VIDEO_STREAM);
 
     expect(args.slice(args.indexOf("-ss"), args.indexOf("-i"))).toEqual(["-ss", "-0.500000"]);
     expect(args.slice(args.indexOf("-t"), args.indexOf("-map"))).toEqual(["-t", "60.000000"]);
-    expect(args.filter((value) => value === "-map")).toHaveLength(2);
-    expect(args).toContain("0:v?");
-    expect(args).toContain("0:a?");
     expect(args).toContain("libx264");
     expect(args).toContain("23");
     expect(args[args.indexOf("-f") + 1]).toBe("mp4");
     expect(args).toContain("+frag_keyframe+empty_moov");
+  });
+
+  it("inner#2457: encodes only the probe's video stream and the first audio track, so a segment holds one of each", () => {
+    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "0", endUs: "69000000" }, ENCODING_PROFILE, 3);
+    expect(args.filter((_value, at) => args[at - 1] === "-map")).toEqual(["0:3", "0:a:0?"]);
+  });
+
+  it("inner#2457: caps a video segment's size before it is encoded: frame box by orientation, peak rate, buffer and audio rate", () => {
+    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "0", endUs: "69000000" }, ENCODING_PROFILE, VIDEO_STREAM);
+    expect(args[args.indexOf("-vf") + 1]).toBe(
+      "scale='if(gte(iw,ih),min(1280,iw),min(720,iw))':'if(gte(iw,ih),min(720,ih),min(1280,ih))'" +
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2",
+    );
+    expect(args[args.indexOf("-crf") + 1]).toBe("23");
+    expect(args[args.indexOf("-maxrate") + 1]).toBe("2000000");
+    expect(args[args.indexOf("-bufsize") + 1]).toBe("4000000");
+    expect(args[args.indexOf("-b:a") + 1]).toBe("128000");
   });
 });
 
@@ -82,11 +101,11 @@ describe("moving a seek back until it lands no later than its target", () => {
   });
 
   it("opens a segment at the moved seek and drops the frames before its start", () => {
-    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "400000", endUs: "800000" }, ENCODING_PROFILE, 320_000n);
+    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "400000", endUs: "800000" }, ENCODING_PROFILE, VIDEO_STREAM, 320_000n);
     expect(args.slice(args.indexOf("-seek_timestamp"), args.indexOf("-map"))).toEqual([
       "-seek_timestamp", "1", "-ss", "0.320000", "-i", URL_FOR_KEY, "-ss", "0.080000", "-t", "0.400000",
     ]);
-    expect(() => longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "400000", endUs: "800000" }, ENCODING_PROFILE, 400_001n)).toThrow(RangeError);
+    expect(() => longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "400000", endUs: "800000" }, ENCODING_PROFILE, VIDEO_STREAM, 400_001n)).toThrow(RangeError);
   });
 
   it("asks the probe for the input's format, and opens the decode with the demuxer options the probe searched with", () => {
@@ -95,7 +114,7 @@ describe("moving a seek back until it lands no later than its target", () => {
     // FFmpeg refuses the mov demuxer's option for any other input ("Option use_mfra_for not found").
     expect(landingDemuxer('0.000000,0.000000\n"matroska,webm"\n')).toEqual([]);
     expect(landingDemuxer("0.480000,0.400000\n")).toEqual([]);
-    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "400000", endUs: "800000" }, ENCODING_PROFILE, 400_000n, MFRA);
+    const args = longMediaSegmentArgs(URL_FOR_KEY, "video", { startUs: "400000", endUs: "800000" }, ENCODING_PROFILE, VIDEO_STREAM, 400_000n, MFRA);
     expect(args.slice(args.indexOf("-ss"), args.indexOf("-i") + 2)).toEqual(["-ss", "0.400000", ...MFRA, "-i", URL_FOR_KEY]);
   });
 });

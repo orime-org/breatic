@@ -335,6 +335,41 @@ describe("understand_media — a call that worked", () => {
     expect(understandMediaAtMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["segment_failed", "chat.tool.failure.mediaProcessingFailed"],
+    ["job_failed", "chat.tool.failure.mediaProcessingFailed"],
+    ["job_expired", "chat.tool.failure.mediaProcessingFailed"],
+    ["split_rejected", FAILURE_LINES.ourFault],
+  ] as const)("inner#2457: a long-media job that ended %s is told to the user as %s, never as no connection", async (reason, line) => {
+    const config = getAgentConfig();
+    const resolveCanonicalMediaSource = vi.fn(async () => ({
+      key: "video/source.mp4",
+      sha256: "a".repeat(64),
+      sizeBytes: config.understand_media_max_bytes + 1,
+      mimeType: "video/mp4",
+    }));
+    const { LongMediaProcessingFailed } = await import("@domain/understand/index.js");
+    vi.mocked(advanceLongMediaSegmentation).mockRejectedValue(new LongMediaProcessingFailed(reason));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+
+    const { userKey, forModel } = await failureOf(execute(
+      { items: [{ url: "https://assets.example/video/source.mp4" }], question: "What happens?" },
+      toolOptions({ context: {
+        usage: usageSpy().recorder,
+        studioId: "studio-1",
+        projectId: "project-1",
+        actorUserId: "user-1",
+        resolveCanonicalMediaSource,
+        completionWaits: idleWaits(),
+      } }) as never,
+    ));
+
+    expect(userKey).toBe(line);
+    expect(userKey).not.toBe(FAILURE_LINES.noConnection);
+    expect(forModel.length).toBeGreaterThan(0);
+  });
+
   it("cancels the durable long-media job when the caller aborts during understanding", async () => {
     const config = getAgentConfig();
     const controller = new AbortController();

@@ -180,6 +180,70 @@ export async function plannedJob(store: LongMediaJobStore, jobId: string, segmen
 }
 
 /**
+ * A plan that replaces one oversize segment with its two halves.
+ * @param parent - The segment being replaced, as the plan that made it carried it.
+ * @param expectedVersion - The plan revision the caller observed.
+ * @param tag - Makes the mutation, grants and keys unique to this split.
+ * @returns The split plan.
+ */
+export async function splitPlan(
+  parent: LongMediaPlanRequest["intervals"][number],
+  expectedVersion: number,
+  tag: string,
+): Promise<LongMediaPlanRequest> {
+  const input = PROBE_REPORT.mediaInputs[0]!;
+  const start = BigInt(parent.core.startUs);
+  const end = BigInt(parent.core.endUs);
+  const middle = String(start + (end - start) / 2n);
+  const intervals = [
+    { startUs: parent.core.startUs, endUs: middle },
+    { startUs: middle, endUs: parent.core.endUs },
+  ].map(({ startUs, endUs }) => ({
+    id: `${input.mediaInputId}:${startUs}:${endUs}`,
+    mediaInputId: input.mediaInputId,
+    descriptor: input.descriptor,
+    core: { startUs, endUs },
+    decode: { startUs, endUs },
+    mode: "prepare" as const,
+  }));
+  return {
+    expectedVersion,
+    mutationId: `split-${tag}`,
+    requiredMediaInputs: PROBE_REPORT.mediaInputs,
+    requiredMediaInputsDigest: await computeLongMediaInputsDigest(SOURCE.sha256, PROFILE_VERSION, PROBE_REPORT.mediaInputs),
+    mediaInputId: input.mediaInputId,
+    parentId: parent.id,
+    intervals,
+    grants: intervals.map((segment, index) => ({
+      segmentId: segment.id,
+      candidateId: `candidate-${tag}-${index}`,
+      grantId: `grant-${tag}-${index}`,
+      storageKey: `understand/${tag}-${index}.mp3`,
+    })),
+  };
+}
+
+/**
+ * Mark the given segment encoding and then oversize, as a Container report does.
+ * @param store - The job's store.
+ * @param segmentId - The segment.
+ */
+async function encodeOversize(store: LongMediaJobStore, segmentId: string): Promise<void> {
+  const marked = await store.markPlannedSegmentsEncoding(1);
+  expect(marked.map((segment) => segment.id)).toEqual([segmentId]);
+  expect(await store.applyCurrentSegmentEvent(segmentId, { type: "oversize" })).toMatchObject({ kind: "accepted", status: "oversize" });
+}
+
+/**
+ * The status of each segment by id.
+ * @param store - The job's store.
+ * @returns The statuses.
+ */
+async function statuses(store: LongMediaJobStore): Promise<Record<string, string>> {
+  return Object.fromEntries((await store.readSegments()).map((segment) => [segment.id, segment.status]));
+}
+
+/**
  * The contract.
  * @param name - The branch.
  * @param harness - Its run.
@@ -295,6 +359,96 @@ export function longMediaStoreContract(name: string, harness: () => Promise<Long
       expect(after.opened).toBe(1);
       const sameJob = (value: unknown, jobId: string): unknown => JSON.parse(JSON.stringify(value).replaceAll(jobId, "JOB").replaceAll(jobId.split(":")[0]!, "OPERATION").replace(/"(updatedAt|[a-zA-Z]*At)":\d+/g, '"$1":0'));
       expect(sameJob(after.state, released)).toEqual(sameJob(before, stepped));
+    });
+
+    it("inner#2457: a split of an oversize segment is accepted while the job runs, and the job keeps running", async () => {
+      const h = await harness();
+      const jobId = `lm2457a-${crypto.randomUUID()}:source-0`;
+      const result = await h.withJob(jobId, async ({ store }) => {
+        const root = await plannedJob(store, jobId);
+        const parent = root.intervals[0]!;
+        await encodeOversize(store, parent.id);
+        const split = await splitPlan(parent, 1, "a");
+        return { answer: await store.applyLongMediaPlan(split), split, statuses: await statuses(store), phase: (await store.report())?.phase };
+      });
+      expect(result.answer).toEqual({ kind: "accepted", revision: 2, complete: true });
+      expect(result.phase).toBe("running");
+      expect(result.statuses).toEqual({
+        [result.split.parentId!]: "superseded",
+        [result.split.intervals[0]!.id]: "planned",
+        [result.split.intervals[1]!.id]: "planned",
+      });
+    });
+
+    it("inner#2457: a half that is oversize again is split again while the job runs", async () => {
+      const h = await harness();
+      const jobId = `lm2457b-${crypto.randomUUID()}:source-0`;
+      const result = await h.withJob(jobId, async ({ store }) => {
+        const root = await plannedJob(store, jobId);
+        await encodeOversize(store, root.intervals[0]!.id);
+        const first = await splitPlan(root.intervals[0]!, 1, "b1");
+        expect(await store.applyLongMediaPlan(first)).toMatchObject({ kind: "accepted", revision: 2 });
+        await encodeOversize(store, first.intervals[0]!.id);
+        const second = await splitPlan(first.intervals[0]!, 2, "b2");
+        return { answer: await store.applyLongMediaPlan(second), first, second, statuses: await statuses(store) };
+      });
+      expect(result.answer).toEqual({ kind: "accepted", revision: 3, complete: true });
+      expect(result.statuses).toMatchObject({
+        [result.first.intervals[0]!.id]: "superseded",
+        [result.first.intervals[1]!.id]: "planned",
+        [result.second.intervals[0]!.id]: "planned",
+        [result.second.intervals[1]!.id]: "planned",
+      });
+    });
+
+    it("inner#2457: a split while another segment is encoding leaves that segment encoding", async () => {
+      const h = await harness();
+      const jobId = `lm2457c-${crypto.randomUUID()}:source-0`;
+      const result = await h.withJob(jobId, async ({ store }) => {
+        const root = await plannedJob(store, jobId, 2, 2);
+        expect(await store.markPlannedSegmentsEncoding(2)).toHaveLength(2);
+        const [parent, sibling] = root.intervals;
+        expect(await store.applyCurrentSegmentEvent(parent!.id, { type: "oversize" })).toMatchObject({ kind: "accepted" });
+        const split = await splitPlan(parent!, 1, "c");
+        return { answer: await store.applyLongMediaPlan(split), sibling: sibling!.id, statuses: await statuses(store), phase: (await store.report())?.phase };
+      });
+      expect(result.answer).toMatchObject({ kind: "accepted", revision: 2 });
+      expect(result.phase).toBe("running");
+      expect(result.statuses[result.sibling]).toBe("encoding");
+    });
+
+    it("inner#2457: while the job runs, a resent split is replayed, a second split on the same revision is stale, a parent that is not oversize is a conflict, and a root plan is stale", async () => {
+      const h = await harness();
+      const jobId = `lm2457d-${crypto.randomUUID()}:source-0`;
+      const result = await h.withJob(jobId, async ({ store }) => {
+        const root = await plannedJob(store, jobId, 2, 1);
+        const [parent, other] = root.intervals;
+        await encodeOversize(store, parent!.id);
+        const split = await splitPlan(parent!, 1, "d");
+        const accepted = await store.applyLongMediaPlan(split);
+        const replayed = await store.applyLongMediaPlan(split);
+        const sameRevision = await store.applyLongMediaPlan({ ...(await splitPlan(other!, 1, "d2")) });
+        const notOversize = await store.applyLongMediaPlan(await splitPlan(other!, 2, "d3"));
+        const secondRoot = await store.applyLongMediaPlan({ ...(await rootPlan(evenRanges(1), "understand/again")), expectedVersion: 2, mutationId: "root-plan-again" });
+        return { accepted, replayed, sameRevision, notOversize, secondRoot };
+      });
+      expect(result.accepted).toMatchObject({ kind: "accepted", revision: 2 });
+      expect(result.replayed).toMatchObject({ kind: "replayed", revision: 2 });
+      expect(result.sameRevision).toEqual({ kind: "stale" });
+      expect(result.notOversize).toEqual({ kind: "conflict" });
+      expect(result.secondRoot).toEqual({ kind: "stale" });
+    });
+
+    it("inner#2457: once the job is ending, a split is stale", async () => {
+      const h = await harness();
+      const jobId = `lm2457e-${crypto.randomUUID()}:source-0`;
+      const answer = await h.withJob(jobId, async ({ store }) => {
+        const root = await plannedJob(store, jobId);
+        await encodeOversize(store, root.intervals[0]!.id);
+        await store.transition({ type: "fatal" }, Date.now());
+        return store.applyLongMediaPlan(await splitPlan(root.intervals[0]!, 1, "e"));
+      });
+      expect(answer).toEqual({ kind: "stale" });
     });
   });
 }

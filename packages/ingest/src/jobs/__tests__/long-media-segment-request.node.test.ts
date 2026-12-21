@@ -20,7 +20,11 @@ const job: LongMediaJobRequest = {
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxWidth: 1280,
+    videoMaxHeight: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   limitsSnapshot: {
     maxSourceBytes: 20_000,
@@ -49,30 +53,38 @@ const segment: LongMediaSegmentSnapshot = {
 };
 
 describe("longMediaSegmentContainerRequest", () => {
-  it("binds the source interval, exact authorized output key, profile, size limit, and deadline", () => {
+  it("binds the source interval, exact authorized output key, the probe's video stream, profile, size limit, and deadline", () => {
     expect(longMediaSegmentContainerRequest(job, segment, {
       output: "long-media-output.local",
       report: "long-media-segment-report.local",
-    })).toEqual({
+    }, 3)).toEqual({
       objectUrl: "http://r2.local/source/input%20file.mp4",
       outputUrl: "http://long-media-output.local/understand/output%20segment.mp4",
       reportUrl: "http://long-media-segment-report.local/segment-report/source-video-0%3A0%3A10000000",
       mediaKind: "video",
       interval: { startUs: "0", endUs: "10000000" },
+      videoStreamIndex: 3,
       profile: job.encodingProfile,
       maxOutputBytes: 5_000,
       deadlineAt: 20_000,
     });
   });
 
+  it("inner#2457: names no video stream for an audio segment and refuses a video segment without one", () => {
+    const hosts = { output: "long-media-output.local", report: "long-media-segment-report.local" };
+    const audio = { ...segment, descriptor: { inputKind: "source_file", mediaKind: "audio" } };
+    expect(longMediaSegmentContainerRequest(job, audio, hosts, null)).toMatchObject({ mediaKind: "audio", videoStreamIndex: null });
+    expect(() => longMediaSegmentContainerRequest(job, segment, hosts, null)).toThrow(RangeError);
+  });
+
   it("rejects segments without a current encoding grant", () => {
     expect(() => longMediaSegmentContainerRequest(job, { ...segment, status: "planned" }, {
       output: "long-media-output.local",
       report: "long-media-segment-report.local",
-    })).toThrow(RangeError);
+    }, 0)).toThrow(RangeError);
     expect(() => longMediaSegmentContainerRequest(job, { ...segment, storageKey: null }, {
       output: "long-media-output.local",
       report: "long-media-segment-report.local",
-    })).toThrow(RangeError);
+    }, 0)).toThrow(RangeError);
   });
 });

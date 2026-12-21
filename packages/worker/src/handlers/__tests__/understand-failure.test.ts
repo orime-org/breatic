@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
+import { LongMediaBatchFailureError, LongMediaProcessingFailed, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
 
 import { readTaskFailure } from "@breatic/shared";
 
@@ -57,6 +57,19 @@ describe("what an address that yielded nothing is stored as", () => {
     expect(
       understandFailureCode(new MediaUnavailable("unsupported-type", {})),
     ).not.toBe("unsupported_type");
+  });
+});
+
+describe("inner#2457: what a long-media job that could not process the file is stored as", () => {
+  // A failed segment or job says the file could not be processed, and an
+  // expired job says it ran out of time; a split the Worker refused is ours.
+  it.each([
+    ["segment_failed", "tool_failed"],
+    ["job_failed", "tool_failed"],
+    ["job_expired", "expired"],
+    ["split_rejected", "internal"],
+  ] as const)("reads %s as %s", (reason, code) => {
+    expect(understandFailureCode(new LongMediaProcessingFailed(reason))).toBe(code);
   });
 });
 

@@ -611,6 +611,77 @@ describe("POST /long-media/jobs", () => {
     ]);
   });
 
+  it("inner#2457: accepts a split while the job runs and starts the halves on the next run, leaving the other segment encoding", async () => {
+    const runningPayload = {
+      ...payload,
+      jobId: "operation-running-split:source-0",
+      operationId: "operation-running-split",
+      limitsSnapshot: { ...payload.limitsSnapshot, maxConcurrentSegments: 2 },
+    };
+    const statusById = async (): Promise<Record<string, string>> =>
+      Object.fromEntries((await stub.readSegments()).map((segment) => [segment.id, segment.status]));
+    await call("/long-media/jobs", { method: "POST", body: await requestBody(runningPayload) });
+    const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(runningPayload.jobId));
+    await stub.startAttempt("running-split-probe", Date.now());
+    await stub.applyAttemptEvent({ type: "accepted", attemptId: "running-split-probe", epoch: 1 }, Date.now());
+    await stub.applyProbeReport("running-split-probe", 1, probeReport, Date.now());
+    const root = await rootInputPlan(0, 0, [
+      { startUs: "0", endUs: "5000000" },
+      { startUs: "5000000", endUs: "10000000" },
+    ]);
+    await expect(stub.applyLongMediaPlan(root)).resolves.toMatchObject({ kind: "accepted", complete: true });
+    await expect(stub.startMediaSegments()).resolves.toMatchObject({ phase: "running" });
+    const [parent, sibling] = root.intervals;
+    if (parent === undefined || sibling === undefined) throw new Error("The root plan is incomplete");
+    await expect(stub.applyCurrentSegmentEvent(parent.id, { type: "oversize" })).resolves.toMatchObject({ status: "oversize" });
+
+    const input = probeReport.mediaInputs[0];
+    if (input === undefined) throw new Error("The probe input is missing");
+    const halves = [{ startUs: "0", endUs: "2500000" }, { startUs: "2500000", endUs: "5000000" }].map((core, index) => ({
+      id: `${input.mediaInputId}:${core.startUs}:${core.endUs}`,
+      mediaInputId: input.mediaInputId,
+      descriptor: input.descriptor,
+      core,
+      decode: core,
+      mode: "prepare" as const,
+      index,
+    }));
+    const split: LongMediaPlanRequest = {
+      ...root,
+      expectedVersion: 1,
+      mutationId: "running-split",
+      parentId: parent.id,
+      intervals: halves.map(({ index: _index, ...segment }) => segment),
+      grants: halves.map((segment) => ({
+        segmentId: segment.id,
+        candidateId: `candidate-running-${segment.index}`,
+        grantId: `grant-running-${segment.index}`,
+        storageKey: `understand/running-${segment.index}.mp3`,
+      })),
+    };
+    const answer = await call(`/long-media/jobs/${encodeURIComponent(runningPayload.jobId)}/plan`, {
+      method: "PUT",
+      body: JSON.stringify(split),
+    });
+    expect(answer.status).toBe(200);
+    await expect(answer.json()).resolves.toEqual({ kind: "accepted", revision: 2, complete: true });
+    await expect(stub.report()).resolves.toMatchObject({ phase: "running" });
+    await expect(statusById()).resolves.toEqual({
+      [parent.id]: "superseded",
+      [halves[0]!.id]: "planned",
+      [halves[1]!.id]: "planned",
+      [sibling.id]: "encoding",
+    });
+
+    await expect(stub.startMediaSegments()).resolves.toMatchObject({ phase: "running" });
+    await expect(statusById()).resolves.toEqual({
+      [parent.id]: "superseded",
+      [halves[0]!.id]: "encoding",
+      [halves[1]!.id]: "planned",
+      [sibling.id]: "encoding",
+    });
+  });
+
   it("marks only the current encoding segment failed from a Container report", async () => {
     const reportPayload = { ...payload, jobId: "operation-segment-report:source-0", operationId: "operation-segment-report" };
     await call("/long-media/jobs", { method: "POST", body: await requestBody(reportPayload) });
