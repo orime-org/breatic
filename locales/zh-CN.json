@@ -481,7 +481,8 @@
         "pageUnsupportedType": "不是能读的格式",
         "pagesUnreadable": "这些网页都没能读到",
         "declined": "服务拒绝处理这项内容",
-        "ourFault": "服务器出了问题，可以再试一次"
+        "ourFault": "服务器出了问题，可以再试一次",
+        "mediaProcessingFailed": "这个文件没能处理完"
       },
       "failedLine": "{step}没有完成：{reason}",
       "failedStep": "{step}没有完成",

@@ -33,6 +33,7 @@ import {
   openLongMediaBatchOperation,
   LongMediaBatchIncompleteError,
   LongMediaCancellationError,
+  LongMediaProcessingFailed,
   MediaUnavailable,
   UNDERSTAND_PINS,
   advanceLongMediaSegmentation,
@@ -440,6 +441,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
         }
         if (err instanceof MediaUnavailable) throw unavailableFailure(err);
         if (err instanceof UnderstandRefused) throw refusedFailure(err);
+        if (err instanceof LongMediaProcessingFailed) throw longMediaFailure(err);
         throw accountKeyFailed(err, options.keyHolder) ?? serviceSilent(err, FAILURE_LINES.noConnection);
       } finally {
         running = false;
@@ -470,6 +472,28 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
       return cutShort ? `${answer.text}\n\n[${cutShort}]` : answer.text;
     },
   });
+}
+
+/** What the model is told when a long-media job could not process the file, by why. */
+const LONG_MEDIA_FAILURE_FOR_MODEL: Record<LongMediaProcessingFailed["reason"], string> = {
+  segment_failed: "The video or audio could not be processed: a part of it could not be converted for reading.",
+  job_failed: "The video or audio could not be processed: its processing job ended without a result.",
+  job_expired: "The video or audio could not be processed in the time a reading is allowed.",
+  split_rejected: "The video or audio could not be processed because of a fault on our side while cutting it into parts.",
+};
+
+/**
+ * The tool failure for a long-media job that could not process the file: the media's own failure is a processing
+ * failure, a refused split is ours.
+ * @param err - The failure.
+ * @returns The tool failure to throw.
+ */
+function longMediaFailure(err: LongMediaProcessingFailed): Error {
+  return toolFailed(
+    `${LONG_MEDIA_FAILURE_FOR_MODEL[err.reason]} No description was returned. Tell the user.`,
+    err.reason === "split_rejected" ? FAILURE_LINES.ourFault : FAILURE_LINES.mediaProcessingFailed,
+    err,
+  );
 }
 
 /**
@@ -525,7 +549,7 @@ async function understandLongMedia(input: {
         segments = progress.segments;
         break;
       }
-      if (Date.now() >= deadlineAt) throw new Error("The long-media operation exceeded its configured deadline.");
+      if (Date.now() >= deadlineAt) throw new LongMediaProcessingFailed("job_expired");
       await wait.next(nextCheckAt(Date.now(), { startedAt, deadlineAt }), input.signal);
     }
     const durableOperation = await openLongMediaBatchOperation({

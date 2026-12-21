@@ -50,6 +50,7 @@ import {
   understandMediaInBatches,
   openLongMediaBatchOperation,
   advanceLongMediaSegmentation,
+  LongMediaProcessingFailed,
   UnderstandRefused,
   UNDERSTAND_PINS,
 } from "@breatic/domain";
@@ -3280,9 +3281,11 @@ export async function runUnderstand(
         maxSourceBytes: cfg.max_media_bytes,
         waiter: execution.waiter,
       }).catch((err: unknown) => {
+        logger.error({ err, taskId: execution.taskId }, "long_media_advance_failed");
+        // The job could not process the file: the node says why (`understandFailureCode`).
+        if (err instanceof LongMediaProcessingFailed) throw err;
         // A call to the ingest Worker that still fails was sent three times by the transport; the run settles now
         // with no queue retry, and the user starts it again.
-        logger.error({ err, taskId: execution.taskId }, "long_media_advance_failed");
         throw new ContainerJobFailed("internal");
       });
       if (progress.kind === "pending") {
