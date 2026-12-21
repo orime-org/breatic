@@ -98,10 +98,11 @@ export interface UnavailableDetail {
 }
 
 /**
- * Why a long-media job could not give the segments an answer is built from (inner#2457).
+ * Why a long-media reading could not give an answer (inner#2457).
  *
  * `segment_failed`: the container could not encode a segment of the file. `job_failed`: the job ended failed or
- * cancelled. `job_expired`: it ran out of its time. `split_rejected`: the Worker refused the split of an oversize
+ * cancelled. `job_expired`: the job ran out of its time, or in the Agent the reading, its model calls included,
+ * failed past its deadline. `split_rejected`: the Worker refused the split of an oversize
  * segment and the segment was not replaced, which is a fault of ours. `too_long`: the source needs more segments than
  * one job may hold.
  */
