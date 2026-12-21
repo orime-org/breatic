@@ -20,7 +20,7 @@ This guide is for changing source code, debugging and contributing. To install a
 | Docker | Running Engine/Desktop with Compose v2 |
 | FFmpeg | Host `ffmpeg` and `ffprobe` are used by media verification and voice-sample development tools; application media processing runs in Ingest containers |
 | Cloudflare | R2 enabled, with a dedicated development bucket and read/write credentials |
-| AI providers | A text provider such as OpenRouter, plus credentials for media models you need |
+| AI providers | A text provider such as OpenRouter, plus credentials for media models you need; or a single [Orime gateway](https://token.orime.ai) key for every model |
 
 Use a terminal on macOS/Linux. On Windows, use a WSL2 Linux terminal with Docker Desktop integration enabled. Keep Node, pnpm, FFmpeg and source in the same WSL environment. These are not PowerShell commands.
 
@@ -178,7 +178,7 @@ Every model call goes through the provider layer, which tries a text model's ups
 
 The OpenRouter key also runs the image, video, audio and speech models bound on OpenRouter; the others run on WaveSpeed and need `WAVESPEED_API_KEY`. Each model lists its upstreams in `config/provider/media/<type>.yaml`. Every model stays in the list whatever is configured; a run of one with no configured upstream is refused, naming the variables it needs. Unconfigured models are outside your current acceptance checks.
 
-`ORIME_API_KEY` is the key of the Orime model gateway. Left empty, calls use the direct keys above. Once it is set, every model call on the deployment's keys (media generation, language models, reading media, web animation) goes through the gateway alone, at the prices the gateway publishes, whatever other keys are set; a user's own keys (BYOK) still go to their own provider.
+`ORIME_API_KEY` is the key of the [Orime model gateway](https://token.orime.ai). Left empty, calls use the direct keys above. Once it is set, every model call on the deployment's keys (media generation, language models, reading media, web animation) goes through the gateway alone, at the prices the gateway publishes, whatever other keys are set; a user's own keys (BYOK) still go to their own provider.
 
 Google sign-in, real SMTP email and Brave search are optional integrations. Without written authorization from Orime, Inc., an instance must run in Self-Deployment Mode with `COMMERCE_API_URL` blank, selling no credits or memberships (LICENSE sections 10 and 11). Configure them in the relevant `.env.dev` sections when needed. Enabling `CHARGING_ENABLED` does not solve model-provider quota issues.
 

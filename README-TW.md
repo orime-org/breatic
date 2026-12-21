@@ -97,7 +97,7 @@
 
 ### 自行架設之前
 
-Web、API、背景工作及協作服務使用已發布的 Docker 映像，搭配 PostgreSQL 與 Redis。上傳與媒體處理由**你自己的 Cloudflare 帳戶**中的 Ingest Worker 與媒體容器執行，檔案存放在你的 R2 儲存桶；AI 呼叫使用你的供應商帳戶與額度。
+Web、API、背景工作及協作服務使用已發布的 Docker 映像，搭配 PostgreSQL 與 Redis。上傳與媒體處理由**你自己的 Cloudflare 帳戶**中的 Ingest Worker 與媒體容器執行，檔案存放在你的 R2 儲存桶；AI 呼叫使用你的供應商帳戶與額度，也可以只用一組 [Orime 閘道](https://token.orime.ai) 金鑰呼叫所有模型。
 
 這不是離線或完全地端部署。區域網路存取需要可信任的 HTTPS。雲端服務及模型呼叫可能產生費用；SMTP、Google 登入及搜尋是選用整合；出售點數或會員須取得 Orime, Inc. 的書面授權方可啟用（LICENSE 第 10 條及第 11 條）。請依指南設定並驗證雲端服務；初次使用 Node/pnpm/Wrangler 的步驟屬於部署，不代表日常使用需要啟動開發伺服器。
 
