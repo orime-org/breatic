@@ -443,6 +443,23 @@ export function longMediaStoreContract(name: string, harness: () => Promise<Long
       expect(result.secondRoot).toEqual({ kind: "stale" });
     });
 
+    it("inner#2457: a /run while every encoder slot is taken leaves the job and its message fingerprint unchanged", async () => {
+      const h = await harness();
+      const jobId = `lm2457f-${crypto.randomUUID()}:source-0`;
+      const result = await h.withJob(jobId, async ({ store }) => {
+        await plannedJob(store, jobId, 3, 1);
+        await store.transition({ type: "containerStarted" }, Date.now());
+        expect(await store.markPlannedSegmentsEncoding(1)).toHaveLength(1);
+        const before = await store.announcementFacts();
+        // What `startMediaSegments` does for each `/run`.
+        await store.transition({ type: "planAck", hasRunnableSegments: true }, Date.now());
+        const marked = await store.markPlannedSegmentsEncoding(1);
+        return { before, after: await store.announcementFacts(), marked };
+      });
+      expect(result.marked).toEqual([]);
+      expect(result.after?.fingerprint).toBe(result.before?.fingerprint);
+    });
+
     it("inner#2457: once the job is ending, a split is stale", async () => {
       const h = await harness();
       const jobId = `lm2457e-${crypto.randomUUID()}:source-0`;
