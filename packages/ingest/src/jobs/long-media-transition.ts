@@ -100,14 +100,13 @@ export function transitionLongMediaJob(
       return state.phase === "probing"
         ? advance(state, { phase: "planning" }, state.activeContainer ? ["stopContainer"] : [])
         : stay(state);
-    case "planAck":
-      return state.phase === "planning" || state.phase === "running"
-        ? advance(
-            state,
-            { phase: "running" },
-            event.hasRunnableSegments && !state.activeContainer ? ["startMediaAttempt"] : [],
-          )
-        : stay(state);
+    case "planAck": {
+      const startContainer = event.hasRunnableSegments && !state.activeContainer;
+      if (state.phase === "planning") return advance(state, { phase: "running" }, startContainer ? ["startMediaAttempt"] : []);
+      // Every `/run` acknowledges the plan again. On a running job that changes nothing unless the container must
+      // start: a new version would write a completion message that wakes the waiter into another `/run` (inner#2457).
+      return state.phase === "running" && startContainer ? advance(state, {}, ["startMediaAttempt"]) : stay(state);
+    }
     case "containerStarted":
       return state.phase === "probing" || state.phase === "running"
         ? advance(state, { activeContainer: true })

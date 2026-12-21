@@ -181,15 +181,31 @@ export async function understandMediaInBatches(
     }
     kind ??= answer.kind;
     kinds.push(...answer.kinds);
-    texts.push(
-      `Original source interval: [${formatSourceTimeUs(first.startUs)}, ${formatSourceTimeUs(last.endUs)}).\n${answer.text}`,
-    );
+    texts.push(`[${formatClockTime(first.startUs)}–${formatClockTime(last.endUs)}]\n${answer.text}`);
     finishReason = answer.finishReason;
     completedIntervals.push({ startUs: first.startUs, endUs: last.endUs });
   }
 
   if (kind === undefined) throw new RangeError("Long media understanding did not produce a media batch.");
   return { text: texts.join("\n\n"), finishReason, kind, kinds };
+}
+
+/**
+ * Format an integer microsecond timestamp as the whole-second clock time a user reads beside an answer: `mm:ss`, or
+ * `h:mm:ss` from an hour on. Digits only, so it reads the same in every interface language; a start a moment before
+ * the source's zero reads as 00:00.
+ * @param value - The source timestamp in integer microseconds.
+ * @returns The clock time.
+ * @throws {RangeError} When the timestamp is not an integer string.
+ */
+function formatClockTime(value: string): string {
+  if (!/^(0|-?[1-9][0-9]*)$/.test(value)) throw new RangeError("Source timestamps must be integer microseconds.");
+  const totalSeconds = BigInt(value) < 0n ? 0n : BigInt(value) / 1_000_000n;
+  const hours = totalSeconds / 3600n;
+  const minutes = (totalSeconds / 60n) % 60n;
+  const seconds = totalSeconds % 60n;
+  const mmss = `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+  return hours > 0n ? `${hours.toString()}:${mmss}` : mmss;
 }
 
 /**
