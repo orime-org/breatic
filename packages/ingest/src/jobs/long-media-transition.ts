@@ -28,7 +28,6 @@ export type LongMediaJobEvent =
   | { type: "probeOk" }
   | { type: "planAck"; hasRunnableSegments: boolean }
   | { type: "containerStarted" }
-  | { type: "needNode" }
   | { type: "seal"; complete: boolean }
   | { type: "retryMedia" }
   | { type: "fatal" }
@@ -112,10 +111,6 @@ export function transitionLongMediaJob(
     case "containerStarted":
       return state.phase === "probing" || state.phase === "running"
         ? advance(state, { activeContainer: true })
-        : stay(state);
-    case "needNode":
-      return state.phase === "running"
-        ? advance(state, { phase: "planning" }, state.activeContainer ? ["stopContainer"] : [])
         : stay(state);
     case "seal":
       return event.complete && (state.phase === "planning" || state.phase === "running") && !state.activeContainer

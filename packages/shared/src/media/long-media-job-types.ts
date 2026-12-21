@@ -20,7 +20,14 @@ export interface LongMediaJobRequest {
     videoCodec: string;
     videoCrf: number;
     videoAudioCodec: string;
-    videoAudioBitrate: string;
+    /** Audio bits per second in a video segment. */
+    videoAudioBitrate: number;
+    /** The larger frame side a video segment is shrunk to fit, and the smaller one (only shrunk, never enlarged). */
+    videoMaxWidth: number;
+    videoMaxHeight: number;
+    /** Video peak bits per second and decoder buffer bits: with the audio rate they bound a segment's size before it is encoded. */
+    videoMaxBitrate: number;
+    videoBufferBits: number;
   };
   limitsSnapshot: {
     maxSourceBytes: number;

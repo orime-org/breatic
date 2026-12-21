@@ -17,6 +17,7 @@ import {
 import { applyIngestReport } from "@domain/asset/ingest-report.service.js";
 import { issueGrant, voidGrant } from "@domain/asset/upload-grant.repo.js";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
+import { LongMediaProcessingFailed } from "@domain/understand/types.js";
 
 /** A measured and registered output segment in source-time order. */
 export interface RegisteredLongMediaSegment {
@@ -25,6 +26,24 @@ export interface RegisteredLongMediaSegment {
   sizeBytes: number;
   startUs: string;
   endUs: string;
+}
+
+/**
+ * How long a video segment is: the longest whole number of seconds whose worst-case size fits the byte limit once the
+ * headroom is set aside. A segment holds one video stream at most `video_max_bitrate` with a decoder buffer of
+ * `video_buffer_bits` and one audio track at `video_audio_bitrate`, so its size is bounded before it is encoded.
+ * @param limitBytes - The largest segment one request carries.
+ * @param config - The long-media configuration.
+ * @returns The segment length in seconds.
+ * @throws {RangeError} When not even one second fits, which only a misconfiguration does.
+ */
+export function videoSegmentSeconds(limitBytes: number, config: ReturnType<typeof getUnderstandConfig>["long_media"]): number {
+  const budgetBits = limitBytes * 8 * (1 - config.segment_headroom_ratio) - config.video_buffer_bits;
+  const seconds = Math.floor(budgetBits / (config.video_max_bitrate + config.video_audio_bitrate));
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new RangeError("The long-media byte limit cannot hold one second of video at the configured rates.");
+  }
+  return seconds;
 }
 
 /** One step of the durable long-media Container protocol. */
@@ -97,6 +116,7 @@ export async function advanceLongMediaSegmentation(
   input.signal?.throwIfAborted();
   const config = getUnderstandConfig().long_media;
   const segmentLimit = Math.min(config.max_segment_bytes, input.maxSourceBytes);
+  const videoCoreSeconds = videoSegmentSeconds(segmentLimit, config);
   if (input.source.sizeBytes > config.max_source_bytes) {
     throw new RangeError("The source exceeds the configured long-media byte limit.");
   }
@@ -127,13 +147,17 @@ export async function advanceLongMediaSegmentation(
       videoCrf: config.video_crf,
       videoAudioCodec: config.video_audio_codec,
       videoAudioBitrate: config.video_audio_bitrate,
+      videoMaxWidth: config.video_max_width,
+      videoMaxHeight: config.video_max_height,
+      videoMaxBitrate: config.video_max_bitrate,
+      videoBufferBits: config.video_buffer_bits,
     },
     limitsSnapshot: {
       maxSourceBytes: config.max_source_bytes,
       maxSources: config.max_sources,
       maxSegmentBytes: segmentLimit,
       audioCoreSeconds: config.audio_core_seconds,
-      videoCoreSeconds: config.video_core_seconds,
+      videoCoreSeconds,
       maxActiveLeaves: config.max_active_leaves,
       maxConcurrentSegments: config.max_concurrent_encoders,
     },
@@ -151,9 +175,8 @@ export async function advanceLongMediaSegmentation(
   }, { replaySafe: true, timeoutMs: 10_000 });
   const job = await jsonResponse<LongMediaJobSnapshot>(jobResponse, "submit long-media job");
   input.signal?.throwIfAborted();
-  if (["failed", "cancelled", "expired"].includes(job.phase)) {
-    throw new Error(`The long-media Container job ended as ${job.phase}.`);
-  }
+  if (job.phase === "expired") throw new LongMediaProcessingFailed("job_expired");
+  if (job.phase === "failed" || job.phase === "cancelled") throw new LongMediaProcessingFailed("job_failed");
 
   const probeResponse = await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}/probe`, "GET", headers, undefined, input.signal);
   if (probeResponse.status === 404) return { kind: "pending" };
@@ -166,7 +189,7 @@ export async function advanceLongMediaSegmentation(
     sourceRange: mediaInput.sourceRange,
   }], {
     audioCoreSeconds: config.audio_core_seconds,
-    videoCoreSeconds: config.video_core_seconds,
+    videoCoreSeconds,
     maxActiveLeaves: config.max_active_leaves,
   });
   const inputsDigest = await computeLongMediaInputsDigest(input.source.sha256, config.profile_version, probe.mediaInputs);
@@ -194,14 +217,10 @@ export async function advanceLongMediaSegmentation(
     if (segments.length === 0) throw new Error("The long-media root plan was not persisted.");
   }
 
-  if (segments.some((segment) => segment.status === "failed")) {
-    throw new Error("A required long-media segment failed.");
-  }
+  if (segments.some((segment) => segment.status === "failed")) throw new LongMediaProcessingFailed("segment_failed");
   const oversize = segments.filter((segment) => segment.status === "oversize");
   let manifestRevision = 1 + (segments.length - planned.length) / 2;
-  // A split while the container runs stops it first (inner#2072 design 4.5); the
-  // stopped message wakes this caller, whose next round posts /run.
-  let containerStopping = false;
+  // A split lands while the job runs; the `/run` below hands the halves to the container (inner#2457).
   for (const parent of oversize) {
     input.signal?.throwIfAborted();
     const children = bisectSegment(parent);
@@ -223,18 +242,25 @@ export async function advanceLongMediaSegmentation(
       throw err;
     });
     if (planResponse.status !== 409) {
-      const answer = await jsonResponse<{ containerRunning?: boolean }>(planResponse, "write long-media split plan");
-      if (answer.containerRunning === true) containerStopping = true;
+      await jsonResponse<unknown>(planResponse, "write long-media split plan");
     } else {
+      const answer = await planResponse.json().then((body: { kind?: unknown }) => body.kind, () => undefined);
       const latest = await readSegments(baseUrl, jobId, headers, input.signal);
       if (!latest.some((segment) => segment.id === parent.id && segment.status === "superseded")) {
-        throw new Error("The long-media split plan conflicted before its parent was replaced.");
+        const jobNow = await jsonResponse<LongMediaJobSnapshot>(
+          await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}`, "GET", headers, undefined, input.signal),
+          "read long-media job",
+        );
+        throw new LongMediaProcessingFailed("split_rejected", {
+          answer: typeof answer === "string" ? answer : "unreadable",
+          phase: jobNow.phase,
+          revision: manifestRevision,
+        });
       }
     }
     manifestRevision += 1;
   }
 
-  if (containerStopping) return { kind: "pending" };
   const active = segments.filter((segment) => segment.status !== "superseded");
   if (active.some((segment) => segment.status === "planned" || segment.status === "paused" || segment.status === "oversize")) {
     const runResponse = await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}/run`, "POST", headers, {}, input.signal);

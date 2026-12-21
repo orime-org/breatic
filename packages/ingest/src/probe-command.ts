@@ -42,6 +42,7 @@ export type ReadFrom = "object" | "own-file";
  * @param mediaKind - The source file's probed audio or video kind.
  * @param interval - The half-open source-time interval to encode.
  * @param profile - The encoding parameters frozen into this media job.
+ * @param videoStreamIndex - The source's video stream the probe selected; null for an audio segment.
  * @param seekUs - Where the input seek opens, at or before the interval's start (`seekNotPastLanding`); the frames
  * between it and the start are decoded and dropped.
  * @param demuxer - The demuxer options its seek probe opened the source with (`landingDemuxer`), so the decode lands
@@ -54,6 +55,7 @@ export function longMediaSegmentArgs(
   mediaKind: "audio" | "video",
   interval: { startUs: string; endUs: string },
   profile: LongMediaJobRequest["encodingProfile"],
+  videoStreamIndex: number | null,
   seekUs: bigint = BigInt(interval.startUs),
   demuxer: readonly string[] = [],
 ): string[] {
@@ -71,18 +73,28 @@ export function longMediaSegmentArgs(
     ...(seekUs < startUs ? ["-ss", ffmpegSeconds(startUs - seekUs)] : []),
     "-t", ffmpegSeconds(durationUs),
   ];
+  // One video stream and the first audio track, the way the presentation recipes take a source's sound
+  // (`[n:a:0]`): a segment's size is bounded only for one of each, and the MP3 muxer takes exactly one audio stream.
   if (mediaKind === "video") {
+    if (videoStreamIndex === null) throw new RangeError("A long-media video segment needs the probe's video stream.");
+    const long = profile.videoMaxWidth;
+    const short = profile.videoMaxHeight;
     args.push(
-      "-map", "0:v?",
-      "-map", "0:a?",
+      "-map", `0:${String(videoStreamIndex)}`,
+      "-map", "0:a:0?",
+      // Shrink, never enlarge, into a landscape box or, for a portrait frame, the same box turned.
+      "-vf", `scale='if(gte(iw,ih),min(${long},iw),min(${short},iw))':'if(gte(iw,ih),min(${short},ih),min(${long},ih))'` +
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2",
       "-c:v", profile.videoCodec,
       "-crf", String(profile.videoCrf),
+      "-maxrate", String(profile.videoMaxBitrate),
+      "-bufsize", String(profile.videoBufferBits),
       "-c:a", profile.videoAudioCodec,
-      "-b:a", profile.videoAudioBitrate,
+      "-b:a", String(profile.videoAudioBitrate),
     );
   } else {
     args.push(
-      "-map", "0:a?",
+      "-map", "0:a:0?",
       "-vn",
       "-c:a", profile.audioCodec,
       "-b:a", profile.audioBitrate,

@@ -41,19 +41,40 @@ max_concurrent: 5
 long_media:
   max_source_bytes: 2147483648
   max_sources: 10
+  # The largest segment one request carries. A video segment's length is not set
+  # here: it is the longest whole number of seconds whose worst case fits this
+  # limit (taken with the caller's own byte limit, whichever is smaller) after
+  # segment_headroom_ratio is set aside:
+  #   seconds = floor((limit * (1 - segment_headroom_ratio) - video_buffer_bits / 8)
+  #                   / ((video_max_bitrate + video_audio_bitrate) / 8))
+  # which is 69 seconds at 20000000 bytes. Audio segments are fixed-rate MP3, so
+  # audio_core_seconds of it stays well under the limit (300 s at 128k is 4.8 MB).
   max_segment_bytes: 20000000
   audio_core_seconds: 300
-  video_core_seconds: 60
   max_active_leaves: 512
   # FFmpeg processes encoding segments at the same time for one source file.
   max_concurrent_encoders: 2
   operation_lease_ms: 30000
   container_class: LongMediaContainerStd4
   container_max_instances: 2
-  profile_version: source-file-v1
+  # Changes whenever a value below changes how a segment is encoded.
+  profile_version: source-file-v2
   audio_codec: libmp3lame
   audio_bitrate: 128k
   video_codec: libx264
   video_crf: 23
   video_audio_codec: aac
-  video_audio_bitrate: 128k
+  # Bits per second.
+  video_audio_bitrate: 128000
+  # A video frame is shrunk (never enlarged) to fit a box this wide and tall, or
+  # this tall and wide for a portrait frame. The model reads a video one frame a
+  # second at a fixed token cost per frame, so a larger frame adds bytes and no
+  # detail the model keeps.
+  video_max_width: 1280
+  video_max_height: 720
+  # The video's peak bits per second and the decoder buffer in bits. With the
+  # audio rate they bound a segment's size before it is encoded.
+  video_max_bitrate: 2000000
+  video_buffer_bits: 4000000
+  # The share of the byte limit set aside for container overhead.
+  segment_headroom_ratio: 0.05

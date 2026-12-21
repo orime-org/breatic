@@ -28,7 +28,11 @@ const request = {
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxWidth: 1280,
+    videoMaxHeight: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   limitsSnapshot: {
     maxSourceBytes: 2_147_483_648,

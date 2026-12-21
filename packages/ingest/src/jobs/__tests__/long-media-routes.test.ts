@@ -32,7 +32,11 @@ const payload = {
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxWidth: 1280,
+    videoMaxHeight: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   limitsSnapshot: {
     maxSourceBytes: 2_147_483_648,
@@ -618,10 +622,10 @@ describe("POST /long-media/jobs", () => {
       operationId: "operation-running-split",
       limitsSnapshot: { ...payload.limitsSnapshot, maxConcurrentSegments: 2 },
     };
-    const statusById = async (): Promise<Record<string, string>> =>
-      Object.fromEntries((await stub.readSegments()).map((segment) => [segment.id, segment.status]));
     await call("/long-media/jobs", { method: "POST", body: await requestBody(runningPayload) });
     const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(runningPayload.jobId));
+    const statusById = async (): Promise<Record<string, string>> =>
+      Object.fromEntries(((await stub.readSegments()) as unknown as { id: string; status: string }[]).map((segment) => [segment.id, segment.status]));
     await stub.startAttempt("running-split-probe", Date.now());
     await stub.applyAttemptEvent({ type: "accepted", attemptId: "running-split-probe", epoch: 1 }, Date.now());
     await stub.applyProbeReport("running-split-probe", 1, probeReport, Date.now());

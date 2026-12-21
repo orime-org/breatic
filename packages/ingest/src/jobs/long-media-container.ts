@@ -36,6 +36,7 @@ import {
   type LongMediaAttemptTransitionResult,
   type LongMediaJobSnapshot,
   type LongMediaJobSubmitResult,
+  type LongMediaPlanMutationResult,
   type LongMediaPreSubmitCancellation,
   type LongMediaProbeApplyResult,
   type LongMediaProbeFailureApplyResult,
@@ -46,7 +47,6 @@ import {
   type LongMediaTransitionResult,
 } from "@ingest/jobs/long-media-store.js";
 import { cloudflareLongMediaTransactions } from "@ingest/platform/cloudflare/long-media-transactions.js";
-import { isSplitPlan, withContainerState, type LongMediaPlanAnswer } from "@ingest/jobs/long-media-store.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 
 export type {
@@ -367,16 +367,8 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    * @param value - The untrusted Node plan mutation.
    * @returns The persisted revision or a replay/conflict result.
    */
-  async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
-    const jobs = this.jobStore();
-    const result = await jobs.applyLongMediaPlan(value);
-    if (result.kind === "accepted" && isSplitPlan(value)) {
-      // A split while segments encode stops the container first (inner#2072 design
-      // 4.5): the stopped message wakes the waiter, which runs the job again.
-      const transition = await jobs.transition({ type: "needNode" }, Date.now());
-      if (transition?.effects.includes("stopContainer")) await this.destroy();
-    }
-    return withContainerState(result, await jobs.announcementFacts());
+  applyLongMediaPlan(value: unknown): Promise<LongMediaPlanMutationResult> {
+    return this.jobStore().applyLongMediaPlan(value);
   }
 
   /**
@@ -495,11 +487,12 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
       }
 
       const runnable = await jobs.markPlannedSegmentsEncoding(job.limitsSnapshot.maxConcurrentSegments);
+      const videoStreamIndex = (await jobs.probeReport())?.selectedVideoStreamIndex ?? null;
       for (const segment of runnable) {
         const request = longMediaSegmentContainerRequest(job, segment, {
           output: LONG_MEDIA_SEGMENT_OUTPUT_HOST,
           report: LONG_MEDIA_SEGMENT_REPORT_HOST,
-        });
+        }, videoStreamIndex);
         const response = await this.containerFetch(new Request(`http://long-media${LONG_MEDIA_SEGMENT_PATH}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -829,15 +822,8 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    * @param value - The untrusted Node plan mutation.
    * @returns The persisted revision or a replay/conflict result.
    */
-  async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
-    const jobs = this.jobStore();
-    const result = await jobs.applyLongMediaPlan(value);
-    if (result.kind === "accepted" && isSplitPlan(value)) {
-      const transition = await jobs.transition({ type: "needNode" }, Date.now());
-      // No platform container runs here, so the stop it asks for is at once.
-      if (transition?.effects.includes("stopContainer")) await jobs.transition({ type: "stopped" }, Date.now());
-    }
-    return withContainerState(result, await jobs.announcementFacts());
+  applyLongMediaPlan(value: unknown): Promise<LongMediaPlanMutationResult> {
+    return this.jobStore().applyLongMediaPlan(value);
   }
 
   /**

@@ -20,7 +20,7 @@ describe("long media job transitions", () => {
     expect(transitionLongMediaJob(probing.state, { type: "probeOk" }, DEADLINE - 1).state?.phase).toBe("planning");
   });
 
-  it("moves through plan acknowledgement, Node work, and a sealed complete manifest", () => {
+  it("moves through plan acknowledgement and a sealed complete manifest", () => {
     const planning = at("planning");
     expect(transitionLongMediaJob(planning, { type: "planAck", hasRunnableSegments: true }, 1)).toMatchObject({
       state: { phase: "running" },
@@ -28,10 +28,6 @@ describe("long media job transitions", () => {
     });
     expect(transitionLongMediaJob(planning, { type: "planAck", hasRunnableSegments: false }, 1).effects).toEqual([]);
     expect(transitionLongMediaJob(at("probing"), { type: "containerStarted" }, 1).state?.activeContainer).toBe(true);
-    expect(transitionLongMediaJob(at("running", true), { type: "needNode" }, 1)).toMatchObject({
-      state: { phase: "planning", activeContainer: true },
-      effects: ["stopContainer"],
-    });
     expect(transitionLongMediaJob(planning, { type: "seal", complete: false }, 1).state?.phase).toBe("planning");
     expect(transitionLongMediaJob(planning, { type: "seal", complete: true }, 1).state?.phase).toBe("done");
   });
