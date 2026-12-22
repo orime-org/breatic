@@ -9,6 +9,7 @@ import { setLocale } from '@breatic/shared';
 import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 const LANGUAGES = [
   { value: 'en', label: 'English' },
@@ -41,5 +42,12 @@ describe('OptionList search', () => {
     render(<OptionList options={options} value={undefined} onPick={() => {}} searchPlaceholder='' testIdPrefix='name' />);
     fireEvent.change(screen.getByTestId('name-search'), { target: { value: typed } });
     expect(screen.queryAllByRole('button').map((row) => row.textContent)).toEqual(found);
+  });
+});
+
+describe('OptionList names', () => {
+  it('cuts a name at the end of its own words (inner#2466)', () => {
+    render(<OptionList options={LANGUAGES} value='en' onPick={() => {}} searchPlaceholder='' testIdPrefix='lang' />);
+    expect(ownDirection(screen.getByTestId('lang-ja'), 'Japanese')).toEqual({ dir: 'auto', from: 'Japanese' });
   });
 });

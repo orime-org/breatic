@@ -160,7 +160,7 @@ const ModelRow = React.memo(function ModelRow({
   return (
     <div className='flex items-center gap-3 py-2' data-testid={`byok-model-${entry.name}`}>
       <ModelIcon name={entry.icon} className='h-4 w-4 shrink-0' />
-      <span className='min-w-0 truncate text-sm'>{label}</span>
+      <span dir='auto' className='min-w-0 truncate text-sm'>{label}</span>
       <div className='ms-auto w-60 shrink-0'>
         <Select
           value={shown}

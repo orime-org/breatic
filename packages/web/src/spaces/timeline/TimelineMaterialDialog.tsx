@@ -69,9 +69,9 @@ function ProjectVideoChoice({ asset, selected, disabled, onSelect }: ProjectVide
       : asset.kind === 'video' && asset.coverUrl !== null ? <img src={asset.coverUrl} alt='' className={TILE} />
         : <span className={cn(TILE, 'flex items-center justify-center bg-muted text-muted-foreground')}>{asset.kind === 'audio' ? <Music className='size-4' /> : <Film className='size-4' />}</span>}
     <span className='flex min-w-0 flex-1 flex-col gap-1'>
-      <span className='min-w-0 truncate leading-normal'>{timelineVideoName(asset) ?? t('timeline.video', { kind: asset.kind })}</span>
+      <span dir='auto' className='min-w-0 truncate leading-normal'>{timelineVideoName(asset) ?? t('timeline.video', { kind: asset.kind })}</span>
       {asset.kind === 'image'
-        ? asset.width !== null && asset.height !== null && <span className='text-xs tabular-nums text-muted-foreground'>{t('timeline.material.size', { width: asset.width, height: asset.height })}</span>
+        ? asset.width !== null && asset.height !== null && <span className='text-xs tabular-nums text-muted-foreground'><bdi>{t('timeline.material.size', { width: asset.width, height: asset.height })}</bdi></span>
         : <span className='text-xs text-muted-foreground'>{asset.durationSeconds === null ? t('timeline.material.durationPending') : t('timeline.material.duration', { seconds: asset.durationSeconds })}</span>}
     </span>
   </Button>;

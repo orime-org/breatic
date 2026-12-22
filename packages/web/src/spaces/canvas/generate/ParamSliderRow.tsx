@@ -48,7 +48,7 @@ interface ParamSliderRowProps {
   /** Called whenever the row drops its draft: a gesture ends (capture let go, key let go, focus left) or a new key or pointer press starts. */
   onDraftEnd?: () => void;
   /** How a value reads beside the label, in its own unit. */
-  format: (value: number) => string;
+  format: (value: number) => React.ReactNode;
   onChange: (partial: Record<string, number>) => void;
   /** Prefix of every test id this row renders. */
   testIdPrefix: string;
@@ -119,7 +119,7 @@ export function ParamSliderRow({
           // Digits line up as the value changes rather than shifting the label.
           className='text-xs tabular-nums text-muted-foreground'
         >
-          {shown === undefined ? '' : format(shown)}
+          {shown === undefined ? null : <bdi>{format(shown)}</bdi>}
         </span>
       </div>
       <Slider

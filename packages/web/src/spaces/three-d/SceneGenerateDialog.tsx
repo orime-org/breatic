@@ -351,7 +351,7 @@ function SceneGenerateForm({ projectId, spaceId, fill, intent, submitting, onClo
       divided={false}
       leading={<div className='flex min-w-0 items-center gap-3'>
         <ModePill value={mode} options={MODE_OPTIONS} onChange={selectMode} triggerTestId='scene-generate-mode' disabled={submitting} />
-        {entry === undefined ? null : <span data-testid='scene-generate-model' className='truncate text-xs text-muted-foreground'>{entry.display_name}</span>}
+        {entry === undefined ? null : <span dir='auto' data-testid='scene-generate-model' className='truncate text-xs text-muted-foreground'>{entry.display_name}</span>}
       </div>}
       creditText={creditText}
       creditDetail={creditDetail}

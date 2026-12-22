@@ -27,7 +27,7 @@ export const ExpandSizeRow = React.memo(function ExpandSizeRow({ width, height }
   return (
     <div data-testid='mini-tool-expand-size' className='flex items-center justify-between rounded-chrome bg-muted px-2 py-1.5 text-xs'>
       <span className='text-muted-foreground'>{t('canvas.miniTool.param.rect.label')}</span>
-      <span className='tabular-nums'>{formatResolution(width, height)}</span>
+      <bdi className='tabular-nums'>{formatResolution(width, height)}</bdi>
     </div>
   );
 });

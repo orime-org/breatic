@@ -26,6 +26,7 @@ vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (import
 }));
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { setApart } from '@web/test-utils/own-direction';
 import { VideoTimelineDialog } from '../video/VideoTimelineDialog';
 
 type Draft = VideoToolDraftById['video.transitions'];
@@ -83,5 +84,13 @@ describe('the transitions preview frame is the export output frame (§13.5; fram
     open(853, 481, true);
     expect(preview.formats.at(-1)).toEqual({ width: 853, height: 481, transparent: true });
     expect(screen.getByText(/853 × 481/)).toBeInTheDocument();
+  });
+
+  it('sets the composition line and the clip\'s in and out apart (inner#2466)', () => {
+    open(1920, 1080, false);
+    const lines = ['1920 × 1080 · 30 fps · 7.50 s', '0.00 s → 4.00 s'];
+    const dialog = screen.getByTestId('video-timeline-dialog');
+    for (const line of lines) expect(dialog).toHaveTextContent(line);
+    expect(setApart(dialog)).toEqual(expect.arrayContaining(lines));
   });
 });

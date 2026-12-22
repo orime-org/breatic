@@ -119,7 +119,7 @@ export function OptionList({
                     className={cn('justify-start', chosen && 'bg-accent-strong hover-enabled:bg-accent-strong')}
                     onClick={() => onPick(option.value)}
                   >
-                    <span className='truncate'>{option.label}</span>
+                    <span dir='auto' className='truncate'>{option.label}</span>
                   </Button>
                 );
               })}

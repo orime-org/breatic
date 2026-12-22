@@ -37,6 +37,7 @@ import { miniToolById, type MiniToolSpec } from '@breatic/shared/mini-tools';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MiniToolPanel, type MiniToolPanelProps } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { setApart } from '@web/test-utils/own-direction';
 
 afterEach(() => canvasSessions.clear());
 
@@ -119,6 +120,11 @@ describe('MiniToolPanel', () => {
     } finally {
       setLocale('en');
     }
+  });
+
+  it('sets the angle of each turn button apart (inner#2466)', () => {
+    mount();
+    expect(['left', 'right'].map((id) => setApart(screen.getByTestId(`mini-tool-orient-${id}`)))).toEqual([['−90°'], ['90°']]);
   });
 
   // A9: a locked ratio puts the largest rectangle of it on the source.
@@ -204,6 +210,11 @@ describe('MiniToolPanel', () => {
     expect(screen.getByText('≈6144×8192')).toHaveClass('text-muted-foreground');
     fireEvent.click(screen.getByTestId('mini-tool-size-target_megapixels-8K'));
     expect(props.onParams).toHaveBeenCalledWith({ target_megapixels: '8K' });
+  });
+
+  it('sets the pixel size of a size tier apart (inner#2466)', () => {
+    mount({ spec: tool('image.upscale'), params: {}, sizeTiers: [{ key: 'target_megapixels', selected: '1K', options: [{ label: '1K', width: 1024, height: 768, megapixels: 0.79, usable: true }] }] });
+    expect(setApart(screen.getByTestId('mini-tool-size-target_megapixels-1K'))).toEqual(['≈1024×768']);
   });
 
   it('names a required slot and starts its pick', () => {

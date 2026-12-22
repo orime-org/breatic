@@ -293,10 +293,10 @@ const SizeTierGroup = React.memo(function SizeTierGroup({
             className={SIZE_TIER_CLASS}
           >
             <span>{option.label}</span>
-            <span className={cn('text-2xs tabular-nums', option.label === choice.selected ? 'text-foreground' : 'text-muted-foreground')}>
+            <bdi className={cn('text-2xs tabular-nums', option.label === choice.selected ? 'text-foreground' : 'text-muted-foreground')}>
               {/* The model settles the exact size on its own rounding. */}
               ≈{option.width}×{option.height}
-            </span>
+            </bdi>
           </Button>
         ))}
       </div>
@@ -1067,7 +1067,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
               className='min-w-0 gap-1 text-xs aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
             >
               <button.Icon className='h-3.5 w-3.5' aria-hidden='true' />
-              {button.label}
+              <bdi>{button.label}</bdi>
             </Button>
           ))}
         </div>

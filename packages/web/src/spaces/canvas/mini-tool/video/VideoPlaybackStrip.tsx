@@ -374,7 +374,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           onChange={(end) => { if (settling) return; const span = spanOf(range.start, end, 'end'); if (span !== null) onRangeChange(span); }}
           {...(settling ? { onSettle: (value: number | null) => settle('end', value) } : {})} /></label>
       {/* The length closes the fields' row, at their precision (the approved demo). */}
-      <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
+      <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? <bdi>{`${fieldSeconds(range.end - range.start)} s`}</bdi> : label(range.end - range.start)}</span>
     </DirectionRegion>}
     {range === undefined || onRangeChange === undefined || props.rangeError === undefined ? null : <p data-testid='video-invalid-number' dir='auto' className='text-xs text-status-error-foreground'>{props.rangeError}</p>}
     {range !== undefined && onRangeChange !== undefined ? null : <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>

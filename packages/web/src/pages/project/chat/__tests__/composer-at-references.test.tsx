@@ -25,6 +25,7 @@ import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-prev
 import { CLIPBOARD_VERSION, serializeClipboard } from '@web/spaces/canvas/node-clipboard';
 import type { TrayItem } from '@web/stores/chat-attachments';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 /** The canvas's clipboard text for one picture node. */
 const CANVAS_TEXT = serializeClipboard({
@@ -122,6 +123,18 @@ describe('@ in the chat box', () => {
 
     await waitFor(() => expect(screen.getByTestId('reference-mention-option-a1')).toHaveTextContent('cover.png'));
     expect(screen.queryByTestId('reference-mention-option-a3')).toBeNull();
+  });
+
+  it('cuts a listed name at the end of its own words (inner#2466)', async () => {
+    setup({ attachments: [cover] });
+    type('@');
+    expect(ownDirection(await screen.findByTestId('reference-mention-option-a1'), 'cover.png')).toEqual({ dir: 'auto', from: 'cover.png' });
+  });
+
+  it('cuts a block\'s name at the end of its own words (inner#2466)', async () => {
+    setup({ draft: `look ${attachmentMarker('a1')} here`, attachments: [cover] });
+    await settle();
+    expect(ownDirection(screen.getByTestId('chat-reference'), 'cover.png')).toEqual({ dir: 'auto', from: 'cover.png' });
   });
 
   it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {

@@ -147,7 +147,7 @@ function LookSlider({ label, labelId, value, min = 0, max = 1, step = 0.01, disa
   return <Row label={label} labelId={labelId}>
     <Slider aria-labelledby={labelId} className='w-28' min={min} max={max} step={step} value={[value]} disabled={disabled || !gesture} data-testid={testId}
       onValueChange={([next]) => { if (next !== undefined) onPreview(next); }} onPointerDown={gesture?.begin} onKeyDown={gesture?.stepKey} onPointerUp={gesture?.commit} />
-    <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{`${(Number(value.toFixed(digits)) || 0).toFixed(digits)}${suffix}`}</span>
+    <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'><bdi>{`${(Number(value.toFixed(digits)) || 0).toFixed(digits)}${suffix}`}</bdi></span>
   </Row>;
 }
 

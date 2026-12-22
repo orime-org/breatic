@@ -34,6 +34,7 @@ import { ApiException } from '@web/data/api/types';
 import { toast } from '@web/lib/toast';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { ownDirection } from '@web/test-utils/own-direction';
 import type * as CreditsApi from '@web/data/api/credits';
 import type * as RequestApi from '@web/data/api/request';
 
@@ -160,6 +161,13 @@ describe('H-34 the spend caps section', () => {
     renderTab(<CreditsTab slug='acme' />);
     await userEvent.hover(await screen.findByText(long));
     expect(await screen.findByRole('tooltip')).toHaveTextContent(long);
+  });
+
+  it('cuts a member\'s name at the end of its own words (inner#2466)', async () => {
+    users.mockResolvedValueOnce([{ id: 'u3', email: 'a@x.test', username: 'alexandria', avatar_url: null }]);
+    spendLimits.mockResolvedValue(LIMITS);
+    renderTab(<CreditsTab slug='acme' />);
+    expect(ownDirection((await screen.findByText('alexandria')).closest('td')!, 'alexandria')).toEqual({ dir: 'auto', from: 'alexandria' });
   });
 
   it('shows nothing of it in a personal studio', async () => {

@@ -188,7 +188,7 @@ const OutlineRow = React.memo(function OutlineRow({
                 {entry.number}
               </span>
             )}
-            <span ref={label} className='min-w-0 truncate'>{entry.text}</span>
+            <span dir='auto' ref={label} className='min-w-0 truncate'>{entry.text}</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent side='right'>{entry.text}</TooltipContent>

@@ -114,7 +114,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
               <DropdownMenuItem key={entry.stored.id} onSelect={() => dispatch({ type: 'style', styleId: entry.stored.id })}>
                 <span className='flex min-w-0 flex-col'>
                   <span dir='auto'>{entry.name}</span>
-                  <span className='truncate text-xs text-muted-foreground'>{entry.text.split('\n')[0]}</span>
+                  <span dir='auto' className='truncate text-xs text-muted-foreground'>{entry.text.split('\n')[0]}</span>
                 </span>
               </DropdownMenuItem>
             ))}

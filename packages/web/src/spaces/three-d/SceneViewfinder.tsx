@@ -355,7 +355,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
               <SelectTrigger aria-label={t('spaces.threeD.viewfinder.ratio')} className='h-[var(--btn-inline)] w-auto min-w-16 gap-2 px-2 text-xs'><SelectValue /></SelectTrigger>
               <SelectContent>{VIEWFINDER_RATIOS.map((key: ViewfinderRatio) => <SelectItem key={key} value={key}>{key === 'Free' ? t('common.freeRatio') : key}</SelectItem>)}</SelectContent>
             </Select>
-            {size ? <span className='inline-block min-w-[11ch] px-1 text-center tabular-nums text-muted-foreground'>{t('spaces.threeD.viewfinder.size', { width: size.width, height: size.height })}</span> : null}
+            {size ? <span className='inline-block min-w-[11ch] px-1 text-center tabular-nums text-muted-foreground'><bdi>{t('spaces.threeD.viewfinder.size', { width: size.width, height: size.height })}</bdi></span> : null}
             {throughCamera
               ? <Button size='sm' variant='outline' onClick={() => dispatch({ type: 'exitCamera' })}>{t('spaces.threeD.director.exitCamera')}</Button>
               : <Button size='sm' variant='outline' onClick={() => dispatch({ type: 'close' })}>{t('spaces.threeD.viewfinder.cancel')}</Button>}

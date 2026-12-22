@@ -311,7 +311,7 @@ function AttachmentRow({ item, label }: { item: TrayItem; label: string }): Reac
   return (
     <>
       <AttachmentKindIcon type={item.type} />
-      <span className='truncate'>{label}</span>
+      <span dir='auto' className='truncate'>{label}</span>
     </>
   );
 }

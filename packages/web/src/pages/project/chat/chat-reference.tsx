@@ -146,7 +146,7 @@ function ChatReferenceBlock({ node }: NodeViewProps): React.JSX.Element {
         className={REFERENCE_BLOCK_CLASS}
       >
         {item ? <AttachmentKindIcon type={item.type} /> : null}
-        <span className='truncate'>{label}</span>
+        <span dir='auto' className='truncate'>{label}</span>
       </NodeViewWrapper>
     </AttachmentHover>
   );

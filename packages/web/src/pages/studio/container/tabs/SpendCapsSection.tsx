@@ -255,7 +255,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
                   <span className='flex min-w-0 items-center gap-2'>
                     <StudioAvatar name={nameOf.get(member.userId) ?? '—'} type='personal' avatarUrl={avatarOf.get(member.userId) ?? null} size='xs' />
                     <Tooltip>
-                      <TooltipTrigger asChild><span className='truncate'>{nameOf.get(member.userId) ?? '—'}</span></TooltipTrigger>
+                      <TooltipTrigger asChild><span dir='auto' className='truncate'>{nameOf.get(member.userId) ?? '—'}</span></TooltipTrigger>
                       <TooltipContent className='max-w-sm break-words'>{nameOf.get(member.userId) ?? '—'}</TooltipContent>
                     </Tooltip>
                     {member.userId === selfId ? <span className='shrink-0 text-xs text-muted-foreground'>{t('members.modal.isMe')}</span> : null}

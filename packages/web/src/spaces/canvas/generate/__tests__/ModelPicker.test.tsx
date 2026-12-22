@@ -9,6 +9,7 @@ import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { panCanvasViewport } from '@web/spaces/canvas/generate/__tests__/canvas-viewport-test-utils';
 import { BELOW, layOutHeldRow, SHOWN, viewportsKeepAGap } from '@web/spaces/canvas/generate/__tests__/held-row-layout';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
+import { ownDirection } from '@web/test-utils/own-direction';
 import {
   expectChosenFill,
   expectHoverableSiblingFill,
@@ -55,6 +56,11 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     render(<ModelPicker models={[fast, model('seedance-2.5-text-to-video', 'Seedance 2.5')]} value={fast.name} onChange={() => {}} />);
     fireEvent.pointerMove(screen.getByTestId('generate-model-trigger'), { pointerType: 'mouse' });
     expect((await screen.findByRole('tooltip')).textContent).toBe('Seedance 2.0 Fast');
+  });
+
+  it('cuts the trigger name at the end of its own words (inner#2466)', () => {
+    render(<ModelPicker models={MODELS} value='nano_banana_pro' onChange={() => {}} />);
+    expect(ownDirection(screen.getByTestId('generate-model-trigger'), 'Nano Banana Pro')).toEqual({ dir: 'auto', from: 'Nano Banana Pro' });
   });
 
   it('names only the model while a switch that runs another model is on, since that switch is a param', () => {

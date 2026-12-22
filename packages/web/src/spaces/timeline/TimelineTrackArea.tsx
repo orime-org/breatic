@@ -182,9 +182,9 @@ const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webVie
       <span className='sticky flex min-w-0 max-w-full flex-col gap-0.5' style={BESIDE_HEADERS}>
         <span className='flex min-w-0 items-center gap-2'>
           {TIMELINE_KIND_ICON[kind]}
-          {!narrow && <span className='min-w-0 truncate leading-normal'>{name}</span>}
+          {!narrow && <span dir='auto' className='min-w-0 truncate leading-normal'>{name}</span>}
         </span>
-        {!narrow && <span className={cn('truncate text-2xs tabular-nums', failedCopy || problem !== null ? 'text-status-error-foreground' : 'text-foreground-secondary')}>{detail}</span>}
+        {!narrow && <span dir='auto' className={cn('truncate text-2xs tabular-nums', failedCopy || problem !== null ? 'text-status-error-foreground' : 'text-foreground-secondary')}>{detail}</span>}
       </span>
     </Button>
     {selected && !readOnly && <><TrimHandle clipId={clip.id} mode='trim-start' /><TrimHandle clipId={clip.id} mode='trim-end' /></>}

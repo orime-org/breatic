@@ -57,7 +57,7 @@ export function ReferenceChip({
       data-modality={modality}
     >
       <Icon className='h-3 w-3 shrink-0 opacity-70' aria-hidden='true' />
-      <span className='truncate'>{label}</span>
+      <span dir='auto' className='truncate'>{label}</span>
       {onRemove ? (
         <Button
           variant='ghost'

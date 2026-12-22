@@ -17,6 +17,7 @@ import type { ExtractSession } from '@web/spaces/document/document-extract-sessi
 import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 const heard = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
 
@@ -136,6 +137,12 @@ describe('the style it applies (design 6.2)', () => {
   it('keeps no style when the user chose none', () => {
     show({ ...DONE, styleId: null }, false, false, { ...STYLES, styles: [film], defaultId: 'st-1' });
     expect(screen.getByTestId('doc-extract-style')).not.toHaveTextContent('Palette-knife impasto oil');
+  });
+
+  it('cuts a style\'s words at their own end in the list (inner#2466)', async () => {
+    show(DONE, false, false, { ...STYLES, styles: [film] });
+    fireEvent.keyDown(screen.getByTestId('doc-extract-style'), { key: 'Enter' });
+    expect(ownDirection(await screen.findByRole('menu'), 'thick paint')).toEqual({ dir: 'auto', from: 'thick paint' });
   });
 
   it('waits for a film style\'s words before inserting', () => {

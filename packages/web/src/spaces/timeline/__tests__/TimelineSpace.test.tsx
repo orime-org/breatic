@@ -36,6 +36,7 @@ import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { gesture, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
 import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
   (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
@@ -395,6 +396,16 @@ describe('TimelineSpace content and permissions', () => {
     expect(screen.getByTestId('timeline-add-media')).toBeInTheDocument();
     expect(screen.getByTestId('timeline-preview')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/locally saved|recovery copy|confirm.*saved/i);
+  });
+  it('reads the empty guidance in the direction of its own words (inner#2466)', async () => {
+    seedContent();
+    showTimeline();
+    expect(ownDirection(await screen.findByTestId('timeline-space-empty'), t('timeline.empty'))).toEqual({ dir: 'auto', from: t('timeline.empty') });
+  });
+  it('cuts a clip name at the end of its own words (inner#2466)', async () => {
+    seedLayout([{ ...CLIP, trackId: MAIN }]);
+    showTimeline();
+    expect(ownDirection(await screen.findByTestId('timeline-clip-' + CLIP.id), 'Product launch.mp4')).toEqual({ dir: 'auto', from: 'Product launch.mp4' });
   });
   it('retains existing clips during a disconnected period after the first sync', async () => {
     const doc = seedContent();

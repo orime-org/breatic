@@ -368,9 +368,9 @@ export function CameraAngleControl({
   const onReset = React.useCallback((): void => commit(sphere.reset), [commit, sphere]);
   // How each slider's value reads beside its name: an angle by degrees and the step's name, the distance by name.
   const formats = React.useMemo(
-    (): Record<CameraAngleAxis, (v: number) => string> => ({
-      azimuth: (v) => `${v}° ${optionLabel(specs[params.azimuth] ?? {}, v)}`,
-      elevation: (v) => `${v}° ${optionLabel(specs[params.elevation] ?? {}, v)}`,
+    (): Record<CameraAngleAxis, (v: number) => React.ReactNode> => ({
+      azimuth: (v) => <><bdi>{`${v}°`}</bdi> {optionLabel(specs[params.azimuth] ?? {}, v)}</>,
+      elevation: (v) => <><bdi>{`${v}°`}</bdi> {optionLabel(specs[params.elevation] ?? {}, v)}</>,
       distance: (v) => (params.distance === undefined ? String(v) : optionLabel(specs[params.distance] ?? {}, v)),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the value names read the active locale, so the list is rebuilt when it changes

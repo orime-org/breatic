@@ -14,6 +14,7 @@ import { t } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import * as sectionModule from '@web/spaces/three-d/SceneLookSection';
 import type { SceneFieldDraft } from '@web/spaces/three-d/SceneField';
+import { setApart } from '@web/test-utils/own-direction';
 
 const fieldRenders = vi.hoisted(() => new Map<string, number>());
 vi.mock('@web/components/ui/input', async (importOriginal) => {
@@ -379,5 +380,10 @@ describe('SceneLookSection', () => {
     renderSection({ uploadPercentOf: (part) => (part === '1' ? 40 : null) });
     expect(screen.getByTestId('scene-look-upload-1').textContent).toBe('40%');
     expect(screen.queryByTestId('scene-look-upload-0')).toBeNull();
+  });
+
+  it('sets a slider\'s reading apart, minus sign and unit included (inner#2466)', () => {
+    renderSection({ selectedPart: '0', look: { 0: { mapRotation: -30 } } });
+    expect(setApart(screen.getByTestId('scene-look-rotation').parentElement!)).toEqual(['-30°']);
   });
 });

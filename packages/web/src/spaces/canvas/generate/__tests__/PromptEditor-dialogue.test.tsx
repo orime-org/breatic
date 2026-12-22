@@ -501,4 +501,9 @@ describe('the direction of a dialogue line (inner#2466)', () => {
     for (const line of lines) expect(ownDirection(box, line)).toEqual({ dir: 'auto', from: line });
     expect(fragment.toString()).not.toContain('dir=');
   });
+
+  it('cuts the speaker\'s name at the end of its own words', async () => {
+    await mount(legacyPrompt(['Ava: x']), NAMES);
+    expect(ownDirection(await screen.findByTestId('dialogue-line-speaker'), 'Ava')).toEqual({ dir: 'auto', from: 'Ava' });
+  });
 });

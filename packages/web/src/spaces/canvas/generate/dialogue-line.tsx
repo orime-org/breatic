@@ -210,7 +210,7 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
           >
             <span className='flex min-w-0 items-center gap-1'>
               <span data-testid='dialogue-line-speaker-dot' className='size-2 shrink-0 rounded-full' style={{ background: speakerColour(speaker) }} />
-              <span className='min-w-0 truncate'>{label(speaker)}</span>
+              <span dir='auto' className='min-w-0 truncate'>{label(speaker)}</span>
             </span>
             <ChevronDown className='size-3 shrink-0 text-muted-foreground' aria-hidden='true' />
           </Button>

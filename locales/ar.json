@@ -486,7 +486,7 @@
       },
       "failedLine": "لم تكتمل خطوة «{step}»: {reason}",
       "failedStep": "لم تكتمل خطوة «{step}»",
-      "failureTimes": "{line} ×{count}",
+      "failureTimes": "{line} \u200e×{count}",
       "searching": "جارٍ البحث عن «{query}»",
       "readingPages": "{count, plural, =0 {جارٍ قراءة صفحات الويب} =1 {جارٍ قراءة {host}} zero {جارٍ قراءة صفحات الويب} one {جارٍ قراءة صفحة ويب واحدة} two {جارٍ قراءة صفحتي ويب} few {جارٍ قراءة # صفحات ويب} many {جارٍ قراءة # صفحة ويب} other {جارٍ قراءة # صفحة ويب}}",
       "searchingImages": "جارٍ البحث عن صور لـ «{query}»",
@@ -569,7 +569,7 @@
     },
     "backToLatest": "العودة إلى الأحدث",
     "assets": {
-      "more": "+{count, number}"
+      "more": "\u200e+{count, number}"
     },
     "proposal": {
       "failed": "تعذر إنشاء هذه العقد.",
@@ -1638,13 +1638,13 @@
         },
         "normalize": {
           "label": "توحيد جهارة الصوت",
-          "note": "الحد الأقصى للذروة −1 dBTP",
+          "note": "الحد الأقصى للذروة \u200e−1 dBTP",
           "option": {
             "target": {
-              "-14": "−14 LUFS · Spotify / YouTube",
-              "-16": "−16 LUFS · البودكاست",
-              "-23": "−23 LUFS · EBU R128",
-              "-24": "−24 LUFS · ATSC A/85"
+              "-14": "\u200e−14 LUFS · Spotify / YouTube",
+              "-16": "\u200e−16 LUFS · البودكاست",
+              "-23": "\u200e−23 LUFS · EBU R128",
+              "-24": "\u200e−24 LUFS · ATSC A/85"
             }
           }
         },
@@ -1984,7 +1984,7 @@
         "transitionTooShort": "المقاطع أقصر من أن يوضع بينها انتقال",
         "timelineSlotHint": "يرجى اختيار فيديو واحد ليرتبط بالفيديو الحالي عبر انتقال.",
         "clipDuration": "مدة المقطع",
-        "overlapLimit": "الحد الأقصى {limit}، أي نصف مدة المقطع الأقصر.",
+        "overlapLimit": "الحد الأقصى \u200e{limit}، أي نصف مدة المقطع الأقصر.",
         "transitionDurationInvalid": "يرجى إدخال قيمة من {min} إلى {max} ث.",
         "selectedClip": "المقطع المحدد",
         "selectedClipEmpty": "يرجى تحديد مقطع لتعديل إعداداته.",

@@ -39,6 +39,7 @@ import { TimelineSpace } from '@web/spaces/timeline/TimelineSpace';
 import { useCurrentUserStore, useUIStore } from '@web/stores';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
+import { setApart } from '@web/test-utils/own-direction';
 
 vi.mock('@web/data/api/request', async (importOriginal) => ({ ...(await importOriginal<typeof RequestModule>()), apiGet: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({
@@ -690,6 +691,14 @@ describe('the add media dialog (design §6.2, acceptance 2, 3)', () => {
     expect(sources[String(added?.sourceId)]).toEqual({
       id: added?.sourceId, kind: 'image', url: IMAGE_ASSET.fileUrl, name: IMAGE_ASSET.displayName, mimeType: 'image/png', width: 1920, height: 1080,
     });
+  });
+
+  it('sets a Project picture\'s size apart (inner#2466)', async () => {
+    seed([]);
+    show();
+    const dialog = await openDialog();
+    chooseKind(dialog, '图片');
+    expect(setApart(await within(dialog).findByRole('button', { name: /镜头2-生成图\.png/ }))).toEqual(['1920 × 1080']);
   });
 
   it('draws each Project picture from its own file, since a registered picture has no cover (design §6.2)', async () => {

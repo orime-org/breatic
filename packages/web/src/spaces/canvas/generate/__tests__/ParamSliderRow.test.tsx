@@ -11,6 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 import { ParamSliderRow, type SliderStop } from '@web/spaces/canvas/generate/ParamSliderRow';
+import { setApart } from '@web/test-utils/own-direction';
 import { stubPrototype } from '@web/test-utils/stub-prototype';
 
 const AZIMUTH_STOPS: SliderStop[] = [
@@ -169,5 +170,10 @@ describe('ParamSliderRow', () => {
     );
     expect(screen.getByTestId('generate-param-distance-stop-2').dataset.edge).toBe('end');
     expect(parseFloat(screen.getByTestId('generate-param-distance-stop-1').style.left)).toBeCloseTo(50, 3);
+  });
+
+  it('sets the value reading apart from the text around it (inner#2466)', () => {
+    const { container } = row({ value: 135 });
+    expect(setApart(container)).toEqual(['135']);
   });
 });

@@ -387,7 +387,7 @@ function ReferenceMentionChip({
         ) : (
           <FallbackIcon className='h-3 w-3 shrink-0' aria-hidden='true' />
         )}
-        <span className='truncate pe-1.5'>{label}</span>
+        <span dir='auto' className='truncate pe-1.5'>{label}</span>
       </NodeViewWrapper>
     </HoverPreview>
   );

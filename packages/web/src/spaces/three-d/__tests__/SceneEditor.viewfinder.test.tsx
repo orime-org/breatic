@@ -25,6 +25,7 @@ import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useUIStore } from '@web/stores/ui';
 import { plainWords } from '@web/lib/slotted-text';
+import { setApart } from '@web/test-utils/own-direction';
 
 const h = vi.hoisted(() => ({
   modelState: 'ready' as 'ready' | 'loading' | 'failed',
@@ -198,6 +199,12 @@ describe('framing (acceptance 2)', () => {
     expect(within(menu()).getByRole('combobox')).toHaveTextContent('16:9');
     expect(menu()).toHaveTextContent(t('spaces.threeD.viewfinder.size', { width: 2048, height: 1152 }));
     for (const corner of ['nw', 'ne', 'sw', 'se']) expect(screen.getByTestId(`scene-viewfinder-corner-${corner}`)).toHaveAttribute('data-shape', 'square');
+  });
+
+  it('sets the output size apart from the text around it (inner#2466)', async () => {
+    await setup();
+    fireEvent.click(trigger());
+    expect(setApart(menu())).toEqual(['2048 × 1152']);
   });
 
   it('does not open the properties panel when an object is selected while framing', async () => {

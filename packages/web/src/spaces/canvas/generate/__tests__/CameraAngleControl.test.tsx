@@ -24,6 +24,7 @@ vi.mock('@web/spaces/canvas/generate/CameraAngleSphere', () => ({
 }));
 
 import { CameraAngleControl } from '@web/spaces/canvas/generate/CameraAngleControl';
+import { setApart } from '@web/test-utils/own-direction';
 import { stubPrototype } from '@web/test-utils/stub-prototype';
 
 import { CAMERA_PARAMS as PARAMS, CAMERA_SPECS } from './camera-angle-specs';
@@ -455,5 +456,11 @@ describe('CameraAngleControl', () => {
     );
     fireEvent.click(screen.getByTestId('generate-param-distance-stop-0'));
     expect(onChange).toHaveBeenCalledWith({ horizontal_angle: 0, vertical_angle: 0, distance: 0 });
+  });
+
+  it('sets each angle apart from the words that name it (inner#2466)', async () => {
+    await draw({ horizontal_angle: 90, vertical_angle: -30, distance: 1 });
+    expect(screen.getByTestId('generate-param-vertical_angle-value').textContent).toBe('-30° Low angle');
+    expect(setApart(screen.getByTestId('generate-camera-angle-control'))).toEqual(expect.arrayContaining(['90°', '-30°']));
   });
 });

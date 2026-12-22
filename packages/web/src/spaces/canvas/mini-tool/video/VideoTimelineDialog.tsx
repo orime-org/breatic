@@ -234,7 +234,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
   return <div className='grid min-h-0 flex-1 grid-rows-[minmax(240px,1fr)_auto_auto]'>
     <div className='grid min-h-0 grid-cols-[minmax(0,1fr)_232px] border-y border-border'>
       <section className='grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-3 bg-background p-4'>
-        <div className='flex items-center justify-between gap-2'><h3 className='text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineComposition')}</h3><span className='shrink-0 text-xs tabular-nums text-muted-foreground'>{compositionText}</span></div>
+        <div className='flex items-center justify-between gap-2'><h3 className='text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineComposition')}</h3><bdi className='shrink-0 text-xs tabular-nums text-muted-foreground'>{compositionText}</bdi></div>
         {value === null ? <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.timelineEmpty')}</p>
           : props.projectId === undefined ? null : <VideoTimelinePreview projectId={props.projectId} value={value} rates={rateMap} format={format} frame={frame} onFrame={setFrame} seekRef={seekRef} transport={transport} />}
       </section>
@@ -244,9 +244,9 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
           {clip === undefined ? <p className='p-3 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.selectedClipEmpty')}</p> : <div className='grid min-w-0 gap-3 p-3'>
             <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.selectedClip')}<Select value={clip.clipId} onValueChange={setSelected}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{clips.map((item, index) => <SelectItem key={item.clipId} value={item.clipId}>{index + 1} · {inputNames.get(item.inputId)}</SelectItem>)}</SelectContent></Select></label>
             {clipGrid === undefined ? null : <div data-testid='video-clip-lengths' className='grid gap-1 text-xs tabular-nums text-muted-foreground'>
-              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: {gridSeconds(clipGrid, clipGrid.frameCount).toFixed(2)} s</span>
-              <span>{t('canvas.miniTool.videoUI.clipDuration')}: {gridSeconds(clipGrid, clip.out - clip.in).toFixed(2)} s</span>
-              <span>{gridSeconds(clipGrid, clip.in).toFixed(2)} s → {gridSeconds(clipGrid, clip.out).toFixed(2)} s</span>
+              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: <bdi>{gridSeconds(clipGrid, clipGrid.frameCount).toFixed(2)} s</bdi></span>
+              <span>{t('canvas.miniTool.videoUI.clipDuration')}: <bdi>{gridSeconds(clipGrid, clip.out - clip.in).toFixed(2)} s</bdi></span>
+              <span><bdi>{gridSeconds(clipGrid, clip.in).toFixed(2)} s → {gridSeconds(clipGrid, clip.out).toFixed(2)} s</bdi></span>
             </div>}
           </div>}
           <h3 className='border-y border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.transitionBetween')}</h3>

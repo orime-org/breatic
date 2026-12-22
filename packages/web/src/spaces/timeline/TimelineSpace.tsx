@@ -923,7 +923,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
               {visible.map((clip, index) => clip.kind === 'text' && <TimelineTextLayer key={clip.id} clipId={clip.id} body={clip.text.body} fontSize={clip.text.size * fit.height}
                 maxWidth={fit.width} canvas={canvas} transform={transformOf(clip)} factor={factor} z={index + 1} onSize={reportTextSize} />)}
               <TimelineWebPreview projectId={projectId} entries={webEntries} states={playback.webStates} sharing={sharing} onPlayer={registerPlayer} onRetry={retryWeb} onUnavailable={reportUnavailable} uploadNotes={uploadNotes} notes={notesLayer} />
-              {clips.length === 0 && <div data-testid='timeline-space-empty' className='flex flex-col items-center gap-3 p-6 text-center text-sm text-white/60'><Film className='size-8' /><p>{t('timeline.empty')}</p></div>}
+              {clips.length === 0 && <div data-testid='timeline-space-empty' className='flex flex-col items-center gap-3 p-6 text-center text-sm text-white/60'><Film className='size-8' /><p dir='auto'>{t('timeline.empty')}</p></div>}
             </div>
             {!readOnly && <div data-testid='timeline-layer-overlay' className='absolute inset-px' style={OPERATION_LAYER_STYLE}>
               <div ref={hitLayer} data-testid='timeline-layer-hit' className='absolute inset-0' onPointerDown={pickFromHitLayer} />

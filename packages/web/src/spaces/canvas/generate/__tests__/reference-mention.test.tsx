@@ -34,6 +34,7 @@ import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { resetPreviewRecords } from '@web/lib/preview-src';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 /**
  * Mounts a bare editor carrying the ReferenceMention extension configured with
@@ -1235,37 +1236,38 @@ describe('ReferenceMention chip — the thumbnail shows the stored preview (inne
     resetPreviewRecords();
   });
 
+  const stored =
+    'https://resource-dev.breatic.cc/image/2026-09-30/1_18f58aed-b802-4243-a8ea-02d377de9679.png';
+  /**
+   * Mounts the editor under EditorContent, which is what renders the chip's NodeView.
+   * @returns The editor host.
+   */
+  function Host(): React.JSX.Element {
+    const e = useEditor({
+      extensions: [Document, Paragraph, Text, ReferenceMention],
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              referenceMentionContent({
+                refId: 'a->me',
+                sourceNodeId: 'a',
+                sourceNodeType: 'image',
+                sourceNodeName: 'Hero',
+                thumbnail: stored,
+              }),
+            ],
+          },
+        ],
+      },
+      immediatelyRender: true,
+    });
+    return <EditorContent editor={e} />;
+  }
+
   it('a stored image chip renders its preview address in the chip thumbnail', async () => {
-    const stored =
-      'https://resource-dev.breatic.cc/image/2026-09-30/1_18f58aed-b802-4243-a8ea-02d377de9679.png';
-    /**
-     * Mounts the editor under EditorContent, which is what renders the chip's NodeView.
-     * @returns The editor host.
-     */
-    function Host(): React.JSX.Element {
-      const e = useEditor({
-        extensions: [Document, Paragraph, Text, ReferenceMention],
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                referenceMentionContent({
-                  refId: 'a->me',
-                  sourceNodeId: 'a',
-                  sourceNodeType: 'image',
-                  sourceNodeName: 'Hero',
-                  thumbnail: stored,
-                }),
-              ],
-            },
-          ],
-        },
-        immediatelyRender: true,
-      });
-      return <EditorContent editor={e} />;
-    }
     render(<Host />);
     const img = await waitFor(() => {
       const found = document.querySelector('.reference-mention img');
@@ -1273,6 +1275,16 @@ describe('ReferenceMention chip — the thumbnail shows the stored preview (inne
       return found!;
     });
     expect(img.getAttribute('src')).toBe(`${stored}.preview.webp`);
+  });
+
+  it('cuts the chip\'s name at the end of its own words (inner#2466)', async () => {
+    render(<Host />);
+    const chip = await waitFor(() => {
+      const found = document.querySelector('.reference-mention');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(ownDirection(chip, 'Hero')).toEqual({ dir: 'auto', from: 'Hero' });
   });
 });
 
