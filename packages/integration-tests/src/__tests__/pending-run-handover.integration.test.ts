@@ -177,17 +177,21 @@ const ingest = {
   uploads: new Map<string, { storageKey: string; contentType: string }>(),
   /** The next request to cut, taken by the first one that matches. */
   stall: null as Stall | null,
+  /** The storage key of the request the last stall cut. */
+  stalledKey: null as string | null,
 };
 
 /**
  * Take the stall waiting on a route, if any.
  * @param route - The route a request reached.
+ * @param storageKey - The grant the request stores into.
  * @returns The stall, now taken.
  */
-function stallFor(route: Stall["route"]): Stall | null {
+function stallFor(route: Stall["route"], storageKey: string): Stall | null {
   const stall = ingest.stall;
   if (stall === null || stall.route !== route) return null;
   ingest.stall = null;
+  ingest.stalledKey = storageKey;
   return stall;
 }
 
@@ -225,7 +229,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
 
   if (method === "POST" && url.pathname === "/workflows/ft") {
     if (ticket === null) return new Response("bad ticket", { status: 401 });
-    const stall = stallFor("ft");
+    const stall = stallFor("ft", ticket.storageKey);
     if (stall?.mode === "lost") return never();
     if (stall?.mode === "held") await stall.released;
     ingest.created.set(ticket.storageKey, { prefix: "ft", waiter: body.waiter, contentType: ticket.contentType, url: body.url });
@@ -234,7 +238,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
   }
   if (method === "POST" && url.pathname === "/uploads") {
     if (ticket === null) return new Response("bad ticket", { status: 401 });
-    const stall = stallFor("uploads");
+    const stall = stallFor("uploads", ticket.storageKey);
     if (stall?.mode === "lost" || stall?.mode === "lost-after-create") return never();
     if (stall?.mode === "held") await stall.released;
     const uploadId = `upl-${ingest.uploads.size + 1}`;
@@ -471,6 +475,7 @@ beforeEach(() => {
   ingest.created.clear();
   ingest.uploads.clear();
   ingest.stall = null;
+  ingest.stalledKey = null;
   vi.stubGlobal("fetch", vi.fn(ingestDouble));
 });
 
@@ -736,15 +741,21 @@ async function stepsOf(taskId: string): Promise<StepRow[]> {
 }
 
 /**
- * Wait until one cell's step holds a handover in progress: `pendingRun`, and no `runDone`.
+ * Wait until the cell whose request was stalled is the only one still handing over. The cells of a pickup hand over side
+ * by side, so any of them can hold `pendingRun` for a moment (inner#2326).
  * @param taskId - The task.
- * @returns The cell and the `pendingRun` its step holds.
+ * @param handedOver - How many other cells must have finished their handover.
+ * @returns The stalled cell and the `pendingRun` its step holds.
  */
-async function cellHandoverInProgress(taskId: string): Promise<{ position: number; pending: { runDone: Record<string, unknown>; outputGrants: unknown[] } }> {
-  await vi.waitFor(async () => {
-    expect((await stepsOf(taskId)).some((step) => step.output.pendingRun !== undefined)).toBe(true);
+async function cellHandoverInProgress(taskId: string, handedOver: number): Promise<{ position: number; pending: { runDone: Record<string, unknown>; outputGrants: unknown[] } }> {
+  const step = await vi.waitFor(async () => {
+    const steps = await stepsOf(taskId);
+    const [stalled, ...rest] = steps.filter((s) => s.output.pendingRun !== undefined);
+    expect(rest).toEqual([]);
+    expect(steps.filter((s) => s.output.outputGrants !== undefined)).toHaveLength(handedOver);
+    expect(keysOf((stalled?.output.pendingRun as { outputGrants: unknown } | undefined)?.outputGrants ?? [])).toContain(ingest.stalledKey);
+    return stalled!;
   }, { timeout: 10_000, interval: 50 });
-  const step = (await stepsOf(taskId)).find((s) => s.output.pendingRun !== undefined)!;
   expect(step.output.runDone).toBeUndefined();
   return { position: step.position, pending: step.output.pendingRun as { runDone: Record<string, unknown>; outputGrants: unknown[] } };
 }
@@ -787,7 +798,7 @@ describe("a cell of a run asking for several results", () => {
     const release = holdNext("ft");
 
     const first = pickup(run);
-    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const { position, pending } = await cellHandoverInProgress(run.taskId, 1);
     expect((await cellOf(run.taskId, position)).output.outputGrants).toBeUndefined();
     expect(JSON.stringify(pending.runDone)).toContain(VENDOR_URL);
 
@@ -806,7 +817,7 @@ describe("a cell of a run asking for several results", () => {
     const run = await seedRun(0, 2);
     ingest.stall = { route: "ft", mode: "lost-after-create" };
     void pickup(run);
-    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const { position, pending } = await cellHandoverInProgress(run.taskId, 1);
     await vi.waitFor(() => expect(ingest.created.size).toBe(2));
 
     run.job.stalledCounter = 1;
@@ -825,7 +836,7 @@ describe("a cell of a run asking for several results", () => {
     const run = await seedRun(0, 2);
     ingest.stall = { route: "uploads", mode: "lost" };
     void pickup(run);
-    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const { position, pending } = await cellHandoverInProgress(run.taskId, 1);
     const [lostKey] = keysOf(pending.outputGrants);
 
     run.job.stalledCounter = 1;
@@ -851,7 +862,7 @@ describe("a cell of a run asking for several results", () => {
 
     ingest.stall = { route: "uploads", mode: "lost" };
     void runProviderSync(childJob(0));
-    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const { position, pending } = await cellHandoverInProgress(run.taskId, 0);
     expect((childJob(0).data as { cell: { index: number } }).cell.index).toBe(position);
     const [lostKey] = keysOf(pending.outputGrants);
 
@@ -883,7 +894,7 @@ describe("a cell of a run asking for several results", () => {
 
     ingest.stall = { route: "uploads", mode: "lost" };
     void runProviderSync(first);
-    const { position, pending } = await cellHandoverInProgress(run.taskId);
+    const { position, pending } = await cellHandoverInProgress(run.taskId, 0);
     const [lostKey] = keysOf(pending.outputGrants);
     run.children.failures[`bull:provider-sync:${String(first.id)}`] = "job stalled more than allowable limit";
     run.children.values[`bull:provider-sync:${String(childJob(1).id)}`] = await runProviderSync(childJob(1));
@@ -913,7 +924,7 @@ describe("a cell of a run asking for several results", () => {
     const run = await seedRun(0, 2);
     const release = holdNext("uploads");
     const stale = pickup(run).then((ended) => ended, (err: unknown) => ({ threw: err }));
-    const { position } = await cellHandoverInProgress(run.taskId);
+    const { position } = await cellHandoverInProgress(run.taskId, 1);
 
     run.job.stalledCounter = 1;
     expect(await pickup(run)).toEqual({ slept: true });
