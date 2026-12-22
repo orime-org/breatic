@@ -137,7 +137,7 @@ describe("the tools on the gateway", () => {
   });
 
   it("prices a gateway search from the table when the charge is missing or unreadable", async () => {
-    const answers: Record<string, string>[] = [{}, { "x-orime-cost": "lots" }, { "x-orime-cost": "-1" }];
+    const answers: Record<string, string>[] = [{}, { "x-orime-cost": "" }, { "x-orime-cost": "lots" }, { "x-orime-cost": "-1" }];
     for (const headers of answers) {
       httpRequestMock.mockImplementation(async () => grounding(headers));
       const spy = usageSpy();

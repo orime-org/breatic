@@ -47,9 +47,8 @@ export function searchRoute(): SearchRoute | null {
   if (env.ORIME_SEARCH_ENABLED) {
     const { config, deploymentKeys } = provider();
     const gateway = exclusiveOn(config, deploymentKeys);
-    const key = gateway === undefined ? undefined : deploymentKeys.keyOf(gateway);
-    if (gateway !== undefined && key) {
-      return { base: `${config.upstreams[gateway]!.base_url}/brave`, headers: { Authorization: `Bearer ${key}` }, provider: gateway };
+    if (gateway !== undefined) {
+      return { base: `${config.upstreams[gateway]!.base_url}/brave`, headers: { Authorization: `Bearer ${deploymentKeys.keyOf(gateway)!}` }, provider: gateway };
     }
   }
   const braveKey = env.BRAVE_SEARCH_API_KEY;
@@ -62,8 +61,7 @@ export function searchRoute(): SearchRoute | null {
  * @returns The charge, or undefined when the header is missing or unreadable.
  */
 function gatewayCharge(res: Response): number | undefined {
-  const raw = res.headers.get("x-orime-cost");
-  const usd = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+  const usd = Number(res.headers.get("x-orime-cost") || Number.NaN);
   return Number.isFinite(usd) && usd >= 0 ? usd : undefined;
 }
 
