@@ -11,7 +11,7 @@
  */
 import { captureException } from '@sentry/react';
 import * as React from 'react';
-import { AGENT_ROLE_TEMPLATE_KEYS, getLocale, type AgentRoleTemplateKey, type Locale } from '@breatic/shared';
+import { AGENT_ROLE_TEMPLATE_KEYS, getLocale, type AgentRoleTemplateKey, type InterfaceLocale, type Locale } from '@breatic/shared';
 
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -28,7 +28,7 @@ const LOADERS: Partial<Record<Locale, RoleCatalogLoader>> = {
   'zh-TW': () => import('@locales/agent-roles/zh-TW.json'),
   ja: () => import('@locales/agent-roles/ja.json'),
   ko: () => import('@locales/agent-roles/ko.json'),
-};
+} satisfies Record<InterfaceLocale, RoleCatalogLoader>;
 
 /**
  * The templates a catalog holds, or null when one is missing.

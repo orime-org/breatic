@@ -129,6 +129,77 @@ describe('bootstrapLocale', () => {
   });
 });
 
+// inner#2466 design 3.3: a first visit opens in the first language the browser
+// lists that the interface has, matched as the server matches Accept-Language.
+describe('the language of a first visit', () => {
+  /**
+   * Make the browser prefer these languages.
+   * @param languages - What `navigator.languages` reports, most wanted first.
+   */
+  function browserPrefers(languages: readonly string[]): void {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('offers the interface languages, in their order', () => {
+    expect(boot.getSupportedLocales()).toEqual(shared.INTERFACE_LOCALE_CODES);
+  });
+
+  it.each([
+    ['ko-KR', 'ko'],
+    ['ja-JP', 'ja'],
+    ['en-GB', 'en'],
+    ['zh-HK', 'zh-TW'],
+    ['zh-MO', 'zh-TW'],
+    ['zh-Hant', 'zh-TW'],
+    ['zh-Hant-HK', 'zh-TW'],
+    ['zh-Hans-HK', 'zh-CN'],
+    ['zh', 'zh-CN'],
+    ['KO', 'ko'],
+    ['ZH-tw', 'zh-TW'],
+  ])('opens for a browser set to %s in %s', async (preferred, locale) => {
+    browserPrefers([preferred]);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe(locale);
+  });
+
+  it.each([
+    [['ko-KR', 'ja', 'en'], 'ko'],
+    [['zh-Hant', 'zh-CN'], 'zh-TW'],
+    [['nl', 'sv-SE', 'ja-JP', 'en'], 'ja'],
+    // Konkani is not Korean.
+    [['kok-IN', 'ja'], 'ja'],
+  ])('walks %j in order and opens in %s', async (preferred, locale) => {
+    browserPrefers(preferred);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe(locale);
+  });
+
+  it('opens in English when no preferred language is an interface language', async () => {
+    browserPrefers(['nl', 'kok', '']);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe('en');
+  });
+
+  it('opens in the stored choice whatever the browser prefers', async () => {
+    window.localStorage.setItem(STORAGE_KEY, 'ja');
+    browserPrefers(['ko-KR', 'ko']);
+
+    await boot.bootstrapLocale();
+
+    expect(shared.getLocale()).toBe('ja');
+  });
+});
+
 describe('changeLocale', () => {
   it('switches a registered locale at once and downloads nothing', async () => {
     shared.setLocaleMessages('ko', {});

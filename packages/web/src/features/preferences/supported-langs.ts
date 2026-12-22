@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { getLocale, t, type Locale } from '@breatic/shared';
+import { getLocale, INTERFACE_LOCALE_CODES, t, type InterfaceLocale, type Locale } from '@breatic/shared';
 
 import { usersApi } from '@web/data/api/users';
 import { changeLocale, type LocaleSwitch } from '@web/i18n/locale-bootstrap';
@@ -15,6 +15,15 @@ export interface SupportedLang {
   nativeName: string;
 }
 
+/** How each language shows in a switcher: its glyph and its name in its own script. */
+const LANGUAGE_NAMES: Record<InterfaceLocale, Omit<SupportedLang, 'code'>> = {
+  en: { glyph: 'EN', nativeName: 'English' },
+  'zh-CN': { glyph: '中', nativeName: '简体中文' },
+  'zh-TW': { glyph: '繁', nativeName: '繁體中文' },
+  ja: { glyph: '日', nativeName: '日本語' },
+  ko: { glyph: '한', nativeName: '한국어' },
+};
+
 /**
  * The locales every language switcher offers (project + studio share
  * this list). Each `nativeName` is written in its own script so the
@@ -22,13 +31,7 @@ export interface SupportedLang {
  * the active UI locale; these are constant product data, intentionally
  * NOT localized (hence this file's entry in the no-cjk check's allowlist).
  */
-export const SUPPORTED_LANGS: SupportedLang[] = [
-  { code: 'en', glyph: 'EN', nativeName: 'English' },
-  { code: 'zh-CN', glyph: '中', nativeName: '简体中文' },
-  { code: 'zh-TW', glyph: '繁', nativeName: '繁體中文' },
-  { code: 'ja', glyph: '日', nativeName: '日本語' },
-  { code: 'ko', glyph: '한', nativeName: '한국어' },
-];
+export const SUPPORTED_LANGS: SupportedLang[] = INTERFACE_LOCALE_CODES.map((code) => ({ code, ...LANGUAGE_NAMES[code] }));
 
 /**
  * Resolve the language descriptor for a locale, falling back to English.

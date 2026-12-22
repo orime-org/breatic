@@ -12,12 +12,8 @@
  * fell back to English and passed for the wrong reason, with nothing going red.
  * A hand-written list is a list that gets missed, and the miss is silent.
  *
- * This is the list for tests. Production keeps its own, in
- * `web/src/i18n/locale-bootstrap.ts` (the English import, the
- * `CATALOG_LOADERS` table, `SUPPORTED_LOCALES` and a prefix-matching `if`
- * chain) and in the server's
- * `middleware/i18n.ts`. Adding a sixth locale still means editing those by
- * hand; collapsing them onto one source is tracked separately.
+ * This is the list for tests: `INTERFACE_LOCALES` in `@breatic/shared` with
+ * each language's catalog imported beside it.
  */
 
 import type { Locale } from '@breatic/shared';

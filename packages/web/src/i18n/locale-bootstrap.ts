@@ -26,10 +26,13 @@
 import { captureException } from '@sentry/react';
 import {
   getAvailableLocales,
+  INTERFACE_LOCALE_CODES,
+  matchInterfaceLocale,
   setEveryLocaleMessages,
   setLocale,
   setLocaleMessages,
   setModelWords,
+  type InterfaceLocale,
   type Locale,
   type ModelWords,
 } from '@breatic/shared';
@@ -42,29 +45,35 @@ import { STORAGE_KEYS } from '@web/lib/storage-keys';
 /** Every locale's wording of `EVERY_LOCALE_KEYS`, set by the Vite and vitest configs. */
 declare const __EVERY_LOCALE_MESSAGES__: Record<string, Record<string, string>>;
 
-const SUPPORTED_LOCALES: Locale[] = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko'];
+const SUPPORTED_LOCALES: readonly Locale[] = INTERFACE_LOCALE_CODES;
 const FALLBACK_LOCALE: Locale = 'en';
 const STORAGE_KEY = STORAGE_KEYS.locale;
 
+/** Downloads one catalog. */
+type CatalogLoader = () => Promise<{ default: unknown }>;
+
+/** A loader for every language but English, whose catalog ships in the entry. */
+type DownloadedCatalogs = Record<Exclude<InterfaceLocale, 'en'>, CatalogLoader>;
+
 /** The catalogs downloaded on demand, one chunk each. */
-const CATALOG_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
+const CATALOG_LOADERS: Record<string, CatalogLoader> = {
   'zh-CN': () => import('@locales/zh-CN.json'),
   'zh-TW': () => import('@locales/zh-TW.json'),
   ja: () => import('@locales/ja.json'),
   ko: () => import('@locales/ko.json'),
-};
+} satisfies DownloadedCatalogs;
 
 /**
  * The model catalog's words per non-English locale (inner#2384): value names,
  * model and voice descriptions and switch hints, loaded with the locale's
  * catalog. English needs none: the catalog's own words are English.
  */
-const MODEL_WORDS_LOADERS: Record<string, () => Promise<{ default: unknown }>> = {
+const MODEL_WORDS_LOADERS: Record<string, CatalogLoader> = {
   'zh-CN': () => import('@locales/model-catalog/zh-CN.json'),
   'zh-TW': () => import('@locales/model-catalog/zh-TW.json'),
   ja: () => import('@locales/model-catalog/ja.json'),
   ko: () => import('@locales/model-catalog/ko.json'),
-};
+} satisfies DownloadedCatalogs;
 
 /** How a {@link changeLocale} call ended. */
 export type LocaleSwitch = 'switched' | 'superseded' | 'failed';
@@ -195,19 +204,8 @@ function resolveInitialLocale(): Locale {
   // 2. Browser preferences — first supported match wins.
   const prefs = navigator.languages ?? [navigator.language];
   for (const pref of prefs) {
-    // Exact match: `zh-CN`, `ja`.
-    if (SUPPORTED_LOCALES.includes(pref)) return pref as Locale;
-    // Prefix match: `en-US` → `en`, `zh-HK` → `zh-TW`.
-    const prefix = pref.split('-')[0];
-    if (prefix === 'en') return 'en';
-    if (prefix === 'ja') return 'ja';
-    if (prefix === 'zh') {
-      // Differentiate simplified vs traditional by region; default to
-      // zh-CN since it's the source language.
-      const region = pref.split('-')[1]?.toUpperCase();
-      if (region === 'TW' || region === 'HK' || region === 'MO') return 'zh-TW';
-      return 'zh-CN';
-    }
+    const matched = matchInterfaceLocale(pref);
+    if (matched !== null) return matched;
   }
 
   // 3. Hardcoded fallback.
