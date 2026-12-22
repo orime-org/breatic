@@ -74,7 +74,7 @@ import {
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
 import {
   cellsOf,
-  isOneRequest,
+  isOneVersion,
   generationMetadata,
   missingOf,
   nodeResultOf,
@@ -1936,7 +1936,7 @@ interface Delivery {
   billingPending?: boolean;
   /** What the result says beside its outputs, such as `rig_failed`. */
   notice?: unknown;
-  /** Every result of a run that asked for several (inner#2037). */
+  /** Every result of a run that made several (inner#2037). */
   cells?: StoredCell[];
   /** The nodes the run made no output for (inner#2082). */
   missing?: MissingOutput[];
@@ -2306,7 +2306,7 @@ export async function billWaitingTask(
  * rows; on a run of several (inner#2037), the billed total split across the results' rows by each one's share, the
  * part known when it finished and what its own calls' lookups found, so the rows add up to the total; on a mini-tool
  * run writing several nodes, the billed total split evenly across the nodes that got a result, as their rows were
- * recorded (`recordGenerationForNodes`). A run whose one request made every result has one row, billed whole.
+ * recorded (`recordGenerationForNodes`). A mini-tool run whose one node takes every result has one row, billed whole.
  * @param taskId - The task.
  * @param result - The task's stored result, carrying its cells when it made several.
  * @param pending - The costs and what their lookups found.
@@ -2329,7 +2329,7 @@ export async function writeBilledHistoryCredits(
     for (const [i, { nodeId }] of delivered.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, undefined, nodeId);
     return;
   }
-  if (cells === undefined || isOneRequest(cells)) {
+  if (cells === undefined || isOneVersion(cells)) {
     await nodeHistoryService.updateGenerationCredits(taskId, credits);
     return;
   }
@@ -2515,7 +2515,7 @@ export async function recordGenerationForNodes(
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
     /**
      * Every result of a run that made several, all on the settle: one history row per success of a run that asked for
-     * several (inner#2037), one row for the whole set of a run whose one request made them (inner#2467).
+     * several (inner#2037), one row for the whole set of a mini-tool run whose one node takes them all (inner#2467).
      */
     cells?: StoredCell[];
     /** Why the run left this node without a result, when it says (inner#2082); `no_result` otherwise. */
@@ -2561,8 +2561,8 @@ export async function recordGenerationForNodes(
      * @returns The result.
      */
     const drafted = (each: NodeTaskResult, index: number): NodeTaskResult => (draftBase === undefined ? each : { ...each, draft: draftInfoOf(draftBase, index) });
-    // One request's whole set is one version: one row, holding the first and carrying them all (inner#2467).
-    const versions = o.cells !== undefined && isOneRequest(o.cells) ? o.cells.slice(0, 1) : o.cells;
+    // A set one node takes whole is one version: one row, holding the first and carrying them all (inner#2467).
+    const versions = o.cells !== undefined && isOneVersion(o.cells) ? o.cells.slice(0, 1) : o.cells;
     const recorded = versions === undefined
       ? (result === null ? [] : [{ index: 0, result: drafted(result, 0), credits: undefined }])
       : versions.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: drafted(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));
@@ -2657,7 +2657,7 @@ function taskResultOf(output: PersistedOutput): NodeTaskResult {
 }
 
 /**
- * What a node is told about one result of a run that asked for several (inner#2037).
+ * What a node is told about one result of a run that made several (inner#2037).
  * @param cell - The stored cell.
  * @returns The cell in the event's shape.
  */

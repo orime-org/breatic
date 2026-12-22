@@ -29,7 +29,7 @@ export interface NodeResultStripProps {
   nodeId: string;
   /** What the node holds, for a refusal's format list. */
   medium: 'image' | 'video' | 'audio';
-  /** The results of the node's last run that asked for several, in cell order. */
+  /** The results of the node's last run that made several, in cell order. */
   results: NodeResultCell[] | undefined;
   /** The cell the node shows. */
   selectedResult: number | undefined;
