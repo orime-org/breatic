@@ -72,11 +72,12 @@ export function storedAsOutput(
 }
 
 /**
- * One result of a generation that asked for several (inner#2037), as the task row keeps it once the run is billed: what
- * it stored and what it cost, or why it failed. Every delivery of a billed run is rebuilt from these.
+ * One result of a run that made several (inner#2037), as the task row keeps it once the run is billed: what it stored
+ * and what it cost, or why it failed. Every delivery of a billed run is rebuilt from these. A result carries no cost of
+ * its own when one request made the whole set (inner#2467, `isOneRequest`).
  */
 export type StoredCell =
-  | { index: number; status: "done"; output: PersistedOutput; credits: number }
+  | { index: number; status: "done"; output: PersistedOutput; credits?: number }
   | { index: number; status: "failed"; reason: string };
 
 /**
@@ -87,6 +88,15 @@ export type StoredCell =
 export function cellsOf(result: unknown): StoredCell[] | undefined {
   const cells = typeof result === "object" && result !== null ? (result as { cells?: unknown }).cells : undefined;
   return Array.isArray(cells) ? (cells as StoredCell[]) : undefined;
+}
+
+/**
+ * Whether a run's results came from one request that made them all, so the run has one cost and one history row.
+ * @param cells - The run's cells.
+ * @returns True when no result carries a cost of its own.
+ */
+export function isOneRequest(cells: readonly StoredCell[]): boolean {
+  return cells.every((cell) => cell.status === "done" && cell.credits === undefined);
 }
 
 /** What a node is told about one output, in the shape the event carries. */

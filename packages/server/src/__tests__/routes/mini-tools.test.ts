@@ -401,7 +401,7 @@ describe("POST /mini-tools", () => {
     });
 
     it("refuses a ratio the model does not offer", async () => {
-      expect((await run({ params: { aspect_ratio: "5:1" } })).status).toBe(422);
+      expect((await run({ params: { aspect_ratio: "5:1" } })).status).toBe(400);
       expect(mocks.taskService.create).not.toHaveBeenCalled();
     });
   });
