@@ -155,6 +155,37 @@ async function findLiveSuccessByContent(
 }
 
 /**
+ * The live row holding a content among the results of its run, when no row of the node holds it by itself: a run whose
+ * one node takes every result keeps one row for the whole set (inner#2467).
+ * @param projectId - The project owning the node.
+ * @param nodeId - The node.
+ * @param content - The content looked for.
+ * @returns The set's row, or null.
+ */
+async function findLiveSetHolding(
+  projectId: string,
+  nodeId: string,
+  content: string,
+): Promise<typeof nodeHistory.$inferSelect | null> {
+  const cell = JSON.stringify([{ status: "done", result: { content } }]);
+  const rows = await db
+    .select()
+    .from(nodeHistory)
+    .where(
+      and(
+        eq(nodeHistory.projectId, projectId),
+        eq(nodeHistory.nodeId, nodeId),
+        eq(nodeHistory.status, "success"),
+        isNull(nodeHistory.deletedAt),
+        sql`${nodeHistory.metadata} -> 'results' @> ${cell}::text::jsonb`,
+      ),
+    )
+    .limit(1);
+  if (rows[0] === undefined || (await findLiveSuccessByContent(projectId, nodeId, content)) !== null) return null;
+  return rows[0];
+}
+
+/**
  * Turn a success insert that wrote nothing into the row that blocked it.
  * @param row - The row the follow-up lookup found, if any.
  * @returns The row.
@@ -307,6 +338,8 @@ export async function createUploadSuccessIfAbsent(data: {
   metadata?: Record<string, unknown>;
   media: NodeMediaNumbers;
 }): Promise<{ entry: NodeHistoryEntity; inserted: boolean }> {
+  const set = await findLiveSetHolding(data.projectId, data.nodeId, data.content);
+  if (set !== null) return { entry: toEntity(set), inserted: false };
   const rows = await db
     .insert(nodeHistory)
     .values({

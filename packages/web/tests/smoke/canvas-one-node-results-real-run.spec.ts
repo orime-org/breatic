@@ -111,6 +111,31 @@ async function checkRestore(c: Canvas, id: string, contents: readonly string[]):
 }
 
 /**
+ * Replace the node's content with another node's: the set stays one row of the history, beside the blank picture's and
+ * the new content's.
+ * @param c - The canvas.
+ * @param id - The run's node, showing its set.
+ * @param from - The name of the node whose content it takes.
+ */
+async function checkReplace(c: Canvas, id: string, from: string): Promise<void> {
+  const { page } = c;
+  const el = visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`);
+  // The split moved the view to its group; both nodes have to be on screen to be drawn.
+  await page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Fit to viewport', exact: true }).click();
+  await el.click({ button: 'right', position: { x: 40, y: 40 } });
+  await page.getByTestId('node-menu-replace').click();
+  await nodeOf(c, from).click();
+  const content = await contentOf(c, from);
+  await expect.poll(async () => (await documentNodes(c)).find((n) => n.id === id)!.content, { timeout: 30_000 }).toBe(content);
+  await expect(el.getByTestId('node-result-strip')).toHaveCount(0);
+
+  await el.click({ button: 'right', position: { x: 40, y: 40 } });
+  await page.getByTestId('node-menu-history').click();
+  await expect(page.getByTestId('node-history-row')).toHaveCount(3, { timeout: 20_000 });
+  await page.getByTestId('node-history-close').click();
+}
+
+/**
  * Wait for a run's node, bring it near its sources and fill the view with them, so the strip is big enough to press.
  * @param c - The canvas.
  * @param id - The run's node.
@@ -134,6 +159,7 @@ test('layer decomposition lands its base and transparent layers on one node @nee
 
     const contents = await checkResults(c, id);
     await checkRestore(c, id, contents);
+    await checkReplace(c, id, 'poster.jpg');
     const taken = contents.map((url) => probe(url).streams[0]);
     expect(taken.length).toBeLessThanOrEqual(3);
     const source = probe(await contentOf(c, 'poster.jpg')).streams[0];
