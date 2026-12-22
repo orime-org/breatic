@@ -119,7 +119,7 @@ async function cutCover(
   localUrl: string,
   signal: AbortSignal,
 ): Promise<{ report: ProbeReport; cover: Uint8Array | null }> {
-  const report = await uploadProbeReport(read, localUrl, true, signal);
+  const report = await uploadProbeReport(read, localUrl, signal);
 
   // Nothing to lift a frame from: an audio file with no art, or one whose only
   // video stream is attached album art. `pickMediaMetadata` is the one place

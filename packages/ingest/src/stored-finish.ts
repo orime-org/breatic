@@ -565,16 +565,6 @@ function numbersToWrite(numbers: Record<string, number | null>): Record<string, 
 }
 
 /**
- * Whether a read found no stream at all: what ffprobe answers when it could
- * not read the object, which says nothing about what the object holds.
- * @param report - What the container answered.
- * @returns True for an empty report.
- */
-export function foundNothing(report: ProbeReport): boolean {
-  return report.streams.length === 0;
-}
-
-/**
  * Settle the peaks a read was asked for (inner#1305 §4.4).
  * @param env - The Worker's bindings.
  * @param storageKey - The audio object they were read from.
@@ -611,9 +601,9 @@ export async function peaksOutcome(
  * @param read.answered - Whether a container answered at all.
  * @param read.report - What ffprobe found.
  * @param read.preview - The preview it cut, when it cut one.
- * @returns What became of it: `none` only for a picture read as having no
- *   frame to cut from, `failed` for one that had a frame and came back without
- *   a preview and for a read that found nothing.
+ * @returns What became of it: `none` for a picture read as having no frame to
+ *   cut from, a damaged one included, `failed` for one that had a frame and
+ *   came back without a preview.
  */
 export async function previewOutcome(
   env: PlatformEnv,
@@ -624,7 +614,7 @@ export async function previewOutcome(
   if (standing) return "existing";
   if (!read.answered) return "failed";
   if (read.preview === null) {
-    return foundNothing(read.report) || hasPreviewableFrame(read.report) ? "failed" : "none";
+    return hasPreviewableFrame(read.report) ? "failed" : "none";
   }
   return (await storePreview(env, storageKey, read.preview)) ? "generated" : "failed";
 }
@@ -661,7 +651,7 @@ export async function settleAgentPicture(
 ): Promise<AgentPictureRead> {
   if (standing !== null) return pictureFacts(standing, "existing");
   if (read.agentPicture === null) {
-    return { outcome: read.answered && !foundNothing(read.report) && !hasPreviewableFrame(read.report) ? "none" : "failed" };
+    return { outcome: read.answered && !hasPreviewableFrame(read.report) ? "none" : "failed" };
   }
   const key = agentPictureKeyFor(storageKey, spec);
   try {

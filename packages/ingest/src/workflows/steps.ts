@@ -9,7 +9,7 @@
 
 import type { WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
-import { workflowInstanceId, type CompletionWaiter, type IngestMeasurements } from "@breatic/shared";
+import { workflowInstanceId, type CompletionWaiter, type IngestMeasurements, type StorageReport } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { isMedia } from "@ingest/media-read.js";
 import type { BackgroundTasks, Outbox, PlatformEnv } from "@ingest/platform/types.js";
@@ -224,8 +224,8 @@ export async function createInstance<P>(binding: CreatesInstances<P>, id: string
   }
 }
 
-/** What a finish reports about its object, and whether its media was read. */
-type MeasuredReport = IngestMeasurements & { storageKey: string; mediaRead?: "read" | "failed" };
+/** What a finish sends about its object, before our services parse it. */
+type MeasuredReport = IngestMeasurements & Pick<StorageReport, "storageKey" | "mediaRead">;
 
 /**
  * Read the numbers of what `finish` stored and cut its cover, in a step of

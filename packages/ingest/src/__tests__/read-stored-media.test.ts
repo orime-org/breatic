@@ -295,9 +295,9 @@ describe("a read that asks for a preview", () => {
     expect(await response.json()).toMatchObject({ preview: "failed" });
   });
 
-  // A read that found no stream at all says nothing about the picture, so the
-  // backfill lists it to run again rather than as a picture with no frame.
-  it("answers failed when the read came back with nothing found", async () => {
+  // A container that could not read the object to its end answers no report, so
+  // an empty one is a damaged picture, which no other read finds more in.
+  it("answers none for a picture read whole that holds nothing", async () => {
     const storageKey = await storedPicture();
     const run = containerAnswering({ durationSeconds: null, streams: [] }, null, null);
 
@@ -307,7 +307,7 @@ describe("a read that asks for a preview", () => {
       run.media,
     );
 
-    expect(await response.json()).toMatchObject({ preview: "failed" });
+    expect(await response.json()).toMatchObject({ preview: "none" });
   });
 });
 

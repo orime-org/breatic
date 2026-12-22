@@ -119,7 +119,7 @@ describe("the size an uploaded source is filed at", () => {
     try {
       const url = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/crop.mkv`;
       const report = readProbeOutput((await run("ffprobe", probeArgs(url, "object"))).stdout);
-      const filed = await uploadProbeReport(report, url, true, new AbortController().signal);
+      const filed = await uploadProbeReport(report, url, new AbortController().signal);
       expect(pickMediaMetadata(filed)).toMatchObject({ width: 156, height: 94 });
     } finally {
       server.close();

@@ -81,17 +81,15 @@ export async function withDecodedDisplay(report: ProbeReport, input: string, fro
 }
 
 /**
- * The report an uploaded object is filed by: a video, whose cover is wanted, takes its first decoded frame's display
+ * The report an uploaded video is filed by: it takes its first decoded frame's display
  * (frames-split D07), which its cover is then scaled to.
  * @param read - ffprobe's report on the served object.
  * @param objectUrl - Where the object is served.
- * @param wantCover - Whether the stored bytes are a video, whose frame the caller wants.
  * @param signal - The run's deadline.
  * @returns The report to file the object by.
  * @throws {Error} When the sample's directory cannot be made or removed.
  */
-export async function uploadProbeReport(read: ProbeReport, objectUrl: string, wantCover: boolean, signal: AbortSignal): Promise<ProbeReport> {
-  if (!wantCover) return read;
+export async function uploadProbeReport(read: ProbeReport, objectUrl: string, signal: AbortSignal): Promise<ProbeReport> {
   // FFmpeg's answer is the sample file it writes, so its empty stdout is the answer; ffprobe's answer is its stdout.
   return withDecodedDisplay(read, objectUrl, "object",
     (program, args) => runTool(program, [...args], { maxBytes: PROBE_MAX_BYTES, signal, writesFile: program === "ffmpeg" }));
