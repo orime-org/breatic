@@ -51,6 +51,7 @@ function row(key: string, kind: "image" | "video"): Record<string, unknown> {
     width: null,
     height: null,
     durationSeconds: null,
+    mediaRead: { dueAt: null, attempts: 0 },
   };
 }
 

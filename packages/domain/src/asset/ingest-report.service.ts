@@ -32,8 +32,8 @@
 
 import * as assetRepo from "@domain/asset/asset.repo.js";
 import * as assetService from "@domain/asset/asset.service.js";
-import { registerCover, settleDedupedCover } from "@domain/asset/cover.service.js";
-import { applyMediaRead } from "@domain/asset/media-read-fill.service.js";
+import { registerCover } from "@domain/asset/cover.service.js";
+import { applyMediaRead, type MediaReadResult } from "@domain/asset/media-read-fill.service.js";
 import * as mediaReadService from "@domain/asset/media-read.service.js";
 import * as nodeHistoryService from "@domain/node-history/node-history.service.js";
 import * as nodeTaskService from "@domain/node-task/node-task.service.js";
@@ -62,8 +62,6 @@ import type {
   UploadGrant,
   FinalizeClaim,
 } from "@domain/asset/upload-grant.repo.js";
-
-export { settleDedupedCover };
 
 const {
   findGrantByKey,
@@ -575,6 +573,43 @@ async function fileCover(
 }
 
 /**
+ * Which cover a row that already stood ends up showing.
+ *
+ * Repointing a row that already carries one would swap a cover every node
+ * shows for one nobody has seen. A row with none takes this upload's.
+ *
+ * The standing cover is read whether or not this upload filed one, because the
+ * two are unrelated: a run that timed out leaves the node with no poster while
+ * the row it resolved to has had one all along.
+ *
+ * Failing here is not the upload's failure, for the same reason filing a cover
+ * is not: the video stands and is shown without a poster. The row is already
+ * written by the time this runs, so throwing would report a stored, registered
+ * upload as failed — and the caller hears about it through the same flag that
+ * already carries a cover that could not be filed.
+ * @param video - The row this upload resolved to.
+ * @param filed - The cover this upload filed, when it filed one.
+ * @param filed.id - Its ledger row.
+ * @param filed.url - Where it is readable, which is what the node shows once
+ *   the video points at it.
+ * @returns The URL the node should show, and whether pointing at it failed.
+ */
+export async function settleDedupedCover(
+  video: StudioAssetEntity,
+  filed: { id: string | null; url: string | null },
+): Promise<{ url: string | null; failed: boolean }> {
+  try {
+    const standing = await assetRepo.findCoverUrlOf(video);
+    if (standing !== null) return { url: standing, failed: false };
+    if (filed.id === null) return { url: null, failed: false };
+    await assetRepo.setCoverAsset(video.id, filed.id);
+    return { url: filed.url, failed: false };
+  } catch {
+    return { url: null, failed: true };
+  }
+}
+
+/**
  * Give a row that stood without its media what this upload's read of the same
  * bytes came to (inner#2379): what it found is written on the row and
  * everywhere the file is shown, and a read that failed too has a row that had
@@ -588,7 +623,7 @@ async function fileCover(
 async function catchUpStandingRow(
   standing: StudioAssetEntity,
   mediaRead: mediaReadService.MediaReadOutcome,
-  read: Omit<Parameters<typeof applyMediaRead>[0], "storageKey">,
+  read: Omit<MediaReadResult, "storageKey">,
 ): Promise<StudioAssetEntity> {
   if (mediaRead === "owed") await assetRepo.askMediaReadNow(standing.id, "given_up");
   if (mediaRead !== "read") return standing;
@@ -773,7 +808,9 @@ export async function applyIngestReport(
     mimeType: contentType,
     kind,
     ...media,
-    ...(mediaRead === "owed" && { mediaRead: mediaReadService.owedMediaRead() }),
+    // A cover that was cut and not filed stands beside the video; the read owed
+    // here files it.
+    ...((mediaRead === "owed" || cover.failed) && { mediaRead: mediaReadService.owedMediaRead() }),
     // Off the grant, because what this is was decided where the upload was
     // opened. The worker opens its own now (#181), and calling everything that
     // arrives here an upload would file a generation's output under the wrong
@@ -791,8 +828,7 @@ export async function applyIngestReport(
   const reclaimUnrecorded = reclaimQueueFailed === true || cover.reclaimQueueFailed;
 
   // A row that already stood keeps the cover it already had; one that stood
-  // without a cover takes this upload's, which is the only way a row
-  // registered before there was a container to cut one ever gets a poster.
+  // without a cover takes this upload's.
   // The frame this upload cut is registered either way, so the object is on
   // the reclaim job's list rather than lost (storage rule ①).
   const settled = deduped ? await settleDedupedCover(registered, cover) : null;

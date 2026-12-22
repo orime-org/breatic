@@ -130,8 +130,10 @@ credit_charge_sweep:
 media_read_sweep:
   # How often the sweep looks for what is due.
   interval_ms: 60000
-  # Files one round takes at most, so the reads leave the containers to uploads.
-  batch_size: 10
+  # Files one round takes at most. Each read holds one media container, so keep
+  # this well under MediaContainer's max_instances in the ingest Worker's
+  # wrangler.toml (5): the rest are for uploads.
+  batch_size: 2
   # The wait before each read (10 min, 1 h, 6 h, 24 h, 24 h). After the last one
   # a file is read again only when somebody uploads it again.
   retry_delays_ms: [600000, 3600000, 21600000, 86400000, 86400000]

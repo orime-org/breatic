@@ -19,9 +19,9 @@
  * a pair's cover is not (inner#2171 design §5.1).
  */
 
-import { accountActivityRepo, getStorageAdapter, logger, projectAssetReferenceService, type StoredAsset } from "@breatic/core";
+import { accountActivityRepo, getStorageAdapter, logger, projectAssetReferenceService, type MediaReadState, type StoredAsset } from "@breatic/core";
 import { assetNameFromUrl, type CanvasPasteAnswer, type NodeMediaFields, type PasteHistoryItem, type PastePair, type StudioAssetEntity } from "@breatic/shared";
-import { assetRepo, assetService, ingestReportService, materialFacts, nodeHistoryService } from "@breatic/domain";
+import { assetRepo, assetService, ingestReportService, materialFacts, mediaReadService, nodeHistoryService } from "@breatic/domain";
 
 import { assertStudioStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 
@@ -39,6 +39,21 @@ interface Miss {
   address: string;
   source: StoredAsset;
   as: "upload" | "cover";
+}
+
+/**
+ * What a file filed here owes a read of its media (inner#2379): what its
+ * source row does, and a film filed without the cover its source row has owes
+ * one, which files it.
+ * @param miss - The file and its source row.
+ * @param coverAssetId - The cover it is filed with, when there is one.
+ * @returns The state its row starts in.
+ * @throws {Error} When the source row's cover cannot be read.
+ */
+async function mediaReadIn(miss: Miss, coverAssetId: string | undefined): Promise<MediaReadState> {
+  const { mediaRead } = miss.source;
+  if (mediaRead.dueAt !== null || mediaRead.attempts > 0 || coverAssetId !== undefined) return mediaRead;
+  return (await assetRepo.findCoverUrlOf(miss.source)) === null ? mediaRead : mediaReadService.owedMediaRead();
 }
 
 /**
@@ -154,8 +169,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
       width: miss.source.width,
       height: miss.source.height,
       durationSeconds: miss.source.durationSeconds,
-      // A file whose media is still to be read is so in this Studio too (inner#2379).
-      mediaRead: miss.source.mediaRead,
+      mediaRead: await mediaReadIn(miss, coverAssetId),
       ...(coverAssetId !== undefined && { coverAssetId }),
     });
     map[miss.address] = asset.fileUrl;

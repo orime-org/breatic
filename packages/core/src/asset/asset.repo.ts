@@ -221,7 +221,8 @@ export interface DueMediaRead {
 }
 
 /**
- * Claim the objects whose media read is due, longest due first. The claim
+ * Claim the objects whose media read is due, latest due first, so a file
+ * somebody just brought in goes ahead of any backlog. The claim
  * counts the read and sets the time of the next one on every live row of the
  * object that owes it, before anybody is asked to read, so a process that
  * dies in between loses no more than this read. The last read leaves no next.
@@ -238,7 +239,7 @@ export async function claimDueMediaReads(limit: number, retryDelaysMs: readonly 
     WITH due AS (
       SELECT storage_key, media_read_due_at FROM ${studioAssets}
       WHERE media_read_due_at <= now() AND deleted_at IS NULL
-      ORDER BY media_read_due_at LIMIT ${limit}
+      ORDER BY media_read_due_at DESC LIMIT ${limit}
       FOR UPDATE SKIP LOCKED
     ), objects AS (
       SELECT storage_key, min(media_read_due_at) AS due_at FROM due GROUP BY storage_key
@@ -713,14 +714,7 @@ export async function readLiveProjectReferences(projectId: string, studioId: str
  * @throws {Error} When the database read fails.
  */
 export async function listProjectsReferencingStorageKey(storageKey: string): Promise<string[]> {
-  const rows = await db.selectDistinct({ id: projectAssetRefs.projectId }).from(projectAssetRefs)
-    .innerJoin(studioAssets, eq(studioAssets.id, projectAssetRefs.assetId))
-    .innerJoin(projects, eq(projects.id, projectAssetRefs.projectId))
-    .where(and(
-      eq(studioAssets.storageKey, storageKey), isNull(studioAssets.deletedAt), isNull(projectAssetRefs.deletedAt),
-      isNull(projects.deletedAt), isNull(projects.archivedAt),
-    ));
-  return rows.map((row) => row.id);
+  return (await listProjectsKeepingStorageKey(storageKey)).filter((project) => project.archivedAt === null).map((project) => project.id);
 }
 
 /**
@@ -728,11 +722,11 @@ export async function listProjectsReferencingStorageKey(storageKey: string): Pro
  * under a key, whatever its Studio. An archived one counts: what a late media
  * read fills in is there when it is restored (inner#2379).
  * @param storageKey - The stored bytes' key.
- * @returns Each Project and its Studio, in no particular order.
+ * @returns Each Project, its Studio and when it was archived, in no particular order.
  * @throws {Error} When the database read fails.
  */
-export async function listProjectsKeepingStorageKey(storageKey: string): Promise<Array<{ id: string; studioId: string }>> {
-  return db.selectDistinct({ id: projects.id, studioId: projects.studioId }).from(projectAssetRefs)
+export async function listProjectsKeepingStorageKey(storageKey: string): Promise<Array<{ id: string; studioId: string; archivedAt: Date | null }>> {
+  return db.selectDistinct({ id: projects.id, studioId: projects.studioId, archivedAt: projects.archivedAt }).from(projectAssetRefs)
     .innerJoin(studioAssets, eq(studioAssets.id, projectAssetRefs.assetId))
     .innerJoin(projects, eq(projects.id, projectAssetRefs.projectId))
     .where(and(

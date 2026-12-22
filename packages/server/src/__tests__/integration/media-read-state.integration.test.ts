@@ -156,6 +156,28 @@ async function historyRow(owner: Scope, content: string, over: { projectId?: str
   return row!.id;
 }
 
+/** Reclaim an object, after which its key can never be registered again. */
+async function reclaim(key: string): Promise<void> {
+  const [operation] = await sql<{ id: string }[]>`
+    INSERT INTO storage_reclaim_operations (key, fingerprint, decision, scope, state, changed_by, changed_at, next_check_at)
+    VALUES (${crypto.randomUUID()}, 'f', '{}', '[]', 'completed', 'test', now(), now()) RETURNING id`;
+  await sql`
+    INSERT INTO storage_reclaim_objects (storage_key, operation_id, scope, retired_at, latest)
+    VALUES (${key}, ${operation!.id}, ${sql.json({ storageKey: key })}, now(), '{}')`;
+}
+
+/** Run a case while the database refuses the writes to studio_assets a condition names. */
+async function whileRefusing(when: string, run: () => Promise<void>): Promise<void> {
+  await sql.unsafe(`
+    CREATE FUNCTION refuse_write() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'write refused'; END $$ LANGUAGE plpgsql;
+    CREATE TRIGGER refuse_write BEFORE INSERT OR UPDATE ON studio_assets FOR EACH ROW WHEN (${when}) EXECUTE FUNCTION refuse_write()`);
+  try {
+    await run();
+  } finally {
+    await sql.unsafe("DROP TRIGGER refuse_write ON studio_assets; DROP FUNCTION refuse_write()");
+  }
+}
+
 const FILM = { width: 1920, height: 1080, durationSeconds: 12.5 };
 const NOTHING = { width: null, height: null, durationSeconds: null };
 
@@ -186,6 +208,16 @@ describe("registering an upload", () => {
     expect(state.attempts).toBe(0);
     expect(state.due!.getTime()).toBeGreaterThanOrEqual(before + FIRST_DELAY);
     expect(state.due!.getTime()).toBeLessThanOrEqual(Date.now() + FIRST_DELAY);
+  });
+
+  it("owes a read for a film whose cover was cut and could not be filed", async () => {
+    await whileRefusing("NEW.source = 'cover'", async () => {
+      const { assetId } = await register(await scope(), { ...FILM, mediaRead: "read", cover: coverFor("video/2026-12-22/cut.mp4") });
+
+      const row = await rowOf(assetId);
+      expect(row).toMatchObject({ width: 1920, cover_asset_id: null, media_read_attempts: 0 });
+      expect(row.media_read_due_at).not.toBeNull();
+    });
   });
 
   it("settles an avatar's row when its own read's message arrives", async () => {
@@ -349,7 +381,7 @@ describe("claiming what is due", () => {
     expect(await stateOf(settled.id)).toEqual(SETTLED);
   });
 
-  it("takes the longest due first up to the batch, and neither a deleted row nor one not due", async () => {
+  it("takes the latest due first up to the batch, ahead of rows left waiting for longer, and neither a deleted row nor one not due", async () => {
     await drain();
     const owner = await scope();
     const recent = await given(owner, { due: new Date(Date.now() - 1_000), attempts: 0 });
@@ -358,8 +390,8 @@ describe("claiming what is due", () => {
     await sql`UPDATE studio_assets SET deleted_at = now() WHERE id = ${deleted.id}`;
     await given(owner, { due: later(), attempts: 0 });
 
-    expect((await coreAssetRepo.claimDueMediaReads(1, DELAYS)).map((due) => due.storageKey)).toEqual([oldest.storage_key]);
-    expect((await coreAssetRepo.claimDueMediaReads(10, DELAYS)).map((due) => due.storageKey)).toEqual([recent.storage_key]);
+    expect((await coreAssetRepo.claimDueMediaReads(1, DELAYS)).map((due) => due.storageKey)).toEqual([recent.storage_key]);
+    expect((await coreAssetRepo.claimDueMediaReads(10, DELAYS)).map((due) => due.storageKey)).toEqual([oldest.storage_key]);
   });
 
   it("passes over a row another claim holds", async () => {
@@ -423,6 +455,33 @@ describe("a later read's message", () => {
     expect(row.cover_asset_id).not.toBeNull();
   });
 
+  it("fills everything else in when the cover's key was reclaimed", async () => {
+    const owner = await scope();
+    const held = await given(owner, { due: later(), attempts: 1 });
+    const history = await historyRow(owner, held.file_url);
+    const cover = coverFor(held.storage_key);
+    await reclaim(cover.storageKey);
+
+    await applyMediaRead({ storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover });
+
+    expect(await rowOf(held.id)).toMatchObject({ width: 1920, cover_asset_id: null, media_read_due_at: null, media_read_attempts: 0 });
+    const [row] = await sql`SELECT media_width, thumbnail_url FROM node_history WHERE id = ${history}`;
+    expect(row).toEqual({ media_width: 1920, thumbnail_url: null });
+    expect((await eventsAbout(held.file_url)).map((event) => event.media)).toEqual([{ coverUrl: null, width: 1920, height: 1080, duration: 12.5 }]);
+  });
+
+  it("stays owed when the cover could not be linked, and says what refused it", async () => {
+    const state = { due: later(), attempts: 1 };
+    const held = await given(await scope(), state);
+    await whileRefusing("NEW.kind = 'video' AND NEW.cover_asset_id IS NOT NULL", async () => {
+      const failed: unknown = await applyMediaRead({
+        storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover: coverFor(held.storage_key),
+      }).catch((err: unknown) => err);
+      expect((failed as Error).cause).toMatchObject({ message: "write refused" });
+    });
+    expect(await stateOf(held.id)).toEqual(state);
+  });
+
   it("changes nothing the second time, and nothing for a key with no live row", async () => {
     const held = await given(await scope(), { due: later(), attempts: 1 });
     const message = { storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover: coverFor(held.storage_key) };
@@ -480,9 +539,36 @@ describe("a paste into another studio", () => {
     const [row] = await sql<Row[]>`SELECT * FROM studio_assets WHERE studio_id = ${target.studioId} AND storage_key = ${source.storage_key}`;
     expect({ due: row!.media_read_due_at, attempts: row!.media_read_attempts }).toEqual(start);
   });
+
+  it("owes a read for a film filed without the cover its source row has", async () => {
+    const from = await scope();
+    const source = await given(from, SETTLED, { width: 1, height: 1, duration: 1 });
+    // Under a key of its own, so the film named alone comes without it.
+    const cover = await given(from, SETTLED, { mime: "image/png" });
+    await sql`UPDATE studio_assets SET cover_asset_id = ${cover.id} WHERE id = ${source.id}`;
+    const target = await scope();
+
+    await pasteAssets({ projectId: target.projectId, userId: target.userId, urls: [source.file_url], pairs: [], history: [] });
+
+    const [row] = await sql<Row[]>`SELECT * FROM studio_assets WHERE studio_id = ${target.studioId} AND storage_key = ${source.storage_key}`;
+    expect(row).toMatchObject({ width: 1, media_read_attempts: 0 });
+    expect(row!.media_read_due_at).not.toBeNull();
+  });
 });
 
 describe("migration 0165", () => {
+  it("builds the index over the whole node history before it locks the ledger", async () => {
+    const [first] = readFileSync(MIGRATION, "utf-8").split("--> statement-breakpoint");
+    expect(first).toContain("node_history_content_idx");
+    await sql.begin(async (migrating) => {
+      await migrating.unsafe(first!);
+      await sql.begin(async (reading) => {
+        await reading`SET LOCAL lock_timeout = '1s'`;
+        await reading`SELECT 1 FROM studio_assets LIMIT 1`;
+      });
+    });
+  });
+
   it("owes a read to live media without numbers and to films without a cover, and to nothing else", async () => {
     const owner = await scope();
     const rows = {

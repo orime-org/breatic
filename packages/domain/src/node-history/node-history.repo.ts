@@ -12,7 +12,7 @@
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@breatic/core";
 import { nodeHistory, projects, studios } from "@breatic/core";
-import { redactText, type NodeHistoryEntity, type NodeMediaNumbers, type NodeTaskResult } from "@breatic/shared";
+import { redactText, type AssetMediaFacts, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
 
 /**
  * Read successful history provenance in immutable-id order for backfill.
@@ -504,7 +504,7 @@ export async function listProjectsHoldingContent(content: string): Promise<Array
 export async function fillEmptyMedia(
   projectId: string,
   content: string,
-  media: Pick<NodeTaskResult, "coverUrl" | "width" | "height" | "duration">,
+  media: AssetMediaFacts,
 ): Promise<void> {
   await db.update(nodeHistory).set({
     thumbnailUrl: sql`COALESCE(${nodeHistory.thumbnailUrl}, ${media.coverUrl}::text)`,

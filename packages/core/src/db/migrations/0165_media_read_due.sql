@@ -1,3 +1,8 @@
+-- A late read fills every history row holding the object's address. The
+-- content may be a long text, which a btree entry cannot hold.
+-- First, because the statements after it lock studio_assets until the end.
+CREATE INDEX IF NOT EXISTS "node_history_content_idx" ON "node_history" USING hash ("content");--> statement-breakpoint
+
 -- When a stored object's media is to be read again (inner#2379). A read the
 -- container missed used to leave a row without its size, length or cover for
 -- good. A row that owes one has a due time; the count is how many reads were
@@ -8,10 +13,6 @@ ALTER TABLE "studio_assets" ADD COLUMN IF NOT EXISTS "media_read_attempts" small
 CREATE INDEX IF NOT EXISTS "studio_assets_media_read_due_idx"
   ON "studio_assets" ("media_read_due_at")
   WHERE "media_read_due_at" IS NOT NULL AND "deleted_at" IS NULL;--> statement-breakpoint
-
--- A late read fills every history row holding the object's address. The
--- content may be a long text, which a btree entry cannot hold.
-CREATE INDEX IF NOT EXISTS "node_history_content_idx" ON "node_history" USING hash ("content");--> statement-breakpoint
 
 -- The rows already without their media are read again, a batch a minute: any
 -- picture, film or sound with no number at all, and any film with no cover.

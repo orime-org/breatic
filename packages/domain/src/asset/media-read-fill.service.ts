@@ -11,7 +11,7 @@ import { getStorageAdapter, getStreamRedis, publishNodeEvent } from "@breatic/co
 import { projectMetaDocName, type MediaNumbers } from "@breatic/shared";
 import * as assetRepo from "@domain/asset/asset.repo.js";
 import { detectAssetKind } from "@domain/asset/asset.service.js";
-import { registerCover, settleDedupedCover, type StoredCover } from "@domain/asset/cover.service.js";
+import { registerCover, type StoredCover } from "@domain/asset/cover.service.js";
 import * as nodeHistoryRepo from "@domain/node-history/node-history.repo.js";
 
 /** What a read of one stored object found. */
@@ -44,12 +44,20 @@ export async function applyMediaRead(read: MediaReadResult): Promise<void> {
   const covers = new Map<string, string>();
   for (const { asset } of rows) {
     if (asset.kind !== "video") continue;
-    const filed = read.cover === null ? null : (await registerCover(read.cover, {
+    const filed = read.cover === null ? null : await registerCover(read.cover, {
       studioId: asset.studioId, userId: asset.producedByUserId, videoKey: storageKey, generationTaskId: asset.generationTaskId,
-    })).asset;
-    const settled = await settleDedupedCover(asset, { id: filed?.id ?? null, url: filed?.fileUrl ?? null });
-    if (settled.failed) throw new Error("a late cover could not be linked to its video");
-    if (settled.url !== null) covers.set(asset.studioId, settled.url);
+    }).then((registered) => registered.asset, (err: unknown) => {
+      // The key was reclaimed and can never be registered again, however often
+      // the message is applied. The rest of the read still is.
+      if (err instanceof assetRepo.StorageKeyRetiredError) return null;
+      throw err;
+    });
+    let coverUrl = await assetRepo.findCoverUrlOf(asset);
+    if (coverUrl === null && filed !== null) {
+      await assetRepo.setCoverAsset(asset.id, filed.id);
+      coverUrl = filed.fileUrl;
+    }
+    if (coverUrl !== null) covers.set(asset.studioId, coverUrl);
   }
 
   const content = (await getStorageAdapter()).publicUrl(storageKey);

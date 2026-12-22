@@ -83,7 +83,7 @@ describe("credit charge sweep", () => {
 describe("media read sweep", () => {
   it("reads the sweep's interval, batch and waits from config/worker.yaml", () => {
     expect(getWorkerConfig().media_read_sweep).toEqual({
-      interval_ms: 60_000, batch_size: 10, retry_delays_ms: [600_000, 3_600_000, 21_600_000, 86_400_000, 86_400_000],
+      interval_ms: 60_000, batch_size: 2, retry_delays_ms: [600_000, 3_600_000, 21_600_000, 86_400_000, 86_400_000],
     });
   });
 

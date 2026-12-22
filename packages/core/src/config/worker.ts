@@ -80,8 +80,8 @@ export const workerConfigSchema = z.object({
   media_read_sweep: z
     .object({
       interval_ms: z.number().int().positive().default(60_000),
-      /** Rows one round takes at most. */
-      batch_size: z.number().int().positive().default(10),
+      /** Rows one round takes at most, each holding a media container that uploads share. */
+      batch_size: z.number().int().positive().default(2),
       /** The wait before each read; its length is how many reads a file gets. */
       retry_delays_ms: z.array(z.number().int().positive()).min(1).default([600_000, 3_600_000, 21_600_000, 86_400_000, 86_400_000]),
     })
