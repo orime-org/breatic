@@ -269,3 +269,36 @@ describe("a model mini-tool whose upstream answers more than the result it write
     expect(run.result).toMatchObject({ outputs: [{ url: "https://cdn/a" }] });
   });
 });
+
+// inner#2467: a layer run makes as many pictures as the source holds layers, known only once the vendor answers.
+describe("a model mini-tool whose one node takes every result", () => {
+  const picture = (n: number): { kind: "url"; url: string } => ({ kind: "url", url: `https://cdn/layer-${String(n)}.png` });
+  const answered = (outputs: unknown[]): unknown => ({ outputs, costs: [], servedBy: "wavespeed", passedOverCosts: [] });
+
+  it("keeps every picture in the order answered, in the result and the fact", async () => {
+    h.runModelTask.mockResolvedValue(answered(Array.from({ length: 23 }, (_, n) => picture(n))));
+
+    const run = await runMiniTool({ toolId: "image.layers", params: { image: "https://cdn/in.png", max_images: 100 }, ...RUN });
+
+    const all = Array.from({ length: 23 }, (_, n) => ({ url: `https://cdn/layer-${String(n)}.png` }));
+    expect(run.result).toEqual({ outputs: all, model: "seedream-v5.5-layer-decomposition" });
+    expect(run.fact?.runDone.outputs).toEqual(all);
+    expect(run.fact?.inline).toHaveLength(23);
+  });
+
+  it("keeps the one picture a run answered, naming no node as missing", async () => {
+    h.runModelTask.mockResolvedValue(answered([picture(0)]));
+
+    const run = await runMiniTool({ toolId: "image.series", params: { images: ["https://cdn/in.png"], max_images: 4 }, ...RUN });
+
+    expect(run.result).toEqual({ outputs: [{ url: "https://cdn/layer-0.png" }], model: "seedream-v5.0-lite-edit-sequential" });
+  });
+
+  it("drops what is no picture beside them", async () => {
+    h.runModelTask.mockResolvedValue(answered([picture(0), { kind: "url", url: "https://cdn/layers.json" }, picture(1)]));
+
+    const run = await runMiniTool({ toolId: "image.layers", params: {}, ...RUN });
+
+    expect(run.result).toMatchObject({ outputs: [{ url: "https://cdn/layer-0.png" }, { url: "https://cdn/layer-1.png" }] });
+  });
+});

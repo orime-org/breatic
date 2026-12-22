@@ -78,6 +78,24 @@ describe('history-format (#1619 pure derivations)', () => {
       expect(currentEntryId(list, 'a')).toBe('older');
     });
 
+    // inner#2467: a run whose one request made a whole set has one row, whichever of the set the node shows.
+    it('names the row whose set holds what the node shows', () => {
+      const cell = (content: string): unknown => ({ status: 'done', result: { content } });
+      const list = [
+        entry({ id: 'other', content: 'x' }),
+        entry({ id: 'set', content: 'a', metadata: { results: [cell('a'), { status: 'failed', reason: 'no' }, cell('b')] } }),
+      ];
+      expect(currentEntryId(list, 'b')).toBe('set');
+      expect(currentEntryId(list, 'c')).toBeNull();
+    });
+
+    // Each result of a run that asked for several has a row of its own, all carrying the same set (inner#2037).
+    it('prefers the row whose own content it is over a row whose set holds it', () => {
+      const results = ['a', 'b'].map((content) => ({ status: 'done', result: { content } }));
+      const list = [entry({ id: 'first', content: 'a', metadata: { results } }), entry({ id: 'second', content: 'b', metadata: { results } })];
+      expect(currentEntryId(list, 'b')).toBe('second');
+    });
+
     // Exactly one row is current; every other successful row stays a row the
     // user can restore.
     it('marks exactly one of several successful rows', () => {

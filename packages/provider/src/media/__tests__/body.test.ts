@@ -55,6 +55,29 @@ describe("buildBody — one binding at a time", () => {
 });
 
 
+describe("buildBody — a value spelled by another param", () => {
+  const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
+  const binding = {
+    upstream: "wavespeed",
+    weight: 1,
+    model_id: "m",
+    params: {
+      ratio: { field: "size", absent_value: "auto", values_by: { param: "resolution", values: { "2k": { "1:1": "2048*2048", "16:9": "2848*1600" }, "4k": { "1:1": "4096*4096" } } } },
+    },
+    pricing,
+  } as MediaBinding;
+
+  it("writes the value from the table the other param picks", () => {
+    expect(buildBody(binding, { prompt: "", params: { ratio: "1:1", resolution: "2k" } })).toEqual({ size: "2048*2048" });
+    expect(buildBody(binding, { prompt: "", params: { ratio: "1:1", resolution: "4k" } })).toEqual({ size: "4096*4096" });
+    expect(buildBody(binding, { prompt: "", params: { ratio: "16:9", resolution: "2k" } })).toEqual({ size: "2848*1600" });
+  });
+
+  it("sends nothing for the absent value, whatever the other param holds", () => {
+    expect(buildBody(binding, { prompt: "", params: { ratio: "auto", resolution: "4k" } })).toEqual({});
+  });
+});
+
 describe("buildBody — reseller binding vocabulary", () => {
   const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
   const base = { upstream: "openrouter", weight: 2, model_id: "m", pricing };

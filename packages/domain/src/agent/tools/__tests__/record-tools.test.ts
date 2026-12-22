@@ -1010,6 +1010,38 @@ describe("a version's text content", () => {
   });
 });
 
+// inner#2467: one version of a run whose one request made a whole set stands for every result of it.
+describe("a version holding a whole set of results", () => {
+  const url = (n: number): string => `https://cdn.example/layer-${String(n)}.png`;
+  const reading = (count: number): Promise<string> =>
+    call(NODE, { node_id: NODE_ID }, records({
+      nodeRecords: vi.fn().mockResolvedValue({
+        tasks: { rows: [], total: 0 },
+        versions: { rows: [version({ content: url(0), metadata: { results: Array.from({ length: count }, (_, n) => ({ status: "done", result: { content: url(n) } })) } })], total: 1 },
+      }),
+    }));
+
+  it("says how many there are and lists every link", async () => {
+    const line = (await reading(5)).split("\n").find((each) => each.includes(url(0)));
+    expect(line).toMatch(/5 results/);
+    for (let n = 0; n < 5; n++) expect(line).toContain(url(n));
+  });
+
+  it("lists whole links up to the text cap and says how many it left out", async () => {
+    const text = await reading(400);
+    const line = text.split("\n").find((each) => each.includes(url(0)))!;
+    const given = (line.match(/layer-\d+\.png/g) ?? []).length - 1;
+    expect(line).toMatch(/400 results/);
+    expect(given).toBeGreaterThan(0);
+    expect(given).toBeLessThan(400);
+    expect(line).toContain(`${String(400 - given)} more not listed`);
+  });
+
+  it("says nothing of a set of one, or of a version without one", async () => {
+    expect(await reading(1)).not.toMatch(/\d+ results?/);
+  });
+});
+
 describe("a version's content and prompt", () => {
   it("writes a text that starts with a link as text: cut, and on the version's one line", async () => {
     expect(versionMax()).toBeGreaterThan(0);

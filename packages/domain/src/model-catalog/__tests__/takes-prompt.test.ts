@@ -54,7 +54,7 @@ describe("takes_prompt is declared by every model (#1966)", () => {
       (sum, m) => sum + getFullModelConfig(m).models.length,
       0,
     );
-    expect(total).toBe(124);
+    expect(total).toBe(126);
   });
 });
 

@@ -37,6 +37,8 @@ const BATCH_ONE = {
     "image.remove-bg",
     // inner#2441: picking one named thing sits beside removing the whole background.
     "image.extract",
+    // inner#2467: taking the whole picture apart follows cutting one thing out.
+    "image.layers",
     "image.upscale",
     "image.inpaint",
     "image.erase",
@@ -45,6 +47,8 @@ const BATCH_ONE = {
     "image.angle",
     "image.relight",
     "image.restyle",
+    // inner#2467: a set of edits of one picture.
+    "image.series",
   ],
   video: [
     "video.cut",
@@ -625,9 +629,9 @@ describe("batch-four tools", () => {
     }
   });
 
-  it("keeps the server-filled aspect param out of what the user sends", () => {
+  it("keeps the server-filled aspect param out of what the user sends, unless the tool offers it as a setting", () => {
     for (const tool of MINI_TOOLS) {
-      if (tool.sourceAspectParam === undefined) continue;
+      if (tool.sourceAspectParam === undefined || tool.id === "image.series") continue;
       expect(toolParamKeys(tool), tool.id).not.toContain(tool.sourceAspectParam);
     }
     const parsed = miniToolRequestSchema.safeParse({

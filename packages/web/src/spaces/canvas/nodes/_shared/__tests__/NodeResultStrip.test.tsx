@@ -419,3 +419,44 @@ describe('NodeResultStrip — draft results (inner#2410, design 5.4)', () => {
     expect(screen.queryByTestId('result-cell-draft')).toBeNull();
   });
 });
+
+// inner#2467: a run may answer up to a hundred pictures.
+describe('NodeResultStrip — many results', () => {
+  const many = (count: number): NodeResultCell[] => Array.from({ length: count }, (_, index) => done(`https://assets.example.test/${String(index)}.png`));
+
+  it('keeps up to eight in one row, with no scroller', () => {
+    mount({ results: many(8) });
+    expect(screen.queryByTestId('node-result-scroll')).toBeNull();
+    expect(screen.getByTestId('node-result-rows')).toHaveClass('flex');
+  });
+
+  it('wraps nine into rows of eight, still with no scroller', () => {
+    mount({ results: many(9) });
+    expect(screen.getByTestId('node-result-rows')).toHaveClass('grid', 'grid-cols-8');
+    expect(screen.queryByTestId('node-result-scroll')).toBeNull();
+  });
+
+  it('scrolls past three rows, the split square staying outside the scroller', () => {
+    const { onPick, onSplit } = mount({ results: many(25) });
+    const scroll = screen.getByTestId('node-result-scroll');
+    expect(scroll).toContainElement(screen.getByTestId('node-result-24'));
+    const split = screen.getByTestId('node-result-split');
+    expect(scroll).not.toContainElement(split);
+
+    fireEvent.click(screen.getByTestId('node-result-24'));
+    fireEvent.click(split);
+
+    expect(onPick).toHaveBeenCalledWith(24);
+    expect(onSplit).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the wheel over the scroller from moving the canvas', () => {
+    mount({ results: many(25) });
+    expect(screen.getByTestId('node-result-scroll').closest('.nowheel')).not.toBeNull();
+  });
+
+  it('draws twenty-four in three rows without a scroller', () => {
+    mount({ results: many(24) });
+    expect(screen.queryByTestId('node-result-scroll')).toBeNull();
+  });
+});

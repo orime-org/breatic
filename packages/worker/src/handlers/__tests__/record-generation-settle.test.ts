@@ -249,3 +249,39 @@ describe("the history rows of a mini-tool run that writes several nodes", () => 
     expect(mockUpdateCredits.mock.calls).toEqual([["task-1", 1.59]]);
   });
 });
+
+// inner#2467: one request answered the whole set, so the run has one version and one charge.
+describe("the history row of a run whose one request made every result", () => {
+  const CHARGED = { ...CTX, metadata: { model: "seedream-v5.5-layer-decomposition", credits: 33.06 } };
+  const cells = Array.from({ length: 23 }, (_, index) => ({ index, status: "done" as const, output: { url: `https://cdn/layer-${String(index)}.png` } }));
+  const node = { nodeId: "node-1", content: "https://cdn/layer-0.png", cells };
+
+  beforeEach(() => mockSettleTaskForNode.mockResolvedValue(undefined));
+
+  it("is one, holding the first result, the whole set and all the run was charged", async () => {
+    await recordGenerationForNodes({} as never, "doc", CHARGED, [node], {});
+
+    expect(mockRecordSuccess).toHaveBeenCalledTimes(1);
+    const [row] = mockRecordSuccess.mock.calls[0]! as [{ content: string; resultIndex: number; metadata: { credits: number; resultIndex: number; results: { status: string; result: { content: string } }[] } }];
+    expect(row.content).toBe("https://cdn/layer-0.png");
+    expect(row.resultIndex).toBe(0);
+    expect(row.metadata.credits).toBe(33.06);
+    expect(row.metadata.resultIndex).toBe(0);
+    expect(row.metadata.results.map((cell) => cell.result.content)).toEqual(cells.map((cell) => cell.output.url));
+  });
+
+  it("hands the node the whole set, showing the first", async () => {
+    await recordGenerationForNodes({} as never, "doc", CHARGED, [node], {});
+
+    const settled = mockSettleTaskForNode.mock.calls[0]?.[2] as { outcome: string; result: { content: string }; results: unknown[] };
+    expect(settled.outcome).toBe("done");
+    expect(settled.result.content).toBe("https://cdn/layer-0.png");
+    expect(settled.results).toHaveLength(23);
+  });
+
+  it("takes the billed total once the cost is known", async () => {
+    await writeBilledHistoryCredits("task-1", { outputs: cells.map((cell) => cell.output), cells }, [], 34.2, ["node-1"]);
+
+    expect(mockUpdateCredits.mock.calls).toEqual([["task-1", 34.2]]);
+  });
+});

@@ -198,6 +198,25 @@ describe('splitNodeResults — no empty row or column before the first result', 
   });
 });
 
+// inner#2467: one run may answer up to a hundred layers, laid out near a square.
+describe('splitNodeResults — how many columns', () => {
+  it.each([[2, 1], [3, 1], [4, 2], [17, 5], [100, 10]])('lays %i pictures out in %i columns, filled row by row', (count, columns) => {
+    const url = (index: number): string => `https://assets.example.test/r${String(index)}.png`;
+    const doc = original(Array.from({ length: count }, (_, index) => done(url(index))));
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = splitByContent(doc);
+    expect(split.size).toBe(count);
+    const placed = Array.from({ length: count }, (_, index) => split.get(url(index))!.abs);
+    expect(new Set(placed.map((at) => at.x)).size).toBe(columns);
+    expect(new Set(placed.map((at) => at.y)).size).toBe(Math.ceil(count / columns));
+    placed.forEach((at, index) => {
+      expect(at).toEqual({ x: placed[index % columns]!.x, y: placed[index - (index % columns)]!.y });
+    });
+  });
+});
+
 describe('splitNodeResults — a sound node (music and sound effects)', () => {
   it('splits four tracks into four sound nodes in one column, each holding its track', () => {
     const track = (content: string): NodeResultCell => ({
