@@ -8,6 +8,7 @@
  * the web app reads its own.
  */
 
+import { matchInterfaceLocale, type InterfaceLocale } from "@breatic/shared";
 import { desktop as en } from "@locales/en.json";
 import { desktop as ja } from "@locales/ja.json";
 import { desktop as ko } from "@locales/ko.json";
@@ -25,18 +26,16 @@ export type DesktopKey = Leaves<typeof en, "desktop">;
 /** Every key with its text. */
 export type DesktopText = Record<DesktopKey, string>;
 
+/** Each interface language's section. */
+const SECTIONS: Record<InterfaceLocale, typeof en> = { en, "zh-CN": zhCN, "zh-TW": zhTW, ja, ko };
+
 /**
  * The section for the operating system's language.
  * @param locale - `app.getLocale()`, e.g. `zh-TW`, `en-US`.
  * @returns The section, English for a language the product does not ship.
  */
 function sectionFor(locale: string): typeof en {
-  const lower = locale.toLowerCase();
-  if (lower === "zh-tw" || lower === "zh-hk" || lower.startsWith("zh-hant")) return zhTW;
-  if (lower.startsWith("zh")) return zhCN;
-  if (lower.startsWith("ja")) return ja;
-  if (lower.startsWith("ko")) return ko;
-  return en;
+  return SECTIONS[matchInterfaceLocale(locale) ?? "en"];
 }
 
 /**

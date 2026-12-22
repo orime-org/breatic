@@ -14,6 +14,7 @@ import { EditorContent, ReactRenderer, useEditor } from '@tiptap/react';
 import { SuggestionPluginKey } from '@tiptap/suggestion';
 import * as Y from 'yjs';
 
+import { setLocale } from '@breatic/shared';
 import {
   MENTION_KIND_ATTR,
   MENTION_THUMBNAIL_ATTR,
@@ -32,6 +33,7 @@ import {
 import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { resetPreviewRecords } from '@web/lib/preview-src';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 /**
  * Mounts a bare editor carrying the ReferenceMention extension configured with
@@ -146,6 +148,17 @@ describe('ReferenceMention — @ suggestion wiring', () => {
       }) => { refId: string }[]
     )({ query: '' });
     expect(items.map((i) => i.refId)).toEqual(['e1', 'e2']);
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', (locale, typed, found) => {
+    setLocale(locale);
+    const pool = CASE_NAMES.map((name) => ({ refId: name, sourceNodeId: name, sourceNodeType: 'text', sourceNodeName: name }));
+    const suggestion = makeReferenceSuggestion({
+      getPool: () => pool as unknown as ReferenceRailItem[],
+      emptyLabel: 'No references',
+    });
+    const items = (suggestion.items as unknown as (input: { query: string }) => ReferenceRailItem[])({ query: typed });
+    expect(items.map((i) => i.refId)).toEqual(found);
   });
 
   // t2i ignores source images, so the `@` picker must not offer image refs

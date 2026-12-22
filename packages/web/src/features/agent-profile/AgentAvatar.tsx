@@ -6,6 +6,7 @@ import * as React from 'react';
 import type { AgentAvatar as AgentAvatarValue, AgentAvatarColor } from '@breatic/shared';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@web/components/ui/avatar';
+import { toUpperCaseInLocale } from '@web/lib/text-case';
 import { cn } from '@web/lib/utils';
 
 /** The avatar token steps an Agent's avatar comes in. */
@@ -52,7 +53,7 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
  */
 function initialOf(name: string | null): string | null {
   const first = GRAPHEMES.segment((name ?? '').trim())[Symbol.iterator]().next();
-  return first.done === true ? null : first.value.segment.toUpperCase();
+  return first.done === true ? null : toUpperCaseInLocale(first.value.segment);
 }
 
 interface AgentAvatarProps {

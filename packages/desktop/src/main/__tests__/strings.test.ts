@@ -12,6 +12,8 @@ describe("desktopText", () => {
     ["zh-CN", "连不上 breatic"],
     ["zh-TW", "連不上 breatic"],
     ["zh-HK", "連不上 breatic"],
+    ["zh-MO", "連不上 breatic"],
+    ["zh-Hans-HK", "连不上 breatic"],
     ["ja", "breatic に接続できません"],
     ["ko-KR", "breatic에 연결할 수 없습니다"],
     ["en-US", "Can't reach breatic"],

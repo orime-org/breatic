@@ -22,7 +22,7 @@
 
 import mjml2html from "mjml";
 import { getMailLayout, runWithLocale, type SendMailOptions } from "@breatic/core";
-import { t, tRich } from "@breatic/shared";
+import { officialSiteLocale, t, tRich } from "@breatic/shared";
 
 const BRAND = "Breatic";
 const SLOGAN = "Create Freely. Collaborate Better";
@@ -171,7 +171,8 @@ function dotted(links: string[]): string {
  */
 function renderPieces(locale: string, spec: MailSpec): RenderedPieces {
   const { siteUrl, siteRootLocale, contactEmail } = getMailLayout();
-  const site = locale === siteRootLocale ? siteUrl : `${siteUrl}/${locale}`;
+  const pages = officialSiteLocale(locale);
+  const site = pages === siteRootLocale ? siteUrl : `${siteUrl}/${pages}`;
   const manualUrl = `${site}/tutorials/`;
   const heading = t(spec.subject.key, spec.subject.params);
   return {

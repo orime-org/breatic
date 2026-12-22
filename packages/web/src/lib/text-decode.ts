@@ -16,6 +16,11 @@ const FALLBACK_BY_LOCALE: Readonly<Record<string, string>> = {
   'zh-TW': 'big5',
   ja: 'shift_jis',
   ko: 'euc-kr',
+  ar: 'windows-1256',
+  ru: 'windows-1251',
+  uk: 'windows-1251',
+  tr: 'windows-1254',
+  th: 'windows-874',
 };
 
 /** What an HTML file declares as its charset, in the bytes before its body. */

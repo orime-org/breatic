@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, expect, it } from 'vitest';
+import { setLocale } from '@breatic/shared';
 import type { PendingProjectInvitationSummary, StudioMemberSummary } from '@breatic/shared';
 
 import {
@@ -9,6 +10,7 @@ import {
   emailsToSend,
 } from '@web/pages/project/chrome/top-bar/invite-candidates';
 import type { Member } from '@web/data/api/members';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 function studioMember(userId: string, name: string, email: string): StudioMemberSummary {
   return { userId, name, email, avatarUrl: null, role: 'guest', addedAt: '2026-12-01T00:00:00.000Z' };
@@ -67,6 +69,18 @@ describe('buildInviteCandidates', () => {
     expect(build('maya').map((r) => r.key)).toEqual(['u-maya']);
     expect(build('ZHOU@').map((r) => r.key)).toEqual(['u-zhou']);
     expect(build('nobody')).toEqual([]);
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', (locale, typed, found) => {
+    setLocale(locale);
+    const studioMembers = CASE_NAMES.map((name, i) => studioMember(`u-${i}`, name, `m${i}@x.test`));
+    expect(build(typed, [], { studioMembers }).map((r) => r.name)).toEqual(found);
+  });
+
+  it('reads an address the same way in every interface language', () => {
+    setLocale('tr');
+    expect(build('LIN@').map((r) => r.key)).toEqual(['u-editor']);
+    expect(build('IRIS@OUTSIDE.TEST').map((r) => r.email)).toEqual(['iris@outside.test']);
   });
 
   it('keeps picked people listed whatever is typed', () => {

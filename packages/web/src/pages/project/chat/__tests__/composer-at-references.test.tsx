@@ -24,6 +24,7 @@ import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
 import { CLIPBOARD_VERSION, serializeClipboard } from '@web/spaces/canvas/node-clipboard';
 import type { TrayItem } from '@web/stores/chat-attachments';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 /** The canvas's clipboard text for one picture node. */
 const CANVAS_TEXT = serializeClipboard({
@@ -121,6 +122,16 @@ describe('@ in the chat box', () => {
 
     await waitFor(() => expect(screen.getByTestId('reference-mention-option-a1')).toHaveTextContent('cover.png'));
     expect(screen.queryByTestId('reference-mention-option-a3')).toBeNull();
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {
+    setLocale(locale);
+    const rows = (): (string | null)[] => screen.queryAllByTestId(/^reference-mention-option-/).map((row) => row.textContent);
+    setup({ attachments: CASE_NAMES.map((name, i) => ({ ...cover, id: `c${i}`, name, chip: { ...cover.chip!, id: `c${i}`, name } })) });
+    type('@');
+    await waitFor(() => expect(rows()).toEqual(CASE_NAMES));
+    type(typed);
+    await waitFor(() => expect(rows()).toEqual(found));
   });
 
   it('says so when nothing is ready to pick', async () => {

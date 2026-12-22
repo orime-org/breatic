@@ -16,6 +16,7 @@ import { BYOK_MODALITIES } from '@web/features/byok/ByokUpstreamTab';
 import { ModelIcon } from '@web/components/ModelIcon';
 import { useTranslation } from '@web/i18n/use-translation';
 import { serverMessage } from '@web/data/api/server-message';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { toast } from '@web/lib/toast';
 
 /** The select value standing for the platform key; never an upstream id. */
@@ -77,8 +78,8 @@ export function ByokModelsTab({
     );
   }
 
-  const needle = query.trim().toLowerCase();
-  const hits = usable.filter((m) => m.label.toLowerCase().includes(needle));
+  const needle = query.trim();
+  const hits = usable.filter((m) => includesIgnoringCase(m.label, needle));
   const rows = hits.filter((m) => m.entry.modality === modality);
 
   return (

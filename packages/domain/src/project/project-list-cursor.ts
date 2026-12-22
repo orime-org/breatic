@@ -19,6 +19,15 @@ const NAME_COLLATIONS = {
   "zh-TW": "zh-Hant-x-icu",
   ja: "ja-x-icu",
   ko: "ko-x-icu",
+  es: "es-x-icu",
+  "pt-BR": "pt-BR-x-icu",
+  de: "de-x-icu",
+  fr: "fr-x-icu",
+  ar: "ar-x-icu",
+  ru: "ru-x-icu",
+  uk: "uk-x-icu",
+  tr: "tr-x-icu",
+  th: "th-x-icu",
 } as const satisfies Record<string, string>;
 
 /** The collation for every other language. */

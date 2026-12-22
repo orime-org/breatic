@@ -12,6 +12,7 @@
 import type { Editor } from '@tiptap/core';
 import type { SuggestionOptions } from '@tiptap/suggestion';
 
+import { includesIgnoringCase } from '@web/lib/text-case';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { referenceMentionContent } from '@web/spaces/canvas/generate/reference-mention';
 import { insertRefusal, REFERENCE_KINDS, type ReferenceUsabilityContext } from '@breatic/shared';
@@ -99,10 +100,9 @@ export function makeReferenceSuggestion(input: {
   const resolveList = (
     query: string,
   ): { items: ReferenceRailItem[]; emptyLabel: string } => {
-    const q = query.toLowerCase();
     const usable = usableRows();
     const items = usable
-      .filter((r) => (r.sourceNodeName || '').toLowerCase().includes(q))
+      .filter((r) => includesIgnoringCase(r.sourceNodeName || '', query))
       .slice(0, 8);
     return { items, emptyLabel: input.emptyLabel };
   };

@@ -10,11 +10,12 @@ import { act, render, waitFor } from '@testing-library/react';
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { mentionMarkdown } from '@breatic/shared';
+import { mentionMarkdown, setLocale } from '@breatic/shared';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
 import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
 import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 const LI = '11111111-1111-4111-8111-111111111111';
 const LX = '22222222-2222-4222-8222-222222222222';
@@ -97,6 +98,15 @@ describe('MentionTextBox', () => {
     await waitFor(() => expect(listed()).toEqual(['Li Yiming', 'Li Xiaohe']));
     type(editor, 'x');
     await waitFor(() => expect(listed()).toEqual(['Li Xiaohe']));
+  });
+
+  it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {
+    setLocale(locale);
+    const { editor } = await mount('', CASE_NAMES.map((name, i) => ({ id: `${i}${LI.slice(1)}`, name, avatarUrl: null, handle: `m${i}` })));
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toEqual(CASE_NAMES));
+    type(editor, typed);
+    await waitFor(() => expect(listed()).toEqual(found));
   });
 
   it('shows each member\'s @handle beside their name, so two of the same name can be told apart (inner#2342 visual 3)', async () => {

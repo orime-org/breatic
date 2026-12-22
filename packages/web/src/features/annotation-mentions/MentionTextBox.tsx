@@ -30,6 +30,7 @@ import { MentionChip, useMentionMembers, type MentionMember } from '@web/feature
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { createLocalUserInputTracker } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { cn } from '@web/lib/utils';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
@@ -138,11 +139,11 @@ interface Wiring {
 function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepListOnScreen: boolean): Extension {
   const suggestion = makeMentionSuggestion<MentionMember>({
     resolveList: (query) => {
-      const q = query.toLowerCase().replace(/\s+/g, '');
+      const q = query.replace(/\s+/g, '');
       // The writer is listed last: mentioning oneself is allowed, and the list's first row is what Enter picks.
       const self = useCurrentUserStore.getState().user?.id;
       const items = live.current.members
-        .filter((m) => m.name.toLowerCase().replace(/\s+/g, '').includes(q))
+        .filter((m) => includesIgnoringCase(m.name.replace(/\s+/g, ''), q))
         .sort((a, b) => Number(a.id === self) - Number(b.id === self));
       return { items, emptyLabel: live.current.emptyLabel };
     },

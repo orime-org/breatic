@@ -26,6 +26,7 @@ vi.mock("ai", async (importOriginal) => ({
 
 import postgres from "postgres";
 import { ConflictError, initCore } from "@breatic/core";
+import { nameCollationFor } from "@breatic/domain";
 import type { StudioProjectSort } from "@breatic/shared";
 import * as projectService from "@server/modules/project/project.service.js";
 
@@ -236,6 +237,32 @@ describe("studio project list — every page together is the sorted list, once e
     });
     const firstLetters = page.items.map((p) => p.name[0]);
     expect(firstLetters.indexOf("Z")).toBeGreaterThan(firstLetters.lastIndexOf("a"));
+  });
+
+  it("names only collations the database has, one for each interface language that has its own", async () => {
+    const locales = ["en", "zh-CN", "zh-TW", "ja", "ko", "es", "pt-BR", "de", "fr", "ar", "ru", "uk", "tr", "th"];
+    const rows = await sql<{ collname: string }[]>`
+      SELECT DISTINCT collname FROM pg_collation WHERE collname = ANY(${locales.map(nameCollationFor)})
+    `;
+    expect(rows.map((r) => r.collname).sort()).toEqual([
+      "ar-x-icu", "de-x-icu", "es-x-icu", "fr-x-icu", "ja-x-icu", "ko-x-icu", "pt-BR-x-icu", "ru-x-icu",
+      "th-x-icu", "tr-x-icu", "uk-x-icu", "und-x-icu", "zh-Hans-x-icu", "zh-Hant-x-icu",
+    ]);
+  });
+
+  it("sorts names by the Turkish alphabet for a Turkish user", async () => {
+    const admin = await insertUser();
+    const studioId = await insertStudio(admin);
+    for (const name of ["iz", "dal", "çam", "hat", "ılık", "cuma"]) {
+      await insertProject(studioId, admin, name, "2026-01-01T00:00:00Z");
+    }
+    const page = await projectService.listByStudioForViewer(studioId, admin, {
+      archived: false,
+      sort: "name",
+      limit: 50,
+      locale: "tr",
+    });
+    expect(page.items.map((p) => p.name)).toEqual(["cuma", "çam", "dal", "hat", "ılık", "iz"]);
   });
 
   it("carries the viewer's open time and the edit time on each row", async () => {

@@ -29,8 +29,9 @@ import type * as requestModule from '@web/data/api/request';
 import type * as toastModule from '@web/lib/toast';
 import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setLocale } from '@breatic/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const { api, toasts } = vi.hoisted(() => ({
@@ -52,6 +53,7 @@ vi.mock('@web/lib/toast', async (importOriginal) => {
 
 import { ByokDialog } from '@web/features/byok/ByokDialog';
 import { ApiException } from '@web/data/api/types';
+import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 /** One upstream the deployment lists. */
 interface Upstream {
@@ -945,6 +947,23 @@ describe('ByokDialog', () => {
 
       expect(within(dialog).getByTestId('byok-model-nano-banana-pro')).toBeInTheDocument();
       expect(within(dialog).queryByTestId('byok-model-seedream-5')).toBeNull();
+    });
+
+    it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {
+      const user = userEvent.setup();
+      const choices = Object.fromEntries(CASE_NAMES.map((name) => [name, ['wavespeed']]));
+      const image = CASE_NAMES.map((name) => entry(name, name, 'image', ['wavespeed']));
+      serve(view({ keys: [WAVESPEED_KEY], models: [], choices }), { ...CATALOG, image, video: [], total: image.length });
+      const dialog = await mount();
+      await openModels(user, dialog);
+      const shown = (): (string | undefined)[] => within(dialog).queryAllByTestId(/^byok-model-/).map((row) => row.dataset.testid?.replace('byok-model-', ''));
+      await waitFor(() => expect(shown()).toEqual(CASE_NAMES));
+      const search = within(dialog).getByPlaceholderText('Search models');
+
+      act(() => setLocale(locale));
+      fireEvent.change(search, { target: { value: typed } });
+
+      expect(shown()).toEqual(found);
     });
 
     it('names each model the way the generation panel does, searches that name and says it when saved', async () => {

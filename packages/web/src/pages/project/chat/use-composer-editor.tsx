@@ -21,6 +21,7 @@ import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { makeMentionSuggestion } from '@web/features/reference-mention/mention-suggestion';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { useTranslation } from '@web/i18n/use-translation';
+import { includesIgnoringCase } from '@web/lib/text-case';
 import { AttachmentKindIcon } from '@web/pages/project/chat/AttachmentChip';
 import { attachmentLabel } from '@web/pages/project/chat/attachment-label';
 import { chatReferenceContent } from '@web/pages/project/chat/chat-reference';
@@ -95,9 +96,8 @@ export function useComposerEditor(input: ComposerEditorInput): Editor | null {
           suggestion: makeMentionSuggestion<TrayItem>({
             resolveList: (query) => {
               const ready = live.current.attachments.filter((a) => a.status === 'ready');
-              const q = query.toLowerCase();
               return {
-                items: ready.filter((a) => labelOf(a).toLowerCase().includes(q)),
+                items: ready.filter((a) => includesIgnoringCase(labelOf(a), query)),
                 emptyLabel: t('chat.composer.atEmpty'),
               };
             },

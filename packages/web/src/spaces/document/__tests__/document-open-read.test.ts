@@ -76,6 +76,15 @@ describe('fallbackEncodingFor', () => {
     ['ja', 'shift_jis'],
     ['ko', 'euc-kr'],
     ['en', 'windows-1252'],
+    ['es', 'windows-1252'],
+    ['pt-BR', 'windows-1252'],
+    ['de', 'windows-1252'],
+    ['fr', 'windows-1252'],
+    ['ar', 'windows-1256'],
+    ['ru', 'windows-1251'],
+    ['uk', 'windows-1251'],
+    ['tr', 'windows-1254'],
+    ['th', 'windows-874'],
   ] as const)('gives %s the default the HTML standard names: %s', (locale, encoding) => {
     expect(fallbackEncodingFor(locale)).toBe(encoding);
   });
@@ -97,6 +106,18 @@ describe('decodeText', () => {
     [BIG5_ZHONGWEN, 'big5', '中文'],
   ] as const)('falls back to the interface language\'s encoding when the bytes are not UTF-8 (%#)', (bytes, fallback, text) => {
     expect(decodeText(bytes, { fallback })).toBe(text);
+  });
+
+  // Each as a Windows program saved it before UTF-8, which none of them is valid in.
+  it.each([
+    ['fr', [0x9c, 0x75, 0x76, 0x72, 0x65], 'œuvre'],
+    ['ar', [0xd3, 0xe1, 0xc7, 0xe3], 'سلام'],
+    ['ru', [0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2], 'Привет'],
+    ['uk', [0xaf, 0xe6, 0xe0, 0xea], 'Їжак'],
+    ['tr', [0xfd, 0xfe, 0xfd, 0xf0], 'ışığ'],
+    ['th', [0xe4, 0xb7, 0xc2], 'ไทย'],
+  ] as const)('reads a file with no stated encoding as a user of %s saved it', (locale, bytes, text) => {
+    expect(decodeText(new Uint8Array(bytes), { fallback: fallbackEncodingFor(locale) })).toBe(text);
   });
 
   it('follows the charset an HTML file declares', () => {
