@@ -124,6 +124,21 @@ describe("noticing a change", () => {
     expect(beginStore(DOC).onlySystem).toBe(false);
   });
 
+  it("stores an update relayed from another instance without calling it an edit, which that instance does (inner#2379)", async () => {
+    const [there, here] = [new Y.Doc(), new Y.Doc()];
+    await createChangeTrackingExtension().afterLoadDocument({ documentName: DOC, document: here });
+    // As @hocuspocus/extension-redis applies it: the origin it had there is gone.
+    there.on("update", (update: Uint8Array) => Y.applyUpdate(here, update, { source: "redis" }));
+
+    there.transact(() => there.getMap("meta").set("format", 2), ON_LOAD_UPGRADE_ORIGIN);
+    there.getText("body").insert(0, "typed on the other instance");
+
+    expect(hasUnsavedContent(DOC)).toBe(true);
+    expect(beginStore(DOC).onlySystem).toBe(true);
+    here.getText("body").insert(0, "typed here");
+    expect(beginStore(DOC).onlySystem).toBe(false);
+  });
+
   it("still counts when a higher-priority extension aborts the onChange chain", async () => {
     const hocuspocus = serverWith("onChange");
     const client = await connectLiveClient(hocuspocus, DOC);

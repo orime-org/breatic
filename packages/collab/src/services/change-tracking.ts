@@ -26,6 +26,7 @@
  * below is what keeps that reach from being cut off the same way.
  */
 
+import { isTransactionOrigin } from "@hocuspocus/server";
 import type * as Y from "yjs";
 import { isAssetMediaFill } from "@collab/services/asset-media.js";
 import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
@@ -103,14 +104,17 @@ export function createChangeTrackingExtension(): ChangeTrackingExtension {
       stopWatching(documentName);
 
       /**
-       * Count one update against this document, whatever produced it.
+       * Count one update against this document, whatever produced it. An
+       * update another instance relayed is stored here too, and the instance
+       * it was made on says whether it was an edit.
        * @param _update - The update.
        * @param origin - Its origin.
        * @param _doc - The document.
        * @param transaction - What it changed.
        */
       const handler: UpdateHandler = (_update, origin, _doc, transaction): void => {
-        noteDocumentChange(documentName, origin === ON_LOAD_UPGRADE_ORIGIN || isAssetMediaFill(transaction) ? "system" : "edit");
+        const relayed = isTransactionOrigin(origin) && origin.source === "redis";
+        noteDocumentChange(documentName, relayed || origin === ON_LOAD_UPGRADE_ORIGIN || isAssetMediaFill(transaction) ? "system" : "edit");
       };
       document.on("update", handler);
       watching.set(documentName, { document, handler });

@@ -248,8 +248,9 @@ export function createPersistenceExtension(
         // A Space's content changed and landed: the project was edited. The
         // meta document is left out because the server writes it on its own
         // (presence, the editor vocabulary); a Space change on meta is
-        // recorded where it is published (`space-rpc.ts`). What we
-        // wrote on our own is nobody's edit (inner#2379).
+        // recorded where it is published (`space-rpc.ts`). What we wrote on
+        // our own is nobody's edit, and one another instance relayed is
+        // recorded there (inner#2379).
         const parsed = parseDocName(documentName);
         if (parsed !== null && parsed.kind !== "meta" && !ticket.onlySystem) recordEdit(parsed.projectId);
       } catch (err) {

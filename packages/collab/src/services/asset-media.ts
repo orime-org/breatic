@@ -45,9 +45,8 @@ export function fillAssetMedia(doc: Y.Doc, { content, media }: Pick<AssetMediaEv
 }
 
 /**
- * Whether a transaction did only what {@link fillAssetMedia} does. Told by
- * what it changed, not by who made it, so an instance the update was relayed
- * to knows it too; whatever else writes one of these fields on a node also
+ * Whether a transaction did only what {@link fillAssetMedia} does, told by
+ * what it changed: whatever else writes one of these fields on a node also
  * writes the content they describe.
  * @param transaction - The transaction, once applied.
  * @returns True when it changed only these fields of canvas nodes.

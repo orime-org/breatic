@@ -79,9 +79,10 @@ const generation = new Map<string, number>();
 /**
  * Record that a document changed, whatever the origin of the update.
  * @param documentName - Full Yjs document name.
- * @param change - `system` for what we write on our own, a file's media filled
- *   in after its upload or the format upgrade a load makes (inner#2379), which
- *   is stored like any change but is nobody's edit.
+ * @param change - `system` for what is stored like any change but is no edit
+ *   made here (inner#2379): what we write on our own, a file's media filled in
+ *   after its upload or the format upgrade a load makes, and what another
+ *   instance relayed, which counts its own edits.
  */
 export function noteDocumentChange(documentName: string, change: "edit" | "system" = "edit"): void {
   const count = (changeCount.get(documentName) ?? 0) + 1;
@@ -104,7 +105,7 @@ export interface StoreTicket {
   covered: number;
   /** Which lifetime of this document the write belongs to. */
   generation: number;
-  /** Whether all the write adds is what we wrote on our own. */
+  /** Whether the write adds no edit made on this instance. */
   onlySystem: boolean;
 }
 
