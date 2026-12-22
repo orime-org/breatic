@@ -581,6 +581,7 @@ describe("migration 0165", () => {
       document: await given(owner, SETTLED, { mime: "application/pdf" }),
       deleted: await given(owner, SETTLED),
       segment: await given(owner, SETTLED, { width: 1, height: 1, duration: 1 }),
+      attachment: await given(owner, SETTLED),
       covered: await given(owner, SETTLED, { width: 1, height: 1, duration: 1 }),
     };
     await sql`UPDATE studio_assets SET deleted_at = now() WHERE id = ${rows.deleted.id}`;
@@ -588,13 +589,17 @@ describe("migration 0165", () => {
     await sql`
       INSERT INTO upload_grants (user_id, studio_id, storage_key, declared_size, expires_at, project_id, derived)
       VALUES (${owner.userId}, ${owner.studioId}, ${rows.segment.storage_key}, 1, now(), ${owner.projectId}, true)`;
+    // What the browser sends for a file attached to the Agent chat: a byproduct too, but one with a name.
+    await sql`
+      INSERT INTO upload_grants (user_id, studio_id, storage_key, declared_size, expires_at, project_id, derived, filename)
+      VALUES (${owner.userId}, ${owner.studioId}, ${rows.attachment.storage_key}, 1, now(), ${owner.projectId}, true, 'clip.mp4')`;
 
     const statement = readFileSync(MIGRATION, "utf-8").split("--> statement-breakpoint").find((part) => /^UPDATE "studio_assets"/m.test(part))!;
     await sql.unsafe(statement);
 
     const owed = [];
     for (const [name, row] of Object.entries(rows)) if ((await stateOf(row.id)).due !== null) owed.push(name);
-    expect(owed.sort()).toEqual(["coverless", "film", "picture", "sound"]);
+    expect(owed.sort()).toEqual(["attachment", "coverless", "film", "picture", "sound"]);
   });
 });
 

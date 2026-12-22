@@ -16,7 +16,8 @@ CREATE INDEX IF NOT EXISTS "studio_assets_media_read_due_idx"
 
 -- The rows already without their media are read again, a batch a minute: any
 -- picture, film or sound with no number at all, and any film with no cover.
--- A segment cut for long-media understanding is shown nowhere and has none.
+-- A segment cut for long-media understanding is shown nowhere and has none;
+-- unlike a browser's upload, its grant names no file.
 UPDATE "studio_assets" AS a SET "media_read_due_at" = now()
 WHERE a."deleted_at" IS NULL
   AND (
@@ -26,5 +27,5 @@ WHERE a."deleted_at" IS NULL
   AND NOT EXISTS (
     SELECT 1 FROM "upload_grants" g
     WHERE g."storage_key" = a."storage_key" AND g."derived" IS TRUE
-      AND g."asset_source" IS NULL AND g."generation_task_id" IS NULL
+      AND g."asset_source" IS NULL AND g."generation_task_id" IS NULL AND g."filename" IS NULL
   );
