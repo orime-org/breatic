@@ -799,23 +799,26 @@ export async function setConversationModel(
  * user's pick, written by the pick alone; a message writes it only where
  * the conversation has none the deployment lists, and only while it still holds
  * what was read. A message from a page whose pick is still being saved carries
- * the model it showed, and must not undo that pick.
+ * the model it showed, and must not undo that pick. A page left open over a
+ * release may send a model no longer listed: the conversation's own model,
+ * which the release moved, then answers.
  * @param conversation - The conversation, already checked writable.
  * @param userId - The user.
  * @param requested - The model the page sent; absent from a page that predates the picker.
  * @returns The model id.
- * @throws {ValidationError} When the page sent a model the deployment no longer lists.
+ * @throws {ValidationError} When the deployment lists neither the model the page sent nor the conversation's own.
  */
 export async function modelForMessage(
   conversation: ConversationEntity,
   userId: string,
   requested: string | undefined,
 ): Promise<string> {
+  const own = listedModel(conversation.agentModel);
   const model =
     requested === undefined
       ? resolveAgentModel(conversation.agentModel, await userRepo.getAgentModel(userId))
-      : assertListed(requested);
-  if (listedModel(conversation.agentModel) === undefined) {
+      : (listedModel(requested) ?? own ?? assertListed(requested));
+  if (own === undefined) {
     await conversationRepo.setAgentModel(conversation.id, model.id, { ifStill: { agentModel: conversation.agentModel } });
   }
   return model.id;

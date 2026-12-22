@@ -8,8 +8,9 @@
  * starts on the model the member last picked, and so does a conversation from
  * before the picker until its next message writes one. A pick is checked like
  * a rename: this member's conversation, in this Project, not deleted. A model
- * the deployment no longer lists is refused when sent (422, the code every
- * refused value gets here), and skipped when read.
+ * the deployment no longer lists is skipped when read; sent with a message, it
+ * gives way to the conversation's own model, and is refused (422, the code
+ * every refused value gets here) when that one is not listed either.
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
@@ -271,9 +272,25 @@ describe("PUT /chat/conversations/:id/model", () => {
 });
 
 describe("POST /chat/message with a model", () => {
-  it("refuses a model the deployment does not list, with the member's sentence, and stores no message", async () => {
+  it("runs a model no longer listed on the conversation's own, as a page left open over a release sends it", async () => {
+    const { conversationService } = await import("@server/modules");
     const member = await seedMember();
     const first = await open(member);
+    const own = (await stored(member, first.id)).conversation;
+    await sql`UPDATE users SET agent_model = ${OPUS.id} WHERE id = ${member.userId}`;
+    const read = await conversationService.assertWritable(first.id, member.userId, member.projectId);
+
+    const answeredBy = await conversationService.modelForMessage(read, member.userId, "retired/model");
+
+    expect(own).not.toBe(OPUS.id);
+    expect(answeredBy).toBe(own);
+    expect(await stored(member, first.id)).toEqual({ conversation: own, user: OPUS.id });
+  });
+
+  it("refuses a model the deployment does not list when the conversation's own is not listed either, with the member's sentence, and stores no message", async () => {
+    const member = await seedMember();
+    const first = await open(member);
+    await sql`UPDATE conversations SET agent_model = 'retired/other' WHERE id = ${first.id}`;
 
     const res = await sendAndRead(app, member.cookie, {
       project_id: member.projectId,
