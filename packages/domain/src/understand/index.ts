@@ -39,6 +39,7 @@ export { readingLimitsUntil } from "@domain/understand/limits-until.js";
 export {
   AUDIO_FORMAT_NAMES,
   IMAGE_FORMAT_NAMES,
+  LongMediaProcessingFailed,
   MediaUnavailable,
   UNDERSTAND_PINS,
   UnderstandRefused,
@@ -62,6 +63,7 @@ export type {
 export type {
   Media,
   MediaKind,
+  LongMediaFailureReason,
   RefusalKind,
   UnavailableKind,
   UnderstandAnswer,

@@ -26,9 +26,8 @@ export interface LongMediaJobState {
 export type LongMediaJobEvent =
   | { type: "start" }
   | { type: "probeOk" }
-  | { type: "planAck"; hasRunnableSegments: boolean }
+  | { type: "planAck" }
   | { type: "containerStarted" }
-  | { type: "needNode" }
   | { type: "seal"; complete: boolean }
   | { type: "retryMedia" }
   | { type: "fatal" }
@@ -101,21 +100,16 @@ export function transitionLongMediaJob(
       return state.phase === "probing"
         ? advance(state, { phase: "planning" }, state.activeContainer ? ["stopContainer"] : [])
         : stay(state);
-    case "planAck":
-      return state.phase === "planning" || state.phase === "running"
-        ? advance(
-            state,
-            { phase: "running" },
-            event.hasRunnableSegments && !state.activeContainer ? ["startMediaAttempt"] : [],
-          )
-        : stay(state);
+    case "planAck": {
+      const startContainer = !state.activeContainer;
+      if (state.phase === "planning") return advance(state, { phase: "running" }, startContainer ? ["startMediaAttempt"] : []);
+      // Every `/run` acknowledges the plan again. On a running job that changes nothing unless the container must
+      // start: a new version would write a completion message that wakes the waiter into another `/run` (inner#2457).
+      return state.phase === "running" && startContainer ? advance(state, {}, ["startMediaAttempt"]) : stay(state);
+    }
     case "containerStarted":
       return state.phase === "probing" || state.phase === "running"
         ? advance(state, { activeContainer: true })
-        : stay(state);
-    case "needNode":
-      return state.phase === "running"
-        ? advance(state, { phase: "planning" }, state.activeContainer ? ["stopContainer"] : [])
         : stay(state);
     case "seal":
       return event.complete && (state.phase === "planning" || state.phase === "running") && !state.activeContainer

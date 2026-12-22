@@ -7,6 +7,7 @@ import {
   computeLongMediaInputsDigest,
   computeLongMediaJobRequestDigest,
   httpRequest,
+  LongMediaPlanTooLongError,
   planLongMediaSegments,
   type LongMediaJobPayload,
   type LongMediaPlanRequest,
@@ -17,6 +18,7 @@ import {
 import { applyIngestReport } from "@domain/asset/ingest-report.service.js";
 import { issueGrant, voidGrant } from "@domain/asset/upload-grant.repo.js";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
+import { LongMediaProcessingFailed, type LongMediaFailureFacts } from "@domain/understand/types.js";
 
 /** A measured and registered output segment in source-time order. */
 export interface RegisteredLongMediaSegment {
@@ -25,6 +27,24 @@ export interface RegisteredLongMediaSegment {
   sizeBytes: number;
   startUs: string;
   endUs: string;
+}
+
+/**
+ * How long a video segment is: the longest whole number of seconds whose worst-case size fits the byte limit once the
+ * headroom is set aside. A segment holds one video stream at most `video_max_bitrate` with a decoder buffer of
+ * `video_buffer_bits` and one audio track at `video_audio_bitrate`, so its size is bounded before it is encoded.
+ * @param limitBytes - The largest segment one request carries.
+ * @param config - The long-media configuration.
+ * @returns The segment length in seconds.
+ * @throws {RangeError} When not even one second fits, which only a misconfiguration does.
+ */
+function videoSegmentSeconds(limitBytes: number, config: ReturnType<typeof getUnderstandConfig>["long_media"]): number {
+  const budgetBits = limitBytes * 8 * (1 - config.segment_headroom_ratio) - config.video_buffer_bits;
+  const seconds = Math.floor(budgetBits / (config.video_max_bitrate + config.video_audio_bitrate));
+  if (!Number.isSafeInteger(seconds) || seconds < 1) {
+    throw new RangeError("The long-media byte limit cannot hold one second of video at the configured rates.");
+  }
+  return seconds;
 }
 
 /** One step of the durable long-media Container protocol. */
@@ -86,6 +106,31 @@ interface LongMediaSegmentSnapshot {
 }
 
 /**
+ * Say why the Worker refused a split, from the job as it stands after the refusal: a job past its time or ending is
+ * refused for that reason, and only a split refused while the job still runs is a fault of ours (inner#2457).
+ * @param job - The job read after the refusal.
+ * @param segments - The segments read after the refusal.
+ * @param facts - What the log records about the refusal.
+ * @returns The failure to throw.
+ */
+function refusedSplit(
+  job: LongMediaJobSnapshot,
+  segments: readonly LongMediaSegmentSnapshot[],
+  facts: LongMediaFailureFacts,
+): LongMediaProcessingFailed {
+  if (job.phase === "expired" || job.terminalIntent === "expired" || Date.now() >= job.deadlineAt) {
+    return new LongMediaProcessingFailed("job_expired", facts);
+  }
+  if (job.terminalIntent !== null || job.phase === "failed" || job.phase === "cancelled" || job.phase === "done") {
+    return new LongMediaProcessingFailed(
+      segments.some((segment) => segment.status === "failed") ? "segment_failed" : "job_failed",
+      facts,
+    );
+  }
+  return new LongMediaProcessingFailed("split_rejected", facts);
+}
+
+/**
  * Advance the durable Container job without holding a worker slot while it runs.
  * @param input - The registered source and the caller's operation ownership.
  * @returns Pending until every canonical segment is registered, then the ordered assets.
@@ -97,6 +142,7 @@ export async function advanceLongMediaSegmentation(
   input.signal?.throwIfAborted();
   const config = getUnderstandConfig().long_media;
   const segmentLimit = Math.min(config.max_segment_bytes, input.maxSourceBytes);
+  const videoCoreSeconds = videoSegmentSeconds(segmentLimit, config);
   if (input.source.sizeBytes > config.max_source_bytes) {
     throw new RangeError("The source exceeds the configured long-media byte limit.");
   }
@@ -127,13 +173,17 @@ export async function advanceLongMediaSegmentation(
       videoCrf: config.video_crf,
       videoAudioCodec: config.video_audio_codec,
       videoAudioBitrate: config.video_audio_bitrate,
+      videoMaxLongSide: config.video_max_long_side,
+      videoMaxShortSide: config.video_max_short_side,
+      videoMaxBitrate: config.video_max_bitrate,
+      videoBufferBits: config.video_buffer_bits,
     },
     limitsSnapshot: {
       maxSourceBytes: config.max_source_bytes,
       maxSources: config.max_sources,
       maxSegmentBytes: segmentLimit,
       audioCoreSeconds: config.audio_core_seconds,
-      videoCoreSeconds: config.video_core_seconds,
+      videoCoreSeconds,
       maxActiveLeaves: config.max_active_leaves,
       maxConcurrentSegments: config.max_concurrent_encoders,
     },
@@ -151,24 +201,29 @@ export async function advanceLongMediaSegmentation(
   }, { replaySafe: true, timeoutMs: 10_000 });
   const job = await jsonResponse<LongMediaJobSnapshot>(jobResponse, "submit long-media job");
   input.signal?.throwIfAborted();
-  if (["failed", "cancelled", "expired"].includes(job.phase)) {
-    throw new Error(`The long-media Container job ended as ${job.phase}.`);
-  }
+  if (job.phase === "expired") throw new LongMediaProcessingFailed("job_expired");
+  if (job.phase === "failed" || job.phase === "cancelled") throw new LongMediaProcessingFailed("job_failed");
 
   const probeResponse = await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}/probe`, "GET", headers, undefined, input.signal);
   if (probeResponse.status === 404) return { kind: "pending" };
   const probe = await jsonResponse<LongMediaProbeReport>(probeResponse, "read long-media probe");
   const mediaInput = probe.mediaInputs[0];
   if (mediaInput === undefined) throw new Error("The long-media probe returned no source file.");
-  const planned = planLongMediaSegments([{
-    mediaInputId: mediaInput.mediaInputId,
-    descriptor: mediaInput.descriptor,
-    sourceRange: mediaInput.sourceRange,
-  }], {
-    audioCoreSeconds: config.audio_core_seconds,
-    videoCoreSeconds: config.video_core_seconds,
-    maxActiveLeaves: config.max_active_leaves,
-  });
+  let planned: ReturnType<typeof planLongMediaSegments>;
+  try {
+    planned = planLongMediaSegments([{
+      mediaInputId: mediaInput.mediaInputId,
+      descriptor: mediaInput.descriptor,
+      sourceRange: mediaInput.sourceRange,
+    }], {
+      audioCoreSeconds: config.audio_core_seconds,
+      videoCoreSeconds,
+      maxActiveLeaves: config.max_active_leaves,
+    });
+  } catch (err) {
+    if (err instanceof LongMediaPlanTooLongError) throw new LongMediaProcessingFailed("too_long");
+    throw err;
+  }
   const inputsDigest = await computeLongMediaInputsDigest(input.source.sha256, config.profile_version, probe.mediaInputs);
   let segments = await readSegments(baseUrl, jobId, headers, input.signal);
   if (segments.length === 0) {
@@ -194,16 +249,16 @@ export async function advanceLongMediaSegmentation(
     if (segments.length === 0) throw new Error("The long-media root plan was not persisted.");
   }
 
-  if (segments.some((segment) => segment.status === "failed")) {
-    throw new Error("A required long-media segment failed.");
-  }
+  if (segments.some((segment) => segment.status === "failed")) throw new LongMediaProcessingFailed("segment_failed");
   const oversize = segments.filter((segment) => segment.status === "oversize");
   let manifestRevision = 1 + (segments.length - planned.length) / 2;
-  // A split while the container runs stops it first (inner#2072 design 4.5); the
-  // stopped message wakes this caller, whose next round posts /run.
-  let containerStopping = false;
+  // A split lands while the job runs; the `/run` below hands the halves to the container (inner#2457).
+  const active = segments.filter((segment) => segment.status !== "superseded");
+  let activeSegments = active.length;
   for (const parent of oversize) {
     input.signal?.throwIfAborted();
+    // A split replaces one segment with two; past the job's budget the Worker refuses it as invalid.
+    if (activeSegments + 1 > config.max_active_leaves) throw new LongMediaProcessingFailed("too_long");
     const children = bisectSegment(parent);
     const grants = await createSegmentGrants(input, children, segmentLimit, input.signal);
     const replacement: LongMediaPlanRequest = {
@@ -222,20 +277,27 @@ export async function advanceLongMediaSegmentation(
       if (input.signal?.aborted) await voidSegmentGrants(grants);
       throw err;
     });
-    if (planResponse.status !== 409) {
-      const answer = await jsonResponse<{ containerRunning?: boolean }>(planResponse, "write long-media split plan");
-      if (answer.containerRunning === true) containerStopping = true;
-    } else {
+    if (planResponse.status === 409 || planResponse.status === 400) {
+      const answer = await planResponse.json().then((body: { kind?: unknown }) => body.kind, () => undefined);
       const latest = await readSegments(baseUrl, jobId, headers, input.signal);
       if (!latest.some((segment) => segment.id === parent.id && segment.status === "superseded")) {
-        throw new Error("The long-media split plan conflicted before its parent was replaced.");
+        const jobNow = await jsonResponse<LongMediaJobSnapshot>(
+          await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}`, "GET", headers, undefined, input.signal),
+          "read long-media job",
+        );
+        throw refusedSplit(jobNow, latest, {
+          answer: typeof answer === "string" ? answer : "unreadable",
+          phase: jobNow.phase,
+          revision: manifestRevision,
+        });
       }
+    } else {
+      await jsonResponse<unknown>(planResponse, "write long-media split plan");
+      activeSegments += 1;
     }
     manifestRevision += 1;
   }
 
-  if (containerStopping) return { kind: "pending" };
-  const active = segments.filter((segment) => segment.status !== "superseded");
   if (active.some((segment) => segment.status === "planned" || segment.status === "paused" || segment.status === "oversize")) {
     const runResponse = await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}/run`, "POST", headers, {}, input.signal);
     await jsonResponse<unknown>(runResponse, "start long-media segments");

@@ -63,6 +63,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 import {
   createUsageRecorder,
   handOffLookups,
+  LongMediaProcessingFailed,
   MediaUnavailable,
   UnderstandRefused,
   understandMediaAt,
@@ -245,6 +246,25 @@ describe("running one understand task", () => {
       ]),
     );
     expect(understandMediaAt).not.toHaveBeenCalled();
+  });
+
+  it("inner#2457: lets a long-media processing failure through to be read as the node's reason, and keeps a failed call to ingest internal", async () => {
+    vi.mocked(assetService.resolveOwnerStudioId).mockResolvedValue("studio-1");
+    vi.mocked(assetRepo.findLiveByKeyInStudio).mockResolvedValue({
+      storageKey: "audio/source.wav",
+      contentHash: "a".repeat(64),
+      sizeBytes: 30_000_000,
+      mimeType: "audio/wav",
+    } as Awaited<ReturnType<typeof assetRepo.findLiveByKeyInStudio>>);
+    const execution = { taskId: "task-1", projectId: "project-1", actorUserId: "user-1", waiter: { queue: "tasks", jobId: "task-1" } };
+    const failed = new LongMediaProcessingFailed("segment_failed");
+    vi.mocked(advanceLongMediaSegmentation).mockRejectedValueOnce(failed);
+    await expect(runUnderstand({ ...PARAMS, source_type: "audio", source_mime_type: "audio/wav" }, recorder(), DEADLINE_AT, execution))
+      .rejects.toBe(failed);
+
+    vi.mocked(advanceLongMediaSegmentation).mockRejectedValueOnce(new Error("Could not start long-media segments: ingest answered 503."));
+    await expect(runUnderstand({ ...PARAMS, source_type: "audio", source_mime_type: "audio/wav" }, recorder(), DEADLINE_AT, execution))
+      .rejects.toMatchObject({ name: "ContainerJobFailed", reason: "internal" });
   });
 
   it("names the upstream that billed the reading, which the charge names", async () => {

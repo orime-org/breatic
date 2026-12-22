@@ -11,9 +11,9 @@
  * vocabularies meet here and nowhere else.
  */
 
-import { LongMediaBatchFailureError, MediaUnavailable, ModelStopped, UnderstandRefused } from "@breatic/domain";
+import { LongMediaBatchFailureError, LongMediaProcessingFailed, MediaUnavailable, ModelStopped, UnderstandRefused } from "@breatic/domain";
 import { UnderstandInterrupted } from "@breatic/provider";
-import type { RefusalKind, UnavailableKind } from "@breatic/domain";
+import type { LongMediaFailureReason, RefusalKind, UnavailableKind } from "@breatic/domain";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { accountKeyFailureIn } from "@breatic/provider";
@@ -52,6 +52,15 @@ const REFUSAL_AS: Readonly<Record<RefusalKind, TaskFailureReason>> = {
   unfetchable: "source_unreachable",
   deployment: "internal",
   transient: "internal",
+};
+
+/** Why a long-media job could not process the file, as the node's reason (inner#2457). */
+const LONG_MEDIA_FAILURE_AS: Readonly<Record<LongMediaFailureReason, TaskFailureReason>> = {
+  segment_failed: "tool_failed",
+  job_failed: "tool_failed",
+  job_expired: "expired",
+  split_rejected: "internal",
+  too_long: "tool_failed",
 };
 
 /**
@@ -142,7 +151,9 @@ export function settlesNow(err: unknown, reading: boolean): boolean {
     err instanceof MediaUnavailable ||
     err instanceof UnderstandRefused ||
     err instanceof UnderstandInterrupted ||
-    err instanceof LongMediaBatchFailureError
+    err instanceof LongMediaBatchFailureError ||
+    // A long-media job that could not process the file ends the same way on a rerun (inner#2457).
+    err instanceof LongMediaProcessingFailed
   ) return true;
   // The same output allowance applies on the next attempt.
   if (err instanceof CutShort) return true;
@@ -164,6 +175,9 @@ export function understandFailureCode(err: unknown): TaskFailureReason {
   if (err instanceof TranscriptionBlocked) return "declined";
   if (err instanceof StoppedPartWay) return "internal";
   if (err instanceof AnsweredNothing) return "no_result";
+  // A long-media job that could not process the file says so; one that ran out of time says that; a refused split
+  // is ours (inner#2457).
+  if (err instanceof LongMediaProcessingFailed) return LONG_MEDIA_FAILURE_AS[err.reason];
   // Something on our side broke, and which part is in the log rather than on
   // the node: a user has the same thing to do either way.
   return "internal";

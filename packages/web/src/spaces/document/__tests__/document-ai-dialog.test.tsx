@@ -964,15 +964,15 @@ describe('the preview', () => {
     await streams(call, ['A line.\n\n| Shot | Size |\n| --- | --- |\n| 1 | Wide |'], true);
 
     const preview = screen.getByTestId('doc-ai-preview');
+    // The table joins the frame first and moves into the scroll viewport when React commits it (inner#2100).
     await waitFor(() => {
-      expect(preview.querySelector('table')).not.toBeNull();
+      expect(preview.querySelector('.doc-table-scroller [data-radix-scroll-area-viewport] table')).not.toBeNull();
     });
     const table = preview.querySelector('table')!;
     const frame = table.closest('.doc-table');
     expect(frame).not.toBeNull();
     expect(frame!.getAttribute('data-node-type')).toBe('docTable');
     expect(table.hasAttribute('data-node-type')).toBe(false);
-    expect(table.closest('.doc-table-scroller [data-radix-scroll-area-viewport]')).not.toBeNull();
     expect(preview.textContent).toContain('A line.');
   });
 

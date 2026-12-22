@@ -130,6 +130,7 @@ vi.mock("@breatic/domain", async () => ({
     }
   },
   LongMediaBatchFailureError: class extends Error {},
+  LongMediaProcessingFailed: class extends Error {},
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 }),
   UNDERSTAND_PINS: {},
   extractPromptText: vi.fn(),

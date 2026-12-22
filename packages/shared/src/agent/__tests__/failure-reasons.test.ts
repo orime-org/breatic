@@ -57,10 +57,12 @@ const REASONS = [
   "ourFault",
   // The payer's own key failed (inner#1953).
   "accountKey",
+  // A long video or audio could not be processed (inner#2457).
+  "mediaProcessingFailed",
 ];
 
 describe("the reasons a user is shown", () => {
-  it("are the twenty-four causes, each its own key, beside the line for a stop", () => {
+  it("are the twenty-five causes, each its own key, beside the line for a stop", () => {
     const { stopped, ...reasons } = FAILURE_LINES;
     expect(Object.keys(reasons).sort()).toEqual([...REASONS].sort());
     expect(Object.values(reasons)).toEqual(Object.keys(reasons).map((key) => `chat.tool.failure.${key}`));

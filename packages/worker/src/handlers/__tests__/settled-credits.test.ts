@@ -153,6 +153,7 @@ vi.mock("@breatic/domain", async () => ({
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},
   LongMediaBatchFailureError: class extends Error {},
+  LongMediaProcessingFailed: class extends Error {},
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), recordModelCall: vi.fn(), awaitingLookup: () => h.readingLookups.value, settle: async () => h.readingCredits.value }),
   UNDERSTAND_PINS: { model: "google/gemini-3.8-flash" },
   extractPromptText: vi.fn(),

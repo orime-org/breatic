@@ -53,6 +53,18 @@ export interface LongMediaPlannedSegment {
   decode: MediaCoreInterval;
 }
 
+/** A source needs more segments than one job may hold: it is longer than long-media reading supports. */
+export class LongMediaPlanTooLongError extends RangeError {
+  /**
+   * Build one.
+   * @returns The error.
+   */
+  constructor() {
+    super("The long media plan exceeds the source segment limit.");
+    this.name = "LongMediaPlanTooLongError";
+  }
+}
+
 /**
  * Plan contiguous source-time cores for one complete media file.
  *
@@ -61,7 +73,8 @@ export interface LongMediaPlannedSegment {
  * @param inputs - The single probe-derived source file.
  * @param limits - The immutable operation processing limits.
  * @returns Ordered leaves whose cores exactly cover each input range.
- * @throws {RangeError} when the source, limit, range, or segment budget is invalid.
+ * @throws {LongMediaPlanTooLongError} when the source needs more segments than the budget allows.
+ * @throws {RangeError} when the source, limit or range is invalid.
  */
 export function planLongMediaSegments(
   inputs: readonly LongMediaInputRange[],
@@ -93,7 +106,7 @@ export function planLongMediaSegments(
 
   while (coreStartUs < sourceEndUs) {
     if (segments.length >= limits.maxActiveLeaves) {
-      throw new RangeError("The long media plan exceeds the source segment limit.");
+      throw new LongMediaPlanTooLongError();
     }
     const coreEndUs = coreStartUs + coreWidthUs < sourceEndUs ? coreStartUs + coreWidthUs : sourceEndUs;
     const core = { startUs: String(coreStartUs), endUs: String(coreEndUs) };

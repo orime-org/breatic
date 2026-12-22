@@ -2,18 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * An oversized segment is split and the job runs again on the stopped
- * message (inner#2072 design 4.5 "长媒体超大分段", 5.12 F11; acceptance 13, 14).
+ * An oversized segment is split while the long-media job runs (inner#2457).
  *
- * A split plan sent while the job is running moves the long-media object to
- * `planning` and stops its container; the container stopping writes a
- * `stopped` message to the job's waiter, and the round that message wakes
- * posts `/run`. So the round that submitted the plan does not post `/run`
- * while the plan answer says the container is still running
- * (`containerRunning: true`); when the answer says it is not running
- * (`needNode` had nothing to stop, so no `stopped` message will come), the
- * same round posts `/run` at once. Both the Agent turn and the canvas task
- * advance through `advanceLongMediaSegmentation`.
+ * The ingest Worker accepts a split plan in `running`; the halves are planned
+ * and the same round posts `/run`, which hands them to the running container.
+ * A split the Worker still refuses, a failed segment and a job that ended
+ * throw `LongMediaProcessingFailed`, which says which of these it was, so the
+ * Agent turn and the canvas task can tell the user the media could not be
+ * processed. Every video job freezes the segment length derived from the byte
+ * limit. Both the Agent turn and the canvas task advance through
+ * `advanceLongMediaSegmentation`.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,18 +56,27 @@ vi.mock("@domain/asset/ingest-report.service.js", () => ({ applyIngestReport: h.
 
 const { advanceLongMediaSegmentation } = await import("@domain/understand/long-media-segmentation.js");
 
-const DESCRIPTOR = { inputKind: "source_file", mediaKind: "audio" } as const;
+const AUDIO = { inputKind: "source_file", mediaKind: "audio" } as const;
+const VIDEO = { inputKind: "source_file", mediaKind: "video" } as const;
 const WAITER = { inbox: "0198f0c2-1a2b-4c3d-8e4f-5a6b7c8d9e0f", key: "turn-1:understand" };
 
-/** What the fake long-media object is doing between rounds. */
+/** What the fake long-media object holds between rounds. */
 interface FakeJob {
-  phase: "running" | "planning";
-  split: boolean;
-  containerRunningAfterPlan: boolean;
+  phase: string;
+  descriptor: typeof AUDIO | typeof VIDEO;
+  endUs: string;
+  segments: Record<string, unknown>[];
+  planAnswer: { status: number; body: Record<string, unknown> };
+  /** How a GET of the job reads after a refused plan. */
+  readBack?: { phase: string; terminalIntent: string | null; deadlineAt: number };
+  /** The segments once a plan was refused. */
+  segmentsAfterRefusal?: Record<string, unknown>[];
 }
 
 /** Every request the round made, as "METHOD /suffix". */
 let requests: string[];
+/** Every request body the round sent, by "METHOD /suffix". */
+let bodies: Map<string, unknown[]>;
 
 /**
  * A segment snapshot as the Worker reports it.
@@ -83,7 +90,7 @@ function segment(id: string, status: string, startUs: string, endUs: string): Re
   return {
     id,
     mediaInputId: "source-file-0",
-    descriptor: DESCRIPTOR,
+    descriptor: AUDIO,
     core: { startUs, endUs },
     decode: { startUs, endUs },
     grantId: `grant-${id}`,
@@ -95,6 +102,22 @@ function segment(id: string, status: string, startUs: string, endUs: string): Re
 }
 
 /**
+ * A job in `running` whose one segment came back oversize.
+ * @param overrides - Fields to change.
+ * @returns The fake job.
+ */
+function runningWithOversize(overrides: Partial<FakeJob> = {}): FakeJob {
+  return {
+    phase: "running",
+    descriptor: AUDIO,
+    endUs: "20000000",
+    segments: [segment("parent", "oversize", "0", "20000000")],
+    planAnswer: { status: 200, body: { kind: "accepted", revision: 2, complete: true } },
+    ...overrides,
+  };
+}
+
+/**
  * Answer the long-media routes from the fake job's state.
  * @param job - The fake job.
  */
@@ -102,8 +125,10 @@ function fakeIngest(job: FakeJob): void {
   h.httpRequest.mockImplementation(async (url: string, init: RequestInit) => {
     const suffix = url.replace(/^https:\/\/ingest\.example\/long-media\/jobs\/?[^/]*/, "") || "/";
     const method = init.method ?? "GET";
-    requests.push(`${method} ${suffix}`);
-    if (method === "POST" && suffix === "/") {
+    const key = `${method} ${suffix}`;
+    requests.push(key);
+    if (typeof init.body === "string") bodies.set(key, [...(bodies.get(key) ?? []), JSON.parse(init.body) as unknown]);
+    if (suffix === "/") {
       return Response.json({
         jobId: "understand_operation-1_0",
         operationId: "operation-1",
@@ -112,35 +137,32 @@ function fakeIngest(job: FakeJob): void {
         version: 1,
         deadlineAt: Date.now() + 600_000,
         terminalIntent: null,
-      }, { status: 201 });
+        ...(method === "GET" ? job.readBack : undefined),
+      }, { status: method === "POST" ? 201 : 200 });
     }
     if (suffix === "/probe") {
       return Response.json({
         version: 1,
         sourceFingerprint: "a".repeat(64),
-        selectedVideoStreamIndex: null,
-        streams: [{ index: 0, kind: "audio", startUs: "0", endUs: "20000000" }],
-        mediaInputs: [{ mediaInputId: "source-file-0", descriptor: DESCRIPTOR, sourceRange: { startUs: "0", endUs: "20000000" } }],
+        selectedVideoStreamIndex: job.descriptor.mediaKind === "video" ? 0 : null,
+        streams: [{ index: 0, kind: job.descriptor.mediaKind, startUs: "0", endUs: job.endUs }],
+        mediaInputs: [{ mediaInputId: "source-file-0", descriptor: job.descriptor, sourceRange: { startUs: "0", endUs: job.endUs } }],
       });
     }
-    if (suffix === "/segments") {
-      return Response.json(job.split
-        ? [
-          segment("parent", "superseded", "0", "20000000"),
-          segment("child-a", "planned", "0", "10000000"),
-          segment("child-b", "planned", "10000000", "20000000"),
-        ]
-        : [segment("parent", "oversize", "0", "20000000")]);
-    }
+    if (suffix === "/segments") return Response.json(job.segments);
     if (method === "PUT" && suffix === "/plan") {
-      job.split = true;
-      job.phase = "planning";
-      return Response.json({ kind: "accepted", version: 2, containerRunning: job.containerRunningAfterPlan });
+      const plan = JSON.parse(init.body as string) as { parentId: string | null; intervals: { id: string; core: { startUs: string; endUs: string } }[] };
+      if (job.planAnswer.status === 200) {
+        const planned = plan.intervals.map((item) => segment(item.id, "planned", item.core.startUs, item.core.endUs));
+        job.segments = plan.parentId === null
+          ? planned
+          : [...job.segments.map((item) => item.id === plan.parentId ? { ...item, status: "superseded" } : item), ...planned];
+      } else if (job.segmentsAfterRefusal) {
+        job.segments = job.segmentsAfterRefusal;
+      }
+      return Response.json(job.planAnswer.body, { status: job.planAnswer.status });
     }
-    if (method === "POST" && suffix === "/run") {
-      job.phase = "running";
-      return Response.json({ phase: "running" }, { status: 202 });
-    }
+    if (method === "POST" && suffix === "/run") return Response.json({ phase: "running" }, { status: 202 });
     return new Response("not found", { status: 404 });
   });
 }
@@ -162,17 +184,10 @@ async function round(): Promise<unknown> {
   });
 }
 
-/**
- * How many `/run` posts were made.
- * @returns The count.
- */
-function runPosts(): number {
-  return requests.filter((request) => request === "POST /run").length;
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   requests = [];
+  bodies = new Map();
   h.resolveOwnerStudioId.mockResolvedValue("studio-owner");
   h.storageKey.mockImplementation(({ taskType, ext }: { taskType: string; ext: string }) => `${taskType}/segment-${String(h.storageKey.mock.calls.length - 1)}${ext}`);
   h.issueGrant.mockImplementation(async ({ storageKey }: { storageKey: string }) => ({ id: `ledger:${storageKey}` }));
@@ -181,38 +196,108 @@ beforeEach(() => {
 });
 
 describe("advanceLongMediaSegmentation with an oversized segment", () => {
-  it("submits the split plan and holds /run while the container stops, then posts /run on the round after the stopped message", async () => {
-    const job: FakeJob = { phase: "running", split: false, containerRunningAfterPlan: true };
-    fakeIngest(job);
+  it("submits the split while the job runs and posts /run in the same round", async () => {
+    fakeIngest(runningWithOversize());
 
-    const submitting = await round();
+    const progress = await round();
 
-    expect(requests).toContain("PUT /plan");
-    expect(submitting).toEqual({ kind: "pending" });
-    expect(runPosts()).toBe(0);
-
-    // The container stopped and its `stopped` message woke the turn.
-    requests = [];
-    const woken = await round();
-
-    expect(requests).not.toContain("PUT /plan");
-    expect(runPosts()).toBe(1);
-    expect(woken).toEqual({ kind: "pending" });
-  });
-
-  it("posts /run in the submitting round exactly when the plan answer says the container is not running", async () => {
-    const stopped: FakeJob = { phase: "running", split: false, containerRunningAfterPlan: false };
-    fakeIngest(stopped);
-    await round();
     const putAt = requests.indexOf("PUT /plan");
     expect(putAt).toBeGreaterThanOrEqual(0);
     expect(requests.slice(putAt + 1)).toContain("POST /run");
+    expect(progress).toEqual({ kind: "pending" });
+  });
 
-    requests = [];
-    const running: FakeJob = { phase: "running", split: false, containerRunningAfterPlan: true };
-    fakeIngest(running);
+  it("inner#2457: a split the Worker refuses while its parent is still oversize throws LongMediaProcessingFailed with the answer, the phase and the revision", async () => {
+    fakeIngest(runningWithOversize({ planAnswer: { status: 409, body: { kind: "stale" } } }));
+
+    await expect(round()).rejects.toMatchObject({
+      name: "LongMediaProcessingFailed",
+      reason: "split_rejected",
+      facts: { answer: "stale", phase: "running", revision: 1 },
+    });
+    expect(requests).not.toContain("POST /run");
+  });
+});
+
+describe("inner#2457: a split refused because the job is ending says why", () => {
+  it.each([
+    [{ phase: "stopping", terminalIntent: "expired" }, "job_expired"],
+    [{ phase: "expired", terminalIntent: "expired" }, "job_expired"],
+    [{ phase: "running", terminalIntent: null, pastDeadline: true }, "job_expired"],
+    [{ phase: "stopping", terminalIntent: "cancelled" }, "job_failed"],
+    [{ phase: "stopping", terminalIntent: "failed", failedSegment: true }, "segment_failed"],
+    [{ phase: "running", terminalIntent: null }, "split_rejected"],
+  ] as const)("job read back as %o after the refusal throws %s", async (jobNow, reason) => {
+    fakeIngest(runningWithOversize({
+      planAnswer: { status: 409, body: { kind: "stale" } },
+      readBack: {
+        phase: jobNow.phase,
+        terminalIntent: jobNow.terminalIntent,
+        deadlineAt: "pastDeadline" in jobNow ? Date.now() - 1 : Date.now() + 600_000,
+      },
+      ...("failedSegment" in jobNow && {
+        segmentsAfterRefusal: [segment("parent", "oversize", "0", "20000000"), segment("other", "failed", "20000000", "30000000")],
+      }),
+    }));
+
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason });
+  });
+});
+
+describe("advanceLongMediaSegmentation when the media cannot be processed", () => {
+  it("inner#2457: a split that would take the job past its segment budget throws too_long and sends no plan", async () => {
+    // 512 five-minute audio segments, the job's whole budget; the last one came back oversize.
+    const width = 300_000_000;
+    const segments = Array.from({ length: 512 }, (_, index) =>
+      segment(`s${String(index)}`, index === 511 ? "oversize" : "ready", String(index * width), String((index + 1) * width)));
+    fakeIngest(runningWithOversize({ endUs: String(512 * width), segments }));
+
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "too_long" });
+    expect(requests).not.toContain("PUT /plan");
+  });
+
+  it("inner#2457: a source needing more segments than a job may hold throws LongMediaProcessingFailed for its length", async () => {
+    // 600 hours of video: far more 69-second segments than max_active_leaves.
+    fakeIngest(runningWithOversize({ phase: "planning", descriptor: VIDEO, endUs: String(600 * 3600 * 1_000_000), segments: [] }));
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "too_long" });
+  });
+
+  it("inner#2457: a failed segment throws LongMediaProcessingFailed for the segment", async () => {
+    fakeIngest(runningWithOversize({ segments: [segment("parent", "failed", "0", "20000000")] }));
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "segment_failed" });
+  });
+
+  it("inner#2457: a job that ended failed or cancelled throws LongMediaProcessingFailed for the job, and one that expired says so", async () => {
+    fakeIngest(runningWithOversize({ phase: "failed" }));
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "job_failed" });
+    fakeIngest(runningWithOversize({ phase: "cancelled" }));
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "job_failed" });
+    fakeIngest(runningWithOversize({ phase: "expired" }));
+    await expect(round()).rejects.toMatchObject({ name: "LongMediaProcessingFailed", reason: "job_expired" });
+  });
+});
+
+describe("advanceLongMediaSegmentation sizing video segments", () => {
+  it("inner#2457: freezes the video segment length derived from the byte limit and cuts the root plan by it", async () => {
+    fakeIngest(runningWithOversize({ phase: "planning", descriptor: VIDEO, endUs: "200000000", segments: [] }));
+
     await round();
-    expect(requests).toContain("PUT /plan");
-    expect(runPosts()).toBe(0);
+
+    const job = bodies.get("POST /")?.[0] as {
+      encodingProfile: { videoMaxBitrate: number; videoBufferBits: number; videoAudioBitrate: number };
+      limitsSnapshot: { videoCoreSeconds: number; maxSegmentBytes: number };
+    };
+    const { videoMaxBitrate, videoBufferBits, videoAudioBitrate } = job.encodingProfile;
+    const seconds = job.limitsSnapshot.videoCoreSeconds;
+    const worst = (length: number): number => ((videoMaxBitrate + videoAudioBitrate) * length + videoBufferBits) / 8;
+    // The longest whole-second segment whose worst case fits the byte limit with the headroom left.
+    expect(worst(seconds)).toBeLessThanOrEqual(job.limitsSnapshot.maxSegmentBytes * 0.95);
+    expect(worst(seconds + 1)).toBeGreaterThan(job.limitsSnapshot.maxSegmentBytes * 0.95);
+    const plan = bodies.get("PUT /plan")?.[0] as { intervals: { core: { startUs: string; endUs: string } }[] };
+    expect(plan.intervals.map((item) => item.core.endUs)).toEqual([
+      String(seconds * 1_000_000),
+      String(2 * seconds * 1_000_000),
+      "200000000",
+    ]);
   });
 });
