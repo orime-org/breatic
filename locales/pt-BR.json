@@ -1459,8 +1459,8 @@
         },
         "rotate": {
           "label": "Girar e espelhar",
-          "flipX": "Espelhar na horizontal",
-          "flipY": "Espelhar na vertical"
+          "flipX": "Na horizontal",
+          "flipY": "Na vertical"
         },
         "grid": {
           "label": "Dividir em grade"

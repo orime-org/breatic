@@ -321,7 +321,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
             return (
               <DropdownMenuSub key={goal}>
                 <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='gap-2'>
-                  <span className='min-w-0 flex-1 truncate'>{t(`canvas.template.goal.${goal}`)}</span>
+                  <span className='min-w-0 flex-1'>{t(`canvas.template.goal.${goal}`)}</span>
                   <DropdownMenuTrailing>{templates.length}</DropdownMenuTrailing>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className='w-72'>

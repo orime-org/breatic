@@ -135,16 +135,16 @@ export const ModelPicker = React.memo(function ModelPicker({
                     model apart, which is the only thing that tells a user
                     which of several models for one mode to pick. Empty when the
                     catalog leaves it blank, and then the row is one line again.
-                    truncate on both: the catalog puts no length cap on either
-                    and Button's base carries whitespace-nowrap, so unbounded,
-                    one long string would stretch the popover past the viewport. */}
+                    A name past the popover's width is cut
+                    short; a description wraps, since its last words often carry
+                    the difference and some languages need a second line. */}
                 <span className='flex min-w-0 flex-1 flex-col items-start text-start'>
                   <span dir='auto' className='w-full truncate'>
                     {modelLabel(m, models)}
                   </span>
                   {m.description !== '' && (
                     // Muted text falls under 4.5:1 on the chosen and hovered fills; the row token is set for them.
-                    <span className={cn('w-full truncate text-xs', m.name === value ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>
+                    <span className={cn('w-full whitespace-normal text-xs', m.name === value ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>
                       {modelDescriptionText(m.name, m.description)}
                     </span>
                   )}

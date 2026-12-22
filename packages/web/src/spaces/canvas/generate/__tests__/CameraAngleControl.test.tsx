@@ -92,6 +92,17 @@ describe('CameraAngleControl', () => {
     expect(sphere.last?.pose).toEqual({ azimuth: 90, elevation: 30, distance: 2 });
   });
 
+  it('reads the whole pose, breaking a long one only between its words (inner#2466)', async () => {
+    await draw({ horizontal_angle: 90, vertical_angle: 30, distance: 2 });
+    const pose = screen.getByTestId('generate-camera-angle-pose');
+    expect(pose.textContent).toBe('Right · Elevated · Wide shot');
+    expect(pose).not.toHaveClass('truncate');
+    expect(pose).not.toHaveClass('whitespace-nowrap');
+    const words = [...pose.children];
+    expect(words.map((word) => word.textContent)).toEqual(['Right', 'Elevated', 'Wide shot']);
+    for (const word of words) expect(word).toHaveClass('whitespace-nowrap');
+  });
+
   it('hands the sphere the first image the model is sent, fetched fresh in CORS mode', async () => {
     await draw(undefined, 'https://resource.test/image/a.png');
     expect(sphere.last?.subjectUrl).toBe('https://resource.test/image/a.png?cors=1');

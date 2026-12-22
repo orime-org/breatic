@@ -35,10 +35,14 @@ interface ParamOptionGroupProps {
    * columns (inner#1304); a row that cannot hold every label wraps.
    */
   even?: boolean;
-  /** Whether the options list one to a row, for long labels of equal weight. */
+  /** Whether the options list one to a row, for long labels of equal weight; a label longer than the row wraps. */
   stack?: boolean;
-  /** A fixed number of equal columns, for a group whose option count never changes. */
-  columns?: keyof typeof GRID_COLUMNS;
+  /**
+   * Whether the options stand in equal columns, for a group whose option count
+   * never changes: four, or two in a language whose labels need the width
+   * (inner#2466).
+   */
+  columns?: boolean;
   /**
    * Set while a rule holds the value: the options stay pressable but marked
    * `aria-disabled`, and a press calls this to say why instead of picking.
@@ -48,8 +52,11 @@ interface ParamOptionGroupProps {
   note?: string;
 }
 
-/** Tailwind needs each grid class written out whole to generate it. */
-const GRID_COLUMNS = { 4: 'grid-cols-4' } as const;
+/**
+ * The longest label four columns of a mini-tool panel hold: a column leaves
+ * 72px of text, which is "Treble boost".
+ */
+const FOUR_COLUMN_LABEL_CHARS = 12;
 
 /**
  * How one option button looks, in every params popover and in the camera
@@ -103,7 +110,7 @@ export const PARAM_OPTION_CLASS =
  * @param root0.className - Extra classes on the wrapper.
  * @param root0.even - Whether every option takes the same width.
  * @param root0.stack - Whether the options list one to a row.
- * @param root0.columns - A fixed number of equal columns, for a group whose option count never changes.
+ * @param root0.columns - Whether the options stand in equal columns, for a group whose option count never changes.
  * @param root0.onLocked - Says why the value is held, while a rule holds it.
  * @param root0.note - Said beside the heading while a rule holds the value.
  * @returns The option group, or null when there is nothing to offer.
@@ -117,7 +124,7 @@ export function ParamOptionGroup({
   className,
   even = false,
   stack = false,
-  columns,
+  columns = false,
   onLocked,
   note,
 }: ParamOptionGroupProps): React.JSX.Element | null {
@@ -141,7 +148,7 @@ export function ParamOptionGroup({
         dead space on the right — 75px in the ten-preset duration group, against
         the 12px padding on the left, and a different amount per row.
       */}
-      <div className={stack ? 'flex flex-col gap-1.5' : columns === undefined ? 'flex flex-wrap gap-1.5' : cn('grid gap-1.5', GRID_COLUMNS[columns])} data-layout={stack ? 'stack' : undefined}>
+      <div className={stack ? 'flex flex-col gap-1.5' : columns ? cn('grid gap-1.5', options.every((option) => option.label.length <= FOUR_COLUMN_LABEL_CHARS) ? 'grid-cols-4' : 'grid-cols-2') : 'flex flex-wrap gap-1.5'} data-layout={stack ? 'stack' : undefined}>
         {options.map((option) => (
           <Button
             key={String(option.value)}
@@ -153,7 +160,7 @@ export function ParamOptionGroup({
             aria-disabled={onLocked === undefined ? undefined : true}
             disabled={option.disabled}
             onClick={() => (onLocked === undefined ? onSelect(option.value) : onLocked())}
-            className={cn(PARAM_OPTION_CLASS, stack && 'justify-start text-start', even && !stack && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
+            className={cn(PARAM_OPTION_CLASS, stack && 'h-auto min-h-[var(--btn-compact)] justify-start whitespace-normal py-1 text-start', even && !stack && 'basis-0 min-w-fit px-1', columns && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
           >
             {option.label}
           </Button>

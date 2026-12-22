@@ -1046,7 +1046,8 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
     case 'orient': {
       const held = (params[param.key] as typeof UPRIGHT | undefined) ?? UPRIGHT;
       // Each button is one value the orientation can take: a turn named by its
-      // angle, a flip by its axis in the interface language.
+      // angle, a flip by its axis in the interface language. The turns stand over
+      // the flips.
       const buttons = [
         { id: 'left', Icon: RotateCcw, label: '−90°', next: { ...held, turns: (held.turns + 3) % 4 } },
         { id: 'right', Icon: RotateCw, label: '90°', next: { ...held, turns: (held.turns + 1) % 4 } },
@@ -1054,7 +1055,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
         { id: 'flipY', Icon: FlipVertical2, label: t('canvas.miniTool.image.rotate.flipY'), next: { ...held, flipY: !held.flipY } },
       ] as const;
       return (
-        <div className='grid grid-cols-4 gap-1.5'>
+        <div className='grid grid-cols-2 gap-1.5'>
           {buttons.map((button) => (
             <Button
               key={button.id}
@@ -1064,7 +1065,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
               data-testid={`mini-tool-orient-${button.id}`}
               aria-pressed={button.id === 'flipX' ? held.flipX : button.id === 'flipY' ? held.flipY : undefined}
               onClick={() => onParams({ [param.key]: button.next })}
-              className='min-w-0 gap-1 text-xs aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
+              className='min-w-0 gap-1 px-2 text-xs aria-pressed:border-active-border aria-pressed:bg-accent-strong aria-pressed:hover-enabled:bg-accent-strong'
             >
               <button.Icon className='h-3.5 w-3.5' aria-hidden='true' />
               <bdi>{button.label}</bdi>

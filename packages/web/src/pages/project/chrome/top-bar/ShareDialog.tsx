@@ -655,7 +655,7 @@ function RoleSelect({
       onValueChange={(v) => onChange(v as InvitableProjectRole)}
       disabled={disabled}
     >
-      <SelectTrigger className='w-28 text-xs' data-testid={testId}>
+      <SelectTrigger className='w-auto min-w-28 shrink-0 gap-1 text-xs' data-testid={testId}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

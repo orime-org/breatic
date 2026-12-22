@@ -56,16 +56,36 @@ describe('the generate footer in a long locale', () => {
   });
 });
 
-describe('a preset group with a fixed column count', () => {
-  it('lays the options out in that many equal columns', () => {
+describe('a preset group in equal columns', () => {
+  it('lays short options out in four of them', () => {
     render(
       <ParamOptionGroup label='' options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} value={1}
-        onSelect={vi.fn()} testIdPrefix='p' columns={4} />,
+        onSelect={vi.fn()} testIdPrefix='p' columns />,
     );
     const row = screen.getByTestId('p-1').parentElement;
     expect(row?.className).toContain('grid-cols-4');
     // A quarter of a mini-tool panel is 73px: the tighter inset of the even
     // layout leaves "Treble boost" its 72px of text.
     expect(screen.getByTestId('p-1').className.split(' ')).toContain('px-1');
+  });
+
+  it.each([
+    { labels: ['a'.repeat(12), 'b'.repeat(12)], columns: 'grid-cols-4', name: 'four while every label has at most 12 characters' },
+    { labels: ['a'.repeat(13), 'b'.repeat(13)], columns: 'grid-cols-2', name: 'two once the labels have 13' },
+    { labels: ['Flat', 'Voice', 'Reducción de graves', 'Phone'], columns: 'grid-cols-2', name: 'two for one long label among short ones' },
+  ])('stands the options in $name (inner#2466)', ({ labels, columns }) => {
+    render(<ParamOptionGroup label='' options={labels.map((label) => ({ value: label, label }))} value={undefined} onSelect={vi.fn()} testIdPrefix='p' columns />);
+    const row = screen.getByTestId(`p-${labels[0] ?? ''}`).parentElement;
+    expect(row?.className.split(' ').filter((c) => c.startsWith('grid-cols-'))).toEqual([columns]);
+  });
+});
+
+describe('options listed one to a row', () => {
+  it('wrap a label longer than the row and grow with it (inner#2466)', () => {
+    render(<ParamOptionGroup label='' options={[{ value: 1, label: 'A label longer than its row' }]} value={1} onSelect={vi.fn()} testIdPrefix='p' stack />);
+    const classes = screen.getByTestId('p-1').className.split(' ');
+    expect(classes).toContain('whitespace-normal');
+    expect(classes).not.toContain('whitespace-nowrap');
+    expect(classes.filter((c) => c.startsWith('h-') && c !== 'h-auto')).toEqual([]);
   });
 });

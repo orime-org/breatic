@@ -64,6 +64,13 @@ beforeEach(() => {
 });
 
 describe('ShareDialog — invite by email flow', () => {
+  it('gives the role select the width of the role name, over a minimum (inner#2466)', () => {
+    setup();
+    const classes = screen.getByTestId('share-invite-role').className.split(' ');
+    expect(classes.filter((c) => c.startsWith('w-'))).toEqual(['w-auto']);
+    expect(classes.some((c) => c.startsWith('min-w-'))).toBe(true);
+  });
+
   it('rejects an invalid email format inline (does NOT call API)', async () => {
     const user = userEvent.setup();
     setup();

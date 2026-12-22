@@ -34,9 +34,14 @@ The rule that everything on screen reads in the interface language, and the guar
 | An icon that says forward, back, next, undo or leave | `rtl:-scale-x-100`, or a ready one from `components/MirroredIcons.tsx` when it is handed on as a value. Play, clocks, checks, logos and "insert to the left" stay |
 | Something with a left and a right of its own | `DirectionRegion dir='ltr'`, and `dir='interface'` around the panels and menus inside it. It sets the DOM `dir` and Radix's provider together; one without the other leaves sliders or CSS running the other way |
 | What a user wrote | `dir='auto'` on the element that shows it alone; `[unicode-bidi:plaintext]` for text of several lines; `withNames` (`lib/slotted-text.tsx`) for a name inside a translated sentence. An address, code or key chord is `dir='ltr'` |
+| A reading: a signed number, `W×H`, a number with a Latin unit | `<bdi>` around it in the component; in `ar.json`, `\u200e` (written as the escape, `no-trojan-source` rejects the raw character) before a sign or `×` that starts a number. A range such as `0–4` needs nothing |
 | An editor's text | `dir` on the DOM only, never as a node attribute: y-tiptap writes attributes into the shared document |
 
 Check: is a direction stored in a user's data, or a mark added to a stored name? Then it is wrong; direction is only shown.
+
+## Labels as long as the longest language
+
+**A label the user chooses by is shown whole in every language: it takes a row or column of its own or wraps, and only a name a user wrote or a pill that repeats its choice on hover is cut with `truncate`.** German, Russian and Arabic labels run to twice the English width, so a grid measured against English cuts them. Check: open the panel in German, Russian and Arabic.
 
 ## The language switcher
 

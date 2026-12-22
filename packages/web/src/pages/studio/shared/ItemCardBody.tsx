@@ -11,7 +11,7 @@ interface ItemCardBodyProps {
   name: string;
   /** A muted line of its own under the name, truncating when it is too long. */
   subtitle?: string;
-  /** Left side of the meta line; it takes the free width and may truncate. */
+  /** Start of the meta line; the role moves to a line below when the two do not fit side by side. */
   meta: React.ReactNode;
   /** Translated role name, or `null` when the viewer has no role on the item. */
   role: string | null;
@@ -64,9 +64,9 @@ export function ItemCardBody({
         ) : null}
         <div
           data-testid='item-card-meta'
-          className='flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground'
+          className='flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-muted-foreground'
         >
-          <div className='flex min-w-0 flex-1 gap-1'>{meta}</div>
+          <div className='flex min-w-0 flex-auto gap-1'>{meta}</div>
           {role ? <span className='shrink-0'>{role}</span> : null}
         </div>
       </div>

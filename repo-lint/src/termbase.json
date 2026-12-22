@@ -29177,6 +29177,24 @@
       ]
     },
     "en": "\\bflip(s|ped|ping)?\\b",
+    "exceptIn": {
+      "ru": [
+        "canvas.miniTool.image.rotate.flipX",
+        "canvas.miniTool.image.rotate.flipY"
+      ],
+      "uk": [
+        "canvas.miniTool.image.rotate.flipX",
+        "canvas.miniTool.image.rotate.flipY"
+      ],
+      "es": [
+        "canvas.miniTool.image.rotate.flipX",
+        "canvas.miniTool.image.rotate.flipY"
+      ],
+      "pt-BR": [
+        "canvas.miniTool.image.rotate.flipX",
+        "canvas.miniTool.image.rotate.flipY"
+      ]
+    },
     "accepted": {
       "ru": [
         "отраз*",

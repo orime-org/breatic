@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { act, screen, fireEvent } from '@testing-library/react';
+import { act, screen, fireEvent, within } from '@testing-library/react';
 import { setLocale, setModelWords, type ModelEntry } from '@breatic/shared';
 
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
@@ -104,6 +104,16 @@ describe('ModelPicker — pick the generation model from the catalog', () => {
     fireEvent.click(screen.getByTestId('generate-model-trigger'));
     expect(screen.getByText('first')).toHaveClass('text-row-foreground-muted');
     expect(screen.getByText('second')).toHaveClass('text-muted-foreground', 'group-hover/row:text-row-foreground-muted');
+  });
+
+  it('wraps a long description and cuts only a long name (inner#2466)', () => {
+    render(<ModelPicker models={[model('a', 'Alpha', 'What sets this model apart')]} value='a' onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-model-trigger'));
+    const row = within(screen.getByTestId('generate-model-option-a'));
+    const description = row.getByText('What sets this model apart');
+    expect(description).toHaveClass('whitespace-normal');
+    expect(description).not.toHaveClass('truncate');
+    expect(row.getByText('Alpha')).toHaveClass('truncate');
   });
 
   it('keeps its width when the row runs short, so the model name stays readable (inner#2192)', () => {

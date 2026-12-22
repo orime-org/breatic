@@ -388,8 +388,14 @@ export function CameraAngleControl({
   const heading = (
     <div className='mb-1.5 flex items-center justify-between gap-2 text-xs font-medium'>
       <span className='shrink-0 whitespace-nowrap text-muted-foreground'>{t(sphere.titleKey)}</span>
-      <span data-testid='generate-camera-angle-pose' className='truncate text-foreground'>
-        {poseWords.join(' · ')}
+      <span data-testid='generate-camera-angle-pose' className='text-end text-foreground'>
+        {poseWords.map((word, index) => (
+          // A long pose breaks between its words, never inside one (inner#2466).
+          <React.Fragment key={word}>
+            {index > 0 && ' · '}
+            <span className='whitespace-nowrap'>{word}</span>
+          </React.Fragment>
+        ))}
       </span>
     </div>
   );

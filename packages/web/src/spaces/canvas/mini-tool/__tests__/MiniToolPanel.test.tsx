@@ -109,6 +109,13 @@ describe('MiniToolPanel', () => {
   });
 
   // The flips are named in the interface language; the turns by their angle (inner#2384).
+  it('stands the turns over the flips, two to a row, so a long flip name fits (inner#2466)', () => {
+    mount();
+    const buttons = screen.getAllByTestId(/^mini-tool-orient-/);
+    expect(buttons.map((button) => button.dataset.testid)).toEqual(['left', 'right', 'flipX', 'flipY'].map((id) => `mini-tool-orient-${id}`));
+    expect(buttons[0]?.parentElement).toHaveClass('grid', 'grid-cols-2');
+  });
+
   it('names the flip buttons in the interface language and the turns by their angle', () => {
     setLocale('zh-CN');
     try {

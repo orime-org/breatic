@@ -1459,8 +1459,8 @@
         },
         "rotate": {
           "label": "Girar y voltear",
-          "flipX": "Voltear en horizontal",
-          "flipY": "Voltear en vertical"
+          "flipX": "En horizontal",
+          "flipY": "En vertical"
         },
         "grid": {
           "label": "Dividir en cuadrícula"
