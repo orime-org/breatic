@@ -11,6 +11,7 @@
 import { miniToolById, type MiniToolSpec } from '@breatic/shared/mini-tools';
 import { asFiniteCredits } from '@web/lib/as-finite-credits';
 import type { NodeHistoryEntry } from '@web/data/api/canvas';
+import { validResultCells } from '@web/data/yjs/node-view';
 
 /**
  * Whether a history entry can be restored onto the node — a successful result
@@ -31,6 +32,10 @@ export function isRestorable(entry: NodeHistoryEntry): boolean {
  * it sits in the list. Null-guarded on BOTH sides so a node with only failed
  * history (`currentContent == null`) never matches a failed row
  * (`content == null`) via `null === null`.
+ *
+ * A run whose one request made a whole set has one row for all of it
+ * (inner#2467), so a node showing another of the set is on the row that
+ * carries it; a row whose own content it is goes first.
  * @param entries - The loaded history rows, newest first.
  * @param currentContent - The node's live content (may be null).
  * @returns The current entry's id, or null.
@@ -43,7 +48,8 @@ export function currentEntryId(
   for (const e of entries) {
     if (e.content != null && e.content === currentContent) return e.id;
   }
-  return null;
+  return entries.find((e) =>
+    validResultCells(e.metadata?.results)?.some((cell) => cell.status === 'done' && cell.result.content === currentContent))?.id ?? null;
 }
 
 /**

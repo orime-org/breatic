@@ -505,6 +505,10 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const wayKey = variantKeyOf(spec);
   const wayControls = visibleControls.filter((control) => control.name === wayKey);
   const rightControls = visibleControls.filter((control) => !leftControls.includes(control) && !wayControls.includes(control));
+  // The names this tool gives its params in place of the generation panel's (inner#2467).
+  const paramLabelKeys = isModelTool(spec)
+    ? Object.fromEntries(spec.params.flatMap((param) => (param.labelKey === undefined ? [] : [[param.key, param.labelKey]])))
+    : undefined;
   /**
    * The model's controls, drawn on the source.
    * @param controls - Which of them.
@@ -519,6 +523,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
         value={params}
         onChange={onParams}
         controls={controls}
+        labelKeys={paramLabelKeys}
         evenOptions
         {...(className !== undefined && { className })}
         {...(props.source.url !== undefined && { subjectUrl: props.source.url })}

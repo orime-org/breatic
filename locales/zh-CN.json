@@ -1119,7 +1119,9 @@
         "repair": "修复",
         "fps": "帧率",
         "save_audio": "保留原始声音",
-        "method": "方式"
+        "method": "方式",
+        "aspect_ratio": "比例",
+        "max_images": "张数"
       },
       "paramField": {
         "speaker": "名字",
@@ -1424,6 +1426,11 @@
           "label": "按名抠物体",
           "prompt": "要抠出的东西，例如：红色的车；不写就抠主体"
         },
+        "layers": {
+          "label": "图层拆分",
+          "prompt": "想怎么拆，例如：人物、文字、背景分开；可以不写",
+          "count": "最多张数（底图加图层）"
+        },
         "upscale": {
           "label": "放大",
           "variant": {
@@ -1492,6 +1499,14 @@
           "slotTitle": "风格图片",
           "slot": {
             "style": "选最多三张图片，照它们的风格来画"
+          }
+        },
+        "series": {
+          "label": "成组编辑",
+          "prompt": "一组图片各是什么，例如：同一个湖，分别画清晨、正午、夜晚和雪天",
+          "slotTitle": "参考图片（最多 {max} 张）",
+          "slot": {
+            "references": "选最多九张图片作参考，例如角色、产品或场景"
           }
         },
         "quickEdit": {
@@ -3923,6 +3938,7 @@
       "JOIN-AUDIO": "拼接音频",
       "JOIN-VIDEO": "拼接视频",
       "KEYS": "键盘",
+      "LAYERS": "图层",
       "LIPSYNC": "对口型",
       "LOUDNESS": "响度",
       "MARK": "备注",
@@ -3940,6 +3956,7 @@
       "RETAKE": "重拍",
       "REVERB": "混响",
       "ROTATE": "旋转",
+      "SERIES": "成组",
       "SKETCH": "涂鸦改图",
       "SMOOTH": "补帧",
       "SPEECH": "语音",

@@ -1611,6 +1611,7 @@
       "canvas.generatePanel.storyboard.shotPlaceholder",
       "canvas.generatePanel.styleTip",
       "canvas.generatePanel.videoPromptPlaceholder",
+      "canvas.miniTool.image.series.slotTitle",
       "canvas.miniTool.relight.fromReference",
       "canvas.miniTool.relight.referenceTitle",
       "canvas.miniTool.relight.sourceFromReference",
@@ -2637,6 +2638,7 @@
     "keys": [
       "canvas.generatePanel.relaxedModeration.mailBody",
       "canvas.generatePanel.relaxedModeration.mailBodyAdmin",
+      "canvas.miniTool.image.layers.prompt",
       "canvas.miniTool.video.replace.label",
       "canvas.miniTool.videoUI.dialoguePairs",
       "canvas.miniTool.videoUI.identifyingPeople",
@@ -2678,13 +2680,13 @@
       "canvas.template.two-speaker-talk.input.right-person.note",
       "canvas.template.two-voice-dialogue.description",
       "canvas.template.vertical-15s-quick-tip.input.subject.note",
+      "model-catalog:descriptions.muse-image-2-edit",
+      "model-catalog:descriptions.muse-image-2-text-to-image",
       "server.mini_tool.lipSyncAnchorTooLate",
       "server.mini_tool.lipSyncPeopleRunning",
       "server.mini_tool.lipSyncPeopleStale",
       "server.mini_tool.lipSyncTooManyPeople",
-      "server.mini_tool.lipSyncTrackingOutOfRange",
-      "model-catalog:descriptions.muse-image-2-text-to-image",
-      "model-catalog:descriptions.muse-image-2-edit"
+      "server.mini_tool.lipSyncTrackingOutOfRange"
     ],
     "approved": {
       "zh-CN": "人物",
@@ -2872,6 +2874,7 @@
     },
     "compounds": {
       "zh-CN": [
+        "图层",
         "主图",
         "原图",
         "图生 3D",
@@ -2882,6 +2885,7 @@
         "角色图"
       ],
       "zh-TW": [
+        "圖層",
         "主圖",
         "分鏡圖",
         "原圖",
@@ -3789,6 +3793,7 @@
       "model-catalog:descriptions.nano-banana-2-quick-edit",
       "model-catalog:descriptions.nano-banana-pro-edit-ultra",
       "model-catalog:values.Edit",
+      "model-catalog:values.Edit Sequential",
       "project.editRightLost",
       "project.leaveGuard.combinedDescription",
       "project.leaveGuard.description",
@@ -3992,6 +3997,7 @@
     "forbidden": {},
     "family": "text",
     "keys": [
+      "canvas.miniTool.image.layers.prompt",
       "model-catalog:descriptions.ideogram-v3-quality",
       "model-catalog:descriptions.muse-image-2-text-to-image"
     ]
@@ -7243,6 +7249,7 @@
       "canvas.generatePanel.errorNoCharacterImage",
       "canvas.generatePanel.removeCharacterImage",
       "canvas.generatePanel.selectCharacterImageFromCanvas",
+      "canvas.miniTool.image.series.slot.references",
       "canvas.miniTool.video.animate.slot.character",
       "canvas.miniTool.video.motion.slot.character",
       "canvas.miniTool.video.replace.prompt",
@@ -7849,6 +7856,7 @@
       "canvas.connection.rejected",
       "canvas.miniTool.relight.lightTitle",
       "chat.sources.count",
+      "model-catalog:values.Same as source",
       "spaces.webAnimation.titleVideo",
       "timeline.webAnimation.phase.saving"
     ],
@@ -8667,6 +8675,7 @@
     "id": "place",
     "sense": "places: the recurring settings of a work kept as references alongside characters and props (what scene cards describe)",
     "keys": [
+      "canvas.miniTool.image.series.slot.references",
       "chat.agent.roleDesc.art_director",
       "chat.empty.role.art_director.intro",
       "chat.empty.role.art_director.quick.q3"
@@ -9197,6 +9206,7 @@
     "keys": [
       "canvas.emptyImage.sections.ratio",
       "canvas.generatePanel.draftFinal.note",
+      "canvas.generatePanel.param.aspect_ratio",
       "canvas.generatePanel.ratio",
       "canvas.miniTool.param.aspect.label",
       "spaces.threeD.viewfinder.ratio",

@@ -3,6 +3,8 @@
 
 import { describe, it, expect } from 'vitest';
 
+import type { NodeResultCell } from '@breatic/shared';
+
 import type { NodeHistoryEntry } from '@web/data/api/canvas';
 import {
   currentEntryId,
@@ -11,6 +13,9 @@ import {
   entryModel,
   isRestorable,
 } from '@web/spaces/canvas/history/history-format';
+
+/** The fields every result carries beside its address. */
+const RESULT = { content: '', coverUrl: null, width: null, height: null, duration: null, size: null, mimeType: null };
 
 /**
  * Builds a history-entry fixture.
@@ -80,7 +85,7 @@ describe('history-format (#1619 pure derivations)', () => {
 
     // inner#2467: a run whose one request made a whole set has one row, whichever of the set the node shows.
     it('names the row whose set holds what the node shows', () => {
-      const cell = (content: string): unknown => ({ status: 'done', result: { content } });
+      const cell = (content: string): NodeResultCell => ({ status: 'done', result: { ...RESULT, content } });
       const list = [
         entry({ id: 'other', content: 'x' }),
         entry({ id: 'set', content: 'a', metadata: { results: [cell('a'), { status: 'failed', reason: 'no' }, cell('b')] } }),
@@ -91,7 +96,7 @@ describe('history-format (#1619 pure derivations)', () => {
 
     // Each result of a run that asked for several has a row of its own, all carrying the same set (inner#2037).
     it('prefers the row whose own content it is over a row whose set holds it', () => {
-      const results = ['a', 'b'].map((content) => ({ status: 'done', result: { content } }));
+      const results = ['a', 'b'].map((content): NodeResultCell => ({ status: 'done', result: { ...RESULT, content } }));
       const list = [entry({ id: 'first', content: 'a', metadata: { results } }), entry({ id: 'second', content: 'b', metadata: { results } })];
       expect(currentEntryId(list, 'b')).toBe('second');
     });

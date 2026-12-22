@@ -59,8 +59,8 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
   // Clear of an earlier split's group, or anything else the node feeds, by the gap between two nodes.
   const fed = rightOfFed(doc, nodes, nodeId);
   const base = { x: Math.max(at.x + NODE_STEP.x, fed + NODE_STEP.x - EMPTY_NODE_SIZE.width + GROUP_PADDING), y: at.y };
-  // A sound node is a wide bar, so its tracks stack in one column.
-  const cols = cells.length === 4 && type !== 'audio' ? 2 : 1;
+  // Two or three stack in one column and more lay out near a square; a sound node is a wide bar, so its tracks always stack.
+  const cols = cells.length >= 4 && type !== 'audio' ? Math.ceil(Math.sqrt(cells.length)) : 1;
   // The rows and columns before the first result that succeeded are closed up, and every row is as tall as its
   // tallest tile, as a grid tool's are (`outputPlacementOf`).
   const doneAt = cells.flatMap((cell, index) => (cell.status === 'done' ? [index] : []));

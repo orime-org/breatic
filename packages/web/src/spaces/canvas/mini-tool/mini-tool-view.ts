@@ -26,6 +26,7 @@ import {
   sizeTierOptions,
   sourceContainerAllowed,
   tieredParamKeys,
+  type MiniToolModelParam,
   type MiniToolSlot,
   type MiniToolSlotValue,
   type MiniToolSpec,
@@ -201,7 +202,9 @@ export function resolvedParams(
       continue;
     }
     const value = fittingValue(entry?.params[param.key], param.key in draft ? draft[param.key] : (param.default ?? entry?.params[param.key]?.default), source);
-    if (value !== undefined && value !== null) out[param.key] = value;
+    const most = sharedCapOf(param, slots);
+    if (typeof value === 'number' && most !== undefined) out[param.key] = Math.min(value, most);
+    else if (value !== undefined && value !== null) out[param.key] = value;
     else if (param.display === 'point' && source.duration !== undefined) out[param.key] = defaultPointOf(source.duration);
   }
   return { ...out, ...way };
@@ -209,6 +212,18 @@ export function resolvedParams(
 
 /** The draft slots, by slot key. */
 type MiniToolSlots = Readonly<Record<string, MiniToolSlotValue | readonly MiniToolSlotValue[] | undefined>>;
+
+/**
+ * The most a count that shares its cap with a slot's picks can be now (inner#2467).
+ * @param param - The tool's param.
+ * @param slots - The draft slots.
+ * @returns The cap less the picks, or undefined when the param shares none.
+ */
+export function sharedCapOf(param: MiniToolModelParam, slots: MiniToolSlots): number | undefined {
+  if (param.sharesCap === undefined) return undefined;
+  const held = slots[param.sharesCap.slot];
+  return param.sharesCap.total - (Array.isArray(held) ? held.length : held === undefined ? 0 : 1);
+}
 
 /**
  * Whether a slot holds anything.

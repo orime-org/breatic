@@ -1119,7 +1119,9 @@
         "repair": "修復",
         "fps": "影格率",
         "save_audio": "保留原始聲音",
-        "method": "方式"
+        "method": "方式",
+        "aspect_ratio": "比例",
+        "max_images": "張數"
       },
       "paramField": {
         "speaker": "名字",
@@ -1424,6 +1426,11 @@
           "label": "按名摳物體",
           "prompt": "要摳出的東西，例如：紅色的車；不寫就摳主體"
         },
+        "layers": {
+          "label": "圖層拆分",
+          "prompt": "想怎麼拆，例如：人物、文字、背景分開；可以不寫",
+          "count": "最多張數（底圖加圖層）"
+        },
         "upscale": {
           "label": "放大",
           "variant": {
@@ -1492,6 +1499,14 @@
           "slotTitle": "風格圖片",
           "slot": {
             "style": "選最多三張圖片，照它們的風格來畫"
+          }
+        },
+        "series": {
+          "label": "成組編輯",
+          "prompt": "一組圖片各是什麼，例如：同一個湖，分別畫清晨、正午、夜晚和雪天",
+          "slotTitle": "參考圖片（最多 {max} 張）",
+          "slot": {
+            "references": "選最多九張圖片作參考，例如角色、產品或場景"
           }
         },
         "quickEdit": {
@@ -3923,6 +3938,7 @@
       "JOIN-AUDIO": "拼接音訊",
       "JOIN-VIDEO": "拼接影片",
       "KEYS": "鍵盤",
+      "LAYERS": "圖層",
       "LIPSYNC": "對口型",
       "LOUDNESS": "響度",
       "MARK": "備註",
@@ -3940,6 +3956,7 @@
       "RETAKE": "重拍",
       "REVERB": "殘響",
       "ROTATE": "旋轉",
+      "SERIES": "成組",
       "SKETCH": "塗鴉改圖",
       "SMOOTH": "補幀",
       "SPEECH": "語音",

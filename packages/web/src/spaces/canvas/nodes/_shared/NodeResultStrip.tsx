@@ -3,10 +3,11 @@
 
 /**
  * The row of a node's results under its frame (inner#2037 design 2.3): one square per result of its last run that
- * asked for several, the one the node shows framed, a failed one marked and saying why on hover; with two or more
+ * made several, the one the node shows framed, a failed one marked and saying why on hover; with two or more
  * that succeeded, a last square splits them into nodes of their own, again on every press. It gives way
  * to any panel open on its node and to a run in flight on it, and keeps its screen size at any canvas zoom the way the
- * task-count column does (`flow-node-types.tsx`).
+ * task-count column does (`flow-node-types.tsx`). More than eight results wrap into rows of eight, and more than three
+ * rows scroll beside the split square, the fourth showing by half (inner#2467).
  */
 
 import * as React from 'react';
@@ -14,6 +15,7 @@ import { AlertCircle, Film, Music, Split } from 'lucide-react';
 import type { NodeResultCell, NodeTaskResult } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
+import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -45,6 +47,10 @@ export interface NodeResultStripProps {
 /** One square of the row, the node history row's thumbnail (`NodeHistoryRow`). */
 const CELL = 'h-[46px] w-[46px] shrink-0 overflow-hidden rounded-content-sm border bg-muted';
 
+/** How many squares a row holds, and how many are drawn before the rows scroll. */
+const PER_ROW = 8;
+const UNSCROLLED = PER_ROW * 3;
+
 /**
  * The row of a node's results.
  * @param props - The node's results and what a click does.
@@ -69,56 +75,63 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   if (results === undefined || results.length < 2 || panelOpen || running || !shown) return null;
   const done = results.filter((cell) => cell.status === 'done').length;
   const draftLabel = t('canvas.generatePanel.param.draft');
-  return (
-    // Counter-scaled from its top-left corner on the node header's factor, with the gap inside the scaled box so it
-    // holds the same screen distance the row does, as the task-count column is.
-    <ZoomCounterScaled className={cn('nodrag origin-top-left', className)}>
-      <div data-testid='node-result-strip' className='flex items-center gap-1 pt-2'>
-        {results.map((cell, index) =>
-          cell.status === 'done' ? (
-            // Cells are positional: a run's cells never reorder.
-            <HoverPreview key={index} {...previewOf(cell.result, medium)} projectId={projectId || undefined} alt='' followCanvas>
+  const rows = (
+    <div data-testid='node-result-rows' className={cn('gap-1', results.length > PER_ROW ? 'grid w-max grid-cols-8' : 'flex')}>
+      {results.map((cell, index) =>
+        cell.status === 'done' ? (
+          // Cells are positional: a run's cells never reorder.
+          <HoverPreview key={index} {...previewOf(cell.result, medium)} projectId={projectId || undefined} alt='' followCanvas>
+            <Button
+              variant={null}
+              size={null}
+              data-testid={`node-result-${String(index)}`}
+              aria-pressed={index === selectedResult}
+              onClick={() => onPick(index)}
+              className={cn(
+                CELL,
+                'relative flex items-center justify-center p-0 text-muted-foreground transition-colors',
+                index === selectedResult ? 'border-active-border' : 'border-border hover-enabled:border-input',
+              )}
+            >
+              <CellPicture result={cell.result} medium={medium} />
+              {/* A draft cell says so over its picture, as the Motion video tag does (inner#2410, inner#2425). */}
+              {cell.result.draft === undefined ? null : (
+                <span data-testid='result-cell-draft' className='pointer-events-none absolute left-0.5 top-0.5 rounded-chrome-sm bg-black/60 px-1 text-2xs text-white'>
+                  {draftLabel}
+                </span>
+              )}
+            </Button>
+          </HoverPreview>
+        ) : (
+          <Tooltip key={index}>
+            <TooltipTrigger asChild>
               <Button
                 variant={null}
                 size={null}
                 data-testid={`node-result-${String(index)}`}
-                aria-pressed={index === selectedResult}
-                onClick={() => onPick(index)}
-                className={cn(
-                  CELL,
-                  'relative flex items-center justify-center p-0 text-muted-foreground transition-colors',
-                  index === selectedResult ? 'border-active-border' : 'border-border hover-enabled:border-input',
-                )}
+                data-failed='true'
+                aria-disabled='true'
+                aria-pressed={false}
+                className={cn(CELL, 'flex cursor-default items-center justify-center border-border text-status-error')}
               >
-                <CellPicture result={cell.result} medium={medium} />
-                {/* A draft cell says so over its picture, as the Motion video tag does (inner#2410, inner#2425). */}
-                {cell.result.draft === undefined ? null : (
-                  <span data-testid='result-cell-draft' className='pointer-events-none absolute left-0.5 top-0.5 rounded-chrome-sm bg-black/60 px-1 text-2xs text-white'>
-                    {draftLabel}
-                  </span>
-                )}
+                <AlertCircle className='h-4 w-4' />
               </Button>
-            </HoverPreview>
-          ) : (
-            <Tooltip key={index}>
-              <TooltipTrigger asChild>
-                <Button
-                  variant={null}
-                  size={null}
-                  data-testid={`node-result-${String(index)}`}
-                  data-failed='true'
-                  aria-disabled='true'
-                  aria-pressed={false}
-                  className={cn(CELL, 'flex cursor-default items-center justify-center border-border text-status-error')}
-                >
-                  <AlertCircle className='h-4 w-4' />
-                </Button>
-              </TooltipTrigger>
-              {/* Through the body: the next node would cover a tip drawn inside this one. */}
-              <TooltipContent portal side='bottom' className='max-w-xs break-words'>{failureSentence(cell.reason, t, medium, keys)}</TooltipContent>
-            </Tooltip>
-          ),
-        )}
+            </TooltipTrigger>
+            {/* Through the body: the next node would cover a tip drawn inside this one. */}
+            <TooltipContent portal side='bottom' className='max-w-xs break-words'>{failureSentence(cell.reason, t, medium, keys)}</TooltipContent>
+          </Tooltip>
+        ),
+      )}
+    </div>
+  );
+  return (
+    // Counter-scaled from its top-left corner on the node header's factor, with the gap inside the scaled box so it
+    // holds the same screen distance the row does, as the task-count column is.
+    <ZoomCounterScaled className={cn('nodrag origin-top-left', className)}>
+      <div data-testid='node-result-strip' className='flex items-start gap-1 pt-2'>
+        {results.length > UNSCROLLED
+          ? <ScrollArea data-testid='node-result-scroll' className='nowheel shrink-0' viewportClassName='max-h-[173px]'>{rows}</ScrollArea>
+          : rows}
         {done >= 2 && (
           <Tooltip>
             <TooltipTrigger asChild>

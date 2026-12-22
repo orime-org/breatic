@@ -1119,7 +1119,9 @@
         "repair": "修復内容",
         "fps": "フレームレート",
         "save_audio": "元の音を保持",
-        "method": "方式"
+        "method": "方式",
+        "aspect_ratio": "比率",
+        "max_images": "枚数"
       },
       "paramField": {
         "speaker": "名前",
@@ -1424,6 +1426,11 @@
           "label": "名前で切り抜き",
           "prompt": "切り抜くもの（例：赤い車）。空欄なら主な被写体"
         },
+        "layers": {
+          "label": "レイヤー分解",
+          "prompt": "分け方（例：人物、文字、背景を別々に）。空欄でもかまいません",
+          "count": "最大枚数（ベースとレイヤーの合計）"
+        },
         "upscale": {
           "label": "アップスケール",
           "variant": {
@@ -1492,6 +1499,14 @@
           "slotTitle": "スタイル画像",
           "slot": {
             "style": "スタイルを使う画像を最大 3 枚選んでください"
+          }
+        },
+        "series": {
+          "label": "セット編集",
+          "prompt": "それぞれの画像の内容（例：同じ湖を早朝、正午、夜、雪の日で）",
+          "slotTitle": "参照画像（最大 {max} 枚）",
+          "slot": {
+            "references": "参照する画像を最大 9 枚選んでください（例：キャラクター、商品、場所）"
           }
         },
         "quickEdit": {
@@ -3923,6 +3938,7 @@
       "JOIN-AUDIO": "音声結合",
       "JOIN-VIDEO": "動画結合",
       "KEYS": "キーボード",
+      "LAYERS": "レイヤー",
       "LIPSYNC": "リップシンク",
       "LOUDNESS": "ラウドネス",
       "MARK": "マークアップ",
@@ -3940,6 +3956,7 @@
       "RETAKE": "撮り直し",
       "REVERB": "リバーブ",
       "ROTATE": "回転",
+      "SERIES": "セット",
       "SKETCH": "スケッチ",
       "SMOOTH": "補間",
       "SPEECH": "音声",
