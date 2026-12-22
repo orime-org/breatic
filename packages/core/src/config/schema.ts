@@ -327,6 +327,14 @@ export const coreConfigSchema = z.object({
 
   // ── Agent Tools ───────────────────────────────────
   BRAVE_SEARCH_API_KEY: z.string().default(""),
+  // ORIME_SEARCH_ENABLED is the deployment's word that its gateway key may
+  // search (inner#2460): the gateway's search endpoint takes official keys
+  // only, so a self-hosted deployment leaves it off and searches with the
+  // Brave key above. Only "true" turns it on, as with BYOK_ENABLED.
+  ORIME_SEARCH_ENABLED: z
+    .string()
+    .default("false")
+    .transform((v) => v === "true"),
 
   // ── Google OAuth ────────────────────────────────
   // Sign-in with Google is a full-page redirect through the server

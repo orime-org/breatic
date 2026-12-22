@@ -6,7 +6,6 @@
  */
 import type { Tool } from "ai";
 import { withRedactedErrors } from "@domain/agent/tools/redacted-errors.js";
-import { env } from "@breatic/core";
 import { UNDERSTAND_MODEL } from "@breatic/shared";
 import type { KeySet } from "@breatic/provider";
 import type { KeyHolder } from "@domain/agent/tools/failure.js";
@@ -45,6 +44,7 @@ import {
   SEARCH_CONVERSATIONS,
   WEB_FETCH,
 } from "@domain/agent/tools/tool-names.js";
+import { searchRoute } from "@domain/agent/tools/brave.js";
 import { imageSearch, makeImageSearchTool } from "@domain/agent/tools/image-search.js";
 import { makeSearchTools } from "@domain/agent/tools/web-search.js";
 import { makeWebTools } from "@domain/agent/tools/web-tools.js";
@@ -244,24 +244,14 @@ export {
  * prefers would silently remove the tool on a deployment that works fine.
  */
 const TOOL_REQUIREMENTS: Readonly<Record<string, (keys?: KeySet) => boolean>> = {
-  web_search: () => hasEnv("BRAVE_SEARCH_API_KEY"),
-  // The same key, which the service accepts on the image endpoint too
-  // (measured 2026-09-11).
-  search_images: () => hasEnv("BRAVE_SEARCH_API_KEY"),
+  // A route to the gateway or to Brave (inner#2460); Brave's key works on its
+  // image endpoint too (measured 2026-09-11).
+  web_search: () => searchRoute() !== null,
+  search_images: () => searchRoute() !== null,
   // Model calls are reachable when provider has an upstream for them with a key in the turn's key set.
   [UNDERSTAND_MEDIA]: (keys) => provider().llm.availability(UNDERSTAND_MODEL.id, "understand", keys).upstreams.some((u) => u.configured),
   [JUDGE_LIKELIHOOD]: (keys) => provider().llm.judgeAvailability(keys).upstreams.some((u) => u.configured),
 };
-
-/**
- * Whether the deployment sets an environment variable.
- * @param name - The variable.
- * @returns True when it holds a value.
- */
-function hasEnv(name: string): boolean {
-  const value = (env as unknown as Record<string, unknown>)[name];
-  return typeof value === "string" && value.length > 0;
-}
 
 /**
  * Whether a tool has what it needs to run.

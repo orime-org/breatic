@@ -10,10 +10,10 @@
  */
 import { tool, type Tool } from "ai";
 import { z } from "zod";
-import { env, getAgentConfig } from "@breatic/core";
+import { getAgentConfig } from "@breatic/core";
 import { FAILURE_LINES, reasonOf, toolFailureOf } from "@breatic/shared";
 
-import { braveJson } from "@domain/agent/tools/brave.js";
+import { braveJson, searchRoute } from "@domain/agent/tools/brave.js";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
@@ -234,9 +234,8 @@ export function renderImagesForModel(answer: ImageSearchAnswer): string {
  * Find pictures with Brave's image endpoint.
  *
  * Answers with what the panel draws; `toModelOutput` says how that same answer
- * reads as text. Requires the `BRAVE_SEARCH_API_KEY` environment variable --
- * the same key `web_search` uses, which the service accepts on this endpoint
- * too (measured 2026-09-11).
+ * reads as text. Needs a search route (`searchRoute` in brave.ts), the same one
+ * `web_search` takes.
  */
 export const imageSearch: Tool<z.infer<typeof inputSchema>, ImageSearchAnswer, UsageContext> = tool({
   description:
@@ -267,10 +266,11 @@ export const imageSearch: Tool<z.infer<typeof inputSchema>, ImageSearchAnswer, U
     // model to search for a marker, and the answer would carry it through.
     const shown = keepInside(query);
 
-    const apiKey = env.BRAVE_SEARCH_API_KEY;
-    if (!apiKey) {
+    // The gateway or Brave, as the deployment's keys and switch decide.
+    const route = searchRoute();
+    if (!route) {
       // Defensive: `buildToolSet` leaves this tool out of the set entirely when
-      // the key is missing, so a turn should never reach here.
+      // there is no route, so a turn should never reach here.
       throw toolFailed(
         reason(
           "Image search is not available on this deployment: it has no search credentials.",
@@ -283,23 +283,24 @@ export const imageSearch: Tool<z.infer<typeof inputSchema>, ImageSearchAnswer, U
     const { image_search_timeout_ms: budgetMs } = getAgentConfig();
 
     try {
-      const url = new URL("https://api.search.brave.com/res/v1/images/search");
+      const url = new URL(`${route.base}/res/v1/images/search`);
       url.searchParams.set("q", query);
       url.searchParams.set("count", String(count));
 
       const data = await braveJson({
         url,
-        apiKey,
+        route,
         voice: VOICE,
         query: shown,
         budgetMs,
         ...(abortSignal ? { abortSignal } : {}),
-        onBilled: () =>
+        onBilled: (costUsd) =>
           context.usage.recordServiceCall({
             source: "tool:search_images",
             service: "brave_image_search",
-            provider: "brave",
+            provider: route.provider,
             requests: 1,
+            costUsd,
           }),
       });
 

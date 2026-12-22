@@ -90,6 +90,7 @@ describe("secrets held as JSON", () => {
 const NOT_SECRET: Record<string, string> = {
   ALLOWED_ORIGINS: "browser origins",
   BYOK_ENABLED: "a switch",
+  ORIME_SEARCH_ENABLED: "a switch",
   CHARGING_ENABLED: "a switch",
   CLOUD_PROVIDER: "a provider name",
   COLLAB_HEALTH_PORT: "a port",

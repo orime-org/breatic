@@ -63,7 +63,7 @@
 | `@needs-ingest` | ingest Worker | 做上传那块的 CC |
 | `@needs-tts` | ElevenLabs / Fish 声音目录 | 做 agent 与生成那块的 CC |
 | `@needs-payments` | 收款服务(连 Stripe 测试模式)与积分包 | 做支付那块的 CC |
-| `@needs-search` | Brave | 做 agent 与生成那块的 CC |
+| `@needs-search` | Brave(直连,或 `ORIME_SEARCH_ENABLED=true` 时经 gateway) | 做 agent 与生成那块的 CC |
 | `@needs-ffmpeg` | 本机 ffmpeg | 做上传那块的 CC |
 
 **判据是用例做了什么,不是它叫什么。** 拦截了请求的用例到不了它背后那个服务;一个登录过的账号和一个 project 是 setup 的活,不算外部场景。**共享一个 page 的文件里,标签要么全带要么全不带**——只给真去打服务的那几条挂标签,`--grep-invert` 把它们排除之后,同文件其余用例会跑在没人给它铺过路的页面上。

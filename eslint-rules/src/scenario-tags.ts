@@ -39,7 +39,7 @@ export const SCENARIO_TAGS = [
   "@needs-tts",
   /** The billing service (in Stripe test mode), and at least one credit pack on the screen. */
   "@needs-payments",
-  /** A Brave Search credential. */
+  /** A Brave Search credential, or a gateway key that may search with ORIME_SEARCH_ENABLED on. */
   "@needs-search",
   /** ffmpeg on the local PATH. */
   "@needs-ffmpeg",

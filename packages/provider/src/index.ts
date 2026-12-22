@@ -28,7 +28,7 @@ export type { Route } from "@provider/routing/route.js";
 export { SYSTEM_PART_ORDER } from "@provider/llm/api.js";
 export { routeOn, type Availability, type InputLimit, type RejectedInput, type UpstreamRefusals } from "@provider/pricing/estimate.js";
 export type { MessagesCallEnd, MessagesCandidate, MessagesPlan, MessagesTokens } from "@provider/messages/relay.js";
-export { ProviderConfigError, type CatalogShape, type ProviderConfigInput } from "@provider/config/schema.js";
+export { exclusiveOn, ProviderConfigError, type CatalogShape, type ProviderConfigInput } from "@provider/config/schema.js";
 export type {
   CallWants,
   CapabilityPolicy,
