@@ -126,6 +126,15 @@ describe("the size an uploaded source is filed at", () => {
     }
   });
 
+  it("decodes the first frame on one thread, as the cover cut does (inner#2379)", async () => {
+    const path = join(dir, "crop.mkv");
+    const report = readProbeOutput((await run("ffprobe", probeArgs(path, "own-file"))).stdout);
+    const asked: string[] = [];
+    await withDecodedDisplay(report, path, "own-file", async (program, args) => { asked.push([program, ...args].join(" ")); return null; });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^ffmpeg .*-threads 1 -i /u);
+  });
+
   it("logs a failed first-frame decode and files the source at its probed size", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {

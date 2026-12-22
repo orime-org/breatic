@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { runTool } from "@ingest/container/run-tool.js";
 import { realVideoStream, squareDisplay, type ProbeReport } from "@ingest/media-metadata.js";
-import { PROBE_MAX_BYTES, protocolsFor, type ReadFrom } from "@ingest/probe-command.js";
+import { ONE_DECODING_THREAD, PROBE_MAX_BYTES, protocolsFor, type ReadFrom } from "@ingest/probe-command.js";
 
 /** Runs one program and answers its stdout; null, or a throw, when it failed. */
 export type CommandRun = (program: string, args: readonly string[]) => Promise<Buffer | null>;
@@ -32,7 +32,7 @@ export type CommandRun = (program: string, args: readonly string[]) => Promise<B
  */
 export async function decodedSample(run: CommandRun, input: string, protocols: string, streamIndex: number, frames: number,
   sample: string): Promise<Record<string, unknown> | null> {
-  const made = await run("ffmpeg", ["-v", "error", "-nostdin", "-y", "-protocol_whitelist", protocols, "-i", input, "-map", `0:${String(streamIndex)}`,
+  const made = await run("ffmpeg", ["-v", "error", "-nostdin", "-y", "-protocol_whitelist", protocols, ...ONE_DECODING_THREAD, "-i", input, "-map", `0:${String(streamIndex)}`,
     "-frames:v", String(frames), "-c:v", "rawvideo", "-f", "nut", sample]);
   if (made === null) return null;
   const read = await run("ffprobe", ["-v", "error", "-protocol_whitelist", "file", "-show_streams", "-of", "json", sample]);
