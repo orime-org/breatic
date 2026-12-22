@@ -344,7 +344,7 @@ describe("createPersistenceExtension — recording that a project was edited", (
   async function storeOnce(
     extension: ReturnType<typeof createPersistenceExtension>,
     documentName: string,
-    changes: Array<"edit" | "media-fill"> = ["edit"],
+    changes: Array<"edit" | "system"> = ["edit"],
   ): Promise<void> {
     forgetDocument(documentName);
     await storeAgain(extension, documentName, changes);
@@ -359,7 +359,7 @@ describe("createPersistenceExtension — recording that a project was edited", (
   async function storeAgain(
     extension: ReturnType<typeof createPersistenceExtension>,
     documentName: string,
-    changes: Array<"edit" | "media-fill">,
+    changes: Array<"edit" | "system">,
   ): Promise<void> {
     for (const change of changes) noteDocumentChange(documentName, change);
     const arm = armTimedStore(documentName);
@@ -385,22 +385,22 @@ describe("createPersistenceExtension — recording that a project was edited", (
     expect(edits).toEqual([]);
   });
 
-  it("a store holding only media filled in later records nothing (inner#2379)", async () => {
+  it("a store holding only what we wrote on our own records nothing (inner#2379)", async () => {
     const { extension, edits } = editHarness();
-    await storeOnce(extension, CANVAS, ["media-fill", "media-fill"]);
+    await storeOnce(extension, CANVAS, ["system", "system"]);
     expect(edits).toEqual([]);
   });
 
-  it("a store holding an edit beside such media records it", async () => {
+  it("a store holding an edit beside it records the project", async () => {
     const { extension, edits } = editHarness();
-    await storeOnce(extension, CANVAS, ["edit", "media-fill"]);
+    await storeOnce(extension, CANVAS, ["edit", "system"]);
     expect(edits).toEqual([PID]);
   });
 
-  it("an edit already stored does not count again with later media", async () => {
+  it("an edit already stored does not count again with a later write of ours", async () => {
     const { extension, edits } = editHarness();
     await storeOnce(extension, CANVAS, ["edit"]);
-    await storeAgain(extension, CANVAS, ["media-fill"]);
+    await storeAgain(extension, CANVAS, ["system"]);
     expect(edits).toEqual([PID]);
   });
 
@@ -408,7 +408,7 @@ describe("createPersistenceExtension — recording that a project was edited", (
     const failing = editHarness(true);
     await storeOnce(failing.extension, CANVAS, ["edit"]);
     const { extension, edits } = editHarness();
-    await storeAgain(extension, CANVAS, ["media-fill"]);
+    await storeAgain(extension, CANVAS, ["system"]);
     expect(edits).toEqual([PID]);
   });
 });

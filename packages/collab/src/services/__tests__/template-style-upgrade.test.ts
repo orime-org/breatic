@@ -23,13 +23,12 @@ import * as Y from "yjs";
 
 import { CANVAS_NODES_KEY, resetLocales, setLocale, setLocaleMessages } from "@breatic/shared";
 
-import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
+import { ON_LOAD_UPGRADE_ORIGIN, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 vi.mock("@breatic/core", () => ({ env: { ENV: "test" } }));
 
 /** The module under test. */
 interface UpgradeModule {
-  TEMPLATE_STYLE_UPGRADE_ORIGIN: string;
   upgradeTemplateStylesOnLoad: (load: ConversionOnLoad) => Promise<number>;
 }
 
@@ -310,8 +309,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => origins.push(tr.origin));
     expect(await upgrade(doc)).toBe(2);
-    expect(origins).toEqual([upgradeModule.TEMPLATE_STYLE_UPGRADE_ORIGIN]);
-    expect(typeof upgradeModule.TEMPLATE_STYLE_UPGRADE_ORIGIN).toBe("string");
+    expect(origins).toEqual([ON_LOAD_UPGRADE_ORIGIN]);
   });
 
   it("reads the stored document again under the lock, so an upgrade another instance stored is not done twice", async () => {

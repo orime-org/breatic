@@ -39,9 +39,6 @@ import { documentBodyFragment, newId } from "@breatic/shared";
 /** A stored table's own node, under its `blockContainer`. */
 const LEGACY_TABLE = "table";
 
-/** The transaction origin of a conversion, so a debugger can see who wrote it. */
-export const LEGACY_TABLE_CONVERSION_ORIGIN = "doc-table-migrate";
-
 /** The cell attributes a converted cell keeps. */
 const CELL_ATTRIBUTES = ["backgroundColor", "colspan", "colwidth", "rowspan"] as const;
 
@@ -292,9 +289,15 @@ export function convertLegacyTables(doc: Y.Doc): number {
       parent.insert(index, [...blocks]);
       parent.delete(index + blocks.length, 1);
     }
-  }, LEGACY_TABLE_CONVERSION_ORIGIN);
+  }, ON_LOAD_UPGRADE_ORIGIN);
   return replacements.length;
 }
+
+/**
+ * The transaction origin of every upgrade a load makes to the stored format.
+ * The change tracker reads it: such an upgrade is stored, and is nobody's edit.
+ */
+export const ON_LOAD_UPGRADE_ORIGIN = "on-load-upgrade";
 
 /** What converting on load needs from the process around it. */
 export interface ConversionOnLoad {
@@ -336,6 +339,6 @@ export async function convertStoredTablesOnLoad(load: ConversionOnLoad): Promise
   if (!hasLegacyTable(load.document)) return 0;
   if (!(await load.takeLock(conversionLockKey(load.documentName)))) return 0;
   const stored = await load.readStored();
-  if (stored !== null) Y.applyUpdate(load.document, stored, LEGACY_TABLE_CONVERSION_ORIGIN);
+  if (stored !== null) Y.applyUpdate(load.document, stored, ON_LOAD_UPGRADE_ORIGIN);
   return convertLegacyTables(load.document);
 }

@@ -13,10 +13,7 @@ import * as Y from "yjs";
 import { env } from "@breatic/core";
 import { CANVAS_NODES_KEY, withCurrentModelNames, type NodeModelFields } from "@breatic/shared";
 
-import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
-
-/** The transaction origin of the conversion. */
-export const RETIRED_MODEL_CONVERSION_ORIGIN = "retired-model-migrate";
+import { ON_LOAD_UPGRADE_ORIGIN, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 /** The node data fields that name a model. */
 const MODEL_FIELDS = ["model", "modelByMode", "paramsByModel"] as const;
@@ -70,7 +67,7 @@ export async function convertRetiredModelsOnLoad(load: ConversionOnLoad): Promis
   if (!canvasNeedsModelUpgrade(load.document)) return 0;
   if (!(await load.takeLock(conversionLockKey(load.documentName)))) return 0;
   const stored = await load.readStored();
-  if (stored !== null) Y.applyUpdate(load.document, stored, RETIRED_MODEL_CONVERSION_ORIGIN);
+  if (stored !== null) Y.applyUpdate(load.document, stored, ON_LOAD_UPGRADE_ORIGIN);
   const nodes = retiredNodes(load.document);
   if (nodes.length === 0) return 0;
   load.document.transact(() => {
@@ -79,6 +76,6 @@ export async function convertRetiredModelsOnLoad(load: ConversionOnLoad): Promis
         if (current[field] !== data.get(field)) data.set(field, current[field]);
       }
     }
-  }, RETIRED_MODEL_CONVERSION_ORIGIN);
+  }, ON_LOAD_UPGRADE_ORIGIN);
   return nodes.length;
 }

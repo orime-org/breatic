@@ -28,6 +28,7 @@
 
 import type * as Y from "yjs";
 import { isAssetMediaFill } from "@collab/services/asset-media.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
 import { forgetDocument, noteDocumentChange } from "@collab/services/store-tracker.js";
 
 /**
@@ -104,12 +105,12 @@ export function createChangeTrackingExtension(): ChangeTrackingExtension {
       /**
        * Count one update against this document, whatever produced it.
        * @param _update - The update.
-       * @param _origin - Its origin.
+       * @param origin - Its origin.
        * @param _doc - The document.
        * @param transaction - What it changed.
        */
-      const handler: UpdateHandler = (_update, _origin, _doc, transaction): void => {
-        noteDocumentChange(documentName, isAssetMediaFill(transaction) ? "media-fill" : "edit");
+      const handler: UpdateHandler = (_update, origin, _doc, transaction): void => {
+        noteDocumentChange(documentName, origin === ON_LOAD_UPGRADE_ORIGIN || isAssetMediaFill(transaction) ? "system" : "edit");
       };
       document.on("update", handler);
       watching.set(documentName, { document, handler });

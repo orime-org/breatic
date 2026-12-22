@@ -34,6 +34,7 @@ import {
   type RejectionTrap,
 } from "../../__tests__/helpers/live-hocuspocus.js";
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
 import {
   beginStore,
   commitStore,
@@ -109,6 +110,18 @@ describe("noticing a change", () => {
 
     expect(hasUnsavedContent(DOC)).toBe(true);
     client.close();
+  });
+
+  it("tells the upgrade a load makes from an edit, and still stores it (inner#2379)", async () => {
+    const document = new Y.Doc();
+    await createChangeTrackingExtension().afterLoadDocument({ documentName: DOC, document });
+
+    document.transact(() => document.getMap("meta").set("format", 2), ON_LOAD_UPGRADE_ORIGIN);
+
+    expect(hasUnsavedContent(DOC)).toBe(true);
+    expect(beginStore(DOC).onlySystem).toBe(true);
+    document.getText("body").insert(0, "typed by a person");
+    expect(beginStore(DOC).onlySystem).toBe(false);
   });
 
   it("still counts when a higher-priority extension aborts the onChange chain", async () => {

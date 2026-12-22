@@ -18,10 +18,7 @@ import * as Y from "yjs";
 import { env } from "@breatic/core";
 import { CANVAS_NODES_KEY, GENERATION_TEMPLATES, matchTemplateStyle, setTemplateStyle, storedParagraphWords, templateStyleOf, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
 
-import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
-
-/** The transaction origin of the upgrade. */
-export const TEMPLATE_STYLE_UPGRADE_ORIGIN = "template-style-upgrade";
+import { ON_LOAD_UPGRADE_ORIGIN, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 /**
  * The lock key for one document's upgrade.
@@ -100,11 +97,11 @@ export async function upgradeTemplateStylesOnLoad(load: ConversionOnLoad): Promi
   if (unrecorded(load.document).length === 0) return 0;
   if (!(await load.takeLock(upgradeLockKey(load.documentName)))) return 0;
   const stored = await load.readStored();
-  if (stored !== null) Y.applyUpdate(load.document, stored, TEMPLATE_STYLE_UPGRADE_ORIGIN);
+  if (stored !== null) Y.applyUpdate(load.document, stored, ON_LOAD_UPGRADE_ORIGIN);
   const found = unrecorded(load.document);
   if (found.length === 0) return 0;
   load.document.transact(() => {
     for (const { element, style, words } of found) setTemplateStyle(element, style, words);
-  }, TEMPLATE_STYLE_UPGRADE_ORIGIN);
+  }, ON_LOAD_UPGRADE_ORIGIN);
   return found.length;
 }

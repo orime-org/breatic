@@ -31,7 +31,7 @@ const changeCount = new Map<string, number>();
 /** Update count that the last SUCCESSFUL store covered, per document. */
 const storedCount = new Map<string, number>();
 
-/** Update count at each document's last update somebody made, as opposed to media filled in later. */
+/** Update count at each document's last update somebody made, as opposed to one of ours. */
 const editCount = new Map<string, number>();
 
 /** One attempt's permission, and what became of it. */
@@ -79,10 +79,11 @@ const generation = new Map<string, number>();
 /**
  * Record that a document changed, whatever the origin of the update.
  * @param documentName - Full Yjs document name.
- * @param change - `media-fill` for a file's media filled in after its upload
- *   (inner#2379), which is stored like any change but is nobody's edit.
+ * @param change - `system` for what we write on our own, a file's media filled
+ *   in after its upload or the format upgrade a load makes (inner#2379), which
+ *   is stored like any change but is nobody's edit.
  */
-export function noteDocumentChange(documentName: string, change: "edit" | "media-fill" = "edit"): void {
+export function noteDocumentChange(documentName: string, change: "edit" | "system" = "edit"): void {
   const count = (changeCount.get(documentName) ?? 0) + 1;
   changeCount.set(documentName, count);
   if (change === "edit") editCount.set(documentName, count);
@@ -103,8 +104,8 @@ export interface StoreTicket {
   covered: number;
   /** Which lifetime of this document the write belongs to. */
   generation: number;
-  /** Whether all the write adds is media filled in later. */
-  onlyMediaFill: boolean;
+  /** Whether all the write adds is what we wrote on our own. */
+  onlySystem: boolean;
 }
 
 /**
@@ -122,7 +123,7 @@ export function beginStore(documentName: string): StoreTicket {
   return {
     covered,
     generation: generation.get(documentName) ?? 0,
-    onlyMediaFill: covered > stored && (editCount.get(documentName) ?? 0) <= stored,
+    onlySystem: covered > stored && (editCount.get(documentName) ?? 0) <= stored,
   };
 }
 
