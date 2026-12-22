@@ -1079,6 +1079,8 @@ export const nodeHistory = pgTable(
       table.nodeId,
       table.createdAt,
     ),
+    // Every row holding one address, for a media read that came late (inner#2379).
+    index("node_history_content_idx").using("hash", table.content),
     // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id,
     // result_index) WHERE entry_type='generation' AND status='success' AND
     // deleted_at IS NULL lives in migration 0154 (Drizzle's builder does not
@@ -3188,12 +3190,19 @@ export const studioAssets = pgTable(
       (): AnyPgColumn => studioAssets.id,
       { onDelete: "restrict" },
     ),
+    /**
+     * When this object's media is to be read again (inner#2379), null when no
+     * read is owed: it was read, holds nothing to read, or used all its reads.
+     */
+    mediaReadDueAt: timestamp("media_read_due_at", { withTimezone: true }),
+    /** How many reads were asked for since the row came to owe one; back to 0 once it is read. */
+    mediaReadAttempts: smallint("media_read_attempts").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
     // Reserved for future GDPR / studio-deletion cascade; no V1 flow
-    // writes it (assets are non-deletable in V1). No updated_at: a row is
-    // immutable once created (content_hash defines it).
+    // writes it (assets are non-deletable in V1). No updated_at: the bytes a
+    // row stands for never change (content_hash defines them).
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
@@ -3211,6 +3220,10 @@ export const studioAssets = pgTable(
     index("studio_assets_storage_key_idx")
       .on(table.storageKey)
       .where(sql`${table.deletedAt} IS NULL`),
+    // The media read sweep's "what is due" (inner#2379).
+    index("studio_assets_media_read_due_idx")
+      .on(table.mediaReadDueAt)
+      .where(sql`${table.mediaReadDueAt} IS NOT NULL AND ${table.deletedAt} IS NULL`),
     // The (studio_id, content_hash) partial UNIQUE (within-studio dedup
     // key, WHERE deleted_at IS NULL) lives in the migration - Drizzle's
     // builder does not emit partial unique indexes (same note as

@@ -76,6 +76,17 @@ export const workerConfigSchema = z.object({
     })
     .strict()
     .prefault({}),
+  /** The sweep that reads a stored object's media again when no read of it succeeded (inner#2379). */
+  media_read_sweep: z
+    .object({
+      interval_ms: z.number().int().positive().default(60_000),
+      /** Rows one round takes at most. */
+      batch_size: z.number().int().positive().default(10),
+      /** The wait before each read; its length is how many reads a file gets. */
+      retry_delays_ms: z.array(z.number().int().positive()).min(1).default([600_000, 3_600_000, 21_600_000, 86_400_000, 86_400_000]),
+    })
+    .strict()
+    .prefault({}),
   /** The sweep that tells pages what came due (#1580): notifications, holds, Project transfers, 3D rows. */
   deadline_sweep: z
     .object({

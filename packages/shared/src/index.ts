@@ -70,6 +70,8 @@ export type {
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   SceneLookPictureEvent,
+  AssetMediaEvent,
+  AssetMediaFacts,
   NodeEvent,
   SpaceTasksVersionEvent,
   ModelModality,

@@ -11,7 +11,8 @@
  * the grant settled. A model run's output names its generation job, which is
  * woken once the message is registered (design 4.7); a registration that
  * fails wakes nobody and leaves the message to be tried again. A peaks-ready
- * message tells the Projects using the audio and wakes nobody. Every other
+ * message tells the Projects using the audio and wakes nobody; an asset-media
+ * message fills in what an earlier read missed and wakes nobody. Every other
  * message wakes the queue job its waiter names: a delayed job is promoted; a
  * job not asleep yet is tried again shortly; a job gone or ended takes nothing
  * more. A planned job's message also wakes its run's settlement (design 4.14),
@@ -23,10 +24,10 @@
 
 import { assetRepo, getStorageAdapter, getWorkerConfig, logger, publishAssetPeaksReady } from "@breatic/core";
 import {
-  measuredFromMessage, recordModelStepOutput, VIDEO_PRESENTATION_QUEUE, wakeMiniToolSettlement, type ModelStepOutputMessage,
+  applyMediaRead, measuredFromMessage, recordModelStepOutput, VIDEO_PRESENTATION_QUEUE, wakeMiniToolSettlement, type ModelStepOutputMessage,
   type WokenMiniToolSettlement,
 } from "@breatic/domain";
-import { completionMessageSchema, type CompletionMessage } from "@breatic/shared";
+import { completionMessageSchema, type AssetMediaMessage, type CompletionMessage } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
 import type { RouteDecision } from "@worker/completions/pull-loop.js";
@@ -176,10 +177,27 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
     return { ack: true };
   }
   if (parsed.data.kind === "peaks_ready") return announcePeaks(parsed.data.objectId);
+  if (parsed.data.kind === "asset_media") return fillAssetMedia(parsed.data);
   if (parsed.data.kind === "fetch_finished" && parsed.data.stepOutput !== undefined) {
     return recordStepOutput({ ...parsed.data, stepOutput: parsed.data.stepOutput }, jobs);
   }
   return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data, jobs) : wake(parsed.data, jobs);
+}
+
+/**
+ * Fill in what a later read found of a file whose media an earlier one missed (inner#2379).
+ * @param message - The message.
+ * @returns Acknowledge once filled in everywhere; retry when any of it failed.
+ */
+async function fillAssetMedia(message: AssetMediaMessage): Promise<RouteDecision> {
+  const { objectId: storageKey, contentType, media, cover } = message;
+  try {
+    await applyMediaRead({ storageKey, contentType, media, cover: cover ?? null });
+    return { ack: true };
+  } catch (err) {
+    logger.error({ err, key: storageKey }, "completion_asset_media_failed");
+    return { ack: false, delayMs: getWorkerConfig().completion_pull.error_backoff_ms };
+  }
 }
 
 /**

@@ -230,7 +230,7 @@ describe('startMediaMeasureAtIngest', () => {
 
     await startMediaMeasureAtIngest(BASE, SECRET, asked);
 
-    const [url, init] = mockedRequest.mock.calls[0] as [string, RequestInit];
+    const [url, init] = mockedRequest.mock.calls[0]!;
     expect(url).toBe(`${BASE}/media-measures`);
     expect(new Headers(init.headers).get('x-ingest-secret')).toBe(SECRET);
     expect(JSON.parse(String(init.body))).toEqual(asked);

@@ -78,6 +78,20 @@ describe("credit charge sweep", () => {
   });
 });
 
+// inner#2379: when an object whose media could not be read is read again. One
+// wait per read, so the list's length is how many reads a file gets.
+describe("media read sweep", () => {
+  it("reads the sweep's interval, batch and waits from config/worker.yaml", () => {
+    expect(getWorkerConfig().media_read_sweep).toEqual({
+      interval_ms: 60_000, batch_size: 10, retry_delays_ms: [600_000, 3_600_000, 21_600_000, 86_400_000, 86_400_000],
+    });
+  });
+
+  it("refuses a schedule with no read in it", () => {
+    expect(workerConfigSchema.safeParse({ media_read_sweep: { retry_delays_ms: [] } }).success).toBe(false);
+  });
+});
+
 // A misspelt queue name would leave that queue at the default without a word.
 describe("assertKnownQueues", () => {
   it("accepts per-queue figures that name the queues the worker runs", () => {

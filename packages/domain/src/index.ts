@@ -195,6 +195,7 @@ export {
   type DerivedOutputStore,
 } from "@domain/asset/aigc-outputs.service.js";
 export * as mediaReadService from "@domain/asset/media-read.service.js";
+export { applyMediaRead } from "@domain/asset/media-read-fill.service.js";
 export * as videoPresentationService from "@domain/asset/video-presentation.service.js";
 export { VIDEO_PRESENTATION_QUEUE, VideoPresentationSourceChanged, type VideoPresentationJob } from "@domain/asset/video-presentation.service.js";
 export { extFromUrl, labelForUrl, userUrlSchema, safeExt } from "@domain/asset/source-url.js";

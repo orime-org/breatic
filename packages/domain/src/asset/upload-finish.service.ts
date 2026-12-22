@@ -18,11 +18,13 @@ import {
   type IngestMeasurements,
   type MediaNumbers,
   type PartReceipt,
+  type StorageReport,
 } from "@breatic/shared";
 import * as ingestReportService from "@domain/asset/ingest-report.service.js";
 import type { IngestReportOutcome } from "@domain/asset/ingest-report.service.js";
 import * as mediaReadService from "@domain/asset/media-read.service.js";
-import { fillMediaNumbers } from "@domain/asset/asset.repo.js";
+import { findLiveById } from "@domain/asset/asset.repo.js";
+import { applyMediaRead } from "@domain/asset/media-read-fill.service.js";
 import { storedTypeOf } from "@domain/asset/user-source.js";
 import { instanceRunFor, type InstanceRun } from "@domain/asset/asset.service.js";
 import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
@@ -136,7 +138,7 @@ export interface MeasuredUpload {
   storageKey: string;
   /** `done` with the Worker's report; `refused` or `failed` with the reason. */
   status: "done" | "refused" | "failed";
-  report?: IngestMeasurements & { storageKey: string };
+  report?: IngestMeasurements & Pick<StorageReport, "storageKey" | "mediaRead">;
   reason?: string;
   /** The numbers a deferred media read found (an avatar's or a cover's second message). */
   media?: MediaNumbers;
@@ -154,7 +156,7 @@ export interface MeasuredUpload {
  * url-ingest tasks' final checks, and an Agent turn's saved link: registering
  * is idempotent by storage key, so a message delivered twice, or read again
  * from the instance's output, registers once. A media-info message registers
- * first, then fills the numbers onto the row this upload wrote.
+ * first, then fills the numbers onto the row the upload resolved to.
  * @param measured - The message's conclusion.
  * @returns How the upload ended.
  * @throws {Error} When the ledger cannot be read or written.
@@ -195,12 +197,10 @@ async function registerMeasured(measured: MeasuredUpload, assetSource: GrantAsse
   }
 
   const outcome = await ingestReportService.applyIngestReport({ ...report, contentType: storedType, outcome: "completed" });
-  if (
-    measured.media !== undefined &&
-    (outcome.status === "registered" || outcome.status === "already_registered") &&
-    outcome.ownRow
-  ) {
-    await fillMediaNumbers(outcome.assetId, measured.media);
+  if (measured.media !== undefined && (outcome.status === "registered" || outcome.status === "already_registered")) {
+    // The row may be one the studio already held these bytes under, under its own key.
+    const row = await findLiveById(outcome.assetId);
+    if (row !== null) await applyMediaRead({ storageKey: row.storageKey, contentType: storedType, media: measured.media, cover: null });
   }
   return { outcome };
 }

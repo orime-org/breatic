@@ -11,8 +11,8 @@
 
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@breatic/core";
-import { nodeHistory, studios } from "@breatic/core";
-import { redactText, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
+import { nodeHistory, projects, studios } from "@breatic/core";
+import { redactText, type NodeHistoryEntity, type NodeMediaNumbers, type NodeTaskResult } from "@breatic/shared";
 
 /**
  * Read successful history provenance in immutable-id order for backfill.
@@ -475,4 +475,43 @@ export async function getById(id: string): Promise<NodeHistoryEntity | null> {
     .where(and(eq(nodeHistory.id, id), isNull(nodeHistory.deletedAt)))
     .limit(1);
   return rows[0] ? toEntity(rows[0]) : null;
+}
+
+/**
+ * Every Project not deleted whose history holds an address, archived ones
+ * included: a file can be on its nodes with no Project media relation, which
+ * began later than history did (inner#2379).
+ * @param content - The address.
+ * @returns Each Project and its Studio, in no particular order.
+ * @throws {Error} When the database read fails.
+ */
+export async function listProjectsHoldingContent(content: string): Promise<Array<{ id: string; studioId: string }>> {
+  return db.selectDistinct({ id: projects.id, studioId: projects.studioId }).from(nodeHistory)
+    .innerJoin(projects, eq(projects.id, nodeHistory.projectId))
+    .where(and(eq(nodeHistory.content, content), eq(nodeHistory.status, "success"), isNull(nodeHistory.deletedAt), isNull(projects.deletedAt)));
+}
+
+/**
+ * Fill what a late media read found into a Project's history rows holding the
+ * file's address, each number only where the row has none, so restoring one
+ * puts it back on the node.
+ * @param projectId - The Project.
+ * @param content - The address.
+ * @param media - What the read found.
+ * @returns Nothing, once written.
+ * @throws {Error} When the database write fails.
+ */
+export async function fillEmptyMedia(
+  projectId: string,
+  content: string,
+  media: Pick<NodeTaskResult, "coverUrl" | "width" | "height" | "duration">,
+): Promise<void> {
+  await db.update(nodeHistory).set({
+    thumbnailUrl: sql`COALESCE(${nodeHistory.thumbnailUrl}, ${media.coverUrl}::text)`,
+    mediaWidth: sql`COALESCE(${nodeHistory.mediaWidth}, ${media.width}::integer)`,
+    mediaHeight: sql`COALESCE(${nodeHistory.mediaHeight}, ${media.height}::integer)`,
+    durationSeconds: sql`COALESCE(${nodeHistory.durationSeconds}, ${media.duration}::numeric)`,
+  }).where(and(
+    eq(nodeHistory.projectId, projectId), eq(nodeHistory.content, content), eq(nodeHistory.status, "success"), isNull(nodeHistory.deletedAt),
+  ));
 }

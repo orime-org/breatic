@@ -19,7 +19,7 @@
  * a pair's cover is not (inner#2171 design §5.1).
  */
 
-import { accountActivityRepo, getStorageAdapter, logger, projectAssetReferenceService } from "@breatic/core";
+import { accountActivityRepo, getStorageAdapter, logger, projectAssetReferenceService, type StoredAsset } from "@breatic/core";
 import { assetNameFromUrl, type CanvasPasteAnswer, type NodeMediaFields, type PasteHistoryItem, type PastePair, type StudioAssetEntity } from "@breatic/shared";
 import { assetRepo, assetService, ingestReportService, materialFacts, nodeHistoryService } from "@breatic/domain";
 
@@ -37,7 +37,7 @@ export interface PasteInput {
 /** One address the target Studio does not hold yet, and how it is filed. */
 interface Miss {
   address: string;
-  source: StudioAssetEntity;
+  source: StoredAsset;
   as: "upload" | "cover";
 }
 
@@ -65,14 +65,14 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
   );
 
   // Cover rows found under a video's key, by the cover's own key.
-  const covers = new Map<string, StudioAssetEntity>();
+  const covers = new Map<string, StoredAsset>();
 
   /**
    * The live row an address names, from any Studio.
    * @param address - A storage address.
    * @returns The row, or null.
    */
-  const sourceOf = (address: string): StudioAssetEntity | null => {
+  const sourceOf = (address: string): StoredAsset | null => {
     const key = storage.keyFromUrl(address);
     if (key === null) return null;
     return found.get(key)?.asset ?? covers.get(key) ?? null;
@@ -83,7 +83,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
   // The cover row in the target Studio for each cover address that has one.
   const coverRows = new Map<string, StudioAssetEntity>();
   // Each video's source row and its hit in the target Studio, if any.
-  const videos: Array<{ pair: PastePair; video: StudioAssetEntity; hit: StudioAssetEntity | null }> = [];
+  const videos: Array<{ pair: PastePair; video: StoredAsset; hit: StudioAssetEntity | null }> = [];
   const pairs = [...input.pairs];
   const paired = new Set(pairs.flatMap((pair) => [pair.url, pair.cover]));
   for (const address of new Set(input.urls)) {
@@ -154,6 +154,8 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
       width: miss.source.width,
       height: miss.source.height,
       durationSeconds: miss.source.durationSeconds,
+      // A file whose media is still to be read is so in this Studio too (inner#2379).
+      mediaRead: miss.source.mediaRead,
       ...(coverAssetId !== undefined && { coverAssetId }),
     });
     map[miss.address] = asset.fileUrl;

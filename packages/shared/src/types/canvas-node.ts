@@ -768,8 +768,28 @@ export interface SceneLookPictureEvent {
   uploadKey: string;
 }
 
+/**
+ * A stored file's media was read after the upload that brought it in had ended
+ * without it (inner#2379).
+ *
+ * Published once per Project that shows the file, naming its meta document;
+ * collab, which alone knows the Project's Spaces, writes it again for each
+ * canvas Space, and there fills what the nodes holding the file lack.
+ */
+export interface AssetMediaEvent {
+  type: 'asset-media';
+  /** Yjs doc name: the Project's meta document, or one of its canvas Spaces. */
+  docName: string;
+  /** The file's address, which is what a node holding it has as its content. */
+  content: string;
+  media: AssetMediaFacts;
+}
+
+/** What a late read found, each null when the file has none. */
+export type AssetMediaFacts = Pick<NodeTaskResult, 'coverUrl' | 'width' | 'height' | 'duration'>;
+
 /** Single union for forward-compat. */
-export type NodeEvent = NodeTaskCountsEvent | SceneLookPictureEvent;
+export type NodeEvent = NodeTaskCountsEvent | SceneLookPictureEvent | AssetMediaEvent;
 
 // ── Edges ──────────────────────────────────────────────────────────
 // Edges carry no shared wire data fields. `isPrimary` (the generative
