@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { TEMPLATE_STYLE_SETS } from '@shared/canvas/template-styles.js';
+import { INTERFACE_LOCALE_CODES, type InterfaceLocale } from '@shared/i18n/interface-locales.js';
 
 import { FORBIDDEN_LATIN, FORBIDDEN_BY_LOCALE } from './template-style-forbidden-words.js';
 
@@ -33,7 +34,7 @@ function localesIn(dir: string): string[] {
     .sort();
 }
 
-const LOCALES = localesIn(LOCALES_DIR);
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /**
  * Every leaf of a nested catalog, by dotted key.
@@ -91,37 +92,48 @@ const SUBJECT_KEEPS_COLOUR = [
 /**
  * Words, in each locale, that hold a whole picture to one colour scheme, and the word for the subject: in a style
  * that keeps the subject in colour, a sentence using the first must name the second, or it overrules the subject.
+ * Thai marks no end of a sentence, so it is read phrase by phrase, and there "the rest" leaves the subject out too.
  */
-const WHOLE_PICTURE_COLOUR: Record<string, { absolute: RegExp; subject: string }> = {
-  en: { absolute: /sepia only|other colours|only warm colour|colour leaks|black[- ]and[- ]white|greyscale|grayscale|monochrome/iu, subject: 'subject' },
-  'zh-CN': { absolute: /只用棕褐色|其他颜色|唯一的暖色|黑白|灰阶/u, subject: '主体' },
-  'zh-TW': { absolute: /只用棕褐色|其他顏色|唯一的暖色|黑白|灰階/u, subject: '主體' },
-  ja: { absolute: /セピアだけ|ほかの色|唯一の暖色|白黒|グレースケール|モノクロ/u, subject: '主体' },
-  ko: { absolute: /세피아뿐|다른 색|유일한 따뜻한 색|색 번짐|흑백|회색조/u, subject: '주체' },
+const WHOLE_PICTURE_COLOUR: Record<InterfaceLocale, { absolute: RegExp; subject: RegExp }> = {
+  en: { absolute: /sepia only|other colours|only warm colour|colour leaks|black[- ]and[- ]white|greyscale|grayscale|monochrome/iu, subject: /subject/u },
+  'zh-CN': { absolute: /只用棕褐色|其他颜色|唯一的暖色|黑白|灰阶/u, subject: /主体/u },
+  'zh-TW': { absolute: /只用棕褐色|其他顏色|唯一的暖色|黑白|灰階/u, subject: /主體/u },
+  ja: { absolute: /セピアだけ|ほかの色|唯一の暖色|白黒|グレースケール|モノクロ/u, subject: /主体/u },
+  ko: { absolute: /세피아뿐|다른 색|유일한 따뜻한 색|색 번짐|흑백|회색조/u, subject: /주체/u },
+  ru: { absolute: /только сепи|других цветов|единственный теплый цвет|черно-бел|только черное и белое|черный и белый|шкал[аеы] серого|монохром/iu, subject: /объект/iu },
+  uk: { absolute: /лише сепія|інших кольорів|єдиний теплий колір|чорно-біл|лише чорне й біле|чорний і білий|відтінк\p{L}* сірого|монохром/iu, subject: /об’єкт/iu },
+  th: { absolute: /เฉพาะซีเปีย|สีอื่น|สีโทนอุ่นสีเดียว|ขาวดำ|ระดับสีเทา|โมโนโครม/u, subject: /ตัวแบบ|ส่วนที่เหลือ|ส่วนอื่น/u },
 };
 
 /**
  * How each locale gives a colour a share of the frame: such a sentence covers the subject unless it names it, or
  * unless it is about the background, the setting, a grid of cells or a width, which are not the subject's colour.
+ * Thai has none: the phrase that leaves the subject out opens a run of phrases giving shares, and nothing marks its end.
  */
-const COLOUR_SHARE: Record<string, { share: RegExp; colour: RegExp; exempt: RegExp }> = {
+const COLOUR_SHARE: Record<InterfaceLocale, { share: RegExp; colour: RegExp; exempt: RegExp } | null> = {
   en: { share: /\bof the (frame|page)\b|\b(a|one|two) (third|half|quarter|fifth)s?\b|\bmost of the rest\b|\d\s*%|\bpercent\b/iu, colour: /\b(grey|greys|gray|black|blacks|white|whites|sepia|brown|silver|cream|ink)\b/iu, exempt: /\b(backgrounds?|setting|cells?|width)\b/iu },
   'zh-CN': { share: /[一二三四五六七八九两]成|占(画面|版面)|画面约|画面[^宽，；。]*(分之|%)|其余大半|\d\s*%/u, colour: /灰|黑|白|棕|褐|奶油|墨/u, exempt: /背景|环境|格子|宽/u },
   'zh-TW': { share: /[一二三四五六七八九兩]成|[占佔](畫面|版面)|畫面約|畫面[^寬，；。]*(分之|%)|其餘大半|\d\s*%/u, colour: /灰|黑|白|棕|褐|奶油|墨/u, exempt: /背景|環境|格子|寬/u },
   ja: { share: /[一二三四五六七八九]割(?!れ)|(画面|紙面)[^幅。、]*(分の|大半)|残りの大半|\d\s*%/u, colour: /グレー|灰|黒|白|セピア|茶|クリーム|インク/u, exempt: /背景|マス|幅/u },
   ko: { share: /(화면|지면)[^폭.]*(분의|대부분)|\d\s*%/u, colour: /회색|검|흰|흑|세피아|갈색|은색|크림|잉크/u, exempt: /배경|칸|폭/u },
+  ru: { share: /\d\s*%|процент|(половин|трет[ьи]|четверт|пят[аоу]|большую часть)\p{L}*[^.;]*(кадр|страниц|остальн)/iu, colour: /сер(ы|о|а)|черн|бел(ы|о|а|и)|сепи|коричнев|серебрист|кремов|тушь|чернил/iu, exempt: /фон|обстановк|клет[ок]|ширин/iu },
+  uk: { share: /\d\s*%|відсотк|(половин|третин|чверт|п’ят|більшу частину)\p{L}*[^.;]*(кадр|сторінк|решт)/iu, colour: /сір(и|о|а|і)|чорн|біл(и|о|а|і)|сепі|коричнев|сріблист|кремов|туш|чорнил/iu, exempt: /тл[оаі]|фон|оточенн|клітин|ширин/iu },
+  th: null,
 };
 
 /**
  * Ways, in each locale, a still that keeps the subject in colour would print the subject in a single colour or only
  * where black would go, which takes back the colours the subject keeps.
  */
-const SUBJECT_COLOUR_LIMIT: Record<string, RegExp> = {
+const SUBJECT_COLOUR_LIMIT: Record<InterfaceLocale, RegExp> = {
   en: /\b(one|a single) (flat )?colou?r\b|\bspot plate\b|\bown plate\b|where black would go|single colou?r accent/iu,
   'zh-CN': /一块[^，；。]*色版|专色版|取代原本的黑块/u,
   'zh-TW': /一塊[^，；。]*色版|特別色版|取代原本的黑塊/u,
   ja: /一枚の[^、。]*色版|(自分|専用)の(特)?色版|黒ベタの代わり|唯一の色/u,
   ko: /한 장의[^,.]*색판|자기(만의)?\s*(별색\s*)?(색)?판|검정 면 대신|유일한 색/u,
+  ru: /(?<!\p{L})одн(им|ой|ого) (плоск\p{L}* |ровн\p{L}* )?(цвет|краск)|(собственн|отдельн)\p{L}* цветн\p{L}* форм|вместо черн/iu,
+  uk: /(?<!\p{L})одн(им|ією|ого) (пласк\p{L}* |рівн\p{L}* )?(кольор|фарб)|(власн|окрем)\p{L}* кольоров\p{L}* форм|замість чорн/iu,
+  th: /(?<!นอก)(?<!นอกจาก)ตัวแบบ\S*สีเดียว|เพลตเดียว|แทน(ที่)?สีดำ/u,
 };
 
 /**
@@ -150,42 +162,51 @@ const FRAME_PLACES: Record<string, RegExp> = {
 };
 
 /** How each locale opens the avoid list at the end of a still. */
-const AVOID_LABEL: Record<string, string> = { en: 'Avoid:', 'zh-CN': '避免：', 'zh-TW': '避免：', ja: '避けるもの：', ko: '피할 것:' };
+const AVOID_LABEL: Record<InterfaceLocale, string> = { en: 'Avoid:', 'zh-CN': '避免：', 'zh-TW': '避免：', ja: '避けるもの：', ko: '피할 것:', ru: 'Избегать:', uk: 'Уникати:', th: 'หลีกเลี่ยง:' };
 
 /** What English still words ask for when they put lettering in the picture. */
 const ASKS_FOR_LETTERING = /\b(lettering|fonts?|(?<!plain )banners?|captions?|headlines?|mottos?|balloons?|inscriptions?|legends?|labels|notes|title cards?)\b/iu;
 
 /** How each locale says lettering is written in the language of the prompt. */
-const PROMPT_LANGUAGE: Record<string, string> = {
+const PROMPT_LANGUAGE: Record<InterfaceLocale, string> = {
   en: 'in the language of this prompt',
   'zh-CN': '这段提示词的语言',
   'zh-TW': '這段提示詞的語言',
   ja: 'このプロンプトの言語',
   ko: '이 프롬프트의 언어',
+  ru: 'на языке этого промпта',
+  uk: 'мовою цього промпту',
+  th: 'ภาษาเดียวกับพรอมต์นี้',
 };
 
 /** The sentence, in each locale, that keeps the subject in colour. */
-const SUBJECT_COLOUR_SENTENCE: Record<string, string> = {
+const SUBJECT_COLOUR_SENTENCE: Record<InterfaceLocale, string> = {
   en: 'Only the subject keeps its own colours',
   'zh-CN': '只有主体保留它原本的颜色',
   'zh-TW': '只有主體保留它原本的顏色',
   ja: '主体だけが本来の色を保ち',
   ko: '주체만 원래의 색을 지니고',
+  ru: 'Только объект сохраняет собственные цвета',
+  uk: 'Лише об’єкт зберігає власні кольори',
+  th: 'เฉพาะตัวแบบเท่านั้นที่คงสีของตัวเอง',
 };
 
 /**
  * What a sentence looks like where a value it named was cut out and the words around it were left: a
  * preposition or hedge with nothing after it, a bracket holding only a hedge, a doubled conjunction.
  */
-const LEFTOVERS_IN_EVERY_LOCALE: RegExp[] = [/[（(]\s*(约|約|前後|안팎|about|near)?\s*[）)]/u];
+const LEFTOVERS_IN_EVERY_LOCALE: RegExp[] = [/[（(]\s*(约|約|前後|안팎|about|near|около|близько|ราว|ประมาณ)?\s*[）)]/u];
 
 /** The same, in the words of one locale. */
-const LEFTOVERS: Record<string, RegExp[]> = {
+const LEFTOVERS: Record<InterfaceLocale, RegExp[]> = {
   en: [/[a-z]\.[A-Z][a-z]/u, /\b(?<!to )(near|reach|from)\s*[,;.:]/u, /\bfrom (to|through)\b/u, /\bthrough to\s*[,;.]/u, /\band and\b/u, /\bnear (cover|the rest|with)\b/u],
   'zh-CN': [/、(和|与)|从到|从经|经到|约[）)；，。]|接近[，；。]|亮到[；。]|暗部。/u],
   'zh-TW': [/、(和|與)|從到|從經|經到|約[）)；，。]|接近[，；。]|亮到[；。]|暗部。/u],
   ja: [/からを|から(を経て)?まで|^まで|[はの]前後|は近く|は。|は(まで|から)/u],
   ko: [/[가-힣]\.[가-힣]/u, /에서(을|까지)|^에서|[은는]안팎|[은는]가까이|[은는]이다|\(\s*안팎/u],
+  ru: [/[а-яё]\.[А-ЯЁ]/u, /(?<!\p{L})(около|до|от|через|из|между|примерно)\s*[,;.:]/iu, /(?<!\p{L})(от (до|через)|и и)(?!\p{L})/iu],
+  uk: [/[а-яіїєґ]\.[А-ЯІЇЄҐ]/u, /(?<!\p{L})(близько|до|від|через|із|між|приблизно)\s*[,;.:]/iu, /(?<!\p{L})(від (до|через)|(і|й|та) (і|й|та))(?!\p{L})/iu],
+  th: [/จากถึง|และและ|(ประมาณ|จาก|จนถึง)(\s|[,;:)]|$)/u],
 };
 
 /**
@@ -196,9 +217,10 @@ const LEFTOVERS: Record<string, RegExp[]> = {
  */
 /**
  * Words, in each locale, with which a shot would hold the picture still or let only some of it move, and so
- * overrule what the user asks to move in the shot template.
+ * overrule what the user asks to move in the shot template. No style has a shot part today, so only the languages
+ * that had one name them; a shot part added again fails for the others until they do.
  */
-const SHOT_HOLDS_MOTION: Record<string, RegExp> = {
+const SHOT_HOLDS_MOTION: Partial<Record<InterfaceLocale, RegExp>> = {
   en: /\bonly\b[^.;]*\b(mov|stir|boil|sway|breath)|\b(drawing|picture|plate|image|print|page|everything( else)?|the rest)\b[^.;]{0,24}\b(holds?|freezes?|stays? still|keeps? still)\b|\bstillness\b|\bholds? still\b|single small movement|\bheld lines\b/iu,
   'zh-CN': /只有[^，。；]*动|画面?[^，。；]{0,6}(停住|定住|不动|静止)|静止感|其余[^，。；]{0,6}不动|停住的线条/u,
   'zh-TW': /只有[^，。；]*動|畫面?[^，。；]{0,6}(停住|定住|不動|靜止)|靜止感|其餘[^，。；]{0,6}不動|停住的線條/u,
@@ -206,7 +228,7 @@ const SHOT_HOLDS_MOTION: Record<string, RegExp> = {
   ko: /만 (움직|흔들)|(그림|화면|판)[^.]{0,10}(그대로 두|멈춘|정지)|나머지는 움직이지|멈춘 선/u,
 };
 
-const PICTURE_RULES: Record<string, { shotStart: RegExp; shotOpens: RegExp; stillMotion: RegExp; caseWithPromptLanguage?: RegExp }> = {
+const PICTURE_RULES: Record<InterfaceLocale, { shotStart?: RegExp; shotOpens?: RegExp; stillMotion: RegExp; caseWithPromptLanguage?: RegExp }> = {
   en: {
     shotStart: /open(s)? on (black|blank)|starts? as|(draws|types|sprays|builds|colours|writes) itself|paint themselves in|develops? out of|snap on one by one/u,
     shotOpens: /\bopens? or closes?\b|\bopens and closes\b/u,
@@ -235,6 +257,12 @@ const PICTURE_RULES: Record<string, { shotStart: RegExp; shotOpens: RegExp; stil
     shotOpens: /시작이나 끝|시작과 끝/u,
     stillMotion: /깜빡|스트로브|빠른 컷|디졸브|페이드|현상되고 있다|먼저[^.]*(숏|찍는다)/u,
     caseWithPromptLanguage: /[^.]*(대문자[^.]*이 프롬프트의 언어|이 프롬프트의 언어[^.]*대문자)/u,
+  },
+  ru: { stillMotion: /мерцани|мерцает|мига|вспыхива|стробоскоп|быстр\p{L}* (склейк|монтаж)|наплыв|растворени|затемнени\p{L}* в (черн|бел)|проявляющ|сначала[^.]*затем[^.]*(снима|кадр)/iu },
+  uk: { stillMotion: /мерехт|блима|спалаху|стробоскоп|швидк\p{L}* (склейк|монтаж)|напливом|розчиненн|затемненн\p{L}* в (чорн|біл)|проявляється|спочатку[^.]*потім[^.]*(зніма|кадр)/iu },
+  th: {
+    stillMotion: /กะพริบ|กระพริบ|วูบวาบ|สโตรบ|ตัด(ภาพ|ต่อ)?เร็ว|ดิสโซลฟ์|เฟด|กำลังล้างฟิล์ม/u,
+    caseWithPromptLanguage: /ตัวพิมพ์ใหญ่\S*\s?\S*ภาษาเดียวกับพรอมต์นี้|ภาษาเดียวกับพรอมต์นี้\S*\s?\S*ตัวพิมพ์ใหญ่/u,
   },
 };
 
@@ -318,8 +346,9 @@ function localWord(locale: string, word: string): RegExp {
 const LATIN_PATTERNS = FORBIDDEN_LATIN.map((word) => [word, wholeWord(word)] as const);
 
 describe('template style words', () => {
-  it('has a style catalog for exactly the locales the main catalogs have', () => {
-    expect(localesIn(STYLES_DIR)).toEqual(LOCALES);
+  it('has a main and a style catalog for exactly the interface languages', () => {
+    expect(localesIn(LOCALES_DIR)).toEqual([...LOCALES].sort());
+    expect(localesIn(STYLES_DIR)).toEqual([...LOCALES].sort());
   });
 
   it('holds exactly the keys the style sets ask for, in every locale', () => {
@@ -339,8 +368,7 @@ describe('template style words', () => {
     const film = TEMPLATE_STYLE_SETS.find((set) => set.id === 'film-styles');
     for (const locale of LOCALES) {
       const words = styleWords(locale);
-      const sentence = SUBJECT_COLOUR_SENTENCE[locale] ?? '';
-      expect(sentence, locale).not.toBe('');
+      const sentence = SUBJECT_COLOUR_SENTENCE[locale];
       for (const style of film?.styles ?? []) {
         const still = words.get(`canvas.template.styleSet.film-styles.style.${style.id}.still`) ?? '';
         expect(still.includes(sentence), `${locale} ${style.id}`).toBe(SUBJECT_KEEPS_COLOUR.includes(style.id));
@@ -350,7 +378,7 @@ describe('template style words', () => {
 
   it('leaves no clause hanging where a value was taken out', () => {
     for (const locale of LOCALES) {
-      const residue = [...LEFTOVERS_IN_EVERY_LOCALE, ...(LEFTOVERS[locale] ?? [])];
+      const residue = [...LEFTOVERS_IN_EVERY_LOCALE, ...LEFTOVERS[locale]];
       for (const [key, text] of styleWords(locale)) {
         for (const pattern of residue) expect(text, `${locale} ${key}`).not.toMatch(pattern);
         for (const [open, close] of BRACKETS) {
@@ -364,15 +392,14 @@ describe('template style words', () => {
     const found: string[] = [];
     for (const locale of LOCALES) {
       const rules = PICTURE_RULES[locale];
-      expect(rules, locale).toBeDefined();
-      if (rules === undefined) continue;
-      const stop = locale === 'en' || locale === 'ko' ? '. ' : '。';
+      const stop = ['zh-CN', 'zh-TW', 'ja'].includes(locale) ? '。' : '. ';
       for (const [key, text] of styleWords(locale)) {
         const flag = (rule: RegExp | undefined, within: string): void => {
           const hit = rule?.exec(within);
           if (hit) found.push(`${locale} ${key}: ${hit[0]}`);
         };
         if (key.endsWith('.shot')) {
+          expect([SHOT_HOLDS_MOTION[locale], rules.shotStart, rules.shotOpens], `${locale} has no shot rules`).not.toContain(undefined);
           flag(SHOT_HOLDS_MOTION[locale], text);
           flag(rules.shotStart, text.split(stop)[0] ?? '');
           flag(rules.shotOpens, text);
@@ -410,7 +437,7 @@ describe('template style words', () => {
       const words = styleWords(locale);
       for (const [key, text] of english) {
         if (!key.endsWith('.still') || !ASKS_FOR_LETTERING.test(text.split('Avoid:')[0] ?? '')) continue;
-        if (!(words.get(key) ?? '').includes(PROMPT_LANGUAGE[locale] ?? '\u0000')) unlanguaged.push(`${locale} ${key}`);
+        if (!(words.get(key) ?? '').includes(PROMPT_LANGUAGE[locale])) unlanguaged.push(`${locale} ${key}`);
       }
     }
     expect(unlanguaged).toEqual([]);
@@ -420,15 +447,13 @@ describe('template style words', () => {
     const overruling: string[] = [];
     for (const locale of LOCALES) {
       const rule = WHOLE_PICTURE_COLOUR[locale];
-      expect(rule, locale).toBeDefined();
-      if (rule === undefined) continue;
       const words = styleWords(locale);
       for (const style of SUBJECT_KEEPS_COLOUR) {
         const still = words.get(`canvas.template.styleSet.film-styles.style.${style}.still`) ?? '';
-        for (const sentence of still.split(/(?<=[.;。；])\s*/u)) {
+        for (const sentence of still.split(locale === 'th' ? /\s+/u : /(?<=[.;。；])\s*/u)) {
           const share = COLOUR_SHARE[locale];
-          const givesColourAShare = share !== undefined && share.share.test(sentence) && share.colour.test(sentence) && !share.exempt.test(sentence);
-          if ((rule.absolute.test(sentence) || givesColourAShare) && !sentence.includes(rule.subject)) overruling.push(`${locale} ${style}: ${sentence}`);
+          const givesColourAShare = share !== null && share.share.test(sentence) && share.colour.test(sentence) && !share.exempt.test(sentence);
+          if ((rule.absolute.test(sentence) || givesColourAShare) && !rule.subject.test(sentence)) overruling.push(`${locale} ${style}: ${sentence}`);
         }
       }
     }
@@ -441,7 +466,7 @@ describe('template style words', () => {
       const words = styleWords(locale);
       for (const style of SUBJECT_KEEPS_COLOUR) {
         const still = words.get(`canvas.template.styleSet.film-styles.style.${style}.still`) ?? '';
-        const hit = SUBJECT_COLOUR_LIMIT[locale]?.exec(still.split(AVOID_LABEL[locale] ?? '\u0000')[0] ?? '');
+        const hit = SUBJECT_COLOUR_LIMIT[locale].exec(still.split(AVOID_LABEL[locale])[0] ?? '');
         if (hit) limited.push(`${locale} ${style}: ${hit[0]}`);
       }
     }

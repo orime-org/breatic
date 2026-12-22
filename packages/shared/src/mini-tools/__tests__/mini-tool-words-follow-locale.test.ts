@@ -9,8 +9,9 @@ import { DYNAMICS_PRESETS, dynamicsPresetKey } from "@shared/audio-dynamics.js";
 import { EQ_PRESETS, eqPresetKey } from "@shared/audio-eq.js";
 import { MINI_TOOLS } from "@shared/mini-tools/tools.js";
 import { NODE_NAME_PREFIXES, miniToolOptionKey, miniToolVariantKey, nodeNamePrefixKey } from "@shared/mini-tools/words.js";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /**
  * One catalog's leaf at a dotted key.

@@ -24,6 +24,9 @@ export const INTERFACE_LOCALES = [
   { code: "zh-TW", dir: "ltr", englishName: "Traditional Chinese" },
   { code: "ja", dir: "ltr", englishName: "Japanese" },
   { code: "ko", dir: "ltr", englishName: "Korean" },
+  { code: "ru", dir: "ltr", englishName: "Russian" },
+  { code: "uk", dir: "ltr", englishName: "Ukrainian" },
+  { code: "th", dir: "ltr", englishName: "Thai" },
 ] as const satisfies readonly InterfaceLocaleEntry[];
 
 /** The code of an interface language. */

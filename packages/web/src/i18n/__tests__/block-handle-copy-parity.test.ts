@@ -3,7 +3,7 @@
 
 /**
  * #113 acceptance A18: every line of text the block handle puts on screen
- * exists in all five catalogs and is really translated.
+ * exists in every catalog and is really translated.
  *
  * The repo's `i18n-no-missing-keys` guard reads `locales/en.json` as the
  * catalogue and never opens the other four, so a key present in English alone

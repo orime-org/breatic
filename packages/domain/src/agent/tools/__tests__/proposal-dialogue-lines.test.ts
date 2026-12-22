@@ -15,7 +15,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { loadLocales } from "@breatic/core";
 import * as shared from "@breatic/shared";
-import { formatCredits, proposalMarkSegments, setLocale, t, type ProposalNode } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, formatCredits, proposalMarkSegments, setLocale, t, type ProposalNode } from "@breatic/shared";
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
@@ -161,7 +161,7 @@ describe("the product guide on a dialogue", () => {
   });
 
   it("leaves no `Name: line` note under the speaker rows in any language", () => {
-    for (const locale of ["en", "ja", "ko", "zh-CN", "zh-TW"]) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
       const messages = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../../locales", `${locale}.json`), "utf-8")) as { canvas: { generatePanel: Record<string, unknown> } };
       expect(messages.canvas.generatePanel, locale).not.toHaveProperty("audioSpeakersNote");
       expect(messages.canvas.generatePanel, locale).toHaveProperty("refuseExecuteNoLines");

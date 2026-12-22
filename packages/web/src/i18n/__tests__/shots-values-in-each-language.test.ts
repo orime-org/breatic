@@ -11,16 +11,19 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { LOCALE_CATALOGS, readPath, type LocaleTag } from '@web/test-utils/locale-catalogs';
 
 /** Each Shots value in each language: Single shot, then Multi-shot. */
-const VALUES = {
+const VALUES: Record<LocaleTag, readonly [string, string]> = {
   en: ['Single shot', 'Multi-shot'],
   'zh-CN': ['单镜头', '多镜头'],
   'zh-TW': ['單鏡頭', '多鏡頭'],
   ja: ['シングルショット', 'マルチショット'],
   ko: ['단일 샷', '멀티 샷'],
-} as const;
+  ru: ['Один план', 'Несколько планов'],
+  uk: ['Один план', 'Кілька планів'],
+  th: ['ช็อตเดียว', 'หลายช็อต'],
+};
 
 describe('the Shots values', () => {
   for (const [tag, catalog] of LOCALE_CATALOGS) {
@@ -32,13 +35,16 @@ describe('the Shots values', () => {
   }
 });
 
-const ROW_NAME = {
+const ROW_NAME: Record<LocaleTag, string> = {
   en: 'Shots',
   'zh-CN': '镜头',
   'zh-TW': '鏡頭',
   ja: 'ショット',
   ko: '샷',
-} as const;
+  ru: 'Планы',
+  uk: 'Плани',
+  th: 'ช็อต',
+};
 
 describe('the Shots row name', () => {
   for (const [tag, catalog] of LOCALE_CATALOGS) {

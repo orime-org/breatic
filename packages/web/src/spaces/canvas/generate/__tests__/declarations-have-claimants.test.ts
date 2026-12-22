@@ -38,6 +38,7 @@ import { resolve } from 'node:path';
 import {
   GENERATION_NODE_BUCKETS,
   GENERATION_NODE_MODES,
+  INTERFACE_LOCALE_CODES,
   PANEL_EDITOR_PARAM,
   REFERENCE_KINDS,
   storyboardSpec,
@@ -77,7 +78,7 @@ const CONFIG = resolve(process.cwd(), '../../config/models');
 const LOCALES = resolve(process.cwd(), '../../locales');
 
 /** The locales the product ships. */
-const LOCALE_FILES = ['en.json', 'ja.json', 'ko.json', 'zh-CN.json', 'zh-TW.json'];
+const LOCALE_FILES = INTERFACE_LOCALE_CODES.map((code) => `${code}.json`);
 
 /** What one model declares about one of its parameters. */
 interface ParamDeclaration {
@@ -543,7 +544,7 @@ describe('what the catalog declares', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('has every slot sentence in all five locales', () => {
+  it('has every slot sentence in every locale', () => {
     const catalogs = LOCALE_FILES.map((file) => ({
       file,
       messages: JSON.parse(readFileSync(`${LOCALES}/${file}`, 'utf8')) as unknown,

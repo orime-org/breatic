@@ -296,6 +296,18 @@ describe('notificationHeadline', () => {
       completed: '{credits} 크레딧 환불이 완료되었습니다',
       rejected: '{credits} 크레딧 환불 신청이 승인되지 않았습니다',
     },
+    ru: {
+      completed: 'Возврат за кредиты завершен. Кредитов: {credits}',
+      rejected: 'Запрос на возврат за кредиты не одобрен. Кредитов: {credits}',
+    },
+    uk: {
+      completed: 'Повернення коштів завершено. Кредитів: {credits}',
+      rejected: 'Ваш запит на повернення коштів не схвалено. Кредитів: {credits}',
+    },
+    th: {
+      completed: 'คืนเงินค่า {credits} เครดิตให้คุณเรียบร้อยแล้ว',
+      rejected: 'คำขอคืนเงินค่า {credits} เครดิตของคุณไม่ได้รับอนุมัติ',
+    },
   };
 
   /**
@@ -366,8 +378,8 @@ describe('notificationHeadline', () => {
 
   // inner#1410 v9 §8: `credit.refund_restored`, key
   // `notifications.headline.creditRefundRestored`. The design fixes the en and
-  // zh-CN sentences; zh-TW, ja and ko follow the same structure, so for those
-  // three this asserts the slot, the formatted amount and that the locale has
+  // zh-CN sentences; the others follow the same structure, so for those this
+  // asserts the slot, the formatted amount and that the locale has
   // its own sentence rather than English.
   describe('credit.refund_restored in every shipped language', () => {
     const KEY = 'notifications.headline.creditRefundRestored';

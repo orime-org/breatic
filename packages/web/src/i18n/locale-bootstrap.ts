@@ -62,6 +62,9 @@ const CATALOG_LOADERS: Record<string, CatalogLoader> = {
   'zh-TW': () => import('@locales/zh-TW.json'),
   ja: () => import('@locales/ja.json'),
   ko: () => import('@locales/ko.json'),
+  ru: () => import('@locales/ru.json'),
+  uk: () => import('@locales/uk.json'),
+  th: () => import('@locales/th.json'),
 } satisfies DownloadedCatalogs;
 
 /**
@@ -74,6 +77,9 @@ const MODEL_WORDS_LOADERS: Record<string, CatalogLoader> = {
   'zh-TW': () => import('@locales/model-catalog/zh-TW.json'),
   ja: () => import('@locales/model-catalog/ja.json'),
   ko: () => import('@locales/model-catalog/ko.json'),
+  ru: () => import('@locales/model-catalog/ru.json'),
+  uk: () => import('@locales/model-catalog/uk.json'),
+  th: () => import('@locales/model-catalog/th.json'),
 } satisfies DownloadedCatalogs;
 
 /** How a {@link changeLocale} call ended. */

@@ -4,13 +4,13 @@
 /**
  * The prepaid expiry reminder in the bell (inner#2158 §13, PD-33): it names the tier and the
  * end date, says the account returns to the Starter tier with its work kept, and offers the way to renew. The
- * other four languages render their own copy, never the type or a catalog key.
+ * other languages render their own copy, never the type or a catalog key.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { setLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 import { notificationHeadline } from '@web/features/notifications/notification-headline';
 import { EMPTY_RESOLVED, type Notification } from '@web/data/api/notifications';
 
@@ -55,10 +55,11 @@ describe('the membership.expiring bell (PD-33)', () => {
     expect(headline({ tier: 'team', periodEnd: PERIOD_END })).toContain('你的团队版会员将于 2027年1月15日 到期');
   });
 
-  it.each(['en', 'zh-TW', 'ja', 'ko'])('renders real %s copy', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN'))('renders real %s copy', (locale) => {
     setLocale(locale);
     const text = headline({ tier: 'pro', periodEnd: PERIOD_END });
-    expect(text).toContain('2027');
+    // The year in the language's own calendar: Thai counts it from the Buddha.
+    expect(text).toContain(new Intl.DateTimeFormat(locale, { year: 'numeric' }).formatToParts(new Date(PERIOD_END)).find((part) => part.type === 'year')!.value);
     expect(text).not.toContain('membership.expiring');
     expect(text).not.toMatch(/notifications\./);
     expect(text).not.toContain('你的专业版会员');

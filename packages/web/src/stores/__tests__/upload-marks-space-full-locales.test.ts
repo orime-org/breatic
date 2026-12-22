@@ -7,13 +7,13 @@
  * checks D-09, and D-07 for these two messages).
  *
  * The key names are the implementation's to choose, so each key is found by
- * its exact English text; the other four catalogs are then read at that key.
+ * its exact English text; the other catalogs are then read at that key.
  * The Chinese text is data the spec fixes, which is why CJK appears here.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { glossaryNoun, LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const [, EN] = LOCALE_CATALOGS[0];
 
@@ -39,9 +39,6 @@ function leaves(node: unknown, prefix = ''): Array<[string, string]> {
 function placeholders(message: string): string[] {
   return [...new Set([...message.matchAll(/\{\s*([A-Za-z_]\w*)\s*[,}]/g)].map((match) => match[1]))].sort();
 }
-
-/** The glossary name of the product noun Space in each translated language (inner#2384). */
-const SPACE_NAME = { 'zh-CN': '空间', 'zh-TW': '空間', ja: 'スペース', ko: '스페이스' } as const;
 
 const MESSAGES = [
   {
@@ -79,6 +76,6 @@ describe.each(MESSAGES)('the text node upload mark for $name', ({ en, zhCN, args
   it.each(
     LOCALE_CATALOGS.filter(([tag]) => tag !== 'en').map(([tag, catalog]) => [tag, catalog] as const),
   )('names the product noun Space by its glossary name in %s', (tag, catalog) => {
-    expect(readPath(catalog, keys[0] ?? '')).toEqual(expect.stringContaining(SPACE_NAME[tag as keyof typeof SPACE_NAME]));
+    expect(readPath(catalog, keys[0] ?? '')).toMatch(glossaryNoun(tag, 'space'));
   });
 });

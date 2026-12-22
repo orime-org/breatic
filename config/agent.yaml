@@ -150,8 +150,9 @@ attachment_max_items: 10
 
 # How long one read of the Agent's product guide may be, in characters: the
 # sections a call names, joined. A call past it is refused with the size it
-# asked for, and the Agent asks for fewer sections.
-product_guide_max_chars_per_call: 48000
+# asked for, and the Agent asks for fewer sections. Any two sections fit in
+# every interface language: a section runs to 27,000 at most.
+product_guide_max_chars_per_call: 54000
 
 # How long everything one request to read Spaces reads may be, in characters,
 # all its Spaces together (inner#2258). The browser cuts what it read to this

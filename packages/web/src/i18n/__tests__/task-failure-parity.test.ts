@@ -8,7 +8,7 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 // The sentence a task row shows for a failure it can name. The code is stored
 // and the sentence is made where the user is, so every code needs a line in
-// all five catalogs — miss English and the user gets the bare identifier,
+// every catalog — miss English and the user gets the bare identifier,
 // miss one of the other four and that language shows an English sentence.
 //
 // Neither is caught by anything else: `i18n-no-missing-keys` only sees keys
@@ -22,7 +22,7 @@ const FAILURE_KEYS = TASK_FAILURE_REASONS.map(
   (reason) => `canvas.task.failure.${reason}`,
 );
 
-describe('every failure cause has a sentence in all five locales', () => {
+describe('every failure cause has a sentence in every locale', () => {
   it('has causes to check', () => {
     // The walk above is only an assertion if the list has entries. A lower
     // bound says there is something to test without pinning the count —

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The setting-card copy in all five catalogs after the change of inner#2142
+ * The setting-card copy in every catalog after the change of inner#2142
  * design 17: shots have their kind, heading, seven field names and empty
  * line; the rail's comments and shot extraction buttons have names; the
  * extraction rule, the "not extracted" list, the rail's long hover hints and

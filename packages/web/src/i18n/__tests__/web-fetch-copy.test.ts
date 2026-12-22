@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The copy `web_fetch` puts on screen, in all five locales (inner#1664).
+ * The copy `web_fetch` puts on screen, in every locale (inner#1664).
  *
  * The running line is an ICU plural over `count`: 0 is a sentence naming no
  * site (the arguments have not arrived), 1 names the site by `{host}`, and

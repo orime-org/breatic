@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The six strings the link control puts on screen, in all five catalogs.
+ * The six strings the link control puts on screen, in every catalog.
  *
  * A missing one falls back to English (`t()` in `@breatic/shared`: current
  * locale, then English, then the key itself), so a user who set the product
@@ -42,18 +42,19 @@ describe('the link control strings', () => {
     });
   });
 
-  it('gives no two catalogs the same wording for one key', () => {
+  it('gives no two catalogs in different scripts the same wording for one key', () => {
     // Five of the six are ordinary words, so a collision means one catalog was
-    // copied from another. Japanese and Korean share no such form with either
-    // Chinese variant, and English shares none with any of them.
-    const perKey = KEYS.map((key) =>
-      LOCALE_CATALOGS.map(([, catalog]) => readPath(catalog, key)),
+    // copied from another. Languages written in one script may share a word
+    // (Russian and Ukrainian both say “Готово”); no two scripts can, the two
+    // Chinese ones included.
+    const scriptOf = (tag: string): string | undefined => new Intl.Locale(tag).maximize().script;
+    const repeated = KEYS.flatMap((key) =>
+      LOCALE_CATALOGS.flatMap(([tag, catalog], index) =>
+        LOCALE_CATALOGS.slice(index + 1)
+          .filter(([other, theirs]) => scriptOf(other) !== scriptOf(tag) && readPath(theirs, key) === readPath(catalog, key))
+          .map(([other]) => `${key}: ${tag} and ${other}`),
+      ),
     );
-
-    perKey.forEach((values, index) => {
-      expect(new Set(values).size, `${KEYS[index]} has a repeated translation`).toBe(
-        LOCALE_CATALOGS.length,
-      );
-    });
+    expect(repeated).toEqual([]);
   });
 });

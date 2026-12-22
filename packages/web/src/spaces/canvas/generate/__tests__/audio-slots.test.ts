@@ -51,7 +51,7 @@ describe('the reference-audio slot', () => {
     expect(AUDIO_SLOTS.refAudio.storesCover).toBe(true);
   });
 
-  it('names messages all five catalogs answer', () => {
+  it('names messages every catalog answers', () => {
     const spec = AUDIO_SLOTS.refAudio;
     const keys = [spec.labelKey, spec.tipKey, spec.clearLabelKey];
     for (const [locale, catalog] of LOCALE_CATALOGS) {
@@ -147,7 +147,7 @@ describe('the audio slots', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('names messages all five catalogs answer', () => {
+  it('names messages every catalog answers', () => {
     for (const slot of ALL) {
       const spec: SlotSpec = AUDIO_SLOTS[slot];
       const keys = [spec.labelKey, spec.tipKey, spec.clearLabelKey, spec.errorKey].filter(
@@ -169,7 +169,7 @@ describe('the audio slots', () => {
   // returned from `refusalToastKey`, held on a mode option, held on a param
   // spec. A key added to one of those tables and to no catalog is invisible to
   // CI and shows up as the key itself on screen.
-  it('answers every execute refusal in all five catalogs', () => {
+  it('answers every execute refusal in every catalog', () => {
     // Walks the table itself: which refusals exist and which ones speak is
     // answered there alone, and a copy written out here would be a second
     // place — the hole this case guards was once reopened exactly that way.
@@ -184,7 +184,7 @@ describe('the audio slots', () => {
     }
   });
 
-  it('answers every mode placeholder and every param label in all five catalogs', () => {
+  it('answers every mode placeholder and every param label in every catalog', () => {
     // Walked off the table rather than hand-listed: a param added later comes
     // with a label key, and a list written out here would not know about it —
     // the panel would print the raw key at whichever locale forgot it.

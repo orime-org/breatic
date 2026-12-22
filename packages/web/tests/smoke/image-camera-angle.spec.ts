@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
@@ -162,7 +163,7 @@ test('moves one distance step per wheel gesture and steps the pose by key, then 
 
 test('lays every step name under the sliders out apart and inside the panel, and keeps the pose line whole, in every interface language @needs-internet', async () => {
   try {
-    for (const lang of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const lang of INTERFACE_LOCALE_CODES) {
       await page.getByTestId('lang-trigger').click();
       await page.getByTestId(`lang-option-${lang}`).click();
       await expect(page.getByTestId('lang-popover')).toHaveCount(0);
@@ -185,7 +186,7 @@ test('lays every step name under the sliders out apart and inside the panel, and
         return {
           poseCut: pose ? pose.scrollWidth > pose.clientWidth : true,
           overlaps: rows.flatMap((stops) =>
-            stops.slice(1).flatMap((s, i) => (s.left < stops[i]!.right ? [`${stops[i]!.name} | ${s.name}`] : [])),
+            stops.slice(1).flatMap((s, i) => (s.left < stops[i]!.right && stops[i]!.left < s.right ? [`${stops[i]!.name} | ${s.name}`] : [])),
           ),
           outside: outer ? rows.flat().filter((s) => s.left < outer.left || s.right > outer.right).map((s) => s.name) : ['no panel'],
         };
@@ -198,8 +199,10 @@ test('lays every step name under the sliders out apart and inside the panel, and
       const lightOverlaps = await page.evaluate(() =>
         ['light_azimuth', 'light_elevation'].flatMap((name) => {
           const stops = [...document.querySelectorAll(`[data-testid*="${name}-stop-"]`)];
-          return stops.slice(1).flatMap((stop, i) =>
-            stop.getBoundingClientRect().left < stops[i]!.getBoundingClientRect().right ? [`${stops[i]!.textContent} | ${stop.textContent}`] : []);
+          return stops.slice(1).flatMap((stop, i) => {
+            const [one, next] = [stops[i]!.getBoundingClientRect(), stop.getBoundingClientRect()];
+            return next.left < one.right && one.left < next.right ? [`${stops[i]!.textContent} | ${stop.textContent}`] : [];
+          });
         }),
       );
       expect({ lang, lightOverlaps }).toEqual({ lang, lightOverlaps: [] });

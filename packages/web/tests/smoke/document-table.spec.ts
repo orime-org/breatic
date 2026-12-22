@@ -17,6 +17,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 import { expect, type Browser, type Page } from 'playwright/test';
 import { test, stateFile } from '../helpers/slot';
 
@@ -1645,7 +1646,7 @@ for (const theme of ['light', 'dark']) {
         await peer.close();
       }
       await resizeDocumentColumn(page, target, 80);
-      for (const code of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+      for (const code of INTERFACE_LOCALE_CODES) {
         await page.getByTestId('lang-trigger').click();
         await page.getByTestId(`lang-option-${code}`).click();
         await expect(page.getByTestId('lang-popover')).toHaveCount(0);

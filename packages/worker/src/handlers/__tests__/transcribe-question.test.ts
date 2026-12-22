@@ -9,6 +9,7 @@
  * that line makes the model translate.
  */
 
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 import { describe, expect, it } from "vitest";
 
 import { isTranscription, transcribeQuestion } from "@worker/handlers/transcribe-question.js";
@@ -36,7 +37,7 @@ describe("the question a transcription asks", () => {
     expect(transcribeQuestion("audio", true, "zh-TW")).toContain(
       "Write any Chinese in Traditional Chinese characters.",
     );
-    for (const locale of ["ja", "ko", "en", undefined, "xx"]) {
+    for (const locale of [...INTERFACE_LOCALE_CODES.filter((code) => code !== "zh-TW"), undefined, "xx"]) {
       expect(transcribeQuestion("audio", true, locale)).toContain(
         "Write any Chinese in Simplified Chinese characters.",
       );

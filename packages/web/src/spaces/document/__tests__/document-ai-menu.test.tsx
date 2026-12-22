@@ -15,7 +15,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 
-import { t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, t } from '@breatic/shared';
 
 const stream = vi.hoisted(() => vi.fn());
 const config = vi.hoisted(() => vi.fn());
@@ -154,7 +154,7 @@ describe('the AI menu over a text selection', () => {
     expect(screen.getByTestId('doc-ai-title').textContent).toContain('日本語');
   });
 
-  it('translate offers the five languages of the contract', async () => {
+  it('translate offers the interface languages, as the contract does', async () => {
     await selected('<p>hello world</p>', 0, 5);
     const menu = await hoverOpenSlot('doc-bubble-ai');
     act(() => {
@@ -162,13 +162,9 @@ describe('the AI menu over a text selection', () => {
     });
     const panel = await waitFor(() => screen.getByTestId('doc-bubble-ai-translate-menu'));
 
-    expect([...panel.querySelectorAll('[data-testid^="doc-bubble-ai-translate-item-"]')].map((row) => row.getAttribute('data-testid'))).toEqual([
-      'doc-bubble-ai-translate-item-en',
-      'doc-bubble-ai-translate-item-zh-CN',
-      'doc-bubble-ai-translate-item-zh-TW',
-      'doc-bubble-ai-translate-item-ja',
-      'doc-bubble-ai-translate-item-ko',
-    ]);
+    expect([...panel.querySelectorAll('[data-testid^="doc-bubble-ai-translate-item-"]')].map((row) => row.getAttribute('data-testid'))).toEqual(
+      INTERFACE_LOCALE_CODES.map((code) => `doc-bubble-ai-translate-item-${code}`),
+    );
   });
 
   it('change tone opens its five tones, and a tone asks for a rewrite in it', async () => {

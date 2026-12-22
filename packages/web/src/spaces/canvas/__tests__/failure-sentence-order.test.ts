@@ -7,11 +7,11 @@
  */
 
 import { afterAll, describe, expect, it } from 'vitest';
-import { setLocale, t } from '@breatic/shared';
+import { setLocale, t, type InterfaceLocale } from '@breatic/shared';
 
 const SAID = 'Flagged';
 
-const EXPECTED = {
+const EXPECTED: Record<InterfaceLocale, { content_blocked: string; generation_failed: string }> = {
   en: {
     content_blocked: 'This content did not pass the model\'s review. The model said: “Flagged” Change the prompt or the files and try again.',
     generation_failed: 'GPT Image did not finish this generation. The model said: “Flagged” Try again.',
@@ -32,13 +32,25 @@ const EXPECTED = {
     content_blocked: '이 콘텐츠는 모델의 심사를 통과하지 못했습니다. 모델 메시지: “Flagged”. 프롬프트나 파일을 수정한 후 다시 시도하세요.',
     generation_failed: 'GPT Image이(가) 이번 생성을 완료하지 못했습니다. 모델 메시지: “Flagged”. 다시 시도하세요.',
   },
-} as const;
+  ru: {
+    content_blocked: 'Это содержимое не прошло модерацию модели. Модель ответила: «Flagged». Измените промпт или файлы и повторите попытку.',
+    generation_failed: 'GPT Image не удалось завершить эту генерацию. Модель ответила: «Flagged». Повторите попытку.',
+  },
+  uk: {
+    content_blocked: 'Цей вміст не пройшов перевірку моделі. Відповідь моделі: «Flagged». Змініть промпт або файли й спробуйте ще раз.',
+    generation_failed: 'GPT Image не вдалося завершити цю генерацію. Відповідь моделі: «Flagged». Спробуйте ще раз.',
+  },
+  th: {
+    content_blocked: 'เนื้อหานี้ไม่ผ่านการตรวจสอบของโมเดล โมเดลแจ้งว่า “Flagged” เปลี่ยนพรอมต์หรือไฟล์แล้วลองอีกครั้ง',
+    generation_failed: 'GPT Image สร้างครั้งนี้ไม่สำเร็จ โมเดลแจ้งว่า “Flagged” ลองอีกครั้ง',
+  },
+};
 
 afterAll(() => setLocale('en'));
 
 describe('a failed generation in the model\'s words', () => {
   it.each(Object.entries(EXPECTED))('in %s says what happened, the model\'s words, then what to do', (locale, sentences) => {
-    setLocale(locale as Parameters<typeof setLocale>[0]);
+    setLocale(locale);
     expect(t('canvas.task.failure.content_blocked', { said: SAID })).toBe(sentences.content_blocked);
     expect(t('canvas.task.failure.generation_failed', { said: SAID, model: 'GPT Image' })).toBe(sentences.generation_failed);
   });

@@ -16,6 +16,7 @@ import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut
 import { matchGroupShortcut } from '@web/spaces/canvas/canvas-group-shortcut';
 import { matchDuplicateShortcut } from '@web/spaces/canvas/canvas-duplicate-shortcut';
 import { brushSizeStep } from '@web/spaces/canvas/mini-tool/drawing-history';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 
 /**
  * Turn a listed chord into the keydown a user pressing it would send, once
@@ -138,7 +139,7 @@ describe('shortcut text', () => {
     ]),
   ]);
 
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'])('every title, label and gesture has %s text', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('every title, label and gesture has %s text', (locale) => {
     const catalog = JSON.parse(readFileSync(path.join(localesDir, `${locale}.json`), 'utf8')) as Record<string, unknown>;
     for (const key of keys) {
       const value = key.split('.').reduce<unknown>(

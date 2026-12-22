@@ -676,10 +676,11 @@ describe('saving (#1400)', () => {
 });
 
 describe('the copy (#1400)', () => {
-  it('writes the limit through {max, number} in every locale, the way the counter beside it formats it', () => {
+  // A plural writes its `#` as {max, number} does, so a language whose noun follows the number may use one.
+  it('writes the limit through {max, number} or a plural in every locale, the way the counter beside it formats it', () => {
     for (const [tag, catalog] of LOCALE_CATALOGS) {
       const line = (catalog as { chat?: { instructions?: { atLimit?: unknown } } }).chat?.instructions?.atLimit;
-      expect(line, `${tag} chat.instructions.atLimit`).toContain('{max, number}');
+      expect(line, `${tag} chat.instructions.atLimit`).toMatch(/\{max, number\}|\{max, plural,.*#/);
     }
   });
 

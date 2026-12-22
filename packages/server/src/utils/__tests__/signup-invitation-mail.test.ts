@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
-import { t } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, t } from "@breatic/shared";
 import {
   buildProjectSignupInvitationMail,
   buildStudioSignupInvitationMail,
@@ -18,15 +18,7 @@ loadLocales();
 
 const TOKEN = "b".repeat(64);
 const LINK = `https://app.test/register?invite=${TOKEN}`;
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
-/** Each role's name in each language, from the glossary every catalog follows (inner#2384). */
-const ROLE_NAMES: Record<(typeof LOCALES)[number], Record<"maintainer" | "editor", string>> = {
-  en: { maintainer: "Maintainer", editor: "Editor" },
-  "zh-CN": { maintainer: "维护者", editor: "编辑者" },
-  "zh-TW": { maintainer: "維護者", editor: "編輯者" },
-  ja: { maintainer: "メンテナー", editor: "編集者" },
-  ko: { maintainer: "유지관리자", editor: "편집자" },
-};
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 beforeEach(() => {
   window.days = 3;
@@ -56,7 +48,7 @@ describe("signup invitation mail", () => {
     expect(mail.text).toContain(action);
     expect(mail.text).toContain(expiry);
     expect(mail.html).toContain(LINK);
-    expect(mail.html).toMatch(new RegExp(`<code[^>]*>${ROLE_NAMES[locale].editor}</code>`));
+    expect(mail.html).toMatch(new RegExp(`<code[^>]*>${runWithLocale(locale, () => t("role.editor"))}</code>`));
     expect(mail.html).not.toContain("server.mail.");
   });
 
@@ -83,7 +75,7 @@ describe("signup invitation mail", () => {
     expect(mail.text).toContain(action);
     expect(mail.text).toContain(expiry);
     expect(mail.html).toContain(LINK);
-    expect(mail.html).toMatch(new RegExp(`<code[^>]*>${ROLE_NAMES[locale].maintainer}</code>`));
+    expect(mail.html).toMatch(new RegExp(`<code[^>]*>${runWithLocale(locale, () => t("studio.container.members.roleMaintainer"))}</code>`));
     expect(mail.html).not.toContain("server.mail.");
   });
 

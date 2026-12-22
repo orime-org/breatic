@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The refusal sentences, rendered in all five languages (#2175).
+ * The refusal sentences, rendered in every language (#2175).
  *
  * Each refusal names what it knows about the file, and each thing it did not
  * carry drops its part of the clause. The two select on different things and

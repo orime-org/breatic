@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { LangSwitcher } from '@web/features/preferences/LangSwitcher';
 import { usersApi } from '@web/data/api/users';
 import { toast } from '@web/lib/toast';
-import { getLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, getLocale, t } from '@breatic/shared';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
@@ -99,11 +99,11 @@ describe('LangSwitcher', () => {
     expect(screen.getByLabelText('Language: English')).toBeInTheDocument();
   });
 
-  it('opens the popover listing all five supported locales', async () => {
+  it('opens the popover listing every interface language', async () => {
     const user = userEvent.setup();
     render(<LangSwitcher />);
     await user.click(screen.getByTestId('lang-trigger'));
-    for (const code of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const code of INTERFACE_LOCALE_CODES) {
       expect(
         await screen.findByTestId(`lang-option-${code}`),
       ).toBeInTheDocument();

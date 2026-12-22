@@ -27,6 +27,9 @@ describe("INTERFACE_LOCALES", () => {
       { code: "zh-TW", dir: "ltr", englishName: "Traditional Chinese" },
       { code: "ja", dir: "ltr", englishName: "Japanese" },
       { code: "ko", dir: "ltr", englishName: "Korean" },
+      { code: "ru", dir: "ltr", englishName: "Russian" },
+      { code: "uk", dir: "ltr", englishName: "Ukrainian" },
+      { code: "th", dir: "ltr", englishName: "Thai" },
     ]);
   });
 
@@ -79,6 +82,10 @@ describe("matchInterfaceLocale", () => {
     ["en-GB", "en"],
     ["en-US", "en"],
     ["en-Latn-US", "en"],
+    ["ru-RU", "ru"],
+    ["ru-Cyrl", "ru"],
+    ["uk-UA", "uk"],
+    ["th-TH", "th"],
   ])("matches %s by its language to %s", (tag, code) => {
     expect(matchInterfaceLocale(tag)).toBe(code);
   });
@@ -140,7 +147,7 @@ describe("matchInterfaceLocale", () => {
   // read canonically: `eng` is another way of writing `en`.
   it("only ever gives a listed code of the language the tag itself names", () => {
     const subtag = fc.oneof(
-      fc.constantFrom("en", "zh", "ja", "ko", "Hans", "Hant", "TW", "HK", "CN", "u", "x"),
+      fc.constantFrom(...INTERFACE_LOCALE_CODES.map((code) => code.split("-")[0]!), "Hans", "Hant", "TW", "HK", "CN", "u", "x"),
       fc.stringMatching(/^[A-Za-z0-9]{1,8}$/),
     );
     const tagLike = fc.array(subtag, { minLength: 1, maxLength: 4 }).map((parts) => parts.join("-"));

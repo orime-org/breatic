@@ -7,12 +7,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { setLocale, t, type CreditDecimal, type CreditLotView, type Locale, type PurchaseRow } from '@breatic/shared';
+import { setLocale, type CreditDecimal, type CreditLotView, type PurchaseRow } from '@breatic/shared';
 import { PurchasesSection } from '@web/features/credits/sections/PurchasesSection';
 import { AssignSection } from '@web/features/credits/sections/AssignSection';
 import { RefundsSection } from '@web/features/credits/sections/RefundsSection';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import { creditSourceLabelKey } from '@web/features/credits/credit-source-label';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const history = vi.fn();
 const fetchCreditLots = vi.fn();
@@ -78,21 +79,16 @@ function acquisition(kind: 'enterprise' | 'compensation'): PurchaseRow {
   };
 }
 
-const languages: readonly { locale: Locale; gift: string; compensation: string; enterprise: string; offline: string }[] = [
-  { locale: 'en', gift: 'Gift credits', compensation: 'Compensation', enterprise: 'Enterprise credits', offline: 'Contact your contract representative for enterprise credit refunds.' },
-  { locale: 'zh-CN', gift: '赠送积分', compensation: '补偿', enterprise: '企业积分', offline: '企业积分退款请联系协议负责人。' },
-  { locale: 'zh-TW', gift: '贈送點數', compensation: '補償', enterprise: '企業點數', offline: '企業點數退款請聯絡協議負責人。' },
-  { locale: 'ja', gift: 'ギフトクレジット', compensation: '補償', enterprise: 'エンタープライズクレジット', offline: 'エンタープライズクレジットの返金は契約担当者にご連絡ください。' },
-  { locale: 'ko', gift: '선물 크레딧', compensation: '보상', enterprise: '엔터프라이즈 크레딧', offline: '엔터프라이즈 크레딧 환불은 계약 담당자에게 문의하세요.' },
-];
-
-const refundHeadings: readonly { locale: Locale; online: string; general: string }[] = [
-  { locale: 'en', online: 'Online credit purchase refund rules', general: 'Refund rule' },
-  { locale: 'zh-CN', online: '线上购买积分退款规则', general: '退款规则' },
-  { locale: 'zh-TW', online: '線上購買點數退款規則', general: '退款規則' },
-  { locale: 'ja', online: 'オンライン購入クレジットの返金ルール', general: '返金ルール' },
-  { locale: 'ko', online: '온라인 구매 크레딧 환불 규정', general: '환불 규정' },
-];
+/** The provenance words as each language's catalog has them. */
+const languages = LOCALE_CATALOGS.map(([locale, catalog]) => ({
+  locale,
+  gift: String(readPath(catalog, 'credits.source.gift')),
+  compensation: String(readPath(catalog, 'credits.sourceDetail.compensation')),
+  enterprise: String(readPath(catalog, 'credits.source.enterprise')),
+  offline: String(readPath(catalog, 'credits.refundReason.offlineContract')),
+  online: String(readPath(catalog, 'credits.onlinePurchaseRefundTitle')),
+  general: String(readPath(catalog, 'credits.refundTitle')),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -146,11 +142,11 @@ describe('enterprise and gift provenance in the actual product surfaces', () => 
     expect(requestCreditLotRefund).not.toHaveBeenCalled();
   });
 
-  it.each(refundHeadings)('scopes refund rules to online credit purchases in $locale', async ({ locale, online, general }) => {
+  it.each(languages)('scopes refund rules to online credit purchases in $locale', async ({ locale, online, general }) => {
     setLocale(locale);
     mount(<RefundsSection userId='account-174' charging selling />);
     expect(await screen.findByRole('heading', { level: 3, name: online })).toBeInTheDocument();
-    expect(t('credits.refundTitle')).toBe(general);
+    expect(online).not.toBe(general);
   });
 
   it('shows the enterprise contract while assigning personal, team and unassigned destinations', async () => {

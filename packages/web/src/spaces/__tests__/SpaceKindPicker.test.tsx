@@ -9,7 +9,7 @@ import { setLocale } from '@breatic/shared';
 import { SpaceKindPicker } from '@web/spaces/SpaceKindPicker';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
-import { LOCALE_CATALOGS } from '@web/test-utils/locale-catalogs';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import {
   expectChosenFill,
   expectHoverableSiblingFill,
@@ -34,10 +34,6 @@ describe('SpaceKindPicker while the web offers no Motion (inner#2246)', () => {
     expect(within(screen.getByRole('radiogroup')).getAllByText('DEV', { exact: true })).toHaveLength(2);
   });
 });
-
-/** The glossary names of the Timeline and Motion Space types in each language (inner#2384); 3D reads 3D everywhere. */
-const TIMELINE_NAME = { en: 'Timeline', 'zh-CN': '时间线', 'zh-TW': '時間軸', ja: 'タイムライン', ko: '타임라인' } as const;
-const MOTION_NAME = { en: 'Motion', 'zh-CN': '动画', 'zh-TW': '動畫', ja: 'アニメーション', ko: '애니메이션' } as const;
 
 describe('SpaceKindPicker', () => {
   it('renders the four space-type cards inside a labelled radiogroup', () => {
@@ -78,18 +74,18 @@ describe('SpaceKindPicker', () => {
     expect(within(screen.getByTestId('space-kind-3d')).getByText('3D', { exact: true })).toBeInTheDocument();
   });
 
-  it.each(LOCALE_CATALOGS)('labels the web animation type by the glossary name of Motion in %s', (locale) => {
+  it.each(LOCALE_CATALOGS)('labels the web animation type by the glossary name of Motion in %s', (locale, catalog) => {
     setLocale(locale);
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
-    expect(within(screen.getByTestId('space-kind-web_animation')).getByText(MOTION_NAME[locale], { exact: true })).toBeInTheDocument();
+    expect(within(screen.getByTestId('space-kind-web_animation')).getByText(String(readPath(catalog, 'spaces.kind.webAnimation')), { exact: true })).toBeInTheDocument();
   });
 
-  it.each(LOCALE_CATALOGS)('shows DEV on 3D, Timeline and Motion while naming each type in %s', (locale) => {
+  it.each(LOCALE_CATALOGS)('shows DEV on 3D, Timeline and Motion while naming each type in %s', (locale, catalog) => {
     setLocale(locale);
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
     const markers = within(screen.getByRole('radiogroup')).getAllByText('DEV', { exact: true });
     expect(markers).toHaveLength(3);
-    for (const [type, name] of [['3d', '3D'], ['timeline', TIMELINE_NAME[locale]], ['web_animation', MOTION_NAME[locale]]]) {
+    for (const [type, name] of [['3d', '3D'], ['timeline', String(readPath(catalog, 'spaces.kind.timeline'))], ['web_animation', String(readPath(catalog, 'spaces.kind.webAnimation'))]]) {
       const card = screen.getByTestId(`space-kind-${type}`);
       expect(within(card).getByText(name, { exact: true })).toBeVisible();
       expect(within(card.parentElement!).getByText('DEV', { exact: true })).toBeVisible();

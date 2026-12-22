@@ -3,14 +3,14 @@
 
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { t } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, t } from "@breatic/shared";
 import { loadLocales, runWithLocale } from "@core/i18n/locale-loader.js";
 import { AccountAccessError } from "@core/auth/account-access.js";
 import { createErrorHandler } from "../error-handler.js";
 
 loadLocales();
 describe("account admission failures at the public Hono error boundary", () => {
-  it.each(["en", "zh-CN", "ja", "ko", "zh-TW"])("maps both kernel reasons into localized 401 responses for %s", async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)("maps both kernel reasons into localized 401 responses for %s", async (locale) => {
     for (const code of ["account_frozen", "session_ended"] as const) {
       const report = vi.fn(); const app = new Hono();
       app.onError(createErrorHandler({ report }));

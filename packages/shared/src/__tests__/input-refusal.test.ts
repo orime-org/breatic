@@ -12,8 +12,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { inputRefusalText } from "@shared/input-refusal.js";
 import { resetLocales, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /**
  * One shipped catalog.

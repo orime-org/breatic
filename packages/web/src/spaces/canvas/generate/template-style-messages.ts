@@ -23,6 +23,9 @@ const LOADERS: Partial<Record<Locale, StyleCatalogLoader>> = {
   'zh-TW': () => import('@locales/template-styles/zh-TW.json'),
   ja: () => import('@locales/template-styles/ja.json'),
   ko: () => import('@locales/template-styles/ko.json'),
+  ru: () => import('@locales/template-styles/ru.json'),
+  uk: () => import('@locales/template-styles/uk.json'),
+  th: () => import('@locales/template-styles/th.json'),
 } satisfies Record<InterfaceLocale, StyleCatalogLoader>;
 
 /**

@@ -18,6 +18,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { loadLocales } from "@breatic/core";
 import {
+  INTERFACE_LOCALE_CODES,
   GENERATION_TEMPLATES,
   setLocale,
   t,
@@ -46,8 +47,8 @@ afterAll(() => {
   restoreProcessEnv();
 });
 
-/** The five interface languages every style has words in. */
-const LOCALES = ["en", "ja", "ko", "zh-CN", "zh-TW"] as const;
+/** The interface languages every style has words in. */
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /** Every registered template that picks from a style set. */
 const STYLED = GENERATION_TEMPLATES.filter((template) => templateStylesOf(template) !== undefined);

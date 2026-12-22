@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import type { AccountState } from '@web/data/session/account-switch';
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const account = vi.hoisted(() => ({ state: { kind: 'matching' } as AccountState }));
 vi.mock('@web/data/session/account-switch', () => ({ useAccountState: () => account.state }));
@@ -101,21 +102,16 @@ describe('the dialog of a page that left its account', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
-  it.each([
-    ['zh-CN', '已切换到另一个账号', '刷新'],
-    ['zh-TW', null, null],
-    ['ja', null, null],
-    ['ko', null, null],
-  ])('is translated into %s', async (locale, title, button) => {
+  it.each(LOCALE_CATALOGS.filter(([tag]) => tag !== 'en'))('is translated into %s', async (locale, catalog) => {
     const { changeLocale } = await import('@web/i18n/locale-bootstrap');
-    await changeLocale(locale as never);
+    await changeLocale(locale);
     account.state = { kind: 'switched', email: 'b@example.test' };
     render(<AccountSwitchDialog />);
     const dialog = screen.getByRole('alertdialog');
     expect(dialog).not.toHaveTextContent('Switched to another account');
     expect(dialog).toHaveTextContent('b@example.test');
-    if (title) expect(dialog).toHaveTextContent(title);
-    if (button) expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(String(readPath(catalog, 'app.accountSwitch.switched.title')));
+    expect(screen.getByRole('button', { name: String(readPath(catalog, 'app.accountSwitch.switched.action')) })).toBeInTheDocument();
     await changeLocale('en');
   });
 });

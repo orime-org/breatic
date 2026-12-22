@@ -22,6 +22,9 @@ const SUBJECT: Record<LocaleTag, string> = {
   'zh-TW': '請求內容',
   ja: 'リクエストの内容',
   ko: '요청 내용',
+  ru: 'Этот запрос',
+  uk: 'Цей запит',
+  th: 'คำขอนี้',
 };
 
 describe.each(LOCALE_CATALOGS)('%s', (tag, catalog) => {

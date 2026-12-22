@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 
 const LOCALES = resolve(fileURLToPath(new URL(".", import.meta.url)), "../../../../../locales");
 
@@ -20,8 +21,8 @@ const LINES = ["queue_full", "turn_busy", "shutting_down"] as const;
 describe("the chat run refusals", () => {
   const files = readdirSync(LOCALES).filter((f) => f.endsWith(".json"));
 
-  it("are read from all five catalogs", () => {
-    expect(files.sort()).toEqual(["en.json", "ja.json", "ko.json", "zh-CN.json", "zh-TW.json"]);
+  it("are read from the catalog of every interface language", () => {
+    expect([...files].sort()).toEqual(INTERFACE_LOCALE_CODES.map((code) => `${code}.json`).sort());
   });
 
   for (const file of files) {

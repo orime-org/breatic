@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The five shipped locale catalogs, plus the one way to read a key out of
+ * Every shipped locale catalog, plus the one way to read a key out of
  * them.
  *
  * Four suites had each imported the JSON by hand-counted relative path; two of
@@ -23,6 +23,9 @@ import zhCN from '@locales/zh-CN.json';
 import zhTW from '@locales/zh-TW.json';
 import ja from '@locales/ja.json';
 import ko from '@locales/ko.json';
+import ru from '@locales/ru.json';
+import uk from '@locales/uk.json';
+import th from '@locales/th.json';
 
 /**
  * Every locale we ship, paired with its parsed catalog.
@@ -42,10 +45,34 @@ export const LOCALE_CATALOGS = [
   ['zh-TW', zhTW],
   ['ja', ja],
   ['ko', ko],
+  ['ru', ru],
+  ['uk', uk],
+  ['th', th],
 ] as const satisfies ReadonlyArray<readonly [Locale, unknown]>;
 
 /** The tags above, as a union — a mistyped locale is a compile error. */
 export type LocaleTag = (typeof LOCALE_CATALOGS)[number][0];
+
+/**
+ * The part of each glossary noun that stays the same in every form a sentence puts it in, for the languages that
+ * decline nouns by changing their end or a vowel inside. In every other language the noun stands as the glossary
+ * writes it, whatever its case.
+ */
+const DECLINED_NOUNS: Partial<Record<LocaleTag, Record<'studio' | 'space', string>>> = {
+  ru: { studio: 'студи', space: 'пространств' },
+  uk: { studio: 'студі', space: 'прост[іо]р' },
+};
+
+/**
+ * What a sentence of one language holds when it names a product noun by the glossary's word for it.
+ * @param tag - The language.
+ * @param noun - The noun, by its key under `glossary`.
+ * @returns A pattern for the noun in any form.
+ */
+export function glossaryNoun(tag: LocaleTag, noun: 'studio' | 'space'): RegExp {
+  const catalog = LOCALE_CATALOGS.find(([code]) => code === tag)?.[1];
+  return new RegExp(DECLINED_NOUNS[tag]?.[noun] ?? String(readPath(catalog, `glossary.${noun}`)), 'iu');
+}
 
 /**
  * Resolve a dotted key path against a parsed locale catalog.

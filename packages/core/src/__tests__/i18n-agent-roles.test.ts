@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getAvailableLocales, resetLocales, setLocale, t } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, getAvailableLocales, resetLocales, setLocale, t } from "@breatic/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { loadLocales } from "../i18n/locale-loader.js";
@@ -58,7 +58,7 @@ describe("loadLocales with Agent role templates", () => {
     expect(getAvailableLocales()).toEqual(["en"]);
   });
 
-  it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("gives every template of the shipped %s catalog back unchanged through t()", (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)("gives every template of the shipped %s catalog back unchanged through t()", (locale) => {
     const root = new URL("../../../../", import.meta.url);
     const file = JSON.parse(readFileSync(new URL(`locales/agent-roles/${locale}.json`, root), "utf8")) as {
       chat: { agent: { roleTemplate: Record<string, string> } };

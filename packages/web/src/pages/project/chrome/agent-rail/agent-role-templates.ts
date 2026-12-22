@@ -28,6 +28,9 @@ const LOADERS: Partial<Record<Locale, RoleCatalogLoader>> = {
   'zh-TW': () => import('@locales/agent-roles/zh-TW.json'),
   ja: () => import('@locales/agent-roles/ja.json'),
   ko: () => import('@locales/agent-roles/ko.json'),
+  ru: () => import('@locales/agent-roles/ru.json'),
+  uk: () => import('@locales/agent-roles/uk.json'),
+  th: () => import('@locales/agent-roles/th.json'),
 } satisfies Record<InterfaceLocale, RoleCatalogLoader>;
 
 /**

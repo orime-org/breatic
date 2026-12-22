@@ -36,7 +36,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 import { MONOREPO_ROOT, decideClientIdentity, loadLocales, runWithLocale } from "@breatic/core";
-import { t } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, t } from "@breatic/shared";
 import { getRequestBodyMaxBytes } from "@server/config/limits.js";
 import { localeMiddleware } from "@server/middleware/i18n.js";
 import { LOOPBACK_PEER, peer, withPeer } from "@server/__tests__/helpers/peer.js";
@@ -238,7 +238,7 @@ describe("T12: the session lookup behind the logged user id", () => {
 });
 
 describe("T13: the payload_too_large copy", () => {
-  const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+  const LOCALES = INTERFACE_LOCALE_CODES;
   const ENGLISH = "This request is larger than {limit}. Shorten the prompt or the text it refers to.";
 
   /**

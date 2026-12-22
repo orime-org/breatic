@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { glossaryNoun, LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 /** The catalogs this suite asserts about one at a time. */
 const BY_TAG = new Map(LOCALE_CATALOGS);
@@ -91,9 +91,8 @@ describe('project-chrome i18n (#1339)', () => {
   });
 
   it('names the Spaces toolbar by the glossary noun in every locale', () => {
-    const spaces = { en: 'Spaces', 'zh-CN': '空间', 'zh-TW': '空間', ja: 'スペース', ko: '스페이스' } as const;
     for (const [tag, catalog] of LOCALE_CATALOGS) {
-      expect(readPath(catalog, 'chrome.aria.spacesToolbar'), tag).toBe(spaces[tag]);
+      expect(readPath(catalog, 'chrome.aria.spacesToolbar'), tag).toMatch(glossaryNoun(tag, 'space'));
     }
   });
 

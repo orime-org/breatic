@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { encodeTaskFailure, readTaskFailure, TASK_FAILURE_REASONS, type TaskFailureReason } from "@shared/types/task-failure.js";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 const REASON = "relaxed_moderation_region";
 
@@ -34,7 +35,7 @@ describe("the mainland China refusal of relaxed moderation", () => {
     expect(readTaskFailure(encodeTaskFailure(REASON as TaskFailureReason))).toEqual({ reason: REASON });
   });
 
-  it.each(["en", "zh-CN", "zh-TW", "ja", "ko"])("has a sentence in %s", (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)("has a sentence in %s", (locale) => {
     const sentence = sentenceIn(locale);
     expect(typeof sentence).toBe("string");
     expect((sentence as string).length).toBeGreaterThan(0);

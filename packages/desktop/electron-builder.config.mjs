@@ -24,6 +24,9 @@
 import en from "../../locales/en.json" with { type: "json" };
 import ja from "../../locales/ja.json" with { type: "json" };
 import ko from "../../locales/ko.json" with { type: "json" };
+import ru from "../../locales/ru.json" with { type: "json" };
+import th from "../../locales/th.json" with { type: "json" };
+import uk from "../../locales/uk.json" with { type: "json" };
 import zhCN from "../../locales/zh-CN.json" with { type: "json" };
 import zhTW from "../../locales/zh-TW.json" with { type: "json" };
 import { currentBrand } from "./brand.mjs";
@@ -90,6 +93,9 @@ export function builderConfig(env) {
             "Name[zh_TW]": newWindow(zhTW),
             "Name[ja]": newWindow(ja),
             "Name[ko]": newWindow(ko),
+            "Name[ru]": newWindow(ru),
+            "Name[uk]": newWindow(uk),
+            "Name[th]": newWindow(th),
             Exec: brand.newWindowExec,
           },
         },

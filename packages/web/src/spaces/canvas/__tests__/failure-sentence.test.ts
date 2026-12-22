@@ -9,7 +9,7 @@
 
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { encodeTaskFailure, setLocale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, encodeTaskFailure, setLocale, type InterfaceLocale } from '@breatic/shared';
 
 import { useTranslation } from '@web/i18n/use-translation';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
@@ -25,7 +25,7 @@ describe('no_audio_track', () => {
   });
 
   it('says so in each language', () => {
-    for (const locale of ['zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== 'en')) {
       setLocale(locale);
       const t = renderHook(() => useTranslation()).result.current;
       const video = failureSentence('no_audio_track', t, 'video');
@@ -58,7 +58,7 @@ describe('a transcription that failed', () => {
   });
 
   it('says so in each language without a placeholder left over', () => {
-    for (const locale of ['zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== 'en')) {
       setLocale(locale);
       const t = renderHook(() => useTranslation()).result.current;
       for (const stored of [
@@ -152,11 +152,12 @@ describe('a run on an account key that failed', () => {
   });
 
   it('says whose key and which upstream in each language, for every reason', () => {
-    // The Studio Admin in each language's glossary name (Studio + Admin).
-    const studioAdmin: Record<string, string> = {
+    // The Studio Admin in each language's glossary name (Studio + Admin), in the case the sentences put it in.
+    const studioAdmin: Record<InterfaceLocale, string> = {
       en: 'Studio Admin', 'zh-CN': '工作室管理员', 'zh-TW': '工作室管理員', ja: 'スタジオ管理者', ko: '스튜디오 관리자',
+      ru: 'администратора студии', uk: 'адміністратора студії', th: 'ผู้ดูแลสตูดิโอ',
     };
-    for (const locale of ['en', 'zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
       setLocale(locale);
       const admin = studioAdmin[locale];
       const t = renderHook(() => useTranslation()).result.current;
@@ -185,7 +186,7 @@ describe('a run on an account key that failed', () => {
       'The Studio Admin\'s WaveSpeed Cloud key for this run was replaced or deleted. Run it again.',
     );
     expect(failureSentence(gone, t)).toBe('The wavespeed key this run used was replaced or deleted. Run it again.');
-    for (const locale of ['zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== 'en')) {
       setLocale(locale);
       const tl = renderHook(() => useTranslation()).result.current;
       for (const keys of [own, admins, undefined]) {
@@ -205,7 +206,7 @@ describe('a run on an account key that failed', () => {
 });
 
 describe('a run whose upstream no longer runs its model here (inner#2312)', () => {
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const)('names the model and never the upstream id the page cannot name (%s)', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('names the model and never the upstream id the page cannot name (%s)', (locale) => {
     setLocale(locale);
     const t = renderHook(() => useTranslation()).result.current;
     const sentence = failureSentence(encodeTaskFailure('upstream_not_offered', { model: 'Nano Banana 2', upstream: 'sandbase' }), t);
@@ -221,7 +222,7 @@ describe('a run whose model left the catalog (inner#2082)', () => {
     expect(failureSentence(encodeTaskFailure('model_retired'), t)).toBe('这次运行用的模型已下架。');
   });
 
-  it.each(['en', 'zh-TW', 'ja', 'ko'] as const)('has its own sentence (%s)', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES.filter((code) => code !== 'zh-CN'))('has its own sentence (%s)', (locale) => {
     setLocale(locale);
     const t = renderHook(() => useTranslation()).result.current;
     expect(failureSentence(encodeTaskFailure('model_retired'), t)).not.toMatch(/model_retired|\{|\}/);

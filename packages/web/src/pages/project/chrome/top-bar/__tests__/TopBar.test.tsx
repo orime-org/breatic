@@ -12,7 +12,7 @@ import {
   type RenderOptions,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { setLocale, type Locale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale } from '@breatic/shared';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as React from 'react';
@@ -196,7 +196,7 @@ describe('TopBar', () => {
     expect(screen.getByTestId('title-display')).toBeInTheDocument();
   });
 
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as Locale[])('links the brand to the official home page in %s', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('links the brand to the official home page in %s', (locale) => {
     setLocale(locale);
     setup();
     const link = screen.getByTestId('top-bar-logo').closest('a');

@@ -3,7 +3,7 @@
 
 /**
  * inner#2048 (execution design §12.2, §12.3, §12.6; restore DD locales rows): the remove background, erase and expand copy
- * comes back in all five locales as it read before the part 1 split, every translation keeping the placeholders its English
+ * comes back in every locale as it read before the part 1 split, every translation keeping the placeholders its English
  * message names. The per-step and per-window failure lines, the next-step sentences, the tracking failure lines and the
  * partial-retry buttons stay out: a failed run or tracking shows one task-row reason (`canvas.task.failure.<code>`, five new
  * codes) and a failed tracking retries with `canvas.task.action.retry`. A run on the payer's key adds the Processing
@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { glossaryNoun, LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 /** Each restored key, its English text before the part 1 split (`336dd430d6^`), and the placeholders it takes. */
 const RESTORED: readonly (readonly [string, string, readonly string[]])[] = [
@@ -175,8 +175,7 @@ describe('the payer-key Processing sentences (§12.6)', () => {
   });
 
   it.each(LOCALE_CATALOGS)('%s names Studio by its glossary name in the Studio key sentence', (tag, catalog) => {
-    const studio = { en: 'Studio', 'zh-CN': '工作室', 'zh-TW': '工作室', ja: 'スタジオ', ko: '스튜디오' } as const;
-    expect(String(readPath(catalog, PROCESSING[1]))).toContain(studio[tag]);
+    expect(String(readPath(catalog, PROCESSING[1]))).toMatch(glossaryNoun(tag, 'studio'));
   });
 
   it.each(LOCALE_CATALOGS.slice(1))('%s translates both', (tag, catalog) => {

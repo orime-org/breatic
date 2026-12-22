@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * English is bundled into the entry; zh-CN, zh-TW, ja and ko are downloaded as
- * their own chunks at startup or on a switch (breatic#1374).
+ * English is bundled into the entry; every other language is downloaded as
+ * its own chunk at startup or on a switch (breatic#1374).
  *
  * Each case starts from a fresh module registry, so `@breatic/shared`, the
  * bootstrap module and the mocked chunks are imported together and share one
@@ -18,6 +18,7 @@ import type * as SharedModule from '@breatic/shared';
 import en from '@locales/en.json';
 import type * as BootstrapModule from '@web/i18n/locale-bootstrap';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 
 const h = vi.hoisted(() => ({
   captureException: vi.fn(),
@@ -31,7 +32,7 @@ vi.mock('@sentry/react', async (importOriginal) => ({
 }));
 
 /** The locales downloaded as chunks of their own. */
-const DOWNLOADED = ['zh-CN', 'zh-TW', 'ja', 'ko'] as const;
+const DOWNLOADED = INTERFACE_LOCALE_CODES.filter((code) => code !== 'en');
 
 /** What a chunk download waits on before it hands its catalog over. */
 type ChunkWait = () => Promise<void>;
@@ -169,6 +170,9 @@ describe('the language of a first visit', () => {
     ['zh', 'zh-CN'],
     ['KO', 'ko'],
     ['ZH-tw', 'zh-TW'],
+    ['ru-RU', 'ru'],
+    ['uk-UA', 'uk'],
+    ['th-TH', 'th'],
   ])('opens for a browser set to %s in %s', async (preferred, locale) => {
     browserPrefers([preferred]);
 
@@ -282,7 +286,7 @@ describe('changeLocale', () => {
 declare const __EVERY_LOCALE_MESSAGES__: Record<string, unknown>;
 
 describe('__EVERY_LOCALE_MESSAGES__', () => {
-  it('holds the reference wording of all five locales, as each locale file writes it', () => {
+  it('holds the reference wording of every locale, as each locale file writes it', () => {
     const expected = Object.fromEntries(
       LOCALE_CATALOGS.map(([tag, catalog]) => [
         tag,
@@ -302,7 +306,7 @@ describe('the page language (inner#1737 test spec LB-01 to LB-06)', () => {
     document.documentElement.lang = 'xx';
   });
 
-  it.each(['en', 'ja', 'ko', 'zh-CN', 'zh-TW'] as const)('LB-01 bootstrap declares the stored locale %s on <html>', async (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('LB-01 bootstrap declares the stored locale %s on <html>', async (locale) => {
     window.localStorage.setItem(STORAGE_KEY, locale);
 
     await boot.bootstrapLocale();
@@ -339,7 +343,7 @@ describe('the page language (inner#1737 test spec LB-01 to LB-06)', () => {
   it('LB-05 an unsupported locale leaves the page language alone', async () => {
     await boot.bootstrapLocale();
 
-    await expect(boot.changeLocale('fr' as never)).resolves.toBe('failed');
+    await expect(boot.changeLocale('nl' as never)).resolves.toBe('failed');
 
     expect(document.documentElement.lang).toBe('en');
   });

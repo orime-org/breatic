@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#1423 design §10: the six strings the formula puts on screen, in all
- * five catalogs. A missing one falls back to English without a sound, so this
+ * inner#1423 design §10: the six strings the formula puts on screen, in every
+ * catalog. A missing one falls back to English without a sound, so this
  * counts them. `LaTeX` is a format's name and stays in Latin letters in every
  * language.
  */

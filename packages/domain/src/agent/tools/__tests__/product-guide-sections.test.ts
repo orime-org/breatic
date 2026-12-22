@@ -16,7 +16,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Core from "@breatic/core";
-import { SpaceTypeSchema, t } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, SpaceTypeSchema, t } from "@breatic/shared";
 import { initGuideProvider } from "./guide-provider.js";
 
 /** The per-call cap the current test runs under; undefined runs under the deployment's own. */
@@ -44,10 +44,10 @@ const { productGuide, renderProductGuide } = await import("@domain/agent/tools/p
 const PREAMBLE = "You are talking to someone who can edit this project";
 
 /** Every locale the product ships. */
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"];
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /** How long one section may run in any language. */
-const SECTION_MAX_CHARS = 24_000;
+const SECTION_MAX_CHARS = 27_000;
 
 /**
  * The sections each Space type has in the guide. A Space type added without
@@ -181,9 +181,9 @@ describe("the call names the sections it wants", () => {
 });
 
 describe("the size of one call", () => {
-  it("is capped at 48,000 characters in config/agent.yaml", () => {
+  it("is capped at 54,000 characters in config/agent.yaml, room for any two sections", () => {
     getAgentConfig();
-    expect(deployed.value).toBe(48_000);
+    expect(deployed.value).toBe(2 * SECTION_MAX_CHARS);
   });
 
   it("refuses a call whose sections run past the cap, stating the cap and how much was asked for", async () => {
@@ -206,12 +206,13 @@ describe("the size of one call", () => {
 });
 
 describe("every section stands alone", () => {
-  it("runs to at most 24,000 characters in every language", () => {
-    for (const locale of LOCALES) {
-      for (const { name, text } of runWithLocale(locale, sections)) {
-        expect(text.length, `${locale} "${name}"`).toBeLessThanOrEqual(SECTION_MAX_CHARS);
-      }
-    }
+  it("runs to at most 27,000 characters in every language", () => {
+    const over = LOCALES.flatMap((locale) =>
+      runWithLocale(locale, sections)
+        .filter(({ text }) => text.length > SECTION_MAX_CHARS)
+        .map(({ name, text }) => `${locale} "${name}": ${text.length}`),
+    );
+    expect(over).toEqual([]);
   });
 
   it("never points elsewhere in the guide by where it sits, only by a section's name", () => {

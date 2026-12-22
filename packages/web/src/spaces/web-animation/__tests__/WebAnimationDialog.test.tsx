@@ -112,7 +112,7 @@ describe('the New dialog', () => {
 });
 
 describe('the dialog copy', () => {
-  it('has the layout notice and the label in all five locales', () => {
+  it('has the layout notice and the label in every locale', () => {
     for (const [tag, catalog] of LOCALE_CATALOGS) {
       for (const key of ['spaces.webAnimation.dialog.relayout', 'spaces.webAnimation.dialog.instruction', 'spaces.webAnimation.dialog.modifyDescription', 'spaces.webAnimation.dialog.modifyKeepsOriginal']) {
         expect(String(readPath(catalog, key) ?? ''), `${tag} ${key}`).not.toBe('');

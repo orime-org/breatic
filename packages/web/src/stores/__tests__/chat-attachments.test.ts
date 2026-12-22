@@ -16,7 +16,7 @@ beforeEach(() => {
   toastSpy.warning.mockClear();
 });
 
-import { attachmentSection, setLocale, uploadableFormatList } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, attachmentSection, setLocale, uploadableFormatList } from '@breatic/shared';
 import type { ChatAttachedChip } from '@breatic/shared';
 
 import {
@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 describe('media format refusal notices', () => {
-  it.each(['en', 'zh-CN', 'zh-TW', 'ja', 'ko'] as const)('renders the filename and supported formats in %s', (locale) => {
+  it.each(INTERFACE_LOCALE_CODES)('renders the filename and supported formats in %s', (locale) => {
     setLocale(locale);
     try {
       const formats = uploadableFormatList('image');

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { resetLocales, setEveryLocaleMessages, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
 import { markedSegments } from "@shared/types/canvas-proposal";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 /**
  * Parse a shipped locale catalog from the repository root.
@@ -39,7 +40,7 @@ const REFERENCE_KEY = "canvas.promptMark.reference";
 beforeEach(() => {
   resetLocales();
   setLocaleMessages("en", catalog("en"));
-  for (const locale of ["zh-CN", "zh-TW", "ja", "ko"]) {
+  for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== "en")) {
     setEveryLocaleMessages(locale, { [REFERENCE_KEY]: referenceOf(catalog(locale)) });
   }
   setLocale("en");

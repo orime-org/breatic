@@ -11,11 +11,11 @@
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
-import { PROJECT_NAME_MAX_CHARS, t } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, PROJECT_NAME_MAX_CHARS, t } from "@breatic/shared";
 
 import { copyName } from "@server/modules/project/copy-name.js";
 
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"];
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 

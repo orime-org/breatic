@@ -21,7 +21,7 @@ import fc from "fast-check";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 
-import { CANVAS_NODES_KEY, resetLocales, setLocale, setLocaleMessages } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, CANVAS_NODES_KEY, resetLocales, setLocale, setLocaleMessages } from "@breatic/shared";
 
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
@@ -53,7 +53,7 @@ beforeAll(async () => {
 const upgradeTemplateStylesOnLoad = (load: ConversionOnLoad): Promise<number> => (upgradeModule.upgradeTemplateStylesOnLoad as UpgradeModule["upgradeTemplateStylesOnLoad"])(load);
 
 const NAME = "project-p/canvas-s";
-const LOCALES = ["en", "ja", "ko", "zh-CN", "zh-TW"] as const;
+const LOCALES = INTERFACE_LOCALE_CODES;
 const LOCALES_DIR = resolve(import.meta.dirname, "../../../../../locales/template-styles");
 const ATTR = "templateStyle";
 

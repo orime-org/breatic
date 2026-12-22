@@ -12,6 +12,7 @@
 
 import { describe, it, expect } from "vitest";
 import { join } from "node:path";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 import type { Configuration } from "electron-builder";
 
 import { NEW_WINDOW_ARG } from "@desktop/main/new-window.js";
@@ -53,11 +54,10 @@ describe("electron-builder configuration", () => {
     const desktop = (await configFor({})).deb?.desktop;
     expect(desktop?.entry?.Actions).toBe("NewWindow;");
     expect(desktop?.desktopActions?.NewWindow).toEqual({
-      Name: desktopText("en", "breatic")["desktop.menu.newWindow"],
-      "Name[zh_CN]": desktopText("zh-CN", "breatic")["desktop.menu.newWindow"],
-      "Name[zh_TW]": desktopText("zh-TW", "breatic")["desktop.menu.newWindow"],
-      "Name[ja]": desktopText("ja", "breatic")["desktop.menu.newWindow"],
-      "Name[ko]": desktopText("ko", "breatic")["desktop.menu.newWindow"],
+      ...Object.fromEntries(INTERFACE_LOCALE_CODES.map((code) => [
+        code === "en" ? "Name" : `Name[${code.replace("-", "_")}]`,
+        desktopText(code, "breatic")["desktop.menu.newWindow"],
+      ])),
       Exec: `/opt/Breatic/breatic ${NEW_WINDOW_ARG}`,
     });
   });

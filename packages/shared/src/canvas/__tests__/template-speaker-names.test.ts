@@ -10,8 +10,9 @@ import { GENERATION_TEMPLATES } from "@shared/canvas/generation-templates.js";
 import { templateNodeDefaults, templateNodeParams } from "@shared/canvas/template-expansion.js";
 import { resetLocales, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
 import type { ProposalNode } from "@shared/types/canvas-proposal.js";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
-const LOCALES = ["en", "zh-CN", "zh-TW", "ja", "ko"] as const;
+const LOCALES = INTERFACE_LOCALE_CODES;
 
 /**
  * One locale's catalog as the root locales folder holds it.
@@ -42,7 +43,9 @@ describe("template speakers are named in the interface language", () => {
       const names = table["speaker"] as Record<string, string> | undefined;
       expect(speakers.map((s) => s.speaker), template.id).toEqual(speakers.map((_, i) => names?.[String(i + 1)]));
       const lines = Object.values((table["line"] ?? {}) as Record<string, string>);
-      for (const line of lines) expect(speakers.some((s) => line.includes(s.speaker)), `${template.id}: ${line}`).toBe(true);
+      // Russian and Ukrainian decline a name that ends in а (Ава, Авы), so there a line holds the name without it.
+      const asked = (name: string): string => (locale === "ru" || locale === "uk" ? name.replace(/а$/u, "") : name);
+      for (const line of lines) expect(speakers.some((s) => line.includes(asked(s.speaker))), `${template.id}: ${line}`).toBe(true);
     }
   });
 

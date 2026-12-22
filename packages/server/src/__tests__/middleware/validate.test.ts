@@ -28,17 +28,16 @@ const logged = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() 
 vi.mock("@breatic/core", async (importOriginal) => ({ ...(await importOriginal<object>()), logger: logged }));
 
 import { loadLocales, runWithLocale, validate } from "@breatic/core";
-import { REQUEST_SHAPE_REASON, chatMessageSchema } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, REQUEST_SHAPE_REASON, chatMessageSchema, t } from "@breatic/shared";
 
 import { errorHandler } from "@server/middleware/error-handler.js";
 
 loadLocales();
 
-/** What `server.error.validation` reads as, per locale. */
+/** What `server.error.validation` reads as, in the languages a case names. */
 const INVALID_INPUT = {
   en: "Invalid input",
   "zh-CN": "输入数据无效",
-  ko: "입력값이 유효하지 않습니다",
 } as const;
 
 const bodySchema = z.strictObject({ email: z.email(), age: z.number().int() });
@@ -152,7 +151,8 @@ describe("a request whose field fails the schema", () => {
   });
 
   it("answers in the caller's language", async () => {
-    for (const [locale, expected] of Object.entries(INVALID_INPUT)) {
+    for (const locale of INTERFACE_LOCALE_CODES) {
+      const expected = runWithLocale(locale, () => t("server.error.validation"));
       const { body } = await request(
         "/json",
         {

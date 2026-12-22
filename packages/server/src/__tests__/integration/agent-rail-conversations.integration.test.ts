@@ -29,6 +29,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initCore, loadLocales } from "@breatic/core";
+import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
 import type { Hono } from "hono";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
 import {
@@ -290,13 +291,9 @@ describe("POST /chat/conversations — a new Agent", () => {
   });
 
   it.each([
-    ["zh-CN", "zh-CN"],
-    ["zh-TW", "zh-TW"],
-    ["ja", "ja"],
-    ["ko", "ko"],
-    ["en", "en"],
+    ...INTERFACE_LOCALE_CODES.map((code) => [code, code] as const),
     ["zh-CN,zh;q=0.9,en;q=0.8", "zh-CN"],
-    ["fr", "en"],
+    ["nl", "en"],
     [undefined, "en"],
   ] as const)("copies the General template of the request's language when no role is sent (Accept-Language %s)", async (language, locale) => {
     const w = await seedWorld(sql);
