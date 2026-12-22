@@ -7,7 +7,7 @@ const repo = vi.hoisted(() => ({
   findByStorageKeys: vi.fn(),
   findLiveByStorageKey: vi.fn(),
   findByStudioAndHashes: vi.fn(),
-  findCoverUrlsOf: vi.fn(),
+  findCoversOf: vi.fn(),
   registerManyWithDedup: vi.fn(),
 }));
 
@@ -30,6 +30,8 @@ vi.mock("@breatic/domain", () => ({
 vi.mock("@server/modules/asset/storageQuota.service.js", () => ({ assertStudioStorageAllowance: vi.fn() }));
 
 import { nodeHistoryService } from "@breatic/domain";
+import { logger } from "@breatic/core";
+
 import { pasteAssets } from "@server/modules/asset/pasteAssets.service.js";
 import { assertStudioStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 
@@ -59,7 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   repo.findLiveByStorageKey.mockResolvedValue(null);
   repo.findByStudioAndHashes.mockResolvedValue(new Map());
-  repo.findCoverUrlsOf.mockResolvedValue(new Map());
+  repo.findCoversOf.mockResolvedValue(new Map());
   repo.registerManyWithDedup.mockImplementation(async (_studio: string, inputs: { storageKey: string; fileUrl: string }[]) => inputs.map((input) => ({
     asset: { ...row(input.storageKey, "image"), id: `new-${input.storageKey}`, fileUrl: input.fileUrl },
   })));
@@ -106,7 +108,7 @@ describe("pasteAssets", () => {
   it("answers a video's cover with the live cover its copy in the target Studio already has", async () => {
     const hit = { ...row("v.mp4", "video"), id: "hit-video", studioId: "studio-target" };
     repo.findByStudioAndHashes.mockResolvedValue(new Map([["hash-v.mp4", hit]]));
-    repo.findCoverUrlsOf.mockResolvedValue(new Map([["hit-video", "https://cdn.test/standing-cover.jpg"]]));
+    repo.findCoversOf.mockResolvedValue(new Map([["hit-video", { ...row("standing-cover.jpg", "image"), id: "standing-cover" }]]));
 
     const answer = await pasteAssets({
       projectId: "project-1",
@@ -116,8 +118,18 @@ describe("pasteAssets", () => {
       history: [],
     });
 
-    expect(repo.findCoverUrlsOf).toHaveBeenCalledWith([hit]);
+    expect(repo.findCoversOf).toHaveBeenCalledWith([hit]);
     expect(answer.map["https://cdn.test/v.mp4.cover.jpg"]).toBe("https://cdn.test/standing-cover.jpg");
+  });
+
+  it("logs the failure of the covers' batch and still files each cover on its own", async () => {
+    const failure = new Error("deadlock detected");
+    repo.registerManyWithDedup.mockRejectedValueOnce(failure);
+
+    const answer = await pasteAssets({ projectId: "project-1", userId: "user-1", urls: ["https://cdn.test/v.mp4"], pairs: [], history: [] });
+
+    expect(vi.mocked(logger.error).mock.calls).toEqual([[{ err: failure, studioId: "studio-target", covers: 1 }, "paste_cover_batch_failed"]]);
+    expect(answer.map["https://cdn.test/v.mp4.cover.jpg"]).toBe("https://cdn.test/v.mp4.cover.jpg");
   });
 
   // inner#2410 design 5.4: a pasted draft's history row says it is a draft, as the row the worker wrote did.

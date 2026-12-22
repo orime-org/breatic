@@ -34,8 +34,8 @@ export const setCoverAsset: typeof assetRepo.setCoverAsset = assetRepo.setCoverA
 export const findCoverOf: typeof assetRepo.findCoverOf = assetRepo.findCoverOf;
 /** The shared repository implementation of findCoverUrlOf. */
 export const findCoverUrlOf: typeof assetRepo.findCoverUrlOf = assetRepo.findCoverUrlOf;
-/** The shared repository implementation of findCoverUrlsOf. */
-export const findCoverUrlsOf: typeof assetRepo.findCoverUrlsOf = assetRepo.findCoverUrlsOf;
+/** The shared repository implementation of findCoversOf. */
+export const findCoversOf: typeof assetRepo.findCoversOf = assetRepo.findCoversOf;
 /** The shared repository implementation of findByStorageKeys. */
 export const findByStorageKeys: typeof assetRepo.findByStorageKeys = assetRepo.findByStorageKeys;
 /** The shared repository implementation of usageByStudio. */

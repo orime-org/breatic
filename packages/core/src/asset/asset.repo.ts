@@ -110,18 +110,7 @@ export async function findByStudioAndHash(
   studioId: string,
   contentHash: string,
 ): Promise<StudioAssetEntity | null> {
-  const rows = await db
-    .select()
-    .from(studioAssets)
-    .where(
-      and(
-        eq(studioAssets.studioId, studioId),
-        eq(studioAssets.contentHash, contentHash),
-        isNull(studioAssets.deletedAt),
-      ),
-    )
-    .limit(1);
-  return rows[0] ? toEntity(rows[0]) : null;
+  return (await findByStudioAndHashes(studioId, [contentHash])).get(contentHash) ?? null;
 }
 
 /**
@@ -135,7 +124,7 @@ export async function findByStudioAndHash(
 export async function findByStudioAndHashes(studioId: string, contentHashes: readonly string[], tx?: DbTx): Promise<Map<string, StudioAssetEntity>> {
   if (contentHashes.length === 0) return new Map();
   const rows = await (tx ?? db).select().from(studioAssets)
-    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.contentHash, "text", contentHashes), isNull(studioAssets.deletedAt)));
+    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.contentHash, contentHashes), isNull(studioAssets.deletedAt)));
   return new Map(rows.map((row) => [row.contentHash, toEntity(row)]));
 }
 
@@ -176,7 +165,6 @@ export async function findLiveInStudio(
  * what it holds.
  * @param studioId - The studio the row must belong to.
  * @param storageKey - The object's storage key.
- * @param tx - An enclosing business transaction, when supplied.
  * @returns The `StudioAssetEntity`, or null when no live row of that studio
  *   has the key.
  * @throws {Error} When the database query fails.
@@ -184,20 +172,8 @@ export async function findLiveInStudio(
 export async function findLiveByKeyInStudio(
   studioId: string,
   storageKey: string,
-  tx?: DbTx,
 ): Promise<StudioAssetEntity | null> {
-  const rows = await (tx ?? db)
-    .select()
-    .from(studioAssets)
-    .where(
-      and(
-        eq(studioAssets.storageKey, storageKey),
-        eq(studioAssets.studioId, studioId),
-        isNull(studioAssets.deletedAt),
-      ),
-    )
-    .limit(1);
-  return rows[0] ? toEntity(rows[0]) : null;
+  return (await findLiveByKeysInStudio(studioId, [storageKey])).get(storageKey) ?? null;
 }
 
 /**
@@ -210,7 +186,7 @@ export async function findLiveByKeyInStudio(
 export async function findLiveByKeysInStudio(studioId: string, storageKeys: readonly string[]): Promise<Map<string, StudioAssetEntity>> {
   if (storageKeys.length === 0) return new Map();
   const rows = await db.select().from(studioAssets)
-    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.storageKey, "text", storageKeys), isNull(studioAssets.deletedAt)));
+    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.storageKey, storageKeys), isNull(studioAssets.deletedAt)));
   return new Map(rows.map((row) => [row.storageKey, toEntity(row)]));
 }
 
@@ -389,7 +365,7 @@ async function registerBatch(
       .returning();
     const written = new Map(inserted.map((row) => [row.contentHash, toEntity(row)]));
     const rest = inputs.filter((input) => !written.has(input.contentHash)).map((input) => input.contentHash);
-    const standing = rest.length === 0 ? written : await findByStudioAndHashes(studioId, rest, tx);
+    const standing = await findByStudioAndHashes(studioId, rest, tx);
     return inputs.map((input) => {
       const own = written.get(input.contentHash);
       const asset = own ?? standing.get(input.contentHash);
@@ -446,15 +422,7 @@ export async function setCoverAsset(
  * @throws {Error} When the database query fails.
  */
 export async function findCoverOf(asset: { id: string; kind: string }, tx?: DbTx): Promise<StudioAssetEntity | null> {
-  if (asset.kind !== "video") return null;
-  const cover = alias(studioAssets, "cover");
-  const rows = await (tx ?? db)
-    .select({ cover })
-    .from(studioAssets)
-    .innerJoin(cover, eq(cover.id, studioAssets.coverAssetId))
-    .where(and(eq(studioAssets.id, asset.id), isNull(cover.deletedAt), eq(cover.studioId, studioAssets.studioId)))
-    .limit(1);
-  return rows[0] ? toEntity(rows[0].cover) : null;
+  return (await findCoversOf([asset], tx)).get(asset.id) ?? null;
 }
 
 /**
@@ -470,21 +438,22 @@ export async function findCoverUrlOf(asset: { id: string; kind: string }): Promi
 }
 
 /**
- * The addresses of several videos' live covers, each as {@link findCoverUrlOf} reads one.
+ * Several videos' live cover rows, each as {@link findCoverOf} reads one.
  * @param assets - The assets' ids and kinds.
- * @returns Per video that has a live cover in its own Studio, by its id, the cover's address.
+ * @param tx - An enclosing transaction, when the caller holds one.
+ * @returns Per video that has a live cover in its own Studio, by its id, the cover's row.
  * @throws {Error} When the database query fails.
  */
-export async function findCoverUrlsOf(assets: readonly { id: string; kind: string }[]): Promise<Map<string, string>> {
+export async function findCoversOf(assets: readonly { id: string; kind: string }[], tx?: DbTx): Promise<Map<string, StudioAssetEntity>> {
   const videos = assets.filter((asset) => asset.kind === "video").map((asset) => asset.id);
   if (videos.length === 0) return new Map();
   const cover = alias(studioAssets, "cover");
-  const rows = await db
-    .select({ id: studioAssets.id, url: cover.fileUrl })
+  const rows = await (tx ?? db)
+    .select({ id: studioAssets.id, cover })
     .from(studioAssets)
     .innerJoin(cover, eq(cover.id, studioAssets.coverAssetId))
-    .where(and(inList(studioAssets.id, "uuid", videos), isNull(cover.deletedAt), eq(cover.studioId, studioAssets.studioId)));
-  return new Map(rows.map((row) => [row.id, row.url]));
+    .where(and(inList(studioAssets.id, videos), isNull(cover.deletedAt), eq(cover.studioId, studioAssets.studioId)));
+  return new Map(rows.map((row) => [row.id, toEntity(row.cover)]));
 }
 
 /**
@@ -504,7 +473,7 @@ export async function findByStorageKeys(
   const rows = await db
     .selectDistinctOn([studioAssets.storageKey])
     .from(studioAssets)
-    .where(and(inList(studioAssets.storageKey, "text", unique), isNull(studioAssets.deletedAt)))
+    .where(and(inList(studioAssets.storageKey, unique), isNull(studioAssets.deletedAt)))
     .orderBy(studioAssets.storageKey);
   for (const row of rows) found.set(row.storageKey, { asset: toEntity(row), cover: null });
   const cover = alias(studioAssets, "cover");
@@ -514,10 +483,10 @@ export async function findByStorageKeys(
     .innerJoin(cover, eq(cover.id, studioAssets.coverAssetId))
     .where(
       and(
-        inList(studioAssets.storageKey, "text", unique),
+        inList(studioAssets.storageKey, unique),
         eq(studioAssets.kind, "video"),
         isNull(studioAssets.deletedAt),
-        inList(cover.storageKey, "text", unique.map(coverKeyFor)),
+        inList(cover.storageKey, unique.map(coverKeyFor)),
         isNull(cover.deletedAt),
       ),
     );
@@ -624,7 +593,7 @@ export interface ProjectMediaRow { media: ProjectRegisteredAsset; cursorAt: stri
 export async function findLiveManyInStudio(studioId: string, assetIds: readonly string[], tx?: DbTx): Promise<StudioAssetEntity[]> {
   if (assetIds.length === 0) return [];
   const rows = await (tx ?? db).select().from(studioAssets)
-    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.id, "uuid", assetIds), isNull(studioAssets.deletedAt)));
+    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.id, assetIds), isNull(studioAssets.deletedAt)));
   return rows.map(toEntity);
 }
 
@@ -757,7 +726,7 @@ export async function ensureProjectReferencesDetailed(
     await tx.update(projectAssetRefs).set({
       displayName: sql`${JSON.stringify(names)}::text::jsonb ->> ${projectAssetRefs.assetId}::text`, updatedAt: sql`${projectAssetRefs.updatedAt}`,
     }).where(and(
-      eq(projectAssetRefs.projectId, projectId), inList(projectAssetRefs.assetId, "uuid", Object.keys(names)),
+      eq(projectAssetRefs.projectId, projectId), inList(projectAssetRefs.assetId, Object.keys(names)),
       isNull(projectAssetRefs.deletedAt), isNull(projectAssetRefs.displayName),
     ));
   }
@@ -778,7 +747,7 @@ export async function ensureProjectReferencesDetailed(
 export async function findLiveProjectReferences(projectId: string, assetIds: readonly string[], tx: DbTx): Promise<ProjectAssetReferenceEntity[]> {
   if (assetIds.length === 0) return [];
   const rows = await tx.select().from(projectAssetRefs)
-    .where(and(eq(projectAssetRefs.projectId, projectId), inList(projectAssetRefs.assetId, "uuid", assetIds), isNull(projectAssetRefs.deletedAt)))
+    .where(and(eq(projectAssetRefs.projectId, projectId), inList(projectAssetRefs.assetId, assetIds), isNull(projectAssetRefs.deletedAt)))
     .orderBy(projectAssetRefs.assetId);
   return rows.map(toReferenceEntity);
 }

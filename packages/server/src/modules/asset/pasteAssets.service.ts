@@ -97,7 +97,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
   // What the target Studio holds of all this, by content, and the cover each of its videos shows.
   const sources = [...new Set([...input.urls, ...pairs.flatMap((pair) => [pair.url, pair.cover])])].map(sourceOf);
   const held = await assetRepo.findByStudioAndHashes(studioId, [...new Set(sources.flatMap((source) => (source === null ? [] : [source.contentHash])))]);
-  const standing = await assetRepo.findCoverUrlsOf([...held.values()]);
+  const standing = await assetRepo.findCoversOf([...held.values()]);
   for (const pair of pairs) {
     const video = sourceOf(pair.url);
     if (video === null) continue;
@@ -110,7 +110,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
       rowIds[pair.url] = hit.id;
     }
     if (cover === null) continue;
-    const shown = hit === null ? undefined : standing.get(hit.id);
+    const shown = hit === null ? undefined : standing.get(hit.id)?.fileUrl;
     if (shown !== undefined) {
       map[pair.cover] = shown;
       continue;
@@ -172,7 +172,8 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
   const coverMisses = [...misses.values()].filter((miss) => miss.as === "cover");
   try {
     await file(coverMisses);
-  } catch {
+  } catch (err) {
+    logger.error({ err, studioId, covers: coverMisses.length }, "paste_cover_batch_failed");
     for (const miss of coverMisses) {
       try {
         await file([miss]);

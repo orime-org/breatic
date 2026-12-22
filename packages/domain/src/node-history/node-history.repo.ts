@@ -210,7 +210,7 @@ export async function findNodesWithSuccess(projectId: string, nodeIds: readonly 
     .where(
       and(
         eq(nodeHistory.projectId, projectId),
-        inList(nodeHistory.nodeId, "uuid", nodeIds),
+        inList(nodeHistory.nodeId, nodeIds),
         eq(nodeHistory.status, "success"),
         isNull(nodeHistory.deletedAt),
       ),

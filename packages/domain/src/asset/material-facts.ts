@@ -12,7 +12,7 @@
 
 import { getStorageAdapter } from "@breatic/core";
 import type { NodeMediaFields, StudioAssetEntity } from "@breatic/shared";
-import { findCoverUrlsOf, findLiveByKeysInStudio } from "@domain/asset/asset.repo.js";
+import { findCoversOf, findLiveByKeysInStudio } from "@domain/asset/asset.repo.js";
 
 /** What the registration behind one material address says. */
 export interface MaterialFacts {
@@ -50,14 +50,14 @@ export async function materialFacts(studioId: string, urls: readonly string[]): 
   }));
   if (keys.size === 0) return table;
   const rows = await findLiveByKeysInStudio(studioId, [...new Set(keys.values())]);
-  const covers = await findCoverUrlsOf([...rows.values()]);
+  const covers = await findCoversOf([...rows.values()]);
   for (const [url, key] of keys) {
     const row = rows.get(key);
     if (row === undefined) {
       table.set(url, "missing");
       continue;
     }
-    const coverUrl = covers.get(row.id) ?? null;
+    const coverUrl = covers.get(row.id)?.fileUrl ?? null;
     table.set(url, {
       kind: row.kind,
       media: {

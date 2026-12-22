@@ -10,14 +10,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { StudioAssetEntity } from "@breatic/shared";
 
 const findLiveByKeysInStudio = vi.fn();
-const findCoverUrlsOf = vi.fn();
+const findCoversOf = vi.fn();
 
 vi.mock("@breatic/core", () => ({
   getStorageAdapter: async () => ({
     keyFromUrl: (url: string) => (url.startsWith("https://ours.example/") ? url.slice("https://ours.example/".length) : null),
   }),
 }));
-vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeysInStudio, findCoverUrlsOf }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeysInStudio, findCoversOf }));
 
 const { materialFacts } = await import("@domain/asset/material-facts.js");
 
@@ -51,7 +51,7 @@ function row(kind: StudioAssetEntity["kind"], extra: Partial<StudioAssetEntity> 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  findCoverUrlsOf.mockResolvedValue(new Map());
+  findCoversOf.mockResolvedValue(new Map());
 });
 
 describe("materialFacts", () => {
@@ -96,11 +96,11 @@ describe("materialFacts", () => {
 
   it("carries a video's cover", async () => {
     findLiveByKeysInStudio.mockResolvedValue(new Map([["video/c.mp4", row("video")]]));
-    findCoverUrlsOf.mockResolvedValue(new Map([["a1", "https://ours.example/cover.png"]]));
+    findCoversOf.mockResolvedValue(new Map([["a1", { fileUrl: "https://ours.example/cover.png" }]]));
 
     const table = await materialFacts("s1", ["https://ours.example/video/c.mp4"]);
 
-    expect(findCoverUrlsOf).toHaveBeenCalledWith([expect.objectContaining({ id: "a1", kind: "video" })]);
+    expect(findCoversOf).toHaveBeenCalledWith([expect.objectContaining({ id: "a1", kind: "video" })]);
     expect(table.get("https://ours.example/video/c.mp4")).toMatchObject({ media: { coverUrl: "https://ours.example/cover.png", duration: 5 } });
   });
 
@@ -110,6 +110,6 @@ describe("materialFacts", () => {
     await materialFacts("s1", ["https://ours.example/image/a.png", "https://ours.example/image/b.png", "https://ours.example/image/a.png"]);
 
     expect(findLiveByKeysInStudio.mock.calls).toEqual([["s1", ["image/a.png", "image/b.png"]]]);
-    expect(findCoverUrlsOf).toHaveBeenCalledTimes(1);
+    expect(findCoversOf).toHaveBeenCalledTimes(1);
   });
 });

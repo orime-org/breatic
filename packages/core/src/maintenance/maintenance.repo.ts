@@ -159,7 +159,7 @@ export async function findObject(key: string, tx?: DbTx): Promise<MaintenanceObj
  */
 export async function findRetiredKeys(keys: readonly string[], tx: DbTx): Promise<Set<string>> {
   const rows = await tx.select({ key: objects.storageKey }).from(objects)
-    .where(and(inList(objects.storageKey, "text", keys), isNotNull(objects.retiredAt), isNull(objects.deletedAt)));
+    .where(and(inList(objects.storageKey, keys), isNotNull(objects.retiredAt), isNull(objects.deletedAt)));
   return new Set(rows.map((row) => row.key));
 }
 
