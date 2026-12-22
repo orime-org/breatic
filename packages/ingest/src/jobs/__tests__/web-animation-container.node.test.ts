@@ -45,10 +45,10 @@ const JOB: WebAnimationJobRequest = {
   maxPackageBytes: 5_000_000,
   maxTokens: 32_000,
   callTimeoutMs: 300_000,
-  model: "deepseek/deepseek-v4.1-flash-1017",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   messagesPlan: {
-    model: "deepseek/deepseek-v4.1-flash-1017",
-    candidates: [{ upstream: "openrouter", kind: "openrouter", baseUrl: "https://openrouter.ai/api/v1", vendorModel: "deepseek/deepseek-v4.1-flash-1017", keyEnv: "OPENROUTER_API_KEY" }],
+    model: "deepseek/deepseek-v4.1-flash-1214",
+    candidates: [{ upstream: "openrouter", kind: "openrouter", baseUrl: "https://openrouter.ai/api/v1", vendorModel: "deepseek/deepseek-v4.1-flash-1214", keyEnv: "OPENROUTER_API_KEY" }],
   },
 };
 

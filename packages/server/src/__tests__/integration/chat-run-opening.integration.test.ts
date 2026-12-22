@@ -54,7 +54,7 @@ async function seedConversation(): Promise<string> {
   const conv = await conversationRepo.createConversation({
     userId: user!.id,
     projectId: project!.id,
-    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    agentModel: "deepseek/deepseek-v4.1-flash-1214",
     sortOrder: 0,
     avatarColor: "red",
     role: { template: "general", prompt: "" },

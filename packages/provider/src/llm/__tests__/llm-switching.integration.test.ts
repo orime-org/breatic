@@ -366,7 +366,7 @@ describe("a direct vendor's refusal of the params stays a refusal", () => {
     },
     {
       vendor: "anthropic" as const,
-      model: "anthropic/claude-opus-5.5",
+      model: "anthropic/claude-opus-5.6",
       key: "ANTHROPIC_API_KEY",
       reply: { status: 400, body: { type: "error", error: { type: "invalid_request_error", message: "max_tokens: must be greater than or equal to 1" } } },
     },
@@ -389,7 +389,7 @@ describe("an upstream's answer that the account has no balance moves the call on
   it.each([
     {
       vendor: "anthropic" as const,
-      model: "anthropic/claude-opus-5.5",
+      model: "anthropic/claude-opus-5.6",
       key: "ANTHROPIC_API_KEY",
       // Measured 2026-10-27.
       reply: { status: 400, body: { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits." } } },
@@ -859,7 +859,7 @@ describe("each vendor's own in-band error form before the first content", () => 
       + anthropicEvent("error", { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
     fakes.anthropic.answer(() => ({ status: 200, raw: opening, contentType: "text/event-stream" }));
     fakes.openrouter.answer(() => ({ status: 200, raw: sse(true), contentType: "text/event-stream" }));
-    const prepared = llmProvider(fakes, { ANTHROPIC_API_KEY: "a", OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 1 }).llm.prepare("anthropic/claude-opus-5.5", THINK);
+    const prepared = llmProvider(fakes, { ANTHROPIC_API_KEY: "a", OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 1 }).llm.prepare("anthropic/claude-opus-5.6", THINK);
     const stream = streamText({ model: prepared.model, prompt: "hi", onError: () => undefined, ...prepared.options });
     expect(await stream.text).toBe("he");
     expect(posted(fakes.anthropic)).toHaveLength(2);
@@ -926,7 +926,7 @@ describe("streams cut or left early", () => {
   });
 
   it("stops on what the vendor's SDK refuses before sending, without moving on", async () => {
-    const prepared = llmProvider(fakes, { ANTHROPIC_API_KEY: "k", OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 2 }).llm.prepare("anthropic/claude-opus-5.5", THINK);
+    const prepared = llmProvider(fakes, { ANTHROPIC_API_KEY: "k", OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 2 }).llm.prepare("anthropic/claude-opus-5.6", THINK);
     const outcome = await generateText({
       model: prepared.model,
       messages: [{ role: "user", content: [{ type: "file", data: new Uint8Array([1, 2, 3]), mediaType: "application/x-unknown" }] }],
@@ -1017,7 +1017,7 @@ describe("streams cut or left early", () => {
       + anthropicEvent("ping", { type: "ping" })
       + anthropicEvent("error", { type: "error", error: { type: "mystery_error", message: "?" } });
     fakes.anthropic.answer(() => ({ status: 200, raw: opening, contentType: "text/event-stream" }));
-    const prepared = llmProvider(fakes, { ANTHROPIC_API_KEY: "a", OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 2 }).llm.prepare("anthropic/claude-opus-5.5", THINK);
+    const prepared = llmProvider(fakes, { ANTHROPIC_API_KEY: "a", OPENROUTER_API_KEY: "or" }, { llmMaxRetries: 2 }).llm.prepare("anthropic/claude-opus-5.6", THINK);
     const stream = streamText({ model: prepared.model, prompt: "hi", onError: () => undefined, ...prepared.options });
     expect(await stream.text.then(() => "done", () => "failed")).toBe("failed");
     expect(posted(fakes.anthropic)).toHaveLength(1);

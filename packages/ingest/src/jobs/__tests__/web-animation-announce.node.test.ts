@@ -34,7 +34,7 @@ const REQUEST: WebAnimationJobRequest = {
   maxPackageBytes: 5_000_000,
   maxTokens: 32_000,
   callTimeoutMs: 300_000,
-  model: "deepseek/deepseek-v4.1-flash-1017",
+  model: "deepseek/deepseek-v4.1-flash-1214",
   waiter: { queue: "timeline", jobId: "40000000-0000-4000-8000-000000000001" },
   sealedKeys: "sealed-keys-test-blob",
 };

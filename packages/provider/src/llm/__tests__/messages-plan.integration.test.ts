@@ -19,12 +19,12 @@ afterEach(async () => {
 
 describe("messagesPlan: where a web-animation call may go, planned on Node for the Worker", () => {
   it("lists the route's upstreams that take Messages, in weight order, whatever keys this process holds", () => {
-    const plan = llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017");
+    const plan = llmProvider(fakes, {}).llm.messagesPlan("deepseek/deepseek-v4.1-flash-1214");
     expect(plan).toEqual({
-      model: "deepseek/deepseek-v4.1-flash-1017",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       candidates: [
         { upstream: "deepseek", kind: "deepseek", baseUrl: fakes.deepseek.url, vendorModel: "deepseek-flash", keyEnv: "DEEPSEEK_API_KEY" },
-        { upstream: "openrouter", kind: "openrouter", baseUrl: `${fakes.openrouter.url}/api/v1`, vendorModel: "deepseek/deepseek-v4.1-flash-1017", keyEnv: "OPENROUTER_API_KEY" },
+        { upstream: "openrouter", kind: "openrouter", baseUrl: `${fakes.openrouter.url}/api/v1`, vendorModel: "deepseek/deepseek-v4.1-flash-1214", keyEnv: "OPENROUTER_API_KEY" },
       ],
     });
   });
@@ -66,9 +66,9 @@ describe("messagesPlan: where a web-animation call may go, planned on Node for t
 
   it("carries the backends the deployment ignores for the model to the gateway's candidate only (inner#2217)", () => {
     const config = llmConfig(fakes);
-    config.llm!.openrouter_ignore = { "deepseek/deepseek-v4.1-flash-1017": ["open-inference"] };
+    config.llm!.openrouter_ignore = { "deepseek/deepseek-v4.1-flash-1214": ["open-inference"] };
     const provider = createProvider({ config, keyOf: () => undefined, llmMaxRetries: 0, cleanText: (t) => t });
-    const plan = provider.llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017");
+    const plan = provider.llm.messagesPlan("deepseek/deepseek-v4.1-flash-1214");
     expect(plan.candidates.map((c) => [c.upstream, c.provider])).toEqual([
       ["deepseek", undefined],
       ["openrouter", { ignore: ["open-inference"] }],

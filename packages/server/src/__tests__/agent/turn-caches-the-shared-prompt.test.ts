@@ -44,7 +44,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     streamTextRetry: actual.streamTextRetry,
     instructionsText: actual.instructionsText,
     buildAgentConfig: () => ({
-      modelId: "anthropic/claude-opus-5.5",
+      modelId: "anthropic/claude-opus-5.6",
       instructions: { base: "persona", project: "## Project Context\np", conversation: "## Conversation Memory\nc" },
       tools: {},
     }),

@@ -94,7 +94,7 @@ beforeEach(() => {
   vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
   vi.mocked(chatApi.sendMessage).mockResolvedValue({ status: 'queued', pending: [], running: false });
   vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] });
-  const current = { conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false };
+  const current = { conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false };
   vi.mocked(chatApi.openChat).mockResolvedValue({ conversations: [{ id: 'c1' }], current } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   // The history read again is what the open answered with.
   vi.mocked(chatApi.readConversation).mockResolvedValue(current as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);

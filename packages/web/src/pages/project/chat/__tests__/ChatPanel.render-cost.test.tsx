@@ -70,7 +70,7 @@ beforeEach(() => {
   counts.composer = 0;
   vi.mocked(chatApi.openChat).mockResolvedValue({
     conversations: [{ id: 'c1' }],
-    current: { conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
+    current: { conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
   } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   vi.mocked(chatApi.streamConfig).mockResolvedValue({
     heartbeatIntervalMs: 5000,
@@ -83,7 +83,7 @@ beforeEach(() => {
     syncIntervalMs: 3000,
   });
   vi.mocked(chatApi.readConversation).mockResolvedValue({
-    conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+    conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' } },
     messages: [],
     hasMore: false,
   } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);

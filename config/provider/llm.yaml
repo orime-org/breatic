@@ -67,14 +67,14 @@ understand_routes:
       - upstream: openrouter
         weight: 1
 vendor_ids:
-  deepseek/deepseek-v4.1-flash-1017:
+  deepseek/deepseek-v4.1-flash-1214:
     deepseek: deepseek-flash
 openrouter_backends:
   google/gemini-3.8-flash:
     only:
       - google-vertex
     allow_fallbacks: false
-  deepseek/deepseek-v4.1-flash-1017:
+  deepseek/deepseek-v4.1-flash-1214:
     only:
       - deepseek
     allow_fallbacks: false
@@ -125,7 +125,7 @@ prices:
           - 2027-10-05
           - 2027-10-06
           - 2027-10-07
-  deepseek/deepseek-v4.1-flash-1017:
+  deepseek/deepseek-v4.1-flash-1214:
     - input_cache_hit_per_mtok: 0.006
       input_cache_miss_per_mtok: 0.3
       output_per_mtok: 1.2
@@ -167,7 +167,7 @@ prices:
           - 2027-10-05
           - 2027-10-06
           - 2027-10-07
-  anthropic/claude-opus-5.5:
+  anthropic/claude-opus-5.6:
     - input_cache_hit_per_mtok: 0.2
       input_cache_miss_per_mtok: 4
       input_cache_write_5m_per_mtok: 5
@@ -181,7 +181,7 @@ prices:
       input_cache_hit_per_mtok: 0.15
       input_cache_miss_per_mtok: 1.5
       output_per_mtok: 7.5
-  anthropic/claude-sonnet-5.5:
+  anthropic/claude-sonnet-5.6:
     - input_cache_hit_per_mtok: 0.1
       input_cache_miss_per_mtok: 2
       input_cache_write_5m_per_mtok: 2.5
@@ -199,21 +199,21 @@ openrouter_quantizations:
   - unknown
 openrouter_prices:
   deepseek/deepseek-v4-pro:
-    input_cache_miss_per_mtok: 0.9
-    output_per_mtok: 1.7
-  deepseek/deepseek-v4.1-flash-1017:
+    input_cache_miss_per_mtok: 0.898188
+    output_per_mtok: 1.796376
+  deepseek/deepseek-v4.1-flash-1214:
     input_cache_miss_per_mtok: 0.15
     output_per_mtok: 0.6
-  anthropic/claude-opus-5.5:
+  anthropic/claude-opus-5.6:
     input_cache_miss_per_mtok: 4
     output_per_mtok: 20
   google/gemini-3.8-flash:
     input_cache_miss_per_mtok: 0.75
     output_per_mtok: 3.75
-  anthropic/claude-sonnet-5.5:
+  anthropic/claude-sonnet-5.6:
     input_cache_miss_per_mtok: 2
     output_per_mtok: 10
 openrouter_states_quantization:
   - deepseek/deepseek-v4-pro
-  - deepseek/deepseek-v4.1-flash-1017
-openrouter_prices_at: 2026-12-07T10:58:47.473Z
+  - deepseek/deepseek-v4.1-flash-1214
+openrouter_prices_at: 2026-12-22T11:41:46.063Z

@@ -287,23 +287,23 @@ describe("agent config — the model a run is sent to", () => {
 // conversation with no pick of its own is answered by `default_model`, so the
 // default has to be one of the models the picker can show.
 describe("agent config — the models the user can pick", () => {
-  it("ships DeepSeek V4.1 Flash, MiniMax M4, Claude Sonnet 5.5 and Claude Opus 5.5 with DeepSeek as the default", async () => {
+  it("ships DeepSeek V4.1 Flash, MiniMax M4, Claude Sonnet 5.6 and Claude Opus 5.6 with DeepSeek as the default", async () => {
     const { agentConfigSchemaForTests } = await import("@core/config/loader.js");
     const parsed = agentConfigSchemaForTests.parse({});
     expect(parsed.chat_models).toEqual([
-      { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash" },
+      { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash" },
       { id: "minimax/minimax-m4", name: "MiniMax M4" },
-      { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" },
-      { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5" },
+      { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },
+      { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
     ]);
-    expect(parsed.default_model).toBe("deepseek/deepseek-v4.1-flash-1017");
+    expect(parsed.default_model).toBe("deepseek/deepseek-v4.1-flash-1214");
   });
 
   it("refuses a default_model the picker does not list", async () => {
     const { agentConfigSchemaForTests } = await import("@core/config/loader.js");
     const parsed = agentConfigSchemaForTests.safeParse({
-      chat_models: [{ id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5" }],
-      default_model: "deepseek/deepseek-v4.1-flash-1017",
+      chat_models: [{ id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" }],
+      default_model: "deepseek/deepseek-v4.1-flash-1214",
     });
     expect(parsed.success).toBe(false);
   });
@@ -311,11 +311,11 @@ describe("agent config — the models the user can pick", () => {
   it.each([
     ["an empty list", []],
     ["a model listed twice", [
-      { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash" },
-      { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek again" },
+      { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash" },
+      { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek again" },
     ]],
     ["a half-typed id", [{ id: "deepseek/", name: "DeepSeek" }]],
-    ["a blank name", [{ id: "deepseek/deepseek-v4.1-flash-1017", name: "" }]],
+    ["a blank name", [{ id: "deepseek/deepseek-v4.1-flash-1214", name: "" }]],
   ])("refuses chat_models with %s", async (_label, chatModels) => {
     const { agentConfigSchemaForTests } = await import("@core/config/loader.js");
     expect(agentConfigSchemaForTests.safeParse({ chat_models: chatModels }).success).toBe(false);

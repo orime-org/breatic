@@ -23,7 +23,7 @@ import { parse } from "yaml";
 import { agentConfigSchemaForTests } from "@core/config/loader.js";
 
 /** The model every chat turn and every consolidation runs on. */
-const MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 
 /**
  * The shipped `config/agent.yaml`, parsed.
@@ -47,7 +47,7 @@ function defaults(): Record<string, unknown> {
 }
 
 describe("the model this build talks to", () => {
-  it("is DeepSeek V4.1 Flash 1017 in the shipped config", () => {
+  it("is DeepSeek V4.1 Flash 1214 in the shipped config", () => {
     const config = shippedConfig();
     expect(config.default_model).toBe(MODEL);
     // Consolidation stays on this one model whatever model a conversation

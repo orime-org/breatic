@@ -33,7 +33,7 @@ describe("the provider instance of this process", () => {
   it("builds one instance from it that reads keys from the injected environment", () => {
     const built = initProvider();
     expect(provider()).toBe(built);
-    expect(provider().llm.availability("anthropic/claude-opus-5.5", "call").upstreams.find((u) => u.upstream === "openrouter")?.configured).toBe(true);
+    expect(provider().llm.availability("anthropic/claude-opus-5.6", "call").upstreams.find((u) => u.upstream === "openrouter")?.configured).toBe(true);
   });
 });
 

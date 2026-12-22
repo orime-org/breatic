@@ -58,10 +58,10 @@ afterAll(async () => {
   await sql?.end({ timeout: 1 });
 });
 
-const DEEPSEEK = { id: "deepseek/deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash" };
+const DEEPSEEK = { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash" };
 const MINIMAX = { id: "minimax/minimax-m4", name: "MiniMax M4" };
-const SONNET = { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5" };
-const OPUS = { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5" };
+const SONNET = { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" };
+const OPUS = { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" };
 
 let seq = 0;
 

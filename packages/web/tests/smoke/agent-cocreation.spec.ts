@@ -95,7 +95,7 @@ const RUNS = Number(process.env.EVAL_RUNS ?? '5');
 /** The model every row runs on: EVAL_MODEL, else none named, which is the deployment's default. */
 const DEFAULT_MODEL = process.env.EVAL_MODEL;
 /** The model the rows marked `compare` run on as well. */
-const COMPARE_MODEL = process.env.EVAL_COMPARE_MODEL ?? 'anthropic/claude-sonnet-5.5';
+const COMPARE_MODEL = process.env.EVAL_COMPARE_MODEL ?? 'anthropic/claude-sonnet-5.6';
 /** The simulated user and the judge: a model neither run under test uses. */
 const HELPER_MODEL = process.env.EVAL_HELPER_MODEL ?? 'google/gemini-3.8-flash';
 /** Turns run at once on the slot's account. */
