@@ -224,8 +224,8 @@ export type IngestReportOutcome = IngestSideEffects &
       coverUrl: string | null;
       /**
        * Whether the row is the one this upload wrote, rather than one the
-       * studio already held the same bytes as (#299). Only an upload's own
-       * row is read later.
+       * studio already held the same bytes as (#299). A video on a row of its
+       * own has its presentation queued unconditionally.
        */
       ownRow: boolean;
       /**

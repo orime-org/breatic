@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Background tasks on Cloudflare (inner#2181 design 4.6): the three Workflows
- * `up_`, `ft_` and `pk_`, each instance under the id computed from its key.
+ * Background tasks on Cloudflare (inner#2181 design 4.6): the four Workflows
+ * `up_`, `ft_`, `pk_` and `md_`, each instance under the id
+ * `workflowInstanceId` computes.
  */
 
 import { noteFailure } from "@ingest/error-monitoring.js";

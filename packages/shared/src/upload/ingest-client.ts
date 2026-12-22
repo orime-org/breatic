@@ -178,10 +178,10 @@ export interface IngestMeasurements {
    */
   contentType: string;
   /**
-   * What the media container read off the object (#209). Absent for anything
-   * it could not answer for — a medium with no such number, and equally a
-   * container that timed out. Reading them is best-effort and never decides
-   * whether the upload succeeded, so the two cases need not be told apart.
+   * What the media container read off the object (#209). Absent for a medium
+   * that has no such number, and equally for a container that could not
+   * answer; the storage report's `mediaRead` says which, and neither decides
+   * whether the upload succeeded.
    */
   width?: number | null;
   height?: number | null;
