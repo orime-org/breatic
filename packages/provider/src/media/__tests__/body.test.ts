@@ -79,7 +79,7 @@ describe("buildBody — a value spelled by another param", () => {
   });
 
   it("asks for the group edit's resolution when no ratio is known", () => {
-    const series = shipped().media.models["seedream-v5.0-lite-edit-sequential"].upstreams[0] as MediaBinding;
+    const series = shipped().media.models["seedream-v5.0-lite-edit-sequential"]!.upstreams[0] as MediaBinding;
     expect(buildBody(series, { prompt: "p", params: { aspect_ratio: "auto", resolution: "4k" } })).toMatchObject({ size: "4096*4096" });
     expect(buildBody(series, { prompt: "p", params: { aspect_ratio: "16:9", resolution: "3k" } })).toMatchObject({ size: "4096*2304" });
   });
