@@ -22,13 +22,18 @@ const request: LongMediaSegmentRunRequest = {
   reportUrl: "http://long-media.local/segment-report",
   mediaKind: "video",
   interval: { startUs: "0", endUs: "1000000" },
+  videoStreamIndex: 0,
   profile: {
     audioCodec: "libmp3lame",
-    audioBitrate: "128k",
+    audioBitrate: 128000,
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxLongSide: 1280,
+    videoMaxShortSide: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   maxOutputBytes: 20_000_000,
   deadlineAt: 1_800_000_000_000,
@@ -64,6 +69,7 @@ describe("runLongMediaSegment", () => {
       request.mediaKind,
       request.interval,
       request.profile,
+      request.videoStreamIndex,
       request.maxOutputBytes,
       expect.any(AbortSignal),
     );
@@ -381,3 +387,105 @@ function dependencies(): { [K in keyof LongMediaSegmentRunDeps]: Mock<LongMediaS
     now: vi.fn().mockReturnValue(request.deadlineAt - 1_000),
   };
 }
+
+// inner#2457: a video segment's size is known before it is encoded. Each source here is served the way the container's
+// loopback reader reads one, and encoded by the container's own encoder.
+describe("inner#2457: a video segment encoded by the container's own encoder", () => {
+  const realFetch = globalThis.fetch;
+  let dir: string;
+  let server: Server;
+  let base: string;
+
+  /**
+   * Make one source file with FFmpeg's test sources.
+   * @param name - Its file name.
+   * @param args - The FFmpeg input and output arguments before the file name.
+   */
+  function make(name: string, args: string[]): void {
+    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args, join(dir, name)]);
+  }
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), "long-media-size-"));
+    // Moving pattern with fresh grain on every frame: about as hard to compress as camera footage gets.
+    make("grain.mp4", ["-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=10,noise=alls=25:allf=t", "-f", "lavfi", "-i", "sine=f=440:d=10",
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "12", "-c:a", "aac", "-b:a", "192k"]);
+    make("portrait.mp4", ["-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2", "-f", "lavfi", "-i", "sine=f=440:d=2",
+      "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac"]);
+    make("tracks.mp4", ["-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=2",
+      ...[300, 500, 700, 900].flatMap((f) => ["-f", "lavfi", "-i", `sine=f=${f}:d=2`]),
+      "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-map", "4", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac"]);
+    server = createServer((incoming, response) => {
+      void readFile(join(dir, (incoming.url ?? "/").slice(1))).then((bytes) => {
+        const range = /^bytes=(\d+)-(\d*)/.exec(incoming.headers.range ?? "");
+        const from = range === null ? 0 : Number(range[1]);
+        const to = range === null || range[2] === "" ? bytes.length - 1 : Number(range[2]);
+        response.writeHead(range === null ? 200 : 206, { "content-type": "video/mp4", "content-length": to - from + 1, "accept-ranges": "bytes",
+          ...(range === null ? {} : { "content-range": `bytes ${from}-${to}/${bytes.length}` }) });
+        response.end(bytes.subarray(from, to + 1));
+      }, () => {
+        response.writeHead(404).end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * Encode one source's segment and read back what was written.
+   * @param name - The source.
+   * @param seconds - The segment length.
+   * @returns The written file's path and size.
+   */
+  async function encoded(name: string, seconds: number): Promise<{ path: string; size: number }> {
+    let written: Uint8Array | null = null;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === undefined || init.method === "GET") return realFetch(input, init);
+      if (init.method === "PUT") written = new Uint8Array(await new Response(init.body).arrayBuffer());
+      return new Response(null, { status: 200 });
+    }));
+    await runLongMediaSegment({
+      ...request,
+      objectUrl: `${base}/${name}`,
+      interval: { startUs: "0", endUs: String(seconds * 1_000_000) },
+      deadlineAt: Date.now() + 600_000,
+    });
+    expect(written, `the segment of ${name} was written`).not.toBeNull();
+    const path = join(dir, `out-${name}`);
+    await writeFile(path, written!);
+    return { path, size: written!.length };
+  }
+
+  /**
+   * What FFmpeg reads in a written file, stream by stream.
+   * @param path - The file.
+   * @returns Each stream's type and, for video, its size.
+   */
+  function streams(path: string): string[] {
+    return execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height", "-of", "csv=p=0", path])
+      .toString().trim().split("\n");
+  }
+
+  it("keeps a grainy 1080p segment within the worst case its peak rate, buffer and audio rate allow", async () => {
+    const { profile } = request;
+    const seconds = 10;
+    const { size, path } = await encoded("grain.mp4", seconds);
+    expect(size).toBeLessThanOrEqual(((profile.videoMaxBitrate + profile.videoAudioBitrate) * seconds + profile.videoBufferBits) / 8);
+    expect(streams(path)).toEqual(["video,1280,720", "audio"]);
+  });
+
+  it("fits a portrait source in the portrait box", async () => {
+    const { path } = await encoded("portrait.mp4", 2);
+    expect(streams(path)).toEqual(["video,720,1280", "audio"]);
+  });
+
+  it("writes one video stream and the first audio track of a source with four", async () => {
+    const { path } = await encoded("tracks.mp4", 2);
+    expect(streams(path)).toEqual(["video,1280,720", "audio"]);
+  });
+});

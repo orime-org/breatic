@@ -97,6 +97,41 @@ export interface UnavailableDetail {
   limit?: number;
 }
 
+/**
+ * Why a long-media reading could not give an answer (inner#2457).
+ *
+ * `segment_failed`: the container could not encode a segment of the file. `job_failed`: the job ended failed or
+ * cancelled. `job_expired`: the job ran out of its time, or in the Agent the reading, its model calls included,
+ * failed past its deadline. `split_rejected`: the Worker refused the split of an oversize
+ * segment and the segment was not replaced, which is a fault of ours. `too_long`: the source needs more segments than
+ * one job may hold.
+ */
+export type LongMediaFailureReason = "segment_failed" | "job_failed" | "job_expired" | "split_rejected" | "too_long";
+
+/** What was known when a split was refused, for the log; nothing of the media or any credential. */
+export interface LongMediaFailureFacts {
+  /** The Worker's answer to the plan (`stale`, `conflict`, `invalid`), or `unreadable` when its body carried none. */
+  answer?: string;
+  /** The job's phase read after the refusal. */
+  phase?: string;
+  /** The plan revision the split expected. */
+  revision?: number;
+}
+
+/** A long-media job that could not process the file, and why. */
+export class LongMediaProcessingFailed extends Error {
+  /**
+   * Build one.
+   * @param reason - Why the job could not process the file.
+   * @param facts - What was known about a refused split.
+   * @param options - The failure that caused it, when there is one.
+   */
+  constructor(readonly reason: LongMediaFailureReason, readonly facts: LongMediaFailureFacts = {}, options?: ErrorOptions) {
+    super(`The long-media job could not process the file (${reason}${facts.answer === undefined ? "" : `: ${facts.answer} in ${facts.phase ?? "unknown phase"} at revision ${String(facts.revision)}`}).`, options);
+    this.name = "LongMediaProcessingFailed";
+  }
+}
+
 /** An address that could not be turned into media, and why. */
 export class MediaUnavailable extends Error {
   /** One-based position in a batch, when known. */

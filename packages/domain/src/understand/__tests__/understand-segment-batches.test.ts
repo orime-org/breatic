@@ -60,12 +60,22 @@ describe("understandMediaInBatches", () => {
       question: expect.stringContaining("item 1: [00:10:00.000000, 00:15:00.000000); item 2: [00:15:00.000000, 00:20:00.000000)"),
     }));
     expect(answer).toEqual({
-      text: "Original source interval: [-00:00:00.500000, 00:10:00.000000).\nFirst interval.\n\n" +
-        "Original source interval: [00:10:00.000000, 00:20:00.000000).\nSecond interval.",
+      // The label the user reads: digits only, whole seconds, in any interface language (inner#2457).
+      text: "[00:00–10:00]\nFirst interval.\n\n[10:00–20:00]\nSecond interval.",
       finishReason: "stop",
       kind: "audio",
       kinds: ["audio", "audio", "audio", "audio"],
     });
+  });
+
+  it("inner#2457: labels an interval past an hour with its hours, in whole seconds", async () => {
+    understandMediaAtMock.mockResolvedValueOnce({ text: "Late.", finishReason: "stop", kind: "audio", kinds: ["audio"] });
+
+    const answer = await understandMediaInBatches(request, [
+      { url: "https://media.example/late.mp3", ledgerType: "audio/mpeg", sizeBytes: 1, startUs: "3599400000", endUs: "3723999999" },
+    ]);
+
+    expect(answer.text).toBe("[59:59–1:02:03]\nLate.");
   });
 
   it("stops after the first failed batch and propagates its failure", async () => {

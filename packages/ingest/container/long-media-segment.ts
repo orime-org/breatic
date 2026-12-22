@@ -17,6 +17,8 @@ export interface LongMediaSegmentRunRequest {
   reportUrl: string;
   mediaKind: "audio" | "video";
   interval: { startUs: string; endUs: string };
+  /** The source's video stream the probe selected; null for an audio segment. */
+  videoStreamIndex: number | null;
   profile: LongMediaJobRequest["encodingProfile"];
   maxOutputBytes: number;
   deadlineAt: number;
@@ -45,13 +47,17 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const sent = value as Record<string, unknown>;
   const expectedKeys = [
-    "objectUrl", "outputUrl", "reportUrl", "mediaKind", "interval", "profile", "maxOutputBytes", "deadlineAt",
+    "objectUrl", "outputUrl", "reportUrl", "mediaKind", "interval", "videoStreamIndex", "profile", "maxOutputBytes", "deadlineAt",
   ];
   if (Object.keys(sent).length !== expectedKeys.length || expectedKeys.some((key) => !(key in sent))) return null;
   if (typeof sent.objectUrl !== "string" || !isWriteTarget(sent.outputUrl) || typeof sent.reportUrl !== "string" ||
       (sent.mediaKind !== "audio" && sent.mediaKind !== "video") ||
       !Number.isSafeInteger(sent.maxOutputBytes) || (sent.maxOutputBytes as number) < 1 ||
       !Number.isSafeInteger(sent.deadlineAt) || (sent.deadlineAt as number) < 1) return null;
+  const videoStreamIndex = sent.videoStreamIndex;
+  if (sent.mediaKind === "video"
+    ? !Number.isSafeInteger(videoStreamIndex) || (videoStreamIndex as number) < 0
+    : videoStreamIndex !== null) return null;
   if (typeof sent.interval !== "object" || sent.interval === null || Array.isArray(sent.interval)) return null;
   const interval = sent.interval as Record<string, unknown>;
   if (Object.keys(interval).length !== 2 || typeof interval.startUs !== "string" || typeof interval.endUs !== "string" ||
@@ -59,14 +65,19 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
       BigInt(interval.startUs) >= BigInt(interval.endUs)) return null;
   if (typeof sent.profile !== "object" || sent.profile === null || Array.isArray(sent.profile)) return null;
   const profile = sent.profile as Record<string, unknown>;
-  const profileKeys = ["audioCodec", "audioBitrate", "videoCodec", "videoCrf", "videoAudioCodec", "videoAudioBitrate"];
+  const profileKeys = [
+    "audioCodec", "audioBitrate", "videoCodec", "videoCrf", "videoAudioCodec", "videoAudioBitrate",
+    "videoMaxLongSide", "videoMaxShortSide", "videoMaxBitrate", "videoBufferBits",
+  ];
+  const positive = (field: unknown): boolean => Number.isSafeInteger(field) && (field as number) > 0;
   if (Object.keys(profile).length !== profileKeys.length || profileKeys.some((key) => !(key in profile)) ||
       typeof profile.audioCodec !== "string" || profile.audioCodec.length < 1 || profile.audioCodec.length > 32 ||
-      typeof profile.audioBitrate !== "string" || profile.audioBitrate.length < 1 || profile.audioBitrate.length > 16 ||
+      !positive(profile.audioBitrate) ||
       typeof profile.videoCodec !== "string" || profile.videoCodec.length < 1 || profile.videoCodec.length > 32 ||
       !Number.isInteger(profile.videoCrf) || (profile.videoCrf as number) < 0 || (profile.videoCrf as number) > 51 ||
       typeof profile.videoAudioCodec !== "string" || profile.videoAudioCodec.length < 1 || profile.videoAudioCodec.length > 32 ||
-      typeof profile.videoAudioBitrate !== "string" || profile.videoAudioBitrate.length < 1 || profile.videoAudioBitrate.length > 16) return null;
+      !positive(profile.videoAudioBitrate) || !positive(profile.videoMaxLongSide) || !positive(profile.videoMaxShortSide) ||
+      !positive(profile.videoMaxBitrate) || !positive(profile.videoBufferBits)) return null;
 
   return {
     objectUrl: sent.objectUrl,
@@ -74,13 +85,18 @@ export function readLongMediaSegmentRunRequest(value: unknown): LongMediaSegment
     reportUrl: sent.reportUrl,
     mediaKind: sent.mediaKind,
     interval: { startUs: interval.startUs, endUs: interval.endUs },
+    videoStreamIndex: videoStreamIndex as number | null,
     profile: {
       audioCodec: profile.audioCodec,
-      audioBitrate: profile.audioBitrate,
+      audioBitrate: profile.audioBitrate as number,
       videoCodec: profile.videoCodec,
       videoCrf: profile.videoCrf as number,
       videoAudioCodec: profile.videoAudioCodec,
-      videoAudioBitrate: profile.videoAudioBitrate,
+      videoAudioBitrate: profile.videoAudioBitrate as number,
+      videoMaxLongSide: profile.videoMaxLongSide as number,
+      videoMaxShortSide: profile.videoMaxShortSide as number,
+      videoMaxBitrate: profile.videoMaxBitrate as number,
+      videoBufferBits: profile.videoBufferBits as number,
     },
     maxOutputBytes: sent.maxOutputBytes as number,
     deadlineAt: sent.deadlineAt as number,
@@ -95,6 +111,7 @@ export interface LongMediaSegmentRunDeps {
     mediaKind: "audio" | "video",
     interval: LongMediaSegmentRunRequest["interval"],
     profile: LongMediaJobRequest["encodingProfile"],
+    videoStreamIndex: number | null,
     maxOutputBytes: number,
     signal: AbortSignal,
   ): Promise<Buffer | "over_cap" | null>;
@@ -125,6 +142,7 @@ export async function runLongMediaSegment(
       request.mediaKind,
       request.interval,
       request.profile,
+      request.videoStreamIndex,
       request.maxOutputBytes,
       signal,
     );
@@ -182,13 +200,13 @@ async function seekNotPastLanding(objectUrl: string, startUs: bigint, signal: Ab
 /** The production encoder and intercepted Worker calls. */
 const LONG_MEDIA_SEGMENT_DEPS: LongMediaSegmentRunDeps = {
   now: () => Date.now(),
-  encode: async (objectUrl, mediaKind, interval, profile, maxOutputBytes, signal) => {
+  encode: async (objectUrl, mediaKind, interval, profile, videoStreamIndex, maxOutputBytes, signal) => {
     // The seek probes and the encode both read through the loopback reader: FFmpeg's own read exits 0 after a dropped
     // connection with the part it read (a seek probe with no packet, an MP3 segment of its ID3 header alone), where this
     // read resumes the drop or fails the segment.
     return readServedObject(objectUrl, signal, async (local) => {
       const seek = mediaKind === "video" ? await seekNotPastLanding(local, BigInt(interval.startUs), signal) : { seekUs: BigInt(interval.startUs), demuxer: [] };
-      return runToolBounded("ffmpeg", longMediaSegmentArgs(local, mediaKind, interval, profile, seek.seekUs, seek.demuxer), { maxBytes: maxOutputBytes, signal });
+      return runToolBounded("ffmpeg", longMediaSegmentArgs(local, mediaKind, interval, profile, videoStreamIndex, seek.seekUs, seek.demuxer), { maxBytes: maxOutputBytes, signal });
     });
   },
   write: async (outputUrl, bytes, signal) => {

@@ -19,11 +19,15 @@ const limitsSnapshot = z.object({
 
 const encodingProfile = z.object({
   audioCodec: z.string().min(1).max(32),
-  audioBitrate: z.string().min(1).max(16),
+  audioBitrate: z.number().int().positive(),
   videoCodec: z.string().min(1).max(32),
   videoCrf: z.number().int().min(0).max(51),
   videoAudioCodec: z.string().min(1).max(32),
-  videoAudioBitrate: z.string().min(1).max(16),
+  videoAudioBitrate: z.number().int().positive(),
+  videoMaxLongSide: z.number().int().positive(),
+  videoMaxShortSide: z.number().int().positive(),
+  videoMaxBitrate: z.number().int().positive(),
+  videoBufferBits: z.number().int().positive(),
 }).strict();
 
 /** The immutable source and processing budget submitted to one media job. */
@@ -80,6 +84,10 @@ export async function computeLongMediaJobRequestDigest(request: LongMediaJobPayl
       videoCrf: request.encodingProfile.videoCrf,
       videoAudioCodec: request.encodingProfile.videoAudioCodec,
       videoAudioBitrate: request.encodingProfile.videoAudioBitrate,
+      videoMaxLongSide: request.encodingProfile.videoMaxLongSide,
+      videoMaxShortSide: request.encodingProfile.videoMaxShortSide,
+      videoMaxBitrate: request.encodingProfile.videoMaxBitrate,
+      videoBufferBits: request.encodingProfile.videoBufferBits,
     },
     limitsSnapshot: {
       maxSourceBytes: request.limitsSnapshot.maxSourceBytes,

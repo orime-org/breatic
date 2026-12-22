@@ -34,11 +34,15 @@ const basePayload = {
   profileVersion: "source-file-v1",
   encodingProfile: {
     audioCodec: "libmp3lame",
-    audioBitrate: "128k",
+    audioBitrate: 128000,
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxLongSide: 1280,
+    videoMaxShortSide: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   limitsSnapshot: {
     maxSourceBytes: 2_147_483_648,
@@ -208,7 +212,7 @@ describe("the messages a long-media job writes", () => {
     const stub = objectOf(payload.jobId);
     const segment = SEGMENT;
     await stub.seedSegmentPlan([segment], 0);
-    await stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now());
+    await stub.transition({ type: "planAck" }, Date.now());
     await stub.applySegmentEvent(segment.id, 0, { type: "run" });
     await drain(waiter.inbox);
 
@@ -222,14 +226,13 @@ describe("the messages a long-media job writes", () => {
   it("writes a stopped message when its container stops while it plans, so the waiter can run it again", async () => {
     const { payload, waiter } = job("plan-stop");
     await submit(payload, waiter);
-    await probe(payload.jobId);
     const stub = objectOf(payload.jobId);
-    // The store refuses `planAck` until a complete segment plan stands, so the
-    // job reaches running only with one seeded first.
-    await stub.seedSegmentPlan([SEGMENT], 0);
-    await stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now());
+    // The probe's container is still up when its report moves the job to planning.
+    await stub.startAttempt("probe-attempt", Date.now());
+    await stub.applyAttemptEvent({ type: "accepted", attemptId: "probe-attempt", epoch: 1 }, Date.now());
     await stub.transition({ type: "containerStarted" }, Date.now());
-    await stub.transition({ type: "needNode" }, Date.now());
+    await stub.applyProbeReport("probe-attempt", 1, probeReport, Date.now());
+    await expect(stub.report()).resolves.toMatchObject({ phase: "planning" });
     await drain(waiter.inbox);
 
     await stub.transition({ type: "stopped" }, Date.now());

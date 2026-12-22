@@ -366,6 +366,7 @@ export { INGEST_SIDE_EFFECT_EVENTS } from "@domain/asset/ingest-report.service.j
 //    task call the same capability — one order of steps, one classification
 //    of failures) ──
 export {
+  LongMediaProcessingFailed,
   MediaUnavailable,
   UNDERSTAND_PINS,
   UnderstandRefused,
@@ -404,6 +405,7 @@ export type {
   LongMediaBatchLimits,
   LongMediaSegmentReference,
   MediaKind,
+  LongMediaFailureReason,
   RefusalKind,
   UnavailableKind,
   UnderstandAnswer,

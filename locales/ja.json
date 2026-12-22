@@ -481,7 +481,8 @@
         "pageUnsupportedType": "読める形式ではありません",
         "pagesUnreadable": "どのページも読み込めませんでした",
         "declined": "サービスがこの内容の処理を拒否しました",
-        "ourFault": "サーバーで問題が発生しました。もう一度お試しください"
+        "ourFault": "サーバーで問題が発生しました。もう一度お試しください",
+        "mediaProcessingFailed": "このファイルを処理できませんでした"
       },
       "failedLine": "{step}が完了しませんでした：{reason}",
       "failedStep": "{step}が完了しませんでした",

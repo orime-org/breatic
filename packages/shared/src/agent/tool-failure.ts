@@ -74,6 +74,8 @@ export const FAILURE_LINES = {
   pagesUnreadable: "chat.tool.failure.pagesUnreadable",
   /** The service would not handle this content. */
   declined: "chat.tool.failure.declined",
+  /** A long video or audio could not be processed for reading: a part failed, the job ended or ran out of time, or the file is longer than one reading covers. */
+  mediaProcessingFailed: "chat.tool.failure.mediaProcessingFailed",
   /** Something failed on our own server, or a tool failed without saying why. */
   ourFault: "chat.tool.failure.ourFault",
   /**

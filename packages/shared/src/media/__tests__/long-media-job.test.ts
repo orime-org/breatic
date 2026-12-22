@@ -24,11 +24,15 @@ const request = {
   profileVersion: "source-file-v1",
   encodingProfile: {
     audioCodec: "libmp3lame",
-    audioBitrate: "128k",
+    audioBitrate: 128000,
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxLongSide: 1280,
+    videoMaxShortSide: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   limitsSnapshot: {
     maxSourceBytes: 2_147_483_648,

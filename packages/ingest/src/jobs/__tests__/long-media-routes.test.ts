@@ -28,11 +28,15 @@ const payload = {
   profileVersion: "source-file-v1",
   encodingProfile: {
     audioCodec: "libmp3lame",
-    audioBitrate: "128k",
+    audioBitrate: 128000,
     videoCodec: "libx264",
     videoCrf: 23,
     videoAudioCodec: "aac",
-    videoAudioBitrate: "128k",
+    videoAudioBitrate: 128_000,
+    videoMaxLongSide: 1280,
+    videoMaxShortSide: 720,
+    videoMaxBitrate: 2_000_000,
+    videoBufferBits: 4_000_000,
   },
   limitsSnapshot: {
     maxSourceBytes: 2_147_483_648,
@@ -351,7 +355,7 @@ describe("POST /long-media/jobs", () => {
     await stub.startAttempt("segment-probe", Date.now());
     await stub.applyAttemptEvent({ type: "accepted", attemptId: "segment-probe", epoch: 1 }, Date.now());
     await stub.applyProbeReport("segment-probe", 1, probeReport, Date.now());
-    await expect(stub.transition({ type: "planAck", hasRunnableSegments: true }, Date.now())).resolves.toBeNull();
+    await expect(stub.transition({ type: "planAck" }, Date.now())).resolves.toBeNull();
     const segments = [{
       id: `source-audio-0:0:10000000`,
       mediaInputId: "source-audio-0",
@@ -363,7 +367,7 @@ describe("POST /long-media/jobs", () => {
     await expect(stub.seedSegmentPlan(segments, 0)).resolves.toMatchObject({ kind: "accepted", revision: 1 });
     await expect(stub.seedSegmentPlan(segments, 0)).resolves.toMatchObject({ kind: "replayed", revision: 1 });
     await expect(stub.readSegments()).resolves.toMatchObject(segments.map((segment) => ({ ...segment, status: "planned", version: 0 })));
-    await expect(stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now())).resolves.toMatchObject({
+    await expect(stub.transition({ type: "planAck" }, Date.now())).resolves.toMatchObject({
       snapshot: { phase: "running" },
       effects: ["startMediaAttempt"],
     });
@@ -413,7 +417,7 @@ describe("POST /long-media/jobs", () => {
       storageKey: root.grants.find((grant) => grant.segmentId === segment.id)?.storageKey,
     })));
     await expect(stub.applyLongMediaPlan(root)).resolves.toMatchObject({ kind: "replayed", revision: 1 });
-    await expect(stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now())).resolves.toMatchObject({
+    await expect(stub.transition({ type: "planAck" }, Date.now())).resolves.toMatchObject({
       snapshot: { phase: "running" },
       effects: ["startMediaAttempt"],
     });
@@ -565,39 +569,12 @@ describe("POST /long-media/jobs", () => {
     if (parentId === undefined) throw new Error("The root segment is missing");
     await expect(stub.applySegmentEvent(parentId, 0, { type: "run" })).resolves.toMatchObject({ status: "encoding" });
     await expect(stub.applySegmentEvent(parentId, 1, { type: "oversize" })).resolves.toMatchObject({ status: "oversize" });
-    const input = probeReport.mediaInputs[0];
-    if (input === undefined) throw new Error("The probe input is missing");
-    const child = (startUs: string, endUs: string, suffix: string) => ({
-      id: `${input.mediaInputId}:${startUs}:${endUs}`,
-      mediaInputId: input.mediaInputId,
-      descriptor: input.descriptor,
-      core: { startUs, endUs },
-      decode: { startUs, endUs },
-      mode: "prepare" as const,
-      suffix,
-    });
-    const left = child("0", "5000000", "left");
-    const right = child("5000000", "10000000", "right");
-    const replacement: LongMediaPlanRequest = {
-      ...root,
-      expectedVersion: 1,
-      mutationId: "split-audio-0",
-      parentId,
-      intervals: [left, right].map((segment) => ({
-        id: segment.id,
-        mediaInputId: segment.mediaInputId,
-        descriptor: segment.descriptor,
-        core: segment.core,
-        decode: segment.decode,
-        mode: segment.mode,
-      })),
-      grants: [left, right].map((segment) => ({
-        segmentId: segment.id,
-        candidateId: `candidate-${segment.suffix}`,
-        grantId: `grant-${segment.suffix}`,
-        storageKey: `understand/${segment.suffix}.mp3`,
-      })),
-    };
+    const replacement = await splitInputPlan(parentId, 1, [
+      { startUs: "0", endUs: "5000000" },
+      { startUs: "5000000", endUs: "10000000" },
+    ], "audio-0");
+    const [left, right] = replacement.intervals;
+    if (left === undefined || right === undefined) throw new Error("The split plan is incomplete");
 
     await expect(stub.applyLongMediaPlan(replacement)).resolves.toMatchObject({
       kind: "accepted",
@@ -611,6 +588,58 @@ describe("POST /long-media/jobs", () => {
     ]);
   });
 
+  it("inner#2457: accepts a split while the job runs and starts the halves on the next run, leaving the other segment encoding", async () => {
+    const runningPayload = {
+      ...payload,
+      jobId: "operation-running-split:source-0",
+      operationId: "operation-running-split",
+      limitsSnapshot: { ...payload.limitsSnapshot, maxConcurrentSegments: 2 },
+    };
+    await call("/long-media/jobs", { method: "POST", body: await requestBody(runningPayload) });
+    const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(runningPayload.jobId));
+    const statusById = async (): Promise<Record<string, string>> =>
+      Object.fromEntries(((await stub.readSegments()) as unknown as { id: string; status: string }[]).map((segment) => [segment.id, segment.status]));
+    await stub.startAttempt("running-split-probe", Date.now());
+    await stub.applyAttemptEvent({ type: "accepted", attemptId: "running-split-probe", epoch: 1 }, Date.now());
+    await stub.applyProbeReport("running-split-probe", 1, probeReport, Date.now());
+    const root = await rootInputPlan(0, 0, [
+      { startUs: "0", endUs: "5000000" },
+      { startUs: "5000000", endUs: "10000000" },
+    ]);
+    await expect(stub.applyLongMediaPlan(root)).resolves.toMatchObject({ kind: "accepted", complete: true });
+    await expect(stub.startMediaSegments()).resolves.toMatchObject({ phase: "running" });
+    const [parent, sibling] = root.intervals;
+    if (parent === undefined || sibling === undefined) throw new Error("The root plan is incomplete");
+    await expect(stub.applyCurrentSegmentEvent(parent.id, { type: "oversize" })).resolves.toMatchObject({ status: "oversize" });
+
+    const split = await splitInputPlan(parent.id, 1, [
+      { startUs: "0", endUs: "2500000" },
+      { startUs: "2500000", endUs: "5000000" },
+    ], "running");
+    const halves = split.intervals;
+    const answer = await call(`/long-media/jobs/${encodeURIComponent(runningPayload.jobId)}/plan`, {
+      method: "PUT",
+      body: JSON.stringify(split),
+    });
+    expect(answer.status).toBe(200);
+    await expect(answer.json()).resolves.toEqual({ kind: "accepted", revision: 2, complete: true });
+    await expect(stub.report()).resolves.toMatchObject({ phase: "running" });
+    await expect(statusById()).resolves.toEqual({
+      [parent.id]: "superseded",
+      [halves[0]!.id]: "planned",
+      [halves[1]!.id]: "planned",
+      [sibling.id]: "encoding",
+    });
+
+    await expect(stub.startMediaSegments()).resolves.toMatchObject({ phase: "running" });
+    await expect(statusById()).resolves.toEqual({
+      [parent.id]: "superseded",
+      [halves[0]!.id]: "encoding",
+      [halves[1]!.id]: "planned",
+      [sibling.id]: "encoding",
+    });
+  });
+
   it("marks only the current encoding segment failed from a Container report", async () => {
     const reportPayload = { ...payload, jobId: "operation-segment-report:source-0", operationId: "operation-segment-report" };
     await call("/long-media/jobs", { method: "POST", body: await requestBody(reportPayload) });
@@ -620,7 +649,7 @@ describe("POST /long-media/jobs", () => {
     await stub.applyProbeReport("segment-report-probe", 1, probeReport, Date.now());
     const plan = await rootInputPlan(0, 0);
     await stub.applyLongMediaPlan(plan);
-    await stub.transition({ type: "planAck", hasRunnableSegments: true }, Date.now());
+    await stub.transition({ type: "planAck" }, Date.now());
     const segmentId = plan.intervals[0]?.id;
     if (segmentId === undefined) throw new Error("The root segment is missing");
     await stub.applySegmentEvent(segmentId, 0, { type: "run" });
@@ -716,6 +745,34 @@ describe("POST /long-media/jobs/{id}/cancel", () => {
     expect(invalid.status).toBe(400);
   });
 });
+
+/**
+ * Build a plan that splits one segment of the first probe input into the given ranges.
+ * @param parentId - The segment the ranges replace.
+ * @param expectedVersion - The plan revision the split expects.
+ * @param ranges - The halves.
+ * @param tag - Names the plan's mutation, candidates, grants and keys.
+ * @returns The split plan.
+ */
+async function splitInputPlan(
+  parentId: string,
+  expectedVersion: number,
+  ranges: readonly { startUs: string; endUs: string }[],
+  tag: string,
+): Promise<LongMediaPlanRequest> {
+  const plan = await rootInputPlan(0, expectedVersion, ranges);
+  return {
+    ...plan,
+    mutationId: `split-${tag}`,
+    parentId,
+    grants: plan.intervals.map((segment, index) => ({
+      segmentId: segment.id,
+      candidateId: `candidate-${tag}-${index}`,
+      grantId: `grant-${tag}-${index}`,
+      storageKey: `understand/${tag}-${index}.mp3`,
+    })),
+  };
+}
 
 /** Create one complete root interval mutation for a required media input.
  * @throws {Error} when the probe report does not contain the requested input.

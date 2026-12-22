@@ -25,6 +25,7 @@ import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
 import type { UsageRecorder } from "@domain/credit/usage-recorder.js";
 import { idleWaits } from "@domain/agent/__tests__/helpers/idle-waits.js";
+import type { CompletionWaits } from "@domain/agent/completion-waits.js";
 
 const understandMediaAtMock = vi.fn();
 
@@ -68,7 +69,7 @@ const { AUDIO_FORMAT_NAMES, IMAGE_FORMAT_NAMES, MediaUnavailable, UnderstandRefu
   await import("@domain/understand/index.js");
 const { TOOL_MAP, BASELINE_TOOLS, buildToolSet } = await import("@domain/agent/tools/index.js");
 const { UNDERSTAND_PINS } = await import("@domain/understand/index.js");
-const { understandMediaInBatches, advanceLongMediaSegmentation, cancelLongMediaSegmentation } =
+const { understandMediaInBatches, advanceLongMediaSegmentation, cancelLongMediaSegmentation, openLongMediaBatchOperation } =
   await import("@domain/understand/index.js");
 const { toolOptions, usageSpy } = await import("@domain/agent/__tests__/helpers/usage-spy.js");
 
@@ -333,6 +334,101 @@ describe("understand_media — a call that worked", () => {
       }],
     );
     expect(understandMediaAtMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["segment_failed", "chat.tool.failure.mediaProcessingFailed"],
+    ["job_failed", "chat.tool.failure.mediaProcessingFailed"],
+    ["job_expired", "chat.tool.failure.mediaProcessingFailed"],
+    ["too_long", "chat.tool.failure.mediaProcessingFailed"],
+    ["split_rejected", FAILURE_LINES.ourFault],
+  ] as const)("inner#2457: a long-media job that ended %s is told to the user as %s, never as no connection", async (reason, line) => {
+    const config = getAgentConfig();
+    const resolveCanonicalMediaSource = vi.fn(async () => ({
+      key: "video/source.mp4",
+      sha256: "a".repeat(64),
+      sizeBytes: config.understand_media_max_bytes + 1,
+      mimeType: "video/mp4",
+    }));
+    const { LongMediaProcessingFailed } = await import("@domain/understand/index.js");
+    vi.mocked(advanceLongMediaSegmentation).mockRejectedValue(new LongMediaProcessingFailed(reason));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+
+    const { userKey, forModel } = await failureOf(execute(
+      { items: [{ url: "https://assets.example/video/source.mp4" }], question: "What happens?" },
+      toolOptions({ context: {
+        usage: usageSpy().recorder,
+        studioId: "studio-1",
+        projectId: "project-1",
+        actorUserId: "user-1",
+        resolveCanonicalMediaSource,
+        completionWaits: idleWaits(),
+      } }) as never,
+    ));
+
+    expect(userKey).toBe(line);
+    expect(userKey).not.toBe(FAILURE_LINES.noConnection);
+    expect(forModel.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["the last recheck lands on the deadline and the next round refuses to start", "recheck"],
+    ["a round crosses the deadline and the Worker refuses its registration", "crossing"],
+    ["a round returns ready past the deadline and the operation lease has expired", "ready"],
+  ] as const)("inner#2457: when %s, the Agent tells a processing failure", async (_when, timing) => {
+    const config = getAgentConfig();
+    const resolveCanonicalMediaSource = vi.fn(async () => ({
+      key: "video/source.mp4",
+      sha256: "a".repeat(64),
+      sizeBytes: config.understand_media_max_bytes + 1,
+      mimeType: "video/mp4",
+    }));
+    let deadline = 0;
+    let rounds = 0;
+    // As the real round does: past its deadline it refuses to start, and the Worker refuses what lands past it.
+    vi.mocked(advanceLongMediaSegmentation).mockImplementation(async (input) => {
+      deadline = input.deadlineAt;
+      rounds += 1;
+      if (input.deadlineAt <= Date.now()) throw new RangeError("The long-media source limit or deadline is invalid.");
+      if (rounds === 1) return { kind: "pending" };
+      vi.setSystemTime(deadline);
+      if (timing === "crossing") throw new Error("Could not acknowledge long-media registration: ingest answered 409.");
+      return { kind: "ready", segments: [] };
+    });
+    if (timing === "ready") {
+      vi.mocked(openLongMediaBatchOperation).mockRejectedValueOnce(new Error("The long-media operation lease is expired."));
+    }
+    // No message arrives; for `recheck` the wait ends on the deadline, as `nextCheckAt` schedules the last recheck.
+    const waits: CompletionWaits = {
+      register: (key) => ({
+        waiter: { inbox: "00000000-0000-4000-8000-000000000001", key },
+        next: async () => {
+          if (timing === "recheck") vi.setSystemTime(deadline);
+          return null;
+        },
+        close: () => undefined,
+      }),
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const execute = TOOL_MAP.understand_media?.().execute;
+      if (!execute) throw new Error("understand_media has no execute");
+      const { userKey } = await failureOf(execute(
+        { items: [{ url: "https://assets.example/video/source.mp4" }], question: "What happens?" },
+        toolOptions({ context: {
+          usage: usageSpy().recorder,
+          studioId: "studio-1",
+          projectId: "project-1",
+          actorUserId: "user-1",
+          resolveCanonicalMediaSource,
+          completionWaits: waits,
+        } }) as never,
+      ));
+      expect(userKey).toBe("chat.tool.failure.mediaProcessingFailed");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("cancels the durable long-media job when the caller aborts during understanding", async () => {

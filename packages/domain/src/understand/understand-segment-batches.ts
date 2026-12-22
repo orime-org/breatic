@@ -181,9 +181,7 @@ export async function understandMediaInBatches(
     }
     kind ??= answer.kind;
     kinds.push(...answer.kinds);
-    texts.push(
-      `Original source interval: [${formatSourceTimeUs(first.startUs)}, ${formatSourceTimeUs(last.endUs)}).\n${answer.text}`,
-    );
+    texts.push(`[${formatClockTime(first.startUs)}–${formatClockTime(last.endUs)}]\n${answer.text}`);
     finishReason = answer.finishReason;
     completedIntervals.push({ startUs: first.startUs, endUs: last.endUs });
   }
@@ -193,14 +191,31 @@ export async function understandMediaInBatches(
 }
 
 /**
+ * Format an integer microsecond timestamp as the whole-second clock time a user reads beside an answer: `mm:ss`, or
+ * `h:mm:ss` from an hour on. Digits only, so it reads the same in every interface language; a start a moment before
+ * the source's zero reads as 00:00.
+ * @param value - The source timestamp in integer microseconds.
+ * @returns The clock time.
+ * @throws {RangeError} When the timestamp is not an integer string.
+ */
+function formatClockTime(value: string): string {
+  const us = sourceUs(value);
+  const totalSeconds = us < 0n ? 0n : us / 1_000_000n;
+  const hours = totalSeconds / 3600n;
+  const minutes = (totalSeconds / 60n) % 60n;
+  const seconds = totalSeconds % 60n;
+  const mmss = `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+  return hours > 0n ? `${hours.toString()}:${mmss}` : mmss;
+}
+
+/**
  * Format an integer microsecond timestamp as a signed source-timeline timecode.
  * @param value - The source timestamp in integer microseconds.
  * @returns A timecode with six fractional digits.
  * @throws {RangeError} When the timestamp is not an integer string.
  */
 function formatSourceTimeUs(value: string): string {
-  if (!/^(0|-?[1-9][0-9]*)$/.test(value)) throw new RangeError("Source timestamps must be integer microseconds.");
-  const timestampUs = BigInt(value);
+  const timestampUs = sourceUs(value);
   const sign = timestampUs < 0n ? "-" : "";
   const absoluteUs = timestampUs < 0n ? -timestampUs : timestampUs;
   const hours = absoluteUs / 3_600_000_000n;
@@ -209,4 +224,15 @@ function formatSourceTimeUs(value: string): string {
   const microseconds = absoluteUs % 1_000_000n;
   return `${sign}${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}:` +
     `${seconds.toString().padStart(2, "0")}.${microseconds.toString().padStart(6, "0")}`;
+}
+
+/**
+ * Read a source timestamp written as integer microseconds.
+ * @param value - The timestamp text.
+ * @returns The timestamp.
+ * @throws {RangeError} When the text is not an integer.
+ */
+function sourceUs(value: string): bigint {
+  if (!/^(0|-?[1-9][0-9]*)$/.test(value)) throw new RangeError("Source timestamps must be integer microseconds.");
+  return BigInt(value);
 }

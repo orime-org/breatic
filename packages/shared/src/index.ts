@@ -1097,6 +1097,7 @@ export { assetNameFromUrl } from "@shared/media/asset-name.js";
 export {
   bisectMediaCore,
   expandMediaDecodeWindow,
+  LongMediaPlanTooLongError,
   planLongMediaSegments,
   type MediaCoreInterval,
   type MediaDecodeWindow,

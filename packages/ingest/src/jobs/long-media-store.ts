@@ -710,7 +710,10 @@ export class LongMediaJobStore {
       const currentJob = await tx.one<LongMediaJobRow>(SELECT_JOB, job.job_id);
       if (currentJob === undefined) return { kind: "stale" };
       const state = stateOf(currentJob);
-      if (state.phase !== "planning" || Date.now() >= state.deadlineAt) return { kind: "stale" };
+      // A split replaces a segment the container already finished with, so it lands while the job runs; the next
+      // `/run` hands the halves to the container (inner#2457). The root plan is the job's first and only in planning.
+      const accepting = state.phase === "planning" || (plan.parentId !== null && state.phase === "running");
+      if (!accepting || Date.now() >= state.deadlineAt) return { kind: "stale" };
       const duplicate = await tx.one<LongMediaPlanMutationRow>(
         "SELECT * FROM long_media_plan_mutations WHERE job_id = ? AND mutation_id = ?",
         job.job_id, plan.mutationId,
@@ -1162,14 +1165,14 @@ export class LongMediaJobStore {
    * @param tx - The transaction.
    * @param event - The lifecycle event.
    * @param now - The event's epoch milliseconds.
-   * @returns The committed state and effects, or null when no job exists.
+   * @returns The committed state and effects, or null when no job exists, or for a plan acknowledgement when the root
+   * plan is incomplete or no segment is runnable.
    * @throws {RangeError} When the lifecycle revision cannot advance safely.
    */
   private async transitionIn(tx: LongMediaTx, event: LongMediaJobEvent, now: number): Promise<LongMediaTransitionResult | null> {
     const row = await this.jobIn(tx);
     if (row === undefined) return null;
     const current = stateOf(row);
-    let validatedEvent = event;
     if (event.type === "planAck") {
       const plan = await tx.one<{ revision: number }>(
         "SELECT revision FROM long_media_segment_plans WHERE job_id = ?",
@@ -1182,9 +1185,8 @@ export class LongMediaJobStore {
         row.job_id,
       );
       if ((runnable?.count ?? 0) === 0) return null;
-      validatedEvent = { type: "planAck", hasRunnableSegments: true };
     }
-    const next = transitionLongMediaJob(current, validatedEvent, now);
+    const next = transitionLongMediaJob(current, event, now);
     await persistLifecycle(tx, row, next, now);
     return lifecycleResult(row, next);
   }
@@ -1882,29 +1884,4 @@ function readTerminalIntent(value: string | null): LongMediaJobState["terminalIn
   if (value === null) return null;
   if (value === "failed" || value === "cancelled" || value === "expired") return value;
   throw new Error("The long media job terminal intent is invalid");
-}
-
-/** A plan's answer, saying whether the job's container still runs once it is applied. */
-export type LongMediaPlanAnswer = LongMediaPlanMutationResult & { containerRunning?: boolean };
-
-/**
- * Whether a plan replaces an oversize segment with its halves.
- * @param value - The plan as submitted.
- * @returns True for a split.
- */
-export function isSplitPlan(value: unknown): boolean {
-  return typeof value === "object" && value !== null && (value as { parentId?: unknown }).parentId != null;
-}
-
-/**
- * Add whether the container runs to a plan's answer, so the planner posts
- * /run at once when it does not and waits for the stopped message when it does.
- * @param result - The plan's result.
- * @param facts - The job as it stands.
- * @returns The answer.
- */
-export function withContainerState(result: LongMediaPlanMutationResult, facts: LongMediaFacts | null): LongMediaPlanAnswer {
-  return result.kind === "accepted" || result.kind === "replayed"
-    ? { ...result, containerRunning: facts?.activeContainer ?? false }
-    : result;
 }

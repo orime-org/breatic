@@ -481,7 +481,8 @@
         "pageUnsupportedType": "not in a format that can be read",
         "pagesUnreadable": "none of these pages could be read",
         "declined": "the service declined to handle this content",
-        "ourFault": "the server ran into a problem, try again"
+        "ourFault": "the server ran into a problem, try again",
+        "mediaProcessingFailed": "this file could not be processed"
       },
       "failedLine": "{step} didn't finish: {reason}",
       "failedStep": "{step} didn't finish",
