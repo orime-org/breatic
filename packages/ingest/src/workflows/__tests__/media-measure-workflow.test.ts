@@ -96,6 +96,18 @@ describe("an md_ instance", () => {
     expect(messages()[0]?.body).toMatchObject({ media: { width: null, height: null, durationSeconds: null }, cover: null });
   });
 
+  it("writes the numbers, saying the cover is still owed, once the system ended all three cuts", async () => {
+    const run = containerFailingFirst(0, containerAnswering(FILM, null, null, null, true));
+    const wf = workflowEnv({ MEDIA: run.media });
+
+    const outcome = await runMediaMeasure(wf.env, eventFor(filmParams(), "md_5"), new FakeStep() as never);
+
+    expect(outcome).toBe("failed");
+    expect(run.asks).toBe(3);
+    expect(messages()[0]?.body).toMatchObject({ media: { width: 1920, height: 1080, durationSeconds: 12.5 }, cover: null, coverMissed: true });
+    expect(completionMessageSchema.parse(messages()[0]?.body)).toMatchObject({ coverMissed: true });
+  });
+
   it("writes nothing once three tries failed", async () => {
     const run = containerFailingFirst(Infinity, containerAnswering(FILM, null));
     const wf = workflowEnv({ MEDIA: run.media });

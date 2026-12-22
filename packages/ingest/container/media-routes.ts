@@ -81,6 +81,15 @@ const COVER_MAX_BYTES = 10 * 1024 * 1024;
 /** One run's request as it arrives: read before it is believed. */
 type IncomingRequest = Partial<Record<keyof ProbeRequest, unknown>>;
 
+/** What probing one object came to. */
+interface Found {
+  report: ProbeReport;
+  /** The frame, when one was lifted. */
+  cover: Uint8Array | null;
+  /** Whether the system ended the cut (`ProbeAnswer.coverMissed`). */
+  coverMissed: boolean;
+}
+
 /**
  * Probe one object, and lift a cover frame when one is wanted and there is a
  * stream to lift it from.
@@ -94,13 +103,13 @@ async function probe(
   objectUrl: string,
   wantCover: boolean,
   signal: AbortSignal,
-): Promise<{ report: ProbeReport; cover: Uint8Array | null }> {
+): Promise<Found> {
   const probed = await probeServedObject(objectUrl, signal);
   const read =
     probed === null
       ? NOTHING_FOUND
       : readProbeOutput(probed.toString("utf8"));
-  if (!wantCover) return { report: read, cover: null };
+  if (!wantCover) return { report: read, cover: null, coverMissed: false };
   // Both reads of the frame go through the loopback server too, so a source
   // that breaks off is told from a film whose frame does not decode.
   return readServedObject(objectUrl, signal, (local) => cutCover(read, local, signal));
@@ -112,27 +121,32 @@ async function probe(
  * @param localUrl - The loopback address of the film.
  * @param signal - The run's deadline.
  * @returns The report to file the film by, and the frame when there is one.
- * @throws {Error} When the deadline cut the read off or the system ended FFmpeg.
+ * @throws {Error} When the deadline cut the read off.
  */
 async function cutCover(
   read: ProbeReport,
   localUrl: string,
   signal: AbortSignal,
-): Promise<{ report: ProbeReport; cover: Uint8Array | null }> {
+): Promise<Found> {
   const report = await uploadProbeReport(read, localUrl, signal);
 
   // Nothing to lift a frame from: an audio file with no art, or one whose only
   // video stream is attached album art. `pickMediaMetadata` is the one place
   // that judgement is made.
-  if (pickMediaMetadata(report).width === null) return { report, cover: null };
+  if (pickMediaMetadata(report).width === null) return { report, cover: null, coverMissed: false };
 
+  let coverMissed = false;
   const cut = await runTool("ffmpeg", coverArgs(localUrl, "object", report), {
     maxBytes: COVER_MAX_BYTES,
     signal,
     answersForFile: true,
+  }).catch(() => {
+    // `runTool` wrote down why. The numbers are read, so they are answered.
+    coverMissed = true;
+    return null;
   });
   signal.throwIfAborted();
-  return { report, cover: cut === null ? null : new Uint8Array(cut) };
+  return { report, cover: cut === null ? null : new Uint8Array(cut), coverMissed };
 }
 
 /**
@@ -319,7 +333,7 @@ async function probeRoute(text: string): Promise<Response> {
   const peaks =
     samples === null ? null : await streamPeaks("ffmpeg", peaksArgs(request.objectUrl), samples, signal);
   const agentPicture = await cutAgentPicture(request, signal);
-  return buildProbeAnswer(found.report, found.cover, preview, null, peaks, agentPicture);
+  return buildProbeAnswer(found.report, found.cover, preview, null, peaks, agentPicture, found.coverMissed);
 }
 
 /**

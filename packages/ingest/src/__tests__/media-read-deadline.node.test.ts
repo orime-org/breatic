@@ -88,6 +88,7 @@ describe("a container run that outlasts the deadline", () => {
     expect(read).toEqual({
       report: NOTHING_FOUND,
       cover: null,
+      coverMissed: false,
       preview: null,
       peaks: null,
       agentPicture: null,

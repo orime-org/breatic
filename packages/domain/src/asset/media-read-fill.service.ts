@@ -22,6 +22,8 @@ export interface MediaReadResult {
   media: MediaNumbers;
   /** The cover cut of a film, when one could be. */
   cover: StoredCover | null;
+  /** Whether the read missed something, which the rows then go on owing. */
+  owed?: boolean;
 }
 
 /**
@@ -74,5 +76,6 @@ export async function applyMediaRead(read: MediaReadResult): Promise<void> {
     await publishNodeEvent(getStreamRedis(), { type: "asset-media", docName: projectMetaDocName(projectId), content, media: facts });
   }
 
+  if (read.owed === true) return;
   for (const row of rows) await assetRepo.settleMediaRead(row);
 }

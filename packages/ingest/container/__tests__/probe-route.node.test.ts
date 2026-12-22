@@ -91,6 +91,7 @@ describe("/probe", () => {
 
     expect(answer.report.streams[0]).toMatchObject({ width: 320, height: 180 });
     expect(answer.cover?.byteLength).toBeGreaterThan(0);
+    expect(answer.coverMissed).toBe(false);
   });
 
   it("answers 500 naming the reason when the source breaks off during the probe", async () => {
@@ -107,16 +108,33 @@ describe("/probe", () => {
     expect(await answer.text()).toContain("The stream read failed");
   });
 
-  it.each(["ffprobe", "ffmpeg"])("answers 500 when the system kills %s, which leaves the container up", async (program) => {
+  /**
+   * Probe the film with one tool killed as soon as it starts, as the kernel
+   * does when memory runs out: the container itself stays up.
+   * @param program - The tool.
+   * @returns The answer.
+   */
+  async function probeWhileKilling(program: string): Promise<Response> {
     const killed = join(dir, `killed-${program}`);
     mkdirSync(killed);
     writeFileSync(join(killed, program), "#!/bin/sh\nkill -9 $$\n", { mode: 0o755 });
     vi.stubEnv("PATH", `${killed}:${process.env.PATH}`);
+    return probe(await objectUrl(film));
+  }
 
-    const answer = await probe(await objectUrl(film));
+  it("answers 500 when the system kills ffprobe", async () => {
+    const answer = await probeWhileKilling("ffprobe");
 
     expect(answer.status).toBe(500);
-    expect(await answer.text()).toContain(program);
+    expect(await answer.text()).toContain("ffprobe");
+  });
+
+  it("answers the numbers, saying the cover was missed, when the system kills ffmpeg", async () => {
+    const answer = await readProbeAnswer(await probeWhileKilling("ffmpeg"));
+
+    expect(answer).toMatchObject({ answered: true, coverMissed: true, cover: null });
+    expect(answer.report.streams[0]).toMatchObject({ width: 320, height: 180 });
+    expect(answer.report.durationSeconds).toBe(1);
   });
 
   it("answers 200 with an empty report for a file nothing can read", async () => {

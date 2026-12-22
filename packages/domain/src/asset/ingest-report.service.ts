@@ -612,8 +612,8 @@ export async function settleDedupedCover(
 /**
  * Give a row that stood without its media what this upload's read of the same
  * bytes came to (inner#2379): what it found is written on the row and
- * everywhere the file is shown, and a read that failed too has a row that had
- * used all its reads ask again.
+ * everywhere the file is shown, and a read that failed too, or missed the
+ * cover, has a row that had used all its reads ask again.
  * @param standing - The row this upload resolved to.
  * @param mediaRead - What came of this upload's read.
  * @param read - What it found.
@@ -625,9 +625,11 @@ async function catchUpStandingRow(
   mediaRead: mediaReadService.MediaReadOutcome,
   read: Omit<MediaReadResult, "storageKey">,
 ): Promise<StudioAssetEntity> {
-  if (mediaRead === "owed") await assetRepo.askMediaReadNow(standing.id, "given_up");
-  if (mediaRead !== "read") return standing;
-  await applyMediaRead({ ...read, storageKey: standing.storageKey });
+  const owed = mediaRead === "owed";
+  if (owed) await assetRepo.askMediaReadNow(standing.id, "given_up");
+  const found = Object.values(read.media).some((number) => number !== null);
+  if (mediaRead === "none" || (owed && !found)) return standing;
+  await applyMediaRead({ ...read, storageKey: standing.storageKey, owed });
   return (await assetRepo.findLiveById(standing.id)) ?? standing;
 }
 

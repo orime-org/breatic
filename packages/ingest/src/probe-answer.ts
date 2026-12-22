@@ -88,6 +88,11 @@ export interface ProbeAnswer {
   report: ProbeReport;
   /** The cover frame, when one was lifted. */
   cover: Uint8Array | null;
+  /**
+   * Whether the system ended the cover cut, which says nothing about the file
+   * (inner#2379): the numbers stand, and the frame is still to be cut.
+   */
+  coverMissed: boolean;
   /** The preview, when one was cut. */
   preview: Uint8Array | null;
   /** An audio object's peaks file, when one was read. */
@@ -106,6 +111,7 @@ export interface ProbeAnswer {
  * @param upright - How turning the picture upright ended, when it was asked.
  * @param peaks - The peaks file, or null when none was read.
  * @param agentPicture - The model-readable JPEG, or null when none was made.
+ * @param coverMissed - Whether the system ended the cover cut.
  * @returns The response the container sends.
  */
 export function buildProbeAnswer(
@@ -115,6 +121,7 @@ export function buildProbeAnswer(
   upright: UprightOutcome | null = null,
   peaks: Uint8Array | null = null,
   agentPicture: Uint8Array | null = null,
+  coverMissed = false,
 ): Response {
   const form = new FormData();
   form.set("meta", JSON.stringify(report));
@@ -122,6 +129,7 @@ export function buildProbeAnswer(
     form.set("agentPicture", new File([agentPicture], "agent-picture.jpg", { type: "image/jpeg" }));
   }
   if (upright !== null) form.set("upright", JSON.stringify(upright));
+  if (coverMissed) form.set("coverMissed", "true");
   if (cover !== null) {
     // Typed from the arguments that produced it: the container is what decided
     // the format, and this type is stored on the R2 object.
@@ -160,6 +168,7 @@ export const UNREAD_ANSWER: ProbeAnswer = Object.freeze({
   agentPicture: null,
   report: NOTHING_FOUND,
   cover: null,
+  coverMissed: false,
   preview: null,
   peaks: null,
   answered: false,
@@ -210,6 +219,7 @@ export async function readProbeAnswer(
     report: parsed,
     agentPicture: await pictureBytesOf(form),
     cover: await bytesOf(form, "cover"),
+    coverMissed: form.has("coverMissed"),
     preview: await bytesOf(form, "preview"),
     peaks: await bytesOf(form, "peaks"),
     answered: true,

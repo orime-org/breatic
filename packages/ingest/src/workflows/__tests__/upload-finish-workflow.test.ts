@@ -34,6 +34,7 @@ import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { announce } from "@ingest/workflows/announce.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { NOTHING_FOUND } from "@ingest/media-metadata.js";
+import { buildProbeAnswer } from "@ingest/probe-answer.js";
 import { containerAnswering, containerFailingFirst } from "../../__tests__/helpers/stand-in-container.js";
 import { FakeStep, eventFor } from "./helpers/fake-step.js";
 import { expectedInstanceId } from "./helpers/fake-workflow.js";
@@ -255,6 +256,29 @@ describe("a media read that goes wrong", () => {
     });
   });
 
+  it("cuts the cover again after the system ended the cut", async () => {
+    const missed = (): Response => buildProbeAnswer(FILM, null, null, null, null, null, true);
+    const run = containerFailingFirst(1, containerAnswering(FILM, COVER_BYTES), missed);
+
+    const { step } = await finishFilm(run.media);
+
+    expect(step.call("measure")?.attempts).toBe(2);
+    expect(messages()[0]?.body).toMatchObject({ report: { width: 1920, mediaRead: "read", cover: { contentType: "image/png" } } });
+  });
+
+  it("keeps the numbers and owes the cover once the system ended all three cuts", async () => {
+    const run = containerFailingFirst(0, containerAnswering(FILM, null, null, null, true));
+
+    const { step } = await finishFilm(run.media);
+
+    expect(run.asks).toBe(3);
+    expect(step.call("measure")?.attempts).toBe(3);
+    expect(messages()[0]?.body).toMatchObject({
+      status: "done",
+      report: { width: 1920, height: 1080, durationSeconds: 12.5, cover: null, mediaRead: "failed" },
+    });
+  });
+
   it("asks a container once about a file nothing can read, which settles it", async () => {
     const run = containerFailingFirst(0, containerAnswering(NOTHING_FOUND, null));
 
@@ -278,8 +302,11 @@ describe("a media read that goes wrong", () => {
     expect(wf.peaks.created[0]?.params).toMatchObject({ contentType: "audio/mp4" });
   });
 
-  it("reads again when the cover it cut could not be stored", async () => {
-    let refusals = 1;
+  it.each([
+    ["reads again when the cover it cut could not be stored", 1, 2, { mediaRead: "read", cover: { contentType: "image/png" } }],
+    ["keeps the numbers and owes the cover once it could not be stored three times", 3, 3, { width: 1920, durationSeconds: 12.5, mediaRead: "failed", cover: null }],
+  ])("%s", async (_what, times, attempts, report) => {
+    let refusals = times;
     const coverPutFailsOnce = {
       ...bucketMethods(),
       put: (key: string, ...rest: unknown[]) =>
@@ -298,8 +325,8 @@ describe("a media read that goes wrong", () => {
       step as never,
     );
 
-    expect(step.call("measure")?.attempts).toBe(2);
-    expect(messages()[0]?.body).toMatchObject({ report: { mediaRead: "read", cover: { contentType: "image/png" } } });
+    expect(step.call("measure")?.attempts).toBe(attempts);
+    expect(messages()[0]?.body).toMatchObject({ report });
   });
 
   it("reads an avatar's numbers again, and writes no second message once three tries failed", async () => {

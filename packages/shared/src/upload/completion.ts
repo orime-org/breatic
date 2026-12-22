@@ -72,9 +72,10 @@ export {
 
 /**
  * What the Worker measured over one stored object, with the key it is stored
- * under. `mediaRead` says whether the numbers were read (`read`, also for a
- * file that holds none) or the read failed on our side (`failed`, inner#2379);
- * a report no media read stands behind carries none.
+ * under. `mediaRead` says whether the media was read (`read`, also for a file
+ * that holds none) or the read failed on our side (`failed`, inner#2379), which
+ * still carries the numbers when only the cover was missed; a report no media
+ * read stands behind carries none.
  */
 export const storageReportSchema = ingestMeasurements.extend({
   storageKey: z.string().min(1).max(500),
@@ -184,8 +185,9 @@ const peaksReadyMessageSchema = z.object({
 
 /**
  * The message of an md_ instance (inner#2379): what one more read of a stored
- * object found, numbers all null when the file holds none. Nobody waits on it,
- * and the pull loop finds the asset rows by the key.
+ * object found, numbers all null when the file holds none. `coverMissed` says
+ * the cover could not be cut or stored on our side and is still owed. Nobody
+ * waits on it, and the pull loop finds the asset rows by the key.
  */
 const assetMediaMessageSchema = z.object({
   kind: z.literal("asset_media"),
@@ -195,6 +197,7 @@ const assetMediaMessageSchema = z.object({
   contentType: ingestMeasurements.shape.contentType,
   media: mediaNumbersSchema,
   cover: ingestMeasurements.shape.cover,
+  coverMissed: z.boolean().optional(),
 });
 
 /** What one more read of a stored object found. */

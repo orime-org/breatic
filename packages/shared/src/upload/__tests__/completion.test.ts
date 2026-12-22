@@ -241,6 +241,11 @@ describe("completionMessageSchema: a later media read (inner#2379)", () => {
     expect(completionMessageSchema.parse(nothing)).toEqual(nothing);
   });
 
+  it("keeps that the cover was missed, which leaves the read owed", () => {
+    const missed = { ...ASSET_MEDIA, cover: null, coverMissed: true };
+    expect(completionMessageSchema.parse(missed)).toEqual(missed);
+  });
+
   // An animated WebP probes 0 by 0. A number the ledger cannot hold is no
   // number, as in an upload's report, so the message still settles the read.
   it.each([

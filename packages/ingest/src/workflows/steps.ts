@@ -35,6 +35,16 @@ export type MessageBody = { waiter?: CompletionWaiter; kind: string; status: str
  */
 export const STEP_RETRIES = { limit: 2, delay: "5 seconds", backoff: "exponential" } as const;
 
+/**
+ * Whether a step under {@link STEP_RETRIES} is on its last try.
+ * @param ctx - What the step's callback is handed.
+ * @param ctx.attempt - The try, counted from 1.
+ * @returns True when nothing tries again after it.
+ */
+export function isLastTry(ctx: { attempt: number }): boolean {
+  return ctx.attempt > STEP_RETRIES.limit;
+}
+
 /** The prefix a step's error message carries for a refusal no retry changes. */
 const REFUSED = "refused:";
 /** The prefix a step's error message carries for a failure our side may retry. */
@@ -231,7 +241,8 @@ type MeasuredReport = IngestMeasurements & Pick<StorageReport, "storageKey" | "m
  * Read the numbers of what `finish` stored and cut its cover, in a step of
  * its own (inner#2379): a container that did not start is tried again without
  * assembling and hashing the object a second time, and a read that still
- * fails leaves the upload done, saying so in `mediaRead`.
+ * fails leaves the upload done, saying so in `mediaRead`. Numbers read without
+ * the cover are reported all the same.
  * @param step - The run's step API.
  * @param env - The bindings.
  * @param about - What to measure.
@@ -251,10 +262,10 @@ export async function measureStep(
   if (report.upright != null) return { ...report, mediaRead: "read" };
   const { storageKey, contentType } = report;
   try {
-    const read = await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, () =>
-      measureMedia(env, { storageKey, contentType, deadlineAt, ...(coverKey !== undefined && { coverKey }) }),
+    const read = await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, (ctx) =>
+      measureMedia(env, { storageKey, contentType, deadlineAt, lastTry: isLastTry(ctx), ...(coverKey !== undefined && { coverKey }) }),
     );
-    return { ...report, ...read.media, cover: read.cover, contentType: read.contentType, mediaRead: "read" };
+    return { ...report, ...read.media, cover: read.cover, contentType: read.contentType, mediaRead: read.coverMissed ? "failed" : "read" };
   } catch (err) {
     noteFailure("ingest_media_measure_failed", { storageKey }, err);
     return { ...report, mediaRead: "failed" };

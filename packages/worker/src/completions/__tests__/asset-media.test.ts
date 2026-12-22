@@ -49,6 +49,12 @@ describe("an asset-media message", () => {
     expect(jobs.getJob).not.toHaveBeenCalled();
   });
 
+  it("leaves the rows owing a read when the cover was missed", async () => {
+    await routeCompletion({ ...MESSAGE, cover: null, coverMissed: true }, jobs);
+
+    expect(h.applyMediaRead).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, contentType: "video/mp4", media: MEDIA, cover: null, owed: true });
+  });
+
   it("is tried again after the error backoff when it could not be applied", async () => {
     const down = new Error("db down");
     h.applyMediaRead.mockRejectedValue(down);

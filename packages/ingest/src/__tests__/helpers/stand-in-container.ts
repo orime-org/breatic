@@ -39,6 +39,7 @@ export interface StandInRun {
  *   from the cover when a cover was asked for, otherwise from a still frame.
  * @param peaks - The peaks there are to read, or null when there are none.
  *   Handed back under the gate a real run applies (`peaksSampleCount`).
+ * @param coverMissed - Whether the system ended the cover cut.
  * @returns The namespace and what it was asked.
  */
 export function containerAnswering(
@@ -46,6 +47,7 @@ export function containerAnswering(
   cover: Uint8Array | null,
   preview: Uint8Array | null = null,
   peaks: Uint8Array | null = null,
+  coverMissed = false,
 ): StandInRun {
   const run: StandInRun = {
     media: null as unknown as Env["MEDIA"],
@@ -77,7 +79,7 @@ export function containerAnswering(
           asked.wantPreview &&
           (asked.wantCover ? cut !== null : hasPreviewableFrame(report));
         const reads = peaksSampleCount({ wantPeaks: asked.wantPeaks === true, report }) !== null;
-        return buildProbeAnswer(report, cut, previews ? preview : null, null, reads ? peaks : null);
+        return buildProbeAnswer(report, cut, previews ? preview : null, null, reads ? peaks : null, null, lifts && coverMissed);
       },
     }),
   } as unknown as Env["MEDIA"];

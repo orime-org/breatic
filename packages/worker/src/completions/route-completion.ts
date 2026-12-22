@@ -190,9 +190,9 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
  * @returns Acknowledge once filled in everywhere; retry when any of it failed.
  */
 async function fillAssetMedia(message: AssetMediaMessage): Promise<RouteDecision> {
-  const { objectId: storageKey, contentType, media, cover } = message;
+  const { objectId: storageKey, contentType, media, cover, coverMissed } = message;
   try {
-    await applyMediaRead({ storageKey, contentType, media, cover: cover ?? null });
+    await applyMediaRead({ storageKey, contentType, media, cover: cover ?? null, owed: coverMissed });
     return { ack: true };
   } catch (err) {
     logger.error({ err, key: storageKey }, "completion_asset_media_failed");

@@ -210,6 +210,14 @@ describe("registering an upload", () => {
     expect(state.due!.getTime()).toBeLessThanOrEqual(Date.now() + FIRST_DELAY);
   });
 
+  it("files the numbers of a film whose cover was missed, and owes the cover", async () => {
+    const { assetId } = await register(await scope(), { ...FILM, mediaRead: "failed" });
+
+    const row = await rowOf(assetId);
+    expect(row).toMatchObject({ width: 1920, height: 1080, duration_seconds: "12.500", cover_asset_id: null, media_read_attempts: 0 });
+    expect(row.media_read_due_at).not.toBeNull();
+  });
+
   it("owes a read for a film whose cover was cut and could not be filed", async () => {
     await whileRefusing("NEW.source = 'cover'", async () => {
       const { assetId } = await register(await scope(), { ...FILM, mediaRead: "read", cover: coverFor("video/2026-12-22/cut.mp4") });
@@ -280,6 +288,17 @@ describe("bytes the studio already holds, found at finish", () => {
     const row = await rowOf(held.id);
     expect(row).toMatchObject({ width: 1920, height: 1080, media_read_due_at: null });
     expect(row.cover_asset_id).not.toBeNull();
+  });
+
+  it("gives an owed film the numbers of a read that missed its cover, and leaves it its own time", async () => {
+    const owner = await scope();
+    const state = { due: later(), attempts: 2 };
+    const held = await given(owner, state);
+
+    await register(owner, { sha256: held.content_hash, ...FILM, mediaRead: "failed" });
+
+    expect(await rowOf(held.id)).toMatchObject({ width: 1920, height: 1080, duration_seconds: "12.500" });
+    expect(await stateOf(held.id)).toEqual(state);
   });
 
   it("leaves an owed row its own time when this read failed too", async () => {
@@ -435,6 +454,30 @@ describe("a later read's message", () => {
     const events = await eventsAbout(first.file_url);
     expect(events.map((event) => event.docName).sort()).toEqual([one.projectId, two.projectId, archived].map(projectMetaDocName).sort());
     expect(events[0]!.media).toEqual({ coverUrl, width: 1920, height: 1080, duration: 12.5 });
+  });
+
+  it("fills the numbers of a read that missed the cover, and the rows go on owing it", async () => {
+    const owner = await scope();
+    const [owed, givenUp] = [{ due: later(), attempts: 1 }, { due: null, attempts: 5 }];
+    const held = await given(owner, owed);
+    const last = await given(await scope(), givenUp, { key: held.storage_key, hash: held.content_hash });
+    const history = await historyRow(owner, held.file_url);
+
+    await applyMediaRead({ storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover: null, owed: true });
+
+    for (const [id, state] of [[held.id, owed], [last.id, givenUp]] as const) {
+      expect(await rowOf(id)).toMatchObject({ width: 1920, height: 1080, duration_seconds: "12.500", cover_asset_id: null });
+      expect(await stateOf(id)).toEqual(state);
+    }
+    const [row] = await sql`SELECT media_width FROM node_history WHERE id = ${history}`;
+    expect(row).toEqual({ media_width: 1920 });
+    expect((await eventsAbout(held.file_url)).map((event) => event.media)).toEqual([{ coverUrl: null, width: 1920, height: 1080, duration: 12.5 }]);
+
+    await applyMediaRead({ storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover: coverFor(held.storage_key) });
+    for (const id of [held.id, last.id]) {
+      expect(await stateOf(id)).toEqual(SETTLED);
+      expect((await rowOf(id)).cover_asset_id).not.toBeNull();
+    }
   });
 
   it("settles a file read to hold nothing", async () => {

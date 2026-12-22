@@ -339,6 +339,8 @@ export async function storePeaks(env: PlatformEnv, audioKey: string, bytes: Uint
 interface MediaAnswer {
   media: MediaMetadata;
   cover: StoredCover | null;
+  /** Set when the last try missed the cover, which is then still owed. */
+  coverMissed?: true;
   /**
    * The type to register. It leaves here rather than being settled before the
    * run, because the one thing the bytes cannot say is whether a container
@@ -375,10 +377,13 @@ interface StoredCover {
  * @param about.contentType - What the stored bytes read as.
  * @param about.coverKey - Where a cut frame goes, when one was asked for.
  * @param about.deadlineAt - When the task runs out.
+ * @param about.lastTry - Whether nobody tries again after this one: a missed
+ *   cover then leaves the numbers to be filed without it.
  * @returns The numbers and the cover, each absent when the file holds none.
- * @throws {Error} When the container did not answer or the cover it cut could
- *   not be stored. Neither says anything about the file, so the step that
- *   measures tries again (inner#2379).
+ * @throws {Error} When the container did not answer, or, before the last try,
+ *   when the system ended the cover cut or the cover could not be stored. None
+ *   says anything about the file, so the step that measures tries again
+ *   (inner#2379).
  */
 export async function measureMedia(
   env: PlatformEnv,
@@ -387,6 +392,7 @@ export async function measureMedia(
     contentType: string;
     coverKey?: string;
     deadlineAt: number;
+    lastTry?: boolean;
   },
 ): Promise<MediaAnswer> {
   // Asked unconditionally, and judged by what comes back. A delivery that
@@ -412,10 +418,18 @@ export async function measureMedia(
   if (!read.answered) throw new Error(`media_read_missed: ${read.missed ?? "unread"}`);
   const contentType = typeCorrectedByReport(about.contentType, read.report);
   const media = mediaNumbersFor(contentType, read.report);
-  const cover =
-    coverKey === undefined || read.cover === null
-      ? null
-      : await settleCover(env, coverKey, read.cover, media, contentType);
+  let cover: StoredCover | null = null;
+  let coverMissed = read.coverMissed;
+  try {
+    if (coverMissed) throw new Error("media_read_missed: cover");
+    if (coverKey !== undefined && read.cover !== null) {
+      cover = await settleCover(env, coverKey, read.cover, media, contentType);
+    }
+  } catch (err) {
+    if (about.lastTry !== true) throw err;
+    noteFailure("ingest_cover_missed", { storageKey: about.storageKey, coverKey }, err);
+    coverMissed = true;
+  }
   if (read.preview !== null) {
     // A video's preview is cut from its cover and named after it.
     await storePreview(
@@ -424,7 +438,7 @@ export async function measureMedia(
       read.preview,
     );
   }
-  return { media, cover, contentType };
+  return { media, cover, contentType, ...(coverMissed && { coverMissed }) };
 }
 
 /**
