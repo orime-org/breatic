@@ -197,8 +197,8 @@ class_name = "CompletionOutbox"
 type = "durable-object"
 storage = "sqlite"
 
-# The three Workflows (inner#2072): up_ finishes a browser upload, ft_ pulls a link,
-# pk_ reads a waveform. Instances are never
+# The four Workflows (inner#2072, inner#2379): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform, md_ reads media again that could not be read. Instances are never
 # deleted during a task; each Workflow keeps finished and errored instances
 # for one day, after which the platform clears their params and step results.
 [[workflows]]
@@ -217,6 +217,12 @@ default_retention = { success_retention = "1 day", error_retention = "1 day" }
 name = "breatic-ingest-peaks"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[workflows]]
+name = "breatic-ingest-media-measure"
+binding = "MEDIA_MEASURE_WORKFLOW"
+class_name = "MediaMeasureWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
 
 
@@ -468,8 +474,8 @@ class_name = "CompletionOutbox"
 type = "durable-object"
 storage = "sqlite"
 
-# The three Workflows (inner#2072): up_ finishes a browser upload, ft_ pulls a link,
-# pk_ reads a waveform. Instances are never
+# The four Workflows (inner#2072, inner#2379): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform, md_ reads media again that could not be read. Instances are never
 # deleted during a task; each Workflow keeps finished and errored instances
 # for one day, after which the platform clears their params and step results.
 [[env.production.workflows]]
@@ -488,6 +494,12 @@ default_retention = { success_retention = "1 day", error_retention = "1 day" }
 name = "breatic-ingest-peaks-production"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "breatic-ingest-media-measure-production"
+binding = "MEDIA_MEASURE_WORKFLOW"
+class_name = "MediaMeasureWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
 
 

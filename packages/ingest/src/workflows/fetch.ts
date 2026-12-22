@@ -7,8 +7,8 @@
  * Our url-ingest task (a canvas paste), our worker storing the link a model
  * run or a planned video tool's model step returned, or a server process (an
  * Agent saving a link) creates it through `POST /workflows/ft`. It pulls the
- * link into a multipart upload, finishes the object the way an upload is
- * finished, and writes the `fetch_finished` message: to the shared outbox,
+ * link into a multipart upload, finishes and measures the object the way an
+ * upload is, and writes the `fetch_finished` message: to the shared outbox,
  * where the pull loop registers it or, when it carries `stepOutput`, writes it
  * on that model step, or to the Agent turn's inbox. A link that cannot be stored is
  * refused at once, with the reason the old route answered in its status.
@@ -27,6 +27,7 @@ import {
   conclusionOf,
   failedError,
   isAudio,
+  measureStep,
   refusedError,
   retention,
   startPeaksStep,
@@ -94,7 +95,7 @@ export async function runFetch(
         throw outcome.refused ? refusedError(outcome.code) : failedError(outcome.code);
       },
     );
-    const report = await step.do(
+    const finished = await step.do(
       "finish",
       { retries: STEP_RETRIES, timeout: untilDeadline(params.deadlineAt) },
       async () => {
@@ -105,12 +106,16 @@ export async function runFetch(
           parts: pulled.parts,
           deadlineAt: params.deadlineAt,
           limits: params.limits,
-          ...(params.coverKey !== undefined && { coverKey: params.coverKey }),
         });
         if (outcome.ok) return { ...outcome.measurements, storageKey };
         throw outcome.code === "unsupported_type" ? refusedError(outcome.code) : failedError(outcome.code);
       },
     );
+    const report = await measureStep(step, env, {
+      report: finished,
+      deadlineAt: params.deadlineAt,
+      ...(params.coverKey !== undefined && { coverKey: params.coverKey }),
+    });
     body = { ...about, status: "done", report };
   } catch (err) {
     body = { ...about, ...conclusionOf(err, "fetch_failed") };

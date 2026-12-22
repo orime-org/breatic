@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The three Workflows and their retention in `wrangler.toml.template` (inner#2072
+ * The four Workflows and their retention in `wrangler.toml.template` (inner#2072
  * design 4.1, 4.6, 4.11, item 11).
  *
  * Instances are never deleted during a task: each Workflow's
@@ -24,11 +24,12 @@ const TEMPLATE = readFileSync(
   "utf8",
 );
 
-/** The three bindings and the class each runs (design 4.6). */
+/** The four bindings and the class each runs (design 4.6). */
 const WORKFLOWS: Record<string, string> = {
   UPLOAD_FINISH_WORKFLOW: "UploadFinishWorkflow",
   FETCH_WORKFLOW: "FetchWorkflow",
   PEAKS_WORKFLOW: "PeaksWorkflow",
+  MEDIA_MEASURE_WORKFLOW: "MediaMeasureWorkflow",
 };
 
 /** One `[[workflows]]` entry as written. */
@@ -90,14 +91,14 @@ function isOneDay(value: string | undefined): boolean {
 }
 
 describe.each(["workflows", "env.production.workflows"])("[[%s]] in wrangler.toml.template", (scope) => {
-  it("binds the three Workflows to their classes", () => {
+  it("binds the four Workflows to their classes", () => {
     const bound = Object.fromEntries(entries(scope).map((e) => [e.binding, e.class_name]));
     expect(bound).toEqual(WORKFLOWS);
   });
 
   it("keeps successful and errored instances for one day", () => {
     const kept = entries(scope);
-    expect(kept).toHaveLength(3);
+    expect(kept).toHaveLength(4);
     for (const entry of kept) {
       expect(isOneDay(entry.success_retention), `${entry.binding} success_retention`).toBe(true);
       expect(isOneDay(entry.error_retention), `${entry.binding} error_retention`).toBe(true);

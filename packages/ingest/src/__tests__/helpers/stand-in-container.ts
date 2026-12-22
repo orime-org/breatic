@@ -83,3 +83,43 @@ export function containerAnswering(
   } as unknown as Env["MEDIA"];
   return run;
 }
+
+/** A namespace whose first requests go wrong, and how often it was asked. */
+export interface FailingFirst {
+  media: Env["MEDIA"];
+  /** How many requests reached it. */
+  asks: number;
+}
+
+/**
+ * Stand a container in whose first requests are answered by the platform, as
+ * `@cloudflare/containers` answers when it has no container to reach.
+ * @param times - How many requests fail; Infinity for every one.
+ * @param then - Who answers after that.
+ * @param answer - The failed answer.
+ * @returns The namespace and its count.
+ */
+export function containerFailingFirst(
+  times: number,
+  then: StandInRun,
+  answer: () => Response = () => new Response("Failed to start container: boom", { status: 500 }),
+): FailingFirst {
+  const failing: FailingFirst = { media: null as unknown as Env["MEDIA"], asks: 0 };
+  const inner = then.media as unknown as {
+    get(name: string): { setOutboundByHost(...args: unknown[]): Promise<void>; fetch(request: Request): Promise<Response> };
+  };
+  failing.media = {
+    idFromName: (name: string) => name,
+    get: (name: string) => {
+      const stub = inner.get(name);
+      return {
+        setOutboundByHost: stub.setOutboundByHost,
+        fetch: (request: Request): Promise<Response> => {
+          failing.asks += 1;
+          return failing.asks <= times ? Promise.resolve(answer()) : stub.fetch(request);
+        },
+      };
+    },
+  } as unknown as Env["MEDIA"];
+  return failing;
+}

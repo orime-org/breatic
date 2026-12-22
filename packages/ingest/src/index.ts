@@ -15,6 +15,7 @@ import type { CompletionsEnv } from "@ingest/completions/routes.js";
 import type { UploadFinishParams } from "@ingest/workflows/upload-finish.js";
 import type { FetchParams } from "@ingest/workflows/fetch.js";
 import type { PeaksParams } from "@ingest/workflows/peaks.js";
+import type { MediaMeasureParams } from "@ingest/workflows/media-measure.js";
 import { cloudflareBackgroundTasks } from "@ingest/platform/cloudflare/background-tasks.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { cloudflareOutbox } from "@ingest/platform/cloudflare/outbox.js";
@@ -41,6 +42,7 @@ import { CompletionOutbox as OutboxObject } from "@ingest/completions/completion
 import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
 import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
 import { PeaksWorkflow as PeaksSteps } from "@ingest/workflows/peaks-workflow.js";
+import { MediaMeasureWorkflow as MediaMeasureSteps } from "@ingest/workflows/media-measure-workflow.js";
 
 // A Durable Object and a Workflow run outside the fetch handler; this gives
 // their code (an alarm, an RPC call, a step) the Sentry client that
@@ -71,6 +73,7 @@ export const CompletionOutbox = monitored(OutboxObject);
 export const UploadFinishWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), UploadFinishSteps);
 export const FetchWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), FetchSteps);
 export const PeaksWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), PeaksSteps);
+export const MediaMeasureWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), MediaMeasureSteps);
 
 /** What wrangler binds into the Worker. */
 export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEnv, WebReaderEnv, CompletionsEnv {
@@ -85,6 +88,8 @@ export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEn
   FETCH_WORKFLOW: Workflow<FetchParams>;
   /** The pk_ instances: reading an audio object's waveform. */
   PEAKS_WORKFLOW: Workflow<PeaksParams>;
+  /** The md_ instances: reading a stored object's media again. */
+  MEDIA_MEASURE_WORKFLOW: Workflow<MediaMeasureParams>;
 }
 
 /**
@@ -112,6 +117,7 @@ const REQUIRED_SETTINGS = [
   "UPLOAD_FINISH_WORKFLOW",
   "FETCH_WORKFLOW",
   "PEAKS_WORKFLOW",
+  "MEDIA_MEASURE_WORKFLOW",
 ] as const;
 
 /**

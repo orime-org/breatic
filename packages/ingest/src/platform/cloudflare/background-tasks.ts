@@ -22,11 +22,12 @@ interface WorkflowHandle {
   createBatch(batch: { id: string; params: unknown }[]): Promise<unknown>;
 }
 
-/** The three Workflows bindings. */
+/** The four Workflows bindings. */
 export interface BackgroundTasksEnv {
   UPLOAD_FINISH_WORKFLOW: unknown;
   FETCH_WORKFLOW: unknown;
   PEAKS_WORKFLOW: unknown;
+  MEDIA_MEASURE_WORKFLOW: unknown;
 }
 
 /**
@@ -45,6 +46,7 @@ export function cloudflareBackgroundTasks(env: BackgroundTasksEnv): BackgroundTa
       up: env.UPLOAD_FINISH_WORKFLOW,
       ft: env.FETCH_WORKFLOW,
       pk: env.PEAKS_WORKFLOW,
+      md: env.MEDIA_MEASURE_WORKFLOW,
     };
     return bindings[kind] as WorkflowHandle;
   };

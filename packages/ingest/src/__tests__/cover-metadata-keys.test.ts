@@ -61,7 +61,7 @@ function keys(): { storageKey: string; coverKey: string } {
  * @returns What a re-delivery answers.
  */
 async function standing(coverKey: string): Promise<Awaited<ReturnType<typeof measureMedia>>> {
-  return measureMedia({ ...env, store: cloudflareObjectStore(env.BUCKET) }, { storageKey: "video/unused.mp4", contentType: "video/mp4", coverKey, deadlineAt: null });
+  return measureMedia({ ...env, store: cloudflareObjectStore(env.BUCKET) }, { storageKey: "video/unused.mp4", contentType: "video/mp4", coverKey, deadlineAt: Date.now() + 7_200_000 });
 }
 
 describe("OS-07: the keys a cover is written with", () => {

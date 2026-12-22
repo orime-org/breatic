@@ -3,15 +3,17 @@
 
 /**
  * Steps every Workflow here shares (inner#2072 design 4.6): writing a message,
- * creating another instance under an id computed from its key, and reading
- * what a failed step said.
+ * measuring what a finish stored, creating another instance under an id
+ * computed from its key, and reading what a failed step said.
  */
 
 import type { WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
-import { workflowInstanceId, type CompletionWaiter } from "@breatic/shared";
+import { workflowInstanceId, type CompletionWaiter, type IngestMeasurements } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
+import { isMedia } from "@ingest/media-read.js";
 import type { BackgroundTasks, Outbox, PlatformEnv } from "@ingest/platform/types.js";
+import { measureMedia } from "@ingest/stored-finish.js";
 import { announce } from "@ingest/workflows/announce.js";
 
 /**
@@ -219,6 +221,43 @@ export async function createInstance<P>(binding: CreatesInstances<P>, id: string
     await binding.createBatch([{ id, params }]);
   } catch (err) {
     if (!alreadyExists(err)) throw err;
+  }
+}
+
+/** What a finish reports about its object, and whether its media was read. */
+type MeasuredReport = IngestMeasurements & { storageKey: string; mediaRead?: "read" | "failed" };
+
+/**
+ * Read the numbers of what `finish` stored and cut its cover, in a step of
+ * its own (inner#2379): a container that did not start is tried again without
+ * assembling and hashing the object a second time, and a read that still
+ * fails leaves the upload done, saying so in `mediaRead`.
+ * @param step - The run's step API.
+ * @param env - The bindings.
+ * @param about - What to measure.
+ * @param about.report - What `finish` answered.
+ * @param about.coverKey - Where a cut frame goes, when the caller wants one.
+ * @param about.deadlineAt - The task's deadline.
+ * @returns The report, measured; as it was for an object that is no media.
+ */
+export async function measureStep(
+  step: WorkflowStep,
+  env: RunEnv,
+  about: { report: MeasuredReport; coverKey?: string; deadlineAt: number },
+): Promise<MeasuredReport> {
+  const { report, coverKey, deadlineAt } = about;
+  if (!isMedia(report.contentType)) return report;
+  // Turned upright, so already read by the run that turned it.
+  if (report.upright != null) return { ...report, mediaRead: "read" };
+  const { storageKey, contentType } = report;
+  try {
+    const read = await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, () =>
+      measureMedia(env, { storageKey, contentType, deadlineAt, ...(coverKey !== undefined && { coverKey }) }),
+    );
+    return { ...report, ...read.media, cover: read.cover, contentType: read.contentType, mediaRead: "read" };
+  } catch (err) {
+    noteFailure("ingest_media_measure_failed", { storageKey }, err);
+    return { ...report, mediaRead: "failed" };
   }
 }
 

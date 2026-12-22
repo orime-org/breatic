@@ -4,8 +4,10 @@
 /**
  * The up_ instance's body (inner#2072 design 4.6, F2, F10).
  *
- * `finish` is today's `finishUpload` turned into a function: assemble, hash,
- * sniff, turn upright, measure. Then `announce` writes the message under the
+ * `finish` is `finishUpload`: assemble, hash, sniff, turn upright. `measure`
+ * then reads a picture's, video's or audio's numbers and cuts its cover, tried
+ * three times on its own, so a container that did not start costs neither the
+ * upload nor a second assembly (inner#2379). Then `announce` writes the message under the
  * dedupe key instance id + message kind, so a retry of the step or a replay by
  * the engine writes the same key; nothing restarts an instance. Each of these
  * steps has one retry layer of three tries in all (`STEP_RETRIES`), since R2,
@@ -26,12 +28,13 @@
 import { env } from "cloudflare:test";
 import { NonRetryableError } from "cloudflare:workflows";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { previewKeyFor } from "@breatic/shared";
+import { completionMessageSchema, previewKeyFor } from "@breatic/shared";
 import { runUploadFinish, type UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
 import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { announce } from "@ingest/workflows/announce.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
-import { containerAnswering } from "../../__tests__/helpers/stand-in-container.js";
+import { NOTHING_FOUND } from "@ingest/media-metadata.js";
+import { containerAnswering, containerFailingFirst } from "../../__tests__/helpers/stand-in-container.js";
 import { FakeStep, eventFor } from "./helpers/fake-step.js";
 import { expectedInstanceId } from "./helpers/fake-workflow.js";
 import { sendParts, storedHash, workflowEnv, type SentUpload } from "./helpers/workflow-env.js";
@@ -81,14 +84,14 @@ beforeEach(() => {
 });
 
 describe("an upload that finishes", () => {
-  it("runs finish, announce in that order", async () => {
+  it("runs finish, measure, announce in that order", async () => {
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
     const step = new FakeStep();
 
     await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
 
-    expect(step.names()).toEqual(["finish", "announce"]);
+    expect(step.names()).toEqual(["finish", "measure", "announce"]);
   });
 
   it("writes one upload_finished done message carrying the storage report of the stored bytes", async () => {
@@ -137,7 +140,7 @@ describe("an upload that finishes", () => {
     expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:upload_finished`);
   });
 
-  it("gives finish and announce one retry layer of three tries in all", async () => {
+  it("gives finish, measure and announce one retry layer of three tries in all", async () => {
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
     const step = new FakeStep();
@@ -146,6 +149,7 @@ describe("an upload that finishes", () => {
 
     expect(STEP_RETRIES).toEqual({ limit: 2, delay: "5 seconds", backoff: "exponential" });
     expect(step.call("finish")?.config?.retries).toEqual(STEP_RETRIES);
+    expect(step.call("measure")?.config?.retries).toEqual(STEP_RETRIES);
     expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
   });
 
@@ -188,6 +192,154 @@ describe("an upload that finishes", () => {
 
     expect(messages()).toHaveLength(2);
     expect(messages()[1]?.dedupeKey).toBe(messages()[0]?.dedupeKey);
+  });
+});
+
+/** A film as ffprobe reports it. */
+const FILM: ProbeReport = {
+  durationSeconds: 12.5,
+  streams: [{ index: 0, codecType: "video", codecName: "h264", width: 1920, height: 1080, attachedPic: false }],
+};
+/** A film's container holding only sound. */
+const SOUND_ONLY: ProbeReport = {
+  durationSeconds: 3.5,
+  streams: [{ index: 0, codecType: "audio", codecName: "aac", width: null, height: null, attachedPic: false }],
+};
+const COVER_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+
+// inner#2379: a container that did not start is not a file without numbers.
+describe("a media read that goes wrong", () => {
+  /**
+   * Finish one mp4 whose media is read by the given container.
+   * @param media - The container namespace.
+   * @param over - Other params.
+   * @returns The steps and the written messages.
+   */
+  async function finishFilm(media: unknown, over: (key: string) => Partial<UploadFinishParams> = () => ({})): Promise<{ step: FakeStep; key: string }> {
+    const wf = workflowEnv({ MEDIA: media });
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const step = new FakeStep();
+    await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held, { coverKey: held.storageKey.replace(".mp4", "_cover.png"), ...over(held.storageKey) }), await expectedInstanceId("up", held.storageKey)),
+      step as never,
+    );
+    return { step, key: held.storageKey };
+  }
+
+  it.each([1, 2])("is read again after %i containers did not start, and the message is complete", async (times) => {
+    const run = containerFailingFirst(times, containerAnswering(FILM, COVER_BYTES));
+
+    const { step, key } = await finishFilm(run.media);
+
+    expect(step.call("finish")?.attempts).toBe(1);
+    expect(step.call("measure")?.attempts).toBe(times + 1);
+    expect(messages()).toHaveLength(1);
+    expect(messages()[0]?.body).toMatchObject({
+      status: "done",
+      report: { width: 1920, height: 1080, durationSeconds: 12.5, mediaRead: "read", cover: { storageKey: key.replace(".mp4", "_cover.png") } },
+    });
+    expect(completionMessageSchema.safeParse(messages()[0]?.body).success).toBe(true);
+  });
+
+  it("still finishes the upload, saying the read is owed, once three tries failed", async () => {
+    const run = containerFailingFirst(Infinity, containerAnswering(FILM, COVER_BYTES));
+
+    const { step, key } = await finishFilm(run.media);
+
+    expect(run.asks).toBe(3);
+    expect(step.names()).toEqual(["finish", "measure", "announce"]);
+    expect(messages()[0]?.body).toMatchObject({
+      status: "done",
+      report: { storageKey: key, sha256: await storedHash(key), width: null, height: null, durationSeconds: null, cover: null, mediaRead: "failed" },
+    });
+  });
+
+  it("asks a container once about a file nothing can read, which settles it", async () => {
+    const run = containerFailingFirst(0, containerAnswering(NOTHING_FOUND, null));
+
+    const { step } = await finishFilm(run.media);
+
+    expect(run.asks).toBe(1);
+    expect(step.call("measure")?.attempts).toBe(1);
+    expect(messages()[0]?.body).toMatchObject({
+      status: "done",
+      report: { contentType: "video/mp4", width: null, durationSeconds: null, mediaRead: "read" },
+    });
+  });
+
+  it("registers a film's container holding only sound as audio, and starts its waveform", async () => {
+    const wf = workflowEnv({ MEDIA: containerFailingFirst(1, containerAnswering(SOUND_ONLY, null)).media });
+    const held = await sendParts(wf.env, { sample: "mp4AudioOnly", contentType: "video/mp4", ext: "mp4" });
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), new FakeStep() as never);
+
+    expect(messages()[0]?.body).toMatchObject({ report: { contentType: "audio/mp4", durationSeconds: 3.5 } });
+    expect(wf.peaks.created[0]?.params).toMatchObject({ contentType: "audio/mp4" });
+  });
+
+  it("reads again when the cover it cut could not be stored", async () => {
+    let refusals = 1;
+    const coverPutFailsOnce = {
+      ...bucketMethods(),
+      put: (key: string, ...rest: unknown[]) =>
+        key.endsWith("_cover.png") && refusals-- > 0
+          ? Promise.reject(new Error("R2 is unreachable"))
+          : (env.BUCKET.put as (...args: unknown[]) => unknown)(key, ...rest),
+    };
+    const run = containerAnswering(FILM, COVER_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const step = new FakeStep();
+
+    await runUploadFinish(
+      { ...wf.env, BUCKET: coverPutFailsOnce as never },
+      eventFor(paramsFor(held, { coverKey: held.storageKey.replace(".mp4", "_cover.png") }), await expectedInstanceId("up", held.storageKey)),
+      step as never,
+    );
+
+    expect(step.call("measure")?.attempts).toBe(2);
+    expect(messages()[0]?.body).toMatchObject({ report: { mediaRead: "read", cover: { contentType: "image/png" } } });
+  });
+
+  it("reads an avatar's numbers again, and writes no second message once three tries failed", async () => {
+    const recovers = containerFailingFirst(2, containerAnswering(STILL, null, PREVIEW_BYTES));
+    const never = containerFailingFirst(Infinity, containerAnswering(STILL, null, PREVIEW_BYTES));
+    for (const { media } of [recovers, never]) {
+      const wf = workflowEnv({ MEDIA: media });
+      const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+      await runUploadFinish(wf.env, eventFor(paramsFor(held, { deferMediaRead: true }), await expectedInstanceId("up", held.storageKey)), new FakeStep() as never);
+    }
+
+    expect(messages().map((m) => m.body.kind)).toEqual(["upload_finished", "upload_media", "upload_finished"]);
+    expect(messages()[1]?.body).toMatchObject({ media: { width: 1200, height: 800 } });
+  });
+});
+
+/** The bucket's methods, bound, for a case that replaces one of them. */
+function bucketMethods(): Record<string, unknown> {
+  return {
+    get: env.BUCKET.get.bind(env.BUCKET),
+    head: env.BUCKET.head.bind(env.BUCKET),
+    put: env.BUCKET.put.bind(env.BUCKET),
+    createMultipartUpload: env.BUCKET.createMultipartUpload.bind(env.BUCKET),
+    resumeMultipartUpload: env.BUCKET.resumeMultipartUpload.bind(env.BUCKET),
+  };
+}
+
+describe("an upload that is no media (inner#2379)", () => {
+  it("is not measured, and says nothing about a media read", async () => {
+    const run = containerFailingFirst(0, containerAnswering(NOTHING_FOUND, null));
+    const wf = workflowEnv({ MEDIA: run.media });
+    const held = await sendParts(wf.env, { sample: "glb", contentType: "model/gltf-binary", ext: "glb" });
+    const step = new FakeStep();
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
+
+    expect(step.names()).toEqual(["finish", "announce"]);
+    expect(run.asks).toBe(0);
+    expect(messages()[0]?.body).toMatchObject({ status: "done", report: { contentType: "model/gltf-binary" } });
+    expect(messages()[0]?.body.report).not.toHaveProperty("mediaRead");
   });
 });
 
@@ -372,7 +524,7 @@ describe("an audio upload", () => {
 
     await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
 
-    expect(step.names()).toEqual(["finish", "announce", "start-peaks"]);
+    expect(step.names()).toEqual(["finish", "measure", "announce", "start-peaks"]);
     expect(step.call("start-peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(wf.peaks.created.map((c) => c.id)).toEqual([await expectedInstanceId("pk", held.storageKey)]);
     expect(wf.peaks.created[0]?.params).toMatchObject({ storageKey: held.storageKey, budgetMs: 7_200_000 });

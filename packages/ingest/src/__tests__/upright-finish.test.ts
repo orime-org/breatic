@@ -28,13 +28,14 @@ import {
 import worker, { type Env } from "@ingest/index.js";
 import { writeUpright } from "@ingest/media-container.js";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
-import { finishUpload, limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
+import { limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { openForTest } from "./helpers/open-upload.js";
 import { answerWith, stubFetch } from "./helpers/fetch-stub.js";
+import { finishAndMeasure } from "./helpers/finish-and-measure.js";
 
 let seq = 0;
 
@@ -234,7 +235,7 @@ async function finish(
     deadlineAt?: number | null;
   } = {},
 ): Promise<FinishOutcome> {
-  return finishUpload(
+  return finishAndMeasure(
     {
       ...env,
       ...(run.media !== undefined && { MEDIA: run.media }),
@@ -538,7 +539,7 @@ describe("a picture fetched from a link", () => {
 
     const pulled = await pullIntoUpload(e, ticket, "https://provider.test.example/out.jpg");
     if (!pulled.ok) throw new Error(`pull failed: ${pulled.code}`);
-    const outcome = await finishUpload(e, {
+    const outcome = await finishAndMeasure(e, {
       storageKey,
       uploadId: pulled.uploadId,
       contentType: pulled.contentType,

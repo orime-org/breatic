@@ -27,6 +27,7 @@ import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { announce } from "@ingest/workflows/announce.js";
 import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import { head } from "../../__tests__/helpers/encoder-heads.js";
+import { containerAnswering, containerFailingFirst } from "../../__tests__/helpers/stand-in-container.js";
 import { FakeStep, eventFor } from "./helpers/fake-step.js";
 import { expectedInstanceId } from "./helpers/fake-workflow.js";
 import { PART_SIZE, storedHash, workflowEnv } from "./helpers/workflow-env.js";
@@ -102,7 +103,7 @@ afterEach(() => {
 });
 
 describe("a link that is pulled and stored", () => {
-  it("runs fetch, finish, announce, with fetch never retried and the others tried three times in all", async () => {
+  it("runs fetch, finish, measure, announce, with fetch never retried and the others tried three times in all", async () => {
     serve(200, head("png"));
     const wf = workflowEnv();
     const { params, storageKey } = paramsFor();
@@ -110,7 +111,7 @@ describe("a link that is pulled and stored", () => {
 
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
 
-    expect(step.names()).toEqual(["fetch", "finish", "announce"]);
+    expect(step.names()).toEqual(["fetch", "finish", "measure", "announce"]);
     expect(step.call("fetch")?.config?.retries?.limit).toBe(0);
     expect(step.call("finish")?.config?.retries).toEqual(STEP_RETRIES);
     expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
@@ -185,6 +186,32 @@ describe("a link that is pulled and stored", () => {
 
 // inner#2048 (ingest completion design 4.15, F15): a pull for a planned tool's model step carries the step it lands on;
 // the instance writes it into its message unchanged, a refusal included, so the pull loop knows which step to write.
+// inner#2379: a pasted link's or a generation's picture gets the same retries an upload's does.
+describe("a media read that goes wrong after a pull", () => {
+  /** A 1200x800 still picture as ffprobe reports it. */
+  const STILL = {
+    durationSeconds: null,
+    streams: [{ index: 0, codecType: "video" as const, codecName: "png", width: 1200, height: 800, attachedPic: false }],
+  };
+
+  it.each([
+    [2, { width: 1200, height: 800, mediaRead: "read" }],
+    [Infinity, { width: null, height: null, mediaRead: "failed" }],
+  ])("after %s containers that did not start reports %o", async (times, expected) => {
+    serve(200, head("png"));
+    const run = containerFailingFirst(times, containerAnswering(STILL, null));
+    const wf = workflowEnv({ MEDIA: run.media });
+    const { params, storageKey } = paramsFor();
+    const step = new FakeStep();
+
+    await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
+
+    expect(step.call("finish")?.attempts).toBe(1);
+    expect(run.asks).toBe(3);
+    expect(announced.mock.calls.map((call) => call[1])).toMatchObject([{ body: { status: "done", report: expected } }]);
+  });
+});
+
 describe("a pull for a model step writes the step it lands on into its message", () => {
   const STEP_OUTPUT = { kind: "derived", taskId: "0198f0c2-aaaa-7c3d-8e4f-5a6b7c8d9e01", stepId: "0198f0c2-bbbb-7c3d-8e4f-5a6b7c8d9e02" } as const;
   const QUEUE_WAITER = { queue: "tasks", jobId: STEP_OUTPUT.taskId };
@@ -228,7 +255,7 @@ describe("a pull for a model step writes the step it lands on into its message",
 
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
 
-    expect(step.names()).toEqual(["fetch", "finish", "announce"]);
+    expect(step.names()).toEqual(["fetch", "finish", "measure", "announce"]);
   });
 });
 

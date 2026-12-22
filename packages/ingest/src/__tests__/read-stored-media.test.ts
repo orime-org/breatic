@@ -388,9 +388,9 @@ describe("a read that asks for peaks", () => {
     expect(await env.BUCKET.head(peaksKeyFor(storageKey))).toBeNull();
   });
 
-  // A read that came back empty says nothing about the audio: the ledger
-  // filed it as audio, so the job is told to try again.
-  it("answers failed when an audio object's read came back with nothing found", async () => {
+  // The container answered: the file itself holds nothing to read, which a
+  // second read finds again (inner#2379).
+  it("answers none when an audio object's read came back with nothing found", async () => {
     const storageKey = await storedSong();
     const run = containerAnswering({ durationSeconds: null, streams: [] }, null, null, PEAKS_BYTES);
 
@@ -400,7 +400,7 @@ describe("a read that asks for peaks", () => {
       run.media,
     );
 
-    expect(await response.json()).toMatchObject({ peaks: "failed" });
+    expect(await response.json()).toMatchObject({ peaks: "none" });
   });
 
   it("answers none for an object with no sound to read", async () => {

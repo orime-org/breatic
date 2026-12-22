@@ -69,14 +69,47 @@ export const SERVE_OBJECT = "serveObject";
 const PROBEABLE = /^(?:image|video|audio)\//;
 
 /**
+ * Whether an object of this type has media numbers to read.
+ * @param contentType - What the stored bytes read as.
+ * @returns True for a picture, a video and audio.
+ */
+export function isMedia(contentType: string): boolean {
+  return PROBEABLE.test(contentType);
+}
+
+/**
  * What one read answered, and why there is no answer when there is none:
  * `not_media` (nothing to ask about), `unfinished` (the deadline came first),
  * `start_failed` (the container could not be reached), `refused` (it answered
- * with an error status).
+ * with an error status, or its answer broke off).
  */
 export type MediaRead = ProbeAnswer & {
   missed?: "not_media" | "unfinished" | "start_failed" | "refused";
 };
+
+/** How much of a refused answer is written down. */
+const DETAIL_CHARS = 500;
+
+/**
+ * Why a read was refused, for the log (inner#2379): the container could not be
+ * started, there was none to give, it went away in the middle, or our own code
+ * in it failed. The platform answers in the container's place with the fixed
+ * texts of `@cloudflare/containers` 0.3.7 (`dist/lib/container.js:874-975`);
+ * any other 500 is our container's own (`container/route-listener.ts`).
+ * @param status - The answer's status.
+ * @param detail - Its text.
+ * @returns The reason.
+ */
+function refusalReason(
+  status: number,
+  detail: string,
+): "not_started" | "no_instance" | "disconnected" | "container_error" | "other" {
+  if (status === 503 || status === 429) return "no_instance";
+  if (status !== 500) return "other";
+  if (detail.startsWith("Failed to start container")) return "not_started";
+  if (detail.startsWith("Container suddenly disconnected") || detail.startsWith("Error proxying request to container")) return "disconnected";
+  return "container_error";
+}
 
 /** What the deadline resolves with, telling it apart from what a run answers. */
 const UNFINISHED = Symbol("unfinished");
@@ -132,7 +165,7 @@ export async function readMediaWith(
   instance: MediaReader,
   about: Parameters<typeof readMediaAtEdge>[1],
 ): Promise<MediaRead> {
-  if (!PROBEABLE.test(about.contentType)) return { ...UNREAD_ANSWER, missed: "not_media" };
+  if (!isMedia(about.contentType)) return { ...UNREAD_ANSWER, missed: "not_media" };
   const left = about.deadlineAt - Date.now();
   if (left <= 0) return { ...UNREAD_ANSWER, missed: "unfinished" };
   const asked: ProbeRequest = {
@@ -188,11 +221,21 @@ export async function readMediaWith(
   }
   if (answered === null) return { ...UNREAD_ANSWER, missed: "start_failed" };
   if (!answered.ok) {
+    const detail = (await answered.text().catch(() => "")).slice(0, DETAIL_CHARS);
     noteFailure("ingest_media_read_refused", {
       storageKey: about.storageKey,
       status: answered.status,
+      reason: refusalReason(answered.status, detail),
+      detail,
     });
     return { ...UNREAD_ANSWER, missed: "refused" };
   }
-  return readProbeAnswer(answered);
+  const read = await readProbeAnswer(answered);
+  if (read.answered) return read;
+  noteFailure("ingest_media_read_refused", {
+    storageKey: about.storageKey,
+    status: answered.status,
+    reason: "disconnected",
+  });
+  return { ...read, missed: "refused" };
 }

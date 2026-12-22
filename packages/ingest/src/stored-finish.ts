@@ -3,9 +3,9 @@
 
 /**
  * Finishing stored bytes (inner#2072 design 4.6): assemble the multipart upload,
- * hash what landed, read its type off the bytes, turn a tagged picture
- * upright, and measure it. The up_ instance's `finish` step and the ft_
- * instance's `finish` step both end here, so what the ledger records is
+ * hash what landed, read its type off the bytes and turn a tagged picture
+ * upright; and measuring what was finished. The up_ and the ft_ instance's
+ * `finish` and `measure` steps both end here, so what the ledger records is
  * computed the same way over the stored object whichever way the bytes
  * arrived.
  */
@@ -78,22 +78,16 @@ export function refusal(code: IngestFailureCode, message: string, status: number
  * @param upload - What was written.
  * @param upload.storageKey - The key it was written to.
  * @param upload.uploadId - R2's id for the multipart upload, or null for an
- *   empty pulled source, which stands whole and is only measured.
+ *   empty pulled source, which stands whole.
  * @param upload.contentType - What the ticket signed for these bytes.
  * @param upload.parts - Every part R2 accepted.
- * @param upload.coverKey - Where to write a cut frame, when the caller wants
- *   one. Derived by the caller from the object's own key; whether the medium
- *   has a frame worth showing is judged here, off the type the object was
- *   stored under, because the lane that takes an address does not know that
- *   type until the transfer has already happened.
- * @param upload.deadlineAt - When the upload's task runs out, which every
- *   container run is held to, or null when the caller named none.
+ * @param upload.deadlineAt - When the upload's task runs out, which turning a
+ *   picture upright is held to, or null when the caller named none.
  * @param upload.limits - What a picture with an EXIF orientation is turned
  *   upright under, or null when the caller named none.
- * @param upload.deferMediaRead - True when the caller reads the numbers later,
- *   so no container is started here. A picture that has to be turned upright
- *   is turned all the same.
- * @returns What was measured, or why this could not finish.
+ * @returns The hash, size and type, with the numbers only of a picture turned
+ *   upright ({@link measureMedia} reads every other's), or why this could not
+ *   finish.
  */
 export async function finishUpload(
   env: PlatformEnv,
@@ -103,10 +97,8 @@ export async function finishUpload(
     uploadId: string | null;
     contentType: string;
     parts: RecordedPart[];
-    coverKey?: string;
     deadlineAt: number | null;
     limits: MediaLimits | null;
-    deferMediaRead?: boolean;
   },
 ): Promise<FinishOutcome> {
   const { storageKey, uploadId, parts } = upload;
@@ -132,30 +124,24 @@ export async function finishUpload(
 
 /**
  * Finish an object that already stands whole at its key: hash it, read its
- * type off the bytes, turn a tagged picture upright, and measure it. An
- * upload's or a pulled link's multipart object reaches this once assembled;
- * an AIGC output once written.
+ * type off the bytes and turn a tagged picture upright.
  * @param env - The Worker's bindings.
  * @param stored - The object.
  * @param stored.storageKey - Its key.
  * @param stored.contentType - The type it was stored under.
  * @param stored.sizeBytes - Its size.
- * @param stored.coverKey - Where to write a cut frame, when wanted.
- * @param stored.deadlineAt - The deadline every container run is held to.
+ * @param stored.deadlineAt - The deadline the upright turn is held to.
  * @param stored.limits - The upright limits.
- * @param stored.deferMediaRead - True when the numbers are read later.
  * @returns What was measured, or why this could not finish.
  */
-export async function finishStored(
+async function finishStored(
   env: PlatformEnv,
   stored: {
     storageKey: string;
     contentType: string;
     sizeBytes: number;
-    coverKey?: string;
     deadlineAt: number | null;
     limits: MediaLimits | null;
-    deferMediaRead?: boolean;
   },
 ): Promise<FinishOutcome> {
   const { storageKey, contentType, sizeBytes, deadlineAt } = stored;
@@ -256,33 +242,15 @@ export async function finishStored(
     } };
   }
 
-  // Read after the object stands, and never allowed to unmake it. The three
-  // above are what the ledger keys on, charges for and serves; what follows
-  // decides whether a node shows a resolution and a poster, so a container
-  // that could not answer leaves a stored, hashed object alone.
-  // One guard over the whole read rather than one per call inside it: what
-  // this step decides is whether a node shows a resolution and a poster, so
-  // every way it can go wrong has the same answer, and a way added later is
-  // covered without being found first.
-  const measured = stored.deferMediaRead === true
-    ? { media: NO_MEASUREMENT, cover: null, contentType: storedType }
-    : (await measureMedia(env, {
-      storageKey,
-      contentType: storedType,
-      deadlineAt,
-      ...(stored.coverKey !== undefined && { coverKey: stored.coverKey }),
-    }).catch(noted("ingest_media_measure_failed", { storageKey }))) ??
-    { media: NO_MEASUREMENT, cover: null, contentType: storedType };
-
   // The caller took the permission to finish this key before it asked, and it
   // is the caller that records the outcome — this Worker reaches nothing but
   // its own container and remembers nothing.
   return { ok: true, measurements: {
     sha256,
     sizeBytes: sizeBytes,
-    contentType: measured.contentType,
-    ...measured.media,
-    cover: measured.cover,
+    contentType: storedType,
+    ...NO_MEASUREMENT,
+    cover: null,
     upright: null,
   } };
 }
@@ -410,8 +378,11 @@ interface StoredCover {
  * @param about.storageKey - The object to read.
  * @param about.contentType - What the stored bytes read as.
  * @param about.coverKey - Where a cut frame goes, when one was asked for.
- * @param about.deadlineAt - When the task runs out, or null when unnamed.
- * @returns The numbers and the cover, each absent when there is none.
+ * @param about.deadlineAt - When the task runs out.
+ * @returns The numbers and the cover, each absent when the file holds none.
+ * @throws {Error} When the container did not answer or the cover it cut could
+ *   not be stored. Neither says anything about the file, so the step that
+ *   measures tries again (inner#2379).
  */
 export async function measureMedia(
   env: PlatformEnv,
@@ -419,7 +390,7 @@ export async function measureMedia(
     storageKey: string;
     contentType: string;
     coverKey?: string;
-    deadlineAt: number | null;
+    deadlineAt: number;
   },
 ): Promise<MediaAnswer> {
   // Asked unconditionally, and judged by what comes back. A delivery that
@@ -433,13 +404,6 @@ export async function measureMedia(
     if (standing !== null && hasCoverFrame(standing.contentType)) return standing;
   }
 
-  // No deadline named, no run: the request that starts one carries the
-  // instant it is held to, so a body without it is a caller that cannot be
-  // waited on.
-  if (about.deadlineAt === null) {
-    noteFailure("ingest_media_deadline_missing", { storageKey: about.storageKey });
-    return { media: NO_MEASUREMENT, cover: null, contentType: about.contentType };
-  }
   const read = await readMediaAtEdge(env, {
     storageKey: about.storageKey,
     contentType: about.contentType,
@@ -449,6 +413,7 @@ export async function measureMedia(
     wantPreview: wantsPreview(about.contentType, coverKey),
     deadlineAt: about.deadlineAt,
   });
+  if (!read.answered) throw new Error(`media_read_missed: ${read.missed ?? "unread"}`);
   const contentType = typeCorrectedByReport(about.contentType, read.report);
   const media = mediaNumbersFor(contentType, read.report);
   const cover =
@@ -533,8 +498,7 @@ function numberOrNull(written: string | undefined): number | null {
  * Store the frame the container cut, and measure it.
  *
  * A cover is its own asset with its own row, so it carries its own hash and
- * size. Failing to store one is not the upload's failure: the video stands and
- * is shown without a poster.
+ * size.
  * The numbers ride along on the object. A re-delivery of this finish reads
  * them back off it, which is how it answers what this run answered without
  * running the container again.
@@ -544,7 +508,8 @@ function numberOrNull(written: string | undefined): number | null {
  * @param media - What the same container run measured.
  * @param contentType - What this upload settled as, which a re-delivery reads
  *   back off the frame.
- * @returns What was stored, or null when it could not be.
+ * @returns What was stored.
+ * @throws {Error} When it could not be stored.
  */
 async function settleCover(
   env: PlatformEnv,
@@ -552,7 +517,7 @@ async function settleCover(
   bytes: Uint8Array,
   media: MediaMetadata,
   contentType: string,
-): Promise<StoredCover | null> {
+): Promise<StoredCover> {
   const frame = pngSize(bytes);
   const stored = await storeWholeObject(
     env.store,
@@ -570,8 +535,7 @@ async function settleCover(
       // alongside them.
       sourcetype: contentType,
     },
-  ).catch(noted("ingest_cover_store_failed", { coverKey }));
-  if (stored === null) return null;
+  );
   return {
     storageKey: coverKey,
     contentType: COVER_CONTENT_TYPE,
@@ -620,9 +584,9 @@ export function foundNothing(report: ProbeReport): boolean {
  * @param read.report - What ffprobe found.
  * @param read.peaks - The peaks it read, when it read them.
  * @returns What became of them: `none` for an object read as not audio with
- *   a length (no sound, a picture of its own, or no length), `failed` for audio
- *   with a length that came back without peaks and for a read that found
- *   nothing, which the pk_ instance's step tries again.
+ *   a length (no sound, a picture of its own, no length, or nothing to read at
+ *   all), `failed` for audio with a length that came back without peaks, which
+ *   the pk_ instance's step tries again.
  */
 export async function peaksOutcome(
   env: PlatformEnv,
@@ -633,9 +597,7 @@ export async function peaksOutcome(
   if (standing) return "existing";
   if (!read.answered) return "failed";
   if (read.peaks === null) {
-    return foundNothing(read.report) || peaksSampleCount({ wantPeaks: true, report: read.report }) !== null
-      ? "failed"
-      : "none";
+    return peaksSampleCount({ wantPeaks: true, report: read.report }) !== null ? "failed" : "none";
   }
   return (await storePeaks(env, storageKey, read.peaks)) ? "generated" : "failed";
 }
@@ -665,41 +627,6 @@ export async function previewOutcome(
     return foundNothing(read.report) || hasPreviewableFrame(read.report) ? "failed" : "none";
   }
   return (await storePreview(env, storageKey, read.preview)) ? "generated" : "failed";
-}
-
-/** What a deferred media read found: the numbers, and what became of the preview. */
-export interface DeferredMediaRead {
-  media: MediaMetadata;
-  preview: PreviewOutcome | null;
-}
-
-/**
- * Read the numbers of an avatar or a cover finished without them (#299), and
- * cut a picture's display preview while the container is up.
- * @param env - The Worker's bindings.
- * @param about - The stored object.
- * @param about.storageKey - Its key.
- * @param about.contentType - The type the finish read off its bytes.
- * @param about.deadlineAt - When the upload's task runs out.
- * @returns The numbers, each one the read could not answer as null.
- */
-export async function readDeferredMedia(
-  env: PlatformEnv,
-  about: { storageKey: string; contentType: string; deadlineAt: number },
-): Promise<DeferredMediaRead> {
-  const askedForPreview = about.contentType.startsWith("image/");
-  const standing = askedForPreview && (await env.store.head(previewKeyFor(about.storageKey))) !== null;
-  const read = await readMediaAtEdge(env, {
-    storageKey: about.storageKey,
-    contentType: about.contentType,
-    wantCover: false,
-    wantPreview: askedForPreview && !standing,
-    wantPeaks: false,
-    deadlineAt: about.deadlineAt,
-  });
-  const media = mediaNumbersFor(typeCorrectedByReport(about.contentType, read.report), read.report);
-  const preview = askedForPreview ? await previewOutcome(env, about.storageKey, standing, read) : null;
-  return { media, preview };
 }
 
 /**
