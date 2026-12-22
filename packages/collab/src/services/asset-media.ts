@@ -13,63 +13,35 @@
  */
 
 import * as Y from "yjs";
-import { CANVAS_NODES_KEY, type AssetMediaEvent, type AssetMediaFacts, type NodeResultCell } from "@breatic/shared";
-
-/** Each fact, and the node field that holds it. */
-const NODE_FIELDS = [
-  ["coverUrl", "coverUrl"],
-  ["width", "mediaWidth"],
-  ["height", "mediaHeight"],
-  ["duration", "duration"],
-] as const satisfies ReadonlyArray<readonly [keyof AssetMediaFacts, string]>;
+import { CANVAS_NODES_KEY, NODE_MEDIA_KEYS, nodeMediaEntries, type AssetMediaEvent, type AssetMediaFacts, type NodeResultCell } from "@breatic/shared";
 
 /** Every node field such a write can change. */
-const FILLED_KEYS: ReadonlySet<string | null> = new Set([...NODE_FIELDS.map(([, key]) => key), "results"]);
+const FILLED_KEYS: ReadonlySet<string | null> = new Set([...NODE_MEDIA_KEYS, "results"]);
 
 /**
  * Fill what a read found into every node, and every result cell, that holds the file and lacks it.
  * @param doc - The canvas document, inside the writer's transaction.
  * @param event - The file's address and what the read found.
+ * @param event.content - The address.
+ * @param event.media - What the read found.
  */
-export function fillAssetMedia(doc: Y.Doc, event: Pick<AssetMediaEvent, "content" | "media">): void {
+export function fillAssetMedia(doc: Y.Doc, { content, media }: Pick<AssetMediaEvent, "content" | "media">): void {
+  const fields = nodeMediaEntries({ ...media, mimeType: null, size: null }).filter(([, value]) => value !== null);
+  const facts = Object.entries(media).filter(([, value]) => value !== null) as Array<[keyof AssetMediaFacts, string | number]>;
   doc.getMap(CANVAS_NODES_KEY).forEach((node) => {
     const data = node instanceof Y.Map ? node.get("data") : undefined;
     if (!(data instanceof Y.Map)) return;
-    if (data.get("content") === event.content) {
-      for (const [fact, key] of NODE_FIELDS) {
-        const value = event.media[fact];
-        if (value !== null && (data.get(key) ?? null) === null) data.set(key, value);
-      }
+    if (data.get("content") === content) {
+      for (const [key, value] of fields) if ((data.get(key) ?? null) === null) data.set(key, value);
     }
     const cells = data.get("results") as NodeResultCell[] | undefined;
-    if (cells?.some((cell) => lacks(cell, event))) {
-      data.set("results", cells.map((cell) => (lacks(cell, event) ? { ...cell, result: { ...cell.result, ...missing(cell, event) } } : cell)));
-    }
+    const filled = cells?.map((cell) => {
+      if (cell.status !== "done" || cell.result.content !== content) return cell;
+      const missing = facts.filter(([fact]) => (cell.result[fact] ?? null) === null);
+      return missing.length === 0 ? cell : { ...cell, result: { ...cell.result, ...Object.fromEntries(missing) } };
+    });
+    if (filled?.some((cell, at) => cell !== cells?.[at])) data.set("results", filled);
   });
-}
-
-/** A result cell that was delivered. */
-type DoneCell = Extract<NodeResultCell, { status: "done" }>;
-
-/**
- * The facts a cell holding the file has none of.
- * @param cell - The cell.
- * @param event - The file's address and what the read found.
- * @returns Those facts.
- */
-function missing(cell: DoneCell, event: Pick<AssetMediaEvent, "media">): Partial<AssetMediaFacts> {
-  return Object.fromEntries(NODE_FIELDS.flatMap(([fact]) =>
-    event.media[fact] !== null && (cell.result[fact] ?? null) === null ? [[fact, event.media[fact]]] : []));
-}
-
-/**
- * Whether a cell holds the file and lacks something the read found.
- * @param cell - The cell.
- * @param event - The file's address and what the read found.
- * @returns True when there is something to fill.
- */
-function lacks(cell: NodeResultCell, event: Pick<AssetMediaEvent, "content" | "media">): cell is DoneCell {
-  return cell.status === "done" && cell.result.content === event.content && Object.keys(missing(cell, event)).length > 0;
 }
 
 /**
