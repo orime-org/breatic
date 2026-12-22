@@ -21,6 +21,7 @@ import {
   localParamLabelKey,
   outputsOf,
   noteKeyOf,
+  paramsOf,
   pickedCellsOf,
   placeholderKeyOf,
   promptOf,
@@ -507,7 +508,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
   const rightControls = visibleControls.filter((control) => !leftControls.includes(control) && !wayControls.includes(control));
   // The names this tool gives its params in place of the generation panel's (inner#2467).
   const paramLabelKeys = isModelTool(spec)
-    ? Object.fromEntries(spec.params.flatMap((param) => (param.labelKey === undefined ? [] : [[param.key, param.labelKey]])))
+    ? Object.fromEntries(paramsOf(spec, params).flatMap((param) => (param.labelKey === undefined ? [] : [[param.key, param.labelKey]])))
     : undefined;
   /**
    * The model's controls, drawn on the source.

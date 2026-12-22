@@ -60,9 +60,9 @@ describe("tools whose one node takes every result", () => {
     expect(toolParamKeys(series)).toEqual(["max_images", "aspect_ratio", "resolution"]);
   });
 
-  it("holds the group edit's count and its references together to 14, one of the model's 15 being the source", () => {
+  it("has the group edit's count share its cap with the references", () => {
     const count = modelTool("image.series").params.find((param) => param.key === "max_images");
-    expect(count?.sharesCap).toEqual({ slot: "references", total: 14 });
+    expect(count?.sharesCap).toBe("references");
   });
 
   it("takes the ratio from the source unless the user picks one, so the request may carry it", () => {

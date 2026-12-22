@@ -189,13 +189,12 @@ describe("model tools against the catalog", () => {
 
   // inner#2467: a setting that shares its cap with a slot counts up to what the slot's own cap leaves it at least one of.
   it("leaves every setting that shares its cap with a slot at least its minimum when the slot is full", () => {
-    const sharing = modelTools.flatMap((tool) => (isModelTool(tool) ? tool.params.flatMap((param) => (param.sharesCap === undefined ? [] : [{ tool, key: param.key, cap: param.sharesCap }])) : []));
+    const sharing = modelTools.flatMap((tool) => (isModelTool(tool) ? tool.params.flatMap((param) => (param.sharesCap === undefined ? [] : [{ tool, key: param.key, shared: param.sharesCap }])) : []));
     expect(sharing.map(({ tool, key }) => `${tool.id}.${key}`)).toEqual(["image.series.max_images"]);
-    for (const { tool, key, cap } of sharing) {
+    for (const { tool, key, shared } of sharing) {
       const params = catalog().get(modelOf(tool)!)!.params ?? {};
-      const slot = tool.slots.find((each) => each.key === cap.slot)!;
-      expect(params[key]?.max).toBe(cap.total);
-      expect(cap.total - (params[slot.param]?.max_items ?? Infinity)).toBeGreaterThanOrEqual(params[key]?.min ?? Infinity);
+      const slot = tool.slots.find((each) => each.key === shared)!;
+      expect((params[key]?.max ?? 0) - (params[slot.param]?.max_items ?? Infinity)).toBeGreaterThanOrEqual(params[key]?.min ?? Infinity);
     }
   });
 

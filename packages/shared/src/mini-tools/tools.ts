@@ -430,7 +430,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     guide: "makes a set of up to fourteen pictures that belong together from this one and what you write, with other pictures as references",
     icon: "Images",
     // The model takes 15 pictures, given and made together: the source is one of them.
-    params: [{ key: "max_images", sharesCap: { slot: "references", total: 14 } }, { key: "aspect_ratio" }, { key: "resolution" }],
+    params: [{ key: "max_images", sharesCap: "references" }, { key: "aspect_ratio" }, { key: "resolution" }],
     slots: [{ ...slot("image.series", "references", "reference_images", "image", true), titleKey: key("image.series", "slotTitle") }],
     outputs: [{ modality: "image", namePrefix: "SERIES", every: true }],
     sourceParam: "images",

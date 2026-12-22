@@ -248,10 +248,10 @@ export interface MiniToolModelParam {
   /** The message key of its name in this tool's panel, when it is not the name the generation panel gives the param. */
   readonly labelKey?: string;
   /**
-   * Present on a count that shares its cap with the media picked in a slot: each pick takes one off the most it can be,
-   * and a value past that is sent as the most it can be (inner#2467). `total` is the param's own maximum in the catalog.
+   * On a count that shares its catalog maximum with the media picked in a slot, that slot: each pick takes one off the
+   * most it can be, and a value past that is sent as the most it can be (inner#2467).
    */
-  readonly sharesCap?: { readonly slot: string; readonly total: number };
+  readonly sharesCap?: string;
   /**
    * How the panel draws the param, when not by its declaration: `swatches` a
    * row of colours; `swatchCustom` the colour picked by hand, drawn as the

@@ -383,9 +383,12 @@ function OpenMiniToolPanel({
       isModelTool(spec) ? paramsOf(spec, params).flatMap((param) => (param.display === undefined ? [] : [[param.key, param.display]])) : [],
     );
     // A count that shares its cap with a slot's picks goes up to what they leave it.
-    const caps = new Map(isModelTool(spec) ? paramsOf(spec, params).map((param) => [param.key, sharedCapOf(param, slots)]) : []);
+    const own = new Map(isModelTool(spec) ? paramsOf(spec, params).map((param) => [param.key, param]) : []);
     const controls = controlsForKeys(entry, toolParamKeys(spec, params).filter((key) => !tiered.has(key)), display).map((control) => {
-      if (control.kind === 'range') return { ...control, max: caps.get(control.name) ?? control.max };
+      if (control.kind === 'range') {
+        const param = own.get(control.name);
+        return { ...control, max: (param === undefined ? undefined : sharedCapOf(param, control.max, slots)) ?? control.max };
+      }
       const held = control.kind === 'choice' ? blocked[control.name] : undefined;
       return held === undefined || control.kind !== 'choice'
         ? control
