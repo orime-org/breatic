@@ -8,6 +8,7 @@ export {
   TaskStatus,
   DEFAULT_API_PORT,
   DEFAULT_COLLAB_PORT,
+  CANVAS_PASTE_MAX_ADDRESSES,
   USER_LOOKUP_MAX_IDS,
 } from "@shared/constants/index.js";
 

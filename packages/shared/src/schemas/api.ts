@@ -26,6 +26,7 @@ import {
 
 import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
+import { CANVAS_PASTE_MAX_ADDRESSES } from "@shared/constants/canvas-paste.js";
 import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/output-count.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
@@ -1003,10 +1004,10 @@ export type PasteHistoryItem = z.infer<typeof pasteHistoryItemSchema>;
 export const canvasPasteSchema = z.object({
   project_id: z.string().uuid(),
   /** Stored addresses that are not one half of a pair, each once. */
-  urls: z.array(pasteAddressSchema).max(1000),
-  pairs: z.array(pastePairSchema).max(1000),
-  /** A copy records each result of its run, up to the largest output count (inner#2329). */
-  history: z.array(pasteHistoryItemSchema).max(1000 * Math.max(...OUTPUT_COUNTS)),
+  urls: z.array(pasteAddressSchema).max(CANVAS_PASTE_MAX_ADDRESSES),
+  pairs: z.array(pastePairSchema).max(CANVAS_PASTE_MAX_ADDRESSES),
+  /** One address can be the content of several copies, and a text copy names none. */
+  history: z.array(pasteHistoryItemSchema).max(CANVAS_PASTE_MAX_ADDRESSES * 4),
 });
 export type CanvasPasteInput = z.infer<typeof canvasPasteSchema>;
 
