@@ -64,8 +64,8 @@ describe("the tools whose one node takes every result", () => {
     });
   });
 
-  it("sends a group edit at four pictures, with no size while the ratio is unknown", () => {
-    expect(bodyOf(SERIES, { images: [IMAGE] }, "four seasons")).toEqual({ images: [IMAGE], max_images: 4, output_format: "png", prompt: "four seasons" });
+  it("sends a group edit at four pictures, as squares while the ratio is unknown", () => {
+    expect(bodyOf(SERIES, { images: [IMAGE] }, "four seasons")).toEqual({ images: [IMAGE], max_images: 4, output_format: "png", prompt: "four seasons", size: "2048*2048" });
   });
 
   it.each(Object.entries(SIZES).flatMap(([resolution, sizes]) => Object.entries(sizes).map(([ratio, size]) => [resolution, ratio, size] as const)))(
