@@ -106,12 +106,12 @@ export interface Vendor {
   routing?: (llm: LlmConfig, modelId: string, cheapest: boolean) => VendorOptions | undefined;
   /**
    * Its model list, read for which models take pictures, and each model's own endpoint list, read for the context
-   * window a turn can count on.
+   * window a turn can count on: over the backends `only` holds the model to, or all of them.
    */
   catalog?: {
     url: (decl: UpstreamDecl) => string;
     read: (body: unknown) => ReadonlyMap<string, boolean> | undefined;
-    contextWindow: { url: (decl: UpstreamDecl, modelId: string) => string; read: (body: unknown) => number | undefined };
+    contextWindow: { url: (decl: UpstreamDecl, modelId: string) => string; read: (body: unknown, only?: readonly string[]) => number | undefined };
   };
   /** The decisions endpoint (JEV) it serves. */
   decisions?: { model: string; url: (decl: UpstreamDecl) => string };
