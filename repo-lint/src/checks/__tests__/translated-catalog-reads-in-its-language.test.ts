@@ -1,8 +1,20 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { translatedCatalogReadsInItsLanguage } from "#repo-lint/checks/translated-catalog-reads-in-its-language";
 import { fakeContext } from "#repo-lint/__tests__/fake-context";
+
+/** The per-language kept words the check sees here, so no case depends on the real list. */
+const sameWords = vi.hoisted((): Record<string, ReadonlySet<string>> => ({}));
+
+vi.mock("#repo-lint/product-noun-denylist", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  KEPT_SAME_WORDS: sameWords,
+}));
+
+afterEach(() => {
+  for (const language of Object.keys(sameWords)) delete sameWords[language];
+});
 
 /**
  * Runs the check over one Simplified Chinese catalog.
@@ -291,6 +303,440 @@ describe("translated-catalog-reads-in-its-language (inner#2384)", () => {
       'locales/ja.json shot sets "0秒" tight',
       'locales/ja.json canvas.template.x.prompt sets "ン2" tight',
       'locales/ja.json canvas.template.x.prompt spaces "物 3"',
+    ]);
+  });
+});
+
+/** Catalog contents by path under locales/, without the extension; English is empty unless given. */
+type Catalogs = Record<string, unknown>;
+
+/**
+ * Runs the check over fixture catalogs.
+ * @param catalogs Catalog bodies by path under locales/, without the extension.
+ * @param others Other files, by repo-relative path.
+ * @returns The check's findings.
+ */
+function run(catalogs: Catalogs, others: Record<string, string> = {}): { file: string; message: string }[] {
+  const bodies = { en: {}, "agent-roles/en": {}, "template-styles/en": {}, ...catalogs };
+  const files = Object.fromEntries(Object.entries(bodies).map(([path, body]) => [`locales/${path}.json`, JSON.stringify(body)]));
+  return translatedCatalogReadsInItsLanguage.run(fakeContext({ "config/models/image/models.yaml": "models: []", ...files, ...others }));
+}
+
+/**
+ * Runs the check and says what each finding reports.
+ * @param catalogs Catalog bodies by path under locales/.
+ * @param others Other files, by repo-relative path.
+ * @returns The catalog and either the statement a finding opens with or "<key> is identical".
+ */
+function statements(catalogs: Catalogs, others?: Record<string, string>): string[] {
+  return run(catalogs, others).map(({ file, message }) => {
+    const catalog = file.replace(/^locales\/|\.json$/g, "");
+    const identical = /identical to (?:the )?English/i.test(message.split("Found: ")[0] ?? "");
+    return `${catalog} ${identical ? `${message.split(" ")[0] ?? ""} is identical` : (message.split(":")[0] ?? "")}`;
+  });
+}
+
+/**
+ * Runs the check and names the texts it reports, each once.
+ * @param catalogs Catalog bodies by path under locales/.
+ * @returns "<catalog> <key>" for every reported text.
+ */
+function texts(catalogs: Catalogs): string[] {
+  return [...new Set(run(catalogs).map(({ file, message }) => `${file.replace(/^locales\/|\.json$/g, "")} ${message.split(" ")[0] ?? ""}`))];
+}
+
+/**
+ * Runs the check over one catalog of plurals.
+ * @param language The catalog's language.
+ * @param messages Its messages; no key may be a plural category's name.
+ * @returns For each reported key, the plural categories its findings open by naming, sorted.
+ */
+function pluralGaps(language: string, messages: Record<string, string>): Record<string, string[]> {
+  const gaps: Record<string, string[]> = {};
+  for (const { message } of run({ [language]: messages })) {
+    const opening = message.split(":")[0] ?? "";
+    const key = opening.split(" ")[0] ?? "";
+    gaps[key] = [...new Set([...(gaps[key] ?? []), ...(opening.match(/\b(?:zero|one|two|few|many|other)\b/g) ?? [])])].sort();
+  }
+  return gaps;
+}
+
+describe("every catalog is read, whatever its language (inner#2466)", () => {
+  it("reads a language nobody registered, in all four families, and leaves the English catalogs alone", () => {
+    expect(
+      statements({
+        en: { a: "Open project" },
+        el: { a: "Άνοιγμα project" },
+        "agent-roles/en": { a: "Tidy the canvas" },
+        "agent-roles/el": { a: "Τακτοποίηση canvas" },
+        "template-styles/en": { s: { name: "Ink drawing" } },
+        "template-styles/el": { s: { name: "Σχέδιο ink" } },
+        "model-catalog/el": { values: { "Eye level": "Επίπεδο eye" } },
+      }),
+    ).toEqual([
+      'el a reads "project"',
+      'agent-roles/el a reads "canvas"',
+      'template-styles/el s.name reads "ink"',
+      'model-catalog/el values.Eye level reads "eye"',
+    ]);
+  });
+
+  it("reads an unregistered language written in Latin letters", () => {
+    expect(statements({ en: { a: "Open project", b: "Close" }, it: { a: "Apri project", b: "Chiudi" } })).toContain('it a reads "project"');
+  });
+});
+
+describe("left-over English in Arabic, Cyrillic and Thai catalogs (inner#2466)", () => {
+  it.each([
+    ["ar", "افتح Canvas الآن", "ارفع ملف PNG بدقة 4K"],
+    ["ru", "Откройте Canvas сейчас", "Загрузите PNG в 4K"],
+    ["uk", "Відкрийте Canvas зараз", "Завантажте PNG у 4K"],
+    ["th", "เปิด Canvas ตอนนี้", "อัปโหลด PNG ขนาด 4K"],
+  ])("reports a Latin-letter word that is not kept, whether the English has it or not: %s", (language, left, fine) => {
+    expect(statements({ en: { left: "Open it now", fine: "Upload a PNG in 4K" }, [language]: { left, fine } })).toEqual([`${language} left reads "Canvas"`]);
+  });
+});
+
+describe("left-over English in catalogs written in Latin letters (inner#2466)", () => {
+  it.each([
+    ["es", "Abrir el project", "Abrir el proyecto"],
+    ["pt-BR", "Abrir o project", "Abrir o projeto"],
+    ["de", "Das project öffnen", "Das Projekt öffnen"],
+    ["fr", "Ouvrir le project", "Ouvrir le projet"],
+    ["tr", "Şu project açılsın", "Şu proje açılsın"],
+  ])("reports a word of the same key's English and no other: %s", (language, left, fine) => {
+    expect(statements({ en: { left: "Open project", fine: "Open project", elsewhere: "Close it" }, [language]: { left, fine, elsewhere: left } })).toEqual([
+      `${language} left reads "project"`,
+    ]);
+  });
+
+  it("compares words ignoring case, from three letters on", () => {
+    expect(
+      statements({
+        en: { lower: "Open Project", upper: "open project", two: "Now in use", three: "Follow the die line" },
+        de: { lower: "Das project öffnen", upper: "Das Project öffnen", two: "Jetzt in Gebrauch", three: "Die Linie entlang" },
+      }),
+    ).toEqual(['de lower reads "project"', 'de upper reads "Project"', 'de three reads "Die"']);
+  });
+
+  it("keeps a word with an accented letter whole, so neither the word nor a piece of it is the English one", () => {
+    expect(
+      statements({
+        en: { video: "Video", menu: "Men on the menu list", left: "Video list" },
+        es: { video: "Vídeo", menu: "Menú de la carta", left: "Lista de Video" },
+      }),
+    ).toEqual(['es left reads "Video"']);
+  });
+
+  it("says once that a whole text is identical to the English", () => {
+    expect(
+      statements({ en: { same: "Canvas settings", done: "Canvas settings" }, fr: { same: "Canvas settings", done: "Paramètres du canevas" } }),
+    ).toEqual(["fr same is identical"]);
+  });
+
+  it("leaves an identical text alone when nothing in it could be translated", () => {
+    const same = {
+      placeholders: "{used}/{total}",
+      format: "PNG",
+      resolution: "1080p",
+      quality: "4K HDR",
+      ratio: "16:9",
+      letter: "W",
+      capitals: "XR 360",
+      address: "breatic.ai/studio/your-slug",
+      mail: "name@example.com",
+      phrase: "Global Privacy Control",
+      model: "Nano Banana Pro 2",
+      tagged: "<link>breatic</link>",
+    };
+    expect(statements({ en: { ...same, words: "XR mode 360" }, de: { ...same, words: "XR mode 360" } })).toEqual(["de words is identical"]);
+  });
+
+  it("reads the text of branches and tags, and no argument, case or tag name on either side", () => {
+    expect(
+      statements({
+        en: {
+          branch: "{role, select, editor {Editor} other {Member}}",
+          names: "{count, plural, one {# file} other {# files}} in <manual>the guide</manual>",
+          argument: "Shared by {avatar}",
+        },
+        fr: {
+          branch: "{role, select, editor {Editor} other {Membre}}",
+          names: "{count, plural, one {# fichier} other {# fichiers}} dans <manual>l’aide</manual>",
+          argument: "Avatar de {avatar}",
+        },
+      }),
+    ).toEqual(['fr branch reads "Editor"']);
+  });
+
+  it("takes the English from the same family, and from the key or the model YAML for the model catalog", () => {
+    const yaml = ["voices:", '  - id: "v1"', '    description: "Calm narrator"', "models:", '  - name: "m1"', '    description: "Keeps every reference"'].join("\n");
+    expect(
+      statements(
+        {
+          en: { a: "Bonjour everyone" },
+          fr: { a: "Salut" },
+          "agent-roles/en": { a: "Tidy the canvas" },
+          "agent-roles/fr": { a: "Bonjour, range le canvas" },
+          "template-styles/en": { s: { name: "Thick paint", still: "Impasto oil" } },
+          "template-styles/fr": { s: { name: "Peinture thick", still: "Huile, Impasto oil" } },
+          "model-catalog/fr": {
+            values: { High: "High", "Eye level": "Niveau eye", Low: "Bas" },
+            descriptions: { m1: "Garde chaque reference" },
+            voices: { v1: "Voix de narrator" },
+          },
+        },
+        { "config/models/tts/models.yaml": yaml },
+      ),
+    ).toEqual([
+      'agent-roles/fr a reads "canvas"',
+      'template-styles/fr s.name reads "thick"',
+      "model-catalog/fr values.High is identical",
+      'model-catalog/fr values.Eye level reads "eye"',
+      'model-catalog/fr descriptions.m1 reads "reference"',
+      'model-catalog/fr voices.v1 reads "narrator"',
+    ]);
+  });
+
+  it("leaves the model-facing English of a template prompt alone, as in every other language", () => {
+    const en = { canvas: { template: { t: { prompt: "[Push in] toward the door, label NAME" } } }, hint: "Press [Push in] now" };
+    const de = { canvas: { template: { t: { prompt: "[Push in] Richtung Tür, Aufschrift NAME" } } }, hint: "Jetzt [Push in] drücken" };
+    expect(statements({ en, de })).toEqual(['de hint reads "Push"']);
+  });
+});
+
+describe("words one language keeps (inner#2466)", () => {
+  it("the real list holds a set of words per language", async () => {
+    const { KEPT_SAME_WORDS } = await vi.importActual<{ KEPT_SAME_WORDS?: Record<string, unknown> }>("#repo-lint/product-noun-denylist");
+    expect(Object.entries(KEPT_SAME_WORDS ?? { "no list": null }).filter(([, words]) => !(words instanceof Set))).toEqual([]);
+  });
+
+  it("keeps a word in the language that lists it, alone or in a sentence, and reports it in another", () => {
+    sameWords.fr = new Set(["Document"]);
+    expect(
+      statements({
+        en: { a: "Document", b: "Shared document" },
+        fr: { a: "Document", b: "Document partagé" },
+        de: { a: "Document", b: "Geteiltes Document" },
+      }),
+    ).toEqual(["de a is identical", 'de b reads "Document"']);
+  });
+
+  it("keeps a word for one language that is not written in Latin letters", () => {
+    sameWords.th = new Set(["Storyboard"]);
+    expect(statements({ en: { a: "Open the board" }, th: { a: "เปิด Storyboard" }, uk: { a: "Відкрити Storyboard" } })).toEqual(['uk a reads "Storyboard"']);
+  });
+
+  it("reports a kept word no text of that language uses, in any family, whatever another language does", () => {
+    sameWords.fr = new Set(["Document", "Style", "Mode"]);
+    const found = run({
+      en: { a: "Shared document" },
+      "agent-roles/en": { a: "Pick a style" },
+      fr: { a: "Document partagé" },
+      "agent-roles/fr": { a: "Style à choisir" },
+      de: { a: "Mode und Farbe" },
+    });
+    expect(found.map(({ message }) => [/"([^"]+)"/.exec(message)?.[1], /\bfr\b/.test(message)])).toEqual([["Mode", true]]);
+  });
+});
+
+describe("letters of the neighbour language (inner#2466)", () => {
+  it("reports Russian-only letters in a Ukrainian catalog, in either case and in every text", () => {
+    expect(
+      texts({
+        uk: { yery: "Відкрыти", e: "Проэкт", hard: "Объєкт", yo: "Ще сё", upper: "ПОМЫЛКА", fine: "Її об’єкт і ґрунт, ЄДНІСТЬ" },
+        "template-styles/uk": { s: { name: "Олія", still: "Густі мазки, рыжий тон" } },
+      }),
+    ).toEqual(["uk yery", "uk e", "uk hard", "uk yo", "uk upper", "template-styles/uk s.still"]);
+  });
+
+  it("reports Ukrainian-only letters in a Russian catalog, in either case and in every text", () => {
+    expect(
+      texts({
+        ru: { i: "Файл і папка", yi: "Проїзд", ye: "Моє", ghe: "Ґрунт и ґанок", upper: "ФАЙЛІВ", fine: "Ещё эти объекты и мы, СЪЁМКА" },
+        "template-styles/ru": { s: { name: "Масло", still: "Густі мазки" } },
+      }),
+    ).toEqual(["ru i", "ru yi", "ru ye", "ru ghe", "ru upper", "template-styles/ru s.still"]);
+  });
+});
+
+describe("plural branches (inner#2466)", () => {
+  it.each([
+    ["ru", ["few", "many", "one"]],
+    ["uk", ["few", "many", "one"]],
+    ["ar", ["few", "many", "one", "two", "zero"]],
+    ["es", ["one"]],
+    ["pt-BR", ["one"]],
+    ["de", ["one"]],
+    ["fr", ["one"]],
+    ["tr", ["one"]],
+  ])("names every category the whole numbers 0 to 200 take that a plural leaves out: %s", (language, missing) => {
+    const full = `{n, plural, ${missing.map((category) => `${category} {#}`).join(" ")} other {#}}`;
+    expect(pluralGaps(language, { bare: "{n, plural, other {#}}", full })).toEqual({ bare: missing });
+  });
+
+  it.each(["th", "zh-CN", "zh-TW", "ja", "ko"])("asks no more than other of a language without plural forms: %s", (language) => {
+    expect(pluralGaps(language, { bare: "{n, plural, other {#}}" })).toEqual({});
+  });
+
+  it("names only the category that is missing", () => {
+    expect(
+      pluralGaps("ru", {
+        noMany: "{n, plural, one {# файл} few {# файла} other {# файла}}",
+        noFew: "{n, plural, one {# файл} many {# файлов} other {# файла}}",
+      }),
+    ).toEqual({ noMany: ["many"], noFew: ["few"] });
+  });
+
+  it("counts a category as covered when =n branches write out all its numbers, and only then", () => {
+    expect(pluralGaps("de", { exact: "{n, plural, =1 {eine Datei} other {# Dateien}}", empty: "{n, plural, =0 {keine Datei} other {# Dateien}}" })).toEqual({ empty: ["one"] });
+    expect(pluralGaps("fr", { both: "{n, plural, =0 {aucun} =1 {un} other {#}}", half: "{n, plural, =1 {un} other {#}}" })).toEqual({ half: ["one"] });
+    expect(pluralGaps("ru", { exact: "{n, plural, =1 {файл} few {# файла} many {# файлов} other {# файла}}" })).toEqual({ exact: ["one"] });
+    expect(
+      pluralGaps("ar", {
+        exact: "{n, plural, =0 {لا ملفات} =1 {ملف} =2 {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
+        noTwo: "{n, plural, =0 {لا ملفات} =1 {ملف} few {# ملفات} many {# ملفًا} other {# ملف}}",
+      }),
+    ).toEqual({ noTwo: ["two"] });
+  });
+
+  it("holds an ordinal to the ordinal categories, not the cardinal ones", () => {
+    expect(pluralGaps("fr", { bare: "{n, selectordinal, other {#e}}", full: "{n, selectordinal, one {#er} other {#e}}" })).toEqual({ bare: ["one"] });
+    expect(pluralGaps("uk", { bare: "{n, selectordinal, other {#-й}}", full: "{n, selectordinal, few {#-є} other {#-й}}" })).toEqual({ bare: ["few"] });
+    for (const language of ["ru", "ar", "es"]) expect(pluralGaps(language, { bare: "{n, selectordinal, other {#}}" })).toEqual({});
+  });
+
+  it("reads a plural inside a select, a tag and another plural", () => {
+    const full = "{n, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}";
+    const gap = "{n, plural, one {# файл} few {# файла} other {# файла}}";
+    expect(
+      pluralGaps("ru", {
+        select: `{kind, select, a {${gap}} other {Файлы}}`,
+        tag: `<b>${gap}</b>`,
+        inner: `{m, plural, one {# папка} few {# папки} many {${gap}} other {# папки}}`,
+        fine: `{kind, select, a {<b>${full}</b>} other {Файлы}}`,
+      }),
+    ).toEqual({ select: ["many"], tag: ["many"], inner: ["many"] });
+  });
+
+  it("reads the plurals of every family", () => {
+    const gap = "{n, plural, other {#}}";
+    expect(texts({ "agent-roles/tr": { a: gap }, "template-styles/tr": { s: { still: gap } }, "model-catalog/tr": { values: { High: gap } } })).toEqual([
+      "agent-roles/tr a",
+      "template-styles/tr s.still",
+      "model-catalog/tr values.High",
+    ]);
+  });
+});
+
+describe("punctuation of the new languages (inner#2466)", () => {
+  it("asks French for a no-break space before ; : ! and ?", () => {
+    expect(
+      texts({
+        fr: {
+          colon: "Nom: Paul",
+          semicolon: "Enregistré; vous pouvez fermer",
+          exclamation: "Terminé!",
+          question: "Supprimer?",
+          breaking: "Nom : Paul",
+          argument: "{name}: {value}",
+          tag: "<b>Attention</b>: vérifiez",
+          branch: "{role, select, editor {Modifier?} other {Voir}}",
+          noBreak: "Nom\u00a0: Paul\u00a0; terminé\u00a0! Fermer\u00a0?",
+          narrow: "Nom\u202f: Paul\u202f; terminé\u202f! Fermer\u202f?",
+          argumentFine: "{name}\u00a0: {value}",
+          tagFine: "<b>Attention</b>\u00a0: vérifiez",
+        },
+      }),
+    ).toEqual(["fr colon", "fr semicolon", "fr exclamation", "fr question", "fr breaking", "fr argument", "fr tag", "fr branch"]);
+  });
+
+  it("leaves a clock time, a ratio, a URL and a placeholder's syntax alone in French", () => {
+    expect(
+      texts({
+        fr: {
+          time: "Rendez-vous à 12:30",
+          ratio: "Au format 16:9",
+          url: "Voir https://youtube.com/@votrechaine",
+          query: "Voir https://youtube.com/watch?v=abc",
+          skeleton: "Modifié à {when, time, ::HHmm}",
+          after: "Rendez-vous: 12:30",
+        },
+      }),
+    ).toEqual(["fr after"]);
+  });
+
+  it("asks French for a no-break space inside guillemets, which Russian and Ukrainian set tight", () => {
+    expect(
+      texts({
+        fr: {
+          left: "Ouvrez «Mode\u00a0»",
+          right: "Ouvrez «\u00a0Mode»",
+          breaking: "Ouvrez « Mode »",
+          argument: "Ouvrez «{name}»",
+          fine: "Ouvrez «\u00a0Mode\u00a0» ou «\u202f{name}\u202f»",
+        },
+        ru: { fine: "Откройте «Режим»: готово!" },
+        uk: { fine: "Відкрийте «Режим»: готово!" },
+      }),
+    ).toEqual(["fr left", "fr right", "fr breaking", "fr argument"]);
+  });
+
+  it("asks only French for the space before a mark", () => {
+    expect(
+      texts({
+        es: { a: "Nombre: ¿listo? ¡Sí!" },
+        "pt-BR": { a: "Nome: pronto? Sim!" },
+        de: { a: "Name: fertig? Ja!" },
+        fr: { a: "Nom: prêt" },
+        tr: { a: "Ad: tamam mı? Evet!" },
+        th: { a: "ชื่อ: พร้อมไหม?" },
+      }),
+    ).toEqual(["fr a"]);
+  });
+
+  it("reports the Latin comma, semicolon and question mark beside Arabic letters", () => {
+    expect(
+      texts({
+        ar: {
+          comma: "الصور, والفيديو",
+          semicolon: "تم الحفظ; يمكنك الإغلاق",
+          question: "هل تريد الحذف?",
+          fine: "الصور، والفيديو؛ هل تريد الحذف؟",
+          latin: "PNG, JPEG",
+          number: "1,234 صورة",
+          marks: "الاسم: جاهز!",
+        },
+      }),
+    ).toEqual(["ar comma", "ar semicolon", "ar question"]);
+  });
+
+  it("reports a comma after a Thai letter, with or without a tone mark on it", () => {
+    expect(
+      texts({ th: { comma: "รูปภาพ, วิดีโอ", tone: "ตอนนี้, เริ่มใหม่", fine: "รูปภาพ วิดีโอ", latin: "PNG, JPEG", number: "1,234 ภาพ" } }),
+    ).toEqual(["th comma", "th tone"]);
+  });
+
+  it("reports words in straight double quotes in French, Russian, Ukrainian and German, and in no other", () => {
+    expect(
+      texts({
+        fr: { word: 'Cliquez sur "Modifier"', argument: 'Supprimer "{name}"', inch: 'Écran de 24" de large', fine: "Cliquez sur «\u00a0Modifier\u00a0»" },
+        ru: { word: 'Нажмите "Изменить"', argument: 'Удалить "{name}"', fine: "Нажмите «Изменить»" },
+        uk: { word: 'Натисніть "Зберегти"', argument: 'Видалити "{name}"', fine: "Натисніть «Зберегти»" },
+        de: { word: 'Auf "Speichern" klicken', argument: '"{name}" löschen', fine: "Auf „Speichern“ klicken, „{name}“ löschen" },
+        es: { fine: 'Haz clic en "Guardar"' },
+        "pt-BR": { fine: 'Clique em "Salvar"' },
+        tr: { fine: '"Kaydet" düğmesine tıklayın' },
+        ar: { fine: 'انقر "حفظ"' },
+        th: { fine: 'คลิก "บันทึก"' },
+      }),
+    ).toEqual(["fr word", "fr argument", "ru word", "ru argument", "uk word", "uk argument", "de word", "de argument"]);
+  });
+
+  it("reports the English pair of curly quotes in German, whose closing mark is the English opening one", () => {
+    expect(texts({ de: { english: "Auf “Speichern” klicken", closing: "Auf „Speichern” klicken", fine: "Auf „Speichern“ klicken" } })).toEqual([
+      "de english",
+      "de closing",
     ]);
   });
 });

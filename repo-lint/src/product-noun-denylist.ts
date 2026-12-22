@@ -25,6 +25,14 @@ export const GLOSSARY_SYNONYMS: ReadonlyMap<string, ReadonlyMap<string, string>>
 export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "your-slug", "my-studio", "Global Privacy Control", "E = mc^2", "[Verse]"];
 
 /**
+ * Words one language keeps that are not kept everywhere (inner#2466): loan
+ * words it writes as English does and, in a language written in Latin
+ * letters, words of its own that are spelled the same. Compared in any case;
+ * a word none of that language's texts uses is reported.
+ */
+export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {};
+
+/**
  * English words a translated catalog may keep, compared case-sensitively:
  * brand and software names, abbreviations a CJK screen writes in Latin
  * letters, file formats, keys, units and loanwords those screens use as is.
