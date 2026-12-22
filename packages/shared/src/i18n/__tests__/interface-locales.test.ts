@@ -27,8 +27,14 @@ describe("INTERFACE_LOCALES", () => {
       { code: "zh-TW", dir: "ltr", englishName: "Traditional Chinese" },
       { code: "ja", dir: "ltr", englishName: "Japanese" },
       { code: "ko", dir: "ltr", englishName: "Korean" },
+      { code: "es", dir: "ltr", englishName: "Spanish" },
+      { code: "pt-BR", dir: "ltr", englishName: "Brazilian Portuguese" },
+      { code: "de", dir: "ltr", englishName: "German" },
+      { code: "fr", dir: "ltr", englishName: "French" },
+      { code: "ar", dir: "rtl", englishName: "Arabic" },
       { code: "ru", dir: "ltr", englishName: "Russian" },
       { code: "uk", dir: "ltr", englishName: "Ukrainian" },
+      { code: "tr", dir: "ltr", englishName: "Turkish" },
       { code: "th", dir: "ltr", englishName: "Thai" },
     ]);
   });
@@ -86,6 +92,14 @@ describe("matchInterfaceLocale", () => {
     ["ru-Cyrl", "ru"],
     ["uk-UA", "uk"],
     ["th-TH", "th"],
+    ["es-MX", "es"],
+    ["es-419", "es"],
+    ["pt", "pt-BR"],
+    ["pt-PT", "pt-BR"],
+    ["de-AT", "de"],
+    ["fr-CA", "fr"],
+    ["ar-EG", "ar"],
+    ["tr-TR", "tr"],
   ])("matches %s by its language to %s", (tag, code) => {
     expect(matchInterfaceLocale(tag)).toBe(code);
   });
@@ -124,12 +138,13 @@ describe("matchInterfaceLocale", () => {
     ["nl"],
     ["sv-SE"],
     // Languages whose code only starts like a listed one: Konkani, Middle
-    // English, Zhuang, New Caledonian Javanese.
+    // English, Zhuang, New Caledonian Javanese, Delaware.
     ["kok"],
     ["kok-IN"],
     ["enm"],
     ["zha"],
     ["jas"],
+    ["del"],
     // Not language tags.
     [""],
     ["*"],

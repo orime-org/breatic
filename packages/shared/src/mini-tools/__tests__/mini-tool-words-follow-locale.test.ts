@@ -44,7 +44,10 @@ describe("mini-tool words in every interface language", () => {
       ...[...Object.keys(DYNAMICS_PRESETS), "custom"].map((preset) => dynamicsPresetKey(preset)),
     ];
     expect(keys.filter((key) => !(leaf(lang, key) ?? "").trim())).toEqual([]);
-    if (lang !== "en") expect(keys.filter((key) => /[A-Za-z]/.test(leaf(lang, key) ?? ""))).toEqual([]);
+    if (lang === "en") return;
+    // A language written in Latin letters is told from English by the word, any other by its letters.
+    const latin = new Intl.Locale(lang).maximize().script === "Latn";
+    expect(keys.filter((key) => (latin ? leaf(lang, key) === leaf("en", key) : /[A-Za-z]/.test(leaf(lang, key) ?? "")))).toEqual([]);
   });
 
   it("names every prefix a tool, a copy or a reading gives a new node", () => {

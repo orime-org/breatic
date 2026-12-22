@@ -915,7 +915,7 @@ describe('web animation copy in every locale', () => {
   });
 
   it('writes the short duration as seconds with the unit of each language', () => {
-    const expected: Record<LocaleTag, string> = { en: '{seconds} s', 'zh-CN': '{seconds} 秒', 'zh-TW': '{seconds} 秒', ja: '{seconds} 秒', ko: '{seconds}초', ru: '{seconds} с', uk: '{seconds} с', th: '{seconds} วินาที' };
+    const expected: Record<LocaleTag, string> = { en: '{seconds} s', 'zh-CN': '{seconds} 秒', 'zh-TW': '{seconds} 秒', ja: '{seconds} 秒', ko: '{seconds}초', ru: '{seconds} с', uk: '{seconds} с', th: '{seconds} วินาที', es: '{seconds} s', 'pt-BR': '{seconds} s', de: '{seconds} s', fr: '{seconds} s', ar: '{seconds} ث', tr: '{seconds} sn' };
     for (const [tag, catalog] of LOCALE_CATALOGS) expect(String(readPath(catalog, 'timeline.webAnimation.durationShort')).replace('\u00a0', ' '), tag).toBe(expected[tag]);
   });
 

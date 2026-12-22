@@ -932,7 +932,7 @@ describe('creative goals and triggers', () => {
   });
 
   it('names the social hooks goal without a medium, as it holds image templates as well as video ones', () => {
-    const NAMES: Record<InterfaceLocale, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 훅', ru: 'Хуки для соцсетей', uk: 'Гачки для соцмереж', th: 'ฮุกโซเชียล' };
+    const NAMES: Record<InterfaceLocale, string> = { en: 'Social hooks', 'zh-CN': '社媒钩子', 'zh-TW': '社群鉤子', ja: 'SNS フック', ko: 'SNS 훅', ru: 'Хуки для соцсетей', uk: 'Гачки для соцмереж', th: 'ฮุกโซเชียล', es: 'Ganchos para redes sociales', 'pt-BR': 'Ganchos para redes sociais', de: 'Social-Media-Hooks', fr: 'Accroches pour les réseaux', ar: 'خطافات التواصل الاجتماعي', tr: 'Sosyal medya kancaları' };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.social-hooks'), locale).toBe(NAMES[locale]);
   });
 
@@ -1306,7 +1306,7 @@ describe('social hook templates (inner#1816)', () => {
   });
 
   it('gives every ✏️ tweak in the quick tip\'s shots an example, as the first shot\'s has, in every language', () => {
-    const EXAMPLE: Record<InterfaceLocale, string> = { en: 'e.g.', 'zh-CN': '例如', 'zh-TW': '例如', ja: '例：', ko: '예:', ru: 'например', uk: 'наприклад', th: 'เช่น' };
+    const EXAMPLE: Record<InterfaceLocale, string> = { en: 'e.g.', 'zh-CN': '例如', 'zh-TW': '例如', ja: '例：', ko: '예:', ru: 'например', uk: 'наприклад', th: 'เช่น', es: 'p. ej.', 'pt-BR': 'ex.:', de: 'z.\u00a0B.', fr: 'par ex.', ar: 'مثلًا', tr: 'örn.' };
     const template = byId('vertical-15s-quick-tip');
     const anchor = template && anchorOf(template);
     if (!template || !anchor) throw new Error('vertical-15s-quick-tip missing');
@@ -1447,6 +1447,12 @@ describe('character template layouts (inner#1846)', () => {
       ru: ['каждый предмет одежды, обувь и каждый аксессуар', 'человек не дублируется', 'Части, которых на референсе не видно'],
       uk: ['кожен предмет одягу, взуття й кожен аксесуар', 'без двійників людини', 'Те, чого референс не показує'],
       th: ['เสื้อผ้าทุกชิ้น รองเท้า และเครื่องประดับทุกชิ้น', 'ไม่มีคนเดียวกันซ้ำสองคน', 'ส่วนที่ภาพอ้างอิงไม่แสดง'],
+      es: ['cada prenda, el calzado y cada accesorio', 'sin duplicados de la persona', 'Construye las partes que la referencia no muestra'],
+      'pt-BR': ['cada peça de roupa, os sapatos e cada acessório', 'a pessoa não aparece duplicada', 'Construa as partes que a referência não mostra'],
+      de: ['jedes Kleidungsstück, die Schuhe und jedes Accessoire', 'die Person kommt nie doppelt vor', 'Ergänze die Teile, die die Referenz nicht zeigt'],
+      fr: ['chaque vêtement, les chaussures et chaque accessoire', 'aucun double de la personne', 'Construisez les parties que la référence ne montre pas'],
+      ar: ['وكل قطعة ملابس والحذاء وكل إكسسوار', 'بلا نسخ مكررة من الشخص', 'الأجزاء التي لا يظهرها المرجع'],
+      tr: ['her giysi, ayakkabılar ve her aksesuar', 'kişinin kopyası yok', 'Referansın göstermediği kısımları'],
     };
     for (const locale of LOCALES) {
       const [inherit, single, unseen] = PHRASES[locale];
@@ -1470,6 +1476,12 @@ describe('character template layouts (inner#1846)', () => {
       ru: ['Лицо остается тем же, когда человек поворачивается, смотрит вниз или подносит руку к лицу', 'на теле все, что показано на референсе, включая то, что за спиной или на плече'],
       uk: ['Обличчя те саме під час повороту, погляду вниз або коли рука біля обличчя', 'на тілі все, що показано в референсі, зокрема те, що на спині чи через плече'],
       th: ['ใบหน้าเหมือนเดิมเมื่อหันหน้า ก้มมอง หรือมีมืออยู่ใกล้ใบหน้า', 'สวมทุกอย่างที่ภาพอ้างอิงแสดงบนร่างกาย รวมถึงสิ่งที่อยู่บนหลังหรือสะพายไหล่'],
+      es: ['La misma cara al girarse, al mirar hacia abajo o con una mano cerca de la cara', 'con todo lo que la referencia muestra puesto en el cuerpo, incluido lo que lleve a la espalda o al hombro'],
+      'pt-BR': ['O mesmo rosto ao virar-se, olhar para baixo ou com a mão perto do rosto', 'usando tudo o que a referência mostra no corpo, inclusive o que estiver nas costas ou no ombro'],
+      de: ['Dasselbe Gesicht, auch wenn die Person sich dreht, nach unten schaut oder eine Hand nah am Gesicht hat', 'mit allem am Körper, was die Referenz zeigt, auch mit dem, was auf dem Rücken oder über der Schulter getragen wird'],
+      fr: ['Le même visage quand la personne se tourne, baisse les yeux ou approche une main du visage', 'avec tout ce que la référence montre sur le corps, y compris ce qui est porté dans le dos ou à l’épaule'],
+      ar: ['يبقى الوجه نفسه عند الالتفات أو النظر إلى الأسفل أو اقتراب اليد من الوجه', 'كل ما يظهره المرجع على الجسم، بما في ذلك أي شيء على الظهر أو على الكتف'],
+      tr: ['Dönerken, aşağı bakarken veya bir eli yüzüne yakınken de yüz aynı kalır', 'referansın vücutta gösterdiği her şey üzerlerinde, sırttaki veya omuzdan asılan her şey dahil'],
     };
     for (const locale of LOCALES) {
       const [sameFace, carried] = PHRASES[locale];
@@ -1490,6 +1502,12 @@ describe('character template layouts (inner#1846)', () => {
       ru: ['сдержанное дыхание (губы чуть приоткрыты на медленном выдохе)', 'у каждого раздела, названного ниже заглавными буквами, в левом верхнем углу четкая подпись на английском мелкими заглавными буквами без засечек, написанная в точности как это название; у верхнего текстового блока и у самих полос подписей нет', 'черты не смешиваются'],
       uk: ['контрольоване дихання (губи трохи розтулені під час повільного видиху)', 'у лівому верхньому куті кожного розділу, назву якого нижче подано великими літерами, чіткий англійський підпис дрібними великими літерами без засічок, точно такий, як ця назва; верхній текстовий блок і самі смуги підписів не мають', 'без змішування рис'],
       th: ['คุมลมหายใจ (ริมฝีปากเผยอเล็กน้อยขณะค่อยๆ ผ่อนลมหายใจออก)', 'ที่มุมซ้ายบนของแต่ละส่วนที่ระบุชื่อเป็นตัวพิมพ์ใหญ่ด้านล่างนี้ ให้มีป้ายกำกับภาษาอังกฤษที่ชัดเจน เป็นตัวพิมพ์ใหญ่ไม่มีเชิงขนาดเล็ก เขียนตรงตามชื่อนั้นทุกตัวอักษร ส่วนบล็อกข้อความด้านบนและตัวแถบเองไม่ต้องมีป้ายกำกับ', 'เครื่องหน้าไม่ผสมกับคนอื่น'],
+      es: ['respiración controlada (labios ligeramente separados mientras exhala despacio)', 'un rótulo claro en inglés, en mayúsculas pequeñas sin serifa, arriba a la izquierda de cada sección nombrada abajo en mayúsculas, escrito exactamente igual que ese nombre; el bloque de texto superior y las propias franjas no llevan rótulo', 'ni mezcla de rasgos'],
+      'pt-BR': ['respiração controlada (lábios entreabertos, soltando o ar devagar)', 'uma legenda clara em inglês, em maiúsculas pequenas sem serifa, no canto superior esquerdo de cada seção que aparece abaixo com nome em maiúsculas, escrita exatamente como esse nome; o bloco de texto do alto e as próprias faixas não levam legenda', 'nem seus traços se misturam'],
+      de: ['kontrollierter Atem (Lippen leicht geöffnet beim langsamen Ausatmen)', 'oben links an jedem Abschnitt, der unten in Großbuchstaben genannt ist, eine gut lesbare englische Beschriftung in kleinen serifenlosen Großbuchstaben, genau so geschrieben wie dieser Name; der Textblock oben und die Bänder selbst bekommen keine Beschriftung', 'Gesichtszüge vermischen sich nicht'],
+      fr: ['respiration maîtrisée (lèvres légèrement entrouvertes, expiration lente)', 'un libellé anglais lisible en petites capitales sans empattement en haut à gauche de chaque section nommée en capitales ci-dessous, écrit exactement comme ce nom\u00a0; le bloc de texte du haut et les bandes elles-mêmes n’ont pas de libellé', 'aucun mélange de traits'],
+      ar: ['تنفس مضبوط (الشفتان منفرجتان قليلًا مع زفير بطيء)', 'وتسمية إنجليزية واضحة بأحرف كبيرة صغيرة الحجم بلا زوائد في أعلى يسار كل قسم ورد اسمه أدناه بأحرف كبيرة، مكتوبة مطابقة لذلك الاسم تمامًا؛ أما كتلة النص العلوية والأشرطة نفسها فبلا تسمية', 'ولا اختلاط في الملامح'],
+      tr: ['kontrollü nefes (yavaşça nefes verirken dudaklar hafif aralık)', 'aşağıda büyük harflerle adı verilen her bölümün sol üstünde küçük, serifsiz (sans-serif) büyük harflerle, tam o adla yazılmış net bir İngilizce etiket; en üstteki metin bloğuna ve bantların kendisine etiket konmaz', 'yüz hatları birbirine karışmaz'],
     };
     for (const locale of LOCALES) {
       const [breathing, label, unblended] = PHRASES[locale];
@@ -1837,6 +1855,12 @@ describe('short drama templates (inner#1824)', () => {
       ru: 'Микродрамы и сцены из историй',
       uk: 'Короткі драми й сюжетні сцени',
       th: 'ละครสั้นและฉากเล่าเรื่อง',
+      es: 'Microdramas y escenas de historias',
+      'pt-BR': 'Microdramas e cenas de história',
+      de: 'Kurzdramen und Szenen aus Geschichten',
+      fr: 'Micro-dramas et scènes d’histoire',
+      ar: 'الدراما القصيرة ومشاهد القصص',
+      tr: 'Kısa diziler ve hikaye sahneleri',
     };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.drama'), locale).toBe(NAMES[locale]);
   });
@@ -1880,7 +1904,7 @@ describe('music video templates (inner#1826)', () => {
   };
 
   it('names the music video goal in every language', () => {
-    const NAMES: Record<InterfaceLocale, string> = { en: 'Music videos', 'zh-CN': '音乐 MV', 'zh-TW': '音樂 MV', ja: 'ミュージックビデオ', ko: '뮤직비디오', ru: 'Музыкальные клипы', uk: 'Музичні кліпи', th: 'มิวสิกวิดีโอ' };
+    const NAMES: Record<InterfaceLocale, string> = { en: 'Music videos', 'zh-CN': '音乐 MV', 'zh-TW': '音樂 MV', ja: 'ミュージックビデオ', ko: '뮤직비디오', ru: 'Музыкальные клипы', uk: 'Музичні кліпи', th: 'มิวสิกวิดีโอ', es: 'Vídeos musicales', 'pt-BR': 'Videoclipes', de: 'Musikvideos', fr: 'Clips musicaux', ar: 'الفيديوهات الموسيقية', tr: 'Müzik klipleri' };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.music-video'), locale).toBe(NAMES[locale]);
   });
 
@@ -1940,7 +1964,7 @@ describe('comic drama templates (inner#2090)', () => {
   };
 
   it('names the comic drama goal in every language', () => {
-    const NAMES: Record<InterfaceLocale, string> = { en: 'Comic dramas', 'zh-CN': '漫剧', 'zh-TW': '漫劇', ja: 'マンガドラマ', ko: '만화 드라마', ru: 'Комикс-драмы', uk: 'Комікс-драми', th: 'ละครคอมิก' };
+    const NAMES: Record<InterfaceLocale, string> = { en: 'Comic dramas', 'zh-CN': '漫剧', 'zh-TW': '漫劇', ja: 'マンガドラマ', ko: '만화 드라마', ru: 'Комикс-драмы', uk: 'Комікс-драми', th: 'ละครคอมิก', es: 'Dramas de cómic', 'pt-BR': 'Dramas em quadrinhos', de: 'Comicdramen', fr: 'Dramas animés', ar: 'الدراما المصورة', tr: 'Çizgi roman dizileri' };
     for (const locale of LOCALES) expect(raw(locale, 'canvas.template.goal.comic-drama'), locale).toBe(NAMES[locale]);
   });
 

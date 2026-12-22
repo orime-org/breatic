@@ -18,9 +18,9 @@ const FRAME_TABLE_KEYS = ['loadingFrames', 'framesFailed'] as const;
 
 /** The approved presentation-state copy, per locale. */
 const APPROVED: Readonly<Record<string, Readonly<Record<LocaleTag, string>>>> = {
-  preparingVideo: { en: 'Preparing video…', 'zh-CN': '正在准备视频…', 'zh-TW': '正在準備影片…', ja: '動画を準備中…', ko: '동영상 준비 중…', ru: 'Подготовка видео…', uk: 'Підготовка відео…', th: 'กำลังเตรียมวิดีโอ…' },
-  preparationFailed: { en: 'Couldn\'t prepare the video', 'zh-CN': '视频准备失败', 'zh-TW': '影片準備失敗', ja: '動画を準備できませんでした', ko: '동영상을 준비하지 못했습니다', ru: 'Не удалось подготовить видео', uk: 'Не вдалося підготувати відео', th: 'เตรียมวิดีโอไม่สำเร็จ' },
-  tooLongToPrepare: { en: 'Too long to prepare', 'zh-CN': '超出可准备时长', 'zh-TW': '超出可準備時長', ja: '準備できる長さを超えています', ko: '준비할 수 있는 길이를 초과했습니다', ru: 'Слишком длинное для подготовки', uk: 'Задовге, щоб підготувати', th: 'ยาวเกินกว่าจะเตรียมได้' },
+  preparingVideo: { en: 'Preparing video…', 'zh-CN': '正在准备视频…', 'zh-TW': '正在準備影片…', ja: '動画を準備中…', ko: '동영상 준비 중…', ru: 'Подготовка видео…', uk: 'Підготовка відео…', th: 'กำลังเตรียมวิดีโอ…', es: 'Preparando vídeo…', 'pt-BR': 'Preparando vídeo…', de: 'Video wird vorbereitet…', fr: 'Préparation de la vidéo…', ar: 'جارٍ تجهيز الفيديو…', tr: 'Video hazırlanıyor…' },
+  preparationFailed: { en: 'Couldn\'t prepare the video', 'zh-CN': '视频准备失败', 'zh-TW': '影片準備失敗', ja: '動画を準備できませんでした', ko: '동영상을 준비하지 못했습니다', ru: 'Не удалось подготовить видео', uk: 'Не вдалося підготувати відео', th: 'เตรียมวิดีโอไม่สำเร็จ', es: 'No se pudo preparar el vídeo', 'pt-BR': 'Não foi possível preparar o vídeo', de: 'Das Video konnte nicht vorbereitet werden', fr: 'Impossible de préparer la vidéo', ar: 'تعذر تجهيز الفيديو', tr: 'Video hazırlanamadı' },
+  tooLongToPrepare: { en: 'Too long to prepare', 'zh-CN': '超出可准备时长', 'zh-TW': '超出可準備時長', ja: '準備できる長さを超えています', ko: '준비할 수 있는 길이를 초과했습니다', ru: 'Слишком длинное для подготовки', uk: 'Задовге, щоб підготувати', th: 'ยาวเกินกว่าจะเตรียมได้', es: 'Demasiado largo para prepararlo', 'pt-BR': 'Longo demais para preparar', de: 'Zu lang zum Vorbereiten', fr: 'Trop longue pour être préparée', ar: 'أطول من أن يتم تجهيزه', tr: 'Hazırlanamayacak kadar uzun' },
 };
 
 describe('U08 frame-grid copy in every locale (§10.12)', () => {

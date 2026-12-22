@@ -92,7 +92,8 @@ const SUBJECT_KEEPS_COLOUR = [
 /**
  * Words, in each locale, that hold a whole picture to one colour scheme, and the word for the subject: in a style
  * that keeps the subject in colour, a sentence using the first must name the second, or it overrules the subject.
- * Thai marks no end of a sentence, so it is read phrase by phrase, and there "the rest" leaves the subject out too.
+ * Thai marks no end of a sentence, so it is read phrase by phrase, and there "the rest" leaves the subject out too;
+ * so it does in Turkish, whose sentence about the subject ends before the rest is named.
  */
 const WHOLE_PICTURE_COLOUR: Record<InterfaceLocale, { absolute: RegExp; subject: RegExp }> = {
   en: { absolute: /sepia only|other colours|only warm colour|colour leaks|black[- ]and[- ]white|greyscale|grayscale|monochrome/iu, subject: /subject/u },
@@ -103,6 +104,12 @@ const WHOLE_PICTURE_COLOUR: Record<InterfaceLocale, { absolute: RegExp; subject:
   ru: { absolute: /только сепи|других цветов|единственный теплый цвет|черно-бел|только черное и белое|черный и белый|шкал[аеы] серого|монохром/iu, subject: /объект/iu },
   uk: { absolute: /лише сепія|інших кольорів|єдиний теплий колір|чорно-біл|лише чорне й біле|чорний і білий|відтінк\p{L}* сірого|монохром/iu, subject: /об’єкт/iu },
   th: { absolute: /เฉพาะซีเปีย|สีอื่น|สีโทนอุ่นสีเดียว|ขาวดำ|ระดับสีเทา|โมโนโครม/u, subject: /ตัวแบบ|ส่วนที่เหลือ|ส่วนอื่น/u },
+  es: { absolute: /solo sepia|otros colores|único color cálido|blanco y negro|negro y blanco|escala de grises|monocrom|color que se escapa/iu, subject: /sujeto/iu },
+  'pt-BR': { absolute: /só sépia|outras cores|única cor quente|preto e branco|branco e preto|escala de cinza|monocrom|cor vazando(?! para os cinzas)/iu, subject: /assunto/iu },
+  de: { absolute: /nur sepia|andere farben|einzige warme farbe|schwarz[- ](und |)weiß|grauskala|graustufen|monochrom|farbe, die [^,;.]*austritt/iu, subject: /motiv/iu },
+  fr: { absolute: /uniquement du sépia|autres couleurs|seule couleur chaude|noir et blanc|blanc et noir|niveaux de gris|gris de miroir|monochrom|couleur qui déborde(?! dans les gris)/iu, subject: /sujet/iu },
+  ar: { absolute: /سيبيا فقط|ألوان أخرى|اللون الدافئ الوحيد|أبيض\S* و(ال)?أسود|أسود\S* و(ال)?أبيض|رماديات هذا النمط|تدرج\S* الرمادي|أحادي\S* اللون|تسرب اللون(?! إلى الرماديات)/u, subject: /(ال|لل)موضوع/u },
+  tr: { absolute: /yalnızca sepya|başka renk|diğer renk|tek sıcak renk|siyah[- ](ve )?beyaz|gri tonlama|gri tonlar|gri skala|monokrom|renk (sızması|taşması)/iu, subject: /(?<!\p{L})konu(?!m)|geri kalan(ı(?!\p{L})| her şey)/iu },
 };
 
 /**
@@ -119,6 +126,12 @@ const COLOUR_SHARE: Record<InterfaceLocale, { share: RegExp; colour: RegExp; exe
   ru: { share: /\d\s*%|процент|(половин|трет[ьи]|четверт|пят[аоу]|большую часть)\p{L}*[^.;]*(кадр|страниц|остальн)/iu, colour: /сер(ы|о|а)|черн|бел(ы|о|а|и)|сепи|коричнев|серебрист|кремов|тушь|чернил/iu, exempt: /фон|обстановк|клет[ок]|ширин/iu },
   uk: { share: /\d\s*%|відсотк|(половин|третин|чверт|п’ят|більшу частину)\p{L}*[^.;]*(кадр|сторінк|решт)/iu, colour: /сір(и|о|а|і)|чорн|біл(и|о|а|і)|сепі|коричнев|сріблист|кремов|туш|чорнил/iu, exempt: /тл[оаі]|фон|оточенн|клітин|ширин/iu },
   th: null,
+  es: { share: /(del|de la|en el) (encuadre|página)|(?<!\p{L})(un|dos) (tercio|cuarto|quinto)s?(?!\p{L})|mitad|(tercera|cuarta|quinta) parte|mayor parte del resto|\d\s*%|por ciento/iu, colour: /gris|negr[oa]|blanc[oa]|sepia|marr[óo]n|platead|plata|crema|tinta/iu, exempt: /fondo|escenario|celdas?|ancho/iu },
+  'pt-BR': { share: /(do|da|no) (quadro|página)|(?<!\p{L})(um|dois) (terço|quarto|quinto)s?(?!\p{L})|metade|(terça|quarta|quinta) parte|maior parte do resto|\d\s*%|por cento/iu, colour: /cinza|pret[oa]|branc[oa]|sépia|marrom|pratead|prata|creme|tinta/iu, exempt: /(?<!pro)fundo|cenário|ambiente|células?|largura/iu },
+  de: { share: /des bildes|(?<!auf )der seite(?!\p{L})|drittel|viertel|fünftel|hälfte|größten teil des rests|\d\s*%|prozent/iu, colour: /grau|schwarz|weiß|sepia|braun|silber|creme|tusche|tinte|farbe(?!n)/iu, exempt: /hintergr[uü]nd|schauplatz|zelle|breite/iu },
+  fr: { share: /(?<!en travers )de (l’image|la page)|(?<!\p{L})(un|deux) (tiers|quart|cinquième)s?|moitié|presque (tout le reste|toute l’image)|majeure partie|\d\s*%|pour cent/iu, colour: /gris|noir|blanc|sépia|brun|marron|argent|crème|encre/iu, exempt: /(?<!pro)fond(?! perdu)|décor|cellules?|largeur/iu },
+  ar: { share: /من (الإطار|الصفحة)|(نصف|ثلث|ربع|خمس|معظم) (الإطار|الصفحة|الباقي)|نحو (النصف|الثلث|الربع|الخمس)|\d\s*[%٪]|بالمئة|بالمائة/u, colour: /رمادي|أسود|سوداء|أبيض|بيضاء|سيبيا|(?<!م)بني|فضي|كريمي|حبر/u, exempt: /خلفي|المكان|الخلايا|عرض الإطار/u },
+  tr: { share: /(karenin|sayfanın|görselin)[^.;]*(yarısı|üçte|dörtte|beşte|çoğu|yüzde)|geri kalanın çoğu|%\s*\d|yüzde \d/iu, colour: /gri|siyah|beyaz|sepya|kahverengi|gümüş|krem|mürekkep/iu, exempt: /arka plan|ortam|hücre|genişli/iu },
 };
 
 /**
@@ -134,6 +147,12 @@ const SUBJECT_COLOUR_LIMIT: Record<InterfaceLocale, RegExp> = {
   ru: /(?<!\p{L})одн(им|ой|ого) (плоск\p{L}* |ровн\p{L}* )?(цвет|краск)|(собственн|отдельн)\p{L}* цветн\p{L}* форм|вместо черн/iu,
   uk: /(?<!\p{L})одн(им|ією|ого) (пласк\p{L}* |рівн\p{L}* )?(кольор|фарб)|(власн|окрем)\p{L}* кольоров\p{L}* форм|замість чорн/iu,
   th: /(?<!นอก)(?<!นอกจาก)ตัวแบบ\S*สีเดียว|เพลตเดียว|แทน(ที่)?สีดำ/u,
+  es: /(?<!\p{L})un (solo|único) (color|tono|acento de color)|(?<!\p{L})una (sola|única) (tinta|plancha)|plancha (propia|única)|(?<!\p{L})su plancha|(en lugar|en vez) del? negro|donde iría el negro/iu,
+  'pt-BR': /(?<!\p{L})uma (só|única) (cor|chapa|tinta)|(?<!\p{L})um único (tom|acento de cor)|chapa (própria|única)(?!\p{L})|sua própria chapa|(no|em) lugar do preto|onde (iria|entraria) o preto/iu,
+  de: /(?<!\p{L})(eine[rn]?|einzige[rn]?) (einzige[rn]? |einzelne[rn]? )?(flache[rn]? |glatte[rn]? )?(farbe|farbplatte|druckplatte)(?!\p{L})|eigene[rn]? (farb|druck|sonderfarb)platte(?!n)|(statt|anstelle von|anstatt) schwarz|wo schwarz/iu,
+  fr: /(?<!\p{L})une (seule|unique|même) (couleur|encre|plaque)|(sa propre|leur propre) plaque|plaque unique|à la place du noir|au lieu du noir|là où (irait|serait) le noir/iu,
+  ar: /بلون (مسطح )?واحد|(?<!لكل )لونًا واحدًا|لوح\S* (واحد|خاص)|(مكان|محل|بدل) (اللون )?الأسود|بدلًا من (اللون )?الأسود/u,
+  tr: /tek (bir )?(düz )?renk(?!li)|kendi (spot |renk )?kalı[bp]|tek (bir )?(spot )?kalı[bp]|siyahın? yerin/iu,
 };
 
 /**
@@ -162,7 +181,7 @@ const FRAME_PLACES: Record<string, RegExp> = {
 };
 
 /** How each locale opens the avoid list at the end of a still. */
-const AVOID_LABEL: Record<InterfaceLocale, string> = { en: 'Avoid:', 'zh-CN': '避免：', 'zh-TW': '避免：', ja: '避けるもの：', ko: '피할 것:', ru: 'Избегать:', uk: 'Уникати:', th: 'หลีกเลี่ยง:' };
+const AVOID_LABEL: Record<InterfaceLocale, string> = { en: 'Avoid:', 'zh-CN': '避免：', 'zh-TW': '避免：', ja: '避けるもの：', ko: '피할 것:', ru: 'Избегать:', uk: 'Уникати:', th: 'หลีกเลี่ยง:', es: 'Evita:', 'pt-BR': 'Evitar:', de: 'Vermeide:', fr: 'À éviter\u00a0:', ar: 'تجنب:', tr: 'Kaçınılacaklar:' };
 
 /** What English still words ask for when they put lettering in the picture. */
 const ASKS_FOR_LETTERING = /\b(lettering|fonts?|(?<!plain )banners?|captions?|headlines?|mottos?|balloons?|inscriptions?|legends?|labels|notes|title cards?)\b/iu;
@@ -177,6 +196,13 @@ const PROMPT_LANGUAGE: Record<InterfaceLocale, string> = {
   ru: 'на языке этого промпта',
   uk: 'мовою цього промпту',
   th: 'ภาษาเดียวกับพรอมต์นี้',
+  es: 'en el idioma de este prompt',
+  'pt-BR': 'no idioma deste prompt',
+  de: 'in der Sprache dieses Prompts',
+  fr: 'dans la langue de ce prompt',
+  ar: 'بلغة هذا الموجه',
+  // Without its first word, "this", which opens a sentence in one style and is a capital there.
+  tr: 'istemin dilinde',
 };
 
 /** The sentence, in each locale, that keeps the subject in colour. */
@@ -189,6 +215,13 @@ const SUBJECT_COLOUR_SENTENCE: Record<InterfaceLocale, string> = {
   ru: 'Только объект сохраняет собственные цвета',
   uk: 'Лише об’єкт зберігає власні кольори',
   th: 'เฉพาะตัวแบบเท่านั้นที่คงสีของตัวเอง',
+  es: 'Solo el sujeto conserva sus propios colores',
+  'pt-BR': 'Só o assunto mantém as suas próprias cores',
+  de: 'Nur das Motiv behält seine eigenen Farben',
+  fr: 'Seul le sujet garde ses propres couleurs',
+  ar: 'يحتفظ الموضوع وحده بألوانه',
+  // The verb, "korur", closes the sentence, after what some styles add about the colours.
+  tr: 'Yalnızca konu kendi renklerini',
 };
 
 /**
@@ -207,6 +240,12 @@ const LEFTOVERS: Record<InterfaceLocale, RegExp[]> = {
   ru: [/[а-яё]\.[А-ЯЁ]/u, /(?<!\p{L})(около|до|от|через|из|между|примерно)\s*[,;.:]/iu, /(?<!\p{L})(от (до|через)|и и)(?!\p{L})/iu],
   uk: [/[а-яіїєґ]\.[А-ЯІЇЄҐ]/u, /(?<!\p{L})(близько|до|від|через|із|між|приблизно)\s*[,;.:]/iu, /(?<!\p{L})(від (до|через)|(і|й|та) (і|й|та))(?!\p{L})/iu],
   th: [/จากถึง|และและ|(ประมาณ|จาก|จนถึง)(\s|[,;:)]|$)/u],
+  es: [/[a-záéíóúüñ]\.[A-ZÁÉÍÓÚÑ]/u, /(?<!\p{L})(cerca de|desde|hasta|hacia|entre|de|del|con)\s*[,;.:]|(?<!\p{L})y\s*[;.:]/iu, /(?<!\p{L})(de a|desde (a|hasta)|y y)(?!\p{L})/iu],
+  'pt-BR': [/[a-záâãéêíóôõúç]\.[A-ZÁÂÉÊÍÓÔÚ]/u, /(?<!\p{L})(perto de|cerca de|desde|até|entre|de|do|da|com)\s*[,;.:]|(?<!\p{L})e\s*[;.:]/iu, /(?<!\p{L})(de (a|até)|desde até|e e)(?!\p{L})/iu],
+  de: [/[a-zäöüß]\.[A-ZÄÖÜ]/u, /(?<!\p{L})(etwa|rund|von|bis|bis zu|zwischen|nahe an)\s*[,;.:]|(?<!\p{L})und\s*[;.:]/iu, /(?<!\p{L})(von bis|bis bis|und und)(?!\p{L})/iu],
+  fr: [/[a-zàâçéèêëîïôûùœ]\.[A-ZÀÂÇÉÈÊÎÔ]/u, /(?<!\p{L})(depuis|jusqu’à|entre|vers|de|du|avec)\s*[,;.:]|(?<!\p{L})et\s*[;.:]/iu, /(?<!\p{L})(de (à|jusqu’à)|depuis jusqu’à|et et)(?!\p{L})/iu],
+  ar: [/(?<!\p{L})(نحو|قرابة|من|إلى|حتى|بين|عبر)\s*[،؛.:)]/u, /(?<!\p{L})(من (إلى|حتى)|و و)(?!\p{L})/u],
+  tr: [/[a-zçğıöşü]\.[A-ZÇĞİÖŞÜ]/u, /(?<!\p{L})(yaklaşık|yüzde|ve|veya)\s*[,;.:]/iu, /(?<!\p{L})ve ve(?!\p{L})|\s'\p{L}/iu],
 };
 
 /**
@@ -264,6 +303,15 @@ const PICTURE_RULES: Record<InterfaceLocale, { shotStart?: RegExp; shotOpens?: R
     stillMotion: /กะพริบ|กระพริบ|วูบวาบ|สโตรบ|ตัด(ภาพ|ต่อ)?เร็ว|ดิสโซลฟ์|เฟด|กำลังล้างฟิล์ม/u,
     caseWithPromptLanguage: /ตัวพิมพ์ใหญ่\S*\s?\S*ภาษาเดียวกับพรอมต์นี้|ภาษาเดียวกับพรอมต์นี้\S*\s?\S*ตัวพิมพ์ใหญ่/u,
   },
+  es: { stillMotion: /parpade|titil|estrobosc|cortes? (rápido|seco)s?|disolvencia|fundidos? (a|encadenado)|barrido rápido de cámara|revelándose|(?<!\p{L})(luego|después)[^.;]*(plano|toma)s?(?!\p{L})/iu },
+  'pt-BR': { stillMotion: /tremul|tremeluz|pisca(?!\p{L})|piscand|estrobosc|cortes? (rápido|seco)s?|dissolução|fade|fusão (entre|de) |panorâmica (em|de) chicote|sendo revelad|(?<!\p{L})(depois|em seguida)[^.;]*(plano|tomada)s?(?!\p{L})/iu },
+  de: { stillMotion: /flacker|flimmer|strobosk|(schnelle|harte)[rn]? schnitte?(?!\p{L})|überblend|abblend|aufblend|reißschwenk|wird gerade entwickelt|(?<!\p{L})dann(?!\p{L})[^.]*(shot|aufnahme|einstellung)/iu },
+  fr: { stillMotion: /scintillement|vacill|clignot|strobosc|coupes? (rapide|franche|sèche)s?|fondus? (au (noir|blanc)|enchaîné)|panoramique filé|en cours de développement|(?<!\p{L})(puis|ensuite)[^.;]*(plan|prise)s?(?!\p{L})/iu },
+  ar: {
+    stillMotion: /وميض|يومض|تومض|ارتعاش|ستروب|قطع(ات)? سريع|مزج متقاطع|تلاش[ٍي]? (إلى|تدريجي)|قيد التحميض|(?<!\p{L})ثم(?!\p{L})[^.]*(لقطة|لقطات)/u,
+    caseWithPromptLanguage: /أحرف[^.؛]{0,10}كبيرة[^.]*بلغة هذا الموجه|بلغة هذا الموجه[^.]*أحرف[^.؛]{0,10}كبيرة/u,
+  },
+  tr: { stillMotion: /titreş|kırpış|yanıp sön|stroboskop|(hızlı|sert) (kesme|kurgu)|zincirleme|erime geçiş|karartma|kamçı pan|banyo edilmekte|(?<!\p{L})(sonra|ardından)[^.]*çekim/iu },
 };
 
 /** The bracket pairs a style's words use. */
@@ -450,7 +498,7 @@ describe('template style words', () => {
       const words = styleWords(locale);
       for (const style of SUBJECT_KEEPS_COLOUR) {
         const still = words.get(`canvas.template.styleSet.film-styles.style.${style}.still`) ?? '';
-        for (const sentence of still.split(locale === 'th' ? /\s+/u : /(?<=[.;。；])\s*/u)) {
+        for (const sentence of still.split(locale === 'th' ? /\s+/u : /(?<=[.;。；؛])\s*/u)) {
           const share = COLOUR_SHARE[locale];
           const givesColourAShare = share !== null && share.share.test(sentence) && share.colour.test(sentence) && !share.exempt.test(sentence);
           if ((rule.absolute.test(sentence) || givesColourAShare) && !rule.subject.test(sentence)) overruling.push(`${locale} ${style}: ${sentence}`);

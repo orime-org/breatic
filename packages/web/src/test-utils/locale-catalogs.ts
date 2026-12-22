@@ -23,8 +23,14 @@ import zhCN from '@locales/zh-CN.json';
 import zhTW from '@locales/zh-TW.json';
 import ja from '@locales/ja.json';
 import ko from '@locales/ko.json';
+import es from '@locales/es.json';
+import ptBR from '@locales/pt-BR.json';
+import de from '@locales/de.json';
+import fr from '@locales/fr.json';
+import ar from '@locales/ar.json';
 import ru from '@locales/ru.json';
 import uk from '@locales/uk.json';
+import tr from '@locales/tr.json';
 import th from '@locales/th.json';
 
 /**
@@ -45,8 +51,14 @@ export const LOCALE_CATALOGS = [
   ['zh-TW', zhTW],
   ['ja', ja],
   ['ko', ko],
+  ['es', es],
+  ['pt-BR', ptBR],
+  ['de', de],
+  ['fr', fr],
+  ['ar', ar],
   ['ru', ru],
   ['uk', uk],
+  ['tr', tr],
   ['th', th],
 ] as const satisfies ReadonlyArray<readonly [Locale, unknown]>;
 
@@ -61,6 +73,7 @@ export type LocaleTag = (typeof LOCALE_CATALOGS)[number][0];
 const DECLINED_NOUNS: Partial<Record<LocaleTag, Record<'studio' | 'space', string>>> = {
   ru: { studio: 'студи', space: 'пространств' },
   uk: { studio: 'студі', space: 'прост[іо]р' },
+  ar: { studio: 'استوديو', space: 'مساح' },
 };
 
 /**

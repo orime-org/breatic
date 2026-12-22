@@ -67,16 +67,22 @@ function productNouns(locale: string): Record<string, string> {
   };
 }
 
+/** The languages whose sentences write a product noun in lower case, unlike its label on screen, and change none of its letters. */
+const LOWER_CASE_NOUNS: readonly string[] = ["es", "pt-BR", "fr", "tr"];
+
 /**
  * A product noun as a sentence may write it. Russian and Ukrainian write it in
  * lower case and decline it: the vowel it ends in changes, a case ending
- * follows, and the last і of a Ukrainian noun may turn into о.
+ * follows, and the last і of a Ukrainian noun may turn into о. Spanish,
+ * Portuguese, French and Turkish write it in lower case and keep its letters;
+ * Arabic puts the article before each word of it and an ending after the first.
  * @param locale - The interface language.
  * @param noun - The noun as the interface names it.
  * @returns A pattern for any form of it.
  */
 function inAnyForm(locale: string, noun: string): RegExp {
-  if (locale !== "ru" && locale !== "uk") return new RegExp(noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u");
+  if (locale === "ar") return new RegExp(noun.split(" ").map((word) => word.replace(/ة$/u, "")).join("\\p{L}*\\s+(?:ال)?"), "u");
+  if (locale !== "ru" && locale !== "uk") return new RegExp(noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), LOWER_CASE_NOUNS.includes(locale) ? "iu" : "u");
   const stems = noun.split(" ").map((word) => word.replace(/[аеиіїйоуьюя]+$/u, "").replace(/і(?=[^аеиіїоуюя]+$)/u, "[іо]"));
   return new RegExp(stems.join("\\p{L}*\\s+"), "iu");
 }

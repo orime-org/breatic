@@ -24,8 +24,14 @@ export const INTERFACE_LOCALES = [
   { code: "zh-TW", dir: "ltr", englishName: "Traditional Chinese" },
   { code: "ja", dir: "ltr", englishName: "Japanese" },
   { code: "ko", dir: "ltr", englishName: "Korean" },
+  { code: "es", dir: "ltr", englishName: "Spanish" },
+  { code: "pt-BR", dir: "ltr", englishName: "Brazilian Portuguese" },
+  { code: "de", dir: "ltr", englishName: "German" },
+  { code: "fr", dir: "ltr", englishName: "French" },
+  { code: "ar", dir: "rtl", englishName: "Arabic" },
   { code: "ru", dir: "ltr", englishName: "Russian" },
   { code: "uk", dir: "ltr", englishName: "Ukrainian" },
+  { code: "tr", dir: "ltr", englishName: "Turkish" },
   { code: "th", dir: "ltr", englishName: "Thai" },
 ] as const satisfies readonly InterfaceLocaleEntry[];
 

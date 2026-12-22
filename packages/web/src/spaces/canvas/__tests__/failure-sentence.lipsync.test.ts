@@ -109,7 +109,7 @@ describe('a lip-sync model\'s own failure says the vendor\'s words', () => {
       const t = translator(locale);
       for (const person of [undefined, 1]) {
         const sentence = failureSentence(stored(code, person), t, 'video');
-        expect(sentence, locale).not.toMatch(/[“”「」«»]|none/);
+        expect(sentence, locale).not.toMatch(/[“”„"「」«»]|none/);
         expect(sentence.length, locale).toBeLessThan(failureSentence(stored(code, person, SAID), t, 'video').length - SAID.length);
       }
     }
@@ -126,6 +126,7 @@ describe('a lip-sync model\'s own failure says the vendor\'s words', () => {
     const others: Record<InterfaceLocale, string> = {
       en: 'another model', 'zh-CN': '换一个模型', 'zh-TW': '換一個模型', ja: '別のモデル', ko: '다른 모델',
       ru: 'другую модель', uk: 'іншу модель', th: 'โมเดลอื่น',
+      es: 'otro modelo', 'pt-BR': 'outro modelo', de: 'anderes Modell', fr: 'autre modèle', ar: 'نموذج آخر', tr: 'başka bir model',
     };
     for (const locale of LOCALES) {
       const t = translator(locale);

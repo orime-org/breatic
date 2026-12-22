@@ -309,6 +309,30 @@ describe('notificationHeadline', () => {
       completed: 'คืนเงินค่า {credits} เครดิตให้คุณเรียบร้อยแล้ว',
       rejected: 'คำขอคืนเงินค่า {credits} เครดิตของคุณไม่ได้รับอนุมัติ',
     },
+    es: {
+      completed: 'Reembolso completado. Créditos: {credits}',
+      rejected: 'No se aprobó tu solicitud de reembolso. Créditos: {credits}',
+    },
+    'pt-BR': {
+      completed: 'Seu reembolso foi concluído. Créditos: {credits}',
+      rejected: 'Sua solicitação de reembolso não foi aprovada. Créditos: {credits}',
+    },
+    de: {
+      completed: 'Deine Erstattung für {credits} Credits ist abgeschlossen',
+      rejected: 'Dein Antrag auf Erstattung von {credits} Credits wurde nicht genehmigt',
+    },
+    fr: {
+      completed: 'Votre remboursement est terminé (crédits\u00a0: {credits})',
+      rejected: 'Votre demande de remboursement n’a pas été approuvée (crédits\u00a0: {credits})',
+    },
+    ar: {
+      completed: 'اكتمل استرداد قيمة {credits} من النقاط',
+      rejected: 'لم تتم الموافقة على طلب استرداد قيمة {credits} من النقاط',
+    },
+    tr: {
+      completed: '{credits} kredilik para iadeniz tamamlandı',
+      rejected: '{credits} kredilik para iadesi isteğiniz onaylanmadı',
+    },
   };
 
   /**

@@ -22,7 +22,7 @@ import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 
 const h = vi.hoisted(() => ({
   captureException: vi.fn(),
-  /** The locales a case has written right to left; the list has none yet. */
+  /** The locales a case has written right to left, whichever the list says are. */
   rightToLeft: new Set<string>(),
 }));
 
@@ -173,6 +173,12 @@ describe('the language of a first visit', () => {
     ['ru-RU', 'ru'],
     ['uk-UA', 'uk'],
     ['th-TH', 'th'],
+    ['es-MX', 'es'],
+    ['pt-PT', 'pt-BR'],
+    ['de-AT', 'de'],
+    ['fr-CA', 'fr'],
+    ['ar-EG', 'ar'],
+    ['tr-TR', 'tr'],
   ])('opens for a browser set to %s in %s', async (preferred, locale) => {
     browserPrefers([preferred]);
 

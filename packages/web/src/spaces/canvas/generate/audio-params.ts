@@ -89,7 +89,7 @@ export const PARAMS: Readonly<Record<string, AudioParamSpec>> = {
   },
   duration: {
     labelKey: 'canvas.generatePanel.sfxDuration',
-    // Seconds is a word in four of the five catalogs, so it goes through the
+    // Seconds is a word in most catalogs, so it goes through the
     // translator; the `x` above is translated nowhere, which is what makes it a
     // symbol. The key is this panel's own: a
     // sound effect's length and a video's generated length read alike today

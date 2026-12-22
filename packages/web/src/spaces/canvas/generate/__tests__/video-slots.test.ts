@@ -21,7 +21,7 @@
  * message keys, so it can be exact where a repo-wide sweep cannot.
  *
  * Every catalog, not just the English source: these keys are ours and were
- * added to all five, so a locale missing one is a bug in this feature rather
+ * added to all of them, so a locale missing one is a bug in this feature rather
  * than a translation still in flight.
  */
 

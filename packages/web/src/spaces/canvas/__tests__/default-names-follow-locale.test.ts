@@ -71,6 +71,7 @@ describe('one word for untitled', () => {
   const UNTITLED: Record<InterfaceLocale, string> = {
     en: 'Untitled', 'zh-CN': '未命名', 'zh-TW': '未命名', ja: '無題の', ko: '제목 없는',
     ru: 'без названия', uk: 'без назви', th: 'ไม่มีชื่อ',
+    es: 'sin nombre', 'pt-BR': 'sem nome', de: 'unbenannt', fr: 'sans nom', ar: 'بلا اسم', tr: 'adsız',
   };
   it.each(INTERFACE_LOCALE_CODES)('%s', (lang) => {
     const word = UNTITLED[lang];

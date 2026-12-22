@@ -62,8 +62,14 @@ const CATALOG_LOADERS: Record<string, CatalogLoader> = {
   'zh-TW': () => import('@locales/zh-TW.json'),
   ja: () => import('@locales/ja.json'),
   ko: () => import('@locales/ko.json'),
+  es: () => import('@locales/es.json'),
+  'pt-BR': () => import('@locales/pt-BR.json'),
+  de: () => import('@locales/de.json'),
+  fr: () => import('@locales/fr.json'),
+  ar: () => import('@locales/ar.json'),
   ru: () => import('@locales/ru.json'),
   uk: () => import('@locales/uk.json'),
+  tr: () => import('@locales/tr.json'),
   th: () => import('@locales/th.json'),
 } satisfies DownloadedCatalogs;
 
@@ -77,8 +83,14 @@ const MODEL_WORDS_LOADERS: Record<string, CatalogLoader> = {
   'zh-TW': () => import('@locales/model-catalog/zh-TW.json'),
   ja: () => import('@locales/model-catalog/ja.json'),
   ko: () => import('@locales/model-catalog/ko.json'),
+  es: () => import('@locales/model-catalog/es.json'),
+  'pt-BR': () => import('@locales/model-catalog/pt-BR.json'),
+  de: () => import('@locales/model-catalog/de.json'),
+  fr: () => import('@locales/model-catalog/fr.json'),
+  ar: () => import('@locales/model-catalog/ar.json'),
   ru: () => import('@locales/model-catalog/ru.json'),
   uk: () => import('@locales/model-catalog/uk.json'),
+  tr: () => import('@locales/model-catalog/tr.json'),
   th: () => import('@locales/model-catalog/th.json'),
 } satisfies DownloadedCatalogs;
 

@@ -23,6 +23,12 @@ const VALUES: Record<LocaleTag, readonly [string, string]> = {
   ru: ['Один план', 'Несколько планов'],
   uk: ['Один план', 'Кілька планів'],
   th: ['ช็อตเดียว', 'หลายช็อต'],
+  es: ['Un solo plano', 'Varios planos'],
+  'pt-BR': ['Tomada única', 'Várias tomadas'],
+  de: ['Einzelner Shot', 'Multishot'],
+  fr: ['Plan unique', 'Plusieurs plans'],
+  ar: ['لقطة واحدة', 'لقطات متعددة'],
+  tr: ['Tek çekim', 'Çoklu çekim'],
 };
 
 describe('the Shots values', () => {
@@ -44,6 +50,12 @@ const ROW_NAME: Record<LocaleTag, string> = {
   ru: 'Планы',
   uk: 'Плани',
   th: 'ช็อต',
+  es: 'Planos',
+  'pt-BR': 'Tomadas',
+  de: 'Shots',
+  fr: 'Plans',
+  ar: 'اللقطات',
+  tr: 'Çekimler',
 };
 
 describe('the Shots row name', () => {

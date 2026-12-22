@@ -153,9 +153,12 @@ describe('a run on an account key that failed', () => {
 
   it('says whose key and which upstream in each language, for every reason', () => {
     // The Studio Admin in each language's glossary name (Studio + Admin), in the case the sentences put it in.
-    const studioAdmin: Record<InterfaceLocale, string> = {
+    const studioAdmin: Record<InterfaceLocale, string | RegExp> = {
       en: 'Studio Admin', 'zh-CN': '工作室管理员', 'zh-TW': '工作室管理員', ja: 'スタジオ管理者', ko: '스튜디오 관리자',
       ru: 'администратора студии', uk: 'адміністратора студії', th: 'ผู้ดูแลสตูดิโอ',
+      es: 'administrador del estudio', 'pt-BR': 'administrador do estúdio', de: 'Studio-Admin', fr: 'administrateur du studio', ar: 'مسؤول الاستوديو',
+      // The word opens some of the sentences.
+      tr: /[Ss]tüdyo yöneticisi/u,
     };
     for (const locale of INTERFACE_LOCALE_CODES) {
       setLocale(locale);
@@ -166,13 +169,13 @@ describe('a run on an account key that failed', () => {
         const mine = failureSentence(stored, t, undefined, own);
         const theirs = failureSentence(stored, t, undefined, admins);
         expect(mine, `${locale} ${keyReason}`).toContain('WaveSpeed Cloud');
-        expect(theirs, `${locale} ${keyReason}`).toContain(admin);
-        expect(mine, `${locale} ${keyReason}`).not.toContain(admin);
+        expect(theirs, `${locale} ${keyReason}`).toMatch(admin);
+        expect(mine, `${locale} ${keyReason}`).not.toMatch(admin);
         expect(`${mine}${theirs}`, `${locale} ${keyReason}`).not.toMatch(/[{}]|account_key/);
       }
       const missingMine = failureSentence('account_key_missing', t, undefined, own);
       const missingTheirs = failureSentence('account_key_missing', t, undefined, admins);
-      expect(missingTheirs, locale).toContain(admin);
+      expect(missingTheirs, locale).toMatch(admin);
       expect(missingMine, locale).not.toBe(missingTheirs);
     }
   });

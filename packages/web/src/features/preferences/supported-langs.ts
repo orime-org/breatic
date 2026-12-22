@@ -22,8 +22,14 @@ const LANGUAGE_NAMES: Record<InterfaceLocale, Omit<SupportedLang, 'code'>> = {
   'zh-TW': { glyph: '繁', nativeName: '繁體中文' },
   ja: { glyph: '日', nativeName: '日本語' },
   ko: { glyph: '한', nativeName: '한국어' },
+  es: { glyph: 'ES', nativeName: 'Español' },
+  'pt-BR': { glyph: 'PT', nativeName: 'Português (Brasil)' },
+  de: { glyph: 'DE', nativeName: 'Deutsch' },
+  fr: { glyph: 'FR', nativeName: 'Français' },
+  ar: { glyph: 'ع', nativeName: 'العربية' },
   ru: { glyph: 'РУ', nativeName: 'Русский' },
   uk: { glyph: 'УК', nativeName: 'Українська' },
+  tr: { glyph: 'TR', nativeName: 'Türkçe' },
   th: { glyph: 'ไทย', nativeName: 'ไทย' },
 };
 

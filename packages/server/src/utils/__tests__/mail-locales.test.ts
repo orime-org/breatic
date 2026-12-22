@@ -362,6 +362,7 @@ describe("the language actually changes", () => {
   it("renders each language's own words, not English", async () => {
     const words: Record<Exclude<InterfaceLocale, "en">, string> = {
       "zh-CN": "邀请", "zh-TW": "邀請", ja: "招待", ko: "초대", ru: "приглаша", uk: "запрошу", th: "เชิญ",
+      es: "te invitó", "pt-BR": "convidou", de: "eingeladen", fr: "vous invite", ar: "دعوة", tr: "davet",
     };
     for (const [locale, word] of Object.entries(words)) {
       const { studioInvite } = await allMails(locale);

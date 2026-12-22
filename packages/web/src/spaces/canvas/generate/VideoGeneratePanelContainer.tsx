@@ -836,7 +836,7 @@ function VideoGeneratePanelBody({
     }
     if (verdict != null) {
       // The limit is written out here so the check that every id reaches a
-      // real message in all five catalogs can see it.
+      // real message in every catalog can see it.
       if (verdict.refusal === 'too-many-references') {
         toast.warning(t('canvas.generatePanel.errorTooManyReferences', verdict.over));
         return;

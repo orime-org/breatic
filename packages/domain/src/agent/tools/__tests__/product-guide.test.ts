@@ -974,10 +974,10 @@ describe("in every language", () => {
   it("never puts punctuation after a quoted message that already ends its sentence", () => {
     // A message carrying its own closing mark, followed by the guide's own
     // full stop or comma, reads as a stray second mark in that language.
-    // The dot of an abbreviated word (Вкл., 6 дн.) belongs to the word and ends no sentence.
-    const abbreviated = /(?<!\p{L})(вкл|выкл|дн|мес|міс)\."/iu;
+    // The dot of an abbreviated word (Вкл., 6 дн., etc.) belongs to the word and ends no sentence.
+    const abbreviated = /(?<!\p{L})(вкл|выкл|дн|мес|міс|etc)\."/iu;
     const doubled = INTERFACE_LOCALE_CODES.flatMap((locale) =>
-      (runWithLocale(locale, renderProductGuide).match(/"[^"\n]*[.。!！?？]"[.。,，;；:：]/g) ?? [])
+      (runWithLocale(locale, renderProductGuide).match(/"[^"\n]*[.。!！?？؟]"[.。,，;；:：]/g) ?? [])
         .filter((quote) => !abbreviated.test(quote))
         .map((quote) => `${locale}: ${quote}`),
     );
@@ -990,7 +990,7 @@ describe("in every language", () => {
     // mark at the end of a sentence, so no message of its own can carry one.
     for (const locale of INTERFACE_LOCALE_CODES.filter((code) => code !== "th")) {
       const text = runWithLocale(locale, renderProductGuide);
-      const joined = text.match(/"[^"\n]*[^.。!！?？\s"]" [A-Z]/g) ?? [];
+      const joined = text.match(/"[^"\n]*[^.。!！?？؟\s"]" [A-Z]/g) ?? [];
       expect(joined, locale).toEqual([]);
     }
   });

@@ -68,7 +68,7 @@ const DRAG_START_DISTANCE = 4;
  * dnd-kit's default says to press space and use the arrow keys. Space on a
  * tab switches Space (design §4.5), so that instruction describes an
  * interaction the strip does not have — and it is English in a product that
- * ships five locales.
+ * ships many locales.
  */
 const DND_ACCESSIBILITY = { screenReaderInstructions: { draggable: '' } };
 

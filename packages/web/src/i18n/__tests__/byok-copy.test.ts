@@ -56,6 +56,7 @@ const KEYS = [...Object.keys(ENGLISH), ...Object.keys(ENGLISH_CARRIES)];
 const BYOK_NAME: Record<LocaleTag, string> = {
   en: 'BYOK', 'zh-CN': '自带密钥', 'zh-TW': '自帶金鑰', ja: 'API キー', ko: '자체 키',
   ru: 'собственных ключей', uk: 'власних ключів', th: 'คีย์ของคุณ',
+  es: 'BYOK', 'pt-BR': 'BYOK', de: 'BYOK', fr: 'BYOK', ar: 'مفاتيحك الخاصة', tr: 'API anahtarı',
 };
 
 describe.each(LOCALE_CATALOGS)('%s', (tag, catalog) => {

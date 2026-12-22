@@ -35,7 +35,7 @@ describe("spelledOutKeys", () => {
   });
 
   it("finds a segment that starts with a digit", () => {
-    // `canvas.nodePlaceholder.3d` is in all five catalogs. Written out at a
+    // `canvas.nodePlaceholder.3d` is in every catalog. Written out at a
     // call site it must be seen, or the checks disagree with the catalog
     // about what a key is.
     expect(spelledOutKeys('t("canvas.nodePlaceholder.3d")', FILE)).toEqual([

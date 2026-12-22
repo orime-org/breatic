@@ -83,6 +83,9 @@ const NEW_REASONS: Readonly<Record<string, { en: readonly RegExp[]; 'zh-CN': rea
   tracking_rejected: { en: [/selection/i, /descri/i, /track/i], 'zh-CN': ['选区', '描述', '跟踪'] },
 };
 
+/** The restored keys whose word another language spells exactly as English does. */
+const SAME_WORD: ReadonlySet<string> = new Set(['fr canvas.miniTool.videoUI.rectangle', 'fr canvas.miniTool.videoUI.point']);
+
 /** The payer-key sentences a video tool footer and the tracking estimate show on hover (§12.6). */
 const PROCESSING = ['canvas.generatePanel.usesOwnKeyProcessing', 'canvas.generatePanel.usesStudioKeyProcessing'] as const;
 
@@ -113,7 +116,7 @@ describe('restored remove background, erase and expand copy (§12.6)', () => {
   });
 
   it.each(LOCALE_CATALOGS.slice(1))('%s translates every restored key', (tag, catalog) => {
-    for (const [key] of RESTORED) expect(readPath(catalog, key), `${tag} ${key}`).not.toBe(readPath(en, key));
+    for (const [key] of RESTORED.filter(([k]) => !SAME_WORD.has(`${tag} ${k}`))) expect(readPath(catalog, key), `${tag} ${key}`).not.toBe(readPath(en, key));
   });
 
   it.each(LOCALE_CATALOGS)('%s keeps out the dropped failure lines, next steps and partial retries', (_tag, catalog) => {

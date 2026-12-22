@@ -119,7 +119,7 @@ function panelKey(row: SettingsRow): string {
  *
  * Which rows and controls appear comes from the model's declarations
  * (`audio-settings.ts`), never from its name. Every label is a locale key
- * rather than the yaml's English `label`: this panel is read in five languages.
+ * rather than the yaml's English `label`: this panel is read in every interface language.
  * @param root0 - Component props.
  * @param root0.model - The current model.
  * @param root0.mode - The mode the panel is in.

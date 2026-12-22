@@ -44,6 +44,30 @@ const EXPECTED: Record<InterfaceLocale, { content_blocked: string; generation_fa
     content_blocked: 'เนื้อหานี้ไม่ผ่านการตรวจสอบของโมเดล โมเดลแจ้งว่า “Flagged” เปลี่ยนพรอมต์หรือไฟล์แล้วลองอีกครั้ง',
     generation_failed: 'GPT Image สร้างครั้งนี้ไม่สำเร็จ โมเดลแจ้งว่า “Flagged” ลองอีกครั้ง',
   },
+  es: {
+    content_blocked: 'Este contenido no superó la revisión del modelo. El modelo dijo: “Flagged”. Cambia el prompt o los archivos e inténtalo de nuevo.',
+    generation_failed: 'GPT Image no terminó esta generación. El modelo dijo: “Flagged”. Inténtalo de nuevo.',
+  },
+  'pt-BR': {
+    content_blocked: 'Este conteúdo não passou na análise do modelo. O modelo disse: “Flagged”. Altere o prompt ou os arquivos e tente novamente.',
+    generation_failed: 'GPT Image não concluiu esta geração. O modelo disse: “Flagged”. Tente novamente.',
+  },
+  de: {
+    content_blocked: 'Dieser Inhalt hat die Prüfung des Modells nicht bestanden. Das Modell meldet: „Flagged“. Ändere den Prompt oder die Dateien und versuche es erneut.',
+    generation_failed: 'GPT Image hat diese Generierung nicht abgeschlossen. Das Modell meldet: „Flagged“. Versuche es erneut.',
+  },
+  fr: {
+    content_blocked: 'Ce contenu n’a pas passé l’examen du modèle. Réponse du modèle\u00a0: «\u00a0Flagged\u00a0». Modifiez le prompt ou les fichiers et réessayez.',
+    generation_failed: 'GPT Image n’a pas terminé cette génération. Réponse du modèle\u00a0: «\u00a0Flagged\u00a0». Réessayez.',
+  },
+  ar: {
+    content_blocked: 'لم يجتز هذا المحتوى مراجعة النموذج. رد النموذج: «Flagged». يرجى تغيير الموجه أو الملفات ثم إعادة المحاولة.',
+    generation_failed: 'لم يكمل GPT Image عملية التوليد هذه. رد النموذج: «Flagged». يرجى إعادة المحاولة.',
+  },
+  tr: {
+    content_blocked: 'Bu içerik modelin denetiminden geçmedi. Model şunu söyledi: "Flagged". İstemi veya dosyaları değiştirip yeniden deneyin.',
+    generation_failed: 'GPT Image bu üretimi tamamlayamadı. Model şunu söyledi: "Flagged". Yeniden deneyin.',
+  },
 };
 
 afterAll(() => setLocale('en'));

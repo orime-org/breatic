@@ -12,8 +12,14 @@ import { matchInterfaceLocale, type InterfaceLocale } from "@breatic/shared";
 import { desktop as en } from "@locales/en.json";
 import { desktop as ja } from "@locales/ja.json";
 import { desktop as ko } from "@locales/ko.json";
+import { desktop as es } from "@locales/es.json";
+import { desktop as ptBR } from "@locales/pt-BR.json";
+import { desktop as de } from "@locales/de.json";
+import { desktop as fr } from "@locales/fr.json";
+import { desktop as ar } from "@locales/ar.json";
 import { desktop as ru } from "@locales/ru.json";
 import { desktop as uk } from "@locales/uk.json";
+import { desktop as tr } from "@locales/tr.json";
 import { desktop as th } from "@locales/th.json";
 import { desktop as zhCN } from "@locales/zh-CN.json";
 import { desktop as zhTW } from "@locales/zh-TW.json";
@@ -30,7 +36,7 @@ export type DesktopKey = Leaves<typeof en, "desktop">;
 export type DesktopText = Record<DesktopKey, string>;
 
 /** Each interface language's section. */
-const SECTIONS: Record<InterfaceLocale, typeof en> = { en, "zh-CN": zhCN, "zh-TW": zhTW, ja, ko, ru, uk, th };
+const SECTIONS: Record<InterfaceLocale, typeof en> = { en, "zh-CN": zhCN, "zh-TW": zhTW, ja, ko, es, "pt-BR": ptBR, de, fr, ar, ru, uk, tr, th };
 
 /**
  * The section for the operating system's language.

@@ -21,11 +21,17 @@
  * build has no publisher to check updates against.
  */
 
+import ar from "../../locales/ar.json" with { type: "json" };
+import de from "../../locales/de.json" with { type: "json" };
 import en from "../../locales/en.json" with { type: "json" };
+import es from "../../locales/es.json" with { type: "json" };
+import fr from "../../locales/fr.json" with { type: "json" };
 import ja from "../../locales/ja.json" with { type: "json" };
 import ko from "../../locales/ko.json" with { type: "json" };
+import ptBR from "../../locales/pt-BR.json" with { type: "json" };
 import ru from "../../locales/ru.json" with { type: "json" };
 import th from "../../locales/th.json" with { type: "json" };
+import tr from "../../locales/tr.json" with { type: "json" };
 import uk from "../../locales/uk.json" with { type: "json" };
 import zhCN from "../../locales/zh-CN.json" with { type: "json" };
 import zhTW from "../../locales/zh-TW.json" with { type: "json" };
@@ -93,8 +99,14 @@ export function builderConfig(env) {
             "Name[zh_TW]": newWindow(zhTW),
             "Name[ja]": newWindow(ja),
             "Name[ko]": newWindow(ko),
+            "Name[es]": newWindow(es),
+            "Name[pt_BR]": newWindow(ptBR),
+            "Name[de]": newWindow(de),
+            "Name[fr]": newWindow(fr),
+            "Name[ar]": newWindow(ar),
             "Name[ru]": newWindow(ru),
             "Name[uk]": newWindow(uk),
+            "Name[tr]": newWindow(tr),
             "Name[th]": newWindow(th),
             Exec: brand.newWindowExec,
           },

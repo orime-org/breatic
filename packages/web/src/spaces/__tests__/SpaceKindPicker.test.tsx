@@ -68,10 +68,13 @@ describe('SpaceKindPicker', () => {
     expect(visibleLabels).toEqual(['Canvas', 'Document', '3D', 'Timeline', 'Motion']);
   });
 
-  it.each(LOCALE_CATALOGS)('labels the 3D type as 3D in %s', (locale) => {
+  /** What each language calls 3D: Arabic writes it out, the others write it 3D. */
+  const threeD = (locale: string): string => (locale === 'ar' ? 'ثلاثي الأبعاد' : '3D');
+
+  it.each(LOCALE_CATALOGS)('labels the 3D type by the name the language gives 3D in %s', (locale) => {
     setLocale(locale);
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
-    expect(within(screen.getByTestId('space-kind-3d')).getByText('3D', { exact: true })).toBeInTheDocument();
+    expect(within(screen.getByTestId('space-kind-3d')).getByText(threeD(locale), { exact: true })).toBeInTheDocument();
   });
 
   it.each(LOCALE_CATALOGS)('labels the web animation type by the glossary name of Motion in %s', (locale, catalog) => {
@@ -85,7 +88,7 @@ describe('SpaceKindPicker', () => {
     render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
     const markers = within(screen.getByRole('radiogroup')).getAllByText('DEV', { exact: true });
     expect(markers).toHaveLength(3);
-    for (const [type, name] of [['3d', '3D'], ['timeline', String(readPath(catalog, 'spaces.kind.timeline'))], ['web_animation', String(readPath(catalog, 'spaces.kind.webAnimation'))]]) {
+    for (const [type, name] of [['3d', threeD(locale)], ['timeline', String(readPath(catalog, 'spaces.kind.timeline'))], ['web_animation', String(readPath(catalog, 'spaces.kind.webAnimation'))]]) {
       const card = screen.getByTestId(`space-kind-${type}`);
       expect(within(card).getByText(name, { exact: true })).toBeVisible();
       expect(within(card.parentElement!).getByText('DEV', { exact: true })).toBeVisible();

@@ -29,7 +29,7 @@ export function serverWords(err: unknown): string | null {
  * non-empty". A request that never arrived — network down, a gateway
  * answering HTML, a timeout — still leaves axios a message, and it is English
  * written for a developer ("Network Error", "Request failed with status code
- * 502"). Handing that to a user in any of our five languages is the thing
+ * 502"). Handing that to a user in any of our languages is the thing
  * this field exists to prevent.
  * @param err - Whatever the call threw.
  * @param fallback - The line for a request that never reached us, translated.

@@ -20,6 +20,12 @@ describe("desktopText", () => {
     ["ru-RU", "Не удается связаться с breatic"],
     ["uk-UA", "Не вдалося зв’язатися з breatic"],
     ["th-TH", "เข้าถึง breatic ไม่ได้"],
+    ["es-MX", "No se puede conectar con breatic"],
+    ["pt-BR", "Não foi possível acessar breatic"],
+    ["de-DE", "breatic ist nicht erreichbar"],
+    ["fr-CA", "Impossible de joindre breatic"],
+    ["ar-EG", "تعذر الوصول إلى breatic"],
+    ["tr-TR", "breatic sunucusuna ulaşılamıyor"],
     ["en-US", "Can't reach breatic"],
     ["nl-NL", "Can't reach breatic"],
   ])("speaks %s", (locale, title) => {

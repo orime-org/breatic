@@ -18,8 +18,8 @@ import { stripComments } from "#repo-lint/strip-comments";
  * uses it too.
  *
  * A segment may begin with a digit, which it could not before that date, and
- * the exclusion had a measurable cost: `canvas.nodePlaceholder.3d` is in all
- * five catalogs and no check could see it, so a plain call naming it counted
+ * the exclusion had a measurable cost: `canvas.nodePlaceholder.3d` is in
+ * every catalog and no check could see it, so a plain call naming it counted
  * as no use at all and the dead-key check would have reported a live key for
  * deletion. Nothing had gone wrong only because the one file that reads it
  * builds the id by interpolation, which the dead-key check covers by prefix.

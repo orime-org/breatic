@@ -549,7 +549,7 @@ interface AiSubItem {
 }
 
 /**
- * The items of a second level of the AI menu: the five languages of the text
+ * The items of a second level of the AI menu: the interface languages of the text
  * tool's contract, each named in its own language as the language switcher
  * names it, or the five tones.
  * @param which - Which second level.
