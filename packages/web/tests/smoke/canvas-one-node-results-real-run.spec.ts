@@ -82,6 +82,35 @@ async function checkResults(c: Canvas, id: string): Promise<string[]> {
 }
 
 /**
+ * Undo the split, blank the node, then take the run back from the node's history: one row holds every result.
+ * @param c - The canvas.
+ * @param id - The run's node.
+ * @param contents - The results' addresses in the order they came.
+ */
+async function checkRestore(c: Canvas, id: string, contents: readonly string[]): Promise<void> {
+  const { page } = c;
+  const onNode = async (): Promise<string> => (await documentNodes(c)).find((n) => n.id === id)!.content;
+  await page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect.poll(async () => (await documentNodes(c)).filter((n) => n.type === 'group').length).toBe(0);
+
+  const el = visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`);
+  await el.click({ button: 'right', position: { x: 40, y: 40 } });
+  await page.getByTestId('node-menu-reset-image').click();
+  await page.getByTestId('empty-image-execute').click();
+  await expect.poll(async () => contents.includes(await onNode()), { timeout: 3 * 60_000 }).toBe(false);
+  await expect(el.getByTestId('node-result-strip')).toHaveCount(0);
+
+  await el.click({ button: 'right', position: { x: 40, y: 40 } });
+  await page.getByTestId('node-menu-history').click();
+  // The blank picture is the current row, so the one Restore button is the run's.
+  await expect(page.getByTestId('node-history-restore')).toHaveCount(1, { timeout: 20_000 });
+  await page.getByTestId('node-history-restore').click();
+  await expect.poll(onNode).toBe(contents[0]);
+  await page.getByTestId('node-history-close').click();
+  await expect(el.locator('[data-testid^="node-result-"][aria-pressed]')).toHaveCount(contents.length);
+}
+
+/**
  * Wait for a run's node, bring it near its sources and fill the view with them, so the strip is big enough to press.
  * @param c - The canvas.
  * @param id - The run's node.
@@ -103,7 +132,9 @@ test('layer decomposition lands its base and transparent layers on one node @nee
     const [id] = await run(c, 1);
     await finished(c, id);
 
-    const taken = (await checkResults(c, id)).map((url) => probe(url).streams[0]);
+    const contents = await checkResults(c, id);
+    await checkRestore(c, id, contents);
+    const taken = contents.map((url) => probe(url).streams[0]);
     expect(taken.length).toBeLessThanOrEqual(3);
     const source = probe(await contentOf(c, 'poster.jpg')).streams[0];
     // The base comes first, at the picture's own shape; each layer after it keeps its transparency.
