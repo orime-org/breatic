@@ -205,6 +205,23 @@ describe("a parameter declaration", () => {
     ).toThrow(/a-model.*style_images.*joins/s);
   });
 
+  it("is refused when a slot joins a slot that itself joins another, whose files would not be sent", () => {
+    const slot = { fill: "tool", accepts: "image", type: "list", max_items: 3, optional: true, mention: "image {n}", prompt_note: "{list}" };
+    expect(() =>
+      assertParamDeclarations(
+        "image",
+        modelWith(
+          {
+            images: { fill: "tool", accepts: "image", type: "list", max_items: 3, mention: "image {n}" },
+            first: { ...slot, joins: "images" },
+            second: { ...slot, mention: undefined, joins: "first" },
+          },
+          "layers",
+        ),
+      ),
+    ).toThrow(/a-model.*second.*joins "first"/s);
+  });
+
   it("is refused when a slot joins a pool that does not say how its files are named", () => {
     expect(() =>
       assertParamDeclarations(

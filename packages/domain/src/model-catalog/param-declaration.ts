@@ -193,11 +193,12 @@ export function assertParamDeclarations(
     const names = new Set(Object.keys(params));
     const modes = new Set(namedModes(model));
     // A mini-tool's own list of files, its source among them, takes a joining slot as the reference pool does (inner#2467).
+    // A slot that itself joins a list is sent empty, so nothing joins it.
     const pools = new Set(
       Object.entries(params)
         .filter(([, raw]) => {
-          const { fill, type } = (raw ?? {}) as { fill?: unknown; type?: unknown };
-          return fill === "pool" || (fill === "tool" && type === "list");
+          const { fill, type, joins } = (raw ?? {}) as { fill?: unknown; type?: unknown; joins?: unknown };
+          return joins === undefined && (fill === "pool" || (fill === "tool" && type === "list"));
         })
         .map(([name]) => name),
     );
