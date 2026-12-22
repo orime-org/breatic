@@ -84,12 +84,8 @@ export const storageReportSchema = ingestMeasurements.extend({
 /** One stored object's report. */
 export type StorageReport = z.infer<typeof storageReportSchema>;
 
-/** The media numbers a deferred media read found. */
-const mediaNumbersSchema = z.object({
-  width: z.number().int().positive().nullable(),
-  height: z.number().int().positive().nullable(),
-  durationSeconds: z.number().positive().nullable(),
-});
+/** The media numbers a read after the report found, held to the report's own rules. */
+const mediaNumbersSchema = ingestMeasurements.pick({ width: true, height: true, durationSeconds: true });
 
 const statusSchema = z.enum(COMPLETION_STATUSES);
 

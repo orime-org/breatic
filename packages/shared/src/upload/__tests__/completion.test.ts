@@ -240,6 +240,18 @@ describe("completionMessageSchema: a later media read (inner#2379)", () => {
     const nothing = { ...ASSET_MEDIA, media: { width: null, height: null, durationSeconds: null }, cover: null };
     expect(completionMessageSchema.parse(nothing)).toEqual(nothing);
   });
+
+  // An animated WebP probes 0 by 0. A number the ledger cannot hold is no
+  // number, as in an upload's report, so the message still settles the read.
+  it.each([
+    ["a size of 0 by 0", { width: 0, height: 0, durationSeconds: 0 }],
+    ["numbers past their columns", { width: 2_147_483_648, height: 2_147_483_648, durationSeconds: 1_000_000_000 }],
+  ])("reads %s as no number, in both messages that carry numbers", (_what, media) => {
+    const none = { width: null, height: null, durationSeconds: null };
+    expect(completionMessageSchema.parse({ ...ASSET_MEDIA, media })).toMatchObject({ media: none });
+    expect(completionMessageSchema.parse({ kind: "upload_media", objectId: STORAGE_KEY, source: "up_x", status: "done", report, media }))
+      .toMatchObject({ media: none });
+  });
 });
 
 describe("storageReportSchema: whether the media was read (inner#2379)", () => {
