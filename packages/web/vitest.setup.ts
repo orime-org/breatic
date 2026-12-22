@@ -30,7 +30,7 @@ declare module 'vitest' {
   }
 }
 import { cleanup } from '@testing-library/react';
-import { focusManager, onlineManager } from '@tanstack/react-query';
+import { focusManager, notifyManager, onlineManager } from '@tanstack/react-query';
 import { setLocale, setLocaleMessages } from '@breatic/shared';
 
 import { canvasGraphs } from '@web/stores/canvas-graph';
@@ -79,6 +79,16 @@ function trackAnimationFrames(): Set<number> {
   return pending;
 }
 const pendingAnimationFrames = trackAnimationFrames();
+
+// React Query hands its notifications to a zero-delay timer. One queued as the
+// file's last test ends can fire after vitest has taken the window away, and
+// React then throws "window is not defined", which fails the run with every
+// test green (inner#2451). Nothing is left to notify by then.
+notifyManager.setScheduler((notify) => {
+  setTimeout(() => {
+    if (typeof window !== 'undefined') notify();
+  }, 0);
+});
 
 // jsdom's Blob has no stream(). Imported without one, `client-zip` puts a
 // read-only stream() on the window's Blob.prototype, and any later test in the
