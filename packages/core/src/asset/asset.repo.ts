@@ -411,7 +411,6 @@ export async function setCoverAsset(
 }
 
 /**
-/**
  * A video's live cover row in its own Studio, as every entry hands a video's media facts out; null for anything that
  * is not a video or has no such cover. A mini-tool output carries the whole row (its id, hash and size).
  * @param asset - The asset's id and kind.
