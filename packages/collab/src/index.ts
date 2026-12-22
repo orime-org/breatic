@@ -20,6 +20,7 @@ import {
   getRedis,
   getSession,
   getStreamRedis,
+  publishNodeEvent,
   getCollabRedis,
   closeCollabRedis,
   initLogger,
@@ -387,6 +388,7 @@ async function main(): Promise<void> {
       handoffWaitMs: cfg.event_handoff_wait_ms,
     },
     settleSceneLook: publishSceneLookSettled,
+    publishEvent: (event) => publishNodeEvent(getStreamRedis(), event),
   });
 
   // Project-lifecycle commands (server outbox relay → yjs-DB copy and the

@@ -31,6 +31,9 @@ const changeCount = new Map<string, number>();
 /** Update count that the last SUCCESSFUL store covered, per document. */
 const storedCount = new Map<string, number>();
 
+/** Update count at each document's last update somebody made, as opposed to media filled in later. */
+const editCount = new Map<string, number>();
+
 /** One attempt's permission, and what became of it. */
 interface ArmRecord {
   /** Identifies the attempt, so only its issuer can take it back. */
@@ -76,9 +79,13 @@ const generation = new Map<string, number>();
 /**
  * Record that a document changed, whatever the origin of the update.
  * @param documentName - Full Yjs document name.
+ * @param change - `media-fill` for a file's media filled in after its upload
+ *   (inner#2379), which is stored like any change but is nobody's edit.
  */
-export function noteDocumentChange(documentName: string): void {
-  changeCount.set(documentName, (changeCount.get(documentName) ?? 0) + 1);
+export function noteDocumentChange(documentName: string, change: "edit" | "media-fill" = "edit"): void {
+  const count = (changeCount.get(documentName) ?? 0) + 1;
+  changeCount.set(documentName, count);
+  if (change === "edit") editCount.set(documentName, count);
 }
 
 /**
@@ -96,6 +103,8 @@ export interface StoreTicket {
   covered: number;
   /** Which lifetime of this document the write belongs to. */
   generation: number;
+  /** Whether all the write adds is media filled in later. */
+  onlyMediaFill: boolean;
 }
 
 /**
@@ -108,9 +117,12 @@ export interface StoreTicket {
  * @returns A ticket to hand {@link commitStore} if the write succeeds.
  */
 export function beginStore(documentName: string): StoreTicket {
+  const covered = changeCount.get(documentName) ?? 0;
+  const stored = storedCount.get(documentName) ?? 0;
   return {
-    covered: changeCount.get(documentName) ?? 0,
+    covered,
     generation: generation.get(documentName) ?? 0,
+    onlyMediaFill: covered > stored && (editCount.get(documentName) ?? 0) <= stored,
   };
 }
 
@@ -253,6 +265,7 @@ export function releaseTimedStoreArm(documentName: string, arm: StoreArm): ArmRe
 export function forgetDocument(documentName: string): void {
   changeCount.delete(documentName);
   storedCount.delete(documentName);
+  editCount.delete(documentName);
   armed.delete(documentName);
   // Not deleted — bumped. A write still in flight carries a ticket from the
   // lifetime that just ended, and this is what makes its late commit a no-op.

@@ -11,7 +11,12 @@
  *   (canvas), applyDocumentUpload (a Document body's media upload, breatic#1574),
  *   applyTimelineUpload (a Timeline upload clip's upload, inner#1709),
  *   applySpaceTasksVersion (the Space types in SPACE_TASKS_TYPES) or
- *   applySceneLookPicture (a 3D object's part picture)
+ *   applySceneLookPicture (a 3D object's part picture) or fillAssetMedia
+ *   (a file's media read after its upload ended, inner#2379)
+ *
+ * A late media read names a Project's meta document, since only collab knows
+ * its Spaces: that event writes one more for each canvas the Project lists
+ * back to the stream, and those are written like the rest.
  *
  * A change version, a Document or Timeline upload and a part picture are written
  * only into a live Space document.
@@ -39,7 +44,8 @@
  * Doc layout: `project-{pid}/canvas-{spaceId}` for node counts,
  * `project-{pid}/document-{spaceId}` for Document uploads, `project-{pid}/timeline-{spaceId}` for Timeline uploads, the content
  * document of a Space type in `SPACE_TASKS_TYPES` for change versions and
- * `project-{pid}/3d-{spaceId}` for part pictures, one doc per Space. Any other
+ * `project-{pid}/3d-{spaceId}` for part pictures, one doc per Space, and
+ * `project-{pid}/meta` or a canvas for a late media read. Any other
  * doc name is skipped.
  */
 
@@ -48,12 +54,13 @@ import type { Hocuspocus } from "@hocuspocus/server";
 import * as Y from "yjs";
 import { ExecutionError, Redlock, ResourceLockedError } from "@sesamecare-oss/redlock";
 import type {
-  DocumentUploadEvent, NodeTaskCountsEvent, SceneLookPictureEvent, SceneLookPictureSettlement, SceneLookSettledControlEvent,
+  AssetMediaEvent, DocumentUploadEvent, NodeTaskCountsEvent, SceneLookPictureEvent, SceneLookPictureSettlement, SceneLookSettledControlEvent,
   SpaceTasksVersionEvent,
 } from "@breatic/shared";
 import { applyDocumentUpload, documentBodyFragment, parseDocName, SPACE_TASKS_TYPES } from "@breatic/shared";
 import { applyTimelineUpload, type TimelineUploadEvent } from "@breatic/shared/space-content";
-import { createLogger, type Redis } from "@breatic/core";
+import { createLogger, listedContentDocNames, type Redis } from "@breatic/core";
+import { fillAssetMedia } from "@collab/services/asset-media.js";
 import { applyNodeTaskCounts } from "@collab/services/node-task-counts.js";
 import { applySpaceTasksVersion } from "@collab/services/space-tasks-version.js";
 import { applySceneLookPicture } from "@collab/services/scene-look-picture.js";
@@ -115,11 +122,14 @@ export interface TaskListenerDeps {
   settings: TaskListenerSettings;
   /** Tell a part picture's uploader how it was settled: written, or why not (inner#1693 design 6.3). */
   settleSceneLook: (settlement: SceneLookSettlement) => Promise<void>;
+  /** Append an event to the task-events stream. */
+  publishEvent: (event: AssetMediaEvent) => Promise<void>;
 }
 
 /** An event the listener writes. */
 type TaskEvent =
-  | NodeTaskCountsEvent | SpaceTasksVersionEvent | DocumentUploadEvent | TimelineUploadEvent | SceneLookPictureEvent;
+  | NodeTaskCountsEvent | SpaceTasksVersionEvent | DocumentUploadEvent | TimelineUploadEvent | SceneLookPictureEvent
+  | AssetMediaEvent;
 
 /** One parsed event and the stream entry it came from. */
 interface Item {
@@ -194,7 +204,8 @@ async function leaseHeldElsewhere(err: unknown): Promise<boolean> {
 
 /**
  * Read one entry as a task event: a node's counts for a canvas document, a media upload for a Document or a Timeline, a change
- * version for a document of a Space type listed in `SPACE_TASKS_TYPES`, or a stored part picture for a 3D document.
+ * version for a document of a Space type listed in `SPACE_TASKS_TYPES`, a stored part picture for a 3D document, or a late media
+ * read for a Project's meta document or a canvas.
  * @param entry - The stream entry.
  * @returns The event, or why it is skipped.
  */
@@ -208,7 +219,7 @@ function readItem(entry: StreamEntry): TaskEvent | { skip: string } {
   const type = typeof event === "object" && event !== null ? (event as { type?: unknown }).type : undefined;
   if (
     type !== "node-task-counts" && type !== "space-tasks-version" && type !== "document-upload" && type !== "timeline-upload"
-    && type !== "scene-look-picture"
+    && type !== "scene-look-picture" && type !== "asset-media"
   ) {
     return { skip: "task_event_unknown_type_skipped" };
   }
@@ -219,6 +230,7 @@ function readItem(entry: StreamEntry): TaskEvent | { skip: string } {
       : type === "document-upload" ? parsed.kind === "document"
         : type === "timeline-upload" ? parsed.kind === "timeline"
         : type === "scene-look-picture" ? parsed.kind === "3d"
+        : type === "asset-media" ? parsed.kind === "meta" || parsed.kind === "canvas"
           : parsed.kind !== "meta" && SPACE_TASKS_TYPES.has(parsed.kind));
   if (!fits) return { skip: "task_event_unknown_doc_skipped" };
   return event as TaskEvent;
@@ -282,8 +294,9 @@ export function startTaskListener(deps: TaskListenerDeps): GroupConsumer {
     stopping: () => boolean,
   ): Promise<Map<string, EntryOutcome>> {
     const outcomes = new Map<string, EntryOutcome>();
-    // A deleted Space's document loads empty, and what is written into it would be stored over the deleted content.
-    const liveOnly = batch.items[0]!.event.type !== "node-task-counts";
+    // A deleted Space's document loads empty, and what is written into it would be stored over the deleted content. Counts
+    // and a late media read go only onto nodes the document holds, so an empty one takes nothing.
+    const liveOnly = batch.items.some(({ event }) => event.type !== "node-task-counts" && event.type !== "asset-media");
     /**
      * Skip a batch whose Space has no live document; a part picture for it is settled as gone.
      * @returns Every event done.
@@ -369,6 +382,11 @@ export function startTaskListener(deps: TaskListenerDeps): GroupConsumer {
               outcomes.set(entry.id, "done");
               continue;
             }
+            if (event.type === "asset-media") {
+              fillAssetMedia(d, event);
+              outcomes.set(entry.id, "done");
+              continue;
+            }
             const held = moved.get(event.nodeId) ?? versions[event.nodeId];
             const after = applyNodeTaskCounts(d, event, {
               version: entry.originId ?? entry.id,
@@ -433,6 +451,40 @@ export function startTaskListener(deps: TaskListenerDeps): GroupConsumer {
       } catch (err) {
         logger.error({ err, docName: event.docName, uploadKey: event.uploadKey, outcome }, "scene_look_settlement_publish_failed");
       }
+    }
+  }
+
+  /**
+   * Write a Project's late media reads back to the stream once per canvas it lists. Only its Space list is read, so
+   * no lease is taken. An event whose canvases were not all written is spread again whole: filling twice changes nothing.
+   * @param batch - The Project's meta document and its events.
+   * @returns The outcome of every event.
+   */
+  async function spreadOverCanvases(batch: DocBatch): Promise<Map<string, EntryOutcome>> {
+    try {
+      // Loading a meta document that has no live row would seed a new Space list.
+      if (!(await isLiveDoc(batch.docName))) {
+        logger.info({ docName: batch.docName }, "task_doc_not_live_skipped");
+        return outcomeForAll(batch, "done");
+      }
+      const { projectId } = parseDocName(batch.docName)!;
+      const connection = await hocuspocus.openDirectConnection(batch.docName, {
+        context: { user: { id: "system" }, source: "task-listener" },
+      });
+      let listed: Set<string>;
+      try {
+        listed = listedContentDocNames(projectId, connection.document!.getMap("spaces"));
+      } finally {
+        await connection.disconnect();
+      }
+      const canvases = [...listed].filter((docName) => parseDocName(docName)?.kind === "canvas");
+      for (const { event } of batch.items) {
+        for (const docName of canvases) await deps.publishEvent({ ...(event as AssetMediaEvent), docName });
+      }
+      return outcomeForAll(batch, "done");
+    } catch (err) {
+      logger.error({ err, docName: batch.docName }, "asset_media_spread_failed");
+      return outcomeForAll(batch, { failed: err });
     }
   }
 
@@ -528,7 +580,9 @@ export function startTaskListener(deps: TaskListenerDeps): GroupConsumer {
         }
       }
       if (items.length === 0 || control.stopping()) return outcomes;
-      for (const [id, outcome] of await handleDoc({ docName: items[0]!.event.docName, items }, control.stopping)) {
+      const batch: DocBatch = { docName: items[0]!.event.docName, items };
+      const handling = parseDocName(batch.docName)?.kind === "meta" ? spreadOverCanvases(batch) : handleDoc(batch, control.stopping);
+      for (const [id, outcome] of await handling) {
         outcomes.set(id, outcome);
       }
       return outcomes;

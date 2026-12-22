@@ -27,6 +27,7 @@
  */
 
 import type * as Y from "yjs";
+import { isAssetMediaFill } from "@collab/services/asset-media.js";
 import { forgetDocument, noteDocumentChange } from "@collab/services/store-tracker.js";
 
 /**
@@ -45,6 +46,9 @@ interface LoadedDocument {
   document: Y.Doc;
 }
 
+/** A Yjs `update` listener. */
+type UpdateHandler = (update: Uint8Array, origin: unknown, doc: Y.Doc, transaction: Y.Transaction) => void;
+
 /** The two lifecycle hooks the tracker needs. */
 export interface ChangeTrackingExtension {
   /** Highest of any extension, so nothing can abort the chain ahead of us. */
@@ -61,7 +65,7 @@ export interface ChangeTrackingExtension {
  */
 export function createChangeTrackingExtension(): ChangeTrackingExtension {
   /** Live listeners, so each can be detached from the document it watches. */
-  const watching = new Map<string, { document: Y.Doc; handler: () => void }>();
+  const watching = new Map<string, { document: Y.Doc; handler: UpdateHandler }>();
 
   /**
    * Detach the listener held for a document name, if there is one.
@@ -97,9 +101,15 @@ export function createChangeTrackingExtension(): ChangeTrackingExtension {
       // ordinary case and correct for this one.
       stopWatching(documentName);
 
-      /** Count one update against this document, whatever produced it. */
-      const handler = (): void => {
-        noteDocumentChange(documentName);
+      /**
+       * Count one update against this document, whatever produced it.
+       * @param _update - The update.
+       * @param _origin - Its origin.
+       * @param _doc - The document.
+       * @param transaction - What it changed.
+       */
+      const handler: UpdateHandler = (_update, _origin, _doc, transaction): void => {
+        noteDocumentChange(documentName, isAssetMediaFill(transaction) ? "media-fill" : "edit");
       };
       document.on("update", handler);
       watching.set(documentName, { document, handler });
