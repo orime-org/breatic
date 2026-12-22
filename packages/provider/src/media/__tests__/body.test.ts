@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MediaBinding } from "../../config/schema.js";
+import { shipped } from "../../config/__tests__/shipped.js";
 import { buildBody } from "../body.js";
 
 describe("buildBody — one binding at a time", () => {
@@ -75,6 +76,12 @@ describe("buildBody — a value spelled by another param", () => {
 
   it("sends nothing for the absent value, whatever the other param holds", () => {
     expect(buildBody(binding, { prompt: "", params: { ratio: "auto", resolution: "4k" } })).toEqual({});
+  });
+
+  it("asks for the group edit's resolution when no ratio is known", () => {
+    const series = shipped().media.models["seedream-v5.0-lite-edit-sequential"].upstreams[0] as MediaBinding;
+    expect(buildBody(series, { prompt: "p", params: { aspect_ratio: "auto", resolution: "4k" } })).toMatchObject({ size: "4096*4096" });
+    expect(buildBody(series, { prompt: "p", params: { aspect_ratio: "16:9", resolution: "3k" } })).toMatchObject({ size: "4096*2304" });
   });
 });
 
