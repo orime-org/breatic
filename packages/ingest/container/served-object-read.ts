@@ -191,12 +191,12 @@ export async function readServedObject<T>(url: string, signal: AbortSignal, read
  * @param objectUrl - Where the Worker serves the object.
  * @param signal - The probe's lifetime.
  * @returns FFprobe's JSON, or null when it could not read the object, which it was handed whole.
- * @throws {Error} When the source could not be read to its end or the signal cut the read off: neither says anything
- * about the file (inner#2379).
+ * @throws {Error} When the source could not be read to its end, the signal cut the read off or the system ended FFprobe:
+ * none of them says anything about the file (inner#2379).
  */
 export async function probeServedObject(objectUrl: string, signal: AbortSignal): Promise<Buffer | null> {
   return readServedObject(objectUrl, signal, async (local) => {
-    const probed = await runTool("ffprobe", probeArgs(local), { maxBytes: PROBE_MAX_BYTES, signal });
+    const probed = await runTool("ffprobe", probeArgs(local), { maxBytes: PROBE_MAX_BYTES, signal, answersForFile: true });
     signal.throwIfAborted();
     return probed;
   });

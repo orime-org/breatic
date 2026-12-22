@@ -112,7 +112,7 @@ async function probe(
  * @param localUrl - The loopback address of the film.
  * @param signal - The run's deadline.
  * @returns The report to file the film by, and the frame when there is one.
- * @throws {Error} When the deadline cut the read off.
+ * @throws {Error} When the deadline cut the read off or the system ended FFmpeg.
  */
 async function cutCover(
   read: ProbeReport,
@@ -129,6 +129,7 @@ async function cutCover(
   const cut = await runTool("ffmpeg", coverArgs(localUrl, "object", report), {
     maxBytes: COVER_MAX_BYTES,
     signal,
+    answersForFile: true,
   });
   signal.throwIfAborted();
   return { report, cover: cut === null ? null : new Uint8Array(cut) };

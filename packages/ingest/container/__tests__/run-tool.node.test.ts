@@ -58,6 +58,32 @@ describe("a tool that stops reading early", () => {
   });
 });
 
+// The kernel kills the largest process when memory runs out and leaves the
+// container up, so its exit says nothing about the file (inner#2379).
+describe("a tool the system cut off", () => {
+  const run = { maxBytes: 1024, signal: AbortSignal.timeout(5_000) };
+
+  it.each([
+    ["was killed", "sh", ["-c", "kill -9 $$"]],
+    ["never started", "/nowhere/no-such-tool", []],
+  ])("rejects for a caller that settles a file on the answer when it %s", async (_what, program, args) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(runTool(program, args, { ...run, answersForFile: true })).rejects.toThrow();
+    expect(await runTool(program, args, run)).toBeNull();
+  });
+
+  it.each([
+    ["refused the file", ["-c", "exit 1"]],
+    ["crashed on it", ["-c", "kill -SEGV $$"]],
+    ["wrote more than the ceiling", ["-c", "yes"]],
+  ])("still gives no answer when the tool %s", async (_what, args) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await runTool("sh", args, { ...run, answersForFile: true })).toBeNull();
+  });
+});
+
 describe("a deadline that has already passed", () => {
   it("gives no answer and does not throw", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

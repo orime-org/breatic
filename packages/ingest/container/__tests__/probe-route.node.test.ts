@@ -9,13 +9,13 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MEDIA_CONTAINER_ROUTES } from "@ingest/container/media-routes.js";
 import { routeListener } from "@ingest/container/route-listener.js";
 import { PROBE_PATH, readProbeAnswer } from "@ingest/probe-answer.js";
@@ -35,6 +35,7 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   for (const server of servers.splice(0)) {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -104,6 +105,18 @@ describe("/probe", () => {
 
     expect(answer.status).toBe(500);
     expect(await answer.text()).toContain("The stream read failed");
+  });
+
+  it.each(["ffprobe", "ffmpeg"])("answers 500 when the system kills %s, which leaves the container up", async (program) => {
+    const killed = join(dir, `killed-${program}`);
+    mkdirSync(killed);
+    writeFileSync(join(killed, program), "#!/bin/sh\nkill -9 $$\n", { mode: 0o755 });
+    vi.stubEnv("PATH", `${killed}:${process.env.PATH}`);
+
+    const answer = await probe(await objectUrl(film));
+
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).toContain(program);
   });
 
   it("answers 200 with an empty report for a file nothing can read", async () => {
