@@ -178,7 +178,7 @@ INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 
 OpenRouter 的密钥也能跑绑在 OpenRouter 上的图像、视频、音频和语音模型，其余模型跑在 WaveSpeed 上，要配 `WAVESPEED_API_KEY`。每个模型的上游列在 `config/provider/media/<类型>.yaml`。无论配了什么，模型都会出现在列表里；一家可用上游都没有的模型，发起生成时会被拒绝，并写明缺哪些环境变量。没配的模型不作为本次验收项。
 
-`ORIME_API_KEY` 是 [Orime 模型网关](https://token.orime.ai)的密钥。留空时，模型调用照上面的直连密钥走；填上后，用部署密钥的全部模型调用（媒体生成、文本模型、读媒体、网页动画）都只经网关，价格按网关公布的算，不管还配了哪些密钥；用户自己的密钥（BYOK）照旧直连各自的服务商。
+`ORIME_API_KEY` 是 [Orime 模型网关](https://token.orime.ai)的密钥。留空时，模型调用照上面的直连密钥走；填上后，用部署密钥的全部模型调用（媒体生成、文本模型、读媒体、网页动画）都只经网关，价格按网关公布的算，不管还配了哪些密钥；用户自己的密钥（BYOK）照旧直连各自的服务商。这把密钥不含 Agent 的网页搜索和图片搜索：要用搜索就配 `BRAVE_SEARCH_API_KEY`，并保持 `ORIME_SEARCH_ENABLED=false`，因为网关的搜索只收官方密钥。
 
 Google 登录、真实 SMTP 邮件和 Brave 搜索是独立可选集成，不是启动前置条件。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。需要这些功能时，再按 `.env.dev` 对应配置段提供凭据；不要通过打开 `CHARGING_ENABLED` 来解决 AI 供应商额度问题。
 
