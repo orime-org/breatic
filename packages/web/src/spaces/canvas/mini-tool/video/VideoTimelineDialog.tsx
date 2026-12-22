@@ -238,7 +238,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
         {value === null ? <p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.timelineEmpty')}</p>
           : props.projectId === undefined ? null : <VideoTimelinePreview projectId={props.projectId} value={value} rates={rateMap} format={format} frame={frame} onFrame={setFrame} seekRef={seekRef} transport={transport} />}
       </section>
-      <aside className='grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-l border-border'>
+      <aside className='grid min-h-0 grid-rows-[auto_minmax(0,1fr)] border-s border-border'>
         <h3 className='border-b border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.timelineProperties')}</h3>
         <ScrollArea className='min-h-0'><fieldset disabled={disabled} className='grid min-w-0'>
           {clip === undefined ? <p className='p-3 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.selectedClipEmpty')}</p> : <div className='grid min-w-0 gap-3 p-3'>

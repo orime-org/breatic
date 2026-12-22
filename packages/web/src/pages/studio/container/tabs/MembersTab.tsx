@@ -195,7 +195,7 @@ export function MembersTab({
         createLabel={t('studio.container.members.invite')}
         onCreate={canManage ? openInvite : undefined}
       />
-      <table className='w-full text-left text-sm'>
+      <table className='w-full text-start text-sm'>
         <thead className='text-xs text-muted-foreground'>
           <tr>
             <th className='pb-2 font-medium'>
@@ -258,7 +258,7 @@ export function MembersTab({
                   </span>
                 </td>
                 {canManage ? (
-                  <td className='py-2.5 text-right'>
+                  <td className='py-2.5 text-end'>
                     {/* The admin manages others, not themselves — no self-row menu. */}
                     {admin ? null : (
                       <MemberRowMenu
@@ -291,7 +291,7 @@ export function MembersTab({
           <h3 className='text-xs font-medium text-muted-foreground'>
             {t('studio.container.members.pendingTitle')}
           </h3>
-          <table className='w-full text-left text-sm'>
+          <table className='w-full text-start text-sm'>
             <tbody>
               {pendingInvitations.map((inv) => (
                 <tr
@@ -325,7 +325,7 @@ export function MembersTab({
                       })}
                     </span>
                   </td>
-                  <td className='py-2.5 text-right'>
+                  <td className='py-2.5 text-end'>
                     <Button
                       variant='outline'
                       size='sm'

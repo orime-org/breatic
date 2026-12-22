@@ -409,7 +409,7 @@ export function DocumentBlockMenu({
                         })}
                       >
                         <ItemIcon />
-                        <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                        <span className='flex-1 text-start'>{t(item.labelKey)}</span>
                         {/* What the block already is (A5). */}
                         <MenuTick
                           on={ticked.has(item.id)}
@@ -484,7 +484,7 @@ export function DocumentBlockMenu({
                       }}
                     >
                       <ItemIcon />
-                      <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                      <span className='flex-1 text-start'>{t(item.labelKey)}</span>
                       {/* The row the block is on. */}
                       <MenuTick on={ticks} />
                     </DropdownMenuItem>

@@ -230,7 +230,7 @@ const PurchaseLine = React.memo(function PurchaseLine({
             <Badge
               data-testid='purchase-status'
               variant='secondary'
-              className='ml-2 align-middle'
+              className='ms-2 align-middle'
             >
               {t(statusKey)}
             </Badge>

@@ -125,7 +125,7 @@ export function LedgerSection({
               <h3 className='text-sm font-semibold'>
                 {t('credits.allSpending')}
               </h3>
-              <div className='ml-auto'>
+              <div className='ms-auto'>
                 <Select value={studioId} onValueChange={setStudioId}>
                   <SelectTrigger
                     className='h-7 w-auto gap-2 text-sm'
@@ -159,7 +159,7 @@ export function LedgerSection({
             <SectionEmpty message={t('credits.ledgerEmpty')} />
           ) : (
             <>
-              <table className='w-full border-collapse text-left text-sm'>
+              <table className='w-full border-collapse text-start text-sm'>
                 <TableHead columns={columns} />
                 <tbody>
                   {paging.rows.map((row) => (
@@ -223,9 +223,9 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
           a line that drew on none it is what the run would have cost and
           nothing moved, which the number alone cannot say — so that line
           carries the word. */}
-      <td className='py-2.25 text-right tabular-nums'>
+      <td className='py-2.25 text-end tabular-nums'>
         {row.kind === 'unbilled' ? (
-          <Badge variant='secondary' className='mr-2 align-middle'>
+          <Badge variant='secondary' className='me-2 align-middle'>
             {t('credits.eventUnbilled')}
           </Badge>
         ) : null}

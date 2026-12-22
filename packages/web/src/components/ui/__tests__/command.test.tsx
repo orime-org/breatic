@@ -52,12 +52,12 @@ describe('Command', () => {
     expect(screen.getByText('Upscale')).toBeInTheDocument();
   });
 
-  it('CommandShortcut renders with muted-foreground + ml-auto (standalone)', () => {
+  it('CommandShortcut renders with muted-foreground + ms-auto (standalone)', () => {
     render(<CommandShortcut data-testid='sc'>⌘K</CommandShortcut>);
     const sc = screen.getByTestId('sc');
     expect(sc).toHaveTextContent('⌘K');
     expect(sc.className).toContain('text-muted-foreground');
-    expect(sc.className).toContain('ml-auto');
+    expect(sc.className).toContain('ms-auto');
   });
 
   it('CommandEmpty shows fallback message when no items match', () => {

@@ -117,14 +117,14 @@ export const GroupNode = React.memo(function GroupNode({
         <div
           aria-hidden='true'
           data-testid='group-lock-indicator'
-          className='absolute right-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
+          className='absolute inset-e-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
         >
           <Lock className='h-3 w-3' />
         </div>
       ) : null}
       {/* Name floats above the group's top-left, counter-scaled by zoom so it
           stays a constant screen size — mirrors the node name header. */}
-      <ZoomCounterScaled className='absolute bottom-full left-0 origin-bottom-left pb-1'>
+      <ZoomCounterScaled className='absolute bottom-full inset-s-0 origin-bottom-left pb-1'>
         {/* No inset here: the group's name carries no horizontal padding of
             its own, so the tags line up with it at zero. */}
         <NodeOccupantTags userIds={occupants} indentPx={0} />
@@ -145,7 +145,7 @@ export const GroupNode = React.memo(function GroupNode({
             // shift the name sideways — the fill still gets its breathing room
             // from `px-1`. `min-w-[3rem]` keeps a usable edit target for a very
             // short / empty name. Both match NodeHeader (the node-name rename).
-            className='nodrag -ml-1 block min-w-[3rem] max-w-[180px] rounded-content-xs border-0 bg-muted px-1 text-xs text-foreground outline-none [field-sizing:content]'
+            className='nodrag -ms-1 block min-w-[3rem] max-w-[180px] rounded-content-xs border-0 bg-muted px-1 text-xs text-foreground outline-none [field-sizing:content]'
           />
         ) : (
           <div

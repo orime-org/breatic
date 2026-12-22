@@ -215,12 +215,12 @@ export function MagneticHandle({
   // centered (top-1/2 + -translate-y-1/2).
   const sideZoneClass =
     type === 'source'
-      ? '!h-2 !w-2 !right-1 !border-0 !bg-transparent before:absolute before:left-2 before:top-1/2 before:-translate-y-1/2 before:content-[""]'
-      : '!h-2 !w-2 !left-1 !border-0 !bg-transparent before:absolute before:top-1/2 before:-translate-y-1/2 before:content-[""]';
+      ? '!h-2 !w-2 !inset-e-1 !border-0 !bg-transparent before:absolute before:inset-s-2 before:top-1/2 before:-translate-y-1/2 before:content-[""]'
+      : '!h-2 !w-2 !inset-s-1 !border-0 !bg-transparent before:absolute before:top-1/2 before:-translate-y-1/2 before:content-[""]';
   // A target's zone ends at the border, so it starts its own width left of it.
   const zoneClass = plus
-    ? `${sideZoneClass} ${EMPHASIZED_ZONE_CLASS}${type === 'source' ? '' : ' before:left-[calc(var(--handle-zone)*-1)]'}${takesDrop ? ' handle-plus-zone' : ''}`
-    : `${sideZoneClass} before:h-9 before:w-9${type === 'source' ? '' : ' before:-left-9'}`;
+    ? `${sideZoneClass} ${EMPHASIZED_ZONE_CLASS}${type === 'source' ? '' : ' before:inset-s-[calc(var(--handle-zone)*-1)]'}${takesDrop ? ' handle-plus-zone' : ''}`
+    : `${sideZoneClass} before:h-9 before:w-9${type === 'source' ? '' : ' before:-inset-s-9'}`;
 
   // The 8px dot, offset +4px OUTWARD from the anchor so its centre straddles the
   // border (source left-1, target -left-1) — the anchor's outer edge is the
@@ -230,7 +230,7 @@ export function MagneticHandle({
   // is the visual.
   const dotClass = `pointer-events-none absolute inset-y-0 w-2 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
     plus ? '' : 'rounded-full border border-border bg-muted '
-  }${type === 'source' ? 'left-1' : '-left-1'}`;
+  }${type === 'source' ? 'inset-s-1' : '-inset-s-1'}`;
   const handleStyle = React.useMemo<React.CSSProperties | undefined>(
     () =>
       plus
@@ -268,7 +268,7 @@ export function MagneticHandle({
             // the chase moves the dot around it.
             <span
               data-testid='handle-plus'
-              className='absolute left-1/2 top-1/2 flex size-5 items-center justify-center rounded-full border border-border bg-popover text-foreground'
+              className='absolute inset-s-1/2 top-1/2 flex size-5 items-center justify-center rounded-full border border-border bg-popover text-foreground'
               style={{
                 transform: `translate(calc(-50% + ${type === 'source' ? restOut : -restOut}px), -50%) scale(${scale})`,
               }}

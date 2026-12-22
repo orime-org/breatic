@@ -78,7 +78,7 @@ export function CanvasShortcutsDialog({
                     className={cn(
                       'flex min-h-8 items-center text-sm',
                       // A rule before the second pair keeps each key with its own action.
-                      rowIndex % 2 === 1 && 'border-l border-border pl-6',
+                      rowIndex % 2 === 1 && 'border-s border-border ps-6',
                     )}
                   >
                     {t(row.labelKey)}

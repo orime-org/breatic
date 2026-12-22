@@ -85,8 +85,8 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
           transformOrigin: 'top left',
         }}
         className={cn(
-          'absolute left-0 top-0 flex items-center justify-center',
-          'rounded-full rounded-bl-[2px] border border-note-border bg-note',
+          'absolute inset-s-0 top-0 flex items-center justify-center',
+          'rounded-full rounded-es-[2px] border border-note-border bg-note',
           'group-hover:brightness-[.97]',
           'group-focus-visible:outline group-focus-visible:outline-1 group-focus-visible:outline-offset-1 group-focus-visible:outline-ring',
           selected === true &&
@@ -118,7 +118,7 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
           // the face. It answers "has anybody picked this up", which is what
           // decides whether the user opens the note at all.
           <span
-            className='absolute -right-1.5 -top-1.5 min-w-[15px] rounded-full bg-foreground px-1 text-2xs font-semibold leading-[15px] text-background'
+            className='absolute -inset-e-1.5 -top-1.5 min-w-[15px] rounded-full bg-foreground px-1 text-2xs font-semibold leading-[15px] text-background'
             data-testid='annotation-pin-count'
           >
             {replyCount}
@@ -127,7 +127,7 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
         {sending !== 'failed' ? null : (
           <span
             aria-hidden='true'
-            className='absolute -right-1.5 -top-1.5 min-w-[15px] rounded-full bg-status-error text-center text-2xs font-semibold leading-[15px] text-white'
+            className='absolute -inset-e-1.5 -top-1.5 min-w-[15px] rounded-full bg-status-error text-center text-2xs font-semibold leading-[15px] text-white'
             data-testid='annotation-pending-pin-failed'
           >
             !
@@ -137,7 +137,7 @@ export function AnnotationPin(props: AnnotationPinProps): React.JSX.Element {
           // Bottom right, so it never shares a corner with the count.
           <span
             aria-hidden='true'
-            className='absolute -bottom-1 -right-1 rounded-full bg-muted p-0.5 text-muted-foreground'
+            className='absolute -bottom-1 -inset-e-1 rounded-full bg-muted p-0.5 text-muted-foreground'
             data-testid='annotation-pin-lock'
           >
             <Lock className='h-2.5 w-2.5' />

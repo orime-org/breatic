@@ -906,7 +906,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       {/* The notice spans to the stage margin and an open right panel starts below it; the frame may reach the stage's
         top, so the notice is put away while the viewfinder is open, as the minimap is. */}
       {(failedModels || lookRetry || lookOver) && !framing ? <div ref={setModelNotice} data-testid='scene-model-notice'
-        className='absolute left-20 top-3 flex max-w-[calc(100%_-_5rem_-_var(--space-5))] items-center justify-between gap-2 rounded-chrome border border-border bg-background p-2 text-xs'>
+        className='absolute inset-s-20 top-3 flex max-w-[calc(100%_-_5rem_-_var(--space-5))] items-center justify-between gap-2 rounded-chrome border border-border bg-background p-2 text-xs'>
         <span className='min-w-0'>{failedModels ? <>{t('spaces.threeD.modelFailed')}{cause && <> {t(importErrorKey(cause.code))}{cause.budget && <> {budgetText(t, cause.budget, getLocale())}</>}{cause.detail && <span className='block break-all text-muted-foreground'>{cause.detail}</span>}</>}</> : null}
           {lookRetry ? <span className='block' data-testid='scene-look-image-failed'>{t('spaces.threeD.look.imageFailed')}</span> : null}
           {lookOver ? <span className='block' data-testid='scene-look-image-over-limit'>{t('spaces.threeD.look.imageOverLimit')}</span> : null}</span>
@@ -922,7 +922,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       actions={panelActions}>
       {panelContent}
     </SceneRightPanel>
-    <div className='absolute right-[var(--space-5)] z-10' data-testid='scene-map-holder' style={{ bottom: MAP_BOTTOM + chrome.lift }}>
+    <div className='absolute inset-e-[var(--space-5)] z-10' data-testid='scene-map-holder' style={{ bottom: MAP_BOTTOM + chrome.lift }}>
       {minimap && !framing ? <div ref={setOverviewHost} data-testid='scene-map' style={{ height: MAP_HEIGHT }} className='w-[202px] overflow-hidden rounded-overlay border border-border bg-popover shadow' /> : null}
     </div>
     {/* One bottom row: the object toolbar is centred while it fits, yields to the controls on the right, and stacks
@@ -932,7 +932,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
         <SceneObjectToolbar mode={mode} jointMode={jointMode} mutable={mutable} canRotate={canRotate} canScale={canScale} canDuplicate={snapshot.canEdit}
           onMode={onMode} onFocus={onFocus} onDuplicate={duplicate} onDelete={onDelete} />
       </div> : null}
-      <div className={cn('pointer-events-auto col-start-3 mb-[var(--space-5)] ml-2 justify-self-end', chrome.stacked && 'row-start-2')}>
+      <div className={cn('pointer-events-auto col-start-3 mb-[var(--space-5)] ms-2 justify-self-end', chrome.stacked && 'row-start-2')}>
         <SceneViewportToolbar undo={snapshot.canEdit && snapshot.canUndo} redo={snapshot.canEdit && snapshot.canRedo}
           onHistory={onHistory} hasSelection={selected.length > 0} onPanel={showPanel} minimap={minimap} minimapDisabled={framing} onMinimap={toggleMinimap} viewfinderHost={setViewfinderHost}
           runningTasks={runningTasks} openPanel={rightOpen ? panel : null} />

@@ -118,7 +118,7 @@ export function ContentNodeFrame({
     <div className='group/media relative'>
       <ZoomCounterScaled
         testId='node-header-anchor'
-        className='absolute bottom-full left-0 origin-bottom-left pb-1'
+        className='absolute bottom-full inset-s-0 origin-bottom-left pb-1'
       >
         {/* Inside this anchor, not on the render root: the root's top edge is
             the card's top edge, so an `absolute bottom-full` row hung there
@@ -137,7 +137,7 @@ export function ContentNodeFrame({
       {badgeShown && (
         <ZoomCounterScaled
           testId='node-resolution-anchor'
-          className='absolute bottom-full right-0 flex origin-bottom-right items-center gap-1 pb-1'
+          className='absolute bottom-full inset-e-0 flex origin-bottom-right items-center gap-1 pb-1'
         >
           {headerBadge}
           {resolution && (
@@ -153,7 +153,7 @@ export function ContentNodeFrame({
         <ZoomCounterScaled
           testId='node-corner-anchor'
           // A 24px control centred on the 16px name row that sits 4px above.
-          className='absolute bottom-full right-0 flex origin-bottom-right'
+          className='absolute bottom-full inset-e-0 flex origin-bottom-right'
         >
           {cornerAction}
         </ZoomCounterScaled>

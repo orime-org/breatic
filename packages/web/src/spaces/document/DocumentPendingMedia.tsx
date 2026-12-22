@@ -130,7 +130,7 @@ export const DocumentPendingMedia = React.memo(function DocumentPendingMedia({
                 {name}
               </span>
             )}
-            <span className={cn('min-w-0 truncate', named ? 'shrink' : 'flex-1 text-right')}>{said}</span>
+            <span className={cn('min-w-0 truncate', named ? 'shrink' : 'flex-1 text-end')}>{said}</span>
           </>
         )}
         {percent !== null && (

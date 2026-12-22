@@ -186,7 +186,7 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
           aria-pressed={pin.id === selectedId}
           onClick={() => onSelect(pin.id)}
           className={cn(
-            'pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border border-comment-outline bg-comment-outline text-2xs font-medium text-comment-pin-foreground',
+            'pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-es-none border border-comment-outline bg-comment-outline text-2xs font-medium text-comment-pin-foreground',
             pin.id === selectedId && 'border-status-selected',
           )}
           style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}
@@ -197,7 +197,7 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
       {draftPin !== null ? (
         <span
           data-testid='media-annotation-draft-pin'
-          className='pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-full rounded-full rounded-bl-none border border-status-selected bg-card'
+          className='pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-full rounded-full rounded-es-none border border-status-selected bg-card'
           style={{ left: `${draftPin.x * 100}%`, top: `${draftPin.y * 100}%` }}
         />
       ) : null}

@@ -409,7 +409,7 @@ function PointBand({
       <span className='text-xs font-medium text-muted-foreground'>{label}</span>
       <div data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
         {source.url !== undefined ? <AudioBandWaveform url={source.url} duration={duration} sizeBytes={source.sizeBytes} /> : null}
-        <div data-part='after' className='absolute inset-y-0 right-0 bg-background/70' style={{ left }} />
+        <div data-part='after' className='absolute inset-y-0 inset-e-0 bg-background/70' style={{ left }} />
         <Slider
           data-testid='mini-tool-point'
           aria-label={label}
@@ -1009,7 +1009,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
               The scroller runs into the panel's right gutter, so the rows end
               where Reset and the other tools' controls do and the bar shows
               in the gutter. */}
-          <ScrollArea className='-mr-3' viewportClassName='max-h-72 pr-3'>
+          <ScrollArea className='-me-3' viewportClassName='max-h-72 pe-3'>
             <div className='flex flex-col gap-3'>
               {ADJUST_GROUPS.map((group) => (
                 <section key={group.id} data-testid={`mini-tool-adjust-group-${group.id}`} className='flex flex-col gap-2'>
@@ -1091,7 +1091,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
             variant='outline'
             size='sm'
             data-testid='mini-tool-grid-pick-all'
-            className='ml-auto text-xs'
+            className='ms-auto text-xs'
             onClick={() =>
               onParams({ [param.key]: all ? Array.from({ length: total }, (_, index) => index) : [] })
             }

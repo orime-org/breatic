@@ -341,7 +341,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
                     {/* The colour its lines carry in the prompt box. */}
                     <span
                       data-testid='generate-audio-speaker-dot'
-                      className='mr-1.5 inline-block size-2 rounded-full align-middle'
+                      className='me-1.5 inline-block size-2 rounded-full align-middle'
                       style={{ background: speakerColour(row.index + 1) }}
                     />
                     {t('canvas.generatePanel.audioSpeakerRow', { n: row.index + 1 })}

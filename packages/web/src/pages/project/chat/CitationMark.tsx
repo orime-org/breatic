@@ -62,7 +62,7 @@ export const CitationMark = React.memo(function CitationMark({
             // than pressed against the character before it and the full stop
             // after it. It is substituted into the text in place, and nothing
             // else puts space around it.
-            'ml-[2px] mr-px bg-card no-underline',
+            'ms-[2px] me-px bg-card no-underline',
             'hover:border-muted-foreground hover:bg-accent hover:text-foreground',
             'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
           )}

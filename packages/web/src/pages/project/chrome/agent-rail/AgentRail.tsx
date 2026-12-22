@@ -166,7 +166,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
   const deletingRow = deleting === null ? undefined : rows?.find((r) => r.id === deleting);
 
   return (
-    <nav data-testid='agent-rail' className='flex h-full w-14 shrink-0 flex-col border-r border-border'>
+    <nav data-testid='agent-rail' className='flex h-full w-14 shrink-0 flex-col border-e border-border'>
       <div className='flex shrink-0 items-center justify-center border-b border-border' style={BAR_BOX}>
         <Tooltip>
           <TooltipTrigger asChild>

@@ -181,7 +181,7 @@ export const VoiceList = React.memo(function VoiceList({
             {/* The rows stop short of the rail: the scrollbar overlays the
                 viewport's last 8px, and a row running under it put the
                 sample button and its playing ring beneath the thumb. */}
-            <div className='flex flex-col gap-0.5 pr-2.5'>
+            <div className='flex flex-col gap-0.5 pe-2.5'>
               {list.voices.map((voice) => {
                 const chosen = voice.id === selectedId;
                 const sample = sampleUrlFor(voice, language);
@@ -208,14 +208,14 @@ export const VoiceList = React.memo(function VoiceList({
                       onClick={() => onPick(voice)}
                     >
                       <span className='flex min-w-0 flex-1 flex-col items-start'>
-                        <span className='w-full truncate text-left'>
+                        <span className='w-full truncate text-start'>
                           {voice.name}
                         </span>
                         {voice.description !== undefined && (
                           // Muted text on the chosen or hovered fill falls under 4.5:1.
                           <span
                             className={cn(
-                              'w-full truncate text-left text-xs',
+                              'w-full truncate text-start text-xs',
                               chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           >

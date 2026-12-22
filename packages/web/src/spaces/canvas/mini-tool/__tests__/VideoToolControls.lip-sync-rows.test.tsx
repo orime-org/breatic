@@ -159,7 +159,7 @@ describe('the person choice shows faces and lines up its names', () => {
     expect([...trigger.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([face('person-b')]);
     const name = within(trigger).getByText('Person 2').closest('.truncate')!;
     expect(name.classList.contains('flex-1')).toBe(true);
-    expect(name.classList.contains('text-left')).toBe(true);
+    expect(name.classList.contains('text-start')).toBe(true);
   });
 
   it('draws an unchosen person muted, as the unchosen audio beside it', () => {

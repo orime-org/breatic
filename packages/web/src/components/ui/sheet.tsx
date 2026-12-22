@@ -3,6 +3,7 @@ import * as SheetPrimitive from '@radix-ui/react-dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
@@ -73,9 +74,9 @@ const sheetVariants = cva(
         top: 'inset-x-0 top-0 border-b border-border data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
         bottom:
           'inset-x-0 bottom-0 border-t border-border data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
-        left: 'inset-y-0 left-0 h-full w-3/4 border-r border-border data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm',
+        left: 'inset-y-0 inset-s-0 h-full w-3/4 border-e border-border data-[state=closed]:slide-out-to-start data-[state=open]:slide-in-from-start sm:max-w-sm',
         right:
-          'inset-y-0 right-0 h-full w-3/4 border-l border-border data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
+          'inset-y-0 inset-e-0 h-full w-3/4 border-s border-border data-[state=closed]:slide-out-to-end data-[state=open]:slide-in-from-end sm:max-w-sm',
         /**
          * Floating variant — sheet sits inside the chrome instead of
          * covering full vh. Top edge sits 4px below the chrome row
@@ -87,7 +88,7 @@ const sheetVariants = cva(
          *   - ProjectActivityButton (right-floating)
          */
         'right-floating':
-          'top-[84px] bottom-20 right-1 h-auto w-3/4 rounded-overlay border border-border shadow data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
+          'top-[84px] bottom-20 inset-e-1 h-auto w-3/4 rounded-overlay border border-border shadow data-[state=closed]:slide-out-to-end data-[state=open]:slide-in-from-end sm:max-w-sm',
       },
     },
     defaultVariants: {
@@ -117,21 +118,23 @@ const SheetContent = React.forwardRef<
 >(({ side = 'right', className, children, withOverlay = false, onCloseAutoFocus, ...props }, ref) => (
   <SheetPortal>
     {withOverlay ? <SheetOverlay /> : null}
-    <SheetPrimitive.Content
-      ref={ref}
-      className={cn(sheetVariants({ side }), className)}
-      {...props}
-      onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
-    >
-      {children}
-      <SheetPrimitive.Close
-        aria-label='Close'
-        className='absolute right-3 top-3 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] shrink-0 items-center justify-center rounded-chrome text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none'
+    <DirectionRegion dir='interface' asChild>
+      <SheetPrimitive.Content
+        ref={ref}
+        className={cn(sheetVariants({ side }), className)}
+        {...props}
+        onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
       >
-        <X className='h-[18px] w-[18px]' />
-        <span className='sr-only'>Close</span>
-      </SheetPrimitive.Close>
-    </SheetPrimitive.Content>
+        {children}
+        <SheetPrimitive.Close
+          aria-label='Close'
+          className='absolute inset-e-3 top-3 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] shrink-0 items-center justify-center rounded-chrome text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none'
+        >
+          <X className='h-[18px] w-[18px]' />
+          <span className='sr-only'>Close</span>
+        </SheetPrimitive.Close>
+      </SheetPrimitive.Content>
+    </DirectionRegion>
   </SheetPortal>
 ));
 SheetContent.displayName = SheetPrimitive.Content.displayName;
@@ -142,7 +145,7 @@ const SheetHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col space-y-2 text-center sm:text-left',
+      'flex flex-col space-y-2 text-center sm:text-start',
       className,
     )}
     {...props}

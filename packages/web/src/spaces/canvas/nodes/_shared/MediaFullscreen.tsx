@@ -182,7 +182,7 @@ export function MediaFullscreen({
           <DialogClose
             data-testid='media-fullscreen-close'
             aria-label={t('common.mediaViewer.close')}
-            className='fixed right-4 top-4 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] items-center justify-center rounded-chrome text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white'
+            className='fixed inset-e-4 top-4 inline-flex h-[var(--btn-chrome)] w-[var(--btn-chrome)] items-center justify-center rounded-chrome text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white'
           >
             <X className='h-[18px] w-[18px]' />
           </DialogClose>

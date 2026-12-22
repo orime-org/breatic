@@ -154,7 +154,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
         <StudioAvatar name={member.name} type='personal' avatarUrl={member.avatarUrl ?? null} size='xs' data-testid='mention-member-avatar' />
         <span data-mention-name='' className='min-w-0 truncate'>{member.name}</span>
         {/* The name keeps the room: when both do not fit, the handle gives way first. */}
-        {member.handle ? <span data-mention-handle='' className='ml-auto min-w-0 shrink-[4] truncate pl-2 text-xs text-muted-foreground'>@{member.handle}</span> : null}
+        {member.handle ? <span data-mention-handle='' className='ms-auto min-w-0 shrink-[4] truncate ps-2 text-xs text-muted-foreground'>@{member.handle}</span> : null}
       </span>
     ),
     // Above the `@`, its left edge on the `@`: a write box takes its lines below where they start (user 2026-12-08).
@@ -263,7 +263,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
         ...(testId ? { 'data-testid': testId } : {}),
         role: 'textbox',
         'aria-multiline': 'true',
-        class: cn('whitespace-pre-wrap break-words outline-none [&_.is-editor-empty::before]:pointer-events-none [&_.is-editor-empty::before]:float-left [&_.is-editor-empty::before]:h-0 [&_.is-editor-empty::before]:text-muted-foreground [&_.is-editor-empty::before]:content-[attr(data-placeholder)]', className),
+        class: cn('whitespace-pre-wrap break-words outline-none [&_.is-editor-empty::before]:pointer-events-none [&_.is-editor-empty::before]:float-start [&_.is-editor-empty::before]:h-0 [&_.is-editor-empty::before]:text-muted-foreground [&_.is-editor-empty::before]:content-[attr(data-placeholder)]', className),
       },
     },
     onUpdate: ({ editor: e }) => {

@@ -72,7 +72,7 @@ export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nod
       onPick={onPick}
       onSplit={onSplit}
       // Under the frame, outside it; the row keeps its own gap.
-      className='absolute left-0 top-full'
+      className='absolute inset-s-0 top-full'
     />
   );
 });

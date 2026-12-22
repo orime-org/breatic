@@ -107,7 +107,7 @@ describe('NodeHeader', () => {
     fireEvent.doubleClick(screen.getByTestId('node-header-name'));
     const input = screen.getByTestId('node-header-input');
     expect(input.className).toContain('px-1');
-    expect(input.className).toContain('-ml-1');
+    expect(input.className).toContain('-ms-1');
   });
 
   // #1314: the rename input uses the new 2px radius tier (rounded-content-xs),

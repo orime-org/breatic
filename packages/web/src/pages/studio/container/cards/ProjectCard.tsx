@@ -16,7 +16,7 @@ import { ArchivedBadge } from '@web/pages/studio/shared/badges';
 // The link, join button or inert wrapper fills the card above its menu. The
 // button's own type and alignment are reset so all three lay the body out alike.
 const OPEN_TARGET =
-  'flex w-full flex-col items-stretch justify-start whitespace-normal rounded-none text-left text-base font-normal focus-visible:outline-none focus-visible:ring-0';
+  'flex w-full flex-col items-stretch justify-start whitespace-normal rounded-none text-start text-base font-normal focus-visible:outline-none focus-visible:ring-0';
 
 interface ProjectCardProps {
   project: ContainerProject;
@@ -71,7 +71,7 @@ export function ProjectCard({ project, timeKind }: ProjectCardProps): React.JSX.
         </div>
       ) : null}
       {project.archivedAt !== null ? (
-        <span className='pointer-events-none absolute left-[7px] top-[7px] z-[1]'>
+        <span className='pointer-events-none absolute inset-s-[7px] top-[7px] z-[1]'>
           <ArchivedBadge />
         </span>
       ) : null}

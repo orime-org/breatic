@@ -14,6 +14,19 @@ import { extendTailwindMerge } from 'tailwind-merge';
  */
 const customTwMerge = extendTailwindMerge({
   extend: {
+    // The library lets a both-sides class override left and right only; ours
+    // are written as start and end (inner#2466), and are overridden the same.
+    conflictingClassGroups: {
+      px: ['ps', 'pe'],
+      mx: ['ms', 'me'],
+      'inset-x': ['start', 'end'],
+      'border-w-x': ['border-w-s', 'border-w-e'],
+      'border-color-x': ['border-color-s', 'border-color-e'],
+      'rounded-t': ['rounded-ss', 'rounded-se'],
+      'rounded-b': ['rounded-es', 'rounded-ee'],
+      'scroll-mx': ['scroll-ms', 'scroll-me'],
+      'scroll-px': ['scroll-ps', 'scroll-pe'],
+    },
     theme: {
       // Every `--radius-*` in tokens.css past Tailwind's own; a test reads
       // tokens.css and fails on one left out.

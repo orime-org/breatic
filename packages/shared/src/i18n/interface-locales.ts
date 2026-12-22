@@ -32,6 +32,16 @@ export type InterfaceLocale = (typeof INTERFACE_LOCALES)[number]["code"];
 /** The codes of {@link INTERFACE_LOCALES}, in its order. */
 export const INTERFACE_LOCALE_CODES: readonly InterfaceLocale[] = INTERFACE_LOCALES.map((locale) => locale.code);
 
+/**
+ * The direction a language's text runs in.
+ * @param locale - The language's code.
+ * @returns The direction the list gives, left to right for a language not in it.
+ */
+export function directionOf(locale: string): "ltr" | "rtl" {
+  const listed: InterfaceLocaleEntry | undefined = INTERFACE_LOCALES.find((entry) => entry.code === locale);
+  return listed?.dir ?? "ltr";
+}
+
 /** The regions that write Chinese in traditional characters. */
 const TRADITIONAL_REGIONS: ReadonlySet<string> = new Set(["TW", "HK", "MO"]);
 

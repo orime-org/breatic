@@ -139,7 +139,7 @@ export function DangerZone({
               {t('studio.container.settings.leaveBody')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <ul className='list-disc pl-5 text-xs text-muted-foreground'>
+          <ul className='list-disc ps-5 text-xs text-muted-foreground'>
             <li>{t('studio.container.settings.leaveLosesProjects')}</li>
             <li>{t('studio.container.settings.leaveHandsOver')}</li>
           </ul>

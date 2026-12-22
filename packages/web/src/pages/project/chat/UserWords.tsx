@@ -45,7 +45,7 @@ export function UserWords({ content, attachments }: UserWordsProps): React.JSX.E
               data-testid='message-reference'
               className={cn(REFERENCE_BLOCK_CLASS, 'inline-block select-text text-ellipsis whitespace-nowrap align-[-4.25px] leading-4')}
             >
-              <span className='mr-1 inline-block align-[-1.5px]'>
+              <span className='me-1 inline-block align-[-1.5px]'>
                 <AttachmentKindIcon type={segment.chip.type} />
               </span>
               {label}

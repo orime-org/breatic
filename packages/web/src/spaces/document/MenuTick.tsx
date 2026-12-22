@@ -55,7 +55,7 @@ export function MenuTick({
     <span
       data-testid={testId}
       className={cn(
-        'ml-1 flex size-4 shrink-0 items-center justify-center',
+        'ms-1 flex size-4 shrink-0 items-center justify-center',
         className,
       )}
     >

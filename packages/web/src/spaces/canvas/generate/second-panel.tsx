@@ -103,7 +103,7 @@ export function SecondPanelRow({
           dark theme, under the 4.5:1 floor; on the fill it reads in full. */}
       <span
         className={cn(
-          'truncate text-left text-xs font-medium',
+          'truncate text-start text-xs font-medium',
           open ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
         )}
       >
@@ -111,7 +111,7 @@ export function SecondPanelRow({
       </span>
       <span
         className={cn(
-          'truncate text-right text-xs',
+          'truncate text-end text-xs',
           valueMuted && !open && 'text-muted-foreground group-hover:text-foreground',
         )}
       >
@@ -159,7 +159,7 @@ export function SecondPanelFrame({
       style={{ width: `min(${maxWidth}px, ${WINDOW_SHARE * 100}vw)` }}
       className={cn(
         'absolute bottom-0 rounded-overlay border border-border bg-popover text-popover-foreground shadow-md',
-        onLeft ? 'right-full mr-2' : 'left-full ml-2',
+        onLeft ? 'inset-e-full me-2' : 'inset-s-full ms-2',
         className,
       )}
     >

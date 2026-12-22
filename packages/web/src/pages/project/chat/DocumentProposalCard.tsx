@@ -182,7 +182,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
         <>
           <div
             data-testid='document-proposal-quote'
-            className='line-clamp-2 border-l border-border pl-2 text-xs text-muted-foreground'
+            className='line-clamp-2 border-s border-border ps-2 text-xs text-muted-foreground'
           >
             {proposal.quote}
           </div>
@@ -206,7 +206,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
           </div>
           <div
             data-testid='document-proposal-anchor'
-            className='line-clamp-2 border-l border-border pl-2 text-xs text-muted-foreground'
+            className='line-clamp-2 border-s border-border ps-2 text-xs text-muted-foreground'
           >
             {hasWords(proposal.original)
               ? proposal.original

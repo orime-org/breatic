@@ -589,7 +589,7 @@ const MathFace = React.memo(function MathFace({
           ref={refs.setFloating}
           data-formula-box
           style={floatingStyles}
-          className='z-20 flex w-[min(560px,calc(100vw-2rem))] flex-col rounded-overlay border border-border bg-popover text-left text-popover-foreground shadow-md'
+          className='z-20 flex w-[min(560px,calc(100vw-2rem))] flex-col rounded-overlay border border-border bg-popover text-start text-popover-foreground shadow-md'
           onFocus={() => {
             actions.focused(true);
           }}

@@ -46,7 +46,7 @@ export function AgentInstructionsButton({ projectId }: AgentInstructionsButtonPr
             {data?.text ? (
               <span
                 data-testid='agent-instructions-dot'
-                className='absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-foreground'
+                className='absolute inset-e-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-foreground'
               />
             ) : null}
           </Button>

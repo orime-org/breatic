@@ -324,7 +324,7 @@ export function Figure({
       >
         {value}
         {unit === undefined ? null : (
-          <small className='ml-1 align-baseline text-sm font-medium text-muted-foreground'>
+          <small className='ms-1 align-baseline text-sm font-medium text-muted-foreground'>
             {unit}
           </small>
         )}
@@ -411,7 +411,7 @@ export function Row({
         )}
       </span>
       {right === undefined ? null : (
-        <span className='ml-auto text-right tabular-nums'>{right}</span>
+        <span className='ms-auto text-end tabular-nums'>{right}</span>
       )}
     </li>
   );
@@ -530,8 +530,8 @@ export function TableHead({ columns }: TableHeadProps): React.JSX.Element {
             key={column.key}
             scope='col'
             className={cn(
-              'whitespace-nowrap py-1 text-left text-xs font-medium text-muted-foreground',
-              column.align === 'right' && 'text-right',
+              'whitespace-nowrap py-1 text-start text-xs font-medium text-muted-foreground',
+              column.align === 'right' && 'text-end',
             )}
           >
             {column.label}

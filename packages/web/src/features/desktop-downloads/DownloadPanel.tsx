@@ -101,7 +101,7 @@ const DownloadRow = React.memo(function DownloadRow({
         <span className='flex w-4 shrink-0 justify-center'>{icon}</span>
         <CutText text={item.name} className={cn('min-w-0 flex-1 truncate', item.state === 'missing' && 'text-muted-foreground')} />
       </div>
-      <div className='pl-6 text-xs'>
+      <div className='ps-6 text-xs'>
         {item.state === 'progressing' && (
           <>
             <Progress className='mt-1.5' value={item.total > 0 ? Math.min(100, (item.received / item.total) * 100) : null} />

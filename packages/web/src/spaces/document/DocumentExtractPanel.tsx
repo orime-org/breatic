@@ -92,7 +92,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
         <Sparkles className='size-4 text-muted-foreground' />
         <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
         <span className='truncate text-xs text-muted-foreground'>· {t('spaces.document.extract.read', { document: documentName })}</span>
-        <Button variant='ghost' size='icon' className='ml-auto size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
+        <Button variant='ghost' size='icon' className='ms-auto size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
           <X className='size-4' />
         </Button>
       </div>
@@ -159,7 +159,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
                 {styleWords === 'failed' ? <span className='text-xs text-status-error-foreground'>{t('spaces.document.extract.stylesFailed')}</span> : null}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button size='sm' className='ml-auto gap-1' disabled={picked === 0 || styleWords !== 'ready'} data-testid='doc-extract-insert'>
+                    <Button size='sm' className='ms-auto gap-1' disabled={picked === 0 || styleWords !== 'ready'} data-testid='doc-extract-insert'>
                       {t('spaces.document.extract.insert')}
                       <ChevronDown className='size-3.5' />
                     </Button>
@@ -258,7 +258,7 @@ function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKin
   const t = useTranslation();
   const fields = item.fields as Readonly<Record<string, string>>;
   return (
-    <span className='mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 pl-6 text-xs'>
+    <span className='mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 ps-6 text-xs'>
       {SETTING_FIELDS[kind].map((field) => {
         const value = fields[field] ?? '';
         const suggested = item.suggestions.find((s) => s.field === field);

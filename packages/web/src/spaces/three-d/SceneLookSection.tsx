@@ -147,7 +147,7 @@ function LookSlider({ label, labelId, value, min = 0, max = 1, step = 0.01, disa
   return <Row label={label} labelId={labelId}>
     <Slider aria-labelledby={labelId} className='w-28' min={min} max={max} step={step} value={[value]} disabled={disabled || !gesture} data-testid={testId}
       onValueChange={([next]) => { if (next !== undefined) onPreview(next); }} onPointerDown={gesture?.begin} onKeyDown={gesture?.stepKey} onPointerUp={gesture?.commit} />
-    <span className='w-10 text-right text-xs tabular-nums text-muted-foreground'>{`${(Number(value.toFixed(digits)) || 0).toFixed(digits)}${suffix}`}</span>
+    <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{`${(Number(value.toFixed(digits)) || 0).toFixed(digits)}${suffix}`}</span>
   </Row>;
 }
 
@@ -292,7 +292,7 @@ export const SceneLookSection = React.memo(function SceneLookSection(props: Scen
         const uploading = uploadPercentOf?.(part.key);
         return <li key={part.key}>
           <Button variant={null} size={null} data-testid={`scene-look-part-${part.key}`} aria-pressed={active}
-            className={cn('flex h-[var(--btn-inline)] w-full items-center gap-2 rounded-chrome border px-2 text-left text-xs',
+            className={cn('flex h-[var(--btn-inline)] w-full items-center gap-2 rounded-chrome border px-2 text-start text-xs',
               active ? 'border-active-border' : 'border-transparent hover-enabled:bg-accent')}
             onClick={() => onSelectPart(active ? null : part.key)}>
             <span className='size-4 shrink-0 rounded-chrome-sm border border-swatch-border bg-cover bg-center'

@@ -202,7 +202,7 @@ function SoundFields({ spaceId, gain, mute, readOnly, onCommit }: SoundFieldsPro
       <div data-testid='timeline-clip-gain' className='flex items-center gap-3'>
         <Slider aria-label={t('timeline.audio.gain')} value={value} min={0} max={GAIN_MAX_PERCENT} step={1} disabled={mute}
           onValueChange={change} onValueCommit={commit} className='min-w-0 flex-1' />
-        <span className='w-11 shrink-0 text-right text-xs tabular-nums'>{`${percent.value}%`}</span>
+        <span className='w-11 shrink-0 text-end text-xs tabular-nums'>{`${percent.value}%`}</span>
       </div>
     </div>
     <div className='flex items-center gap-2'>

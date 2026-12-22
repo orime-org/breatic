@@ -177,7 +177,7 @@ const OutlineRow = React.memo(function OutlineRow({
             // Its words change in the same frame as the row's fill: during a
             // jump the highlight rests on a row for only a few frames.
             className={cn(
-              'flex h-full w-full min-w-0 items-center justify-start gap-1.5 pr-2 text-left text-sm transition-none',
+              'flex h-full w-full min-w-0 items-center justify-start gap-1.5 pe-2 text-start text-sm transition-none',
               active ? 'font-medium text-foreground' : 'font-normal text-foreground-secondary',
             )}
             style={jumpStyle}
@@ -443,11 +443,11 @@ export const DocumentOutline = React.memo(function DocumentOutline({
         data-testid={over ? 'doc-outline-float' : undefined}
         className={cn(
           'flex min-h-0 flex-col',
-          over ? 'absolute inset-y-0 left-0 z-30 bg-background/70 shadow-md backdrop-blur-sm' : 'flex-1',
+          over ? 'absolute inset-y-0 inset-s-0 z-30 bg-background/70 shadow-md backdrop-blur-sm' : 'flex-1',
         )}
         style={over ? OPEN_WIDTH : undefined}
       >
-        <div className='flex flex-none pb-2 pl-[var(--doc-entry-inset)] pt-5'>
+        <div className='flex flex-none pb-2 ps-[var(--doc-entry-inset)] pt-5'>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

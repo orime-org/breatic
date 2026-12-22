@@ -329,15 +329,15 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
     <div ref={track} data-testid='video-playback-track' className={cn('relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted', range !== undefined && props.disabled === true && 'opacity-50')} onPointerDown={seekAt}>
       {background}
       {range === undefined ? null : <>
-        <span data-testid='video-playback-before' className='pointer-events-none absolute inset-y-0 left-0 bg-background/70' style={{ width: percent(range.start, duration) }} />
-        <span data-testid='video-playback-after' className='pointer-events-none absolute inset-y-0 right-0 bg-background/70' style={{ width: percent(duration - range.end, duration) }} />
+        <span data-testid='video-playback-before' className='pointer-events-none absolute inset-y-0 inset-s-0 bg-background/70' style={{ width: percent(range.start, duration) }} />
+        <span data-testid='video-playback-after' className='pointer-events-none absolute inset-y-0 inset-e-0 bg-background/70' style={{ width: percent(duration - range.end, duration) }} />
         <span data-testid='video-playback-range' className='pointer-events-none absolute inset-y-0 border border-status-selected' style={{ left: percent(range.start, duration), width: percent(range.end - range.start, duration) }} />
       </>}
       {/* The track clips at its padding edge: the head moves over a layer one pixel narrower, so its 1px line is drawn
           at any time, the end included, and its cap over a layer inset by half the cap, so the cap is drawn whole. */}
       {presentedTime === null ? null : <>
-        <span className='pointer-events-none absolute inset-y-0 left-0 right-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-l border-primary' style={{ left: percent(presentedTime, duration) }} /></span>
-        <span className='pointer-events-none absolute inset-x-1 top-0 h-2'><span data-testid='video-playback-cap' className='absolute -ml-1 size-2 bg-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+        <span className='pointer-events-none absolute inset-y-0 inset-s-0 inset-e-px'><span data-testid='video-playback-head' className='absolute inset-y-0 border-s border-primary' style={{ left: percent(presentedTime, duration) }} /></span>
+        <span className='pointer-events-none absolute inset-x-1 top-0 h-2'><span data-testid='video-playback-cap' className='absolute -ms-1 size-2 bg-primary' style={{ left: percent(presentedTime, duration) }} /></span>
       </>}
       {children}
       {/* The bars sit on the track. Only they take the pointer: Radix moves the nearest thumb to any press on its root

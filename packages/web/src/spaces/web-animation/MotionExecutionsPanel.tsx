@@ -131,7 +131,7 @@ interface MotionRowProps {
 const MotionRow = React.memo(function MotionRow({ row, selected, onPick }: MotionRowProps): React.JSX.Element {
   const pick = React.useCallback((): void => onPick(row), [onPick, row]);
   return <Button type='button' variant={null} size={null} data-testid={`motion-row-${row.id}`} data-execution-id={row.id} aria-current={selected || undefined} onClick={pick}
-    className={cn('group/row flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-border px-3 py-2 text-left hover-enabled:bg-accent', selected && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
+    className={cn('group/row flex w-full min-w-0 flex-col items-stretch gap-0.5 border-b border-border px-3 py-2 text-start hover-enabled:bg-accent', selected && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
     <RowText row={row} active={selected} />
   </Button>;
 });

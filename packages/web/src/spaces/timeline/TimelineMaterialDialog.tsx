@@ -63,7 +63,7 @@ function ProjectVideoChoice({ asset, selected, disabled, onSelect }: ProjectVide
   const t = useTranslation();
   const choose = React.useCallback((): void => onSelect(asset), [onSelect, asset]);
   return <Button type='button' data-testid={`timeline-project-video-${asset.assetId}`} variant={null} size={null} disabled={disabled} onClick={choose} aria-pressed={selected}
-    className={cn('flex w-full min-w-0 justify-start gap-3 rounded-chrome border border-border p-3 text-left hover-enabled:bg-accent', selected && 'border-active-border')}>
+    className={cn('flex w-full min-w-0 justify-start gap-3 rounded-chrome border border-border p-3 text-start hover-enabled:bg-accent', selected && 'border-active-border')}>
     {asset.kind === 'image' ? <img src={asset.fileUrl} alt='' className={TILE} />
       : asset.kind === 'video' && asset.coverUrl !== null ? <img src={asset.coverUrl} alt='' className={TILE} />
         : <span className={cn(TILE, 'flex items-center justify-center bg-muted text-muted-foreground')}>{asset.kind === 'audio' ? <Music className='size-4' /> : <Film className='size-4' />}</span>}
@@ -127,7 +127,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
         <div className='flex shrink-0 items-center gap-2 px-4 pt-4'>
           <Button data-testid='timeline-material-project' type='button' variant='outline' onClick={chooseProject} disabled={state.busy} aria-pressed={state.mode === 'project'} className={state.mode === 'project' ? 'border-active-border' : undefined}>{t('timeline.material.project')}</Button>
           <Button data-testid='timeline-material-local' type='button' variant='outline' onClick={chooseLocal} disabled={state.busy} aria-pressed={state.mode === 'local'} className={state.mode === 'local' ? 'border-active-border' : undefined}>{t('timeline.material.local')}</Button>
-          <Tabs value={kind} onValueChange={chooseKind} className='ml-auto'>
+          <Tabs value={kind} onValueChange={chooseKind} className='ms-auto'>
             <TabsList>
               {KINDS.map((item) => <TabsTrigger key={item} data-testid={`timeline-material-kind-${item}`} value={item} disabled={state.busy} className='px-3'>{t('timeline.video', { kind: item })}</TabsTrigger>)}
             </TabsList>
@@ -143,7 +143,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
           </div> : <div className='flex flex-col items-start gap-3 py-4'>
             {/* One input per kind: a kind change clears the chosen file, so choosing that file again is read. */}
             <Input key={kind} ref={fileInput} data-testid='timeline-file-input' type='file' accept={ACCEPT[kind]} onChange={changeFile} disabled={state.busy} className='hidden' />
-            <Button type='button' variant='outline' onClick={chooseFile} disabled={state.busy} icon={<Upload className='mr-2 size-4' />}>{t('timeline.material.chooseFile', { kind })}</Button>
+            <Button type='button' variant='outline' onClick={chooseFile} disabled={state.busy} icon={<Upload className='me-2 size-4' />}>{t('timeline.material.chooseFile', { kind })}</Button>
             <p className='max-w-full break-words text-sm text-muted-foreground'>{state.file?.name ?? t('timeline.material.fileEmpty', { kind })}</p>
           </div>}
         </ScrollArea>

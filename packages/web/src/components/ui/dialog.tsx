@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
@@ -138,51 +139,53 @@ const DialogContent = React.forwardRef<
 >(({ className, children, fullScreen = false, onCloseAutoFocus, ...props }, ref) => {
   const keepMovedFocus = useKeepMovedFocus(onCloseAutoFocus);
   const content = (
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(fullScreen ? FULL_SCREEN_CONTENT_CLASS : BOX_CONTENT_CLASS, className)}
-      {...props}
-      onCloseAutoFocus={keepMovedFocus}
-      // Opening puts focus on the dialog itself, which draws no ring. Its
-      // first control is the header's close button, and focus handed to it
-      // by script shows a ring only when the previous focus did, so it
-      // came and went with how the dialog was opened. Tab reaches the
-      // first control; a field that should take focus says `autoFocus`,
-      // which Radix leaves in place. The focus does not scroll: the dialog
-      // is still scaled by its entry, and a scroll toward that box opens a
-      // dialog taller than the viewport part-way down.
-      onOpenAutoFocus={(e) => {
-        props.onOpenAutoFocus?.(e);
-        if (e.defaultPrevented) return;
-        e.preventDefault();
-        (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
-      }}
-      // The overlay's scrollbar rail sits outside the content and so
-      // counts as "outside" — but it is the dialog's own bar. The middle
-      // and secondary buttons both arrive here and are both vetoed;
-      // measured, the primary one never does, because the rail claims it
-      // for its drag before Radix sees it. Radix's own right-click guard
-      // is composed after this handler and so never runs on this path.
-      // The veto lives here rather than on ScrollBar because ScrollBar is
-      // every scroller in the app: a rail INSIDE a dismissable layer has
-      // already set that layer's "the pointer went down in my tree" flag,
-      // which only the document listener clears, so stopping the press
-      // there would cost the user a second click on anything outside.
-      // Declared after the spread so a caller's own handler cannot
-      // displace it, and called from here so it still runs.
-      onPointerDownOutside={(e) => {
-        props.onPointerDownOutside?.(e);
-        const target = e.detail.originalEvent.target;
-        if (
-          target instanceof Element &&
-          target.closest('[data-scrollable]')
-        ) {
+    <DirectionRegion dir='interface' asChild>
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(fullScreen ? FULL_SCREEN_CONTENT_CLASS : BOX_CONTENT_CLASS, className)}
+        {...props}
+        onCloseAutoFocus={keepMovedFocus}
+        // Opening puts focus on the dialog itself, which draws no ring. Its
+        // first control is the header's close button, and focus handed to it
+        // by script shows a ring only when the previous focus did, so it
+        // came and went with how the dialog was opened. Tab reaches the
+        // first control; a field that should take focus says `autoFocus`,
+        // which Radix leaves in place. The focus does not scroll: the dialog
+        // is still scaled by its entry, and a scroll toward that box opens a
+        // dialog taller than the viewport part-way down.
+        onOpenAutoFocus={(e) => {
+          props.onOpenAutoFocus?.(e);
+          if (e.defaultPrevented) return;
           e.preventDefault();
-        }
-      }}
-    >
-      {children}
-    </DialogPrimitive.Content>
+          (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+        }}
+        // The overlay's scrollbar rail sits outside the content and so
+        // counts as "outside" — but it is the dialog's own bar. The middle
+        // and secondary buttons both arrive here and are both vetoed;
+        // measured, the primary one never does, because the rail claims it
+        // for its drag before Radix sees it. Radix's own right-click guard
+        // is composed after this handler and so never runs on this path.
+        // The veto lives here rather than on ScrollBar because ScrollBar is
+        // every scroller in the app: a rail INSIDE a dismissable layer has
+        // already set that layer's "the pointer went down in my tree" flag,
+        // which only the document listener clears, so stopping the press
+        // there would cost the user a second click on anything outside.
+        // Declared after the spread so a caller's own handler cannot
+        // displace it, and called from here so it still runs.
+        onPointerDownOutside={(e) => {
+          props.onPointerDownOutside?.(e);
+          const target = e.detail.originalEvent.target;
+          if (
+            target instanceof Element &&
+            target.closest('[data-scrollable]')
+          ) {
+            e.preventDefault();
+          }
+        }}
+      >
+        {children}
+      </DialogPrimitive.Content>
+    </DirectionRegion>
   );
   return (
     <DialogPortal>
@@ -220,7 +223,7 @@ const DialogHeader = ({
     )}
     {...props}
   >
-    <div className='flex min-h-[var(--btn-chrome)] min-w-0 flex-1 flex-col justify-center gap-1 text-left'>
+    <div className='flex min-h-[var(--btn-chrome)] min-w-0 flex-1 flex-col justify-center gap-1 text-start'>
       {children}
     </div>
     {hideClose ? null : (

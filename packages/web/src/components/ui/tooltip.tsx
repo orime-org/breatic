@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useDirection } from '@radix-ui/react-direction';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 
 import { cn } from '@web/lib/utils';
@@ -42,6 +43,7 @@ const TooltipContent = React.forwardRef<
 >(({ className, sideOffset = 4, portal = false, ...props }, ref) => {
   const content = (
     <TooltipPrimitive.Content
+      dir={useDirection()}
       ref={ref}
       sideOffset={sideOffset}
       className={cn(

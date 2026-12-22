@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useDirection } from '@radix-ui/react-direction';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 
 import { closesWithEditRight } from '@web/lib/edit-right';
@@ -38,6 +39,7 @@ const PopoverContent = React.forwardRef<
 >(({ className, align = 'center', sideOffset = 8, container, onCloseAutoFocus, ...props }, ref) => (
   <PopoverPrimitive.Portal container={container}>
     <PopoverPrimitive.Content
+      dir={useDirection()}
       ref={ref}
       align={align}
       sideOffset={sideOffset}

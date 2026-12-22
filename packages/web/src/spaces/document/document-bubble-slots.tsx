@@ -332,7 +332,7 @@ export const BlockTypeSlot = React.memo(function BlockTypeSlot({
                   at the right edge on every row. Leaving it to
                   `DropdownMenuShortcut`'s own `ml-auto` would right-align only
                   the rows that print a chord. */}
-              <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+              <span className='flex-1 text-start'>{t(item.labelKey)}</span>
               {shortcut ? (
                 <DropdownMenuShortcut data-testid={`${id}-shortcut-${item.id}`}>
                   {formatShortcut(shortcut)}
@@ -410,7 +410,7 @@ export const AlignSlot = React.memo(function AlignSlot({
           {t(item.labelKey)}
           {/* The label here is left at its own width, so the column is pushed
               over rather than following a grown label. */}
-          <MenuTick on={item.id === active} className='ml-auto' />
+          <MenuTick on={item.id === active} className='ms-auto' />
         </BubbleMenuRow>
       ))}
     </SlotShell>

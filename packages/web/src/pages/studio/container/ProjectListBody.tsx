@@ -153,7 +153,7 @@ const CELL = 'border-b border-border bg-clip-padding px-3 py-2 align-middle';
 function ProjectTable({ projects, columns, sorted, placeholders }: ProjectTableProps): React.JSX.Element {
   const t = useTranslation();
   return (
-    <table className='w-full border-separate border-spacing-0 text-left text-sm'>
+    <table className='w-full border-separate border-spacing-0 text-start text-sm'>
       <thead className='text-xs text-muted-foreground'>
         <tr>
           <th className='w-px border-b border-border px-3 pb-2 font-medium' />
@@ -177,7 +177,7 @@ function ProjectTable({ projects, columns, sorted, placeholders }: ProjectTableP
         ))}
         {Array.from({ length: placeholders }, (_, i) => (
           <tr key={`placeholder-${i}`} data-testid='project-placeholder'>
-            <td className={`${CELL} w-px pr-0`}>
+            <td className={`${CELL} w-px pe-0`}>
               <Skeleton className='aspect-video w-12 rounded-content-sm' />
             </td>
             <td className={`${CELL} w-full max-w-0`}>
@@ -213,7 +213,7 @@ function timeCell(project: ContainerProject, column: ProjectTimeKind, t: Transla
 // the project; the menu sits above it. Keyboard focus outlines the stretched
 // area, which tells it apart from a row the pointer only rests on.
 const STRETCH =
-  'rounded-none text-left font-medium text-foreground focus-visible:outline-none after:absolute after:inset-0 after:content-[""] focus-visible:after:ring-1 focus-visible:after:ring-inset focus-visible:after:ring-ring';
+  'rounded-none text-start font-medium text-foreground focus-visible:outline-none after:absolute after:inset-0 after:content-[""] focus-visible:after:ring-1 focus-visible:after:ring-inset focus-visible:after:ring-ring';
 
 /**
  * One project row. Its name opens the project the way the card does
@@ -234,7 +234,7 @@ function ProjectRow({ project, columns }: { project: ContainerProject; columns: 
       data-testid={`project-row-${project.id}`}
       className='relative isolate text-muted-foreground hover:[&>td]:bg-accent hover:[&>td]:text-foreground has-focus-visible:[&>td]:bg-accent has-focus-visible:[&>td]:text-foreground'
     >
-      <td className={`${CELL} w-px pr-0`}>
+      <td className={`${CELL} w-px pe-0`}>
         <div className='aspect-video w-12 overflow-hidden rounded-content-sm bg-muted text-muted-foreground'>
           {project.copying ? (
             <div className='flex h-full w-full items-center justify-center'>

@@ -213,7 +213,7 @@ export function ShotList<Shot extends ShotRow>({
             data-testid={`generate-storyboard-shot-${index + 1}-remove`}
             disabled={shots.length <= 1}
             onClick={() => onRemove(shot.id)}
-            className='ml-auto text-xs disabled:cursor-not-allowed disabled:opacity-50'
+            className='ms-auto text-xs disabled:cursor-not-allowed disabled:opacity-50'
           >
             {t('canvas.generatePanel.storyboard.removeShot')}
           </Button>

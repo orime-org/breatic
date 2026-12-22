@@ -136,7 +136,7 @@ export function ConnectionBanner({
       aria-live='polite'
       data-testid='connection-banner'
       data-status={status}
-      className='fixed top-0 right-0 left-0 z-50 bg-background'
+      className='fixed top-0 inset-e-0 inset-s-0 z-50 bg-background'
     >
       <div
         data-testid='connection-banner-surface'

@@ -258,7 +258,7 @@ function actorNode(
       className='font-medium text-foreground underline-offset-2 hover:underline'
     >
       {label}
-      <span className='ml-1 text-muted-foreground'>@{handle}</span>
+      <span className='ms-1 text-muted-foreground'>@{handle}</span>
     </Link>
   );
 }

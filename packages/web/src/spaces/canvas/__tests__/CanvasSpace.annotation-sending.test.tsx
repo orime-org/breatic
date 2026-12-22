@@ -683,7 +683,7 @@ describe('the header of a pending sticky (A13)', () => {
     if (status === 'failed') await answer(request, REFUSED);
     fireEvent.click(pins()[0]!);
     const place = statusWordPlace(screen.getByTestId('annotation-pending-sticky'), status, 'Ada');
-    expect(place.classes).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
+    expect(place.classes).toEqual(expect.arrayContaining(['ms-auto', 'shrink-0']));
     expect(place.keepsHeight).toBe(true);
   });
 });

@@ -417,20 +417,20 @@ export default function DocumentVersionArea({
             </Button>
           </div>
         ) : null}
-        <div className='flex flex-1 flex-col pr-[var(--doc-body-gutter)]' style={columnStyle}>
+        <div className='flex flex-1 flex-col pe-[var(--doc-body-gutter)]' style={columnStyle}>
           <div ref={host} data-testid='doc-version-preview-body' className='doc-body-editor mx-auto w-full max-w-3xl [&_.ProseMirror]:outline-none' />
           <FoldRows preview={preview} host={host} />
           <DocumentMediaViews editor={preview} readOnly viewport={viewport} />
         </div>
       </div>
-      <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-l border-border' style={PANEL_WIDTH}>
+      <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-s border-border' style={PANEL_WIDTH}>
         <div className='sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-3 py-2'>
           <span className='min-w-0 truncate text-sm font-medium'>{t('spaces.document.versions.title')}</span>
           {readOnly ? null : (
             <Button
               variant='chrome-ghost'
               size='icon'
-              className='ml-auto size-5.5 shrink-0'
+              className='ms-auto size-5.5 shrink-0'
               aria-label={t('spaces.document.versions.saveSnapshot')}
               data-testid='doc-version-save'
               disabled={restoring}
@@ -442,7 +442,7 @@ export default function DocumentVersionArea({
           <Button
             variant='chrome-ghost'
             size='icon'
-            className={readOnly ? 'ml-auto size-5.5 shrink-0' : 'size-5.5 shrink-0'}
+            className={readOnly ? 'ms-auto size-5.5 shrink-0' : 'size-5.5 shrink-0'}
             aria-label={t('spaces.document.versions.close')}
             data-testid='doc-version-close'
             disabled={restoring}
@@ -580,11 +580,11 @@ const RowButton = React.memo(function RowButton({ testId, active, title, by, at,
         disabled={disabled}
         onClick={onPress}
         className={cn(
-          'flex w-full flex-col items-start gap-0.5 rounded-chrome border px-2.5 py-2 text-left',
+          'flex w-full flex-col items-start gap-0.5 rounded-chrome border px-2.5 py-2 text-start',
           active ? 'border-active-border bg-accent' : 'border-transparent hover-enabled:bg-accent',
         )}
       >
-        <span className='w-full truncate pr-6 text-sm'>{title}</span>
+        <span className='w-full truncate pe-6 text-sm'>{title}</span>
         {by || at ? (
           // The name gives way; when stays whole, as on a comment card.
           <span className={cn('flex w-full gap-1 text-xs', active ? 'text-foreground-secondary' : 'text-muted-foreground')}>
@@ -595,7 +595,7 @@ const RowButton = React.memo(function RowButton({ testId, active, title, by, at,
         ) : null}
       </Button>
       {children ? (
-        <div className='absolute right-1.5 top-1.5 opacity-0 group-hover:opacity-100 has-[[data-state=open]]:opacity-100'>{children}</div>
+        <div className='absolute inset-e-1.5 top-1.5 opacity-0 group-hover:opacity-100 has-[[data-state=open]]:opacity-100'>{children}</div>
       ) : null}
     </div>
   );

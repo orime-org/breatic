@@ -86,7 +86,7 @@ export const SelectionAddButton = React.memo(function SelectionAddButton({
           disabled={addToAgentDisabled}
           onSelect={onAddToAgent}
         >
-          <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+          <MessageSquarePlus className='me-2 h-4 w-4' aria-hidden='true' />
           {t('canvas.contextMenu.addToAgent')}
         </DropdownMenuItem>
       </DropdownMenuContent>

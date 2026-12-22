@@ -266,7 +266,7 @@ export function StudioAccountMenu(): React.JSX.Element {
             // invisible. Opacity also leaves the element's box untouched — this
             // button is the menu's anchor, and anything that resizes it
             // (a scale, a border) makes the menu jump on hover.
-            className='group/account ml-1 flex size-[var(--btn-chrome)] shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-0'
+            className='group/account ms-1 flex size-[var(--btn-chrome)] shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-0'
           >
             <StudioAvatar
               name={user?.name ?? '?'}
@@ -382,7 +382,7 @@ export function StudioAccountMenu(): React.JSX.Element {
                 <DropdownMenuItem key={href} asChild>
                   <a href={href} target='_blank' rel='noopener noreferrer'>
                     {t(labelKey)}
-                    <ExternalLink className='ml-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
+                    <ExternalLink className='ms-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
                   </a>
                 </DropdownMenuItem>
               ))}

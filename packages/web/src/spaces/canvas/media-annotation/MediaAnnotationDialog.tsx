@@ -548,12 +548,12 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 <div data-testid='media-annotation-tool-row' className='flex min-h-9 flex-wrap items-center gap-1 py-1'>
                   <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'}
                     aria-disabled={pictureReady ? undefined : true} className={TOOL_CLASS} onClick={() => pickTool('pin')}>
-                    <MapPin className='mr-1 h-4 w-4' aria-hidden='true' />
+                    <MapPin className='me-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.pin')}
                   </Button>
                   <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'}
                     aria-disabled={pictureReady ? undefined : true} className={TOOL_CLASS} onClick={() => pickTool('draw')}>
-                    <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
+                    <Pencil className='me-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.draw')}
                   </Button>
                   {tool === 'draw' ? <><span aria-hidden='true' className='mx-2 h-4 w-px bg-border' /><MarkControls store={drawing} /></> : null}

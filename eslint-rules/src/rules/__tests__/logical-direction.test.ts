@@ -1,0 +1,242 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { Linter } from "eslint";
+import { describe, expect, it } from "vitest";
+import { breaticPlugin } from "#rules/index";
+
+/**
+ * The interface also runs right to left (inner#2466, design 5.1 and 8), so a
+ * class that names a physical side is reported and its logical form passes.
+ *
+ * Run through the plugin under the rule's registered name, as the lint
+ * configuration runs it, and through ESLint's own `Linter` rather than
+ * `RuleTester`: the promise is what a developer reads in the message, not
+ * which message id or data field carries it.
+ */
+const RULE = "breatic/logical-direction";
+
+/**
+ * Lint one file with this rule alone.
+ * @param code The file's source.
+ * @returns The messages the rule reported.
+ */
+function reportsOn(code: string): string[] {
+  const messages = new Linter().verify(code, {
+    plugins: { breatic: breaticPlugin as never },
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    rules: { [RULE]: "error" },
+  });
+  const foreign = messages.filter((message) => message.ruleId !== RULE);
+  if (foreign.length > 0) throw new Error(`not this rule's: ${JSON.stringify(foreign)}`);
+  return messages.map((message) => message.message);
+}
+
+/**
+ * Lint one string literal.
+ * @param text What the string says.
+ * @returns The messages the rule reported.
+ */
+function reportsOnString(text: string): string[] {
+  return reportsOn(`export const c = ${JSON.stringify(text)};`);
+}
+
+describe("breatic/logical-direction reports a physical side", () => {
+  it.each([
+    // Margins and padding.
+    "ml-2", "mr-2", "pl-2", "pr-2", "ml-auto", "mr-px", "pl-1.5", "pr-0",
+    // Positions.
+    "left-0", "right-0", "left-auto", "right-full", "left-px", "right-2.5",
+    // Text.
+    "text-left", "text-right",
+    // Borders: the bare side, then its width, colour and style.
+    "border-l", "border-r", "border-l-2", "border-r-0", "border-r-border",
+    "border-l-transparent", "border-l-foreground/20", "border-r-dashed",
+    // Corners, bare and sized.
+    "rounded-l", "rounded-r", "rounded-tl", "rounded-tr", "rounded-bl", "rounded-br",
+    "rounded-l-md", "rounded-r-full", "rounded-tl-chrome", "rounded-tr-lg", "rounded-bl-none", "rounded-br-sm",
+    // Floats.
+    "float-left", "float-right", "clear-left", "clear-right",
+    // Scroll margins and padding.
+    "scroll-ml-2", "scroll-mr-2", "scroll-pl-4", "scroll-pr-4",
+    // Slides, bare and with a distance.
+    "slide-in-from-left", "slide-in-from-right", "slide-out-to-left", "slide-out-to-right",
+    "slide-in-from-left-2", "slide-in-from-right-full", "slide-out-to-left-1/2", "slide-out-to-right-[48%]",
+  ])("%s", (name) => {
+    expect(reportsOnString(name)).toHaveLength(1);
+  });
+
+  it.each([
+    // An arbitrary value, and Tailwind 4's shorthand for a variable.
+    "ml-[2px]", "pr-[var(--doc-body-gutter)]", "left-[calc(var(--handle-zone)*-1)]", "pl-(--gap)",
+    "border-l-[3px]", "rounded-bl-[2px]", "scroll-ml-[3px]",
+    // A leading minus.
+    "-ml-1", "-mr-3", "-left-9", "-right-0.5", "-right-[5px]", "-ml-[calc((var(--btn-compact)-0.875rem)/2)]", "-scroll-ml-2",
+    // An important mark, on either end.
+    "!ml-2", "ml-2!", "!text-left", "left-0!", "!-ml-1", "-ml-1!",
+    // Variants.
+    "hover:ml-2", "md:pr-4", "sm:text-left", "group-hover:left-0", "group-hover/row:border-l", "before:left-0",
+    "data-[state=open]:pl-2", "data-[state=closed]:slide-out-to-left", "[&_svg]:mr-2", "[&>div>button:first-child]:rounded-l-chrome",
+    "[&_.is-editor-empty::before]:float-left", "last:rounded-br",
+    // All at once.
+    "md:hover:!ml-2", "hover:-ml-1", "group-hover:ml-2!", "data-[state=open]:-right-[5px]",
+  ])("%s, whatever it is written with", (name) => {
+    expect(reportsOnString(name)).toHaveLength(1);
+  });
+
+  it.each([
+    ["among other classes", 'export const c = "flex items-center gap-2 pl-2 text-xs";'],
+    ["after a line break", "export const c = `flex\n  pl-2\n  text-xs`;"],
+    ["in a class attribute", 'export const A = () => <div className="flex mr-2" />;'],
+    ["in a cn() call", 'export const c = cn("flex", open && "left-0", className);'],
+    ["in the first chunk of a template", "export const c = `pl-2 ${tone}`;"],
+    ["in the last chunk of a template", "export const c = `${tone} pr-2 text-xs`;"],
+  ])("%s", (_where, code) => {
+    expect(reportsOn(code)).toHaveLength(1);
+  });
+
+  it.each([
+    ["ml-2", "ms-"],
+    ["mr-auto", "me-"],
+    ["pl-4", "ps-"],
+    ["pr-4", "pe-"],
+    ["left-0", "inset-s-"],
+    ["right-0", "inset-e-"],
+    ["text-left", "text-start"],
+    ["text-right", "text-end"],
+    ["border-l", "border-s"],
+    ["border-r", "border-e"],
+    ["rounded-l-md", "rounded-s"],
+    ["rounded-r-md", "rounded-e"],
+    ["rounded-tl-md", "rounded-ss"],
+    ["rounded-tr-md", "rounded-se"],
+    ["rounded-bl-md", "rounded-es"],
+    ["rounded-br-md", "rounded-ee"],
+  ])("names %s and what to write instead, %s", (name, logical) => {
+    const [message] = reportsOnString(`flex ${name} gap-2`);
+    expect(message).toContain(name);
+    expect(message).toContain(logical);
+  });
+});
+
+describe("breatic/logical-direction leaves alone", () => {
+  it.each([
+    "ms-2", "me-auto", "ps-1.5", "pe-0", "-ms-1", "hover:me-2", "ps-[2px]",
+    "inset-s-0", "inset-e-full", "-inset-e-1", "text-start", "text-end",
+    "border-s", "border-e", "border-s-2", "border-e-border",
+    "rounded-s", "rounded-e", "rounded-s-md", "rounded-ss", "rounded-se", "rounded-es", "rounded-ee", "rounded-ss-chrome",
+    "float-start", "float-end", "clear-start", "clear-end",
+    "scroll-ms-2", "scroll-me-2", "scroll-ps-4", "scroll-pe-4",
+    "slide-in-from-start", "slide-in-from-end-2", "slide-out-to-start", "slide-out-to-end",
+  ])("the logical %s", (name) => {
+    expect(reportsOnString(name)).toEqual([]);
+  });
+
+  it.each([
+    "mx-2", "px-2", "-mx-1", "inset-x-0", "inset-0", "border-x", "border-x-2", "scroll-mx-2",
+    "mt-2", "pb-4", "top-0", "bottom-full", "border-t", "border-b-border", "rounded-t", "rounded-b-md", "rounded-t-chrome",
+    "slide-in-from-top-2", "slide-out-to-bottom", "text-center",
+  ])("%s, which has no left or right", (name) => {
+    expect(reportsOnString(name)).toEqual([]);
+  });
+
+  it.each([
+    // `border-l`, `rounded-l`, `rounded-r` and `text-l` only start these words.
+    "border-lime-500", "border-red-500", "border-ring", "border-line", "rounded-lg", "rounded-row", "text-lg",
+    // The side is inside a value or a variant, not the class's own.
+    "data-[side=left]:ps-2", "group-data-[side=right]:border-s", "w-[calc(100%-var(--sidebar-left-width))]", "shadow-[var(--left-0)]",
+  ])("%s, whose letters only look like a side", (name) => {
+    expect(reportsOnString(name)).toEqual([]);
+  });
+
+  it.each([
+    "absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2",
+    "fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%]",
+    // The other half's spelling, and the other order.
+    "-translate-x-[50%] absolute left-1/2",
+    "absolute right-1/2 translate-x-1/2",
+    "absolute right-[50%] translate-x-[50%]",
+    // Centred only in one state.
+    "md:left-1/2 md:-translate-x-1/2",
+  ])("the centring pair in '%s'", (classes) => {
+    expect(reportsOnString(classes)).toEqual([]);
+  });
+
+  it.each([
+    "rtl:ml-2", "ltr:left-0", "rtl:-right-1", "rtl:text-right", "ltr:rounded-tl-md",
+    "rtl:hover:pr-2", "hover:rtl:pr-2", "rtl:data-[state=open]:slide-in-from-right", "md:rtl:!ml-2",
+  ])("%s, which states its direction on purpose", (name) => {
+    expect(reportsOnString(name)).toEqual([]);
+  });
+
+  it.each([
+    // Values, icons and names.
+    "left", "right", "arrow-left", "align-left", "panel-right-close",
+    "agent-panel-left", "left-floating-menu", "left-menu-divider", "right-floating",
+    // A placement and a language tag, both in the code today.
+    "left-start", "pl-PL",
+    // Files and addresses.
+    "@web/pages/project/chrome/left-floating-menu/LeftFloatingMenu", "./icons/arrow-left.svg", "https://cdn/left-behind.png",
+    // Sentences.
+    "3 left - hurry", "3 left", "turn right, then left", "the right-click menu", "fills left-to-right", "a left-aligned, bold heading",
+    // CSS variables.
+    "--sidebar-left-width", "var(--sidebar-left-width)", "--left-0",
+  ])("'%s', which is not a class", (text) => {
+    expect(reportsOnString(text)).toEqual([]);
+  });
+
+  it("a test id in an attribute, and still reports the class beside it", () => {
+    expect(reportsOn('export const A = () => <div data-testid="agent-panel-left" className="ps-2" />;')).toEqual([]);
+    expect(reportsOn('export const A = () => <div data-testid="agent-panel-left" className="pl-2" />;')).toHaveLength(1);
+  });
+
+  it("a comment that names a class", () => {
+    expect(reportsOn("// ml-2 and left-0 are physical\nexport const c = 'ms-2';")).toEqual([]);
+  });
+});
+
+describe("breatic/logical-direction excuses only what it says", () => {
+  it.each([
+    ["half the width with no half step back", "absolute left-1/2 top-1/2", "left-1/2"],
+    ["half the width with a half step back on the other axis", "left-1/2 -translate-y-1/2", "left-1/2"],
+    ["a position that is not half the width", "left-0 -translate-x-1/2", "left-0"],
+    ["another side beside the centring pair", "left-1/2 -translate-x-1/2 pl-2", "pl-2"],
+    ["another side beside a stated direction", "rtl:rotate-180 ml-2", "ml-2"],
+    ["the same side without its stated direction", "rtl:left-0 right-0", "right-0"],
+  ])("reports %s", (_what, classes, named) => {
+    const messages = reportsOnString(classes);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(named);
+  });
+});
+
+describe("breatic/logical-direction and its direction:allow marker", () => {
+  it.each([
+    ["after the string, with a reason", 'export const c = "left-0"; // direction:allow — picture coordinates'],
+    ["in a block comment on the line", 'export const c = "left-0"; /* direction:allow: picture coordinates */'],
+    ["in markup", 'export const A = () => (<b>\n<i className="left-0" />{/* direction:allow — picture coordinates */}\n</b>);'],
+    // As the other rules' markers: the shared helper looks for the marker only
+    // and leaves asking for a reason to review.
+    ["with no reason", 'export const c = "left-0"; // direction:allow'],
+  ])("excuses its line %s", (_where, code) => {
+    expect(reportsOn(code)).toEqual([]);
+  });
+
+  it.each([
+    ["the line below it", '// direction:allow — picture coordinates\nexport const c = "left-0";'],
+    ["the line above it", 'export const c = "left-0";\n// direction:allow — picture coordinates'],
+    ["another marker's line", 'export const c = "left-0"; // design-value: allow — picture coordinates'],
+  ])("does not excuse %s", (_where, code) => {
+    expect(reportsOn(code)).toHaveLength(1);
+  });
+
+  it("excuses one line of a file and still reports the next", () => {
+    const messages = reportsOn('export const a = "left-0"; // direction:allow — picture coordinates\nexport const b = "pr-2";');
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("pr-2");
+  });
+});
+
+it("logicalDirection is the export the plugin registers", async () => {
+  const module: Record<string, unknown> = await import("#rules/rules/logical-direction");
+  expect(module["logicalDirection"]).toBe((breaticPlugin.rules as Record<string, unknown>)["logical-direction"]);
+});

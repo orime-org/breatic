@@ -289,7 +289,7 @@ export function ShareDialog({
               className='w-full'
               disabled={(recipients.length === 0 && invite.trim().length === 0) || inviteSubmitting}
               loading={inviteSubmitting}
-              icon={<Send className='mr-2 h-4 w-4' />}
+              icon={<Send className='me-2 h-4 w-4' />}
               onClick={handleSendInvite}
               data-testid='share-send-invite'
             >
@@ -536,7 +536,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
         {stateLabel === null ? null : (
           <Badge
             variant='outline'
-            className='ml-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'
+            className='ms-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'
             data-testid='share-row-state'
           >
             {stateLabel}
@@ -544,7 +544,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
         )}
       </div>
       {error === undefined ? null : (
-        <p role='alert' className='pl-6 text-xs text-status-error-foreground'>{error}</p>
+        <p role='alert' className='ps-6 text-xs text-status-error-foreground'>{error}</p>
       )}
     </CommandItem>
   );

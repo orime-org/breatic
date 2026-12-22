@@ -98,7 +98,7 @@ export function ByokModelsTab({
             </TabsList>
           </Tabs>
           <Input
-            className='ml-auto h-8 w-56'
+            className='ms-auto h-8 w-56'
             autoComplete='off'
             value={query}
             placeholder={t('byok.searchModels')}
@@ -161,7 +161,7 @@ const ModelRow = React.memo(function ModelRow({
     <div className='flex items-center gap-3 py-2' data-testid={`byok-model-${entry.name}`}>
       <ModelIcon name={entry.icon} className='h-4 w-4 shrink-0' />
       <span className='min-w-0 truncate text-sm'>{label}</span>
-      <div className='ml-auto w-60 shrink-0'>
+      <div className='ms-auto w-60 shrink-0'>
         <Select
           value={shown}
           onValueChange={(next) => set.mutate(next === PLATFORM ? null : next)}

@@ -59,10 +59,10 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
           // Takes the pointer the viewport does not, and keeps its size at any zoom, as the box it was written in did.
           <div
             key={entry.id}
-            className='nopan pointer-events-auto absolute left-0 top-0'
+            className='nopan pointer-events-auto absolute inset-s-0 top-0'
             style={{ transform: `translate(${x}px, ${y}px) scale(${1 / zoom})`, transformOrigin: 'top left', zIndex: VIEWPORT_TOP_Z + (open ? 1 : 0) }}
           >
-            <div className='absolute bottom-0 left-0'>
+            <div className='absolute bottom-0 inset-s-0'>
               <AnnotationPin
                 authorName={name}
                 avatarUrl={me?.personalStudio?.avatarUrl ?? null}

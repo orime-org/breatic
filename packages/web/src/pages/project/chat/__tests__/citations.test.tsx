@@ -90,8 +90,8 @@ describe('a marker in the prose', () => {
 
     // Substituted in place, with nothing added around it, so the ring sits
     // against the character before it and the full stop after it.
-    expect(screen.getByTestId('citation-chip').className).toMatch(/\bml-\[2px\]/);
-    expect(screen.getByTestId('citation-chip').className).toMatch(/\bmr-px\b/);
+    expect(screen.getByTestId('citation-chip').className).toMatch(/\bms-\[2px\]/);
+    expect(screen.getByTestId('citation-chip').className).toMatch(/\bme-px\b/);
   });
 
   it('is one size whatever number it carries', () => {

@@ -52,7 +52,7 @@ export function ReferenceChip({
   return (
     <Badge
       variant='secondary'
-      className='inline-flex max-w-[10rem] items-center gap-1 pl-1 pr-0.5'
+      className='inline-flex max-w-[10rem] items-center gap-1 ps-1 pe-0.5'
       data-testid='reference-chip'
       data-modality={modality}
     >
@@ -62,7 +62,7 @@ export function ReferenceChip({
         <Button
           variant='ghost'
           size='icon'
-          className='ml-0.5 h-4 w-4'
+          className='ms-0.5 h-4 w-4'
           aria-label='Remove reference'
           onClick={onRemove}
           data-testid='reference-chip-remove'

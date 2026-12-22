@@ -40,10 +40,10 @@ import {
 const CORNERS: readonly CropHandle[] = ['nw', 'ne', 'se', 'sw'];
 
 const CORNER_POSITION: Readonly<Record<string, string>> = {
-  nw: '-left-1 -top-1 cursor-nwse-resize',
-  ne: '-right-1 -top-1 cursor-nesw-resize',
-  se: '-bottom-1 -right-1 cursor-nwse-resize',
-  sw: '-bottom-1 -left-1 cursor-nesw-resize',
+  nw: '-inset-s-1 -top-1 cursor-nwse-resize',
+  ne: '-inset-e-1 -top-1 cursor-nesw-resize',
+  se: '-bottom-1 -inset-e-1 cursor-nwse-resize',
+  sw: '-bottom-1 -inset-s-1 cursor-nesw-resize',
 };
 
 /** How far one arrow-key press nudges the selection, in display pixels. */
@@ -424,7 +424,7 @@ export function ImageCropDialog({
                 />
                 <div
                   aria-hidden='true'
-                  className='pointer-events-none absolute left-0 bg-black/40'
+                  className='pointer-events-none absolute inset-s-0 bg-black/40'
                   style={{
                     top: box.y + rect.y,
                     height: rect.height,
@@ -433,7 +433,7 @@ export function ImageCropDialog({
                 />
                 <div
                   aria-hidden='true'
-                  className='pointer-events-none absolute right-0 bg-black/40'
+                  className='pointer-events-none absolute inset-e-0 bg-black/40'
                   style={{
                     top: box.y + rect.y,
                     height: rect.height,

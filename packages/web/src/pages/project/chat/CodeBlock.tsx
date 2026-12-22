@@ -38,7 +38,7 @@ export function CodeBlock({
       <pre ref={block} {...rest}>
         {children}
       </pre>
-      <span className='absolute right-2 top-2 inline-flex'>
+      <span className='absolute inset-e-2 top-2 inline-flex'>
         <Button
           data-testid='code-copy'
           variant='outline'

@@ -151,7 +151,7 @@ export function BellMenu(): React.JSX.Element {
           <Bell className='h-[18px] w-[18px]' />
           {count > 0 ? (
             <span
-              className='absolute right-1 top-1 h-2 w-2 rounded-full bg-status-error'
+              className='absolute inset-e-1 top-1 h-2 w-2 rounded-full bg-status-error'
               data-testid='bell-unread-dot'
             />
           ) : null}
@@ -298,7 +298,7 @@ function NotificationItem({
           ) : null}
         </div>
       </div>
-      <div className='flex items-center justify-between gap-2 pl-11'>
+      <div className='flex items-center justify-between gap-2 ps-11'>
         <span className='text-2xs text-muted-foreground'>
           {isDecidable && notification.expiresAt
             ? expiresInLabel(notification.expiresAt, t)

@@ -2051,7 +2051,7 @@ describe('annotation marks on the frame and the play bar', () => {
   it('anchors a saved pin by its tip, the bottom-left corner, on the point', async () => {
     const { ids: [id] } = await onNewer([{ text: 'Point note', executionId: NEWER, timeSeconds: 0, point: { x: 0.25, y: 0.5 } }]);
     const pin = await screen.findByTestId(`motion-pin-${id}`);
-    expect(pin).toHaveClass('rounded-bl-none', '-translate-y-full');
+    expect(pin).toHaveClass('rounded-es-none', '-translate-y-full');
     expect(pin).not.toHaveClass('-translate-x-1/2');
     expect(pin.style.left).toBe('25%');
     expect(pin.style.top).toBe('50%');
@@ -2064,7 +2064,7 @@ describe('annotation marks on the frame and the play bar', () => {
     vi.spyOn(preview, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 200 }));
     fireEvent.click(preview, { clientX: 100, clientY: 100 });
     const draft = await screen.findByTestId('motion-draft-pin');
-    expect(draft).toHaveClass('size-5', 'rounded-bl-none', '-translate-y-full', 'bg-comment-outline');
+    expect(draft).toHaveClass('size-5', 'rounded-es-none', '-translate-y-full', 'bg-comment-outline');
     expect(draft).not.toHaveClass('-translate-x-1/2');
     expect(draft.style.left).toBe('25%');
     const props = popoverContentProps.filter((item) => item['data-testid'] === 'motion-annotation-draft').at(-1)!;

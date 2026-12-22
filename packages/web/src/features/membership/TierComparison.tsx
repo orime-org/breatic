@@ -119,7 +119,7 @@ function ComparisonTable({
               a separate heading above it left this column unlabelled. */}
           <th
             scope='col'
-            className='border-b border-border px-2.5 py-2 text-left text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground'
+            className='border-b border-border px-2.5 py-2 text-start text-xs font-bold uppercase tracking-[0.04em] text-muted-foreground'
           >
             {t('membership.compare')}
           </th>
@@ -128,7 +128,7 @@ function ComparisonTable({
               key={tier}
               scope='col'
               data-testid={`compare-column-${tier}`}
-              className='border-b border-border px-2.5 py-2 text-right text-xs font-semibold text-muted-foreground'
+              className='border-b border-border px-2.5 py-2 text-end text-xs font-semibold text-muted-foreground'
             >
               {t(`membership.tier.${tier}`)}
             </th>
@@ -140,7 +140,7 @@ function ComparisonTable({
           <tr key={row.key}>
             <th
               scope='row'
-              className='border-b border-border px-2.5 py-2 text-left text-sm font-normal text-foreground-secondary'
+              className='border-b border-border px-2.5 py-2 text-start text-sm font-normal text-foreground-secondary'
             >
               {t(row.label)}
             </th>
@@ -148,7 +148,7 @@ function ComparisonTable({
               <td
                 key={tier}
                 data-testid={`compare-cell-${tier}-${row.key}`}
-                className='border-b border-border px-2.5 py-2 text-right tabular-nums'
+                className='border-b border-border px-2.5 py-2 text-end tabular-nums'
               >
                 {cell(row, tier)}
               </td>

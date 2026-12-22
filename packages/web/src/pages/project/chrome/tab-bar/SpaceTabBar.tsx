@@ -481,7 +481,7 @@ export function SpaceTabBar({
       style={BAR_BOX}
     >
       <div
-        className='flex shrink-0 items-center border-r border-border'
+        className='flex shrink-0 items-center border-e border-border'
         style={{
           gap: 'var(--space-2)',
           paddingRight: 'var(--space-4)',
@@ -620,7 +620,7 @@ export function SpaceTabBar({
       </Button>
 
       <div
-        className='flex shrink-0 items-center border-l border-border'
+        className='flex shrink-0 items-center border-s border-border'
         style={{
           gap: 'var(--space-2)',
           paddingLeft: 'var(--space-4)',

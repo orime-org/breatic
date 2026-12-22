@@ -58,7 +58,7 @@ export function SampleButton({ name, playing, onToggle, testId }: SampleButtonPr
       data-playing={playing}
       aria-label={t('canvas.generatePanel.voiceSample', { name })}
       className={cn(
-        'relative mr-1 flex h-[var(--btn-compact)] w-[var(--btn-compact)] shrink-0 items-center justify-center rounded-full border border-border transition-colors hover:bg-accent-strong',
+        'relative me-1 flex h-[var(--btn-compact)] w-[var(--btn-compact)] shrink-0 items-center justify-center rounded-full border border-border transition-colors hover:bg-accent-strong',
         playing && PLAYING_RING,
       )}
       onClick={onToggle}

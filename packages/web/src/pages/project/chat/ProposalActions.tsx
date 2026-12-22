@@ -34,7 +34,7 @@ export const ProposalActions = React.forwardRef<HTMLDivElement, { children: Reac
   }
   return (
     <div ref={ref} data-testid='proposal-actions' className='flex w-full max-w-[270px] flex-wrap items-center justify-end gap-2 self-center'>
-      <div className='mr-auto'>{lead}</div>
+      <div className='me-auto'>{lead}</div>
       <div className='grid grid-cols-2 gap-2'>{children}</div>
     </div>
   );

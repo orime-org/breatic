@@ -249,17 +249,17 @@ describe('a sticky on the canvas', () => {
     // time at the other.
     mount(sticky({ editedAt: NOW + 1000 }));
     expect(screen.getByTestId('annotation-sticky-body-time').className).toContain(
-      'ml-auto',
+      'ms-auto',
     );
     // Whatever follows the time rides along behind it rather than claiming the
     // space for itself — two elements each taking the leftover would put the
     // first one in the middle.
     expect(
       screen.getByTestId('annotation-sticky-body-edited').className,
-    ).not.toContain('ml-auto');
+    ).not.toContain('ms-auto');
     expect(
       screen.getByTestId('annotation-sticky-body-menu').className,
-    ).not.toContain('ml-auto');
+    ).not.toContain('ms-auto');
   });
 
   it('keeps naming an author who has left the project', () => {

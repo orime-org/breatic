@@ -570,7 +570,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
               data-testid='document-body-column'
               className={panelOpen
                 ? 'pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden'
-                : 'flex min-w-0 flex-1 flex-col pr-[var(--doc-body-gutter)]'}
+                : 'flex min-w-0 flex-1 flex-col pe-[var(--doc-body-gutter)]'}
               style={GUTTER_START}
             >
               <DocumentBodyTop

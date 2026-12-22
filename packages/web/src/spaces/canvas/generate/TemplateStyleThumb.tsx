@@ -148,7 +148,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
               )}
             >
               {face}
-              {edited && <span data-style-edited='' className='absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary ring-1 ring-background' />}
+              {edited && <span data-style-edited='' className='absolute inset-e-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary ring-1 ring-background' />}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>

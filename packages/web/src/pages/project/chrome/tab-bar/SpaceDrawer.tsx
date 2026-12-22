@@ -64,7 +64,7 @@ interface SpaceDrawerProps {
 // in from the row's edge, which the row's own 16px pad already covers half
 // of), plus an 8px gap: the Editing mark ends against it and the name
 // truncates before it.
-const ROW_BODY = 'flex min-w-0 flex-1 items-start gap-3 pr-8 text-left';
+const ROW_BODY = 'flex min-w-0 flex-1 items-start gap-3 pe-8 text-start';
 
 /**
  * "All Spaces" drawer — every Space in the project, with status chip,
@@ -410,7 +410,7 @@ function SpaceDrawerRow({
       {/* Centred on the row's two lines like the type icon, at the right end
           against the room kept for the menu button (user 2026-10-14). */}
       {isActive ? (
-        <span className='ml-auto shrink-0 self-center rounded-chrome border border-border px-1 py-px text-2xs font-medium text-foreground-secondary'>
+        <span className='ms-auto shrink-0 self-center rounded-chrome border border-border px-1 py-px text-2xs font-medium text-foreground-secondary'>
           {t('spaces.drawer.status.editing')}
         </span>
       ) : null}
@@ -458,7 +458,7 @@ function SpaceDrawerRow({
           // focus is inside it, while its menu is open and while its name is
           // being renamed.
           className={cn(
-            'absolute right-2 top-1/2 -translate-y-1/2 transition-opacity group-hover:opacity-100 has-focus-visible:opacity-100',
+            'absolute inset-e-2 top-1/2 -translate-y-1/2 transition-opacity group-hover:opacity-100 has-focus-visible:opacity-100',
             menuOpen || renaming ? 'opacity-100' : 'opacity-0',
           )}
           data-testid={`space-drawer-actions-${space.id}`}
@@ -499,7 +499,7 @@ function SpaceDrawerRow({
                 data-testid={`space-drawer-view-${space.id}`}
                 onSelect={onActivate}
               >
-                <Eye className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Eye className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('spaces.drawer.action.view')}
               </DropdownMenuItem>
               {onRenameSpace ? (
@@ -513,7 +513,7 @@ function SpaceDrawerRow({
                     chose.current = 'rename';
                   }}
                 >
-                  <Pencil className='mr-2 mt-0.5 h-4 w-4' aria-hidden='true' />
+                  <Pencil className='me-2 mt-0.5 h-4 w-4' aria-hidden='true' />
                   <span className='flex flex-col'>
                     {t('spaces.drawer.action.rename')}
                     {space.locked ? (
@@ -531,9 +531,9 @@ function SpaceDrawerRow({
                   onSelect={() => void onToggleLock()}
                 >
                   {space.locked ? (
-                    <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Unlock className='me-2 h-4 w-4' aria-hidden='true' />
                   ) : (
-                    <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Lock className='me-2 h-4 w-4' aria-hidden='true' />
                   )}
                   {space.locked
                     ? t('spaces.drawer.action.unlock')
@@ -555,7 +555,7 @@ function SpaceDrawerRow({
                     chose.current = 'delete';
                   }}
                 >
-                  <Trash2 className='mr-2 mt-0.5 h-4 w-4' aria-hidden='true' />
+                  <Trash2 className='me-2 mt-0.5 h-4 w-4' aria-hidden='true' />
                   <span className='flex flex-col'>
                     {t('spaces.drawer.action.delete')}
                     {deleteBlocked !== null ? (

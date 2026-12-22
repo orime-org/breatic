@@ -233,7 +233,7 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
         <Button
           variant='ghost'
           size='compact'
-          className='doc-card-delete ml-auto text-xs text-muted-foreground'
+          className='doc-card-delete ms-auto text-xs text-muted-foreground'
           data-testid='doc-card-delete'
           onClick={() => editor.removeBlocks([card.id])}
         >
@@ -286,7 +286,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           {styleName === '' ? null : (
             <Tag className='bg-status-selected-bg text-status-selected-foreground'>{t('spaces.document.settings.promptStyle', { style: styleName })}</Tag>
           )}
-          <Button variant='ghost' size='compact' className='ml-auto gap-1 text-xs' data-testid='doc-card-copy' onClick={copy}>
+          <Button variant='ghost' size='compact' className='ms-auto gap-1 text-xs' data-testid='doc-card-copy' onClick={copy}>
             <Copy className='size-3.5' />
             {t('spaces.document.settings.copy')}
           </Button>
@@ -359,7 +359,7 @@ function FieldFoot({ field, cellPos, view, readOnly, name }: { field: CardField;
           <Suggestion value={field.suggestion} />
           {field.suggestionBasis === '' ? null : t('spaces.document.settings.basis', { basis: field.suggestionBasis })}
           {readOnly ? null : (
-            <Button variant='outline' size='compact' className='ml-1 text-xs text-foreground' data-testid='doc-card-adopt' onClick={adopt}>
+            <Button variant='outline' size='compact' className='ms-1 text-xs text-foreground' data-testid='doc-card-adopt' onClick={adopt}>
               {t('spaces.document.settings.adopt')}
             </Button>
           )}

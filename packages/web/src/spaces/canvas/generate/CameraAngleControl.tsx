@@ -444,7 +444,7 @@ export function CameraAngleControl({
           size='compact'
           data-testid='generate-camera-angle-reset'
           onClick={onReset}
-          className='absolute right-1.5 top-1.5 gap-1 text-2xs'
+          className='absolute inset-e-1.5 top-1.5 gap-1 text-2xs'
         >
           <RotateCcw className='h-3 w-3' aria-hidden='true' />
           {t('canvas.generatePanel.cameraAngle.reset')}

@@ -100,7 +100,7 @@ export const DocumentSchemaOutdated = React.memo(function DocumentSchemaOutdated
       </p>
       <p
         data-testid='document-schema-outdated-risks'
-        className='max-w-md rounded-content-sm border border-status-warning-border bg-status-warning-bg px-3 py-2.5 text-left text-sm leading-relaxed text-foreground'
+        className='max-w-md rounded-content-sm border border-status-warning-border bg-status-warning-bg px-3 py-2.5 text-start text-sm leading-relaxed text-foreground'
       >
         <span className='font-semibold'>
           {t('spaces.document.schemaOutdated.risksLead')}

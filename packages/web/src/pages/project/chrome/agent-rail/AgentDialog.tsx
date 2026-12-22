@@ -183,7 +183,7 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
                     <span
                       data-testid='dialog-avatar-edit'
                       aria-hidden
-                      className='absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground transition-colors group-hover/avatar:text-foreground'
+                      className='absolute -bottom-0.5 -inset-e-0.5 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground transition-colors group-hover/avatar:text-foreground'
                     >
                       <Pencil className='size-3.5' />
                     </span>

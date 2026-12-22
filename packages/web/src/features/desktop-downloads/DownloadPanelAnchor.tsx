@@ -68,5 +68,5 @@ export function DownloadPanelAnchor({ className }: { className?: string }): Reac
     };
     // The offset moves the anchor without resizing its area, so a new offset reports again.
   }, [className]);
-  return <span ref={ref} aria-hidden data-download-panel-anchor='' className={cn('pointer-events-none absolute bottom-0 left-[var(--space-6)] size-0', className)} />;
+  return <span ref={ref} aria-hidden data-download-panel-anchor='' className={cn('pointer-events-none absolute bottom-0 inset-s-[var(--space-6)] size-0', className)} />;
 }

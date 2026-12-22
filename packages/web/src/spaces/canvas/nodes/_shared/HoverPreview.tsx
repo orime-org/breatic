@@ -261,7 +261,7 @@ export function HoverPreview({
             <div className='group/media relative w-[220px]'>
               {content}
               {fullscreenSource ? (
-                <MediaFullscreenButton onOpen={openFullscreen} className='absolute right-1.5 top-1.5' />
+                <MediaFullscreenButton onOpen={openFullscreen} className='absolute inset-e-1.5 top-1.5' />
               ) : null}
             </div>
           </HoverCardContent>

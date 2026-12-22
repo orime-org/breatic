@@ -32,14 +32,14 @@ export const RAIL_SEGMENT = 'p-2';
 export const RAIL_SCROLLER = 'min-h-0 flex-1';
 
 /** How far in a top-level row sits. */
-export const RAIL_INDENT_TOP = 'pl-2';
+export const RAIL_INDENT_TOP = 'ps-2';
 
 /**
  * How far in a row one level under a heading sits. The 6px between this and
  * {@link RAIL_INDENT_TOP} is the whole of how the second level reads, so both
  * live here rather than being typed out wherever a row happens to be built.
  */
-export const RAIL_INDENT_NESTED = 'pl-3.5';
+export const RAIL_INDENT_NESTED = 'ps-3.5';
 
 /**
  * Build a rail row's classes at a given indent.
@@ -66,7 +66,7 @@ export const RAIL_INDENT_NESTED = 'pl-3.5';
  * @returns The row's class string, indent included.
  */
 function railRow(paddingLeft: string): string {
-  return `flex h-8 w-full items-center justify-start gap-2 whitespace-nowrap rounded-chrome ${paddingLeft} pr-2 text-sm font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
+  return `flex h-8 w-full items-center justify-start gap-2 whitespace-nowrap rounded-chrome ${paddingLeft} pe-2 text-sm font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`;
 }
 
 /**

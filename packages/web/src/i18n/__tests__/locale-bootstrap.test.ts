@@ -19,7 +19,11 @@ import en from '@locales/en.json';
 import type * as BootstrapModule from '@web/i18n/locale-bootstrap';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
-const h = vi.hoisted(() => ({ captureException: vi.fn() }));
+const h = vi.hoisted(() => ({
+  captureException: vi.fn(),
+  /** The locales a case has written right to left; the list has none yet. */
+  rightToLeft: new Set<string>(),
+}));
 
 vi.mock('@sentry/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/react')>()),
@@ -82,6 +86,11 @@ beforeEach(async () => {
       return { ...(await importOriginal<Record<string, unknown>>()) };
     });
   }
+  vi.doMock('@breatic/shared', async (importOriginal) => ({
+    ...(await importOriginal<Shared>()),
+    directionOf: (locale: string) => (h.rightToLeft.has(locale) ? 'rtl' : 'ltr'),
+  }));
+  h.rightToLeft.clear();
   h.captureException.mockClear();
   window.localStorage.clear();
   shared = await import('@breatic/shared');
@@ -345,5 +354,101 @@ describe('the page language (inner#1737 test spec LB-01 to LB-06)', () => {
 
     await expect(first).resolves.toBe('superseded');
     expect(document.documentElement.lang).toBe('en');
+  });
+});
+
+// inner#2466 design 5.1: the page declares its text direction with its
+// language, or an Arabic interface lays out left to right. `<html>` starts
+// each case on a value neither direction has, as above.
+describe('the page direction', () => {
+  beforeEach(() => {
+    document.documentElement.lang = 'xx';
+    document.documentElement.setAttribute('dir', 'xx');
+  });
+
+  afterEach(() => {
+    document.documentElement.removeAttribute('dir');
+  });
+
+  /**
+   * What the page declares about its text.
+   * @returns The language and the direction on `<html>`.
+   */
+  function declared(): readonly [string | null, string | null] {
+    return [document.documentElement.getAttribute('lang'), document.documentElement.getAttribute('dir')];
+  }
+
+  it.each([
+    ['ja', 'rtl'],
+    ['ko', 'ltr'],
+  ] as const)('startup in %s declares %s', async (locale, dir) => {
+    h.rightToLeft.add('ja');
+    window.localStorage.setItem(STORAGE_KEY, locale);
+
+    await boot.bootstrapLocale();
+
+    expect(declared()).toEqual([locale, dir]);
+  });
+
+  it('startup declares left to right when a right-to-left language fails to download', async () => {
+    h.rightToLeft.add('ja');
+    window.localStorage.setItem(STORAGE_KEY, 'ja');
+    failChunk('ja', new Error('chunk download failed'));
+
+    await boot.bootstrapLocale();
+
+    expect(declared()).toEqual(['en', 'ltr']);
+  });
+
+  it('every switch turns the page over, to right to left and back', async () => {
+    h.rightToLeft.add('ja');
+    await boot.bootstrapLocale();
+    expect(declared()).toEqual(['en', 'ltr']);
+
+    await expect(boot.changeLocale('ja')).resolves.toBe('switched');
+    expect(declared()).toEqual(['ja', 'rtl']);
+
+    await expect(boot.changeLocale('ko')).resolves.toBe('switched');
+    expect(declared()).toEqual(['ko', 'ltr']);
+
+    await expect(boot.changeLocale('ja')).resolves.toBe('switched');
+    expect(declared()).toEqual(['ja', 'rtl']);
+  });
+
+  it('the page keeps its direction until the new language has downloaded', async () => {
+    h.rightToLeft.add('ja');
+    await boot.bootstrapLocale();
+    const ja = hold('ja');
+
+    const switching = boot.changeLocale('ja');
+    expect(declared()).toEqual(['en', 'ltr']);
+
+    ja.open();
+    await switching;
+    expect(declared()).toEqual(['ja', 'rtl']);
+  });
+
+  it('a switch that fails leaves the page right to left', async () => {
+    h.rightToLeft.add('ja');
+    window.localStorage.setItem(STORAGE_KEY, 'ja');
+    await boot.bootstrapLocale();
+    failChunk('ko', new Error('chunk download failed'));
+
+    await expect(boot.changeLocale('ko')).resolves.toBe('failed');
+
+    expect(declared()).toEqual(['ja', 'rtl']);
+  });
+
+  it('a switch superseded by a later one leaves the later direction', async () => {
+    h.rightToLeft.add('ja');
+    await boot.bootstrapLocale();
+    const ja = hold('ja');
+
+    const first = boot.changeLocale('ja');
+    await expect(boot.changeLocale('ko')).resolves.toBe('switched');
+    ja.open();
+
+    await expect(first).resolves.toBe('superseded');
+    expect(declared()).toEqual(['ko', 'ltr']);
   });
 });

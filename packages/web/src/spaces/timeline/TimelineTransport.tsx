@@ -116,7 +116,7 @@ export const TimelineTransport = React.memo(function TimelineTransport({ state, 
       {/* The buffering text sits above the timecode, out of the flow, so nothing in the row moves when it appears. */}
       {form < 4 && <div data-testid='timeline-timecode' data-transport-part='time' className='relative flex shrink-0'>
         <span className='whitespace-nowrap text-xs tabular-nums'>{form === 3 ? time : `${time} / ${total}`}</span>
-        {waiting && <span className='pointer-events-none absolute bottom-full left-0 mb-0.5 whitespace-nowrap text-2xs leading-none text-muted-foreground'>{t('timeline.transport.waiting')}</span>}
+        {waiting && <span className='pointer-events-none absolute bottom-full inset-s-0 mb-0.5 whitespace-nowrap text-2xs leading-none text-muted-foreground'>{t('timeline.transport.waiting')}</span>}
       </div>}
       <div data-transport-spacer='' className='min-w-3 flex-1' />
       <span data-transport-part='ratio' className='inline-flex shrink-0'>

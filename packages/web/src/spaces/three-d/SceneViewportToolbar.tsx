@@ -71,14 +71,14 @@ export const SceneViewportToolbar = React.memo(function SceneViewportToolbar({ u
    */
   const showDirector = React.useCallback((): void => onPanel('director'), [onPanel]);
   return <div className='flex rounded-md border border-border bg-popover py-1 shadow' data-testid='scene-viewport-toolbar'>
-    <div className='flex items-center gap-0.5 border-r border-border px-1'><SceneIconButton label={t('spaces.threeD.undo')} disabled={!undo} onClick={undoStep}>{icons.undo}</SceneIconButton><SceneIconButton label={t('spaces.threeD.redo')} disabled={!redo} onClick={redoStep}>{icons.redo}</SceneIconButton></div>
-    <div className='flex items-center gap-0.5 border-r border-border px-1'>
+    <div className='flex items-center gap-0.5 border-e border-border px-1'><SceneIconButton label={t('spaces.threeD.undo')} disabled={!undo} onClick={undoStep}>{icons.undo}</SceneIconButton><SceneIconButton label={t('spaces.threeD.redo')} disabled={!redo} onClick={redoStep}>{icons.redo}</SceneIconButton></div>
+    <div className='flex items-center gap-0.5 border-e border-border px-1'>
       <SceneIconButton data-testid='scene-properties-trigger' label={t('spaces.threeD.properties')} active={openPanel === 'properties'} disabled={!hasSelection} onClick={showProperties}>{icons.properties}</SceneIconButton>
       <SceneIconButton data-testid='scene-objects-trigger' label={t('spaces.threeD.objects')} active={openPanel === 'objects'} onClick={showObjects}>{icons.objects}</SceneIconButton>
       {/* The count sits beside the button, since a div cannot sit inside one, and lets the pointer through to it. */}
       <div className='relative inline-flex'>
         <SceneIconButton data-testid='scene-tasks-trigger' label={t('spaces.threeD.tasks')} active={openPanel === 'tasks'} onClick={showTasks}>{icons.tasks}</SceneIconButton>
-        {runningTasks > 0 ? <Badge data-testid='scene-tasks-count' className='pointer-events-none absolute -right-1 -top-1 h-4 min-w-4 justify-center rounded-full border-popover bg-foreground px-1 py-0 text-2xs font-semibold tabular-nums leading-none text-background shadow-none'>
+        {runningTasks > 0 ? <Badge data-testid='scene-tasks-count' className='pointer-events-none absolute -inset-e-1 -top-1 h-4 min-w-4 justify-center rounded-full border-popover bg-foreground px-1 py-0 text-2xs font-semibold tabular-nums leading-none text-background shadow-none'>
           {runningTasks > COUNT_CAP ? `${COUNT_CAP}+` : runningTasks}
         </Badge> : null}
       </div>

@@ -464,7 +464,7 @@ describe('the header of a sent Motion annotation\'s card (A13)', () => {
     useCurrentUserStore.setState({ user: { id: 'u1', name: 'Ada', email: 'ada@example.com', personalStudio: null, membershipTier: 'base' } });
     await show();
     await saveUnanswered();
-    expect(statusWordPlace(sendingCard().card, 'sending', 'Ada').classes).not.toContain('ml-auto');
+    expect(statusWordPlace(sendingCard().card, 'sending', 'Ada').classes).not.toContain('ms-auto');
   });
 });
 

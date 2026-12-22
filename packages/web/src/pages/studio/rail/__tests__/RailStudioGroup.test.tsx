@@ -162,9 +162,9 @@ describe('RailStudioGroup (rail ④⑤ — spec §4.2 / §4.3 / §0.1)', () => {
     renderGroup();
     const row = screen.getByRole('link', { name: /Acme/ });
     expect(row.className).toContain(RAIL_ROW_NESTED);
-    expect(row.className).toMatch(/(^|\s)pl-3\.5(\s|$)/);
+    expect(row.className).toMatch(/(^|\s)ps-3\.5(\s|$)/);
     expect(row.className).toMatch(/(^|\s)h-8(\s|$)/);
-    expect(row.className).not.toMatch(/(^|\s)pl-2(\s|$)/);
+    expect(row.className).not.toMatch(/(^|\s)ps-2(\s|$)/);
   });
 
   it('keeps the top level at 8px, the other half of that same step', () => {
@@ -175,8 +175,8 @@ describe('RailStudioGroup (rail ④⑤ — spec §4.2 / §4.3 / §0.1)', () => {
     // compared a rendered row against the constant that produced it.
     renderGroup();
     const heading = screen.getByText('My Studios').closest('div');
-    expect(heading?.className).toMatch(/(^|\s)pl-2(\s|$)/);
-    expect(heading?.className).not.toMatch(/(^|\s)pl-3\.5(\s|$)/);
+    expect(heading?.className).toMatch(/(^|\s)ps-2(\s|$)/);
+    expect(heading?.className).not.toMatch(/(^|\s)ps-3\.5(\s|$)/);
   });
 
   it('stacks studio rows with the same gap the top-level rows use', () => {

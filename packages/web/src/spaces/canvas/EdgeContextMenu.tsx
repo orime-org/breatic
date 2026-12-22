@@ -60,7 +60,7 @@ export const EdgeContextMenu = React.memo(function EdgeContextMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start'>
         <DropdownMenuItem data-testid='edge-menu-delete' onSelect={onDelete}>
-          <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
+          <Trash2 className='me-2 h-4 w-4' aria-hidden='true' />
           {t('canvas.edge.delete')}
           <DropdownMenuShortcut>
             {formatShortcut(CANVAS_KEY_SHORTCUTS.delete)}

@@ -96,7 +96,7 @@ export function StudioRailDrawer({
             vertically centred brand by four, while the close button — absolute
             against the drawer, not against this row — would stay where it is.
             A margin moves the whole box and the two keep lining up. */}
-        <div className='mt-2 flex h-9 shrink-0 items-center pl-3.5 pr-10'>
+        <div className='mt-2 flex h-9 shrink-0 items-center ps-3.5 pe-10'>
           <Link
             to='/studio'
             aria-label={t('studio.topBar.home')}

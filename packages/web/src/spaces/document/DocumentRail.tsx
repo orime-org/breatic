@@ -78,7 +78,7 @@ function RailButton({ icon: Icon, label, pressed = false, dot = false, loading =
           {dot && (
             <span
               data-testid={`${testId}-dot`}
-              className='pointer-events-none absolute right-1 top-1 size-1.5 rounded-full bg-status-info'
+              className='pointer-events-none absolute inset-e-1 top-1 size-1.5 rounded-full bg-status-info'
             />
           )}
         </Button>
@@ -110,7 +110,7 @@ export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null
     // the button's width and its clearance.
     // `items-start` keeps the column at its own height: stretched to the
     // zero-height row, it would shrink every button below its size.
-    <div className='sticky top-5 z-10 mr-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 items-start justify-end'>
+    <div className='sticky top-5 z-10 me-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 items-start justify-end'>
       <div className='flex w-[var(--doc-entry-size)] flex-col items-center gap-0.5' data-testid='doc-rail'>
         {onOpenDocument === null ? null : (
           <>

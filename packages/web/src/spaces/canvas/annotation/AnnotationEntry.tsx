@@ -259,7 +259,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
             second `ml-auto` further along would split the leftover and strand
             the time in the middle. */}
         <span
-          className='ml-auto shrink-0 text-2xs text-note-foreground-muted'
+          className='ms-auto shrink-0 text-2xs text-note-foreground-muted'
           data-testid={`${testId}-time`}
         >
           {formatRelativeTime(createdAt, t)}

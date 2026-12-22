@@ -266,7 +266,7 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           <Button
             variant='ghost'
             size='sm'
-            className='ml-auto text-muted-foreground'
+            className='ms-auto text-muted-foreground'
             disabled={disabled}
             loading={pending.has(`remove:${id}`)}
             onClick={() => void run(`remove:${id}`, { type: 'documentStyle:remove', payload: { id } })}

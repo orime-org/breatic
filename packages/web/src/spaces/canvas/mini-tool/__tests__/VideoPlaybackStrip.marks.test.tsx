@@ -30,7 +30,7 @@ describe('PlaybackStrip head', () => {
   it('sits in a layer one pixel narrower than the track, so its line is drawn at any time up to the end', () => {
     render(<PlaybackStrip background={null} duration={60} presentedTime={59.967} />);
     const head = screen.getByTestId('video-playback-head');
-    expect(head.parentElement).toHaveClass('absolute', 'inset-y-0', 'left-0', 'right-px');
+    expect(head.parentElement).toHaveClass('absolute', 'inset-y-0', 'inset-s-0', 'inset-e-px');
     expect(screen.getByTestId('video-playback-track')).toContainElement(head.parentElement);
     expect(head.style.left).toBe(`${(59.967 / 60) * 100}%`);
   });

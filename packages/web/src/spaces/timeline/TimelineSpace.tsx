@@ -894,7 +894,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
         group: 'zoom',
         end: true,
         bar: <Tooltip><TooltipTrigger asChild><span className='flex items-center'>{zoom}</span></TooltipTrigger><TooltipContent>{zoomLabel}</TooltipContent></Tooltip>,
-        row: <div className='flex items-center gap-2 py-1.5 pl-8 pr-2 text-sm'><span className='whitespace-nowrap'>{zoomLabel}</span>{zoom}</div>,
+        row: <div className='flex items-center gap-2 py-1.5 ps-8 pe-2 text-sm'><span className='whitespace-nowrap'>{zoomLabel}</span>{zoom}</div>,
       },
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the labels read the active locale
@@ -932,7 +932,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
               </React.Suspense>}
             </div>}
             <div data-testid='timeline-preview-notes' className='pointer-events-none absolute inset-px' style={NOTE_LAYER_STYLE}>
-              <div ref={setNotesLayer} className='absolute right-3 top-3 flex flex-col items-end gap-1.5 *:pointer-events-auto'>
+              <div ref={setNotesLayer} className='absolute inset-e-3 top-3 flex flex-col items-end gap-1.5 *:pointer-events-auto'>
                 {mediaNotes.map((note) => <PreviewNote key={note.clipId} clipId={note.clipId} z={note.z} text={note.text}>
                   {note.retry && <Button data-testid={`timeline-video-retry-${note.clipId}`} data-clip-id={note.clipId} variant='outline' size='compact' loading={note.loading} onClick={retryNote}>{t('timeline.retry')}</Button>}
                 </PreviewNote>)}
@@ -947,7 +947,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
       <TimelineTrackArea document={document} labels={labels} failedIds={failedIds} selectedId={selectedId} frame={frame} extent={extent} viewportRef={setTrackScroller}
         pixelsPerFrame={pixelsPerFrame} readOnly={readOnly} snap={prefs.snap} placement={placement} web={web} webClips={webClips} uploads={uploadViews} onSelect={selectClip} onSeek={seekTo} onCommit={commitCommand} onVanished={vanished} onDraggingChange={draggingChange} />
     </div>
-    <aside data-testid='timeline-side-panel' className='flex w-72 shrink-0 flex-col border-l border-border'>
+    <aside data-testid='timeline-side-panel' className='flex w-72 shrink-0 flex-col border-s border-border'>
       <ScrollArea className='min-h-0 flex-1' viewportClassName='p-3'>
         <div className='flex flex-col gap-3'>
           <section className={PANEL}>

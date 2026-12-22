@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useDirection } from '@radix-ui/react-direction';
 import * as HoverCardPrimitive from '@radix-ui/react-hover-card';
 
 import { cn } from '@web/lib/utils';
@@ -30,6 +31,7 @@ const HoverCardContent = React.forwardRef<
 >(({ className, align = 'center', sideOffset = 4, ...props }, ref) => (
   <HoverCardPrimitive.Portal>
     <HoverCardPrimitive.Content
+      dir={useDirection()}
       ref={ref}
       align={align}
       sideOffset={sideOffset}

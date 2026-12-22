@@ -196,7 +196,7 @@ function CopyAssetButton({ copying, asset, first }: CopyAssetButtonProps): React
   const t = useTranslation();
   const copied = isCopied(copying, asset);
   return (
-    <span className='absolute right-1 top-1 inline-flex'>
+    <span className='absolute inset-e-1 top-1 inline-flex'>
       <Button
         data-testid='asset-copy'
         variant='outline'

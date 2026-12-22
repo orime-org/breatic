@@ -12,6 +12,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import {
+  directionOf,
   INTERFACE_LOCALE_CODES,
   INTERFACE_LOCALES,
   matchInterfaceLocale,
@@ -35,6 +36,31 @@ describe("INTERFACE_LOCALES", () => {
 
   it("is what the text tool translates into", () => {
     expect(TEXT_TOOL_LANGUAGES).toEqual(INTERFACE_LOCALES.map((locale) => locale.code));
+  });
+});
+
+// Design 5.1: every page, email and region reads its text direction here.
+describe("directionOf", () => {
+  it("gives every interface language the direction the list has for it", () => {
+    expect(INTERFACE_LOCALE_CODES.map((code) => [code, directionOf(code)])).toEqual(
+      INTERFACE_LOCALES.map(({ code, dir }) => [code, dir]),
+    );
+  });
+
+  it.each([
+    // Languages written right to left that the interface does not ship: its
+    // text is then English, so their own direction does not count.
+    ["he"],
+    ["fa-IR"],
+    ["ur"],
+    // Languages and strings that are not in the list.
+    ["nl"],
+    ["xx"],
+    ["constructor"],
+    ["*"],
+    [""],
+  ])("gives left to right for %j, which is not listed", (locale) => {
+    expect(directionOf(locale)).toBe("ltr");
   });
 });
 

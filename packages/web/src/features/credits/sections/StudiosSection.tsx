@@ -112,7 +112,7 @@ const StudioRow = React.memo(function StudioRow({ studio, charging }: StudioRowP
             ? t('credits.deletedStudio')
             : studio.studioName}
           {studio.deleted ? (
-            <Badge variant='secondary' className='ml-2 align-middle'>
+            <Badge variant='secondary' className='ms-2 align-middle'>
               {t('credits.deletedBadge')}
             </Badge>
           ) : null}

@@ -234,13 +234,13 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
           </Button>
         </div>
       </div>
-      <table className='w-full text-left text-sm'>
+      <table className='w-full text-start text-sm'>
         <thead className='whitespace-nowrap text-xs text-muted-foreground'>
           <tr>
             <th className='py-1 font-medium'>{t(`${KEY}.colMember`)}</th>
             <th className='py-1 font-medium'>{t(`${KEY}.colRelation`)}</th>
-            <th className='py-1 text-right font-medium'>{t(`${KEY}.colSpent`)}</th>
-            <th className='py-1 pl-6 font-medium'>{t(`${KEY}.colEffective`)}</th>
+            <th className='py-1 text-end font-medium'>{t(`${KEY}.colSpent`)}</th>
+            <th className='py-1 ps-6 font-medium'>{t(`${KEY}.colEffective`)}</th>
             <th className='py-1' />
           </tr>
         </thead>
@@ -250,7 +250,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
             const atCap = !former && member.effective !== null && Number(member.spent) >= Number(member.effective);
             return (
               <tr key={member.userId} className={former ? 'border-t border-border text-muted-foreground' : 'border-t border-border'}>
-                <td className='max-w-40 py-2.5 pr-3'>
+                <td className='max-w-40 py-2.5 pe-3'>
                   <span className='flex min-w-0 items-center gap-2'>
                     <StudioAvatar name={nameOf.get(member.userId) ?? '—'} type='personal' avatarUrl={avatarOf.get(member.userId) ?? null} size='xs' />
                     <Tooltip>
@@ -261,8 +261,8 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
                   </span>
                 </td>
                 <td className='break-keep'>{t(`${KEY}.${member.relation === 'studio_member' ? 'relationStudioMember' : member.relation === 'project_collaborator' ? 'relationProjectCollaborator' : 'relationFormer'}`)}</td>
-                <td className='text-right tabular-nums'>{formatCreditColumnAmount(member.spent)}</td>
-                <td className='pl-6'>
+                <td className='text-end tabular-nums'>{formatCreditColumnAmount(member.spent)}</td>
+                <td className='ps-6'>
                   {former ? '—' : (
                     <span className='flex items-center gap-1.5 whitespace-nowrap'>
                       <span className='text-xs text-muted-foreground'>{t(`${KEY}.${member.override === null ? 'sourceDefault' : 'sourceOverride'}`)}</span>
@@ -271,7 +271,7 @@ export function SpendCapsSection({ slug }: { slug: string }): React.JSX.Element 
                     </span>
                   )}
                 </td>
-                <td className='text-right'>
+                <td className='text-end'>
                   {former ? null : <Button size='compact' variant='outline' onClick={() => setEditing(member)}>{t(`${KEY}.override`)}</Button>}
                 </td>
               </tr>

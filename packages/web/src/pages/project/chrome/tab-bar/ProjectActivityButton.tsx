@@ -380,7 +380,7 @@ export function ProjectActivityButton({
         data-testid='project-activity-sheet'
       >
         <header className='flex flex-col gap-2 border-b border-border px-4 py-3'>
-          <SheetTitle className='pr-10 text-base font-semibold text-foreground'>
+          <SheetTitle className='pe-10 text-base font-semibold text-foreground'>
             {t('activity.header')}
           </SheetTitle>
           <SheetDescription className='text-xs text-muted-foreground'>

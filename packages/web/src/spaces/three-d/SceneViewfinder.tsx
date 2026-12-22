@@ -37,10 +37,10 @@ import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 const frameIcon = <Scan className='size-4' />;
 const CORNERS: readonly ViewfinderCorner[] = ['nw', 'ne', 'sw', 'se'];
 const CORNER_POSITION: Readonly<Record<ViewfinderCorner, string>> = {
-  nw: '-left-[5px] -top-[5px] cursor-nwse-resize',
-  ne: '-right-[5px] -top-[5px] cursor-nesw-resize',
-  sw: '-bottom-[5px] -left-[5px] cursor-nesw-resize',
-  se: '-bottom-[5px] -right-[5px] cursor-nwse-resize',
+  nw: '-inset-s-[5px] -top-[5px] cursor-nwse-resize',
+  ne: '-inset-e-[5px] -top-[5px] cursor-nesw-resize',
+  sw: '-bottom-[5px] -inset-s-[5px] cursor-nesw-resize',
+  se: '-bottom-[5px] -inset-e-[5px] cursor-nwse-resize',
 };
 // What the chrome around the frame covers, in pixels: the top and sides keep
 // 20px from the stage edge; the bottom keeps the menu under the frame
@@ -367,7 +367,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
               </PopoverTrigger>
             </> : null}
             <Button size='sm' variant='outline' loading={sending === 'copy'} disabled={busy || phase === 'picking'} onClick={copy}>{t('spaces.threeD.viewfinder.copy')}</Button>
-            <span className='mx-1 h-4 border-l border-border' />
+            <span className='mx-1 h-4 border-s border-border' />
             <Button size='sm' variant='outline' disabled={busy || phase === 'picking'} onClick={() => dispatch({ type: 'reframe' })}>{t('spaces.threeD.viewfinder.reframe')}</Button>
           </React.Fragment>}
         </div>

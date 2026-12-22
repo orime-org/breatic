@@ -375,11 +375,11 @@ describe.each([['the note', BODY], ['a reply', REPLY]] as const)('the header of 
   it.each(['sending', 'failed'] as const)('has the %s word where the time was, in a row as tall', async (status) => {
     render(tree(sticky()));
     // Where a written entry has its time.
-    expect([...screen.getByTestId(`${what.entry}-time`).classList]).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
+    expect([...screen.getByTestId(`${what.entry}-time`).classList]).toEqual(expect.arrayContaining(['ms-auto', 'shrink-0']));
     const request = await rewrite(what);
     if (status === 'failed') await answer(request, REFUSED);
     const place = statusWordPlace(screen.getByTestId(what.entry), status, 'Mika');
-    expect(place.classes).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
+    expect(place.classes).toEqual(expect.arrayContaining(['ms-auto', 'shrink-0']));
     expect(place.keepsHeight).toBe(true);
   });
 });

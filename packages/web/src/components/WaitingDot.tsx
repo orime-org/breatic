@@ -50,7 +50,7 @@ export function WaitingDot({ consolidating }: WaitingDotProps = {}): ReactElemen
       {consolidating === true ? (
         <span
           data-testid='chat-message-consolidating'
-          className='ml-2 align-middle text-xs text-muted-foreground'
+          className='ms-2 align-middle text-xs text-muted-foreground'
         >
           {t('chat.message.consolidating')}
         </span>

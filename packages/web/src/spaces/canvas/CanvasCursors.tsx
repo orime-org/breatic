@@ -57,7 +57,7 @@ function Cursor({ name, color }: { name: string; color: string }): React.JSX.Ele
         <path d='M0.5 0.5 L15 14 Q10 13.2 8.1 14.6 Q5.9 16.2 4.1 20 Q1.9 10 0.5 0.5 Z' />
       </svg>
       <span
-        className='absolute top-6 left-[15px] max-w-[132px] overflow-hidden rounded-chrome px-2 py-[3px] text-xs font-semibold text-ellipsis whitespace-nowrap text-[color:var(--color-on-palette)]'
+        className='absolute top-6 inset-s-[15px] max-w-[132px] overflow-hidden rounded-chrome px-2 py-[3px] text-xs font-semibold text-ellipsis whitespace-nowrap text-[color:var(--color-on-palette)]'
         style={{ backgroundColor: color }}
       >
         {name}
@@ -91,7 +91,7 @@ export function CanvasCursors({ pointers, zoom }: CanvasCursorsProps): React.JSX
     <ViewportPortal>
       <div
         data-testid='canvas-cursors'
-        className='pointer-events-none absolute top-0 left-0'
+        className='pointer-events-none absolute top-0 inset-s-0'
         style={{ zIndex: CURSOR_LAYER_Z }}
       >
         {drawable.map((pointer) => (
@@ -100,7 +100,7 @@ export function CanvasCursors({ pointers, zoom }: CanvasCursorsProps): React.JSX
             // two tabs publishes two pointers under one user id.
             key={pointer.clientId}
             data-testid={`canvas-cursor-${pointer.clientId}`}
-            className='absolute top-0 left-0 origin-top-left'
+            className='absolute top-0 inset-s-0 origin-top-left'
             style={{ transform: `translate(${pointer.x}px, ${pointer.y}px) scale(${scale})` }}
           >
             <Cursor name={pointer.name} color={userPaletteColor(pointer.userId)} />

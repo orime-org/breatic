@@ -41,7 +41,7 @@ export function StudioHeader({
           ? t('studio.container.header.teamTag')
           : t('studio.container.header.personalTag')}
       </span>
-      <span className='ml-auto flex items-center gap-1.5 text-xs text-muted-foreground'>
+      <span className='ms-auto flex items-center gap-1.5 text-xs text-muted-foreground'>
         <span className='font-mono'>{studio.slug}</span>
         {isTeam ? (
           <>

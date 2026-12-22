@@ -57,7 +57,7 @@ export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.
   const { entry, lead, aside, className, textClassName, statusAtEnd = false, statusClassName, byline, scroller, beforeRetry } = props;
   const t = useTranslation();
   const status = (
-    <span className={cn(entry.status === 'failed' ? 'text-status-error-foreground' : (statusClassName ?? 'text-muted-foreground'), statusAtEnd && 'ml-auto shrink-0')}>
+    <span className={cn(entry.status === 'failed' ? 'text-status-error-foreground' : (statusClassName ?? 'text-muted-foreground'), statusAtEnd && 'ms-auto shrink-0')}>
       {t(entry.status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}
     </span>
   );

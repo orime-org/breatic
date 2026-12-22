@@ -13,7 +13,7 @@ describe('the mark at the right end of a menu row', () => {
   it('pushes itself to the end and stays quiet', () => {
     render(<DropdownMenuTrailing>298,352.65</DropdownMenuTrailing>);
     const cls = screen.getByText('298,352.65').className;
-    expect(cls).toContain('ml-auto');
+    expect(cls).toContain('ms-auto');
     expect(cls).toContain('text-xs');
     expect(cls).toContain('text-muted-foreground');
   });
@@ -22,7 +22,7 @@ describe('the mark at the right end of a menu row', () => {
     render(<DropdownMenuTrailing className='font-medium'>Base</DropdownMenuTrailing>);
     const cls = screen.getByText('Base').className;
     expect(cls).toContain('font-medium');
-    expect(cls).toContain('ml-auto');
+    expect(cls).toContain('ms-auto');
   });
 
   it('spaces a shortcut out, and nothing else does', () => {
@@ -43,7 +43,7 @@ describe('the mark at the right end of a menu row', () => {
     // render it keep what they had when the two were separate spans.
     render(<DropdownMenuShortcut>⌘C</DropdownMenuShortcut>);
     const cls = screen.getByText('⌘C').className;
-    for (const token of ['ml-auto', 'text-xs', 'text-muted-foreground']) {
+    for (const token of ['ms-auto', 'text-xs', 'text-muted-foreground']) {
       expect(cls).toContain(token);
     }
   });

@@ -310,7 +310,7 @@ function HandleMenuRows({ editor, row }: { editor: HandleEditor; row: boolean })
         })}
       >
         {row ? <PanelTop /> : <PanelLeft />}
-        <span className='flex-1 text-left'>
+        <span className='flex-1 text-start'>
           {t(row ? 'spaces.document.table.headerRow' : 'spaces.document.table.headerColumn')}
         </span>
         <MenuTick on={faces.headerIsOn} />

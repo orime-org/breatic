@@ -41,7 +41,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           type={visible ? 'text' : 'password'}
           // Reserve right padding so the toggle button doesn't overlap
           // text. 36px = 24px button width + 6px gap on each side.
-          className={cn('pr-9', className)}
+          className={cn('pe-9', className)}
         />
         <Button
           type='button'
@@ -51,7 +51,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           aria-label={visible ? hideLabel : showLabel}
           aria-pressed={visible}
           className={cn(
-            'absolute top-1/2 right-2 -translate-y-1/2',
+            'absolute top-1/2 inset-e-2 -translate-y-1/2',
             'inline-flex h-6 w-6 items-center justify-center rounded-sm',
             'text-muted-foreground transition-colors',
             'hover:text-foreground focus-visible:text-foreground',

@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
 import type { VariantProps } from 'class-variance-authority';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button, buttonVariants } from '@web/components/ui/button';
 import {
   DialogOverlayScroller,
@@ -47,23 +48,25 @@ const AlertDialogContent = React.forwardRef<
   <AlertDialogPortal>
     <AlertDialogOverlay>
       <DialogOverlayScroller>
-        <AlertDialogPrimitive.Content
-          ref={ref}
-          // Centered modal — pure zoom + fade, NO `slide-in-from-left`
-          // (vendor default slid 50% from the left, visually reading as
-          // "appeared from the left" instead of "appeared at the center").
-          // Pure zoom-in keeps the modal anchored at the viewport center
-          // throughout the animation. Same rule applies to `dialog.tsx`.
-          // Horizontal centering is `mx-auto`, not the scroller's grid — see
-          // `DialogContent`.
-          className={cn(
-            OVERLAY_CONTENT_CLASS,
-            'grid max-w-lg gap-4 rounded-overlay p-6',
-            className,
-          )}
-          {...props}
-          onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
-        />
+        <DirectionRegion dir='interface' asChild>
+          <AlertDialogPrimitive.Content
+            ref={ref}
+            // Centered modal — pure zoom + fade, NO `slide-in-from-left`
+            // (vendor default slid 50% from the left, visually reading as
+            // "appeared from the left" instead of "appeared at the center").
+            // Pure zoom-in keeps the modal anchored at the viewport center
+            // throughout the animation. Same rule applies to `dialog.tsx`.
+            // Horizontal centering is `mx-auto`, not the scroller's grid — see
+            // `DialogContent`.
+            className={cn(
+              OVERLAY_CONTENT_CLASS,
+              'grid max-w-lg gap-4 rounded-overlay p-6',
+              className,
+            )}
+            {...props}
+            onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
+          />
+        </DirectionRegion>
       </DialogOverlayScroller>
     </AlertDialogOverlay>
   </AlertDialogPortal>
@@ -76,7 +79,7 @@ const AlertDialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'flex flex-col space-y-2 text-center sm:text-left',
+      'flex flex-col space-y-2 text-center sm:text-start',
       className,
     )}
     {...props}

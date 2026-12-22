@@ -466,7 +466,7 @@ export const AudioGeneratePanel = React.memo(function AudioGeneratePanel({
         {/* Music and sound effects only: a speech model makes one result a run. */}
         {outputCount !== undefined ? <OutputCountControl value={outputCount} perRun={outputsPerRun} onChange={onChangeOutputCount} /> : null}
 
-        <div className='ml-auto flex items-center gap-1.5'>
+        <div className='ms-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} testId='generate-audio-rate' />}
           <Button
             type='button'

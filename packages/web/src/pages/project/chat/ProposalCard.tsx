@@ -285,7 +285,7 @@ export const ProposalCard = React.memo(function ProposalCard({
           {rows.map((row) => (
             <Button key={row.id} data-testid={`proposal-canvas-${row.id}`} variant='ghost' size='menu-item' className='w-full justify-start gap-2' onClick={() => pick(kind, { spaceId: row.id })}>
               <span className='truncate'>{row.name}</span>
-              {row.current ? <span className='ml-auto shrink-0 rounded-chrome-sm bg-muted px-1.5 text-xs text-muted-foreground'>{t('chat.proposal.currentCanvas')}</span> : null}
+              {row.current ? <span className='ms-auto shrink-0 rounded-chrome-sm bg-muted px-1.5 text-xs text-muted-foreground'>{t('chat.proposal.currentCanvas')}</span> : null}
             </Button>
           ))}
         </ScrollArea>
@@ -368,7 +368,7 @@ export const ProposalCard = React.memo(function ProposalCard({
                     >
                       {chip.label}
                       {chip.existing && !chip.removed ? (
-                        <span className='ml-1 rounded-chrome-sm bg-muted px-1.5 text-muted-foreground'>{t('chat.proposal.existing')}</span>
+                        <span className='ms-1 rounded-chrome-sm bg-muted px-1.5 text-muted-foreground'>{t('chat.proposal.existing')}</span>
                       ) : null}
                     </span>
                   ))}
@@ -395,7 +395,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       {edits.removedNodes.length > 0 || edits.removedEdges.length > 0 ? (
         <div data-testid='proposal-delete' className='flex flex-col gap-1 text-xs'>
           <div className='font-medium text-foreground'>{t('chat.proposal.delete')}</div>
-          <ul className='list-disc pl-4 text-muted-foreground'>
+          <ul className='list-disc ps-4 text-muted-foreground'>
             {edits.removedNodes.map((name, i) => (
               <li key={`node-${String(i)}`} data-testid='proposal-delete-node'>{t('chat.proposal.deleteNode', { name })}</li>
             ))}
@@ -428,7 +428,7 @@ export const ProposalCard = React.memo(function ProposalCard({
                   {group.nodes.join(' · ')}
                 </div>
               ) : null}
-              <ul className='list-disc pl-4'>
+              <ul className='list-disc ps-4'>
                 {group.notes.map((note, n) => (
                   <li key={`${String(g)}-${String(n)}`}>{note}</li>
                 ))}

@@ -156,7 +156,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
             <DropdownMenuContent align='start' sideOffset={MENU_SIDE_OFFSET}>
               {ARRANGE_ROWS.map(({ layout, key, Icon }) => (
                 <DropdownMenuItem key={layout} data-testid={`group-toolbar-arrange-${layout}`} onSelect={() => onArrange(layout)}>
-                  <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Icon className='me-2 h-4 w-4' aria-hidden='true' />
                   {t(key)}
                 </DropdownMenuItem>
               ))}
@@ -196,7 +196,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
               ) : (
                 documents.map((target) => (
                   <DropdownMenuItem key={target.id} onSelect={() => onInsert(target.id)}>
-                    <DocumentIcon className='mr-2 h-4 w-4 shrink-0' aria-hidden='true' />
+                    <DocumentIcon className='me-2 h-4 w-4 shrink-0' aria-hidden='true' />
                     <span className='truncate'>{target.name}</span>
                   </DropdownMenuItem>
                 ))

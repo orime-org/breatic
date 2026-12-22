@@ -44,8 +44,8 @@ describe('Sheet', () => {
   it('default side=right applies right-slide tokens', () => {
     setup(true);
     const content = screen.getByTestId('content');
-    expect(content.className).toContain('right-0');
-    expect(content.className).toContain('border-l');
+    expect(content.className).toContain('inset-e-0');
+    expect(content.className).toContain('border-s');
   });
 
   it('slides in over 250ms decelerating and out over 200ms accelerating', () => {
@@ -65,7 +65,7 @@ describe('Sheet', () => {
   it('side=left applies left-slide tokens', () => {
     setup(true, 'left');
     const content = screen.getByTestId('content');
-    expect(content.className).toContain('left-0');
-    expect(content.className).toContain('border-r');
+    expect(content.className).toContain('inset-s-0');
+    expect(content.className).toContain('border-e');
   });
 });

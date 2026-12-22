@@ -42,14 +42,14 @@ export function HelpMenu(): React.JSX.Element {
           <a href={TUTORIALS_URL} target='_blank' rel='noopener noreferrer'>
             <BookOpen aria-hidden='true' />
             {t('chrome.help.manual')}
-            <ExternalLink className='ml-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
+            <ExternalLink className='ms-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href={changelogUrl(getLocale())} target='_blank' rel='noopener noreferrer'>
             <History aria-hidden='true' />
             {t('chrome.help.changelog')}
-            <ExternalLink className='ml-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
+            <ExternalLink className='ms-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
           </a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>

@@ -227,7 +227,7 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
               <span className='size-2 shrink-0 rounded-full' style={{ background: speakerColour(at + 1) }} />
               {label(at + 1)}
               {voices[at] ? (
-                <span data-testid='dialogue-line-speaker-voice' className='ml-auto pl-4 text-xs text-muted-foreground'>{voices[at]}</span>
+                <span data-testid='dialogue-line-speaker-voice' className='ms-auto ps-4 text-xs text-muted-foreground'>{voices[at]}</span>
               ) : null}
             </DropdownMenuItem>
           ))}

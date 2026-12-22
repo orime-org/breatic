@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 import { activeBorder } from "#rules/rules/active-border";
 import { hoverPattern } from "#rules/rules/hover-pattern";
+import { logicalDirection } from "#rules/rules/logical-direction";
 import { mediaContainerOwnCodeOnly } from "#rules/rules/media-container-own-code-only";
 import { noBorrowedProject } from "#rules/rules/no-borrowed-project";
 import { noCollabAuthPrimitives } from "#rules/rules/no-collab-auth-primitives";
@@ -74,6 +75,7 @@ export const breaticPlugin = {
     "active-border": activeBorder,
     "hover-pattern": hoverPattern,
     "media-container-own-code-only": mediaContainerOwnCodeOnly,
+    "logical-direction": logicalDirection,
     "no-borrowed-project": noBorrowedProject,
     "no-collab-auth-primitives": noCollabAuthPrimitives,
     "no-cors-wildcard-credentials": noCorsWildcardCredentials,

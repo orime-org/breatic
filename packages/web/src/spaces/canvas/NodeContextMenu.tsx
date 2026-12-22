@@ -71,7 +71,7 @@ export function ToolMenuItems({
           <React.Fragment key={tool.id}>
             {index > 0 && tool.model !== tools[index - 1].model ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem data-testid={`${testIdPrefix}${tool.id}`} onSelect={() => onPick(tool.id)}>
-              <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Icon className='me-2 h-4 w-4' aria-hidden='true' />
               {t(tool.labelKey)}
             </DropdownMenuItem>
           </React.Fragment>
@@ -347,17 +347,17 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-generate'
                 onSelect={onGenerate}
               >
-                <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Sparkles className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.generate')}
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem data-testid='node-menu-upload' onSelect={onUpload}>
-              <Upload className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Upload className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.nodeMenu.upload')}
             </DropdownMenuItem>
             {onReplace ? (
               <DropdownMenuItem data-testid='node-menu-replace' onSelect={onReplace}>
-                <Replace className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Replace className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.replace')}
               </DropdownMenuItem>
             ) : null}
@@ -366,7 +366,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-reset-image'
                 onSelect={onResetImage}
               >
-                <ImagePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                <ImagePlus className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.resetEmpty')}
               </DropdownMenuItem>
             ) : null}
@@ -375,7 +375,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-history'
                 onSelect={onOpenHistory}
               >
-                <History className='mr-2 h-4 w-4' aria-hidden='true' />
+                <History className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.history')}
               </DropdownMenuItem>
             ) : null}
@@ -386,7 +386,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                 onSelect={onSnapshot}
               >
-                <Bookmark className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Bookmark className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.snapshot')}
               </DropdownMenuItem>
             ) : null}
@@ -411,7 +411,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                   onSelect={onDownload}
                 >
-                  <Download className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Download className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.nodeMenu.download')}
                 </DropdownMenuItem>
                 {/* What it produces lands on a new text node of its own,
@@ -424,9 +424,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   onSelect={onUnderstand}
                 >
                   {understanding ? (
-                    <Loader2 className='mr-2 h-4 w-4 animate-spin' aria-hidden='true' />
+                    <Loader2 className='me-2 h-4 w-4 animate-spin' aria-hidden='true' />
                   ) : (
-                    <ScanText className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <ScanText className='me-2 h-4 w-4' aria-hidden='true' />
                   )}
                   {t('canvas.nodeMenu.understand')}
                 </DropdownMenuItem>
@@ -439,7 +439,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                     className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                     onSelect={onTranscribe}
                   >
-                    <Captions className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Captions className='me-2 h-4 w-4' aria-hidden='true' />
                     {t('canvas.nodeMenu.transcribe')}
                   </DropdownMenuItem>
                 ) : null}
@@ -447,7 +447,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             ) : null}
             {onOpenSourceAnimation ? (
               <DropdownMenuItem data-testid='node-menu-open-source-animation' onSelect={onOpenSourceAnimation}>
-                <Undo2 className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Undo2 className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.nodeMenu.openSourceAnimation')}
               </DropdownMenuItem>
             ) : null}
@@ -458,7 +458,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   data-testid='node-menu-tools'
                   className='data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed'
                 >
-                  <Wrench className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Wrench className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.nodeMenu.tools')}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
@@ -472,7 +472,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
         {!isGroup && onAnnotate ? (
           <>
             <DropdownMenuItem data-testid='node-menu-annotate' onSelect={onAnnotate}>
-              <MessageCircle className='mr-2 h-4 w-4' aria-hidden='true' />
+              <MessageCircle className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.nodeMenu.annotate')}
             </DropdownMenuItem>
             {readOnly ? null : <DropdownMenuSeparator />}
@@ -483,7 +483,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <>
               {onCopy ? (
                 <DropdownMenuItem data-testid='node-menu-copy' onSelect={onCopy}>
-                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Copy className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.contextMenu.copy')}
                   <DropdownMenuShortcut>
                     {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
@@ -495,7 +495,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   data-testid='node-menu-duplicate'
                   onSelect={onDuplicate}
                 >
-                  <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <CopyPlus className='me-2 h-4 w-4' aria-hidden='true' />
                   {t('canvas.contextMenu.duplicate')}
                   <DropdownMenuShortcut>
                     {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
@@ -511,7 +511,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-ungroup'
                 onSelect={onUngroup}
               >
-                <Ungroup className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Ungroup className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.group.ungroup')}
                 <DropdownMenuShortcut>
                   {formatShortcut(CANVAS_KEY_SHORTCUTS.ungroup)}
@@ -527,7 +527,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 renamePending.current = true;
               }}
             >
-              <Pencil className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Pencil className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.contextMenu.rename')}
             </DropdownMenuItem>
           ) : null}
@@ -536,9 +536,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             onSelect={onToggleLock}
           >
             {locked ? (
-              <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Unlock className='me-2 h-4 w-4' aria-hidden='true' />
             ) : (
-              <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Lock className='me-2 h-4 w-4' aria-hidden='true' />
             )}
             {locked
               ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
@@ -552,7 +552,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 disabled={addToAgentDisabled}
                 onSelect={onAddToAgent}
               >
-                <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                <MessageSquarePlus className='me-2 h-4 w-4' aria-hidden='true' />
                 {t('canvas.contextMenu.addToAgent')}
               </DropdownMenuItem>
             </>
@@ -564,7 +564,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                 data-testid='node-menu-delete'
                 onSelect={onDelete}
               >
-                <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
+                <Trash2 className='me-2 h-4 w-4' aria-hidden='true' />
                 {t(
                   isGroup
                     ? 'canvas.contextMenu.deleteGroup'

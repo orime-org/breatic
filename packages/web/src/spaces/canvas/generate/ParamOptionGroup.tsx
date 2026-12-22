@@ -153,7 +153,7 @@ export function ParamOptionGroup({
             aria-disabled={onLocked === undefined ? undefined : true}
             disabled={option.disabled}
             onClick={() => (onLocked === undefined ? onSelect(option.value) : onLocked())}
-            className={cn(PARAM_OPTION_CLASS, stack && 'justify-start text-left', even && !stack && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
+            className={cn(PARAM_OPTION_CLASS, stack && 'justify-start text-start', even && !stack && 'basis-0 min-w-fit px-1', columns !== undefined && 'px-1', onLocked !== undefined && value !== option.value && 'opacity-50')}
           >
             {option.label}
           </Button>

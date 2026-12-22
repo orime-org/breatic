@@ -71,6 +71,7 @@
       "jsdom"
     ],
     "overrides": {
+      "@radix-ui/react-direction": "1.2.0",
       "ioredis": "5.11.1",
       "katex": "0.19.1",
       "@ai-sdk/provider": "4.0.10",

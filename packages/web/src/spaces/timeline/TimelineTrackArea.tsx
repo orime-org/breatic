@@ -125,7 +125,7 @@ function TrimHandle({ clipId, mode }: { clipId: string; mode: 'trim-start' | 'tr
   const { attributes, listeners, setNodeRef } = useDraggable({ id: `${mode}:${clipId}`, data: { mode, clipId } });
   // The transparent band of 9px either side makes what the pointer can catch 24px wide (WCAG 2.5.8); the visible bar stays 6px.
   return <div ref={setNodeRef} {...listeners} {...attributes} tabIndex={-1} role='presentation' data-testid={`timeline-${mode}-${clipId}`}
-    className={cn('absolute inset-y-0 z-10 w-1.5 cursor-ew-resize bg-active-border before:absolute before:inset-y-0 before:-inset-x-[9px] before:content-[""]', mode === 'trim-start' ? 'left-0 rounded-l-chrome' : 'right-0 rounded-r-chrome')} />;
+    className={cn('absolute inset-y-0 z-10 w-1.5 cursor-ew-resize bg-active-border before:absolute before:inset-y-0 before:-inset-x-[9px] before:content-[""]', mode === 'trim-start' ? 'inset-s-0 rounded-s-chrome' : 'inset-e-0 rounded-e-chrome')} />;
 }
 
 /**
@@ -173,7 +173,7 @@ const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webVie
   return <div className={cn('absolute inset-y-1', dragging && 'opacity-40')} style={style}>
     <Button ref={setNodeRef} {...(readOnly || fixed ? {} : listeners)} data-testid={`timeline-clip-${clip.id}`} data-clip-id={clip.id} data-track-id={clip.trackId} type='button' variant={null} size={null}
       data-kind={clip.kind} data-state={isWeb ? webView?.state ?? 'unresolved' : upload?.state} aria-pressed={selected} onClick={select} onFocus={select}
-      className={cn('flex size-full min-w-0 flex-col items-start justify-center overflow-clip rounded-chrome border px-2 text-left text-xs',
+      className={cn('flex size-full min-w-0 flex-col items-start justify-center overflow-clip rounded-chrome border px-2 text-start text-xs',
         !readOnly && !fixed && 'cursor-grab', failedCopy ? CLIP_FILL.failed : upload !== null ? CLIP_FILL[upload.state === 'unfinished' ? 'unfinished' : 'slot']
           : CLIP_FILL[kind], dashed && 'border-dashed',
         selected && 'border-active-border', selected && !failedCopy && upload === null && SELECTED_FILL[kind])}>
@@ -206,7 +206,7 @@ function DeleteTrackButton({ trackId, placement, onCommit }: { trackId: string; 
   // An icon, named on hover as the toolbar's buttons are, so the narrow header keeps its room for the track name.
   return <Tooltip>
     <TooltipTrigger asChild>
-      <Button data-testid={`timeline-delete-track-${trackId}`} variant='ghost' size='compact' aria-label={label} className='ml-auto w-[var(--btn-compact)] shrink-0 px-0' onClick={remove} icon={<Trash2 className='size-3.5' />} />
+      <Button data-testid={`timeline-delete-track-${trackId}`} variant='ghost' size='compact' aria-label={label} className='ms-auto w-[var(--btn-compact)] shrink-0 px-0' onClick={remove} icon={<Trash2 className='size-3.5' />} />
     </TooltipTrigger>
     <TooltipContent>{label}</TooltipContent>
   </Tooltip>;
@@ -341,12 +341,12 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
   const readout = (className: string): React.JSX.Element | null => preview === null ? null
     : <div className={cn('pointer-events-none absolute inset-x-0 flex', className)}>
       <span className='shrink-0' style={ghostSpacer} />
-      <span data-testid='timeline-ghost-label' className='sticky right-0 shrink-0 whitespace-nowrap rounded-chrome border border-border bg-background px-1 text-2xs tabular-nums text-foreground' style={BESIDE_HEADERS}>
+      <span data-testid='timeline-ghost-label' className='sticky inset-e-0 shrink-0 whitespace-nowrap rounded-chrome border border-border bg-background px-1 text-2xs tabular-nums text-foreground' style={BESIDE_HEADERS}>
         {t('timeline.clipFrames', { start: Math.max(0, preview.startFrame), duration: preview.durationFrames })}
         {gesture?.mode === 'move' && preview.trackId !== null && ` · ${t(preview.trackId === TIMELINE_MAIN_TRACK_ID && placement.magnet ? 'timeline.edit.ghostInsert' : 'timeline.edit.ghostOverwrite')}`}
       </span>
     </div>;
-  const header = 'sticky left-0 z-20 flex shrink-0 items-center gap-1 border-r border-border bg-background px-2 text-xs';
+  const header = 'sticky inset-s-0 z-20 flex shrink-0 items-center gap-1 border-e border-border bg-background px-2 text-xs';
 
   return <DndContext sensors={sensors} onDragStart={startDrag} onDragMove={moveDrag} onDragEnd={endDrag} onDragCancel={cancelDrag} autoScroll={false}>
     <ScrollArea scrollbars={fixed ? 'vertical' : 'both'} viewportRef={viewportRef} className='h-full min-h-0 border-t border-border'>
@@ -354,7 +354,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
         <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
           <div className={header} style={HEADER_STYLE} />
           <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-l border-border pl-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
+            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
             <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
           </div>
         </div>

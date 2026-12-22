@@ -184,7 +184,7 @@ export function CellAttributeMenus({
                 }}
               >
                 <ItemIcon />
-                <span className='flex-1 text-left'>{t(item.labelKey)}</span>
+                <span className='flex-1 text-start'>{t(item.labelKey)}</span>
                 <MenuTick on={ticks} />
               </DropdownMenuItem>
             );

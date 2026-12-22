@@ -192,10 +192,10 @@ const ALIGNMENTS = [
  * smallest target WCAG 2.5.8 allows; the stylesheet draws its 8px square.
  */
 const CORNERS = [
-  { corner: 'nw', side: 'left', place: '-left-3 -top-3', cursor: 'cursor-nwse-resize' },
-  { corner: 'ne', side: 'right', place: '-right-3 -top-3', cursor: 'cursor-nesw-resize' },
-  { corner: 'sw', side: 'left', place: '-bottom-3 -left-3', cursor: 'cursor-nesw-resize' },
-  { corner: 'se', side: 'right', place: '-bottom-3 -right-3', cursor: 'cursor-nwse-resize' },
+  { corner: 'nw', side: 'left', place: '-inset-s-3 -top-3', cursor: 'cursor-nwse-resize' },
+  { corner: 'ne', side: 'right', place: '-inset-e-3 -top-3', cursor: 'cursor-nesw-resize' },
+  { corner: 'sw', side: 'left', place: '-bottom-3 -inset-s-3', cursor: 'cursor-nesw-resize' },
+  { corner: 'se', side: 'right', place: '-bottom-3 -inset-e-3', cursor: 'cursor-nwse-resize' },
 ] as const;
 
 /**
@@ -205,7 +205,7 @@ const CORNERS = [
  * the block.
  */
 const GROUP_RULE_AFTER =
-  'relative mr-[9px] after:absolute after:-right-[6px] after:top-1/2 after:h-4 after:w-px after:-translate-y-1/2 after:bg-border';
+  'relative me-[9px] after:absolute after:-inset-e-[6px] after:top-1/2 after:h-4 after:w-px after:-translate-y-1/2 after:bg-border';
 
 /** Where each alignment puts the media in its row. */
 const JUSTIFY: Readonly<Record<string, string>> = {
@@ -815,7 +815,7 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
           // just above, clear of the bars.
           className={cn(
             'nodrag absolute z-10 gap-0.5 rounded-full border border-border bg-popover px-1.5 text-2xs shadow-sm',
-            type === 'audio' ? 'bottom-full right-0 mb-0.5' : '-right-2 -top-2',
+            type === 'audio' ? 'bottom-full inset-e-0 mb-0.5' : '-inset-e-2 -top-2',
           )}
           onClick={() => commentActions.read(blockId)}
         >

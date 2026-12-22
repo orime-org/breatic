@@ -50,7 +50,7 @@ describe('ContentNodeFrame', () => {
     const anchor = screen.getByTestId('node-resolution-anchor');
     expect(anchor).toContainElement(badge);
     expect(anchor).toHaveClass('bottom-full');
-    expect(anchor).toHaveClass('right-0');
+    expect(anchor).toHaveClass('inset-e-0');
     expect(anchor).toHaveClass('origin-bottom-right');
   });
 

@@ -279,7 +279,7 @@ export function SpaceKindPicker({
                   <div className='relative shrink-0'>
                     <TooltipTrigger asChild>{option}</TooltipTrigger>
                     {IN_DEVELOPMENT.has(card.type) ? (
-                      <Badge variant='secondary' className='pointer-events-none absolute right-1 top-1 px-1 py-0 text-2xs font-medium'>
+                      <Badge variant='secondary' className='pointer-events-none absolute inset-e-1 top-1 px-1 py-0 text-2xs font-medium'>
                         {t('spaces.kind.developmentBadge')}
                       </Badge>
                     ) : null}
@@ -292,7 +292,7 @@ export function SpaceKindPicker({
         </ScrollArea>
         {edges.start ? (
           <>
-            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-card via-card/80 to-transparent' style={FADE_STYLE} />
+            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 inset-s-0 bg-gradient-to-r from-card via-card/80 to-transparent' style={FADE_STYLE} />
             <Button
               type='button'
               variant='outline'
@@ -300,7 +300,7 @@ export function SpaceKindPicker({
               aria-label={t('spaces.create.scrollTypesStart')}
               data-testid={`${idPrefix}-scroll-start`}
               onClick={() => step('start')}
-              className='absolute left-1 top-1/2 size-7 -translate-y-1/2 rounded-full bg-card'
+              className='absolute inset-s-1 top-1/2 size-7 -translate-y-1/2 rounded-full bg-card'
             >
               <ChevronLeft className='h-4 w-4' aria-hidden='true' />
             </Button>
@@ -308,7 +308,7 @@ export function SpaceKindPicker({
         ) : null}
         {edges.end ? (
           <>
-            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 right-0 bg-gradient-to-l from-card via-card/80 to-transparent' style={FADE_STYLE} />
+            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 inset-e-0 bg-gradient-to-l from-card via-card/80 to-transparent' style={FADE_STYLE} />
             <Button
               type='button'
               variant='outline'
@@ -316,7 +316,7 @@ export function SpaceKindPicker({
               aria-label={t('spaces.create.scrollTypesEnd')}
               data-testid={`${idPrefix}-scroll-end`}
               onClick={() => step('end')}
-              className='absolute right-1 top-1/2 size-7 -translate-y-1/2 rounded-full bg-card'
+              className='absolute inset-e-1 top-1/2 size-7 -translate-y-1/2 rounded-full bg-card'
             >
               <ChevronRight className='h-4 w-4' aria-hidden='true' />
             </Button>

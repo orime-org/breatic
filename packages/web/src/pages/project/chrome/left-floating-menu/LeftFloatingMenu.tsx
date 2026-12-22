@@ -185,7 +185,7 @@ export function LeftFloatingMenu({
       // -translate-x COMPOSES with the -translate-y-1/2 vertical centering.
       inert={concealed}
       className={cn(
-        'absolute left-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm transition-transform',
+        'absolute inset-s-[var(--space-5)] top-1/2 z-10 flex w-[52px] -translate-y-1/2 flex-col items-center gap-1 rounded-lg border border-border bg-popover py-1.5 shadow-sm transition-transform',
         concealed && '-translate-x-24',
       )}
     >

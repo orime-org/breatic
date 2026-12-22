@@ -501,7 +501,7 @@ function ModalMemberRow({
         <span className='truncate text-sm font-medium text-foreground'>
           {member.name}
           {isMe ? (
-            <span className='ml-1 text-xs text-muted-foreground'>
+            <span className='ms-1 text-xs text-muted-foreground'>
               {t('members.modal.isMe')}
             </span>
           ) : null}

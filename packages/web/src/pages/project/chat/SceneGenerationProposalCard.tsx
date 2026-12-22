@@ -97,8 +97,8 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
         <span className='text-muted-foreground'>{entry?.display_name ?? proposal.model}</span>
         {entry?.variant ? <span className='text-muted-foreground'>{`· ${modelValueName(entry.variant)}`}</span> : null}
         {costDetail !== undefined && costText !== undefined
-          ? <CreditLine text={costText} detail={costDetail} testId='scene-proposal-cost' className='ml-auto' />
-          : <span className='ml-auto tabular-nums text-muted-foreground'>{costText}</span>}
+          ? <CreditLine text={costText} detail={costDetail} testId='scene-proposal-cost' className='ms-auto' />
+          : <span className='ms-auto tabular-nums text-muted-foreground'>{costText}</span>}
       </div>
       {proposal.mode === 't23d' ? <p className='whitespace-pre-wrap break-words text-foreground'>{proposal.prompt ?? ''}</p>
         : <div className='flex items-center gap-1.5'>{proposal.images.map((image) => <HoverPreview key={image.assetId} kind='image' src={image.url}>

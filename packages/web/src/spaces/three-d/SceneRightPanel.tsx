@@ -57,7 +57,7 @@ export const SceneRightPanel = React.memo(function SceneRightPanel({ open, onOpe
    */
   const close = React.useCallback((): void => onOpenChange(false), [onOpenChange]);
   return <Popover open={open} onOpenChange={onOpenChange}>
-    <PopoverAnchor asChild><div data-testid='scene-right-panel-anchor' className='pointer-events-none absolute right-[var(--space-5)] top-[var(--space-5)] w-0'
+    <PopoverAnchor asChild><div data-testid='scene-right-panel-anchor' className='pointer-events-none absolute inset-e-[var(--space-5)] top-[var(--space-5)] w-0'
       style={{ bottom, ...(top === null ? {} : { top: `${top}px` }) }} /></PopoverAnchor>
     <PopoverContent ref={contentRef} container={stage.current} side='left' align='start' sideOffset={0} className='flex h-[var(--radix-popover-trigger-height)] w-80 flex-col p-0' data-testid='scene-right-panel'
       onOpenAutoFocus={(event) => { event.preventDefault(); if (!automatic.current) (event.currentTarget as HTMLElement).focus(); }}

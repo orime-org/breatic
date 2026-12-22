@@ -497,7 +497,7 @@ function RepliedLine({ questions }: { questions: AskUserQuestion[] }): React.JSX
         data-testid='questionnaire-replied-toggle'
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
-        className='flex w-full items-center justify-between text-left text-sm text-muted-foreground hover-enabled:text-foreground'
+        className='flex w-full items-center justify-between text-start text-sm text-muted-foreground hover-enabled:text-foreground'
       >
         <span>{t('chat.questionnaire.replied')}</span>
         <span className='inline-flex items-center gap-0.5 text-xs'>

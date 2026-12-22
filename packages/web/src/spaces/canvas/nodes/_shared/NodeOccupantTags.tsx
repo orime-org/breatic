@@ -68,7 +68,7 @@ export function NodeOccupantTags({
   return (
     <div
       data-testid='node-occupant-tags'
-      className='pointer-events-none absolute bottom-full left-0 flex items-center gap-1 pb-1 select-none'
+      className='pointer-events-none absolute bottom-full inset-s-0 flex items-center gap-1 pb-1 select-none'
       style={{ paddingLeft: `${indentPx}px` }}
     >
       {shown.map((person) => (

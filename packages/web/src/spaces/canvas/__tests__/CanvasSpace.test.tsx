@@ -3099,10 +3099,10 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     // (!left-1 / !right-1) so the outer edge — the wire attachment — sits ON the
     // border, and the 36px zone offsets gain +4px to still start at the border:
     // source before:left-2, target before:-left-9.
-    expect(target?.className).toContain('!left-1');
-    expect(source?.className).toContain('!right-1');
-    expect(target?.className).toContain('before:-left-9');
-    expect(source?.className).toContain('before:left-2');
+    expect(target?.className).toContain('!inset-s-1');
+    expect(source?.className).toContain('!inset-e-1');
+    expect(target?.className).toContain('before:-inset-s-9');
+    expect(source?.className).toContain('before:inset-s-2');
   });
 
   // ---- Pick session owns ALL connect gestures (adversarial round-1 HIGH) ----

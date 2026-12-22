@@ -287,7 +287,7 @@ describe('what pressing copy says back', () => {
     await press();
 
     const label = await screen.findByTestId('copy-answer');
-    expect(label.className).toMatch(/\bleft-0\b/);
+    expect(label.className).toMatch(/\binset-s-0\b/);
     expect(label.className).not.toMatch(/-translate-x-1\/2/);
   });
 
@@ -297,7 +297,7 @@ describe('what pressing copy says back', () => {
     await press();
 
     const label = await screen.findByTestId('copy-answer');
-    expect(label.className).toMatch(/\bright-0\b/);
+    expect(label.className).toMatch(/\binset-e-0\b/);
   });
 
   it('answers the same way under a user\'s own message', async () => {

@@ -88,7 +88,7 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
       data-testid={`media-annotation-item-${item.id}`}
       aria-current={active ? 'true' : undefined}
       onClick={() => onOpen(item.id)}
-      className={cn('group/row flex w-full gap-2 whitespace-normal px-3 py-2 text-left hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}
+      className={cn('group/row flex w-full gap-2 whitespace-normal px-3 py-2 text-start hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}
     >
       <span className={cn('mt-0.5 w-4 shrink-0 text-2xs tabular-nums', secondary)}>{label}</span>
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
@@ -175,7 +175,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
     if (entry !== undefined) revealWithin(scroller, entry);
   }, [selectedId]);
   return (
-    <aside data-testid='media-annotation-list' className='flex min-h-0 w-80 shrink-0 flex-col border-l border-border bg-card'>
+    <aside data-testid='media-annotation-list' className='flex min-h-0 w-80 shrink-0 flex-col border-s border-border bg-card'>
       <div className='flex h-9 shrink-0 items-center gap-0.5 border-b border-border px-2'>
         <FilterButton testId='media-annotation-filter-open' on={hideResolved} label={t('canvas.mediaAnnotation.filterOpen')} count={openCount} onPress={() => onHideResolved(true)} />
         <FilterButton testId='media-annotation-filter-all' on={!hideResolved} label={t('canvas.mediaAnnotation.filterAll')} count={listed.length} onPress={() => onHideResolved(false)} />
@@ -218,7 +218,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
           ))
         )}
         {/* Sent and not yet written: after the written ones, unnumbered (inner#2291 design 7.1). */}
-        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} byline={myName} className='px-3 py-2 pl-9' textClassName='line-clamp-2 text-xs' />
+        <AnnotationSendEntries group={props.sendGroup} lead={sendLead} byline={myName} className='px-3 py-2 ps-9' textClassName='line-clamp-2 text-xs' />
       </ScrollArea>
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).

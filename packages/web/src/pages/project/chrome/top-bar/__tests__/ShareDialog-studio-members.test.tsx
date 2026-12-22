@@ -136,7 +136,7 @@ describe('ShareDialog — Studio member list', () => {
     for (const key of ['u-owner', 'u-editor', 'u-invited']) {
       expect(within(row(key)).queryByRole('checkbox', { hidden: true })).toBeNull();
       const badge = within(row(key)).getByTestId('share-row-state');
-      expect(badge.className).toContain('ml-auto');
+      expect(badge.className).toContain('ms-auto');
     }
   });
 

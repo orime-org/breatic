@@ -64,7 +64,7 @@ const PickerRow = React.memo(function PickerRow({ row, onPick }: PickerRowProps)
   const t = useTranslation();
   const pick = React.useCallback((): void => onPick(row), [onPick, row]);
   return <Button type='button' variant={null} size={null} data-testid={`timeline-picker-row-${row.id}`} onClick={pick}
-    className='flex w-full min-w-0 items-center gap-2 rounded-chrome px-2 py-2 text-left text-sm hover-enabled:bg-accent'>
+    className='flex w-full min-w-0 items-center gap-2 rounded-chrome px-2 py-2 text-start text-sm hover-enabled:bg-accent'>
     <Code className='size-4 shrink-0 text-[color:var(--color-palette-violet)]' />
     <span className='flex min-w-0 flex-1 flex-col gap-1'>
       <span className='min-w-0 truncate leading-normal'>{webAnimationTitle(row, t)}</span>

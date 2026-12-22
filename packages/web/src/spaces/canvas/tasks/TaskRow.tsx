@@ -198,7 +198,7 @@ export const TaskRow = React.memo(function TaskRow({
           {starter !== null ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className='ml-auto min-w-10 max-w-28 truncate text-right text-2xs text-muted-foreground'>{starter}</span>
+                <span className='ms-auto min-w-10 max-w-28 truncate text-end text-2xs text-muted-foreground'>{starter}</span>
               </TooltipTrigger>
               <TooltipContent portal className='max-w-xs break-words'>{starter}</TooltipContent>
             </Tooltip>
@@ -207,11 +207,11 @@ export const TaskRow = React.memo(function TaskRow({
       </div>
 
       {waiting ? (
-        <div data-testid='task-waiting' className='flex flex-col gap-0.5 pl-5 text-2xs text-muted-foreground'>
+        <div data-testid='task-waiting' className='flex flex-col gap-0.5 ps-5 text-2xs text-muted-foreground'>
           <span>{entry.waitsOnUpstream === true ? t('canvas.task.waitUpstream') : waitReason(t, entry.slotWaitLimit, entry.startedByUserId === selfId ? 'own' : 'other')}</span>
         </div>
       ) : entry.status === 'running' ? (
-        <div className='flex items-center gap-3 pl-5 text-2xs tabular-nums text-muted-foreground'>
+        <div className='flex items-center gap-3 ps-5 text-2xs tabular-nums text-muted-foreground'>
           <span data-testid='task-elapsed'>
             {t('canvas.task.elapsed', {
               duration: formatDuration(elapsedMs(entry.startedAt, now)),
@@ -226,7 +226,7 @@ export const TaskRow = React.memo(function TaskRow({
           // way. It outranks the filename above, which only says which of the
           // listed files this row is about.
           className={
-            'pl-5 text-pretty break-words text-sm font-medium ' +
+            'ps-5 text-pretty break-words text-sm font-medium ' +
             (entry.status === 'failed'
               ? 'text-status-error-foreground'
               : 'text-muted-foreground')
@@ -236,7 +236,7 @@ export const TaskRow = React.memo(function TaskRow({
         </span>
       ) : null}
 
-      <div className='flex items-center gap-2 pl-5'>
+      <div className='flex items-center gap-2 ps-5'>
         {/* The cell stays when it says nothing, so the buttons keep to the right end. */}
         <span className='flex-1 text-2xs tabular-nums text-muted-foreground'>
           {instant !== null ? (

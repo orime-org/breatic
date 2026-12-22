@@ -101,7 +101,7 @@ export function CommentQuote({
   return (
     <p
       data-testid={testId}
-      className='mb-2 truncate border-l border-note-border pl-1.5 text-2xs text-muted-foreground'
+      className='mb-2 truncate border-s border-note-border ps-1.5 text-2xs text-muted-foreground'
     >
       {words}
     </p>
@@ -123,7 +123,7 @@ export function MediaCommentQuote({ media, testId }: { media: MediaQuote; testId
   return (
     <p
       data-testid={testId}
-      className='mb-2 flex min-w-0 items-center gap-1.5 border-l border-note-border pl-1.5 text-2xs text-muted-foreground'
+      className='mb-2 flex min-w-0 items-center gap-1.5 border-s border-note-border ps-1.5 text-2xs text-muted-foreground'
     >
       {media.type === 'image'
         ? <PreviewImg src={media.url} alt='' className='h-6 w-6 shrink-0 rounded object-cover' />
@@ -296,12 +296,12 @@ function Entry({
         <div className='flex items-center text-2xs'>
           <span className='min-w-0 truncate font-medium'>{author}</span>
           {entry.fromAgent ? (
-            <span className='ml-1.5 shrink-0 whitespace-nowrap text-muted-foreground' data-testid='doc-comment-from-agent'>
+            <span className='ms-1.5 shrink-0 whitespace-nowrap text-muted-foreground' data-testid='doc-comment-from-agent'>
               {t('spaces.document.comment.fromAgent')}
             </span>
           ) : null}
           <time
-            className='ml-1.5 shrink-0 whitespace-nowrap text-muted-foreground'
+            className='ms-1.5 shrink-0 whitespace-nowrap text-muted-foreground'
             dateTime={entry.createdAt.toISOString()}
           >
             {formatRelativeTime(entry.createdAt.getTime(), t)}
@@ -310,7 +310,7 @@ function Entry({
             <Button
               variant='chrome-ghost'
               size='icon'
-              className='ml-auto size-4.5'
+              className='ms-auto size-4.5'
               aria-label={t('spaces.document.comment.edit')}
               data-testid='doc-comment-edit'
               onClick={() => setEditing(entry.body)}
@@ -322,7 +322,7 @@ function Entry({
             <Button
               variant='chrome-ghost'
               size='icon'
-              className={cn('size-4.5 hover-enabled:text-status-error-foreground', !(canEdit && editing === null) && 'ml-auto')}
+              className={cn('size-4.5 hover-enabled:text-status-error-foreground', !(canEdit && editing === null) && 'ms-auto')}
               aria-label={t('spaces.document.comment.deleteReply')}
               data-testid='doc-comment-delete-reply'
               onClick={onDelete}
@@ -557,7 +557,7 @@ export const DocumentCommentCard = React.memo(function DocumentCommentCard({
             <Button
               variant='outline'
               size='sm'
-              className='ml-auto hover-enabled:text-status-error-foreground'
+              className='ms-auto hover-enabled:text-status-error-foreground'
               data-testid='doc-comment-delete'
               onClick={() => {
                 onDelete(card.id);

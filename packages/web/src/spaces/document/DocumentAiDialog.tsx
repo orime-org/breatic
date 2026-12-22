@@ -638,7 +638,7 @@ function AiPanel({
           !isPositioned && 'invisible',
         )}
       >
-        <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 pl-3 pr-1.5'>
+        <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 ps-3 pe-1.5'>
           <span id='doc-ai-title' data-testid='doc-ai-title' className='flex min-w-0 items-center gap-1.5 text-sm font-medium'>
             <Sparkles className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
             <span className='truncate'>{title}</span>
@@ -682,8 +682,8 @@ function AiPanel({
                   size='sm'
                   data-testid={buttons.stop ? 'doc-ai-stop' : 'doc-ai-retry'}
                   icon={buttons.stop
-                    ? <Square className='mr-1.5 h-3.5 w-3.5' />
-                    : <RotateCcw className='mr-1.5 h-3.5 w-3.5' />}
+                    ? <Square className='me-1.5 h-3.5 w-3.5' />
+                    : <RotateCcw className='me-1.5 h-3.5 w-3.5' />}
                   onPointerDown={() => {
                     pressedAsStop.current = buttons.stop;
                   }}

@@ -411,7 +411,7 @@ const ViewSlotCell = React.memo(function ViewSlotCell({ view, index, slot, next,
         <img src={slot.url} alt='' className='absolute inset-0 size-full object-cover' />
         <DropdownMenu modal={false}><DropdownMenuTrigger asChild>
           <Button type='button' variant='secondary' size='chrome' data-testid={`scene-generate-view-${index}-change`} aria-label={t('spaces.threeD.generateDialog.changeView', { view: name })}
-            className='absolute right-1 top-1 size-6'><RefreshCw className='size-3.5' /></Button>
+            className='absolute inset-e-1 top-1 size-6'><RefreshCw className='size-3.5' /></Button>
         </DropdownMenuTrigger>{menu(true)}</DropdownMenu>
       </> : slot?.kind === 'uploading' ? <Progress value={slot.percent} className='absolute inset-x-2 bottom-2 w-auto' /> : slot?.kind === 'failed' || next ? <>
         <DropdownMenu modal={false}><DropdownMenuTrigger asChild>

@@ -604,7 +604,7 @@ describe('the batch-four panels', () => {
       modelControls: [{ kind: 'choice', name: 'method', options: [{ value: 'detail', label: 'Detail' }], stack: true }],
       params: { method: 'detail' },
     });
-    expect(screen.getByTestId('generate-param-method-option-detail')).toHaveClass('justify-start', 'text-left');
+    expect(screen.getByTestId('generate-param-method-option-detail')).toHaveClass('justify-start', 'text-start');
   });
 
   // inner#2441: every upscale way makes the same one node, so the line naming the nodes says nothing.

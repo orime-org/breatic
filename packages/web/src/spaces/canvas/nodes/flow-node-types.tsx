@@ -321,7 +321,7 @@ function makeFlowNode(
                       // counts above the plain connection zone; the lone
                       // selected node's plus zone (`z-23`) is drawn over them
                       // where a tall column reaches it.
-                      className='nodrag absolute left-full top-0 z-22'
+                      className='nodrag absolute inset-s-full top-0 z-22'
                       style={{
                         transform: `scale(${headerScale})`,
                         transformOrigin: 'top left',
@@ -331,7 +331,7 @@ function makeFlowNode(
                       the same screen distance the column does. As a margin on
                       the box it was a flow-unit measure against a screen-unit
                       column, and zooming in pulled the two apart. */}
-                      <div className='pl-2'>
+                      <div className='ps-2'>
                         <TaskCountColumn
                           counts={taskCounts}
                           endedShown={cellMeetsTargetSize(zoom)}

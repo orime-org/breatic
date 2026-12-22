@@ -88,7 +88,7 @@ const PIN_WINDOW_SECONDS = 0.15;
  */
 const BAR_MENU_OFFSET = 4 + 7 + 1;
 /** An annotation's pin on the frame, saved or being written: a 20px drop whose tip, its bottom-left corner, is the point. */
-const PIN_CLASS = 'absolute size-5 -translate-y-full rounded-full rounded-bl-none border border-background';
+const PIN_CLASS = 'absolute size-5 -translate-y-full rounded-full rounded-es-none border border-background';
 
 /**
  * The rows read by id, by id.
@@ -268,7 +268,7 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
         <dd>{t('timeline.webAnimation.usage', { credits: formatCredits(row.usageCredits, getLocale()) })}</dd>
         {base !== null && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.modifiedFromLabel')}</dt>
-          <dd><Button type='button' variant={null} size={null} className='text-left underline' loading={baseReading} onClick={onOpenBase}>
+          <dd><Button type='button' variant={null} size={null} className='text-start underline' loading={baseReading} onClick={onOpenBase}>
             {unresolvedOnBase > 0 ? t('spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : base.request}
           </Button></dd>
         </>}
@@ -685,7 +685,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       waitingLimits={limitsWaiting} onTab={pickTab} onPick={pickRow} onCancel={cancel} onRetry={retryRow} onClose={closePanel} />}
     {panels.panel === 'annotations' && <MotionAnnotationsPanel threads={threads} sending={sending} openCount={annotations.unresolvedCount} order={order} rowOf={rowById} activeThreadId={activeThread?.thread.id ?? activeSending?.id ?? null}
       filter={annotations.filter} onFilter={annotations.setFilter} viewportRef={annotations.viewportRef} onOpen={openThread} onClose={closePanel} />}
-    <div ref={setPreviewArea} data-testid='motion-preview-area' className={cn('absolute bottom-[4.5rem] left-6 top-6 flex items-center justify-center', panelOpen ? 'right-[22rem]' : 'right-6')}
+    <div ref={setPreviewArea} data-testid='motion-preview-area' className={cn('absolute bottom-[4.5rem] inset-s-6 top-6 flex items-center justify-center', panelOpen ? 'inset-e-[22rem]' : 'inset-e-6')}
       style={{ containerType: 'size' }}>
       {row === undefined
         ? selection.status === 'fetching' || succeededShows === 'pending'
@@ -700,7 +700,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
         : <div data-testid='motion-preview' data-execution-id={row.id} className={cn('relative', annotation.status === 'picking' && 'cursor-crosshair')} style={frameStyle} onClick={clickFrame}>
           {playable(row) && <MotionResultPlayer projectId={projectId} executionId={row.id} sourceVersionId={row.resultSourceVersionId} input={row.input} frame={frame} />}
           {row.kind === 'web_animation_export' && <ExportVideo key={row.id} url={exportAsset?.url ?? null} time={clock.time} playing={clock.playing} />}
-          {row.kind === 'web_animation_export' && <span data-testid='motion-video-tag' className='pointer-events-none absolute left-2 top-2 rounded-chrome-sm bg-black/60 px-1.5 text-2xs text-white'>{t('spaces.webAnimation.videoTag')}</span>}
+          {row.kind === 'web_animation_export' && <span data-testid='motion-video-tag' className='pointer-events-none absolute inset-s-2 top-2 rounded-chrome-sm bg-black/60 px-1.5 text-2xs text-white'>{t('spaces.webAnimation.videoTag')}</span>}
           {playable(row) && resultThreads.filter(({ anchor }) => anchor.point !== null && Math.abs(anchor.timeSeconds - clock.time) < PIN_WINDOW_SECONDS).map(({ thread, anchor }) =>
             <Button key={thread.id} type='button' variant={null} size={null} data-testid={`motion-pin-${thread.id}`} aria-label={t('spaces.webAnimation.annotations')}
               onClick={(event) => { event.stopPropagation(); openThread(thread.id); }}
@@ -739,7 +739,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       <span className='mx-2 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground'>
         {row === undefined ? '—' : `${formatMotionTime(clock.time)} / ${formatMotionTime(durationSeconds)}`}
       </span>
-      <div className='relative mr-2 flex h-8 min-w-24 flex-1 items-center'>
+      <div className='relative me-2 flex h-8 min-w-24 flex-1 items-center'>
         <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={seekTo} min={0} max={Math.max(0.01, durationSeconds)} step={0.01} disabled={row === undefined} className='w-full' />
         {/* Each tab stands on this 10px row at the top of the bar's seek row, so its 6x10 mark sits above the thumb and its
             hit area grows up from there; placed where the Slider puts its thumb for that time: Radix keeps the 12px thumb

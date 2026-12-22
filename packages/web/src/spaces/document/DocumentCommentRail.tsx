@@ -774,7 +774,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
     <aside
       ref={aside}
       data-testid='doc-comment-rail'
-      className='flex flex-none flex-col border-l border-border'
+      className='flex flex-none flex-col border-s border-border'
       style={PANEL_WIDTH}
     >
       {/* Held at the top while the column scrolls past under it: the panel
@@ -789,7 +789,7 @@ export const DocumentCommentRail = React.memo(function DocumentCommentRail({
         <span className='min-w-0 truncate text-sm font-medium'>
           {t('spaces.document.comment.railTitle')}
         </span>
-        <div className='ml-auto flex shrink-0 gap-0.5'>
+        <div className='ms-auto flex shrink-0 gap-0.5'>
           <FilterButton
             testId='doc-comment-rail-filter-open'
             on={filter === 'open'}

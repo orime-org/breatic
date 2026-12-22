@@ -5218,7 +5218,7 @@ function CanvasSpaceInner({
               unmounts while its own box is off screen; drawn here, over every
               node like the new-note box, it stays while any part is visible. */}
             <ViewportPortal>
-              <div className='absolute top-0 left-0' style={videoExpansion ? undefined : { zIndex: VIEWPORT_TOP_Z }}>
+              <div className='absolute top-0 inset-s-0' style={videoExpansion ? undefined : { zIndex: VIEWPORT_TOP_Z }}>
                 {videoExpansion
                   ? <CanvasVideoExpandBridge nodeId={videoHost} canonicalURL={videoSource} locked={videoNode?.data.locked === true} snapshot={videoRuntime.bindings.get(videoHost)}
                     presentationRef={videoExpansionRef} onNodeContextMenu={onNodeContextMenu} />
@@ -5240,7 +5240,7 @@ function CanvasSpaceInner({
                   select what had been typed — reached the pane instead and
                   threw the words away. */}
                 <div
-                  className='pointer-events-auto absolute top-0 left-0'
+                  className='pointer-events-auto absolute top-0 inset-s-0'
                   data-testid='annotation-composer-layer'
                   // Counter-scaled so the box being typed into is the size of
                   // the sticky it becomes (§8.7.4). Without it, somebody writing

@@ -25,6 +25,7 @@
 
 import { captureException } from '@sentry/react';
 import {
+  directionOf,
   getAvailableLocales,
   INTERFACE_LOCALE_CODES,
   matchInterfaceLocale,
@@ -104,12 +105,14 @@ export async function bootstrapLocale(): Promise<void> {
 /**
  * Make a locale the active one and declare it on the page. index.html says
  * `en`; the browser breaks lines, falls back to fonts and offers translation
- * by the page's language, so it follows the interface (inner#960).
+ * by the page's language, so it follows the interface (inner#960), and lays
+ * the page out in the language's direction (inner#2466).
  * @param locale - The locale to activate.
  */
 function activate(locale: Locale): void {
   setLocale(locale);
   document.documentElement.lang = locale;
+  document.documentElement.dir = directionOf(locale);
 }
 
 /**

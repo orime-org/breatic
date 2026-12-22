@@ -128,11 +128,11 @@ export function DropdownMenuCheckboxItem({
 }: ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>): ReactNode {
   return (
     <DropdownMenuPrimitive.CheckboxItem
-      className={cn(menuItemBase, 'pl-8', className)}
+      className={cn(menuItemBase, 'ps-8', className)}
       checked={checked}
       {...props}
     >
-      <span className='absolute left-2 flex size-4 items-center justify-center'>
+      <span className='absolute inset-s-2 flex size-4 items-center justify-center'>
         <DropdownMenuPrimitive.ItemIndicator>
           <Check className='size-4' strokeWidth={3} />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -154,10 +154,10 @@ export function DropdownMenuRadioItem({
 }: ComponentProps<typeof DropdownMenuPrimitive.RadioItem>): ReactNode {
   return (
     <DropdownMenuPrimitive.RadioItem
-      className={cn(menuItemBase, 'pl-8', className)}
+      className={cn(menuItemBase, 'ps-8', className)}
       {...props}
     >
-      <span className='absolute left-2 flex size-4 items-center justify-center'>
+      <span className='absolute inset-s-2 flex size-4 items-center justify-center'>
         <DropdownMenuPrimitive.ItemIndicator>
           <Circle className='size-2 fill-current' />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -218,7 +218,7 @@ export function DropdownMenuTrailing({
     // 4.5:1 in the dark theme, so the mark steps up to the label's colour there.
     <span
       className={cn(
-        'ml-auto text-xs text-muted-foreground in-data-[highlighted]:text-foreground in-aria-expanded:text-foreground',
+        'ms-auto text-xs text-muted-foreground in-data-[highlighted]:text-foreground in-aria-expanded:text-foreground',
         className,
       )}
       {...props}
@@ -260,7 +260,7 @@ export function DropdownMenuSubTrigger({
           on a row that already has one. Measured against the menu surface and
           the hover fill, both themes: 4.46:1 to 5.86:1, above the 3:1 WCAG
           2.2 SC 1.4.11 asks of a meaningful graphic. */}
-      <ChevronRight className='ml-auto size-4 text-muted-foreground' />
+      <ChevronRight className='ms-auto size-4 text-muted-foreground' />
     </DropdownMenuPrimitive.SubTrigger>
   );
 }

@@ -44,7 +44,7 @@ export const DocumentTableFullscreenExit = React.memo(function DocumentTableFull
           size='icon'
           aria-label={label}
           data-testid='doc-table-fullscreen-exit'
-          className='absolute right-4 top-4 z-30'
+          className='absolute inset-e-4 top-4 z-30'
           onClick={exit}
         >
           <Minimize2 className='h-4 w-4' />

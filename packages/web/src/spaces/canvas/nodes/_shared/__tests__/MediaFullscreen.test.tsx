@@ -31,7 +31,7 @@ describe('MediaFullscreen', () => {
     expect(img.getAttribute('draggable')).toBe('false');
     const close = screen.getByTestId('media-fullscreen-close');
     expect(close.className).toContain('fixed');
-    expect(close.className).toContain('right-4');
+    expect(close.className).toContain('inset-e-4');
     expect(close.className).toContain('top-4');
   });
 

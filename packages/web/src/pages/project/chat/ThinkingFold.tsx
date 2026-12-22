@@ -80,7 +80,7 @@ export function ThinkingFold({
           if (!open) onOpen?.();
           setOpen(!open);
         }}
-        className='-ml-1 inline-flex items-center gap-1 p-0 text-muted-foreground hover:text-foreground'
+        className='-ms-1 inline-flex items-center gap-1 p-0 text-muted-foreground hover:text-foreground'
         aria-expanded={open}
         data-testid='thinking-fold-toggle'
       >
@@ -92,7 +92,7 @@ export function ThinkingFold({
         {label}
       </Button>
       {open ? (
-        <div data-testid='thinking-fold-body' className='py-1 pl-4 text-muted-foreground'>
+        <div data-testid='thinking-fold-body' className='py-1 ps-4 text-muted-foreground'>
           <MarkdownMessage content={thinking} size='2xs' softBreaks />
         </div>
       ) : null}

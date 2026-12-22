@@ -98,7 +98,7 @@ function AttachmentChipInner({
       {annotation === null ? (
         <span className='inline-flex min-w-0 items-center gap-1'>{content}</span>
       ) : (
-        <OpenAnnotationButton className={`inline-flex h-full min-w-0 items-center gap-1 rounded-chrome pl-2 ${onRemove ? '' : 'pr-2'}`} request={annotation}>{content}</OpenAnnotationButton>
+        <OpenAnnotationButton className={`inline-flex h-full min-w-0 items-center gap-1 rounded-chrome ps-2 ${onRemove ? '' : 'pe-2'}`} request={annotation}>{content}</OpenAnnotationButton>
       )}
     </AttachmentHover>
   );
@@ -109,8 +109,8 @@ function AttachmentChipInner({
       data-status={status}
       data-testid={testId}
       // An annotation's whole card is its open button, so the padding sits inside the button.
-      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-chrome border text-xs ${annotation === null ? 'pl-2' : ''} ${
-        onRemove ? 'pr-1' : annotation === null ? 'pr-2' : ''
+      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-chrome border text-xs ${annotation === null ? 'ps-2' : ''} ${
+        onRemove ? 'pe-1' : annotation === null ? 'pe-2' : ''
       } ${
         status === 'failed'
           ? 'border-status-error-border bg-status-error-bg text-foreground'

@@ -61,7 +61,7 @@ export const CanvasMiniMap = React.memo(function CanvasMiniMap(): React.JSX.Elem
       // map sits directly above it (the 61px bottom margin clears the
       // toolbar's 58px top edge) — a stepped edge where the bottom margin had
       // been measured for a flush one.
-      className='!m-0 !mr-[var(--space-5)] !mb-[61px] overflow-hidden rounded-overlay border border-border shadow'
+      className='!m-0 !me-[var(--space-5)] !mb-[61px] overflow-hidden rounded-overlay border border-border shadow'
     />
   );
 });

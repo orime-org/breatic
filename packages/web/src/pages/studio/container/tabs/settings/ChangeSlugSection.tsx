@@ -207,7 +207,7 @@ export function ChangeSlugSection({
               bounds={STUDIO_SLUG_BOUNDS}
               helper={t('studio.container.dialog.slugHelperStudio', STUDIO_SLUG_BOUNDS)}
             />
-            <ul className='list-disc pl-5 text-xs text-muted-foreground'>
+            <ul className='list-disc ps-5 text-xs text-muted-foreground'>
               <li>{t('studio.container.settings.slugChangeLinks')}</li>
               <li>{t('studio.container.settings.slugChangeReleased')}</li>
               <li>{t('studio.container.settings.slugChangeNoRedirect')}</li>

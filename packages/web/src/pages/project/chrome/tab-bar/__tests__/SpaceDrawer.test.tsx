@@ -584,7 +584,7 @@ describe('SpaceDrawer', () => {
     setup({ activeSpaceId: 'sp-1' });
     await user.click(screen.getByTestId('space-drawer-trigger'));
     const editing = screen.getByText('Editing');
-    expect(editing.className.split(/\s+/)).toEqual(expect.arrayContaining(['ml-auto', 'self-center']));
+    expect(editing.className.split(/\s+/)).toEqual(expect.arrayContaining(['ms-auto', 'self-center']));
     expect(editing.parentElement).toBe(screen.getByTestId('space-drawer-type-icon-sp-1').parentElement);
   });
 
@@ -705,6 +705,6 @@ describe('SpaceDrawer', () => {
     ).toMatch(/(^|\s)absolute(\s|$)/);
     expect(
       screen.getByRole('button', { name: 'Open Reel' }).className,
-    ).toMatch(/(^|\s)pr-8(\s|$)/);
+    ).toMatch(/(^|\s)pe-8(\s|$)/);
   });
 });

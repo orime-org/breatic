@@ -89,7 +89,7 @@ export function MotionFrameCard({ testId, point, boundary, container, onClose, c
       className={cn('relative grid max-h-[var(--radix-popover-content-available-height)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-card p-0', className)}>
       <ScrollArea scrollbars='vertical' className='min-h-0'>{children}</ScrollArea>
       {/* 10px in from the right edge, clear of the 8px rail. */}
-      <Button type='button' variant='ghost' size='compact' className='absolute right-2.5 top-1 z-10 bg-card px-1' aria-label={t('spaces.webAnimation.closePanel')}
+      <Button type='button' variant='ghost' size='compact' className='absolute inset-e-2.5 top-1 z-10 bg-card px-1' aria-label={t('spaces.webAnimation.closePanel')}
         onClick={onClose} icon={<X className='size-4' />} />
     </PopoverContent>
   </Popover>;

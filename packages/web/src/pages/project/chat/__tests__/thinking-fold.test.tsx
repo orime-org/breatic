@@ -171,6 +171,6 @@ describe('the shape C3 asks for', () => {
     await userEvent.click(screen.getByTestId('thinking-fold-toggle'));
 
     // 标签左边是箭头加间距，正文要对齐到标签，不是对齐到箭头。
-    expect(screen.getByTestId('thinking-fold-body').className).toMatch(/\bpl-/);
+    expect(screen.getByTestId('thinking-fold-body').className).toMatch(/\bps-/);
   });
 });

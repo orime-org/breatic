@@ -123,7 +123,7 @@ function StyleCard({ styleId, category, added, pending, onPick }: { styleId: str
       variant={null}
       size={null}
       className={cn(
-        'flex h-auto flex-col items-stretch gap-1 overflow-hidden whitespace-normal rounded-content-sm border border-border p-0 text-left',
+        'flex h-auto flex-col items-stretch gap-1 overflow-hidden whitespace-normal rounded-content-sm border border-border p-0 text-start',
         added ? 'cursor-not-allowed opacity-60' : 'hover-enabled:border-active-border',
       )}
       disabled={added}
@@ -134,7 +134,7 @@ function StyleCard({ styleId, category, added, pending, onPick }: { styleId: str
       <img src={`/template-styles/film-styles/${styleId}.webp`} alt='' className='aspect-[4/3] w-full object-cover' draggable={false} />
       <span className='flex items-center gap-1 px-2 text-sm font-medium'>
         <span className='truncate'>{t(templateStyleKey('film-styles', styleId, 'name'))}</span>
-        {added ? <span className='ml-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.document.styles.picker.added')}</span> : null}
+        {added ? <span className='ms-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.document.styles.picker.added')}</span> : null}
       </span>
       <span className='px-2 text-xs text-muted-foreground'>{category === '' ? null : t(`canvas.template.styleSet.film-styles.category.${category}`)}</span>
       {/* The space below sits outside the clamp: the clamp cuts at its padding edge, so padding of its own would show a fourth line. */}

@@ -97,7 +97,7 @@ export const SelectionContextMenu = React.memo(function SelectionContextMenu({
               data-testid='selection-menu-group'
               onSelect={onGroup}
             >
-              <Group className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Group className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.group.group')}
               <DropdownMenuShortcut>
                 {formatShortcut(CANVAS_KEY_SHORTCUTS.group)}
@@ -108,13 +108,13 @@ export const SelectionContextMenu = React.memo(function SelectionContextMenu({
         ) : null}
         {join !== undefined && onJoin ? (
           <DropdownMenuItem data-testid='selection-menu-join' onSelect={onJoin}>
-            <Combine className='mr-2 h-4 w-4' aria-hidden='true' />
+            <Combine className='me-2 h-4 w-4' aria-hidden='true' />
             {join === 'audio' ? t('canvas.miniTool.audio.join.label') : t('canvas.miniTool.video.join.label')}
           </DropdownMenuItem>
         ) : null}
         {onCopy ? (
           <DropdownMenuItem data-testid='selection-menu-copy' onSelect={onCopy}>
-            <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+            <Copy className='me-2 h-4 w-4' aria-hidden='true' />
             {t('canvas.contextMenu.copy')}
             <DropdownMenuShortcut>
               {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
@@ -126,7 +126,7 @@ export const SelectionContextMenu = React.memo(function SelectionContextMenu({
             data-testid='selection-menu-duplicate'
             onSelect={onDuplicate}
           >
-            <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
+            <CopyPlus className='me-2 h-4 w-4' aria-hidden='true' />
             {t('canvas.contextMenu.duplicate')}
             <DropdownMenuShortcut>
               {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
@@ -141,7 +141,7 @@ export const SelectionContextMenu = React.memo(function SelectionContextMenu({
               disabled={addToAgentDisabled}
               onSelect={onAddToAgent}
             >
-              <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+              <MessageSquarePlus className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.contextMenu.addToAgent')}
             </DropdownMenuItem>
           </>
@@ -153,7 +153,7 @@ export const SelectionContextMenu = React.memo(function SelectionContextMenu({
               data-testid='selection-menu-delete'
               onSelect={onDelete}
             >
-              <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
+              <Trash2 className='me-2 h-4 w-4' aria-hidden='true' />
               {t('canvas.contextMenu.deleteSelection')}
               <DropdownMenuShortcut>
                 {formatShortcut(CANVAS_KEY_SHORTCUTS.delete)}
