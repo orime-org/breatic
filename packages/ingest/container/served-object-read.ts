@@ -190,13 +190,14 @@ export async function readServedObject<T>(url: string, signal: AbortSignal, read
  * frame, a moov-at-end MP4 without its audio stream) and exits 0.
  * @param objectUrl - Where the Worker serves the object.
  * @param signal - The probe's lifetime.
- * @returns FFprobe's JSON, or null when it failed or its read did not complete.
+ * @returns FFprobe's JSON, or null when it could not read the object, which it was handed whole.
+ * @throws {Error} When the source could not be read to its end or the signal cut the read off: neither says anything
+ * about the file (inner#2379).
  */
 export async function probeServedObject(objectUrl: string, signal: AbortSignal): Promise<Buffer | null> {
-  try {
-    return await readServedObject(objectUrl, signal, (local) => runTool("ffprobe", probeArgs(local), { maxBytes: PROBE_MAX_BYTES, signal }));
-  } catch (err) {
-    console.error("media_source_read_failed", { err: err instanceof Error ? err.message : String(err) });
-    return null;
-  }
+  return readServedObject(objectUrl, signal, async (local) => {
+    const probed = await runTool("ffprobe", probeArgs(local), { maxBytes: PROBE_MAX_BYTES, signal });
+    signal.throwIfAborted();
+    return probed;
+  });
 }

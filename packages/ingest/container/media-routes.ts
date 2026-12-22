@@ -62,7 +62,7 @@ import type { ProbeRequest } from "@ingest/probe-answer.js";
 import { RUN_PATH } from "@ingest/jobs/op-args.js";
 import { runJob, type RunBody } from "./mini-tool-run.js";
 import { runPlanJob, type PlanRunBody } from "@ingest/container/plan-run.js";
-import { probeServedObject } from "@ingest/container/served-object-read.js";
+import { probeServedObject, readServedObject } from "@ingest/container/served-object-read.js";
 import { uploadProbeReport } from "@ingest/container/decoded-display.js";
 import { presentationRoute, PRESENTATION_RUN_PATH } from "@ingest/container/presentation-run.js";
 import type { ContainerRoute } from "@ingest/container/route-listener.js";
@@ -88,6 +88,7 @@ type IncomingRequest = Partial<Record<keyof ProbeRequest, unknown>>;
  * @param wantCover - Whether the caller wants a frame.
  * @param signal - The run's deadline.
  * @returns What ffprobe found and the frame, when there is one.
+ * @throws {Error} When the source could not be read to its end or the deadline cut the read off (inner#2379).
  */
 async function probe(
   objectUrl: string,
@@ -99,21 +100,37 @@ async function probe(
     probed === null
       ? NOTHING_FOUND
       : readProbeOutput(probed.toString("utf8"));
-  const report = await uploadProbeReport(read, objectUrl, wantCover, signal);
+  if (!wantCover) return { report: read, cover: null };
+  // Both reads of the frame go through the loopback server too, so a source
+  // that breaks off is told from a film whose frame does not decode.
+  return readServedObject(objectUrl, signal, (local) => cutCover(read, local, signal));
+}
+
+/**
+ * The display a film's first decoded frame gives it, and that frame.
+ * @param read - What ffprobe found.
+ * @param localUrl - The loopback address of the film.
+ * @param signal - The run's deadline.
+ * @returns The report to file the film by, and the frame when there is one.
+ * @throws {Error} When the deadline cut the read off.
+ */
+async function cutCover(
+  read: ProbeReport,
+  localUrl: string,
+  signal: AbortSignal,
+): Promise<{ report: ProbeReport; cover: Uint8Array | null }> {
+  const report = await uploadProbeReport(read, localUrl, true, signal);
 
   // Nothing to lift a frame from: an audio file with no art, or one whose only
   // video stream is attached album art. `pickMediaMetadata` is the one place
-  // that judgement is made. An image passes this check — it probes as an
-  // ordinary video stream and needs its width read the same way; what keeps it
-  // out of cover cutting is `wantCover`, decided from what the stored bytes
-  // read as.
-  const hasFrame = pickMediaMetadata(report).width !== null;
-  if (!wantCover || !hasFrame) return { report, cover: null };
+  // that judgement is made.
+  if (pickMediaMetadata(report).width === null) return { report, cover: null };
 
-  const cut = await runTool("ffmpeg", coverArgs(objectUrl, "object", report), {
+  const cut = await runTool("ffmpeg", coverArgs(localUrl, "object", report), {
     maxBytes: COVER_MAX_BYTES,
     signal,
   });
+  signal.throwIfAborted();
   return { report, cover: cut === null ? null : new Uint8Array(cut) };
 }
 
@@ -266,6 +283,8 @@ const RAN = (): Response => new Response(null, { status: 204 });
  * `/probe`: read the object's media numbers, and cut what was asked for.
  * @param text - The request body.
  * @returns The probe answer.
+ * @throws {Error} When the source could not be read to its end or the deadline cut the read off; the listener answers
+ * 500 with the reason.
  */
 async function probeRoute(text: string): Promise<Response> {
   const asked = jsonOf(text) as IncomingRequest | undefined;
