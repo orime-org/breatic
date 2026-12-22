@@ -30,6 +30,7 @@ const EXCUSED: ReadonlyMap<string, string> = new Map([
   ["reference_audios", "Wan video edit's reference audio as WaveSpeed names it, the blueprint the catalog keeps (inner#1743)"],
   ["seed", "the seed a video expansion freezes at admission (inner#2048); Tripo sends its model_seed as its own `seed` field"],
   ["mode", "Suno's choice of what a song is composed from, our own name for it; WaveSpeed's video restorer is sent our `repair` as its `mode` (inner#2441)"],
+  ["size", "Wan VACE's output size, as WaveSpeed names it, the blueprint the catalog keeps; Seedream 5.0 Lite's group edit is sent our `aspect_ratio` as its `size` (inner#2467)"],
   ["style", "Suno's style tags, as our gateway names them (inner#2370); Ideogram v3 on WaveSpeed is sent our `rendering` as its `style`"],
 ]);
 

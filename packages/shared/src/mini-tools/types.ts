@@ -108,7 +108,9 @@ export type MiniToolIcon =
   | "Music2"
   | "Sparkles"
   | "Languages"
-  | "UserRound";
+  | "UserRound"
+  | "Layers"
+  | "Images";
 
 /**
  * One choice of an enum param, named by its catalog key when it has a `label`
@@ -243,6 +245,13 @@ export interface MiniToolModelParam {
    * generation panel keeps for the same model. One of the catalog's values.
    */
   readonly default?: string | number;
+  /** The message key of its name in this tool's panel, when it is not the name the generation panel gives the param. */
+  readonly labelKey?: string;
+  /**
+   * Present on a count that shares its cap with the media picked in a slot: each pick takes one off the most it can be,
+   * and a value past that is sent as the most it can be (inner#2467). `total` is the param's own maximum in the catalog.
+   */
+  readonly sharesCap?: { readonly slot: string; readonly total: number };
   /**
    * How the panel draws the param, when not by its declaration: `swatches` a
    * row of colours; `swatchCustom` the colour picked by hand, drawn as the
@@ -335,6 +344,11 @@ export interface MiniToolOutput {
    * result nodes by it, and a node whose label the answer lacks fails on its own (inner#2082).
    */
   readonly track?: string;
+  /**
+   * Present on a model tool's only result when the node takes every one of this medium the upstream answers, however
+   * many: they land on it as one set, the first shown (inner#2467).
+   */
+  readonly every?: true;
 }
 
 /**
@@ -385,7 +399,8 @@ interface MiniToolBase {
   readonly noteKey?: string;
   /**
    * A catalog param the server fills with the aspect ratio nearest the
-   * source's size, read off the request; the user never sets it.
+   * source's size, read off the request. A tool that also lists it among its
+   * params lets the user pick a ratio, filled only while it holds `auto`.
    */
   readonly sourceAspectParam?: string;
   /**

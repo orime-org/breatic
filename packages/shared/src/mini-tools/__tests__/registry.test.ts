@@ -440,7 +440,7 @@ describe("drawing tools", () => {
 
   it("marks a source param as a list only where the pinned model takes a list of images", () => {
     const lists = MINI_TOOLS.filter((tool) => tool.sourceMany).map((tool) => tool.id);
-    expect(lists).toEqual(["image.quickEdit", "image.sketch", "image.angle", "image.relight", "image.restyle"]);
+    expect(lists).toEqual(["image.quickEdit", "image.sketch", "image.angle", "image.relight", "image.restyle", "image.series"]);
   });
 
   it("names every media param a tool fills, the mask included", () => {

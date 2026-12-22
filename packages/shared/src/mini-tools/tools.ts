@@ -231,6 +231,20 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     sourceMany: false,
   },
   {
+    id: "image.layers",
+    source: "image",
+    run: { kind: "model", model: "seedream-v5.5-layer-decomposition" },
+    labelKey: key("image.layers", "label"),
+    guide: "takes a flat picture apart into its base and its layers, each a transparent picture of its own; say how to divide it, or nothing",
+    icon: "Layers",
+    params: [{ key: "max_images", labelKey: key("image.layers", "count") }, { key: "resolution" }],
+    slots: [],
+    prompt: { placeholderKey: key("image.layers", "prompt"), defaultText: "", leads: true },
+    outputs: [{ modality: "image", namePrefix: "LAYERS", every: true }],
+    sourceParam: "image",
+    sourceMany: false,
+  },
+  {
     id: "image.upscale",
     source: "image",
     run: { kind: "model", model: "pro-upscaler" },
@@ -407,6 +421,22 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
       preamble:
         "Redraw the first image in the style of the style references. Keep its subject, faces, pose and composition; take only the style — brushwork, palette, texture and line — and copy no objects from the style references.",
     },
+  },
+  {
+    id: "image.series",
+    source: "image",
+    run: { kind: "model", model: "seedream-v5.0-lite-edit-sequential" },
+    labelKey: key("image.series", "label"),
+    guide: "makes a set of up to fourteen pictures that belong together from this one and what you write, with other pictures as references",
+    icon: "Images",
+    // The model takes 15 pictures, given and made together: the source is one of them.
+    params: [{ key: "max_images", sharesCap: { slot: "references", total: 14 } }, { key: "aspect_ratio" }, { key: "resolution" }],
+    slots: [{ ...slot("image.series", "references", "reference_images", "image", true), titleKey: key("image.series", "slotTitle") }],
+    outputs: [{ modality: "image", namePrefix: "SERIES", every: true }],
+    sourceParam: "images",
+    sourceMany: true,
+    prompt: { placeholderKey: key("image.series", "prompt") },
+    sourceAspectParam: "aspect_ratio",
   },
   {
     id: "video.cut",

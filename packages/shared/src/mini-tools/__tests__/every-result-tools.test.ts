@@ -44,7 +44,7 @@ describe("tools whose one node takes every result", () => {
 
   it("runs the layer tool with no prompt, and asks for the size and how many pictures at most", () => {
     const layers = modelTool("image.layers");
-    expect(toolParamKeys(layers)).toEqual(["resolution", "max_images"]);
+    expect(toolParamKeys(layers)).toEqual(["max_images", "resolution"]);
     expect(layers.slots).toEqual([]);
     expect(layers.prompt).toBeDefined();
     expect(miniToolPrompt(layers, "  ")).toBe("");

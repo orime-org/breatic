@@ -55,6 +55,7 @@ describe("what a run is estimated at", () => {
       (await estimateModelCredits(LAYERS, { params: { image: "https://cdn/a.png", max_images, resolution }, prompt: "" }))?.credits;
     expect(await at(17, "1k")).toBeCloseTo(34.8 * 0.95, 6);
     expect(await at(17, "1.5k")).toBeCloseTo(34.8 * 0.95, 6);
-    expect(await at(17, "2k")).toBeCloseTo(60.3 * 0.95, 6);
+    // An estimate is rounded up to the credit cent.
+    expect(await at(17, "2k")).toBe(57.29);
   });
 });

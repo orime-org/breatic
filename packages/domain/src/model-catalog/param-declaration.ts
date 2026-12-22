@@ -192,9 +192,13 @@ export function assertParamDeclarations(
     const params = model.params ?? {};
     const names = new Set(Object.keys(params));
     const modes = new Set(namedModes(model));
+    // A mini-tool's own list of files, its source among them, takes a joining slot as the reference pool does (inner#2467).
     const pools = new Set(
       Object.entries(params)
-        .filter(([, raw]) => (raw as { fill?: unknown } | null)?.fill === "pool")
+        .filter(([, raw]) => {
+          const { fill, type } = (raw ?? {}) as { fill?: unknown; type?: unknown };
+          return fill === "pool" || (fill === "tool" && type === "list");
+        })
         .map(([name]) => name),
     );
     const namedPools = new Set(
@@ -269,7 +273,7 @@ function offers(declared: ParamDeclaration, key: string): boolean {
  * @param around.name - This parameter's own name.
  * @param around.names - Every parameter name this model declares.
  * @param around.modes - Every mode this model serves.
- * @param around.pools - The names of this model's pool parameters.
+ * @param around.pools - The names of this model's pool parameters, a mini-tool's file lists among them.
  * @param around.namedPools - The pools that say how their files are named.
  * @returns One sentence per fault; empty when the declaration holds.
  */
@@ -450,9 +454,9 @@ function faultsOn(
   }
 
   if (declared.mention !== undefined) {
-    // Only a chip the pool fills is numbered in a sent list; anywhere else
-    // the spelling is read by nothing.
-    if (declared.fill !== "pool") {
+    // Only a chip the pool fills, or a file joining a mini-tool's list, is
+    // numbered in a sent list; anywhere else the spelling is read by nothing.
+    if (!pools.has(name)) {
       faults.push("only a pool param writes its chips with a mention");
     }
     // One position per chip: none leaves every chip the same word, two make

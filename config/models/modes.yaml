@@ -43,6 +43,14 @@ image:
       description: >
         Cut one named object out of an image onto a transparent
         background, or the main subject when nothing is named.
+    layers:
+      description: >
+        Take a flat image apart into its base image and its layers,
+        each a transparent image of its own.
+    series:
+      description: >
+        Make a set of related images from one image, a text prompt
+        and optional reference images.
     inpaint:
       description: >
         Repaint only the area a mask marks, as a text prompt describes,
