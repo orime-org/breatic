@@ -42,7 +42,7 @@ import { CompletionOutbox as OutboxObject } from "@ingest/completions/completion
 import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
 import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
 import { PeaksWorkflow as PeaksSteps } from "@ingest/workflows/peaks-workflow.js";
-import { MediaMeasureWorkflow as MediaMeasureSteps } from "@ingest/workflows/media-measure-workflow.js";
+import { MediaMeasureWorkflow as MediaMeasureSteps } from "@ingest/platform/cloudflare/media-measure-workflow.js";
 
 // A Durable Object and a Workflow run outside the fetch handler; this gives
 // their code (an alarm, an RPC call, a step) the Sentry client that

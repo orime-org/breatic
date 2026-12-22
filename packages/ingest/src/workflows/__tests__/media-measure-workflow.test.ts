@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { completionMessageSchema } from "@breatic/shared";
 import { NOTHING_FOUND, type ProbeReport } from "@ingest/media-metadata.js";
 import { announce } from "@ingest/workflows/announce.js";
-import { runMediaMeasure, type MediaMeasureParams } from "@ingest/workflows/media-measure-workflow.js";
+import { runMediaMeasure, type MediaMeasureParams } from "@ingest/platform/cloudflare/media-measure-workflow.js";
 import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { containerAnswering, containerFailingFirst } from "../../__tests__/helpers/stand-in-container.js";
 import { FakeStep, eventFor } from "./helpers/fake-step.js";

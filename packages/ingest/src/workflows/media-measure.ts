@@ -13,7 +13,7 @@
  * asks again.
  *
  * The run is shared by every platform (inner#2181 design 4.6); the Workflow
- * class `workflows/media-measure-workflow.ts` is only its Cloudflare shell.
+ * class `platform/cloudflare/media-measure-workflow.ts` is only its Cloudflare shell.
  */
 
 import type { WorkflowEvent, WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
