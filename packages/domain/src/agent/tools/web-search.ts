@@ -265,8 +265,8 @@ export function renderSearchForModel(answer: SearchAnswer): string {
 
 /**
  * The tools one turn searches with: Brave's LLM context endpoint, which
- * returns extracts of each source's own page text. Requires the
- * `BRAVE_SEARCH_API_KEY` environment variable.
+ * returns extracts of each source's own page text. Needs a search route
+ * (`searchRoute` in brave.ts).
  *
  * A turn's sources share one space of numbers, and that number has to be
  * settled where the search runs, because it is what the model is shown.
@@ -390,7 +390,7 @@ export function makeSearchTools(numbers: CitationNumbers = citationNumbers()): {
               service: "brave_web_search",
               provider: route.provider,
               requests: 1,
-              ...(costUsd === undefined ? {} : { costUsd, costSource: "provider" as const }),
+              costUsd,
             }),
         });
 

@@ -90,13 +90,13 @@ describe("searchRoute", () => {
     deployment.searchEnabled = true;
     deployment.gatewayKey = "og-official";
     deployment.braveKey = "brave-key";
-    expect(searchRoute()).toEqual({ base: "https://token.orime.ai/v1/brave", headers: { Authorization: "Bearer og-official" }, provider: "orime", viaGateway: true });
+    expect(searchRoute()).toEqual({ base: "https://token.orime.ai/v1/brave", headers: { Authorization: "Bearer og-official" }, provider: "orime" });
   });
 
   it("goes straight to Brave when the switch is off, even with a gateway key", () => {
     deployment.gatewayKey = "og-self-hosted";
     deployment.braveKey = "brave-key";
-    expect(searchRoute()).toEqual({ base: "https://api.search.brave.com", headers: { "X-Subscription-Token": "brave-key" }, provider: "brave", viaGateway: false });
+    expect(searchRoute()).toEqual({ base: "https://api.search.brave.com", headers: { "X-Subscription-Token": "brave-key" }, provider: "brave" });
   });
 
   it("goes straight to Brave when the switch is on but no gateway key is set", () => {
@@ -132,7 +132,7 @@ describe("the tools on the gateway", () => {
     const spy = usageSpy();
     await webSearch(spy.recorder);
     expect(spy.serviceCalls).toEqual([
-      { source: "tool:web_search", service: "brave_web_search", provider: "orime", requests: 1, costUsd: 0.0123, costSource: "provider" },
+      { source: "tool:web_search", service: "brave_web_search", provider: "orime", requests: 1, costUsd: 0.0123 },
     ]);
   });
 
@@ -154,7 +154,7 @@ describe("the tools on the gateway", () => {
     expect(url.startsWith("https://token.orime.ai/v1/brave/res/v1/images/search?")).toBe(true);
     expect(init.headers).toStrictEqual({ Accept: "application/json", Authorization: "Bearer og-official" });
     expect(spy.serviceCalls).toEqual([
-      { source: "tool:search_images", service: "brave_image_search", provider: "orime", requests: 1, costUsd: 0.0123, costSource: "provider" },
+      { source: "tool:search_images", service: "brave_image_search", provider: "orime", requests: 1, costUsd: 0.0123 },
     ]);
   });
 });

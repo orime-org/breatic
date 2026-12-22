@@ -35,8 +35,6 @@ export interface SearchRoute {
   headers: Record<string, string>;
   /** Whose service answers it, as the usage records name it: the gateway upstream's name, or `brave`. */
   provider: string;
-  /** Whether it goes through our gateway, which states its charge in `X-Orime-Cost`. */
-  viaGateway: boolean;
 }
 
 /**
@@ -51,16 +49,16 @@ export function searchRoute(): SearchRoute | null {
     const gateway = exclusiveOn(config, deploymentKeys);
     const key = gateway === undefined ? undefined : deploymentKeys.keyOf(gateway);
     if (gateway !== undefined && key) {
-      return { base: `${config.upstreams[gateway]!.base_url}/brave`, headers: { Authorization: `Bearer ${key}` }, provider: gateway, viaGateway: true };
+      return { base: `${config.upstreams[gateway]!.base_url}/brave`, headers: { Authorization: `Bearer ${key}` }, provider: gateway };
     }
   }
   const braveKey = env.BRAVE_SEARCH_API_KEY;
-  return braveKey ? { base: BRAVE, headers: { "X-Subscription-Token": braveKey }, provider: "brave", viaGateway: false } : null;
+  return braveKey ? { base: BRAVE, headers: { "X-Subscription-Token": braveKey }, provider: "brave" } : null;
 }
 
 /**
  * What the gateway charged for a search, from its `X-Orime-Cost` header: a finite amount of dollars, not below zero.
- * @param res - The gateway's answer.
+ * @param res - The answer; one from Brave itself carries no such header.
  * @returns The charge, or undefined when the header is missing or unreadable.
  */
 function gatewayCharge(res: Response): number | undefined {
@@ -160,7 +158,7 @@ export async function braveJson(request: BraveRequest): Promise<unknown> {
     void res.body?.cancel();
     throw failedWith(refusalReason(voice, query, res.status));
   }
-  onBilled(route.viaGateway ? gatewayCharge(res) : undefined);
+  onBilled(gatewayCharge(res));
 
   let text: string;
   try {

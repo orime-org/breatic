@@ -3,7 +3,6 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
-import type * as coreModule from "@breatic/core";
 import { braveJson } from "@domain/agent/tools/brave.js";
 import { imageSearch, makeImageSearchTool, renderImagesForModel } from "@domain/agent/tools/image-search.js";
 import type { ImageSearchAnswer } from "@domain/agent/tools/image-search.js";
@@ -11,12 +10,8 @@ import { toolOptions } from "@domain/agent/__tests__/helpers/usage-spy.js";
 
 vi.mock("@domain/agent/tools/brave.js", () => ({
   braveJson: vi.fn(),
-  searchRoute: () => ({ base: "https://api.search.brave.com", headers: { "X-Subscription-Token": "unit-test-key" }, provider: "brave", viaGateway: false }),
+  searchRoute: () => ({ base: "https://api.search.brave.com", headers: { "X-Subscription-Token": "unit-test-key" }, provider: "brave" }),
 }));
-vi.mock("@breatic/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof coreModule>();
-  return { ...actual, env: { BRAVE_SEARCH_API_KEY: "unit-test-key" } };
-});
 
 const search = vi.mocked(braveJson);
 type Source = { label: string; sourceUrl: string };

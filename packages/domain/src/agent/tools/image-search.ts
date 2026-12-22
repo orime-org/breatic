@@ -234,9 +234,8 @@ export function renderImagesForModel(answer: ImageSearchAnswer): string {
  * Find pictures with Brave's image endpoint.
  *
  * Answers with what the panel draws; `toModelOutput` says how that same answer
- * reads as text. Requires the `BRAVE_SEARCH_API_KEY` environment variable --
- * the same key `web_search` uses, which the service accepts on this endpoint
- * too (measured 2026-09-11).
+ * reads as text. Needs a search route (`searchRoute` in brave.ts), the same one
+ * `web_search` takes.
  */
 export const imageSearch: Tool<z.infer<typeof inputSchema>, ImageSearchAnswer, UsageContext> = tool({
   description:
@@ -301,7 +300,7 @@ export const imageSearch: Tool<z.infer<typeof inputSchema>, ImageSearchAnswer, U
             service: "brave_image_search",
             provider: route.provider,
             requests: 1,
-            ...(costUsd === undefined ? {} : { costUsd, costSource: "provider" as const }),
+            costUsd,
           }),
       });
 
