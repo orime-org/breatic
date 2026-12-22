@@ -25,9 +25,11 @@
 
 ---
 
-Reúne el brief, las escenas y los archivos multimedia en un mismo Project. Escribe en Document Spaces, genera y ajusta recursos en Canvas Spaces y trabaja con un agente de IA y tus colaboradores sin perder el contexto de la producción.
+Reúne el brief, las escenas y los archivos multimedia en un mismo proyecto. Escribe en espacios de documento, genera y ajusta recursos en espacios de lienzo y trabaja con un agente de IA y tus colaboradores sin perder el contexto de la producción.
 
 El servicio alojado ofrece un plan Starter gratuito. Los créditos de generación con IA se compran por separado y no están incluidos en las suscripciones. Consulta los [precios y créditos][hosted-pricing].
+
+La interfaz está disponible en 14 idiomas: English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, العربية, Русский, Українська, Türkçe y ไทย.
 
 ## Un proyecto, cuatro espacios creativos colaborativos
 
@@ -53,16 +55,16 @@ Colaborar significa que varias personas pueden editar el mismo espacio de trabaj
 
 | Función | Para qué sirve |
 | --- | --- |
-| **Projects con varios Spaces** | Organiza el brief, las escenas y las alternativas creativas en pestañas separadas. |
-| **Document Spaces** | Escribe guiones, descripciones de planos y listas de producción con texto formateado. |
-| **Canvas Spaces** | Ordena referencias y archivos en un lienzo infinito; genera y ajusta recursos con instrucciones, modelos y referencias. |
+| **Proyectos con varios espacios** | Organiza el brief, las escenas y las alternativas creativas en pestañas separadas. |
+| **Espacios de documento** | Escribe guiones, descripciones de planos y listas de producción con texto formateado. |
+| **Espacios de lienzo** | Ordena referencias y archivos en un lienzo infinito; genera y ajusta recursos con instrucciones, modelos y referencias. |
 | **3D (DEV)** | Coloca objetos incorporados en una escena compartida y modifica su posición, rotación y escala. |
-| **Timeline (DEV)** | Organiza vídeos, imágenes, audio y texto en pistas compartidas, desde los medios del Project o archivos locales subidos; cualquier pista admite cualquier tipo de clip: mueve, recorta, divide, duplica y elimina clips, deshaz tus propios cambios y previsualiza la secuencia. Añade Web Animations terminadas de los Motion Spaces como clips que se reproducen con el reloj de la Timeline; cada adición es una copia independiente. Los vídeos, las imágenes, los textos y las Web Animations de todas las pistas se reproducen juntos como capas superpuestas, y los clips de vídeo y audio se mezclan, cada uno con su propio volumen; selecciona una capa en la vista previa para moverla, escalarla, estirarla o rotarla, o escribe su posición y tamaño. Elige la relación de aspecto del encuadre entre siete opciones (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9) al final de la barra de reproducción; las capas conservan su lugar en el encuadre. |
-| **Motion (DEV)** | Describe una Web Animation y haz que DeepSeek la cree, sigue las ejecuciones completadas, en curso y fallidas, reproduce y recorre los resultados terminados, modifica un resultado para obtener uno nuevo, anota momentos con tus colaboradores, exporta un resultado como vídeo y coloca el vídeo en un Canvas. Por ahora no se puede crear un Motion Space nuevo en la web; uno que el Project ya tenga funciona como se describe. |
+| **Línea de tiempo (DEV)** | Organiza vídeos, imágenes, audio y texto en pistas compartidas, desde los medios del proyecto o archivos locales subidos; cualquier pista admite cualquier tipo de clip: mueve, recorta, divide, duplica y elimina clips, deshaz tus propios cambios y previsualiza la secuencia. Añade animaciones web terminadas de los espacios de animación como clips que se reproducen con el reloj de la línea de tiempo; cada adición es una copia independiente. Los vídeos, las imágenes, los textos y las animaciones web de todas las pistas se reproducen juntos como capas superpuestas, y los clips de vídeo y audio se mezclan, cada uno con su propio volumen; selecciona una capa en la vista previa para moverla, escalarla, estirarla o rotarla, o escribe su posición y tamaño. Elige la relación de aspecto del encuadre entre siete opciones (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9) al final de la barra de reproducción; las capas conservan su lugar en el encuadre. |
+| **Animación (DEV)** | Describe una animación web y haz que DeepSeek la cree, sigue las ejecuciones completadas, en curso y fallidas, reproduce y recorre los resultados terminados, modifica un resultado para obtener uno nuevo, anota momentos con tus colaboradores, exporta un resultado como vídeo y coloca el vídeo en un lienzo. Por ahora no se puede crear un espacio de animación nuevo en la web; uno que el proyecto ya tenga funciona como se describe. |
 | **Agente de IA en el proyecto** | Comenta ideas, aporta contexto de los documentos o del lienzo y revisa sus propuestas junto a tus materiales. |
-| **Colaboración en tiempo real** | Invita a colaboradores, establece permisos y trabaja en lienzos, documentos, escenas 3D, Timelines y Motion Spaces sincronizados. |
+| **Colaboración en tiempo real** | Invita a colaboradores, establece permisos y trabaja en lienzos, documentos, escenas 3D, líneas de tiempo y espacios de animación sincronizados. |
 
-Los recursos pueden ser imágenes, vídeos, audio y archivos 3D. La generación depende de los proveedores configurados y del acceso a sus modelos. Canvas y Document están disponibles; 3D, Timeline y Motion llevan la etiqueta **DEV**. Timeline permite editar y previsualizar vídeos, imágenes, audio, texto y Web Animations en cualquier pista; Motion crea, modifica y exporta Web Animations, que solo están disponibles en las instalaciones que las activan. La exportación de vídeo de la Timeline está prevista. La generación con modelos y las anotaciones dentro de la escena 3D están en desarrollo.
+Los recursos pueden ser imágenes, vídeos, audio y archivos 3D. La generación depende de los proveedores configurados y del acceso a sus modelos. Lienzo y Documento están disponibles; 3D, Línea de tiempo y Animación llevan la etiqueta **DEV**. La línea de tiempo permite editar y previsualizar vídeos, imágenes, audio, texto y animaciones web en cualquier pista; el espacio de animación crea, modifica y exporta animaciones web, que solo están disponibles en las instalaciones que las activan. La exportación de vídeo de la línea de tiempo está prevista. La generación con modelos y las anotaciones dentro de la escena 3D están en desarrollo.
 
 ## Revisar los cambios juntos
 
@@ -76,14 +78,14 @@ Las capturas proceden de un proyecto de ejemplo real; la historia y los recursos
 
 ## Un flujo creativo: un vídeo de cafetería de 30 segundos
 
-Un **Studio** contiene proyectos y recursos. Un **Project** reúne una producción; sus **Spaces** separan el trabajo por escena, entrega o dirección creativa.
+Un **estudio** contiene proyectos y recursos. Un **proyecto** reúne una producción; sus **espacios** separan el trabajo por escena, entrega o dirección creativa.
 
-1. **Escribe el brief** en un Document Space: historia, público, diálogo y dirección visual.
+1. **Escribe el brief** en un espacio de documento: historia, público, diálogo y dirección visual.
 2. **Trabaja con el agente:** añade el contexto pertinente al chat, comenta los planos y revisa sus propuestas.
-3. **Desarrolla cada escena** en un Canvas Space: elige un modelo configurado, aporta instrucciones y referencias, y compara las variaciones.
+3. **Desarrolla cada escena** en un espacio de lienzo: elige un modelo configurado, aporta instrucciones y referencias, y compara las variaciones.
 4. **Revisa y entrega:** selecciona los recursos con tus colaboradores y descárgalos para la producción.
 
-Puedes llamar a los Spaces «Apertura · 0–10 s», «Escena principal · 10–20 s» y «Final · 20–30 s». Esos nombres sirven para planificar; no fijan duraciones ni montan automáticamente el vídeo. Usa Timeline para organizar y previsualizar, y tu editor de vídeo para terminar y exportar. Consulta el [ejemplo ilustrado (inglés)](docs/USAGE.md#example-from-a-brief-to-a-visual).
+Puedes llamar a los espacios «Apertura · 0–10 s», «Escena principal · 10–20 s» y «Final · 20–30 s». Esos nombres sirven para planificar; no fijan duraciones ni montan automáticamente el vídeo. Usa la línea de tiempo para organizar y previsualizar, y tu editor de vídeo para terminar y exportar. Consulta el [ejemplo ilustrado (inglés)](docs/USAGE.md#example-from-a-brief-to-a-visual).
 
 <a id="get-started"></a>
 
@@ -93,7 +95,7 @@ Puedes llamar a los Spaces «Apertura · 0–10 s», «Escena principal · 10–
 - **Tu propia instalación:** sigue la [guía de despliegue personal y en LAN (inglés)](self-host/LOCAL.md).
 - **Desarrollo:** consulta la [configuración del entorno (inglés)](self-host/DEVELOPMENT.md).
 
-Configura tu Studio personal, crea un Project y usa **+** para añadir Document, Canvas, 3D o Timeline Spaces. Empieza con un brief, sube referencias o coloca objetos 3D incorporados. La [guía de uso (inglés)](docs/USAGE.md) incluye los [atajos de teclado](docs/USAGE.md#keyboard-shortcuts).
+Configura tu estudio personal, crea un proyecto y usa **+** para añadir espacios de documento, lienzo, 3D o línea de tiempo. Empieza con un brief, sube referencias o coloca objetos 3D incorporados. La [guía de uso (inglés)](docs/USAGE.md) incluye los [atajos de teclado](docs/USAGE.md#keyboard-shortcuts).
 
 ### Antes de alojarlo por tu cuenta
 

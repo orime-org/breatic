@@ -25,9 +25,11 @@
 
 ---
 
-Bringe Briefing, Szenen und Medien in einem Project zusammen. Schreibe in Document Spaces, erzeuge und verfeinere Inhalte in Canvas Spaces und arbeite mit einem KI-Agenten und deinem Team im Kontext der Produktion.
+Bringe Briefing, Szenen und Medien in einem Projekt zusammen. Schreibe in Dokument-Bereichen, erzeuge und verfeinere Inhalte in Arbeitsflächen-Bereichen und arbeite mit einem KI-Agenten und deinem Team im Kontext der Produktion.
 
 Der gehostete Dienst bietet einen kostenlosen Starter-Tarif. Credits für die KI-Generierung werden separat gekauft und sind nicht in Mitgliedschaften enthalten. Siehe [Preise und Credits][hosted-pricing].
+
+Die Oberfläche gibt es in 14 Sprachen: English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, العربية, Русский, Українська, Türkçe und ไทย.
 
 ## Ein Projekt, vier kreative Arbeitsbereiche für die Zusammenarbeit
 
@@ -36,33 +38,33 @@ In Breatic kannst du beim Arbeiten das Skript überarbeiten, Bildideen ausprobie
 | Funktion | **Breatic** | Higgsfield | TapNow | LibTV | Luma | LTX Studio |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Gemeinsame Dokumentbearbeitung** | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Gemeinsamer Canvas** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| **Gemeinsame Arbeitsfläche** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Gemeinsame 3D-Bearbeitung** | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| **Gemeinsame Zeitleiste** | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Gemeinsame Timeline** | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | 3D-Previsualisierung | ✅ | ✅ | ✅ | ✅ | ✗ | ✗ |
-| Zeitleistenbearbeitung | ✅ | ✗ | ✅ | ✅ | ✗ | ✅ |
+| Timeline-Bearbeitung | ✅ | ✗ | ✅ | ✅ | ✗ | ✅ |
 | Projekt-Agent | ✅ | ✅ | ✅ | ✅ | ✅ | ✗ |
 | Textvorschläge prüfen | ✅ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Mit dem Team teilen | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 Zusammenarbeit bedeutet, dass mehrere Personen denselben Arbeitsbereich in Echtzeit bearbeiten können. Bei Textvorschlägen kannst du die Änderung des Agenten prüfen, bevor du entscheidest, ob du sie in den Originaltext übernimmst. Der Vergleich basiert auf öffentlich zugänglichen Produktinformationen mit Stand vom 18. November 2026. ✅ steht für bestätigte Unterstützung, ✗ für anhand öffentlicher Informationen nicht bestätigte Unterstützung.
 
-![Bildvarianten eines Cafés auf dem Breatic-Canvas neben dem Projektchat; englische Oberfläche](docs/images/readme/workspace-en.png)
+![Bildvarianten eines Cafés auf der Breatic-Arbeitsfläche neben dem Projektchat; englische Oberfläche](docs/images/readme/workspace-en.png)
 
 ## Was du damit machen kannst
 
 | Funktion | Einsatz |
 | --- | --- |
-| **Projects mit mehreren Spaces** | Briefing, Szenen und kreative Alternativen in eigenen Tabs organisieren. |
-| **Document Spaces** | Drehbücher, Einstellungen und Produktionslisten mit formatiertem Text verfassen. |
-| **Canvas Spaces** | Referenzen und Medien auf einer unendlichen Arbeitsfläche anordnen; Inhalte mit Prompts, Modellen und Referenzen erzeugen und verfeinern. |
+| **Projekte mit mehreren Bereichen** | Briefing, Szenen und kreative Alternativen in eigenen Tabs organisieren. |
+| **Dokument-Bereiche** | Drehbücher, Einstellungen und Produktionslisten mit formatiertem Text verfassen. |
+| **Arbeitsflächen-Bereiche** | Referenzen und Medien auf einer unendlichen Arbeitsfläche anordnen; Inhalte mit Prompts, Modellen und Referenzen erzeugen und verfeinern. |
 | **3D (DEV)** | Integrierte Objekte in einer gemeinsamen Szene platzieren sowie Position, Drehung und Skalierung bearbeiten. |
-| **Timeline (DEV)** | Videos, Bilder, Audio und Text aus den Medien des Project oder aus lokal hochgeladenen Dateien auf gemeinsamen Spuren anordnen, jede Spur nimmt jede Art von Clip auf: Clips verschieben, trimmen, teilen, duplizieren und löschen, eigene Änderungen rückgängig machen und die Sequenz abspielen. Fertige Web Animations aus Motion Spaces als Clips einfügen, die im Takt der Timeline laufen; jedes Einfügen ist eine unabhängige Kopie. Videos, Bilder, Texte und Web Animations aller Spuren laufen als übereinanderliegende Ebenen gemeinsam, Video- und Audioclips werden mit ihrer eigenen Lautstärke gemischt; eine Ebene in der Vorschau auswählen, um sie zu verschieben, zu skalieren, zu strecken oder zu drehen, oder Position und Größe eingeben. Am Ende der Wiedergabeleiste das Seitenverhältnis aus sieben Vorgaben wählen (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9); die Ebenen behalten ihren Platz im Bild. |
-| **Motion (DEV)** | Eine Web Animation beschreiben und von DeepSeek erstellen lassen, Ausführungen nach abgeschlossen, laufend und fehlgeschlagen verfolgen, fertige Ergebnisse abspielen und darin springen, ein Ergebnis zu einem neuen abändern, Zeitpunkte gemeinsam mit anderen annotieren, ein Ergebnis als Video exportieren und das Video auf einen Canvas legen. Ein neuer Motion Space lässt sich im Web derzeit nicht anlegen; ein Motion Space, den ein Project schon hat, funktioniert wie beschrieben. |
-| **KI-Agent im Projekt** | Ideen besprechen, Dokument- und Canvas-Kontext bereitstellen und Vorschläge zusammen mit deinen Materialien prüfen. |
-| **Zusammenarbeit in Echtzeit** | Teammitglieder einladen, Berechtigungen festlegen und synchronisierte Canvases, Dokumente, 3D-Szenen, Timelines und Motion Spaces bearbeiten. |
+| **Timeline (DEV)** | Videos, Bilder, Audio und Text aus den Medien des Projekts oder aus lokal hochgeladenen Dateien auf gemeinsamen Spuren anordnen, jede Spur nimmt jede Art von Clip auf: Clips verschieben, trimmen, teilen, duplizieren und löschen, eigene Änderungen rückgängig machen und die Sequenz abspielen. Fertige Webanimationen aus Animations-Bereichen als Clips einfügen, die im Takt der Timeline laufen; jedes Einfügen ist eine unabhängige Kopie. Videos, Bilder, Texte und Webanimationen aller Spuren laufen als übereinanderliegende Ebenen gemeinsam, Video- und Audioclips werden mit ihrer eigenen Lautstärke gemischt; eine Ebene in der Vorschau auswählen, um sie zu verschieben, zu skalieren, zu strecken oder zu drehen, oder Position und Größe eingeben. Am Ende der Wiedergabeleiste das Seitenverhältnis aus sieben Vorgaben wählen (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9); die Ebenen behalten ihren Platz im Bild. |
+| **Animation (DEV)** | Eine Webanimation beschreiben und von DeepSeek erstellen lassen, Ausführungen nach abgeschlossen, laufend und fehlgeschlagen verfolgen, fertige Ergebnisse abspielen und darin springen, ein Ergebnis zu einem neuen abändern, Zeitpunkte gemeinsam mit anderen annotieren, ein Ergebnis als Video exportieren und das Video auf eine Arbeitsfläche legen. Ein neuer Animations-Bereich lässt sich im Web derzeit nicht anlegen; ein Animations-Bereich, den ein Projekt schon hat, funktioniert wie beschrieben. |
+| **KI-Agent im Projekt** | Ideen besprechen, Dokument- und Arbeitsflächenkontext bereitstellen und Vorschläge zusammen mit deinen Materialien prüfen. |
+| **Zusammenarbeit in Echtzeit** | Teammitglieder einladen, Berechtigungen festlegen und synchronisierte Arbeitsflächen, Dokumente, 3D-Szenen, Timelines und Animations-Bereiche bearbeiten. |
 
-Unterstützte Medien sind Bilder, Videos, Audio und 3D-Dateien. Die Generierung hängt von den eingerichteten Anbietern und dem Modellzugang ab. Canvas und Document sind verfügbar; 3D, Timeline und Motion tragen die Kennzeichnung **DEV**. Die Timeline unterstützt derzeit Bearbeitung und Vorschau von Videos, Bildern, Audio, Text und Web Animations auf jeder Spur; Motion erstellt, ändert und exportiert Web Animations, die nur in Installationen zur Verfügung stehen, die sie aktivieren. Der Videoexport der Timeline ist geplant. Modellgenerierung und Anmerkungen innerhalb der 3D-Szene sind in Entwicklung.
+Unterstützte Medien sind Bilder, Videos, Audio und 3D-Dateien. Die Generierung hängt von den eingerichteten Anbietern und dem Modellzugang ab. Arbeitsfläche und Dokument sind verfügbar; 3D, Timeline und Animation tragen die Kennzeichnung **DEV**. Die Timeline unterstützt derzeit Bearbeitung und Vorschau von Videos, Bildern, Audio, Text und Webanimationen auf jeder Spur; der Animations-Bereich erstellt, ändert und exportiert Webanimationen, die nur in Installationen zur Verfügung stehen, die sie aktivieren. Der Videoexport der Timeline ist geplant. Modellgenerierung und Anmerkungen innerhalb der 3D-Szene sind in Entwicklung.
 
 ## Änderungen gemeinsam prüfen
 
@@ -76,14 +78,14 @@ Die Aufnahmen stammen aus einem echten Beispielprojekt; Geschichte und Szenenmat
 
 ## Ein kreativer Ablauf: ein 30-Sekunden-Video für ein Café
 
-Ein **Studio** enthält Projekte und Assets. Ein **Project** bündelt eine Produktion; seine **Spaces** teilen die Arbeit nach Szene, Ergebnis oder kreativer Richtung auf.
+Ein **Studio** enthält Projekte und Assets. Ein **Projekt** bündelt eine Produktion; seine **Bereiche** teilen die Arbeit nach Szene, Ergebnis oder kreativer Richtung auf.
 
-1. **Briefing schreiben:** Geschichte, Zielgruppe, Dialog und Bildsprache in einem Document Space festhalten.
+1. **Briefing schreiben:** Geschichte, Zielgruppe, Dialog und Bildsprache in einem Dokument-Bereich festhalten.
 2. **Mit dem Agenten arbeiten:** relevanten Kontext im Chat bereitstellen, Einstellungen besprechen und Vorschläge prüfen.
-3. **Szenen entwickeln:** in Canvas Spaces ein eingerichtetes Modell wählen, Prompts und Referenzen ergänzen und Varianten vergleichen.
+3. **Szenen entwickeln:** in Arbeitsflächen-Bereichen ein eingerichtetes Modell wählen, Prompts und Referenzen ergänzen und Varianten vergleichen.
 4. **Prüfen und übergeben:** gemeinsam passende Assets auswählen und für die Produktion herunterladen.
 
-Spaces können etwa „Auftakt · 0–10 s“, „Hauptszene · 10–20 s“ und „Schluss · 20–30 s“ heißen. Diese Namen dienen der Planung; sie legen keine Clipdauer fest und erstellen keinen fertigen Film. Verwende Timeline für Anordnung und Vorschau und deinen Videoeditor für Fertigstellung und Export. Siehe das [bebilderte Beispiel (Englisch)](docs/USAGE.md#example-from-a-brief-to-a-visual).
+Bereiche können etwa „Auftakt · 0–10 s“, „Hauptszene · 10–20 s“ und „Schluss · 20–30 s“ heißen. Diese Namen dienen der Planung; sie legen keine Clipdauer fest und erstellen keinen fertigen Film. Verwende die Timeline für Anordnung und Vorschau und deinen Videoeditor für Fertigstellung und Export. Siehe das [bebilderte Beispiel (Englisch)](docs/USAGE.md#example-from-a-brief-to-a-visual).
 
 <a id="get-started"></a>
 
@@ -93,7 +95,7 @@ Spaces können etwa „Auftakt · 0–10 s“, „Hauptszene · 10–20 s“ und
 - **Eigene Installation:** [Anleitung für persönliche Nutzung und LAN (Englisch)](self-host/LOCAL.md).
 - **Entwicklung:** [Entwicklungsumgebung einrichten (Englisch)](self-host/DEVELOPMENT.md).
 
-Richte dein persönliches Studio ein, erstelle ein Project und füge über **+** Document, Canvas, 3D oder Timeline Spaces hinzu. Beginne mit einem Briefing, lade Referenzen hoch oder platziere integrierte 3D-Objekte. Die [Anleitung (Englisch)](docs/USAGE.md) enthält auch [Tastenkürzel](docs/USAGE.md#keyboard-shortcuts).
+Richte dein persönliches Studio ein, erstelle ein Projekt und füge über **+** Dokument-, Arbeitsflächen-, 3D- oder Timeline-Bereiche hinzu. Beginne mit einem Briefing, lade Referenzen hoch oder platziere integrierte 3D-Objekte. Die [Anleitung (Englisch)](docs/USAGE.md) enthält auch [Tastenkürzel](docs/USAGE.md#keyboard-shortcuts).
 
 ### Vor dem Selbsthosting
 

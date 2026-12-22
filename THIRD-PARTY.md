@@ -266,7 +266,7 @@ its packages under other licences are listed after the server-side ones.
 | Package | Version | Reached through | Licence | Source |
 |---|---|---|---|---|
 | `@sesamecare-oss/redlock` | `1.4.0` | `packages/collab` → `@hocuspocus/extension-redis` | Reported as **UNLICENSED**, which is what its `package.json` declares. The published tarball carries a `LICENSE.md`, and that file is the MIT licence. The metadata is wrong about the package, not the other way round | https://github.com/sesamecare/redlock |
-| `@blocknote/core` | `0.56.0` | Declared by `packages/collab`, which writes annotation threads with its `YjsThreadStore` | **MPL-2.0**, file-level copyleft; installed with the same patch the front end uses, `patches/@blocknote__core@0.56.0.patch`, offered under MPL-2.0 like the files it changes (see BlockNote below) | https://github.com/TypeCellOS/BlockNote |
+| `@blocknote/core` | `0.58.0` | Declared by `packages/collab`, which writes annotation threads with its `YjsThreadStore` | **MPL-2.0**, file-level copyleft; installed with the same patch the front end uses, `patches/@blocknote__core@0.58.0.patch`, offered under MPL-2.0 like the files it changes (see BlockNote below) | https://github.com/TypeCellOS/BlockNote |
 | `json-schema` | `0.4.0` | `packages/provider` → `@ai-sdk/*` → `@ai-sdk/provider` | AFL-2.1 **or** BSD-3-Clause, at the recipient's option. **Our election: BSD-3-Clause** | https://github.com/kriszyp/json-schema |
 | `postgres` | `4.1.0` | Declared by `packages/core`; also the peer `drizzle-orm` resolves | **Unlicense**, a dedication to the public domain, which asks nothing of us | https://github.com/porsager/postgres |
 | `argparse` | `2.0.1` | `packages/server` → `mjml` → `mjml-core` → `htmlnano` → `cosmiconfig` | **Python-2.0**; the tarball's `LICENSE` is the PSF licence text | https://github.com/nodeca/argparse |
@@ -373,7 +373,7 @@ SOFTWARE.
 | What | The style names and descriptions of the film style set the generation templates pick from: each style's look, its camera and its sound |
 | Where it lives here | [locales/template-styles/](./locales/template-styles/), under `canvas.template.styleSet.film-styles`; the browser receives the notice below in [packages/web/public/template-styles-third-party-licences.txt](./packages/web/public/template-styles-third-party-licences.txt) |
 | Copied from | `styleboard/opuscar98_styles.json` and `styles/<slug>/STYLE.md` of https://github.com/lemomo-ai/lemo-opuscar at commit `8814b84c4e0f2c02884ea815eb43b67334aedeb1` |
-| Changes | Rewritten as generic medium-and-technique descriptions, the names of people, films, publications, companies, brands and characters left out, and translated into five languages |
+| Changes | Rewritten as generic medium-and-technique descriptions, the names of people, films, publications, companies, brands and characters left out, and translated into the interface languages |
 | Licence | **MIT**, Copyright (c) 2026 LemoLab |
 
 ```
@@ -495,9 +495,10 @@ The full dependency notices travel with the generated front-end licence file.
 MPL-2.0's copyleft is per file: the condition attaches to the files the licence
 covers and to modifications of those files, and a larger work that merely
 includes them is licensed on its own terms. `@blocknote/react` reaches the
-bundle as published. `@blocknote/core` reaches it with two of its files
-modified, `dist/extensions-D_WkAfSt.cjs` and `dist/extensions-BbM81hHa.js`;
-the modification is `patches/@blocknote__core@0.56.0.patch` in this
+bundle as published. `@blocknote/core` reaches it with four of its built
+files modified, `dist/blocknote.js`, `dist/extensions-iHXD90Xc.js`,
+`dist/getDefaultSlashMenuItems-t8yEKfLJ.js` and `dist/src-DSFx1Cz4.js`, and the
+two type files that declare what they export; the modification is `patches/@blocknote__core@0.58.0.patch` in this
 repository, offered under MPL-2.0 like the files it changes. What is left is
 to say what is in there, under which licence, and where the source is — which
 this entry does, and this file travels with
