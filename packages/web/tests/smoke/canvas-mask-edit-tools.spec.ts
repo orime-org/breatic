@@ -362,17 +362,17 @@ test('a mask tool exports only a mask of 0 and 255 at the stored picture\'s size
   expect(found.empty).toBe('DrawingEmptyError');
 });
 
-// B8: an upload that fails builds nothing.
-test('a failed upload of the drawing builds no node @needs-internet', async () => {
+// B8: the press builds its node first, so an upload that fails is said on that node.
+test('a failed upload of the drawing is said on its node @needs-internet', async () => {
   await openTool(page, imageNode, 'image.erase');
   const layer = nodeOf(imageNode).getByTestId('mini-tool-draw-layer');
   await expect(layer).toBeVisible({ timeout: 15_000 });
   await drawAcross(layer, [0.3, 0.3], [0.6, 0.6]);
   await page.route('**/assets/upload-ticket', (route) => route.fulfill({ status: 500, body: '{}' }));
   await page.getByTestId('mini-tool-run').click();
-  await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 60_000 });
-  await expect(visibleSpace(page).locator(`.react-flow__node:not([data-id="${imageNode}"])`)).toHaveCount(0);
-  await expect(page.getByTestId('mini-tool-run')).toBeEnabled();
+  const made = visibleSpace(page).locator(`.react-flow__node:not([data-id="${imageNode}"])`);
+  await expect(made).toHaveCount(1);
+  await expect(made.getByText('Upload failed.')).toBeVisible({ timeout: 60_000 });
 });
 
 // B11: a drawing made on the old picture is cleared when the node takes new content.
