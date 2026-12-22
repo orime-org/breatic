@@ -716,6 +716,11 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.image.quickEdit.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.image.relight.slot.light_reference": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.image.restyle.slot.style": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  // inner#2467: the boxes and the slot of the two tools that make a set of pictures.
+  "canvas.miniTool.image.layers.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.miniTool.image.series.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
+  "canvas.miniTool.image.series.slotTitle": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  "canvas.miniTool.image.series.slot.references": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.template.empty": { excluded: REASONS.NO_EMPTY_TEMPLATE_LIST },
   "canvas.template.styleEdited": { described: /a dot sits on the picture and the name says it was edited/ },
   // inner#1825: the sound templates.

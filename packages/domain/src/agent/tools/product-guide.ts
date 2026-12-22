@@ -1768,6 +1768,12 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.image.extract.label"))} cuts one thing out of a picture onto a transparent background: its box ` +
       "takes what to cut out, and left empty it cuts out the main subject; " +
       `${quoted(t("canvas.generatePanel.param.force_background_removal"))} and ${quoted(t("canvas.generatePanel.param.autocrop"))} are switches. ` +
+      `${quoted(t("canvas.miniTool.image.layers.label"))} takes a flat picture apart into its base and its layers, each layer cropped to ` +
+      "what it holds on a transparent background: its box says how to divide the picture and can be left empty, " +
+      `${quoted(t("canvas.miniTool.image.layers.count"))} is the most it makes, from 2 to 100, which is what the price goes by, and ` +
+      `${quoted(t("canvas.generatePanel.param.resolution"))} sets the size. All of them land on one new node, the small ` +
+      `pictures below it, eight to a row and scrolling past three rows, choosing which one shows and ${quoted(t("canvas.resultStrip.split", { count: 2 }))} giving each a node of its ` +
+      "own; nothing records where a layer sat in the picture. " +
       `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
       "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
       "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +
@@ -1796,7 +1802,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.param.quality"))}. ${quoted(t("canvas.miniTool.image.quickEdit.label"))} has ` +
       `only a box for what to change, which must be filled, and ${quoted(t("canvas.generatePanel.param.resolution"))}; ` +
       "the picture itself stays as it was. On these three other tools a box at the bottom takes anything to add and " +
-      `can be left empty. ${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
+      `can be left empty. ${quoted(t("canvas.miniTool.image.series.label"))} makes several pictures that belong together from this one: its box, ` +
+      "which must be filled, says what each shows; reference pictures, up to nine, can be picked from the canvas; " +
+      `${quoted(t("canvas.generatePanel.param.max_images"))} goes up to 14, one fewer for each reference picked; then ` +
+      `${quoted(t("canvas.generatePanel.param.aspect_ratio"))}, where ${modelValueName("Same as source")} keeps the nearest shape to this picture's, and ` +
+      `${quoted(t("canvas.generatePanel.param.resolution"))}. They land on one new node together, as the layers of ` +
+      `${quoted(t("canvas.miniTool.image.layers.label"))} do. ` +
+      `${quoted(t("canvas.miniTool.audio.separate.label"))} asks ${quoted(t("canvas.generatePanel.param.split"))}: ` +
       `${quoted(t("canvas.miniTool.audio.separate.variant.vocals"))} makes two new nodes, ${quoted(t("canvas.miniTool.audio.separate.variant.stems"))} three, ` +
       `${quoted(t("canvas.miniTool.audio.separate.variant.suno_vocals"))} two and ` +
       `${quoted(t("canvas.miniTool.audio.separate.variant.suno_instruments"))} twelve, one for each instrument group, a group the song does not use arriving as a near-silent ` +
