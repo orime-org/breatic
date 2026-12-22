@@ -91,7 +91,7 @@ export type MediaRead = ProbeAnswer & {
 const DETAIL_CHARS = 500;
 
 /**
- * Why a read was refused, for the log (inner#2379): the container could not be
+ * Why a read was refused (inner#2379): the container could not be
  * started, there was none to give, it went away in the middle, or our own code
  * in it failed. The platform answers in the container's place with the fixed
  * texts of `@cloudflare/containers` 0.3.7 (`dist/lib/container.js:874-975`);
@@ -109,6 +109,20 @@ function refusalReason(
   if (detail.startsWith("Failed to start container")) return "not_started";
   if (detail.startsWith("Container suddenly disconnected") || detail.startsWith("Error proxying request to container")) return "disconnected";
   return "container_error";
+}
+
+/**
+ * Write down a refused read. Each reason is an issue of its own in Sentry, and
+ * each refusal an event of it.
+ * @param reason - Why.
+ * @param ctx - The object read and what answered.
+ * @param ctx.storageKey - The object's key.
+ */
+function noteRefusal(reason: ReturnType<typeof refusalReason>, ctx: { storageKey: string } & Record<string, unknown>): void {
+  const label = "ingest_media_read_refused";
+  noteFailure(label, { ...ctx, reason }, undefined, {
+    perOccurrence: { message: `${label} ${reason} ${ctx.storageKey}`, fingerprint: [label, reason] },
+  });
 }
 
 /** What the deadline resolves with, telling it apart from what a run answers. */
@@ -222,20 +236,11 @@ export async function readMediaWith(
   if (answered === null) return { ...UNREAD_ANSWER, missed: "start_failed" };
   if (!answered.ok) {
     const detail = (await answered.text().catch(() => "")).slice(0, DETAIL_CHARS);
-    noteFailure("ingest_media_read_refused", {
-      storageKey: about.storageKey,
-      status: answered.status,
-      reason: refusalReason(answered.status, detail),
-      detail,
-    });
+    noteRefusal(refusalReason(answered.status, detail), { storageKey: about.storageKey, status: answered.status, detail });
     return { ...UNREAD_ANSWER, missed: "refused" };
   }
   const read = await readProbeAnswer(answered);
   if (read.answered) return read;
-  noteFailure("ingest_media_read_refused", {
-    storageKey: about.storageKey,
-    status: answered.status,
-    reason: "disconnected",
-  });
+  noteRefusal("disconnected", { storageKey: about.storageKey, status: answered.status });
   return { ...read, missed: "refused" };
 }

@@ -11,6 +11,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reportFailuresTo } from "@ingest/error-monitoring.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
 
 const KEY = "video/2026-12-22/1_reasons.mp4";
@@ -53,6 +54,22 @@ describe("a refused media read names its reason", () => {
     expect(answered).toBe(false);
     expect(missed).toBe("refused");
     expect(logged).toEqual([["ingest_media_read_refused", expect.objectContaining({ storageKey: KEY, status, reason, detail })]]);
+  });
+
+  it("reaches Sentry as an issue of its own for each reason, and an event each time", async () => {
+    const sent: Array<{ message: string; fingerprint: string[] | undefined }> = [];
+    reportFailuresTo({
+      captureException: () => {},
+      captureMessage: (message: string, hint: { fingerprint?: string[] }) => { sent.push({ message, fingerprint: hint.fingerprint }); },
+    });
+
+    await readAnswered(() => new Response("There is no Container instance available at this time.", { status: 503 }));
+    await readAnswered(() => new Response("Container suddenly disconnected, try again", { status: 500 }));
+
+    expect(sent).toEqual([
+      { message: `ingest_media_read_refused no_instance ${KEY}`, fingerprint: ["ingest_media_read_refused", "no_instance"] },
+      { message: `ingest_media_read_refused disconnected ${KEY}`, fingerprint: ["ingest_media_read_refused", "disconnected"] },
+    ]);
   });
 
   it("keeps the first 500 characters of a long answer", async () => {
