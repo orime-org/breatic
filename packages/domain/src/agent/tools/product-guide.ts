@@ -1048,8 +1048,9 @@ export function renderProductGuide(): string {
       "with a blank one of that size and colour, and the X closes the panel without a change.",
     `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
       `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
-      "made are one entry, which shows the first; it is the one the node holds whichever of them is on the node, and " +
-      "restoring it brings back all of them), " +
+      "made are one entry, which shows the first; it is the one the node holds, whichever picture shows, for as long " +
+      "as the node has the row of small pictures under it. While the node holds just one of those pictures, " +
+      "that entry is not marked as the current one, and restoring it brings back all of them), " +
       `whether it came from a generation, an upload or a snapshot, each marked ${quoted(t("canvas.history.typeGeneration"))}, ` +
       `${quoted(t("canvas.history.typeUpload"))} or ${quoted(t("canvas.history.typeSnapshot"))}, and a result a ` +
       `mini-tool made marked with the tool's name instead; the one it ` +
