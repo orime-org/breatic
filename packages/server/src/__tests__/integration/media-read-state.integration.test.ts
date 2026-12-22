@@ -522,7 +522,9 @@ describe("any order of events", () => {
     await fc.assert(
       fc.asyncProperty(fc.array(event, { minLength: 1, maxLength: 12 }), async (events) => {
         const owner = await scope();
-        const held = await given(owner, { due: past(), attempts: 0 });
+        // A picture, because finishing a film also asks the ingest Worker for its
+        // presentation, and no Worker answers here.
+        const held = await given(owner, { due: past(), attempts: 0 }, { mime: "image/png" });
         let asked = 0;
         let wasRead = false;
         for (const [at, name] of events.entries()) {
@@ -532,12 +534,12 @@ describe("any order of events", () => {
             await sql`UPDATE studio_assets SET media_read_due_at = ${past()} WHERE id = ${held.id} AND media_read_due_at IS NOT NULL`;
             asked += (await coreAssetRepo.claimDueMediaReads(10, DELAYS)).length;
           } else if (name === "read") {
-            await applyMediaRead({ storageKey: held.storage_key, contentType: "video/mp4", media: numbers, cover: null });
+            await applyMediaRead({ storageKey: held.storage_key, contentType: "image/png", media: numbers, cover: null });
             wasRead = true;
           } else if (name === "hit") {
             await checkUploadDedup({ studioId: owner.studioId, contentHash: held.content_hash });
           } else {
-            await register(owner, { sha256: held.content_hash, ...(name === "finish-read" ? { ...numbers, mediaRead: "read" } : { mediaRead: "failed" }) });
+            await register(owner, { sha256: held.content_hash, contentType: "image/png", ...(name === "finish-read" ? { ...numbers, mediaRead: "read" } : { mediaRead: "failed" }) });
             if (name === "finish-read") wasRead = true;
           }
           const after = await rowOf(held.id);
