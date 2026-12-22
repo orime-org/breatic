@@ -37,6 +37,17 @@ const VERBATIM_TEXTS = new Set([
 ]);
 
 /**
+ * The interface catalogs, where a no-break space is text the user sees.
+ *
+ * French sets one before `; : ! ?` and inside its guillemets, which
+ * `catalog-grammar.ts` requires, and Russian between a number and its unit.
+ * It cannot hide code there: JSON allows it only inside a string.
+ */
+const CATALOG = /^locales\/.+\.json$/;
+
+const NO_BREAK_SPACE = "U+00A0";
+
+/**
  * No bidirectional overrides or invisible control characters in source.
  *
  * This is CVE-2021-42574. A contributor can hide a logic flip — an early
@@ -77,6 +88,7 @@ export const noTrojanSource = {
       if (VERBATIM_TEXTS.has(relative)) continue;
       for (const hit of report.findings) {
         if (hit.category === HARMLESS_CATEGORY) continue;
+        if (hit.codePoint === NO_BREAK_SPACE && CATALOG.test(relative)) continue;
         findings.push({
           file: relative,
           line: hit.line,
