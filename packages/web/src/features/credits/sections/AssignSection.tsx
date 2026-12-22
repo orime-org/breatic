@@ -40,6 +40,7 @@ import { useCreditsPaging } from '@web/features/credits/use-credits-paging';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatLocalDay } from '@web/lib/format-day';
 import { serverMessage } from '@web/data/api/server-message';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 /** Whose purchases, and whether credits are charged here. */
@@ -228,7 +229,7 @@ function AssignRow({
   const designationLine =
     lot.designatedStudioName === null
       ? t('credits.unassigned')
-      : t('credits.assignedTo', { studio: lot.designatedStudioName });
+      : withNames(t, 'credits.assignedTo', { studio: lot.designatedStudioName });
 
   // Granted credits were pointed at their holder's personal studio when they were
   // written and nothing moves them, so this row says where they may go rather

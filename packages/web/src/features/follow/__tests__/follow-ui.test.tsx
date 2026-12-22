@@ -9,6 +9,7 @@ import { t } from '@breatic/shared';
 import { FOLLOW_BAR_HEIGHT, FollowBar } from '@web/features/follow/FollowBar';
 import { useFollowExitToast } from '@web/features/follow/use-follow-exit-toast';
 import { useFollowLeaderPresence, type FollowLeaderPresenceInput } from '@web/features/follow/use-follow-leader-presence';
+import { plainWords } from '@web/lib/slotted-text';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
 import { userPaletteColor } from '@web/lib/user-color';
 
@@ -41,7 +42,7 @@ describe('FollowBar', () => {
     // text, so Stop reads at least as clearly as the label in both themes.
     useFollowStore.getState().start('u1', 'Li Lei');
     render(<FollowBar spaceType='canvas' />);
-    expect(screen.getByText(t('members.follow.bar', { name: 'Li Lei' }))).toHaveClass('font-semibold');
+    expect(screen.getByText((_, element) => element?.tagName === 'SPAN' && element.textContent === t('members.follow.bar', { name: 'Li Lei' }))).toHaveClass('font-semibold');
     const stop = screen.getByTestId('follow-bar-stop');
     expect(stop.className).toContain('bg-[color-mix(in_srgb,var(--color-foreground)_20%,transparent)]');
     expect(stop.className).toContain('hover-enabled:bg-[color-mix(in_srgb,var(--color-foreground)_30%,transparent)]');
@@ -117,7 +118,7 @@ describe('useFollowExitToast', () => {
       useFollowStore.getState().stop('offline');
     });
     expect(toastMock.warning).toHaveBeenCalledTimes(1);
-    expect(String(toastMock.warning.mock.calls[0]?.[0])).toContain('Li Lei');
+    expect(plainWords(toastMock.warning.mock.calls[0]?.[0])).toContain('Li Lei');
   });
 
   it('names the leader from the stop itself, after the leader has left the member list', () => {
@@ -126,7 +127,7 @@ describe('useFollowExitToast', () => {
       useFollowStore.getState().start('u-gone', 'Removed Member');
       useFollowStore.getState().stop('offline');
     });
-    expect(String(toastMock.warning.mock.calls[0]?.[0])).toContain('Removed Member');
+    expect(plainWords(toastMock.warning.mock.calls[0]?.[0])).toContain('Removed Member');
   });
 
   it('names the leader and whom they started following', () => {
@@ -135,7 +136,7 @@ describe('useFollowExitToast', () => {
       useFollowStore.getState().start('u1', 'Li Lei');
       useFollowStore.getState().stop('leaderFollows', { name: 'Wang Fang' });
     });
-    expect(toastMock.info).toHaveBeenCalledWith(t('members.follow.stoppedLeaderFollows', { name: 'Li Lei', other: 'Wang Fang' }));
+    expect(plainWords(toastMock.info.mock.calls[0]?.[0])).toBe(t('members.follow.stoppedLeaderFollows', { name: 'Li Lei', other: 'Wang Fang' }));
   });
 
   it('says the leader started following this user', () => {
@@ -144,7 +145,7 @@ describe('useFollowExitToast', () => {
       useFollowStore.getState().start('u1', 'Li Lei');
       useFollowStore.getState().stop('leaderFollows', 'you');
     });
-    expect(toastMock.info).toHaveBeenCalledWith(t('members.follow.stoppedLeaderFollowsYou', { name: 'Li Lei' }));
+    expect(plainWords(toastMock.info.mock.calls[0]?.[0])).toBe(t('members.follow.stoppedLeaderFollowsYou', { name: 'Li Lei' }));
   });
 
   it('says nothing for a reset on leaving the project', () => {

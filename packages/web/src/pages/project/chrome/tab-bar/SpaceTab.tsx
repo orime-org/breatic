@@ -266,6 +266,7 @@ export function SpaceTab({
       />
       {editing ? (
         <input
+          dir='auto'
           autoComplete='off'
           ref={inputRef}
           value={draft}
@@ -290,6 +291,7 @@ export function SpaceTab({
         <span
           onDoubleClick={onNameDoubleClick}
           data-testid={`space-tab-name-${id}`}
+          dir='auto'
           // The name is what gives way when the tab meets its cap: the icon
           // and the close control keep their room, and `min-w-0` is what lets
           // this shrink below its text inside the flex row.

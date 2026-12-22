@@ -225,7 +225,7 @@ function composerRules(wiring: ComposerWiring): AnyExtension {
 export function composerExtensions(wiring: ComposerWiring): AnyExtension[] {
   return [
     Document,
-    Paragraph,
+    Paragraph.configure({ HTMLAttributes: { dir: 'auto' } }),
     Text,
     UndoRedo,
     Placeholder.configure({ placeholder: wiring.placeholder }),

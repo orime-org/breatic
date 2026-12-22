@@ -528,7 +528,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
             </div>
           ) : (
             <>
-              <div className='truncate text-sm font-semibold'>{name}</div>
+              <div dir='auto' className='truncate text-sm font-semibold'>{name}</div>
               <div className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
             </>
           )}
@@ -590,7 +590,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
             tabIndex={0}
           >
-            <div className='truncate text-sm font-semibold'>{name}</div>
+            <div dir='auto' className='truncate text-sm font-semibold'>{name}</div>
             {invitation.awaitingSignup ? null : (
               <div className='truncate text-xs text-muted-foreground'>{invitation.email}</div>
             )}

@@ -63,7 +63,7 @@ export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.
   );
   const head = lead?.(entry);
   const words = (
-    <div className={cn('mt-0.5 whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-70', textClassName)}>
+    <div dir='auto' className={cn('mt-0.5 [unicode-bidi:plaintext] whitespace-pre-wrap break-words', entry.status === 'sending' && 'opacity-70', textClassName)}>
       <MentionText text={entry.text} />
     </div>
   );

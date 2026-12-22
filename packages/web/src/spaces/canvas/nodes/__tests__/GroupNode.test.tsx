@@ -5,11 +5,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 import { GroupNode } from '@web/spaces/canvas/nodes/GroupNode';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 describe('GroupNode', () => {
   it('renders the group container', () => {
     render(<GroupNode data={{ }} />);
     expect(screen.getByTestId('group-node')).toBeInTheDocument();
+  });
+
+  it('reads its name in the direction of its own words (inner#2466)', () => {
+    render(<GroupNode data={{ name: 'لقطات اليوم' }} />);
+    expect(ownDirection(screen.getByTestId('group-node'), 'لقطات اليوم')).toEqual({ dir: 'auto', from: 'لقطات اليوم' });
   });
 
   it('shows a lock indicator when the group is locked', () => {

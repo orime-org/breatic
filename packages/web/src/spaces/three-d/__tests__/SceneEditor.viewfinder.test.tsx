@@ -24,6 +24,7 @@ import SceneEditor from '@web/spaces/three-d/SceneEditor';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useConversationRuntime } from '@web/stores/conversation-runtime';
 import { useUIStore } from '@web/stores/ui';
+import { plainWords } from '@web/lib/slotted-text';
 
 const h = vi.hoisted(() => ({
   modelState: 'ready' as 'ready' | 'loading' | 'failed',
@@ -433,8 +434,8 @@ describe('the destinations (acceptance 5 to 8)', () => {
     fireEvent.click(within(list).getByRole('button', { name: 'Second' }));
     await waitFor(() => expect(h.toast.success).toHaveBeenCalled());
     expect(h.placeImageOnCanvas).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'project', spaceId: 'c2', size: { width: 2048, height: 1152 } }));
-    const [message, options] = h.toast.success.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }];
-    expect(message).toBe(t('spaces.threeD.viewfinder.addedToCanvas', { name: 'Second' }));
+    const [message, options] = h.toast.success.mock.calls[0] as [React.ReactNode, { action: { label: string; onClick: () => void } }];
+    expect(plainWords(message)).toBe(t('spaces.threeD.viewfinder.addedToCanvas', { name: 'Second' }));
     expect(options.action.label).toBe(t('spaces.threeD.viewfinder.view'));
     options.action.onClick();
     expect(useCanvasRevealStore.getState().request).toEqual({ spaceId: 'c2', nodeId: 'n1' });
@@ -457,7 +458,7 @@ describe('the destinations (acceptance 5 to 8)', () => {
     await capture();
     fireEvent.click(button('toCanvas'));
     fireEvent.click(within(await screen.findByTestId('scene-viewfinder-canvas-list')).getByRole('button', { name: 'First' }));
-    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith(t('spaces.threeD.viewfinder.canvasUnreachable', { name: 'First' })));
+    await waitFor(() => expect(plainWords(h.toast.error.mock.calls[0]?.[0])).toBe(t('spaces.threeD.viewfinder.canvasUnreachable', { name: 'First' })));
     expect(screen.getByTestId('scene-viewfinder-frame')).toBeInTheDocument();
   });
 
@@ -500,7 +501,7 @@ describe('the destinations (acceptance 5 to 8)', () => {
     fireEvent.click(trigger());
     expect(screen.queryByTestId('scene-viewfinder-frame')).toBeNull();
     await act(async () => { finish({ status: 'unreachable' }); await Promise.resolve(); });
-    expect(h.toast.error).toHaveBeenCalledWith(t('spaces.threeD.viewfinder.canvasUnreachable', { name: 'First' }));
+    expect(plainWords(h.toast.error.mock.calls[0]?.[0])).toBe(t('spaces.threeD.viewfinder.canvasUnreachable', { name: 'First' }));
     expect(screen.queryByTestId('scene-viewfinder-frame')).toBeNull();
   });
 });

@@ -15,6 +15,7 @@ import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox
 import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
 import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 
 const LI = '11111111-1111-4111-8111-111111111111';
@@ -283,5 +284,16 @@ describe('MentionTextBox — its placeholder', () => {
     expect(shown()).toBe('Reply');
     rerender(box('Antworten'));
     expect(shown()).toBe('Antworten');
+  });
+});
+
+describe('MentionTextBox — the direction of its words (inner#2466)', () => {
+  it('follows each paragraph, and hands on the words alone', async () => {
+    const { editor, onChange } = await mount('راجع الإضاءة');
+    act(() => { editor.commands.setTextSelection(editor.state.doc.content.size); });
+    press(editor, 'Enter', true);
+    type(editor, 'and the sound');
+    for (const line of ['راجع الإضاءة', 'and the sound']) expect(ownDirection(editor.view.dom, line)).toEqual({ dir: 'auto', from: line });
+    expect(onChange).toHaveBeenLastCalledWith('راجع الإضاءة\nand the sound');
   });
 });

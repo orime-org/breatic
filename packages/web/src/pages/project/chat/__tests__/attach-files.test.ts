@@ -18,6 +18,7 @@ beforeEach(() => {
 
 import { UploadFailedError } from '@web/data/upload/media-upload';
 import { uploadableFormatList, uploadableSpellings } from '@breatic/shared';
+import { plainWords } from '@web/lib/slotted-text';
 import { attachAccept, attachFiles, type AttachDeps } from '@web/pages/project/chat/attach-files';
 import { pickExtractor } from '@web/spaces/canvas/text-extract';
 import { chatAttachments } from '@web/stores/chat-attachments';
@@ -42,7 +43,7 @@ let ids = 0;
  * @returns The notice, or null.
  */
 function notice(): unknown {
-  return toastSpy.warning.mock.calls.at(-1)?.[0] ?? null;
+  return plainWords(toastSpy.warning.mock.calls.at(-1)?.[0]) || null;
 }
 
 /**

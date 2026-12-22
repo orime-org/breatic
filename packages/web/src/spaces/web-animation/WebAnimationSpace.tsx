@@ -28,6 +28,7 @@ import { useSpaceConnection } from '@web/data/yjs/space-connection';
 import { useTranslation } from '@web/i18n/use-translation';
 import { downloadAsset } from '@web/lib/download';
 import { useEditRightLost } from '@web/lib/edit-right';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -197,7 +198,7 @@ function PlaceOnCanvas({ projectId, row, canvases }: PlaceOnCanvasProps): React.
       else if (outcome.status === 'refused') settle(false);
       else {
         const { nodeId } = outcome;
-        toast.success(t('spaces.webAnimation.placed', { name: canvas.name }), { action: { label: t('spaces.webAnimation.viewPlaced'), onClick: () => useCanvasRevealStore.getState().reveal(canvas.id, nodeId) } });
+        toast.success(withNames(t, 'spaces.webAnimation.placed', { name: canvas.name }), { action: { label: t('spaces.webAnimation.viewPlaced'), onClick: () => useCanvasRevealStore.getState().reveal(canvas.id, nodeId) } });
       }
     }, unreachable);
   }, [asset, controls.data, refetchControls, settle, projectId, row, userId, t]);
@@ -218,7 +219,7 @@ function PlaceOnCanvas({ projectId, row, canvases }: PlaceOnCanvasProps): React.
     <DropdownMenuContent side='top' align='end' sideOffset={BAR_MENU_OFFSET} className='w-max min-w-40 max-w-72'>
       <DropdownMenuLabel>{t('spaces.webAnimation.chooseCanvas')}</DropdownMenuLabel>
       {canvases.map((canvas) => <DropdownMenuItem key={canvas.id} data-testid={`motion-canvas-${canvas.id}`} onSelect={() => { setOpen(false); choose(canvas); }}>
-        <span className='truncate'>{canvas.name}</span>
+        <span dir='auto' className='truncate'>{canvas.name}</span>
       </DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
@@ -258,19 +259,19 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
       <BarButton testId='motion-details' label={t('spaces.webAnimation.details')} icon={DETAILS_ICON} />
     </PopoverTrigger>
     <PopoverContent side='top' align='end' sideOffset={BAR_MENU_OFFSET} className='flex w-80 flex-col gap-2 p-3 text-xs'>
-      <span className='break-words font-medium'>{webAnimationTitle(row, t)}</span>
+      <span dir='auto' className='break-words font-medium'>{webAnimationTitle(row, t)}</span>
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
         {/* A create or modification is headed by its prompt or instruction already; an export's heading is not its source. */}
         {row.kind === 'web_animation_export' && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.sourceLabel')}</dt>
-          <dd className='min-w-0 break-words'>{requestTitle(row.source, t)}</dd>
+          <dd dir='auto' className='min-w-0 break-words'>{requestTitle(row.source, t)}</dd>
         </>}
         <dt className='text-muted-foreground'>{t('timeline.webAnimation.usageLabel')}</dt>
         <dd>{t('timeline.webAnimation.usage', { credits: formatCredits(row.usageCredits, getLocale()) })}</dd>
         {base !== null && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.modifiedFromLabel')}</dt>
           <dd><Button type='button' variant={null} size={null} className='text-start underline' loading={baseReading} onClick={onOpenBase}>
-            {unresolvedOnBase > 0 ? t('spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : base.request}
+            {unresolvedOnBase > 0 ? withNames(t, 'spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : base.request}
           </Button></dd>
         </>}
       </dl>

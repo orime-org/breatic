@@ -5,11 +5,17 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 import { NodeHeader } from '@web/spaces/canvas/nodes/_shared/NodeHeader';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 describe('NodeHeader', () => {
   it('shows the name', () => {
     render(<NodeHeader modality='image' name='Hero shot' onRename={() => {}} />);
     expect(screen.getByTestId('node-header')).toHaveTextContent('Hero shot');
+  });
+
+  it('reads the name in the direction of its own words (inner#2466)', () => {
+    render(<NodeHeader modality='image' name='مشهد الميناء' onRename={() => {}} />);
+    expect(ownDirection(screen.getByTestId('node-header'), 'مشهد الميناء')).toEqual({ dir: 'auto', from: 'مشهد الميناء' });
   });
 
   it('falls back to the modality label when the name is blank', () => {

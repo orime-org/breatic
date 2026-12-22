@@ -30,6 +30,8 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<'input'>>(
   ({ className, type, ...props }, ref) => {
     return (
       <input
+        // The words follow their own direction; an address always runs left to right.
+        dir={type === 'email' || type === 'url' ? 'ltr' : 'auto'}
         type={type}
         className={cn(
           'flex h-[var(--control-height)] w-full rounded-chrome border border-border bg-transparent px-3 py-1 text-base transition-colors',

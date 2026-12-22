@@ -419,13 +419,13 @@ describe('the editor body (#1400)', () => {
     const words = lastEditedWords();
     expect(words.length).toBeGreaterThan(0);
     expect(editor).toHaveTextContent(words);
-    expect(within(editor).getByText(/Mei Tan/)).toHaveTextContent(words);
+    expect(within(editor).getByText(/Mei Tan/).parentElement).toHaveTextContent(words);
   });
 
   it('writes the last-edited time as a short date and time, without seconds', async () => {
     const m = await mount(WRITTEN);
     await open(m, WRITTEN);
-    const footer = within(screen.getByTestId('agent-instructions-editor')).getByText(/Mei Tan/);
+    const footer = within(screen.getByTestId('agent-instructions-editor')).getByText(/Mei Tan/).parentElement!;
     const at = new Date(WRITTEN.updatedAt!);
     const short = at.toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' });
     const withSeconds = at.toLocaleString(getLocale());

@@ -955,6 +955,7 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
         <MediaControlsPortal destination={floating && panelShown ? floatingActions : inlineActions} migrating={migratingActions} preserveFocus={bars.media.activity?.host === host}>{toolbar}</MediaControlsPortal>
         {editingCaption ? (
           <input
+            dir='auto'
             data-media-chrome={readOnly ? undefined : ''}
             ref={captionField}
             data-testid='doc-media-caption-input'

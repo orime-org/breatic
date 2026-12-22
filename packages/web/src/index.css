@@ -621,6 +621,20 @@ body {
     padding-bottom: 0.096em;
   }
 }
+@layer base {
+  /* An empty box has no letter to take a direction from, and would then run
+     left to right on a right-to-left page (inner#2466). */
+  [dir='auto']:placeholder-shown,
+  p[dir='auto']:has(> br:only-child) {
+    direction: inherit;
+  }
+  /* A name cut off on one line reads in its own direction and still starts on
+     the side its row starts on. Chromium knows only the prefixed value. */
+  .truncate[dir='auto'] {
+    text-align: match-parent;
+    text-align: -webkit-match-parent;
+  }
+}
 /* Empty-editor placeholder. The Placeholder extension only marks the empty
    paragraph — `data-placeholder` plus the `is-editor-empty` class — and
    something else has to draw it. That renderer used to be a chain of arbitrary
@@ -633,7 +647,7 @@ body {
 .ProseMirror .prompt-note + p.is-empty:last-child::before,
 .ProseMirror .dialogue-line > p.is-empty::before {
   content: attr(data-placeholder);
-  float: left;
+  float: inline-start;
   height: 0;
   pointer-events: none;
   color: var(--color-muted-foreground);

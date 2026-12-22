@@ -142,7 +142,7 @@ function OnSelectSwitches(): React.JSX.Element {
  * @returns The chord.
  */
 function Chord({ spec }: { spec: ShortcutSpec }): React.JSX.Element {
-  return <span className='tracking-widest'>{formatShortcut(spec)}</span>;
+  return <span dir='ltr' className='tracking-widest'>{formatShortcut(spec)}</span>;
 }
 
 /**
@@ -167,7 +167,7 @@ function GestureKeys({
   const modifiers = chord.slice(0, -word.length);
   return (
     <>
-      <span className='tracking-widest'>{modifiers}</span>
+      <span dir='ltr' className='tracking-widest'>{modifiers}</span>
       {modifiers.endsWith('+') ? word : ` ${word}`}
     </>
   );

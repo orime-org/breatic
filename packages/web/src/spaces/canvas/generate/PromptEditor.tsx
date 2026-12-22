@@ -14,6 +14,7 @@ import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { endKeptEditor, keptEditor } from '@web/spaces/canvas/kept-editors';
 import { useCollabCaretPresence } from '@web/features/collab-editor/use-collab-caret-presence';
@@ -599,7 +600,7 @@ const PromptEditorBody = React.forwardRef<
               DialogueParagraph.configure({ names: () => wiring.dialogueNames, voices: () => wiring.dialogueVoices }),
               DialogueLines.configure({ names: () => wiring.dialogueNames }),
             ]
-            : [SpeakerParagraph]),
+            : [SpeakerParagraph.configure({ HTMLAttributes: { dir: 'auto' } })]),
           Text,
           PromptNote,
           // The caret between two adjacent chips (no auto space — user
@@ -922,7 +923,7 @@ const PromptEditorBody = React.forwardRef<
               <span aria-hidden='true' className='pointer-events-none absolute' style={heldBack.hint.box} />
             </TooltipTrigger>
             <TooltipContent side='top' avoidCollisions={false}>
-              {t('canvas.generatePanel.optionalParagraphHint', { name: heldBack.hint.names })}
+              {withNames(t, 'canvas.generatePanel.optionalParagraphHint', { name: heldBack.hint.names })}
             </TooltipContent>
           </Tooltip>
         )}

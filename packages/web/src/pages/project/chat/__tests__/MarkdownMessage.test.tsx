@@ -6,6 +6,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 
 import { changeLocale } from '@web/i18n/locale-bootstrap';
 import { MarkdownMessage } from '@web/pages/project/chat/MarkdownMessage';
+import { ownDirection } from '@web/test-utils/own-direction';
+import { turnPageRightToLeft } from '@web/test-utils/right-to-left';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 
 function draw(content: string, streaming = false) {
@@ -426,3 +428,21 @@ describe('MarkdownMessage — scoping the footnote heading leaves the reply alon
   });
 });
 
+describe('MarkdownMessage — the direction of the reply (inner#2466)', () => {
+  it.each([
+    ['a paragraph', 'Hello there.\n\nمرحبا بك', 'مرحبا بك'],
+    ['a heading', 'Hello there.\n\n## المشهد الأول', 'المشهد الأول'],
+    ['a list item', '- first shot\n- اللقطة الثانية', 'اللقطة الثانية'],
+    ['a quote', 'He said:\n\n> أين كنت', 'أين كنت'],
+    ['a table cell', '| Shot | Place |\n| --- | --- |\n| one | الميناء |', 'الميناء'],
+  ])('%s follows its own words', (_, content, words) => {
+    draw(content);
+    expect(ownDirection(body(), words)).toEqual({ dir: 'auto', from: words });
+  });
+
+  it('runs a block of code left to right on a page that runs right to left', () => {
+    turnPageRightToLeft();
+    draw('مرحبا\n\n```\nمرحبا = 1;\n```');
+    expect(body().querySelector('pre code')?.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
+});

@@ -118,7 +118,7 @@ describe('invitation registration preview', () => {
     setup(`/register?invite=${TOKEN}`);
     await waitFor(() => expect(screen.getByLabelText('Email')).toHaveValue(INVITED_EMAIL));
     expect(preview).toHaveBeenCalledWith(TOKEN);
-    expect(screen.getByText(t('auth.register.invitedBanner', { inviterName: 'Ada', targetName: 'Film' }))).toBeInTheDocument();
+    expect(screen.getByText('Ada').parentElement).toHaveTextContent(t('auth.register.invitedBanner', { inviterName: 'Ada', targetName: 'Film' }));
   });
 
   it('allows another email and explains which address owns the invitation', async () => {

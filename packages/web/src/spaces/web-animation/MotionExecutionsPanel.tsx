@@ -107,7 +107,7 @@ interface RowTextProps {
 function RowText({ row, active }: RowTextProps): React.JSX.Element {
   const t = useTranslation();
   return <>
-    <span className='truncate text-xs font-medium'>{webAnimationTitle(row, t)}</span>
+    <span dir='auto' className='truncate text-xs font-medium'>{webAnimationTitle(row, t)}</span>
     <span className={cn('truncate text-2xs', active ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted')}>{rowSummary(row, t)}</span>
   </>;
 }

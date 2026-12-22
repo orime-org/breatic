@@ -167,6 +167,7 @@ function BindForm({ view }: { view: AccountReferral }): React.JSX.Element {
             <Input
               aria-label={t('membership.referral.heading')}
               autoComplete='off'
+              dir='ltr'
               value={value}
               placeholder={t('membership.referral.placeholder')}
               maxLength={REFERRAL_CODE_INPUT_MAX}

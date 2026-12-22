@@ -12,6 +12,7 @@ import type { useTranslation } from '@web/i18n/use-translation';
 import { formatCredits, setLocale, t as sharedT } from '@breatic/shared';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import type { LocaleTag } from '@web/test-utils/locale-catalogs';
+import { setApart } from '@web/test-utils/own-direction';
 
 /** A fake `t()` that interpolates `{name}` placeholders from a template map. */
 function fakeT(
@@ -483,5 +484,29 @@ describe('a membership notice names the tier as the membership page does (inner#
     } finally {
       setLocale('en');
     }
+  });
+});
+
+describe('the names in a notice', () => {
+  it.each([
+    [
+      'a person and a Project',
+      { type: 'access.role_upgrade_request', projectId: 'p', payload: { requesterUserId: 'u', projectId: 'p' } },
+      ['ليلى', 'فيلم الميناء'],
+    ],
+    [
+      'a person and a Space',
+      { type: 'annotation.mention', payload: { fromUserId: 'u', space: { name: 'لوحة القصة' }, target: { surface: 'canvas' } } },
+      ['ليلى', 'لوحة القصة'],
+    ],
+  ] as const)('are set apart from the words around them: %s (inner#2466)', (_, over, names) => {
+    const resolved = {
+      users: { u: { slug: 'layla', name: 'ليلى', deleted: true } },
+      studios: {},
+      projects: { p: { slug: 'harbour', name: 'فيلم الميناء', deleted: false } },
+    };
+    const { container } = render(<MemoryRouter>{notificationHeadline(makeNotification(over), resolved, sharedT)}</MemoryRouter>);
+    for (const name of names) expect(container).toHaveTextContent(name);
+    expect(setApart(container)).toEqual(names);
   });
 });

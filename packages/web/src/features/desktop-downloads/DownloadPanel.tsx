@@ -58,7 +58,7 @@ function CutText({ text, className }: { text: string; className: string }): Reac
   return (
     <Tooltip open={tip} onOpenChange={openTip}>
       <TooltipTrigger asChild>
-        <span ref={ref} className={className}>
+        <span ref={ref} dir='auto' className={className}>
           {text}
         </span>
       </TooltipTrigger>

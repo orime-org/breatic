@@ -43,3 +43,42 @@ export function renderSlottedText(
     ),
   );
 }
+
+/** The placeholders that carry words a user wrote: a name, a file, a request. */
+const USER_WORDS = new Set([
+  'actor', 'base', 'document', 'entity', 'file', 'filename', 'from', 'inviterName', 'message', 'name', 'note', 'oldSpaceName',
+  'other', 'project', 'space', 'spaceName', 'studio', 'targetName', 'to',
+]);
+
+/**
+ * A translated sentence whose user-written parts each stand in a `<bdi>`, so a
+ * name in another direction never reorders the words around it (inner#2466).
+ * A message that branches on one of these placeholders keeps `t()`: here it
+ * would branch on the marker.
+ * @param t - The translator.
+ * @param key - The message key.
+ * @param params - The message's parameters.
+ * @returns The sentence's words and names in order.
+ */
+export function withNames(
+  t: (key: string, params?: Record<string, string | number | Date>) => string,
+  key: string,
+  params: Readonly<Record<string, string | number>> = {},
+): React.ReactNode[] {
+  const names = Object.entries(params).filter(([name, value]) => USER_WORDS.has(name) && typeof value === 'string');
+  return renderSlottedText(
+    t(key, { ...params, ...Object.fromEntries(names.map(([name]) => [name, slotMarker(name)])) }),
+    Object.fromEntries(names.map(([name, value]) => [name, <bdi key={name}>{value}</bdi>])),
+  );
+}
+
+/**
+ * The words a sentence reads as on screen.
+ * @param sentence - What `renderSlottedText` or `withNames` built.
+ * @returns Its text.
+ */
+export function plainWords(sentence: React.ReactNode): string {
+  if (Array.isArray(sentence)) return sentence.map(plainWords).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(sentence)) return plainWords(sentence.props.children);
+  return typeof sentence === 'string' || typeof sentence === 'number' ? String(sentence) : '';
+}

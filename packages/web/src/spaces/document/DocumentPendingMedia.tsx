@@ -117,7 +117,7 @@ export const DocumentPendingMedia = React.memo(function DocumentPendingMedia({
           >
             {named && (
               <>
-                <span className='min-w-0 shrink-[100] truncate'>{name}</span>
+                <span dir='auto' className='min-w-0 shrink-[100] truncate'>{name}</span>
                 <span className='hidden shrink-0 @min-[16rem]:inline'> · </span>
               </>
             )}
@@ -126,7 +126,7 @@ export const DocumentPendingMedia = React.memo(function DocumentPendingMedia({
         ) : (
           <>
             {named && (
-              <span data-testid='doc-pending-name' className='min-w-16 flex-1 truncate text-foreground'>
+              <span dir='auto' data-testid='doc-pending-name' className='min-w-16 flex-1 truncate text-foreground'>
                 {name}
               </span>
             )}

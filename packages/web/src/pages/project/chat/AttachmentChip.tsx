@@ -83,7 +83,7 @@ function AttachmentChipInner({
       ) : (
         <AttachmentKindIcon type={type} />
       )}
-      <span className='truncate'>{attachmentLabel(t, { name, type, chip })}</span>
+      <span dir='auto' className='truncate'>{attachmentLabel(t, { name, type, chip })}</span>
       {status === 'failed' && failure ? (
         <span className='shrink-0'>{t('chat.composer.attachmentFailed', { reason: failure })}</span>
       ) : null}
@@ -236,7 +236,7 @@ function NodeRows({ rows, more }: { rows: PreviewRow[]; more: number }): React.J
                 <Icon className='h-3.5 w-3.5' aria-hidden='true' />
               </span>
             )}
-            <span className='truncate text-xs text-popover-foreground'>{row.name}</span>
+            <span dir='auto' className='truncate text-xs text-popover-foreground'>{row.name}</span>
           </div>
         );
       })}

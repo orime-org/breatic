@@ -50,7 +50,7 @@ const AnnotationItem = React.memo(function AnnotationItem({ item, author, active
     className={cn('group/row flex w-full gap-2 px-3 py-2 text-start hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
     <span className={cn('mt-0.5 w-10 shrink-0 text-2xs tabular-nums', secondary)}>{formatMotionTime(item.anchor.timeSeconds)}</span>
     <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>{threadSummary(item.thread)}</span>
+      <span dir='auto' className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>{threadSummary(item.thread)}</span>
       {details !== '' && <span className={cn('truncate text-2xs', secondary)}>{details}</span>}
     </span>
   </Button>;
@@ -77,7 +77,7 @@ const SendingItem = React.memo(function SendingItem({ item, active, onOpen }: Se
     className={cn('flex w-full gap-2 px-3 py-2 text-start hover-enabled:bg-accent', active && 'bg-accent-strong hover-enabled:bg-accent-strong')}>
     <span className='mt-0.5 w-10 shrink-0 text-2xs tabular-nums text-muted-foreground'>{formatMotionTime(item.anchor.timeSeconds)}</span>
     <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <span className={cn('line-clamp-2 text-xs', status === 'sending' && 'opacity-60')}>{text}</span>
+      <span dir='auto' className={cn('line-clamp-2 text-xs', status === 'sending' && 'opacity-60')}>{text}</span>
       <span className={cn('text-2xs', status === 'failed' ? 'text-status-error-foreground' : 'text-muted-foreground')}>{t(status === 'failed' ? 'annotationSend.failed' : 'annotationSend.sending')}</span>
     </span>
   </Button>;

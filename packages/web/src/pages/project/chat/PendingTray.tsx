@@ -113,7 +113,7 @@ function PendingTrayInner({ items, awaiting, blocked, ownKey = null, capNote, bu
                     ))}
                   </div>
                 ) : null}
-                <div className='line-clamp-2 break-words text-sm'>{item.words}</div>
+                <div dir='auto' className='line-clamp-2 break-words text-sm'>{item.words}</div>
               </div>
               <TrayButton
                 label={t('chat.waiting.retract')}

@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 import { Button } from '@web/components/ui/button';
@@ -221,7 +222,7 @@ export function MembersModal({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmRemove
-                ? t('members.modal.removeConfirmBody', {
+                ? withNames(t, 'members.modal.removeConfirmBody', {
                   name: confirmRemove.name,
                 })
                 : ''}
@@ -338,7 +339,7 @@ function TransferOwnershipSection({
     try {
       await projectsApi.transferOwner(projectId, selected);
       const name = candidates.find((c) => c.userId === selected)?.name ?? '';
-      toast.success(t('members.modal.transferSuccess', { name }));
+      toast.success(withNames(t, 'members.modal.transferSuccess', { name }));
       setExpanded(false);
       setSelected('');
       // The section flips to its pending state off this read.
@@ -395,7 +396,7 @@ function TransferOwnershipSection({
         >
           <span>
             {recipientName
-              ? t('members.modal.transferPending', { name: recipientName })
+              ? withNames(t, 'members.modal.transferPending', { name: recipientName })
               : t('members.modal.transferPendingUnnamed')}
           </span>
           <span data-testid='members-modal-transfer-expiry'>
@@ -498,10 +499,10 @@ function ModalMemberRow({
         size='md'
       />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='truncate text-sm font-medium text-foreground'>
-          {member.name}
+        <span className='flex items-baseline gap-1 text-sm font-medium text-foreground'>
+          <span dir='auto' className='min-w-0 truncate'>{member.name}</span>
           {isMe ? (
-            <span className='ms-1 text-xs text-muted-foreground'>
+            <span className='shrink-0 text-xs text-muted-foreground'>
               {t('members.modal.isMe')}
             </span>
           ) : null}

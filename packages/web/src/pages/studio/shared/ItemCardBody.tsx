@@ -53,7 +53,7 @@ export function ItemCardBody({
         )}
       </div>
       <div className='flex flex-col gap-1 px-3 pb-3 pt-2.5'>
-        <div className='truncate text-sm font-medium'>{name}</div>
+        <div dir='auto' className='truncate text-sm font-medium'>{name}</div>
         {subtitle !== undefined ? (
           <div
             data-testid='item-card-subtitle'

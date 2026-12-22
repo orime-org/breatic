@@ -10,6 +10,7 @@ import type { UploadFailure } from '@web/data/upload/media-upload';
 import { isNodeLocked, setNodeExtractedText } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
 import { checkAdd } from '@web/data/yjs/space-write';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { checkFileAdmission, fileToNodeSpec, fillNodeFromFile, refusedFormatParams, type UploadNodeSpec } from '@web/spaces/canvas/canvas-upload';
 import { fillActionOf } from '@web/spaces/canvas/node-activity';
@@ -61,7 +62,7 @@ export function failUploadIntoNode(target: Pick<UploadTarget, 'projectId' | 'spa
     });
     return;
   }
-  toast[plan.severity](t(plan.toastKey, { filename: file.name, ...refusedFormatParams(file) }));
+  toast[plan.severity](withNames(t, plan.toastKey, { filename: file.name, ...refusedFormatParams(file) }));
   if (plan.keepFileFor !== undefined) stashRetryFile(projectId, spaceId, plan.keepFileFor, file, tag);
 }
 

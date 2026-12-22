@@ -42,6 +42,7 @@ import type { Member } from '@web/data/api/members';
 import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { toast } from '@web/lib/toast';
+import { ownDirection, setApart } from '@web/test-utils/own-direction';
 
 /**
  * Render the modal inside a fresh QueryClientProvider. The modal invalidates
@@ -170,6 +171,21 @@ describe('MembersModal', () => {
     expect(
       screen.getByTestId('members-modal-remove-confirm-action'),
     ).toBeInTheDocument();
+  });
+
+  it('reads a name in its own direction, and sets it apart in the question about removing (inner#2466)', async () => {
+    const user = userEvent.setup();
+    act(() => {
+      useUIStore.getState().setActiveOverlayId('members-modal');
+    });
+    renderModal(
+      <MembersModal projectId='p1' members={[REAL_MEMBERS[0]!, { ...REAL_MEMBERS[1]!, name: 'ليلى' }]} currentUserId='u-a' />,
+    );
+    expect.soft(ownDirection(screen.getByTestId('members-modal'), 'ليلى')).toEqual({ dir: 'auto', from: 'ليلى' });
+    await user.click(screen.getByTestId('members-modal-remove-u-b'));
+    const confirm = screen.getByTestId('members-modal-remove-confirm');
+    expect(confirm).toHaveTextContent('ليلى will lose access to this project. This cannot be undone.');
+    expect(setApart(confirm)).toEqual(['ليلى']);
   });
 
   it('owner row has Owner label, non-owner rows have role select', () => {

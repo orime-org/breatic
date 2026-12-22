@@ -46,7 +46,7 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
   const entries = useQueuedAnnotations(group);
   const me = useCurrentUserStore((s) => s.user);
   const name = me?.name ?? '';
-  const lead = React.useCallback(() => <span className='truncate font-medium'>{name}</span>, [name]);
+  const lead = React.useCallback(() => <span dir='auto' className='truncate font-medium'>{name}</span>, [name]);
   const close = React.useCallback((): void => onOpen(null), [onOpen]);
   useEscapeInSpace(entries.some((entry) => entry.id === openId), close);
   if (entries.length === 0) return null;

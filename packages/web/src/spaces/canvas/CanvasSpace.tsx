@@ -34,6 +34,7 @@ import { DirectionRegion } from '@web/components/DirectionRegion';
 import { useEditRight, useEditRightLost } from '@web/lib/edit-right';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
+import { renderSlottedText, slotMarker, withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
@@ -2721,8 +2722,11 @@ function CanvasSpaceInner({
         landed = nodesLandedBy(projectId, spaceId, card);
         const stopped = landed.size === 0 ? conflicts : conflictsPressedAgain(proposal, conflicts, landed);
         if (stopped.length > 0) {
-          const said = stopped.map((one) => t(`chat.proposal.conflict.${one.reason}`, { name: one.name }));
-          toast.warning(t('chat.proposal.conflicted', { list: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(said) }));
+          const list = new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(stopped.map((_, i) => slotMarker(String(i))));
+          toast.warning(renderSlottedText(
+            t('chat.proposal.conflicted', { list }),
+            Object.fromEntries(stopped.map((one, i) => [i, withNames(t, `chat.proposal.conflict.${one.reason}`, { name: one.name })])),
+          ));
           settle('conflict');
           return;
         }

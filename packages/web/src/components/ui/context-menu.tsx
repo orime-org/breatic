@@ -180,6 +180,7 @@ ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName;
 
 const ContextMenuShortcut = ({
   className,
+  children,
   ...props
 }: React.HTMLAttributes<HTMLSpanElement>) => (
   <span
@@ -188,7 +189,10 @@ const ContextMenuShortcut = ({
       className,
     )}
     {...props}
-  />
+  >
+    {/* The keys of a chord read left to right in every language. */}
+    <bdi dir='ltr'>{children}</bdi>
+  </span>
 );
 ContextMenuShortcut.displayName = 'ContextMenuShortcut';
 

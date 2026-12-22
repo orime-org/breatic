@@ -140,7 +140,7 @@ export function RailStudioGroup({
                       avatarUrl={studio.avatarUrl}
                       size='xs'
                     />
-                    <span className='flex-1 truncate'>{studio.name}</span>
+                    <span dir='auto' className='flex-1 truncate'>{studio.name}</span>
                   </Link>
                 </li>
               ))}

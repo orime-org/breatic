@@ -33,6 +33,7 @@ import {
 import { CreditChip } from '@web/components/CreditChip';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { usePendingKeys } from '@web/lib/use-pending-keys';
 import { asFiniteCredits } from '@web/lib/as-finite-credits';
@@ -480,7 +481,7 @@ export function ProjectActivityButton({
                     ) : null}
                     <div className='flex min-w-0 flex-1 flex-col gap-1'>
                       <p className='text-sm leading-relaxed text-foreground'>
-                        {t(msg.key, msg.params)}
+                        {withNames(t, msg.key, msg.params)}
                       </p>
                       <div className='flex items-center justify-between gap-2'>
                         <span className='text-2xs tabular-nums text-muted-foreground'>

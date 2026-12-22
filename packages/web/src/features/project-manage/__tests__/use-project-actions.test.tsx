@@ -19,6 +19,7 @@ vi.mock('@web/lib/toast', () => ({
 }));
 
 import { projectsApi } from '@web/data/api';
+import { plainWords } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { ApiException } from '@web/data/api/types';
 import { studioProjectsListKey } from '@web/data/api/projects';
@@ -71,7 +72,7 @@ describe('useProjectActions', () => {
     act(() => result.current.duplicate());
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('Duplicated as “Copy of Alley”'),
+      expect(plainWords(vi.mocked(toast.success).mock.calls[0]?.[0] as React.ReactNode)).toBe('Duplicated as “Copy of Alley”'),
     );
   });
 

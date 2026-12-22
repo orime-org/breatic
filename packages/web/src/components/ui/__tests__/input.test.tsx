@@ -56,3 +56,20 @@ describe('Input', () => {
     expect(captured).toBeInstanceOf(HTMLInputElement);
   });
 });
+
+describe('Input — the direction of what is typed in it (inner#2466)', () => {
+  it.each([
+    ['a name or a search', undefined, 'مشروع الفيلم', 'auto'],
+    ['a name in a box that says it is text', 'text', 'مشروع الفيلم', 'auto'],
+    ['an e-mail address', 'email', 'layla@example.com', 'ltr'],
+    ['a web address', 'url', 'https://example.com', 'ltr'],
+  ] as const)('%s', (_, type, value, dir) => {
+    render(<Input type={type} defaultValue={value} data-testid='input' />);
+    expect(screen.getByTestId('input')).toHaveAttribute('dir', dir);
+  });
+
+  it('takes the direction a caller gives, for a code typed in a text box', () => {
+    render(<Input dir='ltr' defaultValue='ABCD-1234' data-testid='input' />);
+    expect(screen.getByTestId('input')).toHaveAttribute('dir', 'ltr');
+  });
+});

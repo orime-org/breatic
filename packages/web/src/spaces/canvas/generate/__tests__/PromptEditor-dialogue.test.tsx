@@ -22,6 +22,8 @@ import { yUndoPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
 
+import { ownDirection } from '@web/test-utils/own-direction';
+
 /** The slice of a TipTap editor these cases drive. */
 interface LiveEditor {
   view: {
@@ -488,3 +490,15 @@ function chipsOf(editor: LiveEditor): number {
   });
   return count;
 }
+
+describe('the direction of a dialogue line (inner#2466)', () => {
+  it('follows the line\'s own words, not its speaker\'s name', async () => {
+    const lines = ['أين كنت؟', 'On the roof.'];
+    const fragment = legacyPrompt(lines);
+    await mount(fragment, NAMES);
+    const box = screen.getByTestId('generate-prompt-editor');
+    await waitFor(() => expect(box.querySelectorAll('.dialogue-line')).toHaveLength(2));
+    for (const line of lines) expect(ownDirection(box, line)).toEqual({ dir: 'auto', from: line });
+    expect(fragment.toString()).not.toContain('dir=');
+  });
+});

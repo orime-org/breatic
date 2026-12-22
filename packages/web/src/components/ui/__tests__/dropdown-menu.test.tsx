@@ -34,7 +34,7 @@ describe('the mark at the right end of a menu row', () => {
         <DropdownMenuTrailing>298,352.65</DropdownMenuTrailing>
       </>,
     );
-    expect(screen.getByText('⌘C').className).toContain('tracking-widest');
+    expect(screen.getByText('⌘C').parentElement?.className).toContain('tracking-widest');
     expect(screen.getByText('298,352.65').className).not.toContain('tracking-widest');
   });
 
@@ -42,9 +42,15 @@ describe('the mark at the right end of a menu row', () => {
     // The shortcut is built from the plain mark, so the eleven places that
     // render it keep what they had when the two were separate spans.
     render(<DropdownMenuShortcut>⌘C</DropdownMenuShortcut>);
-    const cls = screen.getByText('⌘C').className;
+    const cls = screen.getByText('⌘C').parentElement?.className;
     for (const token of ['ms-auto', 'text-xs', 'text-muted-foreground']) {
       expect(cls).toContain(token);
     }
+  });
+
+  it('reads the keys of a shortcut from left to right on every page', () => {
+    // On a right-to-left page the bare text ⌘C would read C⌘.
+    render(<div dir='rtl'><DropdownMenuShortcut>⌘C</DropdownMenuShortcut></div>);
+    expect(screen.getByText('⌘C')).toHaveAttribute('dir', 'ltr');
   });
 });

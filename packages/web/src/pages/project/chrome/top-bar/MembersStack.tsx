@@ -13,6 +13,7 @@ import {
   PopoverTrigger,
 } from '@web/components/ui/popover';
 import { Separator } from '@web/components/ui/separator';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { useUIStore } from '@web/stores';
@@ -94,19 +95,6 @@ export const MembersStack = React.forwardRef<
   const setActiveOverlayId = useUIStore((s) => s.setActiveOverlayId);
   const followedUserId = useFollowStore((s) => s.targetUserId);
   const titleId = React.useId();
-
-  /**
-   * What pressing View on a member says when they are following someone here.
-   * @param member - The row's member.
-   * @returns The notice, or null when the member follows nobody here.
-   */
-  const busyNotice = (member: Member): string | null => {
-    const other = followTargets.get(member.userId);
-    if (other === undefined) return null;
-    return other === 'you'
-      ? t('members.follow.busyYou', { name: member.name })
-      : t('members.follow.busy', { name: member.name, other: other.name });
-  };
 
   const openManage = React.useCallback((): void => {
     setOpen(false);
@@ -217,7 +205,7 @@ export const MembersStack = React.forwardRef<
                 isMe={currentUserId !== undefined && m.userId === currentUserId}
                 online={onlineUserIds.has(m.userId)}
                 followed={followedUserId === m.userId}
-                busyNotice={busyNotice(m)}
+                follows={followTargets.get(m.userId)}
                 onFollowChanged={close}
               />
             </li>
@@ -254,7 +242,7 @@ interface MemberRowProps {
   isMe: boolean;
   online: boolean;
   followed: boolean;
-  busyNotice: string | null;
+  follows: FollowOther | undefined;
   onFollowChanged: () => void;
 }
 
@@ -269,22 +257,24 @@ interface MemberRowProps {
  * @param root0.isMe - Whether this row is the current user (annotates the name, no View).
  * @param root0.online - Whether the member is connected to this project.
  * @param root0.followed - Whether this user is following the member.
- * @param root0.busyNotice - Whom the member is following, said instead of following them; null when they follow nobody.
+ * @param root0.follows - Whom the member is following here, said instead of following them.
  * @param root0.onFollowChanged - Called once View started following the member or Stop ended it.
  * @returns the popover member row.
  */
-function MemberRow({ member, isMe, online, followed, busyNotice, onFollowChanged }: MemberRowProps): React.JSX.Element {
+function MemberRow({ member, isMe, online, followed, follows, onFollowChanged }: MemberRowProps): React.JSX.Element {
   const t = useTranslation();
   const { userId, name } = member;
   // Following is one level deep: a member who is following someone is not followed.
   const follow = React.useCallback((): void => {
-    if (busyNotice !== null) {
-      toast.warning(busyNotice);
+    if (follows !== undefined) {
+      toast.warning(follows === 'you'
+        ? withNames(t, 'members.follow.busyYou', { name })
+        : withNames(t, 'members.follow.busy', { name, other: follows.name }));
       return;
     }
     useFollowStore.getState().start(userId, name);
     onFollowChanged();
-  }, [userId, name, busyNotice, onFollowChanged]);
+  }, [t, userId, name, follows, onFollowChanged]);
   const unfollow = React.useCallback((): void => {
     stopFollowing('button');
     onFollowChanged();
@@ -299,7 +289,7 @@ function MemberRow({ member, isMe, online, followed, busyNotice, onFollowChanged
       />
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <span className='flex items-center gap-1.5 text-sm text-foreground'>
-          <span className='min-w-0 truncate'>{member.name}</span>
+          <span dir='auto' className='min-w-0 truncate'>{member.name}</span>
           {isMe ? (
             <span className='text-xs text-muted-foreground'>
               {t('members.popover.isMe')}
@@ -351,9 +341,9 @@ function MemberRow({ member, isMe, online, followed, busyNotice, onFollowChanged
         <Button
           variant='outline'
           size='compact'
-          className={cn('shrink-0 gap-1 text-xs', busyNotice !== null && 'opacity-50')}
+          className={cn('shrink-0 gap-1 text-xs', follows !== undefined && 'opacity-50')}
           icon={<Eye className='size-3.5' />}
-          aria-disabled={busyNotice !== null || undefined}
+          aria-disabled={follows !== undefined || undefined}
           onClick={follow}
           data-testid={`members-follow-${member.id}`}
         >

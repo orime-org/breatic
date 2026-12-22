@@ -116,7 +116,8 @@ describe('every kind gets its own words', () => {
       makeView({ kind, ...extra }),
     );
     setup();
-    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    // The names in it stand in elements of their own, so the sentence is read whole.
+    await waitFor(() => expect(document.body).toHaveTextContent(sentence));
   });
 
   it('names the role in Title Case, not the raw column value', async () => {

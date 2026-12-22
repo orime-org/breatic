@@ -21,6 +21,7 @@ import {
   expectGappedList,
   expectStandaloneRow,
 } from '@web/test-utils/list-rows';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 
 /**
@@ -83,6 +84,13 @@ describe('SpaceDrawer', () => {
     await user.click(screen.getByTestId('space-drawer-trigger'));
     expect(screen.getByTestId('space-drawer')).toBeInTheDocument();
     expect(screen.getByTestId('space-drawer-row-sp-1')).toBeInTheDocument();
+  });
+
+  it('reads each name in the direction of its own words (inner#2466)', async () => {
+    const user = userEvent.setup();
+    setup({ spaces: [{ ...SPACE, name: 'لوحة القصة' }, SIBLING] });
+    await user.click(screen.getByTestId('space-drawer-trigger'));
+    expect(ownDirection(screen.getByTestId('space-drawer-row-sp-1'), 'لوحة القصة')).toEqual({ dir: 'auto', from: 'لوحة القصة' });
   });
 
   it('opens the delete-confirm AlertDialog from the row menu', async () => {

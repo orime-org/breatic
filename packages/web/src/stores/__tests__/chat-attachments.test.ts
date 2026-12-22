@@ -25,6 +25,7 @@ import {
   type TrayItem,
   trayNoticeText,
 } from '@web/stores/chat-attachments';
+import { plainWords } from '@web/lib/slotted-text';
 
 /**
  * The last warning the user was shown.
@@ -65,7 +66,7 @@ describe('media format refusal notices', () => {
     setLocale(locale);
     try {
       const formats = uploadableFormatList('image');
-      const message = trayNoticeText({ key: 'unsupportedMedia', filename: 'vector.svg', kind: 'image', formats });
+      const message = plainWords(trayNoticeText({ key: 'unsupportedMedia', filename: 'vector.svg', kind: 'image', formats }));
       expect(message).toContain('vector.svg');
       expect(message).toContain(formats);
       expect(message).not.toMatch(/\{(?:filename|formats|kind)\}|undefined|canvas\.upload/);

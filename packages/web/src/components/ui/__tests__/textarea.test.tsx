@@ -57,3 +57,15 @@ describe('Textarea', () => {
     expect(screen.getByTestId('ta').className).toContain('aria-invalid:border-status-error-foreground');
   });
 });
+
+describe('Textarea — the direction of what is typed in it (inner#2466)', () => {
+  it('follows the words, line by line', () => {
+    render(<Textarea defaultValue='مرحبا' data-testid='ta' />);
+    expect(screen.getByTestId('ta')).toHaveAttribute('dir', 'auto');
+  });
+
+  it('takes the direction a caller gives, for source code', () => {
+    render(<Textarea dir='ltr' defaultValue='x^2' data-testid='ta' />);
+    expect(screen.getByTestId('ta')).toHaveAttribute('dir', 'ltr');
+  });
+});

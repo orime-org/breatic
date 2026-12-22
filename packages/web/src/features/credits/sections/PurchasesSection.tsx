@@ -28,6 +28,7 @@ import { useCreditsPaging } from '@web/features/credits/use-credits-paging';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { formatLocalDay } from '@web/lib/format-day';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { paymentHistoryKey } from '@web/features/credits/account-reads';
 import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
@@ -262,7 +263,7 @@ const PurchaseLine = React.memo(function PurchaseLine({
           : REFUND_LIFECYCLES.has(purchase.lifecycle)
             ? t(`credits.lifecycle.${purchase.lifecycle}`)
             : purchase.designatedStudioName !== null
-              ? t('credits.assignedTo', {
+              ? withNames(t, 'credits.assignedTo', {
                 studio: purchase.designatedStudioName,
               })
               : purchase.lifecycle === 'depleted'

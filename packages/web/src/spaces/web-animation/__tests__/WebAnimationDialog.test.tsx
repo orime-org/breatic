@@ -59,7 +59,9 @@ describe('the Modify dialog', () => {
     show(MODIFY, baseRow);
     const card = screen.getByTestId('web-animation-base');
     // The quoted request on its own line, the original-stays note on a muted line below it, with no doubled stop.
-    expect(within(card).getByText(t('spaces.webAnimation.dialog.modifyDescription', { base: 'Gold dot along an arc' }))).toHaveClass('text-foreground');
+    const request = within(card).getByText('Gold dot along an arc').parentElement;
+    expect(request).toHaveTextContent(t('spaces.webAnimation.dialog.modifyDescription', { base: 'Gold dot along an arc' }));
+    expect(request).toHaveClass('text-foreground');
     expect(within(card).getByText(t('spaces.webAnimation.dialog.modifyKeepsOriginal'))).toHaveClass('text-muted-foreground');
     const player = screen.getByTestId('base-player');
     expect(player).toHaveAttribute('data-source', BASE_SOURCE);

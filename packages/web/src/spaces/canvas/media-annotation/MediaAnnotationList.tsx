@@ -94,7 +94,7 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
       <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
         {when !== null ? <span className={cn('text-2xs tabular-nums', secondary)}>{when}</span> : null}
         {active ? null : (
-          <span className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
+          <span dir='auto' className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>
             {threadSummary(item.thread)}
           </span>
         )}

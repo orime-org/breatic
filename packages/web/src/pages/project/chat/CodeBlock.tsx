@@ -35,7 +35,7 @@ export function CodeBlock({
 
   return (
     <div className='group/code relative'>
-      <pre ref={block} {...rest}>
+      <pre dir='ltr' ref={block} {...rest}>
         {children}
       </pre>
       <span className='absolute inset-e-2 top-2 inline-flex'>

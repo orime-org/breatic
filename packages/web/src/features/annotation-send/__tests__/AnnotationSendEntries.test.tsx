@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import type { QueuedAnnotation } from '@web/stores/annotation-send-queue';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 const SENDING = {
   id: 'q1', group: 'g', text: 'crop tighter', status: 'sending', write: {},
@@ -19,6 +20,12 @@ describe('AnnotationSendEntry looks (inner#2291 visual review)', () => {
     const status = screen.getByText(t('annotationSend.sending'));
     expect(words.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.parentElement!.textContent).toContain('Ada');
+  });
+
+  it('reads each line in the direction of its own words (inner#2466)', () => {
+    const lines = ['راجع الإضاءة', 'and the sound'];
+    const { container } = render(<AnnotationSendEntry entry={{ ...SENDING, text: lines.join('\n') }} />);
+    for (const line of lines) expect(ownDirection(container, line)).toEqual({ dir: 'auto', from: line });
   });
 
   it('keeps the status in the header row without a byline', () => {

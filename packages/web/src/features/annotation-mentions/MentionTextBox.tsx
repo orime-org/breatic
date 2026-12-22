@@ -152,7 +152,7 @@ function boxRules(live: React.RefObject<Wiring>, allowMentions: boolean, keepLis
     renderItem: (member) => (
       <span className='flex min-w-0 items-center gap-2'>
         <StudioAvatar name={member.name} type='personal' avatarUrl={member.avatarUrl ?? null} size='xs' data-testid='mention-member-avatar' />
-        <span data-mention-name='' className='min-w-0 truncate'>{member.name}</span>
+        <span dir='auto' data-mention-name='' className='min-w-0 truncate'>{member.name}</span>
         {/* The name keeps the room: when both do not fit, the handle gives way first. */}
         {member.handle ? <span data-mention-handle='' className='ms-auto min-w-0 shrink-[4] truncate ps-2 text-xs text-muted-foreground'>@{member.handle}</span> : null}
       </span>
@@ -250,7 +250,7 @@ export function MentionTextBox(props: MentionTextBoxProps): React.JSX.Element {
   const [editor] = React.useState(() => new Editor({
     extensions: [
       Document,
-      Paragraph,
+      Paragraph.configure({ HTMLAttributes: { dir: 'auto' } }),
       Text,
       UndoRedo,
       MentionNode,

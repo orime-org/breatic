@@ -104,7 +104,7 @@ const MonitorCard = React.memo(function MonitorCard({ camera, active, canEdit, s
     </Tooltip>
     <div className={DIRECTOR_ROW}>
       <span className='grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-2xs text-background'>{camera.number}</span>
-      <span className='min-w-0 flex-1 truncate'>{camera.name}</span>
+      <span dir='auto' className='min-w-0 flex-1 truncate'>{camera.name}</span>
       <span className='shrink-0 tabular-nums text-muted-foreground'>{`${Number(camera.focalLength.toFixed(1))}mm · ${camera.frame === 'Free' ? camera.freeRatio.toFixed(2) : camera.frame}`}</span>
       {camera.locked ? lockIcon : null}
       <DropdownMenu>
@@ -179,7 +179,7 @@ export const SceneDirectorPanel = React.memo(function SceneDirectorPanel(props: 
             <div className={DIRECTOR_ROW}>
               <Button variant={null} size={null} className='flex min-w-0 flex-1 items-center gap-2 self-stretch text-start text-xs font-normal' onClick={() => session.select(light.id, false)}>
                 <span className='size-3 shrink-0 rounded-full border border-swatch-border' style={{ backgroundColor: light.color }} />
-                <span className='min-w-0 flex-1 truncate'>{light.name}</span>
+                <span dir='auto' className='min-w-0 flex-1 truncate'>{light.name}</span>
                 <span className='shrink-0 text-muted-foreground'>{t(`spaces.threeD.director.${LIGHT_LABEL[light.model.type]}`)}</span>
               </Button>
               <label id={`${ids}-${light.id}-shadow`} htmlFor={`${ids}-${light.id}-shadow-switch`} className='shrink-0 text-muted-foreground'>{t('spaces.threeD.castShadow')}</label>

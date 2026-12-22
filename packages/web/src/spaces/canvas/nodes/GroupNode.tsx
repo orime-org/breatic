@@ -132,6 +132,7 @@ export const GroupNode = React.memo(function GroupNode({
           <NodeOccupantTags userIds={occupants} indentPx={0} />
           {editing ? (
             <input
+              dir='auto'
               autoComplete='off'
               ref={inputRef}
               data-testid='group-name-input'
@@ -152,6 +153,7 @@ export const GroupNode = React.memo(function GroupNode({
           ) : (
             <div
               data-testid='group-name'
+              dir='auto'
               onDoubleClick={startEdit}
               // Selected groups deepen/brighten their name (same rule as node
               // names, canvas-nodes design §5.1) so the active group reads at a

@@ -165,6 +165,7 @@ export function TitleEditable({
   if (editing) {
     return (
       <input
+        dir='auto'
         autoComplete='off'
         ref={inputRef}
         value={draft}
@@ -200,6 +201,7 @@ export function TitleEditable({
         className='inline-block min-w-0 truncate align-middle text-sm font-medium'
         style={sharedStyle}
         data-testid='title-display'
+        dir='auto'
         title={shown}
       >
         {shown}
@@ -224,6 +226,7 @@ export function TitleEditable({
       className='inline-block min-w-0 cursor-text truncate align-middle text-sm font-medium outline-none hover:bg-accent'
       style={sharedStyle}
       data-testid='title-display'
+      dir='auto'
       title={shown}
     >
       {shown}

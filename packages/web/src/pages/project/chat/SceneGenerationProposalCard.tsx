@@ -100,7 +100,7 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
           ? <CreditLine text={costText} detail={costDetail} testId='scene-proposal-cost' className='ms-auto' />
           : <span className='ms-auto tabular-nums text-muted-foreground'>{costText}</span>}
       </div>
-      {proposal.mode === 't23d' ? <p className='whitespace-pre-wrap break-words text-foreground'>{proposal.prompt ?? ''}</p>
+      {proposal.mode === 't23d' ? <p dir='auto' className='[unicode-bidi:plaintext] whitespace-pre-wrap break-words text-foreground'>{proposal.prompt ?? ''}</p>
         : <div className='flex items-center gap-1.5'>{proposal.images.map((image) => <HoverPreview key={image.assetId} kind='image' src={image.url}>
           <span className='inline-flex shrink-0'><img src={image.url} alt='' className='size-7 rounded-content-xs object-cover' /></span>
         </HoverPreview>)}</div>}

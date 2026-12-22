@@ -12,6 +12,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { ModelImportPreview } from '@web/spaces/three-d/ModelImportPreview';
 import type { ModelImportController } from '@web/spaces/three-d/model-import-controller';
@@ -76,7 +77,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
   const error = snapshot.error;
   const uploadFailure = failedUpload ? snapshot.uploadFailure : null;
   const errorText = error instanceof ModelImportError ? t(importErrorKey(error.code))
-    : uploadFailure ? t(uploadFailure.key, uploadFailure.params) : t('spaces.threeD.importModel.errorLoad');
+    : uploadFailure ? withNames(t, uploadFailure.key, uploadFailure.params) : t('spaces.threeD.importModel.errorLoad');
   const retryable = failedUpload && (uploadFailure?.retryable ?? true);
   // A check that failed outside the model content can succeed on the same retained collection.
   const retryCheck = snapshot.phase === 'failed' && prepared === null && error !== null && !(error instanceof ModelImportError) && snapshot.files.length > 0;

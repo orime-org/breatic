@@ -18,6 +18,7 @@ const Textarea = React.forwardRef<
 >(({ className, ...props }, ref) => {
   return (
     <textarea
+      dir='auto'
       className={cn(
         'flex min-h-[60px] w-full rounded-chrome border border-border bg-transparent px-3 py-2 text-base',
         'placeholder:text-muted-foreground',

@@ -252,7 +252,7 @@ function ProjectRow({ project, columns }: { project: ContainerProject; columns: 
           {project.copying ? (
             <>
               {/* Two tight lines keep the row at the height of its one-line neighbours, so nothing moves when it is done. */}
-              <span className='block truncate leading-4'>{project.name}</span>
+              <span dir='auto' className='block truncate leading-4'>{project.name}</span>
               <span className='block truncate text-xs font-normal leading-3 text-muted-foreground'>{t('studio.container.card.copying')}</span>
             </>
           ) : project.name}

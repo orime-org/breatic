@@ -147,6 +147,7 @@ export default function LoginPage(): React.JSX.Element {
           <span className='text-xs text-muted-foreground'>{t('auth.referral.googleOnly')}</span>
         </div>
         <Input
+          dir='ltr'
           id='login-referral'
           autoComplete='off'
           maxLength={REFERRAL_CODE_INPUT_MAX}

@@ -333,7 +333,8 @@ function Entry({
         </div>
         {editing === null || !canEdit ? (
           <div
-            className={`mt-0.5 whitespace-pre-wrap break-words text-sm ${
+            dir='auto'
+            className={`mt-0.5 [unicode-bidi:plaintext] whitespace-pre-wrap break-words text-sm ${
             shortened ? FOLDED_LINE_CLAMP : ''
           }`}
           >
@@ -368,7 +369,7 @@ export function useSentAsMe(): Required<Pick<React.ComponentProps<typeof Annotat
   const name = me?.name ?? t('spaces.document.comment.unknownAuthor');
   const avatarUrl = me?.avatarUrl ?? null;
   return React.useMemo(() => ({
-    lead: () => <span className='min-w-0 truncate font-medium'>{name}</span>,
+    lead: () => <span dir='auto' className='min-w-0 truncate font-medium'>{name}</span>,
     aside: <StudioAvatar name={name} type='personal' avatarUrl={avatarUrl} size='sm' />,
   }), [name, avatarUrl]);
 }

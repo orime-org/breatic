@@ -237,9 +237,15 @@ export function DropdownMenuTrailing({
  */
 export function DropdownMenuShortcut({
   className,
+  children,
   ...props
 }: ComponentProps<'span'>): ReactNode {
-  return <DropdownMenuTrailing className={cn('tracking-widest', className)} {...props} />;
+  return (
+    <DropdownMenuTrailing className={cn('tracking-widest', className)} {...props}>
+      {/* The keys of a chord read left to right in every language. */}
+      <bdi dir='ltr'>{children}</bdi>
+    </DropdownMenuTrailing>
+  );
 }
 
 /**

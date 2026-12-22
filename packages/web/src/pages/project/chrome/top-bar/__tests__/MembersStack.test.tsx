@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { plainWords } from '@web/lib/slotted-text';
 import { MembersStack } from '@web/pages/project/chrome/top-bar/MembersStack';
 import type { Member } from '@web/data/api/members';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
@@ -197,7 +198,7 @@ describe('MembersStack, following', () => {
     expect(screen.getByTestId('members-follow-m-own')).not.toHaveAttribute('aria-disabled');
     await user.click(view);
     expect(useFollowStore.getState().targetUserId).toBeNull();
-    expect(toastMock.warning).toHaveBeenCalledWith(t('members.follow.busy', { name: 'Editor Person', other: 'Owner Person' }));
+    expect(plainWords(toastMock.warning.mock.calls[0]?.[0])).toBe(t('members.follow.busy', { name: 'Editor Person', other: 'Owner Person' }));
     // Nothing happened, so the list stays open for the user to pick someone else.
     expect(screen.getByTestId('members-popover')).toBeInTheDocument();
   });
@@ -233,7 +234,7 @@ describe('MembersStack, following', () => {
     await user.click(screen.getByTestId('members-trigger'));
     await user.click(screen.getByTestId('members-follow-m-ed'));
     expect(useFollowStore.getState().targetUserId).toBeNull();
-    expect(toastMock.warning).toHaveBeenCalledWith(t('members.follow.busyYou', { name: 'Editor Person' }));
+    expect(plainWords(toastMock.warning.mock.calls[0]?.[0])).toBe(t('members.follow.busyYou', { name: 'Editor Person' }));
     // Nothing happened, so the list stays open for the user to pick someone else.
     expect(screen.getByTestId('members-popover')).toBeInTheDocument();
   });

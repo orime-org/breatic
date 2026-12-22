@@ -29,7 +29,7 @@ interface UserWordsProps {
 export function UserWords({ content, attachments }: UserWordsProps): React.JSX.Element {
   const t = useTranslation();
   return (
-    <span className='whitespace-pre-wrap break-words'>
+    <span dir='auto' className='block [unicode-bidi:plaintext] whitespace-pre-wrap break-words'>
       {resolvedSegments(attachments ?? [], content).map((segment, i) => {
         if (segment.kind !== 'reference') {
           return <React.Fragment key={i}>{segment.kind === 'text' ? segment.text : segment.marker}</React.Fragment>;

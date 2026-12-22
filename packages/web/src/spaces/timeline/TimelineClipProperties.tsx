@@ -19,6 +19,7 @@ import { Switch } from '@web/components/ui/switch';
 import { Textarea } from '@web/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { timelineClipKind } from '@web/spaces/timeline/timeline-clip-name';
@@ -342,13 +343,13 @@ export function TimelineClipProperties({ spaceId, document, web = EMPTY_TIMELINE
       <div data-testid='timeline-properties-heading' className='flex min-w-0 items-center gap-2'>
         {TIMELINE_KIND_ICON[kind]}
         <Tooltip>
-          <TooltipTrigger asChild><span className='truncate text-sm font-semibold leading-normal'>{name}</span></TooltipTrigger>
+          <TooltipTrigger asChild><span dir='auto' className='truncate text-sm font-semibold leading-normal'>{name}</span></TooltipTrigger>
           <TooltipContent portal className='max-w-sm break-all'>{name}</TooltipContent>
         </Tooltip>
       </div>
-      {webCopy !== null && webCopy.request !== null && <span data-testid='timeline-clip-request' className='break-words text-xs text-muted-foreground'>{webCopy.request}</span>}
+      {webCopy !== null && webCopy.request !== null && <span dir='auto' data-testid='timeline-clip-request' className='break-words text-xs text-muted-foreground'>{webCopy.request}</span>}
       {webCopy !== null && webCopy.baseRequest !== null && <span data-testid='timeline-web-base-request' className='break-words text-xs text-muted-foreground'>
-        {t('timeline.webAnimation.modifiedFrom', { base: webCopy.baseRequest })}
+        {withNames(t, 'timeline.webAnimation.modifiedFrom', { base: webCopy.baseRequest })}
       </span>}
       {webCopy !== null && webCopy.failure !== null && <span className='flex flex-col items-start gap-1.5'>
         <span data-testid='timeline-web-failure' className='break-words text-xs text-status-error-foreground'>{webCopy.failure}</span>

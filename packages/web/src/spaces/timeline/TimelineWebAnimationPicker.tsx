@@ -67,7 +67,7 @@ const PickerRow = React.memo(function PickerRow({ row, onPick }: PickerRowProps)
     className='flex w-full min-w-0 items-center gap-2 rounded-chrome px-2 py-2 text-start text-sm hover-enabled:bg-accent'>
     <Code className='size-4 shrink-0 text-[color:var(--color-palette-violet)]' />
     <span className='flex min-w-0 flex-1 flex-col gap-1'>
-      <span className='min-w-0 truncate leading-normal'>{webAnimationTitle(row, t)}</span>
+      <span dir='auto' className='min-w-0 truncate leading-normal'>{webAnimationTitle(row, t)}</span>
       <span className='text-xs tabular-nums text-muted-foreground'>
         {`${row.input.aspect} · ${t('timeline.webAnimation.durationShort', { seconds: row.input.durationSeconds })}`}
       </span>
@@ -128,7 +128,7 @@ export function TimelineWebAnimationPicker({ projectId, making, onPick, onGoMake
         {shows === 'ready' && rows.length === 0 && <p className='py-6 text-sm text-muted-foreground'>{t('timeline.webAnimation.picker.empty')}</p>}
         <div className='flex flex-col gap-4'>
           {groups.map((group) => <section key={group.key} data-testid={`timeline-picker-group-${group.key}`} className='flex flex-col gap-1'>
-            <h3 className='truncate text-xs font-medium text-muted-foreground'>{group.name}</h3>
+            <h3 dir='auto' className='truncate text-xs font-medium text-muted-foreground'>{group.name}</h3>
             {group.rows.map((row) => <PickerRow key={row.id} row={row} onPick={onPick} />)}
           </section>)}
         </div>

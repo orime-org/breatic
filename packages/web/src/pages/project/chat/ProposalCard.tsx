@@ -13,6 +13,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/com
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { canvasApi } from '@web/data/api';
 import { voicesApi } from '@web/data/api/voices';
+import { withNames } from '@web/lib/slotted-text';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
@@ -284,7 +285,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         <ScrollArea viewportClassName='max-h-56'>
           {rows.map((row) => (
             <Button key={row.id} data-testid={`proposal-canvas-${row.id}`} variant='ghost' size='menu-item' className='w-full justify-start gap-2' onClick={() => pick(kind, { spaceId: row.id })}>
-              <span className='truncate'>{row.name}</span>
+              <span dir='auto' className='truncate'>{row.name}</span>
               {row.current ? <span className='ms-auto shrink-0 rounded-chrome-sm bg-muted px-1.5 text-xs text-muted-foreground'>{t('chat.proposal.currentCanvas')}</span> : null}
             </Button>
           ))}
@@ -319,7 +320,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       ) : null}
       {boundTo !== undefined ? (
         <div data-testid='proposal-where' className='text-xs text-muted-foreground'>
-          {t('chat.proposal.where', { name: proposal.spaceName ?? '' })}
+          {withNames(t, 'chat.proposal.where', { name: proposal.spaceName ?? '' })}
         </div>
       ) : null}
       <div className='flex flex-wrap items-center gap-1.5 text-xs'>
@@ -386,7 +387,7 @@ export const ProposalCard = React.memo(function ProposalCard({
           <div className='font-medium text-foreground'>{t('chat.proposal.rerun')}</div>
           {edits.reruns.map((one) => (
             <div key={one.nodeId} className='flex items-center justify-between gap-2 text-muted-foreground'>
-              <span data-testid='proposal-rerun-node' className='truncate'>{one.name}</span>
+              <span dir='auto' data-testid='proposal-rerun-node' className='truncate'>{one.name}</span>
               <LocateButton nodeId={one.nodeId} onLocate={locate} />
             </div>
           ))}
@@ -397,10 +398,10 @@ export const ProposalCard = React.memo(function ProposalCard({
           <div className='font-medium text-foreground'>{t('chat.proposal.delete')}</div>
           <ul className='list-disc ps-4 text-muted-foreground'>
             {edits.removedNodes.map((name, i) => (
-              <li key={`node-${String(i)}`} data-testid='proposal-delete-node'>{t('chat.proposal.deleteNode', { name })}</li>
+              <li key={`node-${String(i)}`} data-testid='proposal-delete-node'>{withNames(t, 'chat.proposal.deleteNode', { name })}</li>
             ))}
             {edits.removedEdges.map((edge, i) => (
-              <li key={`edge-${String(i)}`} data-testid='proposal-delete-edge'>{t('chat.proposal.deleteEdge', { from: edge.from, to: edge.to })}</li>
+              <li key={`edge-${String(i)}`} data-testid='proposal-delete-edge'>{withNames(t, 'chat.proposal.deleteEdge', { from: edge.from, to: edge.to })}</li>
             ))}
           </ul>
         </div>
@@ -481,13 +482,15 @@ const WrittenWords = React.memo(function WrittenWords({ node }: { node: Proposal
           from. */}
       <div
         data-testid='proposal-words-name'
+        dir='auto'
         className='text-xs font-medium text-foreground'
       >
         {node.name}
       </div>
       <div
         data-testid='proposal-words'
-        className='whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'
+        dir='auto'
+        className='[unicode-bidi:plaintext] whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'
       >
         {promptPlainText(node.prompt ?? [])}
       </div>
@@ -588,7 +591,7 @@ const NodeChanges = React.memo(function NodeChanges({
   return (
     <div data-testid='proposal-change' className='flex flex-col gap-1.5 text-xs'>
       <div className='flex items-center justify-between gap-2'>
-        <span className='truncate font-medium text-foreground'>{edit.name}</span>
+        <span dir='auto' className='truncate font-medium text-foreground'>{edit.name}</span>
         <LocateButton nodeId={edit.nodeId} onLocate={onLocate} />
       </div>
       {edit.settings.map((setting, i) => (

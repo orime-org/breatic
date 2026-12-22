@@ -210,7 +210,7 @@ export function HoverPreview({
     content = <PreviewImg src={src} alt={alt} draggable={false} className='block w-full' />;
   } else if (previewText) {
     content = (
-      <div className='max-h-[220px] overflow-hidden whitespace-pre-wrap p-1 text-xs text-popover-foreground'>
+      <div dir='auto' className='[unicode-bidi:plaintext] max-h-[220px] overflow-hidden whitespace-pre-wrap p-1 text-xs text-popover-foreground'>
         {previewText}
       </div>
     );

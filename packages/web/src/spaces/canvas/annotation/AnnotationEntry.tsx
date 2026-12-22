@@ -115,7 +115,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
   const rewrite = useQueuedAnnotations(props.rewriteGroup ?? '')[0];
   const showMenu = rewrite === undefined && (rights.canEdit || rights.canDelete);
   const open = editing !== undefined;
-  const lead = React.useCallback(() => <span className='truncate font-medium'>{name}</span>, [name]);
+  const lead = React.useCallback(() => <span dir='auto' className='truncate font-medium'>{name}</span>, [name]);
   // On the transition that OPENS the box, not on every render where it is
   // open. The draft outlives the node's DOM on purpose (the canvas culls
   // offscreen nodes, #1881 E7), so a sticky panned back into view mounts with
@@ -250,7 +250,7 @@ export function AnnotationEntry(props: AnnotationEntryProps): React.JSX.Element 
     // group's name field.
     <div className='nodrag px-2 py-1.5' data-testid={testId}>
       {rewrite !== undefined ? null : <div className='flex items-center gap-1.5'>
-        <span className='truncate text-2xs font-medium' data-testid={`${testId}-author`}>
+        <span dir='auto' className='truncate text-2xs font-medium' data-testid={`${testId}-author`}>
           {name}
         </span>
         {/* `ml-auto` here and nowhere else in this row: it takes all the

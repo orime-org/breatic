@@ -12,6 +12,7 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { toast } from '@web/lib/toast';
 import { placeImageOnCanvas } from '@web/spaces/canvas/place-image-on-canvas';
@@ -306,12 +307,12 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
         origin: canvasOrigin(userId, projectId, canvas.id), syncTimeoutMs: config.canvasSyncTimeoutMs });
       switch (placed.status) {
         case 'placed':
-          toast.success(t('spaces.threeD.viewfinder.addedToCanvas', { name }), {
+          toast.success(withNames(t, 'spaces.threeD.viewfinder.addedToCanvas', { name }), {
             action: { label: t('spaces.threeD.viewfinder.view'), onClick: () => useCanvasRevealStore.getState().reveal(canvas.id, placed.nodeId) },
           });
           return 'done';
         case 'unreachable':
-          toast.error(t('spaces.threeD.viewfinder.canvasUnreachable', { name }));
+          toast.error(withNames(t, 'spaces.threeD.viewfinder.canvasUnreachable', { name }));
           return 'retry';
         case 'refused':
           // The size gate said why in its own warning.

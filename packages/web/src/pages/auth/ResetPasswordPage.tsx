@@ -230,6 +230,7 @@ function RecoveryResetForm(): React.JSX.Element {
           <div className='flex flex-col gap-1'>
             <Label htmlFor='recovery-code'>{t('auth.reset.recoveryCode')}</Label>
             <Input
+              dir='ltr'
               id='recovery-code'
               type='text'
               autoComplete='off'

@@ -48,6 +48,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 type Translate = ReturnType<typeof useTranslation>;
 import { formatLocalDay } from '@web/lib/format-day';
 import { serverMessage } from '@web/data/api/server-message';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
 
@@ -266,7 +267,7 @@ const LotRow = React.memo(function LotRow({
       sub={
         lot.designatedStudioName === null
           ? t('credits.unassigned')
-          : t('credits.assignedTo', { studio: lot.designatedStudioName })
+          : withNames(t, 'credits.assignedTo', { studio: lot.designatedStudioName })
       }
       right={
         <>

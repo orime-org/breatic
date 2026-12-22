@@ -197,7 +197,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
                 documents.map((target) => (
                   <DropdownMenuItem key={target.id} onSelect={() => onInsert(target.id)}>
                     <DocumentIcon className='me-2 h-4 w-4 shrink-0' aria-hidden='true' />
-                    <span className='truncate'>{target.name}</span>
+                    <span dir='auto' className='truncate'>{target.name}</span>
                   </DropdownMenuItem>
                 ))
               )}

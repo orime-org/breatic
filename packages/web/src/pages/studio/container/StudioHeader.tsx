@@ -35,7 +35,7 @@ export function StudioHeader({
         avatarUrl={studio.avatarUrl}
         size='lg'
       />
-      <span className='text-lg font-bold'>{studio.name}</span>
+      <span dir='auto' className='text-lg font-bold'>{studio.name}</span>
       <span className='rounded-full bg-muted px-2 py-0.5 text-2xs font-bold uppercase tracking-wide text-muted-foreground'>
         {isTeam
           ? t('studio.container.header.teamTag')

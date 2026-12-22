@@ -8,6 +8,7 @@ import { normalizeEmail, REFERRAL_CODE_INPUT_MAX } from '@breatic/shared';
 import type { SignupInvitationPreview } from '@breatic/shared';
 
 import { authApi, type AuthUser, type SignupCodeSent, type SignupReferralOutcome } from '@web/data/api/auth';
+import { withNames } from '@web/lib/slotted-text';
 import { toCurrentUser, useCurrentUserStore } from '@web/stores/current-user';
 import { ApiException } from '@web/data/api/types';
 import { attributionBody, failureCode, reportConversion, trackEvent } from '@web/data/analytics';
@@ -104,10 +105,6 @@ export default function RegisterPage(): React.JSX.Element {
     || (invitation.error instanceof ApiException && invitation.error.status === 404);
   const previewFailed = invitation.isError && !previewClosed;
   const previewPending = inviteToken !== null && invitation.isPending;
-  const banner = openInvitation ? t('auth.register.invitedBanner', {
-    inviterName: openInvitation.inviterName,
-    targetName: openInvitation.targetName,
-  }) : null;
   const closedMessage = t('auth.register.inviteClosed');
   const loadingMessage = t('common.loading');
   const previewError = invitation.error instanceof ApiException && invitation.error.fromServer
@@ -133,13 +130,16 @@ export default function RegisterPage(): React.JSX.Element {
         </div>
       );
     }
-    const message = previewPending ? loadingMessage : previewClosed ? closedMessage : banner;
+    const message = previewPending ? loadingMessage : previewClosed ? closedMessage : openInvitation && withNames(t, 'auth.register.invitedBanner', {
+      inviterName: openInvitation.inviterName,
+      targetName: openInvitation.targetName,
+    });
     return message ? (
       <div className='mb-4 rounded-content-sm border border-border bg-muted px-3 py-2.5 text-sm'>
         {message}
       </div>
     ) : null;
-  }, [inviteToken, previewFailed, previewError, retryInvitation, retryLabel, previewPending, loadingMessage, previewClosed, closedMessage, banner]);
+  }, [inviteToken, previewFailed, previewError, retryInvitation, retryLabel, previewPending, loadingMessage, previewClosed, closedMessage, openInvitation, t]);
 
   /**
    * Send the form's email and password and follow the answer.
@@ -329,6 +329,7 @@ export default function RegisterPage(): React.JSX.Element {
                 <span className='text-xs text-muted-foreground'>{t('auth.referral.optional')}</span>
               </div>
               <Input
+                dir='ltr'
                 id='register-referral'
                 autoComplete='off'
                 maxLength={REFERRAL_CODE_INPUT_MAX}

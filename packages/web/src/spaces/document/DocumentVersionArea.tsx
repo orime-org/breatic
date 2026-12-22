@@ -40,6 +40,7 @@ import type { DocumentScope } from '@web/data/api/documents';
 import { docName } from '@web/data/yjs/manager';
 import { spaceRefusalMessage } from '@web/data/yjs/space-write';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
@@ -387,7 +388,7 @@ export default function DocumentVersionArea({
         {comparing !== undefined ? (
           <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-popover px-4 py-2 text-sm'>
             <span className='min-w-0 flex-1 truncate'>
-              {t('spaces.document.versions.comparing', { from: nameOf(comparing), to: nameOf(displayed) })}
+              {withNames(t, 'spaces.document.versions.comparing', { from: nameOf(comparing), to: nameOf(displayed) })}
             </span>
             <span className='flex shrink-0 items-center gap-2 text-xs'>
               <span className='doc-version-legend-insert rounded-chrome px-1'>{t('spaces.document.versions.legendInsert')}</span>
@@ -401,7 +402,7 @@ export default function DocumentVersionArea({
         ) : displayed.type === 'snapshot' ? (
           <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-popover px-4 py-2 text-sm'>
             <span className='min-w-0 flex-1 truncate'>
-              {t('spaces.document.versions.viewing', { name: nameOf(displayed) })}
+              {withNames(t, 'spaces.document.versions.viewing', { name: nameOf(displayed) })}
               {shownDetail.length > 0 && <span className='text-muted-foreground'>{` · ${shownDetail.join(' · ')}`}</span>}
             </span>
             <Button variant='outline' size='sm' icon={<GitCompare />} disabled={restoring} data-testid='doc-version-compare-current' onClick={() => void select({ type: 'current' }, displayed.id)}>
@@ -516,7 +517,7 @@ export default function DocumentVersionArea({
           <AlertDialogHeader>
             <AlertDialogTitle>{t('spaces.document.versions.deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('spaces.document.versions.deleteBody', { name: deleting === null ? '' : labelOf(deleting) })}
+              {withNames(t, 'spaces.document.versions.deleteBody', { name: deleting === null ? '' : labelOf(deleting) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -28,6 +28,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
@@ -91,7 +92,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       <div className='flex items-center gap-2 border-b border-border px-3 py-2'>
         <Sparkles className='size-4 text-muted-foreground' />
         <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
-        <span className='truncate text-xs text-muted-foreground'>· {t('spaces.document.extract.read', { document: documentName })}</span>
+        <span className='truncate text-xs text-muted-foreground'>· {withNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
         <Button variant='ghost' size='icon' className='ms-auto size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
           <X className='size-4' />
         </Button>
@@ -112,7 +113,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
             {styles.styles.map((entry) => (
               <DropdownMenuItem key={entry.stored.id} onSelect={() => dispatch({ type: 'style', styleId: entry.stored.id })}>
                 <span className='flex min-w-0 flex-col'>
-                  <span>{entry.name}</span>
+                  <span dir='auto'>{entry.name}</span>
                   <span className='truncate text-xs text-muted-foreground'>{entry.text.split('\n')[0]}</span>
                 </span>
               </DropdownMenuItem>
@@ -178,7 +179,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
                       otherDocuments.map((space) => (
                         <DropdownMenuItem key={space.id} onSelect={() => insert({ kind: 'other', spaceId: space.id })} data-testid={`doc-extract-insert-${space.id}`}>
                           <FileText className='size-4' />
-                          <span className='truncate'>{space.name}</span>
+                          <span dir='auto' className='truncate'>{space.name}</span>
                         </DropdownMenuItem>
                       ))
                     )}
@@ -238,7 +239,7 @@ function EntryRow({ entry, index, onToggle, kind }: { entry: ExtractEntry; index
     >
       <span className='flex items-center gap-2'>
         <Checkbox checked={checked} onCheckedChange={onToggle} />
-        <span className='text-sm font-semibold'>{item.name}</span>
+        <span dir='auto' className='text-sm font-semibold'>{item.name}</span>
         {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
       </span>
       <ItemFields item={item} kind={kind} label={label} />
@@ -271,7 +272,7 @@ function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKin
                 {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
               </span>
             ) : (
-              <span className='min-w-0 break-words'>{value}</span>
+              <span dir='auto' className='min-w-0 break-words'>{value}</span>
             )}
           </span>
         );

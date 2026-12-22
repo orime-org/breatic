@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { INTERFACE_LOCALE_CODES, setLocale, setLocaleMessages, t, type InterfaceLocale } from '@breatic/shared';
 
 import { batchGroupName } from '@web/spaces/canvas/drop-layout';
+import { cloneForPaste } from '@web/spaces/canvas/node-clipboard';
 import { createEmptyNode, createGroupNode } from '@web/spaces/canvas/node-factory';
+import { DIRECTION_MARKS } from '@web/test-utils/own-direction';
 
 /** A new thing is named in its creator's interface language (inner#2384). */
 describe('default names in the creator\'s language', () => {
@@ -30,6 +32,28 @@ describe('default names in the creator\'s language', () => {
 
   it('names a new group in the interface language', () => {
     expect(createGroupNode('g', { x: 0, y: 0 }, 10, 10, 'u').data.name).not.toMatch(/[A-Za-z]/);
+  });
+});
+
+/** A name is stored and read in every language, so it holds none of the marks that turn text on a page (inner#2466). */
+describe('the names a new thing is stored with', () => {
+  afterEach(() => { setLocale('en'); });
+
+  it.each(INTERFACE_LOCALE_CODES)('hold no direction mark in %s', (lang) => {
+    setLocale(lang);
+    const copy = cloneForPaste(
+      { version: 2, picked: ['n'], nodes: [{ id: 'n', type: 'text', position: { x: 0, y: 0 }, data: { name: 'مشهد الميناء' } }], edges: [] },
+      'u',
+      { dx: 0, dy: 0 },
+    ).nodes[0]!.data.name;
+    expect(copy).toMatch(/-مشهد الميناء$/);
+    const names = [
+      copy,
+      batchGroupName(3),
+      createGroupNode('g', { x: 0, y: 0 }, 10, 10, 'u').data.name,
+      ...(['text', 'image', 'audio', 'video'] as const).map((type) => createEmptyNode(type, { x: 0, y: 0 }, 'u').data.name),
+    ];
+    expect(names.filter((name) => DIRECTION_MARKS.test(String(name)))).toEqual([]);
   });
 });
 

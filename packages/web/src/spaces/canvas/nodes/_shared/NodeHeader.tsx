@@ -111,6 +111,7 @@ export function NodeHeader({
       <Icon className='h-4 w-4 shrink-0 opacity-70' aria-hidden='true' />
       {editing ? (
         <input
+          dir='auto'
           autoComplete='off'
           ref={inputRef}
           data-testid='node-header-input'
@@ -133,6 +134,7 @@ export function NodeHeader({
       ) : (
         <span
           data-testid='node-header-name'
+          dir='auto'
           onDoubleClick={startEdit}
           className='min-w-0 flex-1 truncate'
         >

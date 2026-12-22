@@ -12,6 +12,7 @@ import * as React from 'react';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 
 interface DocumentOpenDialogProps {
   /** The read file's name, or null while no file waits. */
@@ -43,7 +44,7 @@ export function DocumentOpenDialog({ fileName, onCancel, onInsert, onReplace }: 
     <Dialog open={fileName !== null} onOpenChange={(open) => { if (!open) onCancel(); }}>
       <DialogContent data-testid='doc-open-choose' aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className='wrap-anywhere'>{t('spaces.document.open.chooseTitle', { file })}</DialogTitle>
+          <DialogTitle className='wrap-anywhere'>{withNames(t, 'spaces.document.open.chooseTitle', { file })}</DialogTitle>
         </DialogHeader>
         <DialogFooter>
           <Button variant='outline' onClick={onCancel}>{t('common.cancel')}</Button>

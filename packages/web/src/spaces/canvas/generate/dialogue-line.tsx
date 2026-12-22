@@ -235,6 +235,7 @@ function DialogueLineView(props: NodeViewProps): React.JSX.Element {
       </DropdownMenu>
       <NodeViewContent<'p'>
         as='p'
+        dir='auto'
         className={`min-w-0 flex-1 py-0.5${empty ? ' is-empty' : ''}`}
         {...(empty ? { 'data-placeholder': t('canvas.generatePanel.dialogueLinePlaceholder', { name: label(speaker) }) } : {})}
       />

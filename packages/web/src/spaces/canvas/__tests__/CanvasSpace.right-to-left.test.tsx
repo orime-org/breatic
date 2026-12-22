@@ -117,7 +117,7 @@ describe('the interface floating on a right-to-left page\'s canvas', () => {
   const CLIP = { id: 'n1', type: 'video', position: { x: 0, y: 0 }, data: { content: 'n1.mp4', name: 'clip' } } as unknown as Nodes[number];
 
   const FLOATING: Array<[what: string, selector: string, open: () => void, nodes?: Nodes]> = [
-    ['a node\'s name', '[data-testid="node-header-name"]', () => {}],
+    ['a node\'s name row', '[data-testid="node-header"]', () => {}],
     ['the tools above a clicked node', '[data-testid="node-tools-bar"]', () => clickNode('n1')],
     ['the image generation panel', '[data-testid="generate-exit"]', () => session().openGeneratePanel('n1', 'image')],
     ['the video generation panel', '[data-testid="generate-video-exit"]', () => session().openGeneratePanel('n1', 'video'), [CLIP]],

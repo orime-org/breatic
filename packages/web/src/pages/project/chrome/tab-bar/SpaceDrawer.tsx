@@ -30,6 +30,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@web/components/ui/sheet';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
@@ -367,6 +368,7 @@ function SpaceDrawerRow({
         <span className='flex min-h-5 items-center gap-2'>
           {renaming ? (
             <input
+              dir='auto'
               ref={box}
               autoComplete='off'
               data-testid={`space-drawer-rename-input-${space.id}`}
@@ -391,6 +393,7 @@ function SpaceDrawerRow({
               // 2026-10-14).
               className='truncate text-sm font-normal text-foreground'
               data-testid={`space-drawer-name-${space.id}`}
+              dir='auto'
             >
               {name}
             </span>
@@ -576,7 +579,7 @@ function SpaceDrawerRow({
             >
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {t('spaces.drawer.action.deleteConfirmTitle', {
+                  {withNames(t, 'spaces.drawer.action.deleteConfirmTitle', {
                     name: space.name,
                   })}
                 </AlertDialogTitle>

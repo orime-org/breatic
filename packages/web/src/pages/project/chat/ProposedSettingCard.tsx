@@ -42,7 +42,7 @@ export function ProposedSettingCard({ card, projectId }: ProposedSettingCardProp
         {sourceText === null ? null : <span>{sourceText}</span>}
         {missing === 0 ? null : <span className='font-medium text-foreground'>{t('spaces.document.settings.missingCount', { count: missing })}</span>}
       </div>
-      <div className='px-2 pb-1 pt-1.5 text-sm font-medium text-foreground'>{card.item.name}</div>
+      <div className='px-2 pb-1 pt-1.5 text-sm font-medium text-foreground' dir='auto'>{card.item.name}</div>
       <div className='flex flex-col gap-0.5 px-2 pb-2'>
         {keys.map((key) => {
           const value = fields[key] ?? '';
@@ -61,7 +61,7 @@ export function ProposedSettingCard({ card, projectId }: ProposedSettingCardProp
                   )}
                 </span>
               ) : (
-                <span className='min-w-0 break-words text-foreground'>{value}</span>
+                <span dir='auto' className='min-w-0 break-words text-foreground'>{value}</span>
               )}
             </div>
           );

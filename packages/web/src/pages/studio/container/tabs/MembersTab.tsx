@@ -7,6 +7,7 @@ import {
   useMutationState,
   useQueryClient,
 } from '@tanstack/react-query';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 import {
@@ -236,7 +237,7 @@ export function MembersTab({
                       size='md'
                     />
                     <span className='flex min-w-0 flex-col'>
-                      <span className='truncate font-semibold text-foreground'>
+                      <span dir='auto' className='truncate font-semibold text-foreground'>
                         {member.name}
                       </span>
                       <span className='truncate text-xs text-muted-foreground'>
@@ -367,7 +368,7 @@ export function MembersTab({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm
-                ? t('studio.container.members.removeConfirmBody', {
+                ? withNames(t, 'studio.container.members.removeConfirmBody', {
                   name: confirm.member.name,
                 })
                 : ''}

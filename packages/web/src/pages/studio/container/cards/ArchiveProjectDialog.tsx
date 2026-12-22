@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@web/components/ui/alert-dialog';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 
 interface ArchiveProjectDialogProps {
   open: boolean;
@@ -49,7 +50,7 @@ export function ArchiveProjectDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent data-testid='archive-project-dialog'>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('studio.container.card.archiveTitle', { name })}</AlertDialogTitle>
+          <AlertDialogTitle>{withNames(t, 'studio.container.card.archiveTitle', { name })}</AlertDialogTitle>
           <AlertDialogDescription>{t('studio.container.card.archiveBody')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

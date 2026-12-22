@@ -610,6 +610,7 @@ const MathFace = React.memo(function MathFace({
           <div className='p-3'>
             <Textarea
               ref={field}
+              dir='ltr'
               value={draft}
               spellCheck={false}
               aria-invalid={error !== null || undefined}

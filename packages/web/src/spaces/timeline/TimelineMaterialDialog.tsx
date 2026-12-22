@@ -20,6 +20,7 @@ import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { timelineApi, timelineMediaQueryKey } from '@web/data/api/timeline';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
+import { withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { timelineVideoName } from '@web/spaces/timeline/prepare-media-placement';
 import { timelineClipName } from '@web/spaces/timeline/timeline-clip-name';
@@ -157,7 +158,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
             </Select>
             <Label htmlFor={`timeline-start-${spaceId}`}>{t('timeline.startFrame')}</Label><Input id={`timeline-start-${spaceId}`} data-testid='timeline-start-frame' type='text' inputMode='numeric' autoComplete='off' value={state.startFrame} onChange={changeFrame} disabled={state.busy} />
           </div>
-          {showsHint && <p data-testid='timeline-material-insert-hint' className='text-xs text-muted-foreground'>{before === undefined ? t('timeline.material.insertFirst') : t('timeline.material.insertAfter', { name: beforeName })}</p>}
+          {showsHint && <p data-testid='timeline-material-insert-hint' className='text-xs text-muted-foreground'>{before === undefined ? t('timeline.material.insertFirst') : withNames(t, 'timeline.material.insertAfter', { name: beforeName })}</p>}
           {canWrite && state.errorKey !== null && <p data-testid='timeline-material-error' className='text-sm text-status-error-foreground'>{t(`timeline.errors.${state.errorKey}`, { kind })}</p>}
           {!canWrite && <p className='text-sm text-muted-foreground'>{t(archived ? 'project.archived.banner' : 'timeline.errors.readonly')}</p>}
         </div>

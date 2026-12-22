@@ -24,6 +24,7 @@ import { ApiException } from '@web/data/api/types';
 import { usersApi } from '@web/data/api/users';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
@@ -344,7 +345,7 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t(`${KEY}.overrideTitle`, { name })}</DialogTitle>
+          <DialogTitle>{withNames(t, `${KEY}.overrideTitle`, { name })}</DialogTitle>
           <DialogDescription>{t(`${KEY}.overrideHint`, { fallback })}</DialogDescription>
         </DialogHeader>
         <DialogBody>
