@@ -8,6 +8,7 @@
  * NOT here — it reuses the shared `@web/lib/format-relative-time`.
  */
 
+import type { NodeResultCell } from '@breatic/shared';
 import { miniToolById, type MiniToolSpec } from '@breatic/shared/mini-tools';
 import { asFiniteCredits } from '@web/lib/as-finite-credits';
 import type { NodeHistoryEntry } from '@web/data/api/canvas';
@@ -33,23 +34,33 @@ export function isRestorable(entry: NodeHistoryEntry): boolean {
  * history (`currentContent == null`) never matches a failed row
  * (`content == null`) via `null === null`.
  *
- * A run whose one request made a whole set has one row for all of it
+ * A mini-tool run whose one node takes every result has one row for all of it
  * (inner#2467), so a node showing another of the set is on the row that
- * carries it; a row whose own content it is goes first.
+ * carries it; a row whose own content it is goes first. A row carrying a set
+ * is what a node holds only while the node holds a set too: with one picture
+ * left on the node, that row is the way back to the others.
  * @param entries - The loaded history rows, newest first.
  * @param currentContent - The node's live content (may be null).
+ * @param holdsSet - Whether the node holds a set of results.
  * @returns The current entry's id, or null.
  */
 export function currentEntryId(
   entries: ReadonlyArray<NodeHistoryEntry>,
   currentContent: string | null | undefined,
+  holdsSet: boolean,
 ): string | null {
   if (currentContent == null) return null;
-  for (const e of entries) {
-    if (e.content != null && e.content === currentContent) return e.id;
-  }
-  return entries.find((e) =>
-    validResultCells(e.metadata?.results)?.some((cell) => cell.status === 'done' && cell.result.content === currentContent))?.id ?? null;
+  /**
+   * The results a row carries.
+   * @param e - The row.
+   * @returns Its run's cells, or none.
+   */
+  const cellsOf = (e: NodeHistoryEntry): NodeResultCell[] => validResultCells(e.metadata?.results) ?? [];
+  const candidates = entries.filter((e) => holdsSet || cellsOf(e).length <= 1);
+  return (
+    candidates.find((e) => e.content === currentContent) ??
+    candidates.find((e) => cellsOf(e).some((cell) => cell.status === 'done' && cell.result.content === currentContent))
+  )?.id ?? null;
 }
 
 /**

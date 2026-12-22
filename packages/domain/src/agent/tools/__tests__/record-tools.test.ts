@@ -1010,7 +1010,7 @@ describe("a version's text content", () => {
   });
 });
 
-// inner#2467: one version of a run whose one request made a whole set stands for every result of it.
+// inner#2467: a mini-tool run whose one node takes every result has one version, which stands for all of them.
 describe("a version holding a whole set of results", () => {
   const url = (n: number): string => `https://cdn.example/layer-${String(n)}.png`;
   const reading = (count: number): Promise<string> =>

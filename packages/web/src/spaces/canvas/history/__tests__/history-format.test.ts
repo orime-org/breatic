@@ -63,14 +63,14 @@ describe('history-format (#1619 pure derivations)', () => {
         entry({ id: 'new', content: 'x.png' }),
         entry({ id: 'old', content: 'y.png' }),
       ];
-      expect(currentEntryId(list, 'x.png')).toBe('new');
+      expect(currentEntryId(list, 'x.png', false)).toBe('new');
     });
     it('returns null when nothing matches', () => {
-      expect(currentEntryId([entry({ content: 'x.png' })], 'z.png')).toBeNull();
+      expect(currentEntryId([entry({ content: 'x.png' })], 'z.png', false)).toBeNull();
     });
     it('returns null when currentContent is null (failed-only node never mis-marks a failed row)', () => {
       const list = [entry({ id: 'f', status: 'failed', content: null })];
-      expect(currentEntryId(list, null)).toBeNull();
+      expect(currentEntryId(list, null, false)).toBeNull();
     });
     // A node's history holds each content once (#2186), so the row holding
     // what the node holds is the current one wherever it sits in the list —
@@ -80,25 +80,40 @@ describe('history-format (#1619 pure derivations)', () => {
         entry({ id: 'newer', content: 'b' }),
         entry({ id: 'older', content: 'a' }),
       ];
-      expect(currentEntryId(list, 'a')).toBe('older');
+      expect(currentEntryId(list, 'a', false)).toBe('older');
     });
 
-    // inner#2467: a run whose one request made a whole set has one row, whichever of the set the node shows.
+    // inner#2467: a mini-tool run whose one node takes every result has one row, whichever of the set the node shows.
     it('names the row whose set holds what the node shows', () => {
       const cell = (content: string): NodeResultCell => ({ status: 'done', result: { ...RESULT, content } });
       const list = [
         entry({ id: 'other', content: 'x' }),
         entry({ id: 'set', content: 'a', metadata: { results: [cell('a'), { status: 'failed', reason: 'no' }, cell('b')] } }),
       ];
-      expect(currentEntryId(list, 'b')).toBe('set');
-      expect(currentEntryId(list, 'c')).toBeNull();
+      expect(currentEntryId(list, 'b', true)).toBe('set');
+      expect(currentEntryId(list, 'c', true)).toBeNull();
     });
 
     // Each result of a run that asked for several has a row of its own, all carrying the same set (inner#2037).
     it('prefers the row whose own content it is over a row whose set holds it', () => {
       const results = ['a', 'b'].map((content): NodeResultCell => ({ status: 'done', result: { ...RESULT, content } }));
       const list = [entry({ id: 'first', content: 'a', metadata: { results } }), entry({ id: 'second', content: 'b', metadata: { results } })];
-      expect(currentEntryId(list, 'b')).toBe('second');
+      expect(currentEntryId(list, 'b', true)).toBe('second');
+    });
+
+    // The set's row is the way back to the set, so it stays restorable once the node shows one picture alone (inner#2467).
+    it('leaves the row of a set restorable once the node holds no set', () => {
+      const cell = (content: string): NodeResultCell => ({ status: 'done', result: { ...RESULT, content } });
+      const list = [entry({ id: 'set', content: 'a', metadata: { results: [cell('a'), cell('b')] } })];
+      expect(currentEntryId(list, 'a', false)).toBeNull();
+      expect(currentEntryId(list, 'b', false)).toBeNull();
+      expect(currentEntryId(list, 'a', true)).toBe('set');
+    });
+
+    it('names the row of a run that returned one result, set or no set on the node', () => {
+      const list = [entry({ id: 'one', content: 'a', metadata: { results: [{ status: 'done', result: { ...RESULT, content: 'a' } }] } })];
+      expect(currentEntryId(list, 'a', false)).toBe('one');
+      expect(currentEntryId(list, 'a', true)).toBe('one');
     });
 
     // Exactly one row is current; every other successful row stays a row the
@@ -110,7 +125,7 @@ describe('history-format (#1619 pure derivations)', () => {
         entry({ id: 'f', status: 'failed', content: null }),
         entry({ id: 'a', content: 'first' }),
       ];
-      const current = currentEntryId(list, 'second');
+      const current = currentEntryId(list, 'second', false);
       expect(current).toBe('b');
       const restorable = list.filter((e) => isRestorable(e) && e.id !== current);
       expect(restorable.map((e) => e.id)).toEqual(['c', 'a']);

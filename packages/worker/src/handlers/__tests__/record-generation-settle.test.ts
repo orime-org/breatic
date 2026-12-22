@@ -250,8 +250,8 @@ describe("the history rows of a mini-tool run that writes several nodes", () => 
   });
 });
 
-// inner#2467: one request answered the whole set, so the run has one version and one charge.
-describe("the history row of a run whose one request made every result", () => {
+// inner#2467: a mini-tool run whose one node takes every result has one version and one charge.
+describe("the history row of a mini-tool run whose one node takes every result", () => {
   const CHARGED = { ...CTX, metadata: { model: "seedream-v5.5-layer-decomposition", credits: 33.06 } };
   const cells = Array.from({ length: 23 }, (_, index) => ({ index, status: "done" as const, output: { url: `https://cdn/layer-${String(index)}.png` } }));
   const node = { nodeId: "node-1", content: "https://cdn/layer-0.png", cells };

@@ -136,6 +136,39 @@ async function checkReplace(c: Canvas, id: string, from: string): Promise<void> 
 }
 
 /**
+ * Take the set back from the history, split it, put one of its pictures alone on the node, and take the set back again:
+ * the set's row stays restorable while the node shows a picture of its own set by itself.
+ * @param c - The canvas.
+ * @param id - The run's node.
+ * @param contents - The results' addresses in the order they came.
+ */
+async function checkPieceReplace(c: Canvas, id: string, contents: readonly string[]): Promise<void> {
+  const { page } = c;
+  const el = visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`);
+  const fit = (): Promise<void> => page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Fit to viewport', exact: true }).click();
+  const takeSetBack = async (): Promise<void> => {
+    await el.click({ button: 'right', position: { x: 40, y: 40 } });
+    await page.getByTestId('node-menu-history').click();
+    // The run came first, so its row is the last one.
+    await page.getByTestId('node-history-row').last().getByTestId('node-history-restore').click();
+    await expect.poll(async () => (await documentNodes(c)).find((n) => n.id === id)!.content).toBe(contents[0]);
+    await page.getByTestId('node-history-close').click();
+    await expect(el.locator('[data-testid^="node-result-"][aria-pressed]')).toHaveCount(contents.length);
+  };
+  await takeSetBack();
+  await el.getByTestId('node-result-split').click();
+  const piece = async (): Promise<string | undefined> => (await documentNodes(c)).find((n) => n.id !== id && n.content === contents[1])?.id;
+  await expect.poll(piece).toBeDefined();
+  await fit();
+  await el.click({ button: 'right', position: { x: 40, y: 40 } });
+  await page.getByTestId('node-menu-replace').click();
+  await visibleSpace(page).locator(`.react-flow__node[data-id="${(await piece())!}"]`).click();
+  await expect.poll(async () => (await documentNodes(c)).find((n) => n.id === id)!.content, { timeout: 30_000 }).toBe(contents[1]);
+  await expect(el.getByTestId('node-result-strip')).toHaveCount(0);
+  await takeSetBack();
+}
+
+/**
  * Wait for a run's node, bring it near its sources and fill the view with them, so the strip is big enough to press.
  * @param c - The canvas.
  * @param id - The run's node.
@@ -160,6 +193,7 @@ test('layer decomposition lands its base and transparent layers on one node @nee
     const contents = await checkResults(c, id);
     await checkRestore(c, id, contents);
     await checkReplace(c, id, 'poster.jpg');
+    await checkPieceReplace(c, id, contents);
     const taken = contents.map((url) => probe(url).streams[0]);
     expect(taken.length).toBeLessThanOrEqual(3);
     const source = probe(await contentOf(c, 'poster.jpg')).streams[0];
