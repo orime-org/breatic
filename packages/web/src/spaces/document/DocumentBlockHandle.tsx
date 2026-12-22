@@ -37,6 +37,7 @@ import * as React from 'react';
 
 import {
   useBlockNoteEditor,
+  useEditorState,
   useExtension,
   useExtensionState,
 } from '@blocknote/react';
@@ -162,8 +163,9 @@ export interface StripHold {
  */
 export function DocumentBlockHandle(): React.JSX.Element | null {
   const sideMenu = useExtension(SideMenuExtension);
-  const block = useExtensionState(SideMenuExtension, {
-    selector: (state) => state?.block,
+  const blockId = useExtensionState(SideMenuExtension, { selector: (state) => state?.blockId });
+  const block = useEditorState({
+    selector: ({ editor }) => (blockId === undefined ? undefined : editor?.getBlock(blockId)),
   }) as PressedBlock | undefined;
   const hold = React.useMemo<StripHold>(
     () => ({ freeze: () => sideMenu.freezeMenu(), unfreeze: () => sideMenu.unfreezeMenu() }),

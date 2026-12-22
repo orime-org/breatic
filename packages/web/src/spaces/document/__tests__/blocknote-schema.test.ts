@@ -133,24 +133,24 @@ describe('the schema migrations BlockNote runs over a bound document', () => {
   it('holds the one rule this version was read against', () => {
     // `SchemaMigration` rewrites the SHARED document on bind, and the rules it
     // runs are internal — the extension exposes none of them, and the package
-    // exports no path that reaches the table. It ships its `src`, so the table
-    // is read there, as the line that builds it.
+    // exports no path that reaches the table. The built file is not minified
+    // across lines, so the table is read there: the array its plugin loops over.
     //
     // What this protects: today the single rule moves colour attributes,
     // which our documents cannot carry, so the migration is a no-op and the
     // bytes survive binding. A second rule arriving in an upgrade is a
     // rewrite of everyone's document that nothing else here would notice —
-    // whether it arrives as a new file or as a name added to this line.
+    // as another function in this array.
     const require_ = createRequire(resolve('package.json'));
     const packageRoot = dirname(dirname(require_.resolve('@blocknote/core')));
-    const table = readFileSync(
-      join(
-        packageRoot,
-        'src/yjs/extensions/schemaMigration/migrationRules/index.ts',
-      ),
-      'utf8',
-    );
+    const built = readFileSync(join(packageRoot, 'dist/yjs.js'), 'utf8');
+    const name = /for \(let \w+ of (\w+)\) \w+\(\w+\.fragment, \w+\)/.exec(built)![1]!;
+    const start = built.search(new RegExp(`\\b${name} = \\[`));
+    const table = built.slice(start, built.indexOf('\n}]', start));
 
-    expect(table).toContain('export default [moveColorAttributes]');
+    expect(table).toContain('textColor');
+    expect(table).toContain('backgroundColor');
+    // A second function would start on a line of its own, after the first.
+    expect(table).not.toMatch(/^\}, /m);
   });
 });

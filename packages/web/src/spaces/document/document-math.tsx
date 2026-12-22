@@ -31,7 +31,6 @@ import {
   getNodeById,
   type BlockNoteEditor,
 } from '@blocknote/core';
-import { ReadOnlyExtension } from '@blocknote/core/extensions';
 import { Extension } from '@tiptap/core';
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from '@tiptap/pm/state';
@@ -752,7 +751,6 @@ function mountFormula(
   if (!inline) dom.className = 'w-full min-w-0';
   let node = initial;
   let boxHasFocus = false;
-  const readOnly = editor.getExtension(ReadOnlyExtension)!;
   const store = faceStore({
     source: formulaSource(node),
     open: false,
@@ -826,7 +824,7 @@ function mountFormula(
     const editable = editor.isEditable;
     store.set(editable ? { editable } : { editable, open: false });
   };
-  const stopReadOnly = readOnly.store.subscribe(syncEditable);
+  const stopReadOnly = editor.onEditableChange(syncEditable);
   openers.set(dom, actions.open);
   const root: Root = createRoot(dom);
   root.render(<MathFace store={store} actions={actions} inline={inline} host={dom} />);

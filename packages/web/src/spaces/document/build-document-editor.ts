@@ -264,6 +264,9 @@ export function buildDocumentEditor(
       // reach into plain content like a code block — so a user can tab
       // INTO the toolbar.
       'formattingToolbar',
+      // Speaks indents to screen readers, which the product does not support;
+      // it would put an element of its own beside the surface.
+      'liveAnnouncer',
     ],
   });
 

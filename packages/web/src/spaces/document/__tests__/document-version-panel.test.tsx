@@ -538,13 +538,13 @@ describe('the snapshot panel', () => {
       if (refreshes === 3) await new Promise<void>((resolve) => { answer = resolve; });
       return { versions: [row('v1', 'First draft', 0)], nextCursor: null };
     });
-    api.rename.mockResolvedValue(undefined);
+    api.remove.mockRejectedValueOnce(new ApiException({ status: 404, message: 'gone', fromServer: true }));
     show();
     await openPanel(user);
+    // A snapshot found gone refreshes the list.
     await user.click(await screen.findByTestId('doc-version-row-menu-v1'));
-    await user.click(await screen.findByTestId('doc-version-rename'));
-    await user.type(await screen.findByTestId('doc-snapshot-name-input'), ' again');
-    await user.click(screen.getByTestId('doc-snapshot-name-submit'));
+    await user.click(await screen.findByTestId('doc-version-delete'));
+    await user.click(within(await screen.findByTestId('doc-version-delete-dialog')).getByTestId('doc-version-delete-confirm'));
     const failedRow = await screen.findByTestId('doc-version-load-failed');
 
     await user.click(within(failedRow).getByRole('button'));
@@ -636,16 +636,15 @@ describe('the snapshot panel', () => {
     api.list.mockImplementation(async (_scope, cursor) => (cursor === undefined
       ? { versions: [row('v1', 'First draft', 1)], nextCursor: 'c1' }
       : { versions: [row('v2', 'Second page', 0)], nextCursor: null }));
-    api.rename.mockResolvedValue(undefined);
+    api.remove.mockRejectedValueOnce(new ApiException({ status: 404, message: 'gone', fromServer: true }));
     await openPanel(user);
     await user.click(await screen.findByTestId('doc-version-load-more'));
     await user.click(await screen.findByTestId('doc-version-row-v2'));
     await waitFor(() => expect(screen.getByTestId('doc-version-banner')).toHaveTextContent('Second page'));
 
     await user.click(screen.getByTestId('doc-version-row-menu-v1'));
-    await user.click(await screen.findByTestId('doc-version-rename'));
-    await user.type(await screen.findByTestId('doc-snapshot-name-input'), ' again');
-    await user.click(screen.getByTestId('doc-snapshot-name-submit'));
+    await user.click(await screen.findByTestId('doc-version-delete'));
+    await user.click(within(await screen.findByTestId('doc-version-delete-dialog')).getByTestId('doc-version-delete-confirm'));
     await waitFor(() => expect(screen.queryByTestId('doc-version-row-v2')).toBeNull());
 
     expect(screen.getByTestId('doc-version-banner')).toHaveTextContent('Second page');

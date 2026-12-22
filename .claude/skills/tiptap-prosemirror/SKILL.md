@@ -111,7 +111,7 @@ y-prosemirror hands the pre-edit selection over on `stack-item-popped`, which yj
 
 ### BlockNote keeps a collaborator's ids
 
-**`patches/@blocknote__core@0.56.0.patch` makes BlockNote's `UniqueID` leave the ids in a collaborator's change alone (y-sync meta with `isChangeOrigin` true and not an undo or redo), as Tiptap's own `UniqueID` does; local edits, undo, redo and redraws from Yjs still renew a repeated id.** Unpatched, a move that briefly holds a block twice gives the copy a new id on every receiving editor and not on the sender, and the ids drift apart. Test it with two real `Y.Doc`s (`spaces/document/__tests__/document-column-collab.test.ts`).
+**`patches/@blocknote__core@0.58.0.patch` makes BlockNote's `UniqueID` leave the ids in a collaborator's change alone (y-sync meta with `isChangeOrigin` true and not an undo or redo), as Tiptap's own `UniqueID` does; local edits, undo, redo and redraws from Yjs still renew a repeated id.** Unpatched, a move that briefly holds a block twice gives the copy a new id on every receiving editor and not on the sender, and the ids drift apart. Test it with two real `Y.Doc`s (`spaces/document/__tests__/document-column-collab.test.ts`).
 
 ## Drag and drop
 

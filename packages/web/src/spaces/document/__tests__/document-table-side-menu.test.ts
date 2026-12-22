@@ -67,8 +67,8 @@ function open(): { editor: Editor; tableId: string; cellBlockId: string; nextBlo
 function hover(editor: Editor, x: number, y: number, blockId: string): string | undefined {
   window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }));
   const sideMenu = editor.getExtension(SideMenuExtension)!;
-  sideMenu.store.setState({ show: true, referencePos: new DOMRect(), block: editor.getBlock(blockId) as never });
-  return sideMenu.store.state?.block.id;
+  sideMenu.store.setState({ show: true, referencePos: new DOMRect(), blockId: blockId });
+  return sideMenu.store.state?.blockId;
 }
 
 describe('the side menu at a table', () => {
@@ -106,15 +106,15 @@ describe('the side menu at a table', () => {
     strip.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 80, clientY: 120 }));
     const sideMenu = editor.getExtension(SideMenuExtension)!;
 
-    sideMenu.store.setState({ show: true, referencePos: new DOMRect(), block: editor.getBlock(cellBlockId) as never });
+    sideMenu.store.setState({ show: true, referencePos: new DOMRect(), blockId: cellBlockId });
 
-    expect(sideMenu.store.state?.block.id).toBe(cellBlockId);
+    expect(sideMenu.store.state?.blockId).toBe(cellBlockId);
   });
 
   it('keeps the block it was on while the pointer rests on the menu, when a change elsewhere names another', () => {
     const { editor, cellBlockId, nextBlockId } = open();
     const sideMenu = editor.getExtension(SideMenuExtension)!;
-    sideMenu.store.setState({ show: true, referencePos: new DOMRect(), block: editor.getBlock(cellBlockId) as never });
+    sideMenu.store.setState({ show: true, referencePos: new DOMRect(), blockId: cellBlockId });
     const strip = document.createElement('div');
     strip.setAttribute('data-row-id', cellBlockId);
     document.body.appendChild(strip);
@@ -122,9 +122,9 @@ describe('the side menu at a table', () => {
 
     // The library's refresh after a remote edit reads the point beside the
     // menu, which lies in the next cell.
-    sideMenu.store.setState({ show: true, referencePos: new DOMRect(), block: editor.getBlock(nextBlockId) as never });
+    sideMenu.store.setState({ show: true, referencePos: new DOMRect(), blockId: nextBlockId });
 
-    expect(sideMenu.store.state?.block.id).toBe(cellBlockId);
+    expect(sideMenu.store.state?.blockId).toBe(cellBlockId);
   });
 
   it('leaves a block outside any table as it is', () => {
@@ -237,9 +237,9 @@ describe('the side menu at a table in a column (inner#1314 design §5.1)', () =>
     const sideMenu = editor.getExtension(SideMenuExtension)!;
     row.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 320, clientY: 120 }));
 
-    sideMenu.store.setState({ show: false, referencePos: new DOMRect(), block: editor.getBlock(tableId) as never });
+    sideMenu.store.setState({ show: false, referencePos: new DOMRect(), blockId: tableId });
 
     expect(sideMenu.store.state?.show).toBe(true);
-    expect(sideMenu.store.state?.block.id).toBe(tableId);
+    expect(sideMenu.store.state?.blockId).toBe(tableId);
   });
 });

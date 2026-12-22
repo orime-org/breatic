@@ -287,3 +287,24 @@ describe('typing a quote into being', () => {
     expect(block?.props['quoted']).toBe(true);
   });
 });
+
+describe('the blocks of a list', () => {
+  it('stand next to each other, with no element of the library between them', () => {
+    // The list's spacing in `index.css` reads which blocks are next to each
+    // other; BlockNote 0.58 puts an element for screen readers before a list.
+    const { editor, root } = open([
+      { type: 'bulletListItem', content: 'one', children: [{ type: 'bulletListItem', content: 'nested' }] },
+      { type: 'numberedListItem', content: 'two' },
+      { type: 'checkListItem', content: 'three' },
+    ]);
+    const drawn = document.createElement('div');
+    drawn.innerHTML = editor.blocksToFullHTML(editor.document);
+
+    for (const place of [root, drawn]) {
+      expect(place.querySelectorAll('[role="list"], [role="listitem"]')).toHaveLength(0);
+      const groups = [...place.querySelectorAll('.bn-block-group')];
+      expect(groups).toHaveLength(2);
+      expect(groups.map((group) => group.firstElementChild?.className)).toEqual(['bn-block-outer', 'bn-block-outer']);
+    }
+  });
+});

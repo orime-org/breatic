@@ -12,7 +12,7 @@
  * the pointer's height. Anywhere else at the table's height — further out in
  * the gutter, the room right of the table — the menu names the table and
  * draws nothing: the table's own strip shows whenever the table is hovered
- * (`DocumentTableHandlesController`, user 2026-10-21). BlockNote 0.56 goes down from wherever it lands
+ * (`DocumentTableHandlesController`, user 2026-10-21). BlockNote goes down from wherever it lands
  * to the deepest block at the pointer's height (`sideMenuHover.ts`
  * `probeBlockAtHeight`, `blockGeometry.ts` `getNestedBlockAtCursor`), so from
  * the gutter it reaches a block in the first cell of that row, and from a
@@ -240,14 +240,14 @@ export const documentTableSideMenuExtension = createExtension(({ editor }) => ({
         const table = gap === null ? null : tableBesideGap(gap, pointer);
         const block = table === null ? undefined : editor.getBlock(table.getAttribute('data-id') ?? '');
         if (table !== null && block !== undefined) {
-          sideMenu.store.setState({ show: true, referencePos: table.getBoundingClientRect(), block: block as never });
+          sideMenu.store.setState({ show: true, referencePos: table.getBoundingClientRect(), blockId: block.id });
         }
         return;
       }
-      const id = pinned === undefined ? blockForPointer(body, state.block.id, pointer) : pinned === state.block.id ? undefined : pinned;
+      const id = pinned === undefined ? blockForPointer(body, state.blockId, pointer) : pinned === state.blockId ? undefined : pinned;
       const next = id === undefined ? undefined : editor.getBlock(id);
       if (next === undefined) return;
-      sideMenu.store.setState({ ...state, block: next as never });
+      sideMenu.store.setState({ ...state, blockId: next.id });
     };
     // On the window in the capture phase, ahead of the side menu's own
     // listener on the document, so the point is current when its state moves.
@@ -257,7 +257,7 @@ export const documentTableSideMenuExtension = createExtension(({ editor }) => ({
         pointer = { x: event.clientX, y: event.clientY };
         const onMenu = event.target instanceof Element && event.target.closest('[data-row-id]') !== null;
         if (!onMenu) pinned = undefined;
-        else if (pinned === undefined) pinned = sideMenu.store.state?.show === true ? sideMenu.store.state.block.id : undefined;
+        else if (pinned === undefined) pinned = sideMenu.store.state?.show === true ? sideMenu.store.state.blockId : undefined;
         // Across a column group's gap the side menu keeps naming the block
         // it found, so the half of the gap the pointer is on is read on
         // every move (inner#1314 design §5.2). Not while a button is held: a

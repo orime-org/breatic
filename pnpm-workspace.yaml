@@ -29,8 +29,8 @@ catalog:
   # BlockNote sits on top of the same ProseMirror and tiptap. Its own packages
   # are MPL-2.0 and are listed in THIRD-PARTY.md; the @blocknote/xl-* packages
   # are GPL-3.0 and are never installed.
-  "@blocknote/core": 0.56.0
-  "@blocknote/react": 0.56.0
+  "@blocknote/core": 0.58.0
+  "@blocknote/react": 0.58.0
   # Optional peers of @blocknote/core used only by its DiffVersioningExtension
   # (document snapshot comparison, loaded lazily). Pre-releases, so pinned
   # exactly; move them with @blocknote/core.
