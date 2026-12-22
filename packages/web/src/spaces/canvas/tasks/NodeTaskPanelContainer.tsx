@@ -10,7 +10,7 @@
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { NodeToolbar, Position, useStore } from '@xyflow/react';
+import { Position, useStore } from '@xyflow/react';
 import * as React from 'react';
 
 import type { NodeRef } from '@web/data/yjs/node-view';
@@ -20,6 +20,7 @@ import { canvasApi } from '@web/data/api/canvas';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
+import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 import { toastCancelFailure } from '@web/spaces/canvas/tasks/cancel-failure';
 import { NodeTaskPanel, countInList, inTaskList } from '@web/spaces/canvas/tasks/NodeTaskPanel';
 import type { TaskListKind } from '@web/spaces/canvas/tasks/TaskStatusDot';
@@ -257,7 +258,7 @@ function OpenNodeTaskPanel({
     // the counts column that opens it sits. Centred, the two are half a node
     // apart — a gap that grows with the node and puts the panel outside the
     // viewport entirely once the node is taller than it.
-    <NodeToolbar
+    <InterfaceToolbar
       nodeId={nodeId}
       isVisible
       position={Position.Right}
@@ -282,7 +283,7 @@ function OpenNodeTaskPanel({
         onDismiss={dismiss}
         onCancel={cancel}
       />
-    </NodeToolbar>
+    </InterfaceToolbar>
   );
 }
 

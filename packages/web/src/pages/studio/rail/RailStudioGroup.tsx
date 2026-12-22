@@ -81,7 +81,6 @@ export function RailStudioGroup({
   section,
 }: RailStudioGroupProps): React.JSX.Element {
   const { collapsed, toggle } = useRailCollapse(section);
-  const Chevron = collapsed ? ChevronRight : ChevronDown;
   const listId = React.useId();
   return (
     <div className='flex flex-col'>
@@ -107,7 +106,7 @@ export function RailStudioGroup({
         >
           <span className={HEADING_TEXT}>{title}</span>
           <span className={CHEVRON_SLOT}>
-            <Chevron className='h-3 w-3' />
+            {collapsed ? <ChevronRight className='h-3 w-3 rtl:-scale-x-100' /> : <ChevronDown className='h-3 w-3' />}
           </span>
         </Button>
       </div>

@@ -22,6 +22,10 @@ import { SpaceTabBar } from '@web/pages/project/chrome/tab-bar/SpaceTabBar';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useUIStore } from '@web/stores';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 const SPACES: ReadonlyArray<ProjectSpace> = [
   { id: 's1', name: 'First', type: 'canvas' },
@@ -309,6 +313,28 @@ describe('SpaceTabBar — bringing the current tab back into view', () => {
     flush(scroller);
 
     expect(revealButton()).toBeDisabled();
+  });
+
+  it('settles on the start of a tab wider than the strip right to left, its right edge', async () => {
+    turnPageRightToLeft();
+    rtlRender(
+      <Providers>
+        <RightToLeftRoot>
+          <SpaceTabBar spaces={SPACES} allSpaces={SPACES} activeSpaceId='s2' projectId='p1' onActivate={vi.fn()} onCreate={vi.fn()} />
+        </RightToLeftRoot>
+      </Providers>,
+    );
+    const scroller = makeOverflow();
+    // Its right edge at 60 on a strip that shows 0 to 200.
+    setLayout(screen.getByTestId('space-tab-s2'), { left: -200, width: 260 });
+    mockRect(screen.getByTestId('space-tab-s2'), { left: -200, right: 60 });
+    flush(scroller);
+    const scrollTo = vi.fn();
+    scroller.scrollTo = scrollTo;
+
+    await userEvent.setup().click(revealButton());
+
+    expect(scrollTo).toHaveBeenCalledWith({ left: -140, behavior: 'smooth' });
   });
 
   it('is offered while an oversized tab still has travel left', async () => {

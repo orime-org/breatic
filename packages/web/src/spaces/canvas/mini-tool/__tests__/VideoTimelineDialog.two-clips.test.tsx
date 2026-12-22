@@ -27,6 +27,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t, type FrameRate } from '@breatic/shared';
 import type { VideoPlanGrid, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
@@ -37,6 +39,7 @@ vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (import
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useCanvasStore } from '@web/stores/canvas';
+import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 import { VideoTimelineDialog } from '../video/VideoTimelineDialog';
 
 type Draft = VideoToolDraftById['video.transitions'];
@@ -159,6 +162,17 @@ describe('two tracks, current video first (§13.5 preview row; tools design §2 
     expect(tracks).toHaveLength(2);
     expect(within(tracks[0]!).getByTestId(`timeline-clip-${HOST_CLIP}`)).toBeInTheDocument();
     expect(within(tracks[1]!).getByTestId(`timeline-clip-${PICKED_CLIP}`)).toBeInTheDocument();
+  });
+
+  // A dialog runs with the interface wherever it is opened from, so the tracks say their own direction.
+  it('runs the tracks from the left in a right-to-left dialog', () => {
+    turnPageRightToLeft();
+    open(twoClips().draft);
+    expect({
+      ruler: directionAt(screen.getByTestId('timeline-ruler')),
+      clip: directionAt(screen.getByTestId(`timeline-clip-${HOST_CLIP}`)),
+      lengths: directionAt(screen.getByTestId('video-clip-lengths')),
+    }).toEqual({ ruler: 'ltr', clip: 'ltr', lengths: 'rtl' });
   });
 
   it('offers no new track, no track deletion and commits nothing when a clip body is dragged', async () => {

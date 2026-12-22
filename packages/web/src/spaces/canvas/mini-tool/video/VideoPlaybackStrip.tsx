@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
 import { fieldSeconds, VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoNumericInput';
@@ -324,7 +325,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
       if (key.key === 'Escape') end(false, false);
     }, { signal: ends.signal, capture: true });
   };
-  return <div className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
+  return <DirectionRegion dir='ltr' className='nodrag nowheel grid gap-1.5' data-testid='video-playback-strip'>
     {props.marks === undefined ? null : <div data-testid='video-playback-marks' className='relative mx-px -mb-1.5 h-6'>{props.marks}</div>}
     <div ref={track} data-testid='video-playback-track' className={cn('relative h-12 select-none overflow-hidden rounded-chrome border border-border bg-muted', range !== undefined && props.disabled === true && 'opacity-50')} onPointerDown={seekAt}>
       {background}
@@ -359,7 +360,7 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           if (span !== null) onRangeChange(span);
         }} />}
     </div>
-    {range === undefined || onRangeChange === undefined ? null : <div data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
+    {range === undefined || onRangeChange === undefined ? null : <DirectionRegion dir='interface' data-testid='video-range-fields' className='grid grid-cols-[1fr_1fr_auto] items-end gap-2'>
       <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span>
         <VideoNumericInput key={`start-${settles.start}`} value={fieldSeconds(range.start)} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' min={settling ? -Infinity : 0}
           {...(settling ? {} : { max: fieldSeconds(range.end), exclusiveMax: true })}
@@ -374,11 +375,11 @@ export function PlaybackStrip(props: PlaybackStripProps): React.JSX.Element {
           {...(settling ? { onSettle: (value: number | null) => settle('end', value) } : {})} /></label>
       {/* The length closes the fields' row, at their precision (the approved demo). */}
       <span data-testid='video-range-length' className='pb-2.5 text-xs tabular-nums text-muted-foreground'>{props.formatTime === undefined ? `${fieldSeconds(range.end - range.start)} s` : label(range.end - range.start)}</span>
-    </div>}
-    {range === undefined || onRangeChange === undefined || props.rangeError === undefined ? null : <p data-testid='video-invalid-number' className='text-xs text-status-error-foreground'>{props.rangeError}</p>}
+    </DirectionRegion>}
+    {range === undefined || onRangeChange === undefined || props.rangeError === undefined ? null : <p data-testid='video-invalid-number' dir='auto' className='text-xs text-status-error-foreground'>{props.rangeError}</p>}
     {range !== undefined && onRangeChange !== undefined ? null : <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
       {range !== undefined ? <span>{[rangeLabel, label(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
         : <><span>{label(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${label(presentedTime)}`}</span><span>{label(duration)}</span></>}
     </div>}
-  </div>;
+  </DirectionRegion>;
 }

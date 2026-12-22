@@ -202,7 +202,7 @@ const OutlineRow = React.memo(function OutlineRow({
           style={foldStyle}
           onClick={fold}
         >
-          {folded ? <ChevronRight /> : <ChevronDown />}
+          {folded ? <ChevronRight className='rtl:-scale-x-100' /> : <ChevronDown />}
         </Button>
       )}
     </div>

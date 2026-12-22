@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Scan } from 'lucide-react';
 
 import { VIEWFINDER_RATIOS, type SceneCameraObject, type SceneCaptureConfig, type ViewfinderRatio } from '@breatic/shared';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
@@ -335,7 +336,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
   return <>
     {trigger}
     {/* Beneath the floating toolbars (z-10), so they stay readable while the scene is dimmed. */}
-    <div className='pointer-events-none absolute inset-0 z-[5] overflow-hidden'>
+    <DirectionRegion dir='ltr' className='pointer-events-none absolute inset-0 z-[5] overflow-hidden'>
       <div data-testid='scene-viewfinder-frame' className='absolute border border-active-border' style={{ ...frameStyle, boxShadow: '0 0 0 9999px var(--frame-outside-shade)' }}>
         {cornersShown ? CORNERS.map((corner) => <span key={corner} data-testid={`scene-viewfinder-corner-${corner}`} data-corner={corner}
           data-shape={ratioValue === null ? 'round' : 'square'}
@@ -343,7 +344,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
           onPointerDown={onCornerDown} onPointerMove={onCornerMove} onPointerUp={onCornerUp} onPointerCancel={dropCornerDrag} />) : null}
         {!framing && stillUrl !== null ? <img data-testid='scene-viewfinder-still' src={stillUrl} alt='' draggable={false} className='absolute inset-0 size-full' /> : null}
       </div>
-    </div>
+    </DirectionRegion>
     <Popover open={phase === 'picking'} onOpenChange={onListOpen}>
       <PopoverAnchor asChild>
         <div ref={setMenu} data-testid='scene-viewfinder-menu' className='absolute z-20 flex w-max -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-overlay border border-border bg-popover p-1 text-xs shadow'

@@ -6,6 +6,7 @@ import { Lock } from 'lucide-react';
 
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
@@ -127,41 +128,43 @@ export const GroupNode = React.memo(function GroupNode({
       <ZoomCounterScaled className='absolute bottom-full inset-s-0 origin-bottom-left pb-1'>
         {/* No inset here: the group's name carries no horizontal padding of
             its own, so the tags line up with it at zero. */}
-        <NodeOccupantTags userIds={occupants} indentPx={0} />
-        {editing ? (
-          <input
-            autoComplete='off'
-            ref={inputRef}
-            data-testid='group-name-input'
-            value={draft}
-            maxLength={MAX_NODE_NAME_LEN}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={blur}
-            onKeyDown={onKeyDown}
-            onCompositionEnd={onCompositionEnd}
-            // `nodrag` lets a pointer press select text instead of dragging the
-            // group; the input only renders while editing, so it's always safe.
-            // `-ml-1` cancels the `px-1` left padding so entering edit doesn't
-            // shift the name sideways — the fill still gets its breathing room
-            // from `px-1`. `min-w-[3rem]` keeps a usable edit target for a very
-            // short / empty name. Both match NodeHeader (the node-name rename).
-            className='nodrag -ms-1 block min-w-[3rem] max-w-[180px] rounded-content-xs border-0 bg-muted px-1 text-xs text-foreground outline-none [field-sizing:content]'
-          />
-        ) : (
-          <div
-            data-testid='group-name'
-            onDoubleClick={startEdit}
-            // Selected groups deepen/brighten their name (same rule as node
-            // names, canvas-nodes design §5.1) so the active group reads at a
-            // glance when its dashed border is zoom-thinned.
-            className={cn(
-              'block max-w-[180px] truncate text-xs',
-              selected ? 'text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            {displayName}
-          </div>
-        )}
+        <DirectionRegion dir='interface'>
+          <NodeOccupantTags userIds={occupants} indentPx={0} />
+          {editing ? (
+            <input
+              autoComplete='off'
+              ref={inputRef}
+              data-testid='group-name-input'
+              value={draft}
+              maxLength={MAX_NODE_NAME_LEN}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={blur}
+              onKeyDown={onKeyDown}
+              onCompositionEnd={onCompositionEnd}
+              // `nodrag` lets a pointer press select text instead of dragging the
+              // group; the input only renders while editing, so it's always safe.
+              // `-ml-1` cancels the `px-1` left padding so entering edit doesn't
+              // shift the name sideways — the fill still gets its breathing room
+              // from `px-1`. `min-w-[3rem]` keeps a usable edit target for a very
+              // short / empty name. Both match NodeHeader (the node-name rename).
+              className='nodrag -ms-1 block min-w-[3rem] max-w-[180px] rounded-content-xs border-0 bg-muted px-1 text-xs text-foreground outline-none [field-sizing:content]'
+            />
+          ) : (
+            <div
+              data-testid='group-name'
+              onDoubleClick={startEdit}
+              // Selected groups deepen/brighten their name (same rule as node
+              // names, canvas-nodes design §5.1) so the active group reads at a
+              // glance when its dashed border is zoom-thinned.
+              className={cn(
+                'block max-w-[180px] truncate text-xs',
+                selected ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {displayName}
+            </div>
+          )}
+        </DirectionRegion>
       </ZoomCounterScaled>
     </div>
   );

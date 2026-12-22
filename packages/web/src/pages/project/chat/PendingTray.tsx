@@ -117,7 +117,7 @@ function PendingTrayInner({ items, awaiting, blocked, ownKey = null, capNote, bu
               </div>
               <TrayButton
                 label={t('chat.waiting.retract')}
-                icon={<Undo2 className='h-3.5 w-3.5' />}
+                icon={<Undo2 className='h-3.5 w-3.5 rtl:-scale-x-100' />}
                 busy={pressed === 'retract'}
                 onPress={() => {
                   if (pressed === undefined) onTakeBack(item, 'retract');

@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { NodeToolbar, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import * as React from 'react';
 
 import type { AnnotationNodeView } from '@web/data/yjs/node-view';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { toast } from '@web/lib/toast';
 import { useTranslation } from '@web/i18n/use-translation';
+import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 import { AnnotationSticky } from '@web/spaces/canvas/annotation/AnnotationSticky';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
@@ -129,7 +130,7 @@ export function AnnotationPanelContainer({
   useEscapeInSpace(open, closeActivePanel);
   if (nodeId === null || node?.type !== 'annotation') return null;
   return (
-    <NodeToolbar
+    <InterfaceToolbar
       nodeId={nodeId}
       isVisible
       position={Position.Right}
@@ -147,6 +148,6 @@ export function AnnotationPanelContainer({
         nodeId={nodeId}
         locked={node.data.locked === true}
       />
-    </NodeToolbar>
+    </InterfaceToolbar>
   );
 }

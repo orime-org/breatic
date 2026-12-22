@@ -10,6 +10,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PlaybackStrip } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
+import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 /** The track's on-screen width in the cases; jsdom lays nothing out, so the track is given this box. */
 const TRACK_WIDTH = 200;
@@ -72,6 +76,17 @@ describe('PlaybackStrip range thumbs', () => {
     fireEvent.pointerUp(window, { clientX: 40, pointerId: 1 });
     expect(onSeek).not.toHaveBeenCalled();
     expect(onRangeChange).not.toHaveBeenCalled();
+  });
+});
+
+// The strip sits in panels that run with the interface, and its span, head and dimmed ends are placed from the left.
+describe('PlaybackStrip on a right-to-left page', () => {
+  it('runs time from the left: the span with its thumbs, the marks above it and the times under it', () => {
+    turnPageRightToLeft();
+    const { rerender } = render(<PlaybackStrip background={null} duration={10} presentedTime={0} range={{ start: 2, end: 6 }} onRangeChange={vi.fn()} marks={<span data-testid='mark' />} />, { wrapper: RightToLeftRoot });
+    const span = { ...sliderRuns(screen.getByTestId('video-playback-track')), marks: directionAt(screen.getByTestId('mark')) };
+    rerender(<PlaybackStrip background={null} duration={10} presentedTime={0} />);
+    expect({ ...span, times: directionAt(screen.getByTestId('video-playback-times')) }).toEqual({ dir: 'ltr', from: 'left', marks: 'ltr', times: 'ltr' });
   });
 });
 

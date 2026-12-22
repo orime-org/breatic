@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { NodeToolbar, Position } from '@xyflow/react';
+import { Position } from '@xyflow/react';
 import * as React from 'react';
 
 import type { NodeHistoryEntry } from '@web/data/api/canvas';
 import type { NodeRef } from '@web/data/yjs/node-view';
+import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 
 import { NodeHistoryPanel } from '@web/spaces/canvas/history/NodeHistoryPanel';
@@ -245,7 +246,7 @@ function OpenNodeHistoryPanel({
   if (isPending && !showSkeleton) return null;
 
   return (
-    <NodeToolbar nodeId={nodeId} isVisible position={Position.Bottom}>
+    <InterfaceToolbar nodeId={nodeId} isVisible position={Position.Bottom}>
       {/* Host-switch freshness (query view + scroll + grace state) is owned by
           the outer key={host} on OpenNodeHistoryPanel — this subtree remounts
           with it, so no inner key is needed. */}
@@ -265,6 +266,6 @@ function OpenNodeHistoryPanel({
         onRestore={handleRestore}
         onClose={closeActivePanel}
       />
-    </NodeToolbar>
+    </InterfaceToolbar>
   );
 }

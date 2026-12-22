@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import {
   Dialog,
@@ -386,7 +387,9 @@ export function ImageCropDialog({
           <DialogDescription>{t(hintKey)}</DialogDescription>
         </DialogHeader>
         <DialogBody className='flex flex-col gap-3'>
-          <div
+          {/* The selection and the dimming are placed from the picture's left edge. */}
+          <DirectionRegion
+            dir='ltr'
             ref={frameRef}
             className='relative flex h-72 items-center justify-center overflow-hidden rounded-chrome bg-muted'
           >
@@ -494,7 +497,7 @@ export function ImageCropDialog({
                 </div>
               </>
             ) : null}
-          </div>
+          </DirectionRegion>
           {shown === null ? null : (
             <p
               role='alert'

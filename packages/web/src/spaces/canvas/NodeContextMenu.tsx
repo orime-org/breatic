@@ -447,7 +447,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             ) : null}
             {onOpenSourceAnimation ? (
               <DropdownMenuItem data-testid='node-menu-open-source-animation' onSelect={onOpenSourceAnimation}>
-                <Undo2 className='me-2 h-4 w-4' aria-hidden='true' />
+                <Undo2 className='me-2 h-4 w-4 rtl:-scale-x-100' aria-hidden='true' />
                 {t('canvas.nodeMenu.openSourceAnimation')}
               </DropdownMenuItem>
             ) : null}

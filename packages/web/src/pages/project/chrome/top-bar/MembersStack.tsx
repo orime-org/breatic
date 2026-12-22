@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Eye, LogOut, Users, X } from 'lucide-react';
+import { Eye, Users, X } from 'lucide-react';
 import * as React from 'react';
 
+import { MirroredLogOut } from '@web/components/MirroredIcons';
 import { Avatar, AvatarFallback } from '@web/components/ui/avatar';
 import { Button } from '@web/components/ui/button';
 import {
@@ -130,7 +131,7 @@ export const MembersStack = React.forwardRef<
     : onLeave
       ? {
         onClick: startLeave,
-        icon: LogOut,
+        icon: MirroredLogOut,
         label: t('project.leave.action'),
         testId: 'members-leave-trigger',
         variant: 'destructive' as const,

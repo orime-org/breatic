@@ -23,7 +23,7 @@ export function ProjectCopyingScreen(): React.JSX.Element {
         <p className='text-balance text-sm text-foreground'>{t('project.copying.title')}</p>
         <Button asChild variant='outline' size='sm' className='mt-1'>
           <Link to='/studio'>
-            <ArrowLeft className='me-1.5 size-3.5' aria-hidden />
+            <ArrowLeft className='me-1.5 size-3.5 rtl:-scale-x-100' aria-hidden />
             {t('project.copying.backToStudio')}
           </Link>
         </Button>

@@ -5,6 +5,7 @@ import * as React from 'react';
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent, type DragStartEvent } from '@dnd-kit/core';
 import { Trash2 } from 'lucide-react';
 import { newId, TIMELINE_MAIN_TRACK_ID, type TimelineClip as TimelineClipRecord, type TimelineDocumentV1, type TimelineWebResolution } from '@breatic/shared';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import type { TimelineWebClipView } from '@web/spaces/timeline/timeline-web-clip-view';
 import { timelineClipSource } from '@web/data/yjs/timeline-arrangement';
 import type { TimelineEditCommand, TimelineEditPlacement } from '@web/data/yjs/timeline-edit';
@@ -349,58 +350,60 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
   const header = 'sticky inset-s-0 z-20 flex shrink-0 items-center gap-1 border-e border-border bg-background px-2 text-xs';
 
   return <DndContext sensors={sensors} onDragStart={startDrag} onDragMove={moveDrag} onDragEnd={endDrag} onDragCancel={cancelDrag} autoScroll={false}>
-    <ScrollArea scrollbars={fixed ? 'vertical' : 'both'} viewportRef={viewportRef} className='h-full min-h-0 border-t border-border'>
-      <div style={{ width: width + TIMELINE_TRACK_HEADER_PX }} className='relative min-w-full'>
-        <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
-          <div className={header} style={HEADER_STYLE} />
-          <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-            {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
-            <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
-          </div>
-        </div>
-        {!readOnly && !fixed && <DropRow id='new' testId='timeline-new-track-zone' className='h-7 border-dashed'>
-          <div className={header} style={HEADER_STYLE} />
-          <div className='relative flex flex-1 items-center text-2xs text-muted-foreground'>
-            {gesture?.mode === 'move' && <span className='sticky px-2 text-foreground-secondary' style={BESIDE_HEADERS}>{t('timeline.edit.newTrackZone')}</span>}
-            {preview !== null && preview.trackId === null && <>
-              <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
-              {readout('inset-y-1 items-center')}
-            </>}
-          </div>
-        </DropRow>}
-        {rows.map((track) => {
-          const clips = orderedTimelineClips(document.clips, track.id);
-          const isMain = track.id === TIMELINE_MAIN_TRACK_ID;
-          const showGhost = preview !== null && (preview.trackId ?? '') === track.id;
-          return <DropRow key={track.id} id={track.id} testId={`timeline-track-${track.id}`} className={isMain ? 'h-16' : 'h-12'}>
-            <div className={header} style={HEADER_STYLE}>
-              <span className='flex min-w-0 flex-col items-start gap-0.5'>
-                <span className='max-w-full truncate'>{labels.nameOf(track.id) ?? track.id}</span>
-                {isMain && <Badge variant='outline' className='border-border bg-card px-1.5 py-0 text-2xs leading-5 text-muted-foreground'>{placement.magnet ? t('timeline.edit.magnetOn') : t('timeline.edit.magnetOff')}</Badge>}
-              </span>
-              {!isMain && !readOnly && !fixed && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}
+    <DirectionRegion dir='ltr' asChild>
+      <ScrollArea scrollbars={fixed ? 'vertical' : 'both'} viewportRef={viewportRef} className='h-full min-h-0 border-t border-border'>
+        <div style={{ width: width + TIMELINE_TRACK_HEADER_PX }} className='relative min-w-full'>
+          <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
+            <div className={header} style={HEADER_STYLE} />
+            <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
+              {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
+              <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
             </div>
-            {/* The lane's frame: the lead and the extent, with the trimmed room on either side of the kept timeline hatched. */}
-            <div className='relative flex flex-1'>
-              {roomBeforeStyle !== null && <div data-testid='timeline-room-before' className={ROOM_BAND} style={roomBeforeStyle} />}
-              {roomAfterStyle !== null && <div data-testid='timeline-room-after' className={ROOM_BAND} style={roomAfterStyle} />}
-              <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' style={laneStyle} onPointerDown={clearOnBlank}>
-                {clips.map((clip) => <TimelineClip key={clip.id} clip={clip} sourceName={timelineClipSource(document.sources, clip)?.name ?? null}
-                  webView={webClips.get(clip.id)} uploadView={uploads.get(clip.id)} selected={selectedId === clip.id} elementFailed={failedIds.has(clip.id)} dragging={gesture?.clipId === clip.id && preview !== null}
-                  readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
-                {showGhost && preview !== null && <>
-                  <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
-                  {/* Trim-only tracks have no new-track row above the first lane, so a readout above it would fall under the sticky ruler. */}
-                  {readout(fixed ? 'inset-y-1 items-center' : '-top-5')}
-                </>}
-                {showGhost && isMain && placement.magnet && gesture?.mode === 'move' && <div data-testid='timeline-insert-marker' className='pointer-events-none absolute -inset-y-1 w-px bg-active-border' style={{ left: timelineInsertMarkerFrame(document, gesture.clipId, preview?.startFrame ?? 0) * pixelsPerFrame }} />}
-                {showGhost && preview?.snapFrame !== null && preview !== null && <div className='pointer-events-none absolute -inset-y-1 w-px bg-status-selected' style={{ left: (preview.snapFrame ?? 0) * pixelsPerFrame }} />}
-                <div className='pointer-events-none absolute inset-y-0 w-px bg-foreground' style={playheadStyle} />
+          </div>
+          {!readOnly && !fixed && <DropRow id='new' testId='timeline-new-track-zone' className='h-7 border-dashed'>
+            <div className={header} style={HEADER_STYLE} />
+            <div className='relative flex flex-1 items-center text-2xs text-muted-foreground'>
+              {gesture?.mode === 'move' && <span className='sticky px-2 text-foreground-secondary' style={BESIDE_HEADERS}>{t('timeline.edit.newTrackZone')}</span>}
+              {preview !== null && preview.trackId === null && <>
+                <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
+                {readout('inset-y-1 items-center')}
+              </>}
+            </div>
+          </DropRow>}
+          {rows.map((track) => {
+            const clips = orderedTimelineClips(document.clips, track.id);
+            const isMain = track.id === TIMELINE_MAIN_TRACK_ID;
+            const showGhost = preview !== null && (preview.trackId ?? '') === track.id;
+            return <DropRow key={track.id} id={track.id} testId={`timeline-track-${track.id}`} className={isMain ? 'h-16' : 'h-12'}>
+              <div className={header} style={HEADER_STYLE}>
+                <span className='flex min-w-0 flex-col items-start gap-0.5'>
+                  <span className='max-w-full truncate'>{labels.nameOf(track.id) ?? track.id}</span>
+                  {isMain && <Badge variant='outline' className='border-border bg-card px-1.5 py-0 text-2xs leading-5 text-muted-foreground'>{placement.magnet ? t('timeline.edit.magnetOn') : t('timeline.edit.magnetOff')}</Badge>}
+                </span>
+                {!isMain && !readOnly && !fixed && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}
               </div>
-            </div>
-          </DropRow>;
-        })}
-      </div>
-    </ScrollArea>
+              {/* The lane's frame: the lead and the extent, with the trimmed room on either side of the kept timeline hatched. */}
+              <div className='relative flex flex-1'>
+                {roomBeforeStyle !== null && <div data-testid='timeline-room-before' className={ROOM_BAND} style={roomBeforeStyle} />}
+                {roomAfterStyle !== null && <div data-testid='timeline-room-after' className={ROOM_BAND} style={roomAfterStyle} />}
+                <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' style={laneStyle} onPointerDown={clearOnBlank}>
+                  {clips.map((clip) => <TimelineClip key={clip.id} clip={clip} sourceName={timelineClipSource(document.sources, clip)?.name ?? null}
+                    webView={webClips.get(clip.id)} uploadView={uploads.get(clip.id)} selected={selectedId === clip.id} elementFailed={failedIds.has(clip.id)} dragging={gesture?.clipId === clip.id && preview !== null}
+                    readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
+                  {showGhost && preview !== null && <>
+                    <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
+                    {/* Trim-only tracks have no new-track row above the first lane, so a readout above it would fall under the sticky ruler. */}
+                    {readout(fixed ? 'inset-y-1 items-center' : '-top-5')}
+                  </>}
+                  {showGhost && isMain && placement.magnet && gesture?.mode === 'move' && <div data-testid='timeline-insert-marker' className='pointer-events-none absolute -inset-y-1 w-px bg-active-border' style={{ left: timelineInsertMarkerFrame(document, gesture.clipId, preview?.startFrame ?? 0) * pixelsPerFrame }} />}
+                  {showGhost && preview?.snapFrame !== null && preview !== null && <div className='pointer-events-none absolute -inset-y-1 w-px bg-status-selected' style={{ left: (preview.snapFrame ?? 0) * pixelsPerFrame }} />}
+                  <div className='pointer-events-none absolute inset-y-0 w-px bg-foreground' style={playheadStyle} />
+                </div>
+              </div>
+            </DropRow>;
+          })}
+        </div>
+      </ScrollArea>
+    </DirectionRegion>
   </DndContext>;
 }

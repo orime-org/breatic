@@ -35,6 +35,10 @@ import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import { gesture, moveableMock, resetMoveableMock } from '@web/spaces/timeline/__tests__/helpers/moveable-mock';
+import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
   const actual = await importOriginal<typeof TimelineApiModule>();
@@ -330,6 +334,24 @@ afterEach(() => {
   _resetForTests();
   useSpaceOperationsStore.setState({ operations: {} });
   vi.restoreAllMocks();
+});
+
+describe('TimelineSpace on a right-to-left page', () => {
+  it('runs time from the left: the preview, the seek bar, the zoom and the tracks', async () => {
+    turnPageRightToLeft();
+    seedLayout([{ ...CLIP, trackId: MAIN }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+    clients.push(client);
+    render(surface(client), { wrapper: RightToLeftRoot });
+    const clip = await screen.findByTestId('timeline-clip-' + CLIP.id);
+    expect({
+      preview: directionAt(screen.getByTestId('timeline-preview')),
+      seek: sliderRuns(screen.getByRole('slider', { name: t('timeline.seek') })),
+      zoom: sliderRuns(screen.getByTestId('timeline-zoom')),
+      ruler: directionAt(screen.getByTestId('timeline-ruler')),
+      clip: directionAt(clip),
+    }).toEqual({ preview: 'ltr', seek: { dir: 'ltr', from: 'left' }, zoom: { dir: 'ltr', from: 'left' }, ruler: 'ltr', clip: 'ltr' });
+  });
 });
 
 describe('TimelineSpace content and permissions', () => {

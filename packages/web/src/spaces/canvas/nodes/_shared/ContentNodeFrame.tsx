@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
@@ -166,12 +167,13 @@ export function ContentNodeFrame({
       >
         {children}
         {replacing ? (
-          <div
+          <DirectionRegion
+            dir='interface'
             data-testid='node-replacing'
             className='absolute inset-x-0 bottom-0 border-t border-border bg-card px-2 py-1 text-xs text-muted-foreground'
           >
             {t('canvas.replaceContent.pending')}
-          </div>
+          </DirectionRegion>
         ) : null}
       </NodeShell>
     </div>

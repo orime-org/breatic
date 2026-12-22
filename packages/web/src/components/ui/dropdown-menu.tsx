@@ -5,6 +5,7 @@ import { Check, ChevronRight, Circle } from 'lucide-react';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 export const DropdownMenu = closesWithEditRight(DropdownMenuPrimitive.Root);
@@ -67,15 +68,18 @@ export function DropdownMenuContent({
   rowsClassName,
   viewportRef,
   children,
+  side,
   sideOffset = 6,
   collisionPadding = 8,
   onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DropdownMenuPrimitive.Content> & MenuSurfaceProps): ReactNode {
   const keepMovedFocus = useKeepMovedFocus(onCloseAutoFocus);
+  const readingSide = useReadingSide(side);
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
+        side={readingSide}
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         className={cn(
@@ -260,7 +264,7 @@ export function DropdownMenuSubTrigger({
           on a row that already has one. Measured against the menu surface and
           the hover fill, both themes: 4.46:1 to 5.86:1, above the 3:1 WCAG
           2.2 SC 1.4.11 asks of a meaningful graphic. */}
-      <ChevronRight className='ms-auto size-4 text-muted-foreground' />
+      <ChevronRight className='ms-auto size-4 text-muted-foreground rtl:-scale-x-100' />
     </DropdownMenuPrimitive.SubTrigger>
   );
 }

@@ -22,7 +22,7 @@
 
 import mjml2html from "mjml";
 import { getMailLayout, runWithLocale, type SendMailOptions } from "@breatic/core";
-import { officialSiteLocale, t, tRich } from "@breatic/shared";
+import { directionOf, officialSiteLocale, t, tRich } from "@breatic/shared";
 
 const BRAND = "Breatic";
 const SLOGAN = "Create Freely. Collaborate Better";
@@ -206,9 +206,11 @@ function renderPieces(locale: string, spec: MailSpec): RenderedPieces {
  * pieces go.
  * @param withAction - Whether the card carries a button.
  * @param keepWords - Whether a word stays whole at a line end.
+ * @param dir - The direction the recipient's language runs in.
  * @returns The MJML source.
  */
-function layoutSource(withAction: boolean, keepWords: boolean): string {
+function layoutSource(withAction: boolean, keepWords: boolean, dir: "ltr" | "rtl"): string {
+  const [start, end] = dir === "rtl" ? ["right", "left"] : ["left", "right"];
   const button = withAction
     ? `<mj-button href="%%ACTION_URL%%" align="center" padding="0 0 24px" inner-padding="11px 20px"
          background-color="${INK}" color="#ffffff" border-radius="8px" font-size="14px" font-weight="600" line-height="1">%%ACTION_LABEL%%</mj-button>`
@@ -229,11 +231,13 @@ function layoutSource(withAction: boolean, keepWords: boolean): string {
   const wordBreak = keepWords
     ? `<mj-style inline="inline">.${TEXT_CLASS} div { word-break: keep-all; overflow-wrap: break-word; }</mj-style>`
     : "";
-  return `<mjml lang="%%LANG%%">
+  return `<mjml lang="%%LANG%%" dir="${dir}">
   <mj-head>
     <mj-attributes>
       <mj-all font-family="${FONT}" />
-      <mj-text padding="0" color="${INK}" css-class="${TEXT_CLASS}" />
+      <mj-section direction="${dir}" />
+      <mj-column direction="${dir}" />
+      <mj-text align="${start}" padding="0" color="${INK}" css-class="${TEXT_CLASS}" />
     </mj-attributes>
     <mj-style>body { min-height: 100vh; }</mj-style>
     ${wordBreak}
@@ -245,8 +249,8 @@ function layoutSource(withAction: boolean, keepWords: boolean): string {
         <mj-text padding="0 24px">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
             <td style="vertical-align:middle;width:28px;"><img src="${escapeHtml(getMailLayout().logoUrl)}" width="28" height="28" alt="${BRAND}" style="display:block;border-radius:6px;"></td>
-            <td style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:600;line-height:1;color:${INK};white-space:nowrap;">${BRAND}</td>
-            <td align="right" style="vertical-align:middle;padding-left:16px;font-size:13px;line-height:1.4;color:${MUTED};">${SLOGAN}</td>
+            <td style="vertical-align:middle;padding-${start}:10px;font-size:17px;font-weight:600;line-height:1;color:${INK};white-space:nowrap;">${BRAND}</td>
+            <td align="${end}" style="vertical-align:middle;padding-${start}:16px;font-size:13px;line-height:1.4;color:${MUTED};">${SLOGAN}</td>
           </tr></table>
         </mj-text>
       </mj-column>
@@ -275,18 +279,19 @@ function layoutSource(withAction: boolean, keepWords: boolean): string {
 const compiled = new Map<string, Promise<string>>();
 
 /**
- * Compile the layout once per shape: with or without a button, and with or
- * without words kept whole.
+ * Compile the layout once per shape: with or without a button, with or
+ * without words kept whole, and in either direction.
  * @param withAction - Whether the card carries a button.
  * @param keepWords - Whether a word stays whole at a line end.
+ * @param dir - The direction the recipient's language runs in.
  * @returns The layout's HTML, with `%%NAME%%` placeholders left in it.
  * @throws {Error} When the MJML source does not validate.
  */
-function layoutHtml(withAction: boolean, keepWords: boolean): Promise<string> {
-  const shape = `${withAction}:${keepWords}`;
+function layoutHtml(withAction: boolean, keepWords: boolean, dir: "ltr" | "rtl"): Promise<string> {
+  const shape = `${withAction}:${keepWords}:${dir}`;
   let html = compiled.get(shape);
   if (!html) {
-    html = mjml2html(layoutSource(withAction, keepWords), { validationLevel: "strict" }).then(
+    html = mjml2html(layoutSource(withAction, keepWords, dir), { validationLevel: "strict" }).then(
       (result) => result.html,
     );
     compiled.set(shape, html);
@@ -351,7 +356,7 @@ export async function renderMail(locale: string, spec: MailSpec): Promise<Render
   const pieces = runWithLocale(locale, () => renderPieces(locale, spec));
   const href = spec.action?.href;
   const year = new Date().getUTCFullYear();
-  const layout = await layoutHtml(href !== undefined, WORD_SPACED_LOCALES.has(locale));
+  const layout = await layoutHtml(href !== undefined, WORD_SPACED_LOCALES.has(locale), directionOf(locale));
   return {
     to: spec.to,
     subject: pieces.subject,

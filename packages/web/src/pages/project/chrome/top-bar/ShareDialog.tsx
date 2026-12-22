@@ -289,7 +289,7 @@ export function ShareDialog({
               className='w-full'
               disabled={(recipients.length === 0 && invite.trim().length === 0) || inviteSubmitting}
               loading={inviteSubmitting}
-              icon={<Send className='me-2 h-4 w-4' />}
+              icon={<Send className='me-2 h-4 w-4 rtl:-scale-x-100' />}
               onClick={handleSendInvite}
               data-testid='share-send-invite'
             >

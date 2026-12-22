@@ -19,6 +19,10 @@ import SceneEditor from '@web/spaces/three-d/SceneEditor';
 import { EditRightProvider } from '@web/lib/edit-right';
 import { sceneViewfinderSafeArea } from '@web/spaces/three-d/SceneViewfinder';
 import { useUIStore } from '@web/stores/ui';
+import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 const NAME = 'project-p1/3d-s1';
 
@@ -69,6 +73,13 @@ function setReadOnly(session: SceneSession, readOnly: boolean): void {
 // jsdom clears its focused element before dispatching blur, unlike the browser.
 beforeEach(() => { vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
 afterEach(() => { cleanup(); for (const owner of owners.splice(0)) { owner.session.destroy(); owner.doc.destroy(); owner.client.clear(); } useUIStore.getState().setActiveOverlayId(null); vi.restoreAllMocks(); });
+
+// The scene's axes and everything drawn over them are placed from the left.
+it('keeps the 3D viewport left to right on a right-to-left page', async () => {
+  turnPageRightToLeft();
+  setup();
+  expect(directionAt(await screen.findByTestId('scene-native-boundary'))).toBe('ltr');
+});
 
 describe('approved scene layout (inner#1724)', () => {
   it('keeps viewport actions conditional and orders the bottom-right controls', async () => {

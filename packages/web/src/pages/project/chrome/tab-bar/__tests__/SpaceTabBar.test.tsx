@@ -18,6 +18,10 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useUIStore } from '@web/stores';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 // Agent-toggle / NewSpace / Drawer / ProjectMessages buttons in the
 // tab bar now use shadcn `Tooltip` for hover tooltips. App.tsx
@@ -381,6 +385,75 @@ describe('SpaceTabBar', () => {
       // s2 starts 30px left of the strip's edge, so 100 - 30 brings it flush.
       expect(scrollTo).toHaveBeenCalledWith({ left: 70, behavior: 'smooth' });
       expect(reachesOutward).not.toHaveBeenCalled();
+    });
+  });
+
+  // Right to left the strip runs from its right edge: the first arrow button
+  // sits at the right end, the first tab starts at the right edge, and Chrome's
+  // `scrollLeft` is 0 there and negative towards the left.
+  describe('scroll arrows, right to left', () => {
+    /**
+     * Lay three 130px tabs out in a 200px strip on a page turned over: 190px
+     * to scroll, `scrollLeft` from 0 at the first tab to -190 at the last.
+     * @param scrollLeft - Where the strip starts.
+     * @returns The element that scrolls; `scrollTo` moves it at once.
+     */
+    function laidOut(scrollLeft: number): HTMLElement {
+      turnPageRightToLeft();
+      const props = { spaces: SPACES, allSpaces: SPACES, activeSpaceId: 's1', projectId: 'p1', onActivate: vi.fn(), onCreate: vi.fn() };
+      render(<RightToLeftRoot><SpaceTabBar {...props} /></RightToLeftRoot>);
+      const scroller = makeOverflow();
+      let left = scrollLeft;
+      Object.defineProperty(scroller, 'scrollLeft', { configurable: true, get: () => left, set: (next: number) => { left = Math.min(0, Math.max(-190, next)); } });
+      Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 390 });
+      mockRect(scroller, { left: 0, right: 200 });
+      SPACES.forEach((space, index) => {
+        const tab = screen.getByTestId(`space-tab-${space.id}`);
+        const at = 200 - 130 * (index + 1);
+        setLayout(tab, { left: at, width: 130 });
+        vi.spyOn(tab, 'getBoundingClientRect').mockImplementation(() => new DOMRect(at - left, 0, 130, 40));
+      });
+      scroller.scrollTo = ((to: ScrollToOptions) => {
+        scroller.scrollLeft = to.left!;
+        flushScrollState(scroller);
+      }) as typeof scroller.scrollTo;
+      flushScrollState(scroller);
+      return scroller;
+    }
+
+    /**
+     * Which arrow buttons a press does something on.
+     * @returns The button towards the first tab and the one towards the last.
+     */
+    function enabled(): { start: boolean; end: boolean } {
+      return {
+        start: !(screen.getByTestId('tabs-scroll-left') as HTMLButtonElement).disabled,
+        end: !(screen.getByTestId('tabs-scroll-right') as HTMLButtonElement).disabled,
+      };
+    }
+
+    it.each([
+      ['the first tab', 0, { start: false, end: true }],
+      ['the last tab', -190, { start: true, end: false }],
+    ] as const)('at %s only the arrow away from it is enabled', (_, scrollLeft, expected) => {
+      laidOut(scrollLeft);
+      expect(enabled()).toEqual(expected);
+    });
+
+    it('the end arrow brings in the next tab cut off on the left, one at a time', () => {
+      const scroller = laidOut(0);
+      fireEvent.click(screen.getByTestId('tabs-scroll-right'));
+      expect(scroller.scrollLeft).toBe(-60);
+      fireEvent.click(screen.getByTestId('tabs-scroll-right'));
+      expect(scroller.scrollLeft).toBe(-190);
+    });
+
+    it('the start arrow brings in the previous tab cut off on the right, one at a time', () => {
+      const scroller = laidOut(-190);
+      fireEvent.click(screen.getByTestId('tabs-scroll-left'));
+      expect(scroller.scrollLeft).toBe(-130);
+      fireEvent.click(screen.getByTestId('tabs-scroll-left'));
+      expect(scroller.scrollLeft).toBe(0);
     });
   });
 

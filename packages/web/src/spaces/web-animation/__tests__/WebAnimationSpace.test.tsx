@@ -47,6 +47,10 @@ import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
+import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 vi.mock('@web/data/api/timeline', async (importOriginal) => {
   const actual = await importOriginal<typeof TimelineApiModule>();
@@ -165,19 +169,21 @@ function listing(succeeded: Array<Record<string, unknown>>, { running = [], fail
 /**
  * Render the Motion Space for an Editor or a Viewer.
  * @param readOnly - Whether the user is a Viewer.
+ * @param wrapper - What stands around the page, when a test needs it.
  * @returns The Space's element.
  */
-function show(readOnly = false): HTMLElement {
-  showInActivity(readOnly);
+function show(readOnly = false, wrapper?: typeof RightToLeftRoot): HTMLElement {
+  showInActivity(readOnly, wrapper);
   return screen.getByTestId('space-region');
 }
 
 /**
  * Render the Motion Space inside a React Activity, as the Project page keeps a Space tab that is not shown.
  * @param readOnly - Whether the user is a Viewer.
+ * @param wrapper - What stands around the page, when a test needs it.
  * @returns Hides or shows the Space again.
  */
-function showInActivity(readOnly = false): (mode: 'visible' | 'hidden') => void {
+function showInActivity(readOnly = false, wrapper?: typeof RightToLeftRoot): (mode: 'visible' | 'hidden') => void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   clients.push(client);
   const tree = (mode: 'visible' | 'hidden'): React.JSX.Element => <QueryClientProvider client={client}><TooltipProvider><SpaceConnectionContext.Provider value={CONNECTED}>
@@ -187,7 +193,7 @@ function showInActivity(readOnly = false): (mode: 'visible' | 'hidden') => void 
       </React.Activity>
     </div>
   </SpaceConnectionContext.Provider></TooltipProvider></QueryClientProvider>;
-  const { rerender } = render(tree('visible'));
+  const { rerender } = render(tree('visible'), { wrapper });
   return (mode) => rerender(tree(mode));
 }
 
@@ -321,6 +327,18 @@ describe('the preview', () => {
     useSpaceOpenRequestStore.setState({ state: { status: 'opened', request: { type: 'web_animation', select: OLDER }, spaceId: SPACE } });
     show();
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+  });
+});
+
+describe('on a right-to-left page', () => {
+  // Pins sit at their share of the frame from its left edge, and time runs as on the Timeline.
+  it('keeps the frame and the seek bar left to right', async () => {
+    turnPageRightToLeft();
+    listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
+    show(false, RightToLeftRoot);
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    expect({ frame: directionAt(screen.getByTestId('motion-preview')), seek: sliderRuns(screen.getByRole('slider', { name: t('timeline.seek') })) })
+      .toEqual({ frame: 'ltr', seek: { dir: 'ltr', from: 'left' } });
   });
 });
 

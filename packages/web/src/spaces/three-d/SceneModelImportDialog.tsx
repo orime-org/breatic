@@ -220,7 +220,7 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
    * @throws {never} Never.
    */
   const toggleDetails = React.useCallback((): void => setDetails((value) => !value), []);
-  const detailsIcon = React.useMemo(() => <ChevronRight className={details ? 'me-1 size-3 rotate-90' : 'me-1 size-3'} />, [details]);
+  const detailsIcon = React.useMemo(() => <ChevronRight className={details ? 'me-1 size-3 rotate-90 rtl:-rotate-90 rtl:-scale-x-100' : 'me-1 size-3 rtl:-scale-x-100'} />, [details]);
 
   return <Dialog open={open} onOpenChange={changeOpen}>
     <DialogContent ref={content} className='max-w-[760px]' onCloseAutoFocus={closeFocus} data-testid='model-import-dialog'>

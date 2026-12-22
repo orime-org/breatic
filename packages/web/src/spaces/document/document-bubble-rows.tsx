@@ -105,7 +105,7 @@ export const BubbleMenuSubmenuRow = React.forwardRef<HTMLButtonElement, React.Co
     return (
       <Button ref={ref} variant='ghost' size='menu-item' tabIndex={-1} className={cn(ROW, className)} {...rest}>
         <span className='flex-1 text-start'>{children}</span>
-        <ChevronRight className='text-muted-foreground' />
+        <ChevronRight className='text-muted-foreground rtl:-scale-x-100' />
       </Button>
     );
   },

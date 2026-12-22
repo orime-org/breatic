@@ -4,7 +4,6 @@
 import {
   Background,
   BackgroundVariant,
-  NodeToolbar,
   PanOnScrollMode,
   Position,
   ReactFlow,
@@ -31,6 +30,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { useStore as useStoreOf } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { useEditRight, useEditRightLost } from '@web/lib/edit-right';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { clipboardTextOf, readClipboardItems } from '@web/lib/read-clipboard';
@@ -40,6 +40,7 @@ import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
 import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { claimRegion } from '@web/features/active-region/use-track-active-region';
+import { InterfaceToolbar } from '@web/spaces/canvas/_shared/InterfaceToolbar';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useKeyboardNudge } from '@web/spaces/canvas/use-keyboard-nudge';
 import {
@@ -5089,149 +5090,153 @@ function CanvasSpaceInner({
             data-testid='canvas-upload-input'
             onChange={onUploadInputChange}
           />
-          <ReactFlow
-          // The ids the library writes into the page (the dot grid's pattern,
-          // edge markers) are built from this; every kept canvas needs its own,
-          // or the one on screen draws with a hidden canvas's grid.
-            id={`canvas-${spaceId}`}
-            ref={setFlowShell}
-            onKeyDownCapture={nudgeKeys.onKeyDownCapture}
-            onKeyDown={nudgeKeys.onKeyDown}
-            onPointerDownCapture={nudgeKeys.onPointerDownCapture}
-            nodes={pickedNodes}
-            edges={flowEdges}
-            nodeTypes={FLOW_NODE_TYPES}
-            edgeTypes={EDGE_TYPES}
-            // Only mount the nodes / edges intersecting the viewport (#1647 step 5)
-            // so a heavy space stays smooth on pan / zoom. Enabled built-in with NO
-            // custom guard rail: the historic offscreen-edge bug (xyflow #4516) is
-            // fixed in our v12.10.2, so groups + edges are verified in real-browser
-            // smoke rather than pre-guarded (a guard rail is added only if smoke
-            // shows breakage). NOTE: this does not shrink the INITIAL mount (all
-            // nodes render once); it helps pan / zoom after load (xyflow #3883).
-            onlyRenderVisibleElements
-            // Snap-to-grid (#1663): when the toolbar toggle is on, ReactFlow rounds
-            // dragged node positions to SNAP_GRID (aligned to the visible background
-            // dots). Read from the canvas store — single source mirroring the
-            // minimap (#1548); the toggle was previously a dead local useState that
-            // never reached the canvas.
-            snapToGrid={snapToGrid}
-            snapGrid={SNAP_GRID}
-            // Viewer backstop (#1377): a read-only viewer or commenter must not move nodes or
-            // draw edges. The real boundary is the collab server (a read-only
-            // connection rejects their Yjs sync-update), but gating these
-            // here prevents the UI from optimistically moving a node only to have
-            // the server reject it and snap it back. elementsSelectable stays on
-            // so viewers and commenters can still click a node to inspect it.
-            nodesDraggable={!readOnly}
-            // A reference pick owns ALL connect gestures (adversarial round-1
-            // HIGH): live handles let two candidate hot-zone clicks arm xyflow
-            // click-connect and silently write a candidate-to-candidate edge
-            // mid-pick. Plain boolean store prop — safe to flip, unlike the
-            // key-code props (see web-frontend-traps).
-            nodesConnectable={!readOnly && pickForNodeId == null}
-            // No node selection during a reference pick (user 2026-07-12 P2c):
-            // clicking a candidate wires a reference (onNodeClick → addEdge), it
-            // must not ALSO xyflow-select the node — a click on a type-incompatible
-            // (dimmed) node still turned its border the selected violet, reading as
-            // if the incompatible pick had taken. onNodeClick still fires with
-            // selection off, so the pick + rejection-toast paths are untouched.
-            // Off pick this stays the default (true) so viewers and commenters can click-inspect.
-            elementsSelectable={pickForNodeId == null}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onNodeDragStart={onNodeDragStart}
-            onNodeDrag={onNodeDrag}
-            onNodeDragStop={onNodeDragStop}
-            onDelete={onDelete}
-            onBeforeDelete={onBeforeDelete}
-            onConnect={onConnect}
-            onConnectStart={onConnectDragStart}
-            onConnectEnd={onConnectEnd}
-            onClickConnectStart={onClickConnectStart}
-            onClickConnectEnd={onClickConnectEnd}
-            isValidConnection={isValidConnection}
-            onPaneContextMenu={onPaneContextMenu}
-            onNodeContextMenu={onNodeContextMenu}
-            onNodeClick={onNodeClick}
-            onPaneClick={onPaneClick}
-            onSelectionContextMenu={onSelectionContextMenu}
-            onEdgeContextMenu={onEdgeContextMenu}
-            // The delete key is handled in the Backspace / Delete effect above,
-            // where the region gate gets a say. `null` registers no listener in
-            // the library at all.
-            deleteKeyCode={null}
-            proOptions={{ hideAttribution: true }}
-            // Two ways in, one at a time: a Space whose camera this account has
-            // aimed opens where they left it, and one they have not opens framing
-            // what is on it, unless it opens while following. `fitView` wins
-            // when both are given, so only one is.
-            defaultViewport={storedViewport ?? undefined}
-            fitView={storedViewport === null && !followingAtMount}
-            // Clamp the open / fit-to-window auto-zoom to 10%–100% (#1547) so a
-            // sparse space doesn't zoom in to the 800% global ceiling; the manual
-            // zoom presets still use the full global range below.
-            fitViewOptions={FIT_VIEW_OPTIONS}
-            onMove={noteCameraPlaced}
-            onMoveStart={onFollowMoveStart}
-            onMoveEnd={rememberViewport}
-            // 10%–800%, over the library's own 0.5–2. The toolbar and the stored
-            // camera are checked against these same two constants, so what the
-            // wheel reaches, what the user may type, and what comes back from
-            // storage all stop in the same place.
-            minZoom={CANVAS_MIN_ZOOM}
-            maxZoom={CANVAS_MAX_ZOOM}
-            // Two knobs, two halves of one press: what may still be a click on
-            // a node, and what is small enough not to write a position. See
-            // NODE_DRAG_THRESHOLD — both defaults are against opening a note
-            // (#1881 §8.7.3).
-            nodeDragThreshold={NODE_DRAG_THRESHOLD}
-            nodeClickDistance={NODE_DRAG_THRESHOLD}
-            // Figma-like interaction: left-button drag marquee-selects (not
-            // pans); two-finger trackpad scroll pans the canvas freely; pinch
-            // zooms. With panOnScroll on, a plain wheel / two-finger scroll pans
-            // and a ctrl-wheel / pinch zooms (zoomOnPinch, default) — ReactFlow
-            // routes the two automatically, so zoomOnScroll stays at its default.
-            // Drag-marquee is disabled during a reference pick (round-1
-            // adversarial dead zone). The Shift marquee path stays ENABLED on
-            // purpose: gating selectionKeyCode dynamically latches xyflow's
-            // useKeyPress state when the flip happens mid-Shift-hold (round-3
-            // adversarial — listeners detach without resetting keyPressed,
-            // hijacking every drag afterwards). A Shift marquee mid-pick is
-            // harmless instead: the machine holds, and the canvas-picking CSS
-            // hides the NodesSelection rect so no dead zone forms.
-            selectionOnDrag={pickForNodeId == null}
-            panOnDrag={false}
-            panOnScroll
-            panOnScrollMode={PanOnScrollMode.Free}
-            // Double-click on the empty canvas must NOT zoom (#4): an accidental
-            // zoom-in on a misclick is jarring, and the gesture is reserved for a
-            // future use. Zoom stays on the viewport-toolbar buttons /
-            // Cmd- or Ctrl-wheel / pinch — ReactFlow's default zoomOnDoubleClick is true.
-            zoomOnDoubleClick={false}
-          >
-            {/* Everyone else's pointer. Inside ReactFlow because it portals into
+          {/* The board runs left to right in every language: node positions,
+            wires and drags are coordinates. What floats on it is put back to
+            the interface's direction (`InterfaceToolbar`). */}
+          <DirectionRegion dir='ltr' asChild>
+            <ReactFlow
+              // The ids the library writes into the page (the dot grid's pattern,
+              // edge markers) are built from this; every kept canvas needs its own,
+              // or the one on screen draws with a hidden canvas's grid.
+              id={`canvas-${spaceId}`}
+              ref={setFlowShell}
+              onKeyDownCapture={nudgeKeys.onKeyDownCapture}
+              onKeyDown={nudgeKeys.onKeyDown}
+              onPointerDownCapture={nudgeKeys.onPointerDownCapture}
+              nodes={pickedNodes}
+              edges={flowEdges}
+              nodeTypes={FLOW_NODE_TYPES}
+              edgeTypes={EDGE_TYPES}
+              // Only mount the nodes / edges intersecting the viewport (#1647 step 5)
+              // so a heavy space stays smooth on pan / zoom. Enabled built-in with NO
+              // custom guard rail: the historic offscreen-edge bug (xyflow #4516) is
+              // fixed in our v12.10.2, so groups + edges are verified in real-browser
+              // smoke rather than pre-guarded (a guard rail is added only if smoke
+              // shows breakage). NOTE: this does not shrink the INITIAL mount (all
+              // nodes render once); it helps pan / zoom after load (xyflow #3883).
+              onlyRenderVisibleElements
+              // Snap-to-grid (#1663): when the toolbar toggle is on, ReactFlow rounds
+              // dragged node positions to SNAP_GRID (aligned to the visible background
+              // dots). Read from the canvas store — single source mirroring the
+              // minimap (#1548); the toggle was previously a dead local useState that
+              // never reached the canvas.
+              snapToGrid={snapToGrid}
+              snapGrid={SNAP_GRID}
+              // Viewer backstop (#1377): a read-only viewer or commenter must not move nodes or
+              // draw edges. The real boundary is the collab server (a read-only
+              // connection rejects their Yjs sync-update), but gating these
+              // here prevents the UI from optimistically moving a node only to have
+              // the server reject it and snap it back. elementsSelectable stays on
+              // so viewers and commenters can still click a node to inspect it.
+              nodesDraggable={!readOnly}
+              // A reference pick owns ALL connect gestures (adversarial round-1
+              // HIGH): live handles let two candidate hot-zone clicks arm xyflow
+              // click-connect and silently write a candidate-to-candidate edge
+              // mid-pick. Plain boolean store prop — safe to flip, unlike the
+              // key-code props (see web-frontend-traps).
+              nodesConnectable={!readOnly && pickForNodeId == null}
+              // No node selection during a reference pick (user 2026-07-12 P2c):
+              // clicking a candidate wires a reference (onNodeClick → addEdge), it
+              // must not ALSO xyflow-select the node — a click on a type-incompatible
+              // (dimmed) node still turned its border the selected violet, reading as
+              // if the incompatible pick had taken. onNodeClick still fires with
+              // selection off, so the pick + rejection-toast paths are untouched.
+              // Off pick this stays the default (true) so viewers and commenters can click-inspect.
+              elementsSelectable={pickForNodeId == null}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onNodeDragStart={onNodeDragStart}
+              onNodeDrag={onNodeDrag}
+              onNodeDragStop={onNodeDragStop}
+              onDelete={onDelete}
+              onBeforeDelete={onBeforeDelete}
+              onConnect={onConnect}
+              onConnectStart={onConnectDragStart}
+              onConnectEnd={onConnectEnd}
+              onClickConnectStart={onClickConnectStart}
+              onClickConnectEnd={onClickConnectEnd}
+              isValidConnection={isValidConnection}
+              onPaneContextMenu={onPaneContextMenu}
+              onNodeContextMenu={onNodeContextMenu}
+              onNodeClick={onNodeClick}
+              onPaneClick={onPaneClick}
+              onSelectionContextMenu={onSelectionContextMenu}
+              onEdgeContextMenu={onEdgeContextMenu}
+              // The delete key is handled in the Backspace / Delete effect above,
+              // where the region gate gets a say. `null` registers no listener in
+              // the library at all.
+              deleteKeyCode={null}
+              proOptions={{ hideAttribution: true }}
+              // Two ways in, one at a time: a Space whose camera this account has
+              // aimed opens where they left it, and one they have not opens framing
+              // what is on it, unless it opens while following. `fitView` wins
+              // when both are given, so only one is.
+              defaultViewport={storedViewport ?? undefined}
+              fitView={storedViewport === null && !followingAtMount}
+              // Clamp the open / fit-to-window auto-zoom to 10%–100% (#1547) so a
+              // sparse space doesn't zoom in to the 800% global ceiling; the manual
+              // zoom presets still use the full global range below.
+              fitViewOptions={FIT_VIEW_OPTIONS}
+              onMove={noteCameraPlaced}
+              onMoveStart={onFollowMoveStart}
+              onMoveEnd={rememberViewport}
+              // 10%–800%, over the library's own 0.5–2. The toolbar and the stored
+              // camera are checked against these same two constants, so what the
+              // wheel reaches, what the user may type, and what comes back from
+              // storage all stop in the same place.
+              minZoom={CANVAS_MIN_ZOOM}
+              maxZoom={CANVAS_MAX_ZOOM}
+              // Two knobs, two halves of one press: what may still be a click on
+              // a node, and what is small enough not to write a position. See
+              // NODE_DRAG_THRESHOLD — both defaults are against opening a note
+              // (#1881 §8.7.3).
+              nodeDragThreshold={NODE_DRAG_THRESHOLD}
+              nodeClickDistance={NODE_DRAG_THRESHOLD}
+              // Figma-like interaction: left-button drag marquee-selects (not
+              // pans); two-finger trackpad scroll pans the canvas freely; pinch
+              // zooms. With panOnScroll on, a plain wheel / two-finger scroll pans
+              // and a ctrl-wheel / pinch zooms (zoomOnPinch, default) — ReactFlow
+              // routes the two automatically, so zoomOnScroll stays at its default.
+              // Drag-marquee is disabled during a reference pick (round-1
+              // adversarial dead zone). The Shift marquee path stays ENABLED on
+              // purpose: gating selectionKeyCode dynamically latches xyflow's
+              // useKeyPress state when the flip happens mid-Shift-hold (round-3
+              // adversarial — listeners detach without resetting keyPressed,
+              // hijacking every drag afterwards). A Shift marquee mid-pick is
+              // harmless instead: the machine holds, and the canvas-picking CSS
+              // hides the NodesSelection rect so no dead zone forms.
+              selectionOnDrag={pickForNodeId == null}
+              panOnDrag={false}
+              panOnScroll
+              panOnScrollMode={PanOnScrollMode.Free}
+              // Double-click on the empty canvas must NOT zoom (#4): an accidental
+              // zoom-in on a misclick is jarring, and the gesture is reserved for a
+              // future use. Zoom stays on the viewport-toolbar buttons /
+              // Cmd- or Ctrl-wheel / pinch — ReactFlow's default zoomOnDoubleClick is true.
+              zoomOnDoubleClick={false}
+            >
+              {/* Everyone else's pointer. Inside ReactFlow because it portals into
               the viewport, so pan and zoom carry it with the nodes. */}
-            {dropLayer}
-            <CanvasCursorLayer awareness={awareness} />
-            {/* The expand frame reaches past its node, which the canvas
+              {dropLayer}
+              <CanvasCursorLayer awareness={awareness} />
+              {/* The expand frame reaches past its node, which the canvas
               unmounts while its own box is off screen; drawn here, over every
               node like the new-note box, it stays while any part is visible. */}
-            <ViewportPortal>
-              <div className='absolute top-0 inset-s-0' style={videoExpansion ? undefined : { zIndex: VIEWPORT_TOP_Z }}>
-                {videoExpansion
-                  ? <CanvasVideoExpandBridge nodeId={videoHost} canonicalURL={videoSource} locked={videoNode?.data.locked === true} snapshot={videoRuntime.bindings.get(videoHost)}
-                    presentationRef={videoExpansionRef} onNodeContextMenu={onNodeContextMenu} />
-                  : <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />}
-              </div>
-            </ViewportPortal>
-            <PendingStickies group={newStickies} zoom={rfZoom} openId={pendingSticky} onOpen={openPendingSticky} />
-            {composerAt === null ? null : (
-            // Portalled into the viewport, so the box stays over the spot that
-            // was clicked through any pan or zoom. The node itself does not
-            // exist yet — Enter is what creates it (§8.6).
               <ViewportPortal>
-                {/* `pointer-events-auto` because the viewport does not have it:
+                <div className='absolute top-0 inset-s-0' style={videoExpansion ? undefined : { zIndex: VIEWPORT_TOP_Z }}>
+                  {videoExpansion
+                    ? <CanvasVideoExpandBridge nodeId={videoHost} canonicalURL={videoSource} locked={videoNode?.data.locked === true} snapshot={videoRuntime.bindings.get(videoHost)}
+                      presentationRef={videoExpansionRef} onNodeContextMenu={onNodeContextMenu} />
+                    : <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />}
+                </div>
+              </ViewportPortal>
+              <PendingStickies group={newStickies} zoom={rfZoom} openId={pendingSticky} onOpen={openPendingSticky} />
+              {composerAt === null ? null : (
+              // Portalled into the viewport, so the box stays over the spot that
+              // was clicked through any pan or zoom. The node itself does not
+              // exist yet — Enter is what creates it (§8.6).
+                <ViewportPortal>
+                  {/* `pointer-events-auto` because the viewport does not have it:
                   ReactFlow sets `pointer-events: none` on
                   `.react-flow__viewport` and hands it back per node, so a
                   portal into it inherits the none. Measured on a board without
@@ -5239,198 +5244,201 @@ function CanvasSpaceInner({
                   the pane, and one click inside — to place the caret, or to
                   select what had been typed — reached the pane instead and
                   threw the words away. */}
-                <div
-                  className='pointer-events-auto absolute top-0 inset-s-0'
-                  data-testid='annotation-composer-layer'
-                  // Counter-scaled so the box being typed into is the size of
-                  // the sticky it becomes (§8.7.4). Without it, somebody writing
-                  // at 50% zoom types into a half-size box and watches their
-                  // words double in size the moment they press Enter. A
-                  // transform is the right tool here and the wrong one on the
-                  // pin: nothing measures this box, and xyflow measures that one.
-                  style={{
-                    transform: `translate(${composerAt.x}px, ${composerAt.y}px) scale(${1 / rfZoom})`,
-                    transformOrigin: 'top left',
-                    zIndex: VIEWPORT_TOP_Z,
-                  }}
-                >
-                  <AnnotationComposer
-                    onCommit={(content) => createAnnotationAt(composerAt, content)}
-                    onClose={closeComposer}
-                  />
-                </div>
-              </ViewportPortal>
-            )}
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={DOT_GAP_PX}
-              size={DOT_SIZE_PX}
-              color='var(--color-canvas-grid)'
-            />
-            {/* Bird's-eye minimap (#1548) — toolbar-toggled via the canvas
+                  <div
+                    className='pointer-events-auto absolute top-0 inset-s-0'
+                    data-testid='annotation-composer-layer'
+                    // Counter-scaled so the box being typed into is the size of
+                    // the sticky it becomes (§8.7.4). Without it, somebody writing
+                    // at 50% zoom types into a half-size box and watches their
+                    // words double in size the moment they press Enter. A
+                    // transform is the right tool here and the wrong one on the
+                    // pin: nothing measures this box, and xyflow measures that one.
+                    style={{
+                      transform: `translate(${composerAt.x}px, ${composerAt.y}px) scale(${1 / rfZoom})`,
+                      transformOrigin: 'top left',
+                      zIndex: VIEWPORT_TOP_Z,
+                    }}
+                  >
+                    <DirectionRegion dir='interface'>
+                      <AnnotationComposer
+                        onCommit={(content) => createAnnotationAt(composerAt, content)}
+                        onClose={closeComposer}
+                      />
+                    </DirectionRegion>
+                  </div>
+                </ViewportPortal>
+              )}
+              <Background
+                variant={BackgroundVariant.Dots}
+                gap={DOT_GAP_PX}
+                size={DOT_SIZE_PX}
+                color='var(--color-canvas-grid)'
+              />
+              {/* Bird's-eye minimap (#1548) — toolbar-toggled via the canvas
               store; safe for read-only viewers (viewport navigation only). */}
-            {minimapVisible ? <CanvasMiniMap /> : null}
-            {/* The clicked node's tools, above it (inner#2253). */}
-            <NodeToolbar
-              nodeId={toolsBarNodeId ?? undefined}
-              // Hidden while a tool panel is open on the node: the tool's own
-              // layer can reach past the node (the expand frame's handles), and
-              // a bar floating over it takes the presses meant for it, as the
-              // selection toolbar would over a pick.
-              isVisible={
-                toolsOnSelect &&
+              {minimapVisible ? <CanvasMiniMap /> : null}
+              {/* The clicked node's tools, above it (inner#2253). */}
+              <InterfaceToolbar
+                nodeId={toolsBarNodeId ?? undefined}
+                // Hidden while a tool panel is open on the node: the tool's own
+                // layer can reach past the node (the expand frame's handles), and
+                // a bar floating over it takes the presses meant for it, as the
+                // selection toolbar would over a pick.
+                isVisible={
+                  toolsOnSelect &&
                 toolsBarTools.length > 0 &&
                 !readOnly &&
                 pickForNodeId == null &&
                 !(panelKind === 'miniTool' && panelHostId === toolsBarNodeId)
-              }
-              position={Position.Top}
-              offset={SELECTION_TOOLBAR_OFFSET_PX}
-            >
-              <NodeToolsBar tools={toolsBarTools} onPick={openToolFromBar} />
-            </NodeToolbar>
-            {/* Floating selection toolbar: arrange, download and insert into
+                }
+                position={Position.Top}
+                offset={SELECTION_TOOLBAR_OFFSET_PX}
+              >
+                <NodeToolsBar tools={toolsBarTools} onPick={openToolFromBar} />
+              </InterfaceToolbar>
+              {/* Floating selection toolbar: arrange, download and insert into
               Document for a Group or a multi-selection (inner#2226), plus group
               a fresh selection or ungroup a selected group (mirrors the
               Cmd/Ctrl+G shortcuts). */}
-            <NodeToolbar
-              nodeId={selectedIds}
-              // Hidden during a reference pick (adversarial round-1): floating
-              // chrome over the pick surface swallows candidate clicks and its
-              // group/ungroup actions mutate mid-session — same concealment
-              // rule as the left menu / viewport toolbar (item 13).
-              isVisible={
-                (groupOffer.kind !== 'none' || selectionToolbar.actions) &&
+              <InterfaceToolbar
+                nodeId={selectedIds}
+                // Hidden during a reference pick (adversarial round-1): floating
+                // chrome over the pick surface swallows candidate clicks and its
+                // group/ungroup actions mutate mid-session — same concealment
+                // rule as the left menu / viewport toolbar (item 13).
+                isVisible={
+                  (groupOffer.kind !== 'none' || selectionToolbar.actions) &&
               !readOnly &&
               pickForNodeId == null &&
               !marqueeDragging
-              }
-              position={Position.Top}
-              offset={SELECTION_TOOLBAR_OFFSET_PX}
-            >
-              <GroupSelectionToolbar
-                offer={groupOffer.kind}
-                onGroup={groupSelection}
-                onUngroup={ungroupSelection}
-                bgOpen={bgMenuOpen}
-                onBgOpenChange={setBgMenuOpen}
-                bgValue={selectedGroupBg}
-                onPickBg={pickGroupBackground}
-                actions={selectionToolbar.actions}
-                onArrange={arrangeSelection}
-                onDownload={downloadSelection}
-                downloading={downloading}
-                documents={insertTargets}
-                onInsert={insertSelection}
-              />
-            </NodeToolbar>
-            {/* Selection plus (inner#2216): right of a multi-selection or a
+                }
+                position={Position.Top}
+                offset={SELECTION_TOOLBAR_OFFSET_PX}
+              >
+                <GroupSelectionToolbar
+                  offer={groupOffer.kind}
+                  onGroup={groupSelection}
+                  onUngroup={ungroupSelection}
+                  bgOpen={bgMenuOpen}
+                  onBgOpenChange={setBgMenuOpen}
+                  bgValue={selectedGroupBg}
+                  onPickBg={pickGroupBackground}
+                  actions={selectionToolbar.actions}
+                  onArrange={arrangeSelection}
+                  onDownload={downloadSelection}
+                  downloading={downloading}
+                  documents={insertTargets}
+                  onInsert={insertSelection}
+                />
+              </InterfaceToolbar>
+              {/* Selection plus (inner#2216): right of a multi-selection or a
               selected group; picking a type builds it wired from the selection. */}
-            <NodeToolbar
-              nodeId={selectionAddAnchors}
-              isVisible={selectionAddVisible}
-              position={Position.Right}
-              align='center'
-              offset={SELECTION_ADD_OFFSET_PX}
-            >
-              <SelectionAddButton
-                sourceKinds={selectionAddSourceKinds}
-                open={selectionAddOpen}
-                onOpenChange={setSelectionAddMenuOpen}
-                onPick={onSelectionAddPick}
-                onAddToAgent={addSelectionToAgent}
-                addToAgentDisabled={chatNavigating}
-              />
-            </NodeToolbar>
-            {selectionAddOpen ? (
-              <SelectionAddPreview
-                anchorIds={selectionAddAnchors}
-                sourceIds={selectionAddSources}
-              />
-            ) : null}
-            {/* Generate panel: floats below its node via NodeToolbar (no viewport
+              <InterfaceToolbar
+                nodeId={selectionAddAnchors}
+                isVisible={selectionAddVisible}
+                position={Position.Right}
+                align='center'
+                offset={SELECTION_ADD_OFFSET_PX}
+              >
+                <SelectionAddButton
+                  sourceKinds={selectionAddSourceKinds}
+                  open={selectionAddOpen}
+                  onOpenChange={setSelectionAddMenuOpen}
+                  onPick={onSelectionAddPick}
+                  onAddToAgent={addSelectionToAgent}
+                  addToAgentDisabled={chatNavigating}
+                />
+              </InterfaceToolbar>
+              {selectionAddOpen ? (
+                <SelectionAddPreview
+                  anchorIds={selectionAddAnchors}
+                  sourceIds={selectionAddSources}
+                />
+              ) : null}
+              {/* Generate panel: floats below its node via NodeToolbar (no viewport
               change on open); shows nothing until a node's panel is opened. */}
-            <GeneratePanelContainer
-              nodes={nodes}
-              edges={edges}
-              projectId={projectId}
-              spaceId={spaceId}
-              getLastWriteWasLocal={getLastWriteWasLocal}
-              placeTemplate={placeTemplate}
-            />
-            {/* Video Generate panel: its own panel kind, so only one of the two
+              <GeneratePanelContainer
+                nodes={nodes}
+                edges={edges}
+                projectId={projectId}
+                spaceId={spaceId}
+                getLastWriteWasLocal={getLastWriteWasLocal}
+                placeTemplate={placeTemplate}
+              />
+              {/* Video Generate panel: its own panel kind, so only one of the two
               is ever open on a node — a video node opens this one. */}
-            <VideoGeneratePanelContainer
-              nodes={nodes}
-              edges={edges}
-              projectId={projectId}
-              spaceId={spaceId}
-              getLastWriteWasLocal={getLastWriteWasLocal}
-              placeTemplate={placeTemplate}
-            />
-            {/* Audio Generate panel: its own panel kind, opened by an audio
+              <VideoGeneratePanelContainer
+                nodes={nodes}
+                edges={edges}
+                projectId={projectId}
+                spaceId={spaceId}
+                getLastWriteWasLocal={getLastWriteWasLocal}
+                placeTemplate={placeTemplate}
+              />
+              {/* Audio Generate panel: its own panel kind, opened by an audio
               node. It takes `getLastWriteWasLocal` for the same reason the
               video panel does — voice cloning collects a slot pick (#1960
               PR2), and a mode switch that ends a running pick has to say
               whether it was this user's switch or a collaborator's. */}
-            <AudioGeneratePanelContainer
-              nodes={nodes}
-              edges={edges}
-              projectId={projectId}
-              spaceId={spaceId}
-              getLastWriteWasLocal={getLastWriteWasLocal}
-              placeTemplate={placeTemplate}
-            />
-            {/* A mini-tool's parameter panel: the same slot under the node,
-              so it and the Generate panels never show together. */}
-            <MiniToolPanelContainer
-              nodes={nodes}
-              getLastWriteWasLocal={getLastWriteWasLocal}
-              onRun={runMiniTool}
-              onRunVideo={runVideoMiniTool}
-              videoPresentation={videoRuntime.presentations}
-              videoBindings={videoRuntime.bindings}
-              audioBindings={audioRuntime.bindings}
-            />
-            {/* The transcribe panel (inner#856), in the same slot. */}
-            <TranscribePanelContainer nodes={nodes} onRun={runTranscribe} />
-            {/* An expanded annotation: the fifth panel in that same host +
-              lifecycle, floating beside its pin. */}
-            <AnnotationPanelContainer nodes={nodes} deletedByPeer={deletedByPeer} />
-            {fullscreenTextNode ? (
-              <TextNodeFullscreen
-                nodeId={fullscreenTextNode.id}
-                name={fullscreenTextNode.name}
-                exists={fullscreenTextNode.exists}
-                locked={fullscreenTextNode.locked}
+              <AudioGeneratePanelContainer
+                nodes={nodes}
+                edges={edges}
+                projectId={projectId}
+                spaceId={spaceId}
+                getLastWriteWasLocal={getLastWriteWasLocal}
+                placeTemplate={placeTemplate}
               />
-            ) : null}
-            {/* Reset-empty-image panel: shares the host + lifecycle with Generate
+              {/* A mini-tool's parameter panel: the same slot under the node,
+              so it and the Generate panels never show together. */}
+              <MiniToolPanelContainer
+                nodes={nodes}
+                getLastWriteWasLocal={getLastWriteWasLocal}
+                onRun={runMiniTool}
+                onRunVideo={runVideoMiniTool}
+                videoPresentation={videoRuntime.presentations}
+                videoBindings={videoRuntime.bindings}
+                audioBindings={audioRuntime.bindings}
+              />
+              {/* The transcribe panel (inner#856), in the same slot. */}
+              <TranscribePanelContainer nodes={nodes} onRun={runTranscribe} />
+              {/* An expanded annotation: the fifth panel in that same host +
+              lifecycle, floating beside its pin. */}
+              <AnnotationPanelContainer nodes={nodes} deletedByPeer={deletedByPeer} />
+              {fullscreenTextNode ? (
+                <TextNodeFullscreen
+                  nodeId={fullscreenTextNode.id}
+                  name={fullscreenTextNode.name}
+                  exists={fullscreenTextNode.exists}
+                  locked={fullscreenTextNode.locked}
+                />
+              ) : null}
+              {/* Reset-empty-image panel: shares the host + lifecycle with Generate
               (panelHostId + panelKind), mutually exclusive, floats below its
               node via NodeToolbar. */}
-            <EmptyImagePanelContainer
-              nodes={nodes}
-              onReset={resetNodeToEmptyImage}
-            />
-            {/* Node-history panel: shares the host + lifecycle with Generate /
+              <EmptyImagePanelContainer
+                nodes={nodes}
+                onReset={resetNodeToEmptyImage}
+              />
+              {/* Node-history panel: shares the host + lifecycle with Generate /
               reset (panelHostId + panelKind), mutually exclusive, floats below
               its node via NodeToolbar. */}
-            <NodeHistoryPanelContainer
-              nodes={nodes}
-              projectId={projectId}
-              spaceId={spaceId}
-              onRestore={restoreNodeContent}
-            />
-            {/* Node task list: the fourth panel in that same host + lifecycle,
+              <NodeHistoryPanelContainer
+                nodes={nodes}
+                projectId={projectId}
+                spaceId={spaceId}
+                onRestore={restoreNodeContent}
+              />
+              {/* Node task list: the fourth panel in that same host + lifecycle,
               anchored to the node's right beside its counts column. */}
-            <NodeTaskPanelContainer
-              nodes={nodes}
-              projectId={projectId}
-              spaceId={spaceId}
-              readOnly={readOnly}
-              onRetry={retryNodeUpload}
-            />
-          </ReactFlow>
+              <NodeTaskPanelContainer
+                nodes={nodes}
+                projectId={projectId}
+                spaceId={spaceId}
+                readOnly={readOnly}
+                onRetry={retryNodeUpload}
+              />
+            </ReactFlow>
+          </DirectionRegion>
           {pickForNodeId ? (
             <div
               data-testid='reference-pick-banner'

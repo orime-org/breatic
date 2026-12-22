@@ -4,6 +4,7 @@ import * as PopoverPrimitive from '@radix-ui/react-popover';
 
 import { closesWithEditRight } from '@web/lib/edit-right';
 import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -36,11 +37,12 @@ const PopoverContent = React.forwardRef<
     /** Where to portal to; the body when left out. */
     container?: React.ComponentProps<typeof PopoverPrimitive.Portal>['container'];
   }
->(({ className, align = 'center', sideOffset = 8, container, onCloseAutoFocus, ...props }, ref) => (
+>(({ className, side, align = 'center', sideOffset = 8, container, onCloseAutoFocus, ...props }, ref) => (
   <PopoverPrimitive.Portal container={container}>
     <PopoverPrimitive.Content
       dir={useDirection()}
       ref={ref}
+      side={useReadingSide(side)}
       align={align}
       sideOffset={sideOffset}
       className={cn(

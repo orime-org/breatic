@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { MAX_NODE_NAME_LEN } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { cn } from '@web/lib/utils';
 import {
   MODALITY_ICONS,
@@ -94,7 +95,8 @@ export function NodeHeader({
   });
 
   return (
-    <div
+    <DirectionRegion
+      dir='interface'
       data-testid='node-header'
       // Selected names deepen (light) / brighten (dark) to mark the active node;
       // the icon follows via `currentColor`. Unselected names dim to mid grey so
@@ -137,6 +139,6 @@ export function NodeHeader({
           {displayName}
         </span>
       )}
-    </div>
+    </DirectionRegion>
   );
 }

@@ -39,6 +39,7 @@ import type {
   HandleEditor,
   PressedBlock,
 } from '@web/spaces/document/document-handle-commands';
+import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 /**
  * What the colour panel was handed, render by render.
@@ -70,6 +71,9 @@ vi.mock('@web/spaces/document/DocumentColourPanel', async (importOriginal) => {
     },
   };
 });
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -145,11 +149,13 @@ function caretElsewhere(editor: Editor): void {
  * Opens the menu over one block.
  * @param editor - The editor.
  * @param index - Which block the pointer is over.
+ * @param root - What the page is wrapped in.
  * @returns What the menu was handed to close itself with.
  */
 function openMenuOver(
   editor: Editor,
   index: number,
+  root?: React.JSXElementConstructor<{ children: React.ReactNode }>,
 ): { close: () => void; again: () => void } {
   const close = vi.fn();
   const block = blocks(editor)[index]!;
@@ -168,7 +174,7 @@ function openMenuOver(
       </DropdownMenuContent>
     </DropdownMenu>
   );
-  const { rerender } = render(tree());
+  const { rerender } = render(tree(), { wrapper: root });
   return {
     close,
     again: () => {
@@ -492,4 +498,16 @@ describe('a row that cannot act', () => {
       expect(screen.queryByTestId('doc-block-color-text-red')).toBeNull();
     },
   );
+
+  // Radix opens a submenu with the arrow that points at it, which is the left
+  // one right to left.
+  it('refuses to open a greyed colour row on ArrowLeft right to left', () => {
+    turnPageRightToLeft();
+    const editor = open();
+    openMenuOver(editor, 3, RightToLeftRoot);
+
+    fireEvent.keyDown(screen.getByTestId('doc-block-row-color'), { key: 'ArrowLeft' });
+
+    expect(screen.queryByTestId('doc-block-color-text-red')).toBeNull();
+  });
 });

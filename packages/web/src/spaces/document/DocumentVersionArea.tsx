@@ -408,7 +408,7 @@ export default function DocumentVersionArea({
               {t('spaces.document.versions.compareWithCurrent')}
             </Button>
             {!readOnly && (
-              <Button size='sm' icon={<Undo2 />} disabled={restoring || open?.pending !== undefined} data-testid='doc-version-restore' onClick={() => setConfirmingRestore(true)}>
+              <Button size='sm' icon={<Undo2 className='rtl:-scale-x-100' />} disabled={restoring || open?.pending !== undefined} data-testid='doc-version-restore' onClick={() => setConfirmingRestore(true)}>
                 {t('spaces.document.versions.restore')}
               </Button>
             )}

@@ -9,6 +9,7 @@ import { Button } from '@web/components/ui/button';
 import { Label } from '@web/components/ui/label';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { runsRightToLeft, scrollLeftFor, scrollOffset } from '@web/lib/reading-direction';
 import { endsAfter, scrollTargetFor, startsBefore, type Span } from '@web/lib/strip-scroll';
 import { cn } from '@web/lib/utils';
 import { isMotionOffered } from '@web/spaces/motion-offered';
@@ -96,11 +97,12 @@ interface RowEdges {
  * @throws {never} Never.
  */
 function edgesOf(viewport: HTMLElement): RowEdges {
-  return { start: viewport.scrollLeft > 1, end: viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1 };
+  const offset = scrollOffset(viewport);
+  return { start: offset > 1, end: offset + viewport.clientWidth < viewport.scrollWidth - 1 };
 }
 
 /**
- * Where a card sits in the row's own coordinates.
+ * Where a card sits in the row's own coordinates, measured from the row's start.
  * @param viewport - The row's scroller.
  * @param card - The card.
  * @returns Its span.
@@ -108,7 +110,8 @@ function edgesOf(viewport: HTMLElement): RowEdges {
  */
 function spanOf(viewport: HTMLElement, card: HTMLElement): Span {
   const box = card.getBoundingClientRect();
-  const start = box.left - viewport.getBoundingClientRect().left + viewport.scrollLeft;
+  const row = viewport.getBoundingClientRect();
+  const start = (runsRightToLeft(viewport) ? row.right - box.right : box.left - row.left) + scrollOffset(viewport);
   return { start, end: start + box.width };
 }
 
@@ -120,9 +123,10 @@ function spanOf(viewport: HTMLElement, card: HTMLElement): Span {
  */
 function clearSpan(viewport: HTMLElement): Span {
   const edges = edgesOf(viewport);
+  const offset = scrollOffset(viewport);
   return {
-    start: viewport.scrollLeft + (edges.start ? FADE_PX : 0),
-    end: viewport.scrollLeft + viewport.clientWidth - (edges.end ? FADE_PX : 0),
+    start: offset + (edges.start ? FADE_PX : 0),
+    end: offset + viewport.clientWidth - (edges.end ? FADE_PX : 0),
   };
 }
 
@@ -132,7 +136,7 @@ function clearSpan(viewport: HTMLElement): Span {
  * @param viewport - The row's scroller.
  * @param span - The card.
  * @param edge - The side it rests against.
- * @returns The scroll position, within the row's range.
+ * @returns The distance from the row's start, within its range.
  * @throws {never} Never.
  */
 function landing(viewport: HTMLElement, span: Span, edge: 'start' | 'end'): number {
@@ -185,7 +189,8 @@ export function SpaceKindPicker({
     const onWheel = (event: WheelEvent): void => {
       if (event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       event.preventDefault();
-      viewport.scrollLeft += event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * WHEEL_LINE_PX : event.deltaY;
+      const by = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * WHEEL_LINE_PX : event.deltaY;
+      viewport.scrollLeft += scrollLeftFor(viewport, by);
     };
     viewport.addEventListener('scroll', readEdges, { passive: true });
     viewport.addEventListener('wheel', onWheel, { passive: false });
@@ -205,7 +210,7 @@ export function SpaceKindPicker({
     const span = spanOf(viewport, card);
     const visible = clearSpan(viewport);
     if (scrollTargetFor(span, visible) === null) return;
-    viewport.scrollTo({ left: landing(viewport, span, endsAfter(span, visible) ? 'end' : 'start'), behavior: 'smooth' });
+    viewport.scrollTo({ left: scrollLeftFor(viewport, landing(viewport, span, endsAfter(span, visible) ? 'end' : 'start')), behavior: 'smooth' });
   }, []);
 
   const step = React.useCallback((edge: 'start' | 'end'): void => {
@@ -217,7 +222,7 @@ export function SpaceKindPicker({
       return element === undefined ? [] : [spanOf(viewport, element)];
     });
     const next = edge === 'end' ? spans.find((span) => endsAfter(span, visible)) : spans.findLast((span) => startsBefore(span, visible));
-    if (next !== undefined) viewport.scrollTo({ left: landing(viewport, next, edge), behavior: 'smooth' });
+    if (next !== undefined) viewport.scrollTo({ left: scrollLeftFor(viewport, landing(viewport, next, edge)), behavior: 'smooth' });
   }, []);
 
   const choose = React.useCallback((type: SpaceType): void => {
@@ -292,7 +297,7 @@ export function SpaceKindPicker({
         </ScrollArea>
         {edges.start ? (
           <>
-            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 inset-s-0 bg-gradient-to-r from-card via-card/80 to-transparent' style={FADE_STYLE} />
+            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 inset-s-0 bg-gradient-to-r from-card via-card/80 to-transparent rtl:bg-gradient-to-l' style={FADE_STYLE} />
             <Button
               type='button'
               variant='outline'
@@ -302,13 +307,13 @@ export function SpaceKindPicker({
               onClick={() => step('start')}
               className='absolute inset-s-1 top-1/2 size-7 -translate-y-1/2 rounded-full bg-card'
             >
-              <ChevronLeft className='h-4 w-4' aria-hidden='true' />
+              <ChevronLeft className='h-4 w-4 rtl:-scale-x-100' aria-hidden='true' />
             </Button>
           </>
         ) : null}
         {edges.end ? (
           <>
-            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 inset-e-0 bg-gradient-to-l from-card via-card/80 to-transparent' style={FADE_STYLE} />
+            <div aria-hidden='true' className='pointer-events-none absolute inset-y-0 inset-e-0 bg-gradient-to-l from-card via-card/80 to-transparent rtl:bg-gradient-to-r' style={FADE_STYLE} />
             <Button
               type='button'
               variant='outline'
@@ -318,7 +323,7 @@ export function SpaceKindPicker({
               onClick={() => step('end')}
               className='absolute inset-e-1 top-1/2 size-7 -translate-y-1/2 rounded-full bg-card'
             >
-              <ChevronRight className='h-4 w-4' aria-hidden='true' />
+              <ChevronRight className='h-4 w-4 rtl:-scale-x-100' aria-hidden='true' />
             </Button>
           </>
         ) : null}

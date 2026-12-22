@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useDirection } from '@radix-ui/react-direction';
 import * as HoverCardPrimitive from '@radix-ui/react-hover-card';
 
+import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -28,11 +29,12 @@ const HoverCardTrigger = HoverCardPrimitive.Trigger;
 const HoverCardContent = React.forwardRef<
   React.ElementRef<typeof HoverCardPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content>
->(({ className, align = 'center', sideOffset = 4, ...props }, ref) => (
+>(({ className, side, align = 'center', sideOffset = 4, ...props }, ref) => (
   <HoverCardPrimitive.Portal>
     <HoverCardPrimitive.Content
       dir={useDirection()}
       ref={ref}
+      side={useReadingSide(side)}
       align={align}
       sideOffset={sideOffset}
       className={cn(

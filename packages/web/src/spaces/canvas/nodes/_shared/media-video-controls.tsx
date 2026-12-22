@@ -56,9 +56,8 @@ export function useSeekPointer(seek: (fraction: number) => void, target: VideoCo
     if (held === null || held.pointerId !== event.pointerId) return;
     const box = held.root.getBoundingClientRect();
     if (box.width <= 0) return;
-    const rtl = getComputedStyle(held.root).direction === 'rtl';
     const fraction = (event.clientX - box.left) / box.width;
-    const percent = Math.round(Math.min(1, Math.max(0, rtl ? 1 - fraction : fraction)) * 1000) / 10;
+    const percent = Math.round(Math.min(1, Math.max(0, fraction)) * 1000) / 10;
     latest.current.seek(percent / 100);
   }, []);
   const onPointerDown = React.useCallback((event: React.PointerEvent<HTMLElement>): void => {

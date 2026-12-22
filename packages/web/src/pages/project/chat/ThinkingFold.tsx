@@ -87,7 +87,7 @@ export function ThinkingFold({
         {open ? (
           <ChevronDown className='h-3 w-3' />
         ) : (
-          <ChevronRight className='h-3 w-3' />
+          <ChevronRight className='h-3 w-3 rtl:-scale-x-100' />
         )}
         {label}
       </Button>

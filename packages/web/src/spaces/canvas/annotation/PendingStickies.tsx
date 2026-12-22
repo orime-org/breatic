@@ -9,6 +9,7 @@
 import * as React from 'react';
 import { ViewportPortal } from '@xyflow/react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { AnnotationSendEntry } from '@web/features/annotation-send/AnnotationSendEntries';
 import { cn } from '@web/lib/utils';
 import { AnnotationPin } from '@web/spaces/canvas/annotation/AnnotationPin';
@@ -73,13 +74,14 @@ export const PendingStickies = React.memo(function PendingStickies({ group, zoom
                 onToggle={() => onOpen(open ? null : entry.id)}
               />
               {open ? (
-                <div
+                <DirectionRegion
+                  dir='interface'
                   data-testid='annotation-pending-sticky'
                   className={cn('absolute w-[200px] rounded-chrome border border-note-border bg-note px-2 py-1.5 text-note-foreground shadow-md', NOTE_MENTION_CLASS)}
                   style={STICKY_STYLE}
                 >
                   <AnnotationSendEntry entry={entry} lead={lead} statusAtEnd statusClassName='text-note-foreground-muted' textClassName='text-xs' />
-                </div>
+                </DirectionRegion>
               ) : null}
             </div>
           </div>

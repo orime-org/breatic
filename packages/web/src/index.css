@@ -30,6 +30,10 @@
    (same `(hover: hover)` media wrapping) minus the two states a press does
    nothing in. A Button waiting for a reply is `aria-disabled="true"`, not
    natively disabled, so `:disabled` alone would keep its hover colour. */
+/* The element's own direction, so a region that stays left to right inside a
+   right-to-left page keeps its icons as drawn; Tailwind's variant answers to
+   any ancestor that carries `dir`. */
+@custom-variant rtl (&:where(:dir(rtl)));
 @custom-variant hover-enabled {
   @media (hover: hover) {
     &:not(:disabled):not([aria-disabled='true']):hover {

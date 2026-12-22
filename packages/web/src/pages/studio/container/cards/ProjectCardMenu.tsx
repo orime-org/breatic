@@ -193,7 +193,7 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
                 disabled={leaving.pending}
                 className='text-status-error-foreground'
               >
-                <LogOut className='h-4 w-4' />
+                <LogOut className='h-4 w-4 rtl:-scale-x-100' />
                 {t('project.leave.action')}
               </DropdownMenuItem>
             </>

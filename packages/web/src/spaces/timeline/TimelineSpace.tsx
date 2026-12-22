@@ -10,6 +10,7 @@ import {
   type TimelineClip, type TimelineDocumentV1, type TimelineLayerBox, type TimelineLayerTransform, type TimelineWebAnimationClip,
 } from '@breatic/shared';
 import { webAnimationDurationFrames } from '@breatic/shared/space-content';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { arrangeTimelineClips, timelineClipSource, timelineWebSourceOf } from '@web/data/yjs/timeline-arrangement';
 import { isTimelineSizeRefusal } from '@web/data/yjs/timeline-document';
 import type { TimelineEditCommand, TimelineEditPlan } from '@web/data/yjs/timeline-edit';
@@ -874,7 +875,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
   const noSelection = selected === undefined;
   const toolbarEntries = React.useMemo((): TimelineToolbarEntry[] => {
     const zoomLabel = t('timeline.edit.zoom');
-    const zoom = <Slider data-testid='timeline-zoom' aria-label={zoomLabel} value={zoomValue} onValueChange={changeZoom} min={Math.log2(minZoom)} max={Math.log2(TIMELINE_MAX_PIXELS_PER_FRAME)} step={ZOOM_STEP} className='w-28' />;
+    const zoom = <DirectionRegion dir='ltr' asChild><Slider data-testid='timeline-zoom' aria-label={zoomLabel} value={zoomValue} onValueChange={changeZoom} min={Math.log2(minZoom)} max={Math.log2(TIMELINE_MAX_PIXELS_PER_FRAME)} step={ZOOM_STEP} className='w-28' /></DirectionRegion>;
     return [
       toolbarButton({ testId: 'timeline-add-media', group: 'add', label: t('timeline.addMedia'), icon: ADD_MEDIA_ICON, disabled: readOnly, onClick: openMaterial }),
       ...(readOnly ? [] : [
@@ -907,7 +908,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
       <div className='flex min-h-0 flex-1 items-center justify-center bg-muted/40 p-6'>
         {/* The frame clips the layers; the operation layer above it does not, so handles outside the frame stay reachable;
             the note layer is on top and lets clicks through except on its notes (#1410 design §4.1). */}
-        <div ref={setPreviewArea} data-testid='timeline-preview-area' className='flex h-full w-full items-center justify-center'>
+        <DirectionRegion dir='ltr' ref={setPreviewArea} data-testid='timeline-preview-area' className='flex h-full w-full items-center justify-center'>
           <div className='relative shrink-0' style={previewStyle}>
             <div data-testid='timeline-preview' className='absolute inset-0 isolate flex items-center justify-center overflow-hidden rounded-content-sm border border-border bg-black'>
               <div ref={videoHost} data-testid='timeline-video-layers' className='pointer-events-none absolute inset-0' />
@@ -939,7 +940,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, archived = false
               </div>
             </div>
           </div>
-        </div>
+        </DirectionRegion>
       </div>
       <TimelineTransport state={playback.state} playing={playback.intent === 'play'} waiting={playback.state === 'waiting'} frame={frame} duration={duration} fps={fps}
         seekValue={seekValue} onSeek={onSeek} onToggle={togglePlay} width={canvas.width} height={canvas.height} readOnly={readOnly} onChoose={chooseFrame} />

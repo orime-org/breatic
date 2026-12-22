@@ -403,7 +403,7 @@ export function StudioAccountMenu(): React.JSX.Element {
             data-testid='account-menu-sign-out'
             onSelect={handleSignOut}
           >
-            <LogOut className='h-4 w-4' />
+            <LogOut className='h-4 w-4 rtl:-scale-x-100' />
             {t('studio.topBar.signOut')}
           </DropdownMenuItem>
         </DropdownMenuContent>

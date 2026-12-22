@@ -13,6 +13,7 @@ import {
   type EqValue,
 } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Slider } from '@web/components/ui/slider';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
@@ -145,7 +146,8 @@ export const AudioEqControl = React.memo(function AudioEqControl({
         testIdPrefix='mini-tool-eq-preset'
         columns={4}
       />
-      <div className='relative grid grid-cols-10 gap-0.5'>
+      {/* Low to high from the left, as an equaliser reads in every language. */}
+      <DirectionRegion dir='ltr' className='relative grid grid-cols-10 gap-0.5'>
         {/* The 0 dB line through the middle of every band's track: the reading
             row (1rem), its gap (0.25rem) and half the 6rem track. */}
         <div
@@ -156,7 +158,7 @@ export const AudioEqControl = React.memo(function AudioEqControl({
         {EQ_BANDS_HZ.map((hz, band) => (
           <EqBand key={hz} hz={hz} band={band} gain={held.gains[band] ?? 0} onCommit={onBand} />
         ))}
-      </div>
+      </DirectionRegion>
     </div>
   );
 });

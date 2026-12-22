@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -81,13 +82,14 @@ export function MotionFrameCard({ testId, point, boundary, container, onClose, c
   const anchorStyle = React.useMemo((): React.CSSProperties => (point === null
     ? { left: '50%', top: '100%' }
     : { left: `${point.x * 100}%`, top: `${point.y * 100}%` }), [point]);
+  // The point is a place on the frame, the card's words are the interface's.
   return <Popover open onOpenChange={changeOpen} keepWithoutEditRight>
     <PopoverAnchor asChild><span className='pointer-events-none absolute size-0' style={anchorStyle} /></PopoverAnchor>
     <PopoverContent data-testid={testId} container={container} side={point === null ? 'top' : 'right'} align={point === null ? 'center' : 'start'} sideOffset={point === null ? 8 : POINT_OFFSET}
       collisionBoundary={boundary} collisionPadding={8} onInteractOutside={keepOpen} onEscapeKeyDown={leaveWordsToTheBox} onOpenAutoFocus={focusCard}
       onClick={stopAtCard} updatePositionStrategy='always'
       className={cn('relative grid max-h-[var(--radix-popover-content-available-height)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-card p-0', className)}>
-      <ScrollArea scrollbars='vertical' className='min-h-0'>{children}</ScrollArea>
+      <DirectionRegion dir='interface' asChild><ScrollArea scrollbars='vertical' className='min-h-0'>{children}</ScrollArea></DirectionRegion>
       {/* 10px in from the right edge, clear of the 8px rail. */}
       <Button type='button' variant='ghost' size='compact' className='absolute inset-e-2.5 top-1 z-10 bg-card px-1' aria-label={t('spaces.webAnimation.closePanel')}
         onClick={onClose} icon={<X className='size-4' />} />

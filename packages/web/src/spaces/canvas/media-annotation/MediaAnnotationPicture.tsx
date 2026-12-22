@@ -11,6 +11,7 @@ import * as React from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import type { MarkObject } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import type { MarkCanvasController } from '@web/spaces/canvas/mini-tool/mark-canvas';
 import { markHostOf, type MarkStoreState } from '@web/stores/mark-draft';
@@ -170,7 +171,7 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
     });
   };
   return (
-    <div ref={setEl} data-testid='media-annotation-picture' className='absolute inset-0'>
+    <DirectionRegion dir='ltr' ref={setEl} data-testid='media-annotation-picture' className='absolute inset-0'>
       {box !== null && marks.length > 0 ? <MarkPreview marks={marks} box={box} faded={selectedId !== null} /> : null}
       {box !== null && selectedMarks.length > 0 ? <MarkPreview marks={selectedMarks} box={box} faded={false} /> : null}
       {box !== null && drawing !== null ? <DrawSurface store={drawing} box={box} active={tool === 'draw'} /> : null}
@@ -201,6 +202,6 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
           style={{ left: `${draftPin.x * 100}%`, top: `${draftPin.y * 100}%` }}
         />
       ) : null}
-    </div>
+    </DirectionRegion>
   );
 });

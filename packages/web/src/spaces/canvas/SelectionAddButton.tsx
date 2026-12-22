@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useReadingSide } from '@web/lib/reading-direction';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { canConnect } from '@web/spaces/canvas/lib/connection-rules';
 import { CREATABLE_NODE_TYPES, type CreatableNodeType } from '@web/spaces/canvas/node-factory';
@@ -58,6 +59,9 @@ export const SelectionAddButton = React.memo(function SelectionAddButton({
 }: SelectionAddButtonProps): React.JSX.Element {
   const t = useTranslation();
   useFollowCanvasViewport(open);
+  // The plus stands right of the selection in every language, so its menu opens
+  // on the right: read here, the side cancels the swap the menu makes.
+  const side = useReadingSide('right');
   const disabledTypes = React.useMemo(
     () => CREATABLE_NODE_TYPES.filter((type) => !sourceKinds.some((kind) => canConnect(kind, type))),
     [sourceKinds],
@@ -78,7 +82,7 @@ export const SelectionAddButton = React.memo(function SelectionAddButton({
       {/* Radix's collision handling is on: the menu is modal, so the canvas
           cannot pan under it, and near the window's edge it flips to keep
           every row on screen. */}
-      <DropdownMenuContent side='right' align='start'>
+      <DropdownMenuContent side={side} align='start'>
         <CreatableNodeMenuItems onPick={onPick} disabledTypes={disabledTypes} />
         <DropdownMenuSeparator />
         <DropdownMenuItem

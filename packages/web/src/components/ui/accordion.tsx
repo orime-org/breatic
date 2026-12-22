@@ -28,12 +28,12 @@ const AccordionTrigger = React.forwardRef<
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        '-mx-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-chrome px-1 text-start outline-none hover-enabled:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed [&[data-state=open]>svg]:rotate-90',
+        '-mx-1 flex min-w-0 flex-1 items-center gap-1.5 rounded-chrome px-1 text-start outline-none hover-enabled:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed [&[data-state=open]>svg]:rotate-90 rtl:[&[data-state=open]>svg]:-rotate-90',
         className,
       )}
       {...props}
     >
-      <ChevronRight className='h-3.5 w-3.5 shrink-0 text-muted-foreground' aria-hidden='true' />
+      <ChevronRight className='h-3.5 w-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100' aria-hidden='true' />
       {children}
     </AccordionPrimitive.Trigger>
   </AccordionPrimitive.Header>

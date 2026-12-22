@@ -231,7 +231,7 @@ function BackLink(): React.JSX.Element {
       data-testid='top-bar-back'
       className='inline-flex shrink-0 items-center gap-1 text-sm text-muted-foreground hover:text-foreground'
     >
-      <ArrowLeft className='h-3.5 w-3.5' />
+      <ArrowLeft className='h-3.5 w-3.5 rtl:-scale-x-100' />
       <span>{t('glossary.studio')}</span>
     </Link>
   );

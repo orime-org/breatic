@@ -5,6 +5,7 @@ import * as React from 'react';
 import { Lock } from 'lucide-react';
 
 import { getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS, SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio, canEditContent } from '@breatic/shared';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import type { SpaceTask } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
@@ -890,7 +891,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
             setRendererFailed(false); setRendererRevision((value) => value + 1); void controls.refetch();
           }}>{t('spaces.threeD.retry')}</Button></div>
             : controls.isPending ? <div className='grid h-full place-items-center text-sm'>{t('spaces.threeD.loading')}</div>
-              : <React.Suspense fallback={viewportFallback}>
+              : <DirectionRegion dir='ltr' className='contents'><React.Suspense fallback={viewportFallback}>
                 <SceneViewport key={`${userId}:${spaceId}:${rendererRevision}`} objects={snapshot.objects} selectedIds={snapshot.selectedIds}
                   overviewHost={overviewHost} mode={mode} readOnly={!mutable} view={view.current} focusRevision={focusRevision} cancelRevision={snapshot.cancelRevision}
                   remotePeers={snapshot.remotePeers} scaleSensitivity={controls.data.scaleSensitivity} importLimits={controls.data.import} modelRetryRevision={modelRetryRevision}
@@ -902,7 +903,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
                   onCapture={onCapture} viewLocked={shotTaken} cameraView={cameraView} viewFrame={viewFrame} environment={environment} director={director}
                   onPilotPreview={onPilotPreview} onPilotEnd={onPilotEnd} onPilotLocked={onPilotLocked} onPilotControl={onPilotControl}
                   onLightPlan={setLightPlan} monitors={monitors} />
-              </React.Suspense>}
+              </React.Suspense></DirectionRegion>}
       {/* The notice spans to the stage margin and an open right panel starts below it; the frame may reach the stage's
         top, so the notice is put away while the viewfinder is open, as the minimap is. */}
       {(failedModels || lookRetry || lookOver) && !framing ? <div ref={setModelNotice} data-testid='scene-model-notice'
@@ -923,7 +924,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       {panelContent}
     </SceneRightPanel>
     <div className='absolute inset-e-[var(--space-5)] z-10' data-testid='scene-map-holder' style={{ bottom: MAP_BOTTOM + chrome.lift }}>
-      {minimap && !framing ? <div ref={setOverviewHost} data-testid='scene-map' style={{ height: MAP_HEIGHT }} className='w-[202px] overflow-hidden rounded-overlay border border-border bg-popover shadow' /> : null}
+      {minimap && !framing ? <DirectionRegion dir='ltr' ref={setOverviewHost} data-testid='scene-map' style={{ height: MAP_HEIGHT }} className='w-[202px] overflow-hidden rounded-overlay border border-border bg-popover shadow' /> : null}
     </div>
     {/* One bottom row: the object toolbar is centred while it fits, yields to the controls on the right, and stacks
         above them when the two do not fit side by side. */}

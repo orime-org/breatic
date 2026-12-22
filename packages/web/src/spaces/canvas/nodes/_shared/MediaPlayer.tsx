@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import type { VideoPresentationSourceBinding } from '@breatic/shared';
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { presentedSizeOf, runtimeSourceKeyOf, type VideoPresentationSource, type MediaSurfaceSnapshot, type PresentedMediaFrame, type MediaSurfaceBinding, type MediaElementState } from '@web/spaces/canvas/video-presentation/types';
 import { Camera, Play, Pause } from 'lucide-react';
 
@@ -150,14 +151,16 @@ function FrameCaptureMenu(props: { className: string; onPickFrame: (mode: FrameM
   const t = useTranslation();
   const [open, setOpen] = React.useState(false);
   useFollowCanvasViewport(open);
-  return <DropdownMenu open={open} onOpenChange={setOpen}>
+  // The menu's words read as the interface does; its right edge stays on the button's, as the row itself never turns.
+  const direction = useInterfaceDirection();
+  return <DropdownMenu dir={direction} open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild>
       <Button type='button' variant={null} size={null} aria-label={t('canvas.miniTool.video.extract-frames.label')} data-testid='frame-capture-menu'
         className={props.className}>
         <Camera className='h-4 w-4' />
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align='end' side='top' sideOffset={8} avoidCollisions={false} className='nodrag'>
+    <DropdownMenuContent align={direction === 'rtl' ? 'start' : 'end'} side='top' sideOffset={8} avoidCollisions={false} className='nodrag'>
       {FRAME_MODES.map((mode) => <DropdownMenuItem key={mode} onSelect={() => props.onPickFrame(mode)}>{t(`canvas.miniTool.videoUI.${mode}`)}</DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
@@ -562,7 +565,9 @@ export function MediaPlayer({
   );
 
   const videoControlsRow = (
-    <div
+    <DirectionRegion
+      // Time runs left to right in every language, in the target the row moves to as well.
+      dir='ltr'
       data-testid='controls'
       data-media-playback=''
       inert={controlsHidden}
@@ -604,7 +609,7 @@ export function MediaPlayer({
       </span>
       {showVolume ? <span className='hidden @min-[11rem]:contents'>{volumeControl}</span> : null}
       {variant === 'full' && onPickFrame !== undefined ? <FrameCaptureMenu className={btnCls} onPickFrame={onPickFrame} /> : null}
-    </div>
+    </DirectionRegion>
   );
 
   const controlsOverVideo = !controlsHidden && (videoControls === undefined || videoControls.destination === 'inline');
@@ -695,8 +700,9 @@ export function MediaPlayer({
         data-testid='media-element'
         className='sr-only'
       />
-      <Waveform progress={p.progress} />
-      <div
+      <DirectionRegion dir='ltr'><Waveform progress={p.progress} /></DirectionRegion>
+      <DirectionRegion
+        dir='ltr'
         data-testid='controls'
         className='nodrag flex items-center gap-2 text-popover-foreground'
       >
@@ -724,7 +730,7 @@ export function MediaPlayer({
           {formatSeconds(p.duration)}
         </span>
         {showVolume ? volumeControl : null}
-      </div>
+      </DirectionRegion>
     </div>
   );
 }

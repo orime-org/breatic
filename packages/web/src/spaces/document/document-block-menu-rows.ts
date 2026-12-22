@@ -17,8 +17,6 @@
 import {
   ClipboardCopy,
   Copy,
-  IndentDecrease,
-  IndentIncrease,
   Maximize2,
   MessageSquarePlus,
   MessageSquareText,
@@ -30,6 +28,8 @@ import {
   Type,
   type LucideIcon,
 } from 'lucide-react';
+
+import { MirroredIndentDecrease, MirroredIndentIncrease } from '@web/components/MirroredIcons';
 
 /** One row of the block handle menu. */
 export interface BlockMenuRow {
@@ -140,8 +140,8 @@ export const TABLE_MENU_ROWS: readonly BlockMenuRow[] = [
   rowOf('duplicate'),
   { id: 'copy', labelKey: 'canvas.contextMenu.copy', Icon: ClipboardCopy },
   { id: 'cut', labelKey: 'spaces.document.table.cut', Icon: Scissors },
-  { id: 'indent', labelKey: 'spaces.document.blockHandle.indent', Icon: IndentIncrease },
-  { id: 'unindent', labelKey: 'spaces.document.blockHandle.unindent', Icon: IndentDecrease },
+  { id: 'indent', labelKey: 'spaces.document.blockHandle.indent', Icon: MirroredIndentIncrease },
+  { id: 'unindent', labelKey: 'spaces.document.blockHandle.unindent', Icon: MirroredIndentDecrease },
   rowOf('comment'),
   rowOf('addToAgent'),
   { ...rowOf('delete'), labelKey: 'spaces.document.blockHandle.deleteTable' },

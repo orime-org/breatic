@@ -14,6 +14,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
+import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+
+vi.mock('@breatic/shared', async (importOriginal) =>
+  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
 
 const { VIDEO, SOUND } = vi.hoisted(() => ({ VIDEO: 'https://assets.example.test/clip.mp4', SOUND: 'https://assets.example.test/take.wav' }));
 const held = vi.hoisted(() => ({ threads: [] as unknown[], band: [] as Array<{ sizeBytes?: number }> }));
@@ -55,7 +59,7 @@ vi.mock('@web/spaces/canvas/mini-tool/AudioBandWaveform', () => ({
 function thread(id: string, media: string, words: string, time: { start: number; end: number } | null, pin: { x: number; y: number } | null): unknown {
   return {
     id, resolved: false, createdAt: new Date(0), updatedAt: new Date(0), deletedAt: undefined, reactions: [],
-    metadata: { mediaAnchor: { media, time, frame: pin === null ? null : 50, pin, marks: [] } },
+    metadata: { mediaAnchor: { media, time, frame: pin === null || time === null ? null : 50, pin, marks: [] } },
     comments: [{ id: `${id}-c`, userId: 'u1', createdAt: new Date(0), updatedAt: new Date(0), reactions: [], metadata: {}, body: [{ type: 'paragraph', content: words }] }],
   };
 }
@@ -69,7 +73,8 @@ function open(node: CanvasNodeView): void {
 }
 
 const video = { id: 'v1', type: 'video', data: { content: VIDEO, duration: 10, width: 640, height: 360, name: 'clip' } } as unknown as CanvasNodeView;
-const picture = { id: 'i1', type: 'image', data: { content: 'https://assets.example.test/still.png', width: 640, height: 360, name: 'still' } } as unknown as CanvasNodeView;
+const STILL = 'https://assets.example.test/still.png';
+const picture = { id: 'i1', type: 'image', data: { content: STILL, width: 640, height: 360, name: 'still' } } as unknown as CanvasNodeView;
 const sound = { id: 'a1', type: 'audio', data: { content: SOUND, duration: 10, size: 48_000, name: 'take' } } as unknown as CanvasNodeView;
 
 afterEach(() => {
@@ -136,5 +141,21 @@ describe('MediaAnnotationDialog on a sound', () => {
     expect(within(screen.getByTestId('video-playback-track')).getByTestId('media-annotation-band-s1')).toBeTruthy();
     expect(screen.getByTestId('media-annotation-audio-hint').textContent).not.toBe('');
     expect(held.band.at(-1)?.sizeBytes).toBe(48_000);
+  });
+});
+
+// Pins and drawn marks are placed by their share of the picture, from its left edge.
+describe('MediaAnnotationDialog on a right-to-left page', () => {
+  it('keeps the picture\'s pins and marks left to right, and the list with the page', () => {
+    turnPageRightToLeft();
+    held.threads = [thread('t1', STILL, 'logo is late', null, { x: 0.25, y: 0.5 })];
+    open(picture);
+    const still = document.querySelector('img')!;
+    Object.defineProperties(still, { naturalWidth: { value: 640 }, naturalHeight: { value: 360 } });
+    fireEvent.load(still);
+    expect({
+      pin: directionAt(screen.getByTestId('media-annotation-pin-t1')),
+      list: directionAt(screen.getByTestId('media-annotation-item-t1')),
+    }).toEqual({ pin: 'ltr', list: 'rtl' });
   });
 });

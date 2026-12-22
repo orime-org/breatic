@@ -11,6 +11,7 @@ import {
 import { canComment, formatCredits, getLocale, newId } from '@breatic/shared';
 import { anchorTimeWithin, type WebAnimationRowView } from '@breatic/shared/space-content';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
@@ -696,8 +697,8 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
               <span>{t('spaces.webAnimation.empty')}</span>
               {!readOnly && <Button data-testid='motion-empty-new' size='sm' className='gap-1.5' onClick={openNew} loading={limitsWaiting} icon={NEW_ICON}>{t('spaces.webAnimation.new')}</Button>}
             </div>
-        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a point on the frame is marked with the mouse only
-        : <div data-testid='motion-preview' data-execution-id={row.id} className={cn('relative', annotation.status === 'picking' && 'cursor-crosshair')} style={frameStyle} onClick={clickFrame}>
+
+        : <DirectionRegion dir='ltr' data-testid='motion-preview' data-execution-id={row.id} className={cn('relative', annotation.status === 'picking' && 'cursor-crosshair')} style={frameStyle} onClick={clickFrame}>
           {playable(row) && <MotionResultPlayer projectId={projectId} executionId={row.id} sourceVersionId={row.resultSourceVersionId} input={row.input} frame={frame} />}
           {row.kind === 'web_animation_export' && <ExportVideo key={row.id} url={exportAsset?.url ?? null} time={clock.time} playing={clock.playing} />}
           {row.kind === 'web_animation_export' && <span data-testid='motion-video-tag' className='pointer-events-none absolute inset-s-2 top-2 rounded-chrome-sm bg-black/60 px-1.5 text-2xs text-white'>{t('spaces.webAnimation.videoTag')}</span>}
@@ -731,7 +732,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
                   draft={activeDraft} onDraft={annotations.setDraft} />
                 : activeSending !== null && <DocumentCommentSendingCard entry={activeSending.entry} quote={formatMotionTime(activeSending.anchor.timeSeconds)} />}
             </MotionFrameCard>}
-        </div>}
+        </DirectionRegion>}
     </div>
     <div data-testid='motion-bottom-bar' className='absolute inset-x-3 bottom-3 z-10 flex h-12 items-center gap-1 rounded-chrome border border-border bg-popover px-2 shadow'>
       <BarButton testId='motion-play' filled label={t(clock.playing ? 'timeline.pause' : 'timeline.play')} icon={clock.playing ? PAUSE_ICON : PLAY_ICON}
@@ -739,7 +740,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       <span className='mx-2 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground'>
         {row === undefined ? '—' : `${formatMotionTime(clock.time)} / ${formatMotionTime(durationSeconds)}`}
       </span>
-      <div className='relative me-2 flex h-8 min-w-24 flex-1 items-center'>
+      <DirectionRegion dir='ltr' className='relative me-2 flex h-8 min-w-24 flex-1 items-center'>
         <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={seekTo} min={0} max={Math.max(0.01, durationSeconds)} step={0.01} disabled={row === undefined} className='w-full' />
         {/* Each tab stands on this 10px row at the top of the bar's seek row, so its 6x10 mark sits above the thumb and its
             hit area grows up from there; placed where the Slider puts its thumb for that time: Radix keeps the 12px thumb
@@ -749,7 +750,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
             label={summary} tip={summary} resolved={thread.resolved} onPick={() => openThread(thread.id)}
             left={`calc(6px + (100% - 12px) * ${anchor.timeSeconds / Math.max(0.01, durationSeconds)})`} />; })}
         </div>
-      </div>
+      </DirectionRegion>
       {row !== undefined && <>
         <Separator orientation='vertical' className='mx-1 h-5' />
         {playable(row) && <>
