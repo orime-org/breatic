@@ -38,6 +38,7 @@ export const COMPLETION_KINDS = [
   "upload_media",
   "fetch_finished",
   "peaks_ready",
+  "asset_media",
 ] as const;
 
 /** What a completion message says about its object. */
@@ -69,9 +70,15 @@ export {
   type CompletionWaiter,
 } from "@shared/upload/completion-waiter.js";
 
-/** What the Worker measured over one stored object, with the key it is stored under. */
+/**
+ * What the Worker measured over one stored object, with the key it is stored
+ * under. `mediaRead` says whether the numbers were read (`read`, also for a
+ * file that holds none) or the read failed on our side (`failed`, inner#2379);
+ * a report no media read stands behind carries none.
+ */
 export const storageReportSchema = ingestMeasurements.extend({
   storageKey: z.string().min(1).max(500),
+  mediaRead: z.enum(["read", "failed"]).optional(),
 });
 
 /** One stored object's report. */
@@ -179,6 +186,24 @@ const peaksReadyMessageSchema = z.object({
   status: z.literal("done"),
 });
 
+/**
+ * The message of an md_ instance (inner#2379): what one more read of a stored
+ * object found, numbers all null when the file holds none. Nobody waits on it,
+ * and the pull loop finds the asset rows by the key.
+ */
+const assetMediaMessageSchema = z.object({
+  kind: z.literal("asset_media"),
+  waiter: completionWaiterSchema.optional(),
+  ...common,
+  status: z.literal("done"),
+  contentType: ingestMeasurements.shape.contentType,
+  media: mediaNumbersSchema,
+  cover: ingestMeasurements.shape.cover,
+});
+
+/** What one more read of a stored object found. */
+export type AssetMediaMessage = z.infer<typeof assetMediaMessageSchema>;
+
 /** Any completion message body. */
 export const completionMessageSchema = z.union([
   containerMessageSchema,
@@ -186,6 +211,7 @@ export const completionMessageSchema = z.union([
   fetchFinishedMessageSchema,
   uploadMediaMessageSchema,
   peaksReadyMessageSchema,
+  assetMediaMessageSchema,
 ]);
 
 /** A completion message body. */

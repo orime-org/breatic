@@ -56,6 +56,7 @@ describe("COMPLETION_KINDS / COMPLETION_STATUSES", () => {
         "upload_media",
         "fetch_finished",
         "peaks_ready",
+        "asset_media",
       ].sort(),
     );
   });
@@ -208,6 +209,47 @@ describe("completionMessageSchema: peaks ready", () => {
     expect(completionMessageSchema.parse(PEAKS_READY)).toEqual(PEAKS_READY);
   });
 
+});
+
+describe("completionMessageSchema: a later media read (inner#2379)", () => {
+  // An md_ instance writes it once the container answered a read our worker
+  // asked for again: the rows under the key take the type, the numbers and the
+  // cover it carries. Nobody waits on it.
+  const ASSET_MEDIA = {
+    kind: "asset_media",
+    objectId: "video/2026-12-22/1_a.mp4",
+    source: "md_0123456789abcdef0123456789abcdef01234567",
+    status: "done",
+    contentType: "video/mp4",
+    media: { width: 1920, height: 1080, durationSeconds: 12.5 },
+    cover: {
+      storageKey: "video/2026-12-22/1_a_cover.png",
+      sha256: "b".repeat(64),
+      sizeBytes: 512,
+      contentType: "image/png",
+      width: 1280,
+      height: 720,
+    },
+  };
+
+  it("reads the type, the numbers and the cover, with no waiter", () => {
+    expect(completionMessageSchema.parse(ASSET_MEDIA)).toEqual(ASSET_MEDIA);
+  });
+
+  it("reads one that found nothing in the file, which settles the read", () => {
+    const nothing = { ...ASSET_MEDIA, media: { width: null, height: null, durationSeconds: null }, cover: null };
+    expect(completionMessageSchema.parse(nothing)).toEqual(nothing);
+  });
+});
+
+describe("storageReportSchema: whether the media was read (inner#2379)", () => {
+  it.each(["read", "failed"])("keeps mediaRead %s", (mediaRead) => {
+    expect(storageReportSchema.parse({ ...report, mediaRead })).toMatchObject({ mediaRead });
+  });
+
+  it("adds nothing for a report that does not say", () => {
+    expect(storageReportSchema.parse(report)).not.toHaveProperty("mediaRead");
+  });
 });
 
 describe("completionMessageSchema: upload and fetch kinds", () => {
