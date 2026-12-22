@@ -1017,7 +1017,7 @@ describe("a version holding a whole set of results", () => {
     call(NODE, { node_id: NODE_ID }, records({
       nodeRecords: vi.fn().mockResolvedValue({
         tasks: { rows: [], total: 0 },
-        versions: { rows: [version({ content: url(0), metadata: { results: Array.from({ length: count }, (_, n) => ({ status: "done", result: { content: url(n) } })) } })], total: 1 },
+        versions: { rows: [version({ content: url(0), metadata: { toolId: "image.layers", results: Array.from({ length: count }, (_, n) => ({ status: "done", result: { content: url(n) } })) } })], total: 1 },
       }),
     }));
 
@@ -1035,6 +1035,18 @@ describe("a version holding a whole set of results", () => {
     expect(given).toBeGreaterThan(0);
     expect(given).toBeLessThan(400);
     expect(line).toContain(`${String(400 - given)} more not listed`);
+  });
+
+  it("lists no set on the versions of a run that keeps one for each result", async () => {
+    const results = [0, 1].map((n) => ({ status: "done", result: { content: url(n) } }));
+    const text = await call(NODE, { node_id: NODE_ID }, records({
+      nodeRecords: vi.fn().mockResolvedValue({
+        tasks: { rows: [], total: 0 },
+        versions: { rows: [0, 1].map((n) => version({ content: url(n), metadata: { results, resultIndex: n } })), total: 2 },
+      }),
+    }));
+    expect(text.match(/layer-\d+\.png/g)).toEqual(["layer-0.png", "layer-1.png"]);
+    expect(text).not.toMatch(/2 results/);
   });
 
   it("says nothing of a set of one, or of a version without one", async () => {

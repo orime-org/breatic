@@ -1046,7 +1046,10 @@ export function renderProductGuide(): string {
       `height ${quoted(t("canvas.emptyImage.height"))}) and ${quoted(t("canvas.emptyImage.sections.color"))} ` +
       "with a set of swatches and a custom colour; the round button with an upward arrow replaces the picture " +
       "with a blank one of that size and colour, and the X closes the panel without a change.",
-    `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once, ` +
+    `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
+      `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
+      "made are one entry, which shows the first; it is the one the node holds whichever of them is on the node, and " +
+      "restoring it brings back all of them), " +
       `whether it came from a generation, an upload or a snapshot, each marked ${quoted(t("canvas.history.typeGeneration"))}, ` +
       `${quoted(t("canvas.history.typeUpload"))} or ${quoted(t("canvas.history.typeSnapshot"))}, and a result a ` +
       `mini-tool made marked with the tool's name instead; the one it ` +
@@ -1771,9 +1774,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.image.layers.label"))} takes a flat picture apart into its base and its layers, each layer cropped to ` +
       "what it holds on a transparent background: its box says how to divide the picture and can be left empty, " +
       `${quoted(t("canvas.miniTool.image.layers.count"))} is the most it makes, from 2 to 100, which is what the price goes by, and ` +
-      `${quoted(t("canvas.generatePanel.param.resolution"))} sets the size. All of them land on one new node, the small ` +
-      `pictures below it, eight to a row and scrolling past three rows, choosing which one shows and ${quoted(t("canvas.resultStrip.split", { count: 2 }))} giving each a node of its ` +
-      "own; nothing records where a layer sat in the picture. " +
+      `${quoted(t("canvas.generatePanel.param.resolution"))} sets the size. All of them land on one new node ` +
+      "with the row of small pictures a run of more than one result has (see the Generating section), here eight to a row " +
+      "and scrolling past three rows; nothing records where a layer sat in the picture. " +
       `${quoted(t("canvas.miniTool.image.angle.label"))} opens the ${quoted(t("canvas.generatePanel.cameraAngle.title"))} ` +
       "control: a small 3D view with the picture on a card in the middle and a camera on a sphere round it. Dragging " +
       "moves the camera under the pointer, round and over the card; the wheel moves it nearer or further; with the " +

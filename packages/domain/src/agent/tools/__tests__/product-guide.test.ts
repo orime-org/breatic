@@ -1495,3 +1495,19 @@ describe("drafts in the guide follow the catalog (inner#2425)", () => {
     expect(draftLine()).toMatch(/Kling 4\.5 Preview[^.;]*1080p(?! or)/);
   });
 });
+
+describe("the tools whose one node takes every result in the guide (inner#2467)", () => {
+  it("says their pictures are one entry of the node's history, and restoring it brings back all of them", () => {
+    const line = section("Node menus").split("\n- ").find((each) => each.startsWith(`"${t("canvas.nodeMenu.history")}"`)) ?? "";
+    for (const id of ["layers", "series"]) expect(line).toContain(`"${t(`canvas.miniTool.image.${id}.label`)}"`);
+    expect(line).toMatch(/one entry/);
+    expect(line).toMatch(/brings back all of them/);
+  });
+
+  it("quotes the split button with a number only where it says the number is the count of results", () => {
+    const quote = `"${t("canvas.resultStrip.split", { count: 2 })}"`;
+    expect(section("Generating")).toContain(`${quote} with that number`);
+    expect(section("Mini-tools")).not.toContain(quote);
+    expect(section("Mini-tools")).toMatch(/see the Generating section/);
+  });
+});

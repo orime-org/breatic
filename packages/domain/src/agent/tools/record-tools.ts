@@ -355,7 +355,8 @@ function versionLine(v: NodeHistoryEntity): string {
     ...(Object.keys(rest).length > 0 ? [`params ${clip(JSON.stringify(rest), cfg.records_params_max_chars)}`] : []),
     ...(typeof credits === "number" ? [creditsText(credits, meta["billing"])] : []),
     ...(content === undefined ? [] : [`content ${content}`]),
-    ...setText(meta["results"], cfg.records_version_text_max_chars),
+    // A mini-tool's results are one version; a generation's each have their own, and name themselves (inner#2467).
+    ...(typeof meta["toolId"] === "string" ? setText(meta["results"], cfg.records_version_text_max_chars) : []),
     ...(v.errorMessage ? [`error ${v.errorMessage}`] : []),
     v.createdAt.toISOString(),
     `by ${v.operatorName ?? "an unknown member"}`,
