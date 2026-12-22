@@ -30,6 +30,7 @@
 import { createExtension, type BlockNoteEditor } from '@blocknote/core';
 import { SideMenuExtension } from '@blocknote/core/extensions';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { domElementOf } from '@web/spaces/document/document-editor-view';
 import { TABLE_STRIP_OUTSET, tableLineOf } from '@web/spaces/document/document-strip-alignment';
 import { COLUMN_GAP } from '@web/spaces/document/document-column-geometry';
@@ -88,8 +89,11 @@ function blockInCellAt(cell: Element, y: number): string | undefined {
  */
 function firstColumnBlockAt(table: Element, pointer: Point): string | undefined {
   const line = tableLineOf(table);
-  if (line === undefined || pointer.x >= line || pointer.x < line - TABLE_STRIP_OUTSET) return undefined;
-  const beside = { x: line + 1, y: pointer.y };
+  if (line === undefined) return undefined;
+  const rtl = runsRightToLeft(table);
+  const past = alongReading(line, rtl) - alongReading(pointer.x, rtl);
+  if (past <= 0 || past > TABLE_STRIP_OUTSET) return undefined;
+  const beside = { x: line + alongReading(1, rtl), y: pointer.y };
   const cell = [...table.querySelectorAll('td, th')].find((c) => contains(c.getBoundingClientRect(), beside));
   return cell === undefined ? undefined : blockInCellAt(cell, pointer.y);
 }
@@ -113,8 +117,8 @@ function blockInColumnAt(column: Element, y: number): string | undefined {
 
 /**
  * The block of a column group at the pointer: each column takes the gap's
- * half next to it, the first column the gutter left of the group and the
- * last the room right of it (inner#1314 design §5.2).
+ * half next to it, the first column the gutter before the group and the
+ * last the room after it (inner#1314 design §5.2).
  * @param block - The element of the block the side menu names.
  * @param pointer - Where the pointer is.
  * @returns The block's id, or undefined when no group is in question.
@@ -125,14 +129,16 @@ function columnBlockAt(block: Element, pointer: Point): string | undefined {
   const cell = block.closest('td, th');
   if (cell !== null && group.contains(cell)) return undefined;
   const columns = [...group.querySelectorAll(':scope > .doc-columns-row > .doc-column')];
+  const rtl = runsRightToLeft(group);
+  const x = alongReading(pointer.x, rtl);
   const index = columns.findIndex((candidate, at) => {
-    const box = candidate.getBoundingClientRect();
-    const from = at === 0 ? -Infinity : box.left - COLUMN_GAP / 2;
-    const to = at === columns.length - 1 ? Infinity : box.right + COLUMN_GAP / 2;
-    return pointer.x >= from && pointer.x < to;
+    const { start, end } = readingExtent(candidate.getBoundingClientRect(), rtl);
+    const from = at === 0 ? -Infinity : start - COLUMN_GAP / 2;
+    const to = at === columns.length - 1 ? Infinity : end + COLUMN_GAP / 2;
+    return x >= from && x < to;
   });
   if (index < 0) return undefined;
-  // The gap's left half is a table's where the next column holds one at the
+  // The gap's first half is a table's where the next column holds one at the
   // pointer's height: its whole-table strip stands there.
   const next = columns[index + 1];
   const table = next === undefined ? null : tableInColumnAt(next, pointer);
@@ -141,28 +147,33 @@ function columnBlockAt(block: Element, pointer: Point): string | undefined {
 
 /**
  * The table whose strip stands where the pointer is in a group's gap: in the
- * gap's left half, level with a table in the column right of it.
+ * gap's first half, level with a table in the column after it.
  * @param row - The group's row of columns.
  * @param pointer - Where the pointer is.
  * @returns The table's element, or null.
  */
 function tableBesideGap(row: Element, pointer: Point): Element | null {
-  const next = [...row.querySelectorAll(':scope > .doc-column')].find((column) => column.getBoundingClientRect().left > pointer.x);
+  const rtl = runsRightToLeft(row);
+  const next = [...row.querySelectorAll(':scope > .doc-column')].find(
+    (column) => readingExtent(column.getBoundingClientRect(), rtl).start > alongReading(pointer.x, rtl),
+  );
   const id = next === undefined ? null : tableInColumnAt(next, pointer);
   return id === null ? null : row.querySelector(`[data-id="${CSS.escape(id)}"][data-node-type="${DOC_TABLE}"]`);
 }
 
 /**
  * The table standing directly in a column at the pointer's height, when the
- * pointer is in the left half of the gap before that column, next to the
+ * pointer is in the first half of the gap before that column, next to the
  * previous column, where the table's strip stands.
- * @param column - The column right of the gap.
+ * @param column - The column after the gap.
  * @param pointer - Where the pointer is.
  * @returns The table's id, or null.
  */
 function tableInColumnAt(column: Element, pointer: Point): string | null {
-  const left = column.getBoundingClientRect().left;
-  if (pointer.x < left - COLUMN_GAP || pointer.x >= left - COLUMN_GAP / 2) return null;
+  const rtl = runsRightToLeft(column);
+  const { start } = readingExtent(column.getBoundingClientRect(), rtl);
+  const x = alongReading(pointer.x, rtl);
+  if (x < start - COLUMN_GAP || x >= start - COLUMN_GAP / 2) return null;
   for (const table of column.querySelectorAll(`:scope > [data-node-type="${DOC_TABLE}"][data-id]`)) {
     const box = table.getBoundingClientRect();
     if (pointer.y >= box.top && pointer.y <= box.bottom) return table.getAttribute('data-id');
@@ -191,11 +202,12 @@ export function blockForPointer(body: HTMLElement, blockId: string, pointer: Poi
   const isTable = block.matches(`[data-node-type="${DOC_TABLE}"]`);
   const table = isTable ? block : block.closest('td, th')?.closest(`[data-node-type="${DOC_TABLE}"]`);
   if (table === null || table === undefined) return undefined;
-  // Left of the table's drawn line the gutter is the first column's and the
+  // Outside the table's drawn first line the gutter is the first column's and the
   // table's: a cell scrolled out behind the frame keeps its box there.
   const line = tableLineOf(table);
+  const rtl = runsRightToLeft(table);
   const cell =
-    line !== undefined && pointer.x < line
+    line !== undefined && alongReading(pointer.x, rtl) < alongReading(line, rtl)
       ? undefined
       : [...table.querySelectorAll('td, th')].find((c) => contains(c.getBoundingClientRect(), pointer));
   // In its own cell, a block is BlockNote's own reading of the pointer.
@@ -235,7 +247,7 @@ export const documentTableSideMenuExtension = createExtension(({ editor }) => ({
       const body = domElementOf(ours);
       if (body === null) return;
       if (state?.show !== true) {
-        // The gap's left half is the strip of a table in the next column,
+        // The gap's first half is the strip of a table in the next column,
         // shown as BlockNote's own `showMenu` shows a block.
         const table = gap === null ? null : tableBesideGap(gap, pointer);
         const block = table === null ? undefined : editor.getBlock(table.getAttribute('data-id') ?? '');

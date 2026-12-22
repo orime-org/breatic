@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
+
+import { getLocale, setLocale } from '@breatic/shared';
 
 import { CanvasMiniMap } from '@web/spaces/canvas/CanvasMiniMap';
 
@@ -42,6 +44,34 @@ describe('CanvasMiniMap (#1548)', () => {
     expect(panel.className).toContain('bottom');
     expect(panel.className).toContain('right');
     expect(panel.className).toContain('mb-[61px]');
+  });
+
+  it('stands above the viewport toolbar, which is at the bottom left of a right-to-left interface (inner#2466)', () => {
+    const before = getLocale();
+    setLocale('ar');
+    try {
+      setup();
+      const classes = [...screen.getByTestId('rf__minimap').classList];
+      expect(classes).toContain('bottom');
+      expect(classes).toContain('left');
+      expect(classes).not.toContain('right');
+      // The map's own box is inside the canvas, which runs left to right in
+      // every language, so its start is the left as well.
+      expect(classes.filter((name) => name.includes('var(--space-5)'))).toEqual([
+        expect.stringMatching(/^!m[ls]-\[var\(--space-5\)\]$/),
+      ]);
+    } finally {
+      act(() => setLocale(before));
+    }
+  });
+
+  it('keeps its gutter on the right of a left-to-right interface', () => {
+    setup();
+    const classes = [...screen.getByTestId('rf__minimap').classList];
+    expect(classes).not.toContain('left');
+    expect(classes.filter((name) => name.includes('var(--space-5)'))).toEqual([
+      expect.stringMatching(/^!m[re]-\[var\(--space-5\)\]$/),
+    ]);
   });
 
   it('paints the floating-overlay surface with the overlay radius (zoom-popover twin, user-ratified)', () => {

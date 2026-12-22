@@ -41,7 +41,7 @@ import { positionOf, rowById, type RowInDocument } from '@web/spaces/document/do
  */
 export const LEAVING_COLUMN = new PluginKey('doc-column-leaving');
 
-/** Which side of the target the row lands on. */
+/** Which side of the target the row lands on, named for a body read left to right: `left` is before it in the document. */
 export type ColumnSide = 'left' | 'right';
 
 /** A row's column and group, when it stands directly in a column. */

@@ -45,6 +45,7 @@ import * as Y from 'yjs';
 
 import { documentBodyFragment, encodeTaskFailure, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
 
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { Button } from '@web/components/ui/button';
 import { WaitingDot } from '@web/components/WaitingDot';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -349,7 +350,7 @@ export function DocumentAiDialog({ editor, viewport, children }: DocumentAiDialo
         base: { project_id: projectId, selection: sent, document: aiContextOf(editor, config.contextMaxChars) },
         revealCharsPerSecond: config.revealCharsPerSecond,
         insertBlockId: captured.insertId,
-        frozen: bar === null ? null : { x: bar.left, y: bar.bottom },
+        frozen: bar === null ? null : { x: runsRightToLeft(view.dom) ? bar.right : bar.left, y: bar.bottom },
       };
       openedRef.current = next;
       setOpened(next);
@@ -440,18 +441,19 @@ function anchorBox(editor: ViewedEditor, opened: Opened): DOMRect | null {
   const view = viewOf(editor);
   if (view === null) return null;
   // The panel lines up with the text column, under the line it follows.
-  const left = view.dom.getBoundingClientRect().left;
+  const column = view.dom.getBoundingClientRect();
+  const start = runsRightToLeft(view.dom) ? column.right : column.left;
   const last = aiCoverIn(view.state)?.to;
   if (last !== undefined) {
     // The line of the last selected character: a range ending at the start of
     // a line would otherwise measure the line after it.
     const line = view.coordsAtPos(last, -1);
-    return new DOMRect(left, line.top, 0, line.bottom - line.top);
+    return new DOMRect(start, line.top, 0, line.bottom - line.top);
   }
   const block = view.dom.querySelector(`[data-id="${CSS.escape(opened.insertBlockId)}"]`);
   if (block === null) return null;
   const box = block.getBoundingClientRect();
-  return new DOMRect(left, box.top, 0, box.height);
+  return new DOMRect(start, box.top, 0, box.height);
 }
 
 /**

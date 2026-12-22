@@ -19,7 +19,9 @@
 
 import type { Node as PMNode } from '@tiptap/pm/model';
 import type { Selection, Transaction } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 
+import { blockRunsRightToLeft } from '@web/lib/reading-direction';
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
 import { writeToBlocks } from '@web/spaces/document/document-block-run';
 import {
@@ -34,6 +36,20 @@ import {
  * does not draw.
  */
 export type Alignment = 'left' | 'center' | 'right';
+
+/**
+ * The side of the screen an alignment stands for in a text block, or the
+ * alignment that puts its words at a side: the document stores `left` for the
+ * side a line starts at (BlockNote paints it `text-align: start`), which is
+ * the right of the screen where the words read right to left.
+ * @param alignment - The alignment, or the side.
+ * @param rtl - Whether the block reads right to left.
+ * @returns The other of the two.
+ */
+export function mirrorAlignment<T>(alignment: T, rtl: boolean): T | Alignment {
+  if (!rtl) return alignment;
+  return alignment === 'left' ? 'right' : alignment === 'right' ? 'left' : alignment;
+}
 
 /** The block types alignment has anything to say about. */
 const ALIGNABLE = new Set<BlockTypeId>([
@@ -100,13 +116,29 @@ function alignable(blocks: readonly BlockUnder[]): BlockUnder[] {
 }
 
 /**
- * Aligns the blocks of a list that alignment reaches.
+ * Aligns the blocks of a list that alignment reaches, each by the way its own
+ * words read, so all of them go to the one side of the screen.
  * @param tr - The transaction to write into.
  * @param blocks - The blocks.
- * @param alignment - The alignment.
+ * @param alignment - The side.
+ * @param view - The view they are drawn in.
  */
-export function writeAlignment(tr: Transaction, blocks: readonly BlockUnder[], alignment: Alignment): void {
-  writeToBlocks(tr, alignable(blocks), () => ({ props: { textAlignment: alignment } }));
+export function writeAlignment(tr: Transaction, blocks: readonly BlockUnder[], alignment: Alignment, view: EditorView | undefined): void {
+  for (const block of alignable(blocks)) {
+    const stored = mirrorAlignment(alignment, readsRightToLeft(view, block.node, block.pos));
+    writeToBlocks(tr, [block], () => ({ props: { textAlignment: stored } }));
+  }
+}
+
+/**
+ * Whether a block reads right to left where it is drawn.
+ * @param view - The view, or undefined where the body is not on the page.
+ * @param node - The block's content node.
+ * @param pos - The position before it.
+ * @returns True right to left.
+ */
+function readsRightToLeft(view: EditorView | undefined, node: PMNode, pos: number): boolean {
+  return view !== undefined && blockRunsRightToLeft(view, node, pos);
 }
 
 /**
@@ -134,7 +166,7 @@ export function runAlignment(
 ): void {
   editor.transact((tr) => {
     const carried = tr.storedMarks;
-    writeAlignment(tr, blocksUnder(tr.doc, over ?? tr.selection), alignment);
+    writeAlignment(tr, blocksUnder(tr.doc, over ?? tr.selection), alignment, editor.prosemirrorView);
     // A press aimed at a range the user is not standing in leaves the marks
     // they are carrying where they were. Any step clears them —
     // `prosemirror-state`'s `Transaction.addStep` sets `storedMarks` to null —
@@ -169,7 +201,7 @@ export function runAlignment(
  */
 export function alignFace(editor: ToolEditor): AlignFace {
   const { doc, selection } = editor.prosemirrorState;
-  return alignFaceOver(doc, selection);
+  return alignFaceOver(doc, selection, editor.prosemirrorView);
 }
 
 /**
@@ -181,29 +213,32 @@ export function alignFace(editor: ToolEditor): AlignFace {
  * their caret.
  * @param doc - The document.
  * @param over - The range to read.
+ * @param view - The view it is drawn in; without one every line reads left to right.
  * @returns The row that range is on, {@link MIXED_ALIGNMENT}, or
  *   {@link NO_ALIGNABLE_BLOCK}.
  */
-export function alignFaceOver(doc: PMNode, over: Selection): AlignFace {
-  return alignFaceOf(blocksUnder(doc, over));
+export function alignFaceOver(doc: PMNode, over: Selection, view?: EditorView): AlignFace {
+  return alignFaceOf(blocksUnder(doc, over), view);
 }
 
 /**
  * The same reading over a list of blocks.
  * @param blocks - The blocks.
+ * @param view - The view they are drawn in; without one every line reads left to right.
  * @returns The row they are on, {@link MIXED_ALIGNMENT}, or
  *   {@link NO_ALIGNABLE_BLOCK}.
  */
-export function alignFaceOf(blocks: readonly BlockUnder[]): AlignFace {
+export function alignFaceOf(blocks: readonly BlockUnder[], view?: EditorView): AlignFace {
   const covered = alignable(blocks);
   if (covered.length === 0) {
     return NO_ALIGNABLE_BLOCK;
   }
   // The prop's own default is `left`, so a block that was never aligned reads
   // as left rather than as nothing.
-  const first: unknown = covered[0].node.attrs['textAlignment'];
-  const agree = covered.every(
-    ({ node }) => node.attrs['textAlignment'] === first,
-  );
+  const [first, ...rest] = covered.map(({ node, pos }) => {
+    const stored: unknown = node.attrs['textAlignment'];
+    return stored === 'left' || stored === 'right' ? mirrorAlignment(stored, readsRightToLeft(view, node, pos)) : stored;
+  });
+  const agree = rest.every((side) => side === first);
   return agree && isDrawn(first) ? first : MIXED_ALIGNMENT;
 }

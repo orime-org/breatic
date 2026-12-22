@@ -59,6 +59,7 @@
 import * as React from 'react';
 import { posToDOMRect } from '@tiptap/core';
 
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import {
   domElementOf,
   viewOf,
@@ -391,12 +392,14 @@ export function bubbleAnchorRect(
   if (pinned) return anchorRect(pinned.x, { top: pinned.y, bottom: pinned.y });
   // The two axes come from different places, and they have to. Vertically the
   // bar belongs to ONE line — the anchor. Horizontally the ruling asks for the
-  // selection's left edge, which is the left of the box it occupies: the
+  // selection's left edge (its right one where the page runs right to left),
+  // which is an edge of the box it occupies: the
   // anchor's own x is no such thing, and neither is `posToDOMRect`, which
   // samples only the two endpoints and so misses the block edge a middle line
   // starts at.
   const line = pickAnchorLine(view, viewportBox);
-  return anchorRect(selectionBox(view).left, line);
+  const box = selectionBox(view);
+  return anchorRect(runsRightToLeft(view.dom) ? box.right : box.left, line);
 }
 
 /**

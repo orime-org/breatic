@@ -156,8 +156,8 @@ const OutlineRow = React.memo(function OutlineRow({
   }, []);
   const jump = React.useCallback(() => onJump(entry.id), [onJump, entry.id]);
   const fold = React.useCallback(() => onFold(entry.id), [onFold, entry.id]);
-  const jumpStyle = React.useMemo(() => ({ paddingLeft: depth * INDENT + FOLD_WIDTH }), [depth]);
-  const foldStyle = React.useMemo(() => ({ left: depth * INDENT, width: FOLD_WIDTH }), [depth]);
+  const jumpStyle = React.useMemo(() => ({ paddingInlineStart: depth * INDENT + FOLD_WIDTH }), [depth]);
+  const foldStyle = React.useMemo(() => ({ insetInlineStart: depth * INDENT, width: FOLD_WIDTH }), [depth]);
   return (
     <div
       data-outline-item=''

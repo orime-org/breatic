@@ -47,6 +47,7 @@
 import type { Middleware } from '@floating-ui/react';
 import * as React from 'react';
 
+import { alongReading, readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { MEDIA_FRAME } from '@web/spaces/document/DocumentMediaBlock';
 import { SCROLL_VIEWPORT } from '@web/spaces/document/document-body-autoscroll';
 import { COLUMN_DIVIDER_ZONE, COLUMN_GAP } from '@web/spaces/document/document-column-geometry';
@@ -91,20 +92,22 @@ export const BODY_GUTTER_START = TABLE_STRIP_OUTSET + STRIP_SIZE + 8;
 
 
 /**
- * Where a table's own strip starts on the left: `TABLE_STRIP_OUTSET` and its
- * width out from the body's left edge, the root block group, whatever the
+ * The left edge of a table's own strip: `TABLE_STRIP_OUTSET` out from the edge
+ * the body's lines start at (its left one, the right one right to left), with
+ * its width on the far side of that, the root block group, whatever the
  * table's nesting (#1097 A13). The pointer counts as over the table from here.
  * @param body - The editable element.
  * @returns The x, or undefined before the body holds a block group.
  */
 export function tableStripLeft(body: Element): number | undefined {
   const root = body.firstElementChild;
-  return root === null ? undefined : root.getBoundingClientRect().left - TABLE_STRIP_OUTSET - STRIP_SIZE;
+  return root === null ? undefined : outside(root.getBoundingClientRect(), TABLE_STRIP_OUTSET, STRIP_SIZE, runsRightToLeft(body));
 }
 
 /**
- * A table's left line as it is drawn:the table body's left edge, or the
- * scroll frame's when the table is scrolled sideways past it.
+ * The line a table starts at as it is drawn (its left one, the right one right
+ * to left): the table body's edge, or the scroll frame's when the table is
+ * scrolled sideways past it.
  * @param inTable - The table's body, an element in it, or the table's element.
  * @returns The line's x, or undefined when there is no table body.
  */
@@ -112,23 +115,41 @@ export function tableLineOf(inTable: Element): number | undefined {
   const body = inTable.closest('tbody') ?? inTable.querySelector('tbody');
   if (body === null) return undefined;
   const frame = body.closest(SCROLL_VIEWPORT);
-  const left = body.getBoundingClientRect().left;
-  return frame === null ? left : Math.max(left, frame.getBoundingClientRect().left);
+  const rtl = runsRightToLeft(body);
+  const { start } = readingExtent(body.getBoundingClientRect(), rtl);
+  return alongReading(frame === null ? start : Math.max(start, readingExtent(frame.getBoundingClientRect(), rtl).start), rtl);
 }
 
 /**
- * Whether a cell's left line is drawn on the table's left line: the first
+ * Whether a cell's first line is drawn on the table's: the first
  * column, or a cell scrolled partly out of the frame.
  * @param cell - The cell.
  * @returns True when it is.
  */
 function standsOnTableLine(cell: Element): boolean {
   const line = tableLineOf(cell);
-  return line !== undefined && cell.getBoundingClientRect().left < line + 1;
+  const rtl = runsRightToLeft(cell);
+  return line !== undefined && readingExtent(cell.getBoundingClientRect(), rtl).start < alongReading(line, rtl) + 1;
 }
 
 /**
- * The carrier's placement: the library's left-start against the row, with its
+ * The left edge of something standing out from a box, past the edge its lines
+ * start at: left of the box, or right of it where the layout runs right to left.
+ * @param box - The box.
+ * @param box.left - Its left edge.
+ * @param box.right - Its right edge.
+ * @param outset - The room between the two.
+ * @param width - How wide it is.
+ * @param rtl - Whether the layout runs right to left.
+ * @returns Its left edge.
+ */
+function outside(box: { readonly left: number; readonly right: number }, outset: number, width: number, rtl: boolean): number {
+  return rtl ? box.right + outset : box.left - outset - width;
+}
+
+/**
+ * The carrier's placement: the library's left-start (right-start where the
+ * body runs right to left) against the row, with its
  * table of per-type offsets replaced by one sideways move.
  *
  * The move puts the carrier `STRIP_OUTSET` out from the body's left edge
@@ -157,9 +178,18 @@ export function stripPlacement(bodyOf: () => HTMLElement | undefined): {
           // Both lefts are read in viewport coordinates: floating-ui's own
           // `rects` are in the carrier's offset-parent coordinates.
           fn: ({ x, elements, rects }) => {
-            const root = bodyOf()?.firstElementChild;
-            if (root == null) return {};
-            const rowLeft = elements.reference.getBoundingClientRect().left;
+            const body = bodyOf();
+            const root = body?.firstElementChild;
+            if (body == null || root == null) return {};
+            const rtl = runsRightToLeft(body);
+            const { width } = rects.floating;
+            const placed = outside(elements.reference.getBoundingClientRect(), 0, width, rtl);
+            /**
+             * The carrier moved to a left edge read on screen.
+             * @param left - The edge.
+             * @returns Where the library puts it.
+             */
+            const at = (left: number): { x: number } => ({ x: x + left - placed });
             // A block in a table cell, whatever its nesting there: the strip
             // stands outside the cell's left line (inner#1619 T13), in the
             // cell to the left clear of the line's column-resize zone, or in
@@ -196,20 +226,21 @@ export function stripPlacement(bodyOf: () => HTMLElement | undefined): {
               const parent = elements.floating.offsetParent;
               const origin = parent === null ? 0 : parent.getBoundingClientRect().left + parent.clientLeft - parent.scrollLeft;
               const outset = anchor?.matches(`[data-node-type="${DOC_TABLE}"]`) === true ? COLUMN_TABLE_STRIP_OUTSET : COLUMN_STRIP_OUTSET;
-              return { x: holder.getBoundingClientRect().left - outset - rects.floating.width - origin };
+              return { x: outside(holder.getBoundingClientRect(), outset, width, rtl) - origin };
             }
             const cell = anchor?.closest('td, th');
             if (cell != null) {
-              const width = rects.floating.width;
-              const left = standsOnTableLine(cell)
-                ? tableLineOf(cell)! - STRIP_OUTSET - width
-                : cell.getBoundingClientRect().left - COLUMN_RESIZE_ZONE - 1 - width;
-              return { x: x + left - (rowLeft - width) };
+              const line = tableLineOf(cell)!;
+              return at(
+                standsOnTableLine(cell)
+                  ? outside({ left: line, right: line }, STRIP_OUTSET, width, rtl)
+                  : outside(cell.getBoundingClientRect(), COLUMN_RESIZE_ZONE + 1, width, rtl),
+              );
             }
             if (anchor?.matches(`[data-node-type="${DOC_TABLE}"]`) === true) {
-              return { x: x + tableStripLeft(bodyOf()!)! - (rowLeft - rects.floating.width) };
+              return at(tableStripLeft(body)!);
             }
-            return { x: x + root.getBoundingClientRect().left - rowLeft - STRIP_OUTSET };
+            return at(outside(root.getBoundingClientRect(), STRIP_OUTSET, width, rtl));
           },
         },
       ],

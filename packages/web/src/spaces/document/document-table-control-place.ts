@@ -13,6 +13,7 @@
  * disagree about where it is.
  */
 
+import { readingExtent } from '@web/lib/reading-direction';
 import { COLUMN_RESIZE_ZONE } from '@web/spaces/document/document-table-nodes';
 
 /** A box in viewport coordinates. */
@@ -25,12 +26,13 @@ export interface Box {
 
 /**
  * The cell button's side, and its inset from the corner it sits in: from the
- * top line, and from the right line clear of that line's column-resize zone,
+ * top line, and from the cell's end line (its right one, the left one where
+ * the table runs right to left) clear of that line's column-resize zone,
  * since the button comes up on whatever cell the pointer is over.
  */
 const BUTTON = 20;
 const INSET = 2;
-const RIGHT_INSET = COLUMN_RESIZE_ZONE + 1;
+const END_INSET = COLUMN_RESIZE_ZONE + 1;
 
 /** The column handle's width and height (`w-6`, `h-3`). */
 export const COLUMN_HANDLE_WIDTH = 24;
@@ -45,15 +47,17 @@ const CLEARANCE = 24;
 /**
  * The cell button's box on the part of its cell in view.
  * @param visible - The part of the cell in view.
+ * @param rtl - Whether the table runs right to left.
  * @returns The box, or null when that part has no room for the button.
  */
-export function cellButtonBox(visible: Box): Box | null {
-  if (visible.right - visible.left < BUTTON + INSET + RIGHT_INSET || visible.bottom - visible.top < BUTTON + 2 * INSET) {
+export function cellButtonBox(visible: Box, rtl = false): Box | null {
+  if (visible.right - visible.left < BUTTON + INSET + END_INSET || visible.bottom - visible.top < BUTTON + 2 * INSET) {
     return null;
   }
-  const right = visible.right - RIGHT_INSET;
+  const end = readingExtent(visible, rtl).end - END_INSET;
+  const { start: left, end: right } = readingExtent({ left: end - BUTTON, right: end }, rtl);
   const top = visible.top + INSET;
-  return { left: right - BUTTON, top, right, bottom: top + BUTTON };
+  return { left, top, right, bottom: top + BUTTON };
 }
 
 /**

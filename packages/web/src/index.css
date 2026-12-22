@@ -625,8 +625,15 @@ body {
   /* An empty box has no letter to take a direction from, and would then run
      left to right on a right-to-left page (inner#2466). */
   [dir='auto']:placeholder-shown,
-  p[dir='auto']:has(> br:only-child) {
+  p[dir='auto']:has(> br:only-child),
+  .bn-inline-content[dir='auto']:has(> br:only-child) {
     direction: inherit;
+  }
+  /* Formulas and code read left to right in any language. */
+  .katex,
+  code {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
   /* A name cut off on one line reads in its own direction and still starts on
      the side its row starts on. Chromium knows only the prefixed value. */
@@ -992,7 +999,7 @@ body {
        24px floor on an ordered item's marker. Drop it and a one-digit number
        takes a 24px box again. */
     min-width: 0;
-    padding-right: 8px;
+    padding-inline-end: 8px;
     flex-shrink: 0;
     /* Inter's digits are proportional by default, so `1.` measured 18.4px and
        `2.` 21.5px and the text beside them started at two different x's down one
@@ -1086,7 +1093,7 @@ body {
       transparent 3.5px
     );
     background-size: 7px 7px;
-    background-position: left center;
+    background-position: var(--doc-mark-edge, 0%) center;
   }
 
   /* The ring is 1.4px thick — two fifths of the radius, which is what leaves a
@@ -1100,13 +1107,41 @@ body {
       transparent 3.5px
     );
     background-size: 7px 7px;
-    background-position: left center;
+    background-position: var(--doc-mark-edge, 0%) center;
   }
 
   .bn-block-content[data-bullet-level='2']::before {
     background-image: linear-gradient(currentcolor, currentcolor);
     background-size: 6px 6px;
-    background-position: 1px center;
+    background-position: var(--doc-square-edge, 1px) center;
+  }
+
+  /* ---- Which side a line's own marks stand on ----
+     A line runs the way its words do (`dir='auto'` on the element they are drawn
+     in), so its bullet, number, to-do box and quote rule stand where its words
+     start, and its nested items go in from there (inner#2466). An empty line has
+     no words and runs with the page; `:dir()` calls it left to right, so it is
+     named by the line break that fills it. */
+  .doc-body .bn-block-content:dir(rtl),
+  .doc-body .bn-block-content:has(> .bn-inline-content:dir(rtl)) {
+    direction: rtl;
+    --doc-mark-edge: 100%;
+    --doc-square-edge: calc(100% - 1px);
+  }
+  .doc-body .bn-block-content:has(> .bn-inline-content:dir(ltr)):not(:has(> .bn-inline-content > br:only-child)) {
+    direction: ltr;
+    --doc-mark-edge: 0%;
+    --doc-square-edge: 1px;
+  }
+  /* Margins only: a table inside takes its columns' order from the page, not
+     from the item it is nested under. */
+  .doc-body .bn-block:where(:has(> .bn-block-content > .bn-inline-content:dir(rtl))) > .bn-block-group {
+    margin-left: 0;
+    margin-right: var(--doc-indent-step);
+  }
+  .doc-body .bn-block:where(:has(> .bn-block-content > .bn-inline-content:dir(ltr)):not(:has(> .bn-block-content > .bn-inline-content > br:only-child))) > .bn-block-group {
+    margin-left: var(--doc-indent-step);
+    margin-right: 0;
   }
 
   /* ---- The document Space's body typography ----
@@ -1367,7 +1402,7 @@ body {
      of the box. Outliners do — Logseq, Roam, Workflowy — and this is a document
      editor. */
   .doc-body .bn-block-group .bn-block-outer::before {
-    border-left: none;
+    border-inline: none;
   }
   .doc-body {
     padding-inline: 0;
@@ -1418,7 +1453,7 @@ body {
   }
 
   [data-table-fullscreen] .doc-body .bn-block-outer:has([data-fullscreen-table]) > .bn-block > .bn-block-group {
-    margin-left: 0;
+    margin-inline: 0;
   }
 
   /* A table in a column (inner#1314): the group's other columns and the
@@ -1903,7 +1938,7 @@ body {
     /* The same lift the box takes. This element's middle is the line box's, and
        the box no longer sits there. */
     top: calc(50% - var(--doc-tick-lift));
-    left: 2px;
+    inset-inline-start: 2px;
     width: 12px;
     height: 12px;
     transform: translateY(-50%);
@@ -1981,6 +2016,18 @@ body {
        less its margins, so the negative one is added back by the layout and the
        line a user writes on ends where every other line ends. */
     width: auto;
+  }
+
+  /* The negative margin above takes back an indent on the line's own side. Under
+     an item that runs the other way there is none there to take back, and the
+     rule would stand outside the body. The depth is written on the element, so
+     only `!important` reaches it.
+     ponytail: one such item among several levels clears the whole depth, so the
+     rule then stands an indent in from its run's; counting per side needs the
+     decoration to know each line's direction. */
+  .doc-body .bn-block:has(> .bn-block-content > .bn-inline-content:dir(rtl)) [data-quoted-run]:has(> .bn-inline-content:dir(ltr)):not(:dir(rtl):has(> .bn-inline-content > br:only-child)),
+  .doc-body .bn-block:has(> .bn-block-content > .bn-inline-content:dir(ltr)):not(:has(> .bn-block-content > .bn-inline-content > br:only-child)) [data-quoted-run]:is(:has(> .bn-inline-content:dir(rtl)), :dir(rtl):has(> .bn-inline-content > br:only-child)) {
+    --quote-depth: 0 !important;
   }
 
   /* A RUN READS AS ONE RULE (user 2026-09-01: a quote must read as continuous top to bottom).
@@ -2072,12 +2119,15 @@ body {
      The wrapper is what carries a block's indentation, so it is what moves;
      moving the content element alone would leave the rule beside a quoted block
      standing still while its words slid out from under it. */
+  .doc-body:dir(rtl) {
+    --doc-tab-nudge: calc(-1 * var(--doc-indent-step));
+  }
   @keyframes doc-tab-blocked {
     0% {
       transform: translateX(0);
     }
     45% {
-      transform: translateX(var(--doc-indent-step));
+      transform: translateX(var(--doc-tab-nudge, var(--doc-indent-step)));
     }
     100% {
       transform: translateX(0);
@@ -2241,9 +2291,9 @@ body {
     border-width: 1px;
     border-color: var(--color-border);
     font-weight: bold;
-    /* The browser centres a th; a header starts at the left as its column's
-       cells do and as the Alignment menu reads it, and the menu centres it. */
-    text-align: left;
+    /* The browser centres a th; a header starts where its column's cells do
+       and as the Alignment menu reads it, and the menu centres it. */
+    text-align: start;
     padding: var(--space-3) var(--space-5);
     background-color: var(--color-muted);
   }
@@ -2421,7 +2471,10 @@ body {
      and as the column divider draws; BlockNote's is 4px. */
   .doc-body .column-resize-handle {
     width: 1px;
-    right: -1px;
+    /* The library's own rule names the right; in a body that runs right to
+       left the column ends at the left. */
+    right: auto; /* direction:allow -- clears the library's side */
+    inset-inline-end: -1px;
     background-color: var(--color-ring);
   }
 
@@ -2442,6 +2495,15 @@ body {
 
   .doc-body .doc-table-drop-column-after {
     box-shadow: inset -2px 0 0 var(--color-status-selected);
+  }
+
+  /* A shadow has no start or end side of its own to name. */
+  .doc-body .doc-table-drop-column-before:dir(rtl) {
+    box-shadow: inset -2px 0 0 var(--color-status-selected);
+  }
+
+  .doc-body .doc-table-drop-column-after:dir(rtl) {
+    box-shadow: inset 2px 0 0 var(--color-status-selected);
   }
 
   /* A row or column handle always moves off the spot the library places its
@@ -3112,7 +3174,7 @@ body {
   .chat-markdown td {
     border: 1px solid var(--color-border);
     padding: 0.35em 0.6em;
-    text-align: left;
+    text-align: start;
     min-width: 6em;
   }
 

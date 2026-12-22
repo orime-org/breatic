@@ -201,7 +201,7 @@ function facesFor(editor: HandleEditor, blockId: string): StyleFaces {
     const over = selectionOverBlockContent(tr.doc, blockId);
     const media = mediaFaceOf(tr.doc, blockId);
     return {
-      align: alignFaceOver(tr.doc, over),
+      align: alignFaceOver(tr.doc, over, editor.prosemirrorView),
       colour: colourFaceOver(tr.doc, over),
       canComment: canCommentOver(tr.doc, over),
       hasContent: media !== 'pending' && rowHoldsContent(tr.doc, blockId),

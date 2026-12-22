@@ -35,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { itemWithin } from '@web/spaces/document/document-block-menu-parts';
 import type { HandleEditor } from '@web/spaces/document/document-handle-commands';
 import {
@@ -52,7 +53,7 @@ import { useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
 import { viewOf } from '@web/spaces/document/document-editor-view';
 
 /**
- * Puts the button on the top-right corner of the part of its cell the user
+ * Puts the button on the top corner at the end of the line of the part of its cell the user
  * can see. The cell's clipping ancestors — the table's scroll frame, the
  * body's scroll area — can cut it; the button follows the cut edge in, and is
  * hidden when the visible part has no room for it.
@@ -72,7 +73,7 @@ const onVisibleCorner: Middleware = {
       top: y + Math.max(0, cut.top),
       right: x + width - Math.max(0, cut.right),
       bottom: y + height - Math.max(0, cut.bottom),
-    });
+    }, runsRightToLeft(state.elements.floating));
     return place === null ? { data: { hidden: true } } : { x: place.left, y: place.top, data: { hidden: false } };
   },
 };

@@ -83,6 +83,7 @@ import {
   columnHandleCentre,
   type Box,
 } from '@web/spaces/document/document-table-control-place';
+import { runsRightToLeft } from '@web/lib/reading-direction';
 import { tableLineOf } from '@web/spaces/document/document-strip-alignment';
 import { setTableTarget, tableTargetOf } from '@web/spaces/document/document-table-target';
 import { startTableDrag } from '@web/spaces/document/document-table-drag';
@@ -143,16 +144,16 @@ function cellButtonIn(view: EditorView, table: Element, frame: DOMRect, buttonCe
     top: box.top,
     right: Math.min(box.right, frame.right),
     bottom: box.bottom,
-  });
+  }, runsRightToLeft(table));
 }
 
 /**
  * Where a handle is drawn against the table's scroll frame. The controller
- * places the row handle at the table's own left edge and the column handle
+ * places the row handle at the edge the table starts at and the column handle
  * centred over the hovered cell (`DocumentTableHandlesController.tsx`
  * `referencesOf`); on a table scrolled sideways either can lie
  * outside the frame. The row handle moves across by the width scrolled out of
- * it, so it sits on the frame's left line;
+ * it, so it sits on the frame's line there;
  * the column handle moves onto the part of its cell in view, aside from the
  * cell button there (`columnHandleCentre`), and is hidden when that part has
  * no room for it.
@@ -174,7 +175,10 @@ function framePlaceOf(
   const frame = table?.closest('[data-radix-scroll-area-viewport]');
   if (view === undefined || !table || !frame) return IN_PLACE;
   const box = frame.getBoundingClientRect();
-  if (row) return { shift: tableLineOf(table)! - table.getBoundingClientRect().left, hidden: false };
+  if (row) {
+    const own = table.getBoundingClientRect();
+    return { shift: tableLineOf(table)! - (runsRightToLeft(table) ? own.right : own.left), hidden: false };
+  }
   if (cell === undefined) return IN_PLACE;
   const visible = {
     left: Math.max(cell.left, box.left),
@@ -233,6 +237,9 @@ function HandleMenuRows({ editor, row }: { editor: HandleEditor; row: boolean })
   if (faces === null) return <></>;
 
   const scope = row ? 'row' : 'column';
+  // The rows name sides of the screen, the commands sides of a table read left to right.
+  const view = editor.prosemirrorView;
+  const [onLeft, onRight] = view !== undefined && runsRightToLeft(view.dom) ? (['right', 'left'] as const) : (['left', 'right'] as const);
   /**
    * Says a merged cell keeps the row (or column) from being copied, cut, pasted beside or handed over.
    */
@@ -251,7 +258,7 @@ function HandleMenuRows({ editor, row }: { editor: HandleEditor; row: boolean })
         if (outcome === 'merged') refuseMerged();
       });
     }],
-    ...((row ? [['pasteAbove', 'above'], ['pasteBelow', 'below']] : [['pasteLeft', 'left'], ['pasteRight', 'right']]) as readonly [string, PasteSide][]).map(
+    ...((row ? [['pasteAbove', 'above'], ['pasteBelow', 'below']] : [['pasteLeft', onLeft], ['pasteRight', onRight]]) as readonly [string, PasteSide][]).map(
       ([id, side]) => [id, `spaces.document.table.${id}`, Clipboard, (pos: number) => {
         void pasteTableLines(editor as never, pos, side).then((outcome) => {
           if (outcome === 'no-table') toast.warning(t('spaces.document.table.noTableToPaste'));
@@ -268,8 +275,8 @@ function HandleMenuRows({ editor, row }: { editor: HandleEditor; row: boolean })
       ['insertBelow', 'spaces.document.table.insertRowBelow', ArrowDownToLine, (pos: number) => insertRow(editor, pos, 'below')],
     ] as const)
     : ([
-      ['insertLeft', 'spaces.document.table.insertColumnLeft', ArrowLeftToLine, (pos: number) => insertColumn(editor, pos, 'left')],
-      ['insertRight', 'spaces.document.table.insertColumnRight', ArrowRightToLine, (pos: number) => insertColumn(editor, pos, 'right')],
+      ['insertLeft', 'spaces.document.table.insertColumnLeft', ArrowLeftToLine, (pos: number) => insertColumn(editor, pos, onLeft)],
+      ['insertRight', 'spaces.document.table.insertColumnRight', ArrowRightToLine, (pos: number) => insertColumn(editor, pos, onRight)],
     ] as const);
 
   return (

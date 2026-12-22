@@ -268,7 +268,7 @@ function mountScroller(host: HTMLElement, table: HTMLElement, scrollLeft = 0): R
           if (slot === null || table.parentElement === slot) return;
           moveKeepingSelection(table, slot);
           const viewport = slot.closest<HTMLElement>('[data-radix-scroll-area-viewport]');
-          if (viewport !== null && scrollLeft > 0) viewport.scrollLeft = scrollLeft;
+          if (viewport !== null && scrollLeft !== 0) viewport.scrollLeft = scrollLeft;
         }}
       />
     </DocumentTableScroller>,

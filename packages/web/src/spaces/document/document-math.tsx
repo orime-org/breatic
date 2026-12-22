@@ -364,6 +364,7 @@ interface FaceActions {
  * @param event - The key.
  * @param field - The text field.
  * @param inline - Whether the formula sits inside a line.
+ * @param rtl - Whether that line runs right to left; the source itself never does.
  * @param actions - The node view's actions.
  * @param ended - The field's composition ends.
  * @returns Whether the key was taken.
@@ -372,6 +373,7 @@ function boxKey(
   event: React.KeyboardEvent<HTMLTextAreaElement>,
   field: HTMLTextAreaElement,
   inline: boolean,
+  rtl: boolean,
   actions: FaceActions,
   ended: CompositionEnd,
 ): boolean {
@@ -392,8 +394,8 @@ function boxKey(
     return true;
   }
   if (event.shiftKey || mod || event.altKey || from !== to) return false;
-  if (event.key === 'ArrowLeft' && inline && from === 0) actions.close('before');
-  else if (event.key === 'ArrowRight' && inline && from === value.length) actions.close('after');
+  if (event.key === 'ArrowLeft' && inline && from === 0) actions.close(rtl ? 'after' : 'before');
+  else if (event.key === 'ArrowRight' && inline && from === value.length) actions.close(rtl ? 'before' : 'after');
   else if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && inline) actions.close('after');
   else if (event.key === 'ArrowUp' && from === 0) actions.close('above');
   else if (event.key === 'ArrowDown' && from === value.length) actions.close('below');
@@ -628,7 +630,8 @@ const MathFace = React.memo(function MathFace({
                 actions.write(event.currentTarget.value);
               }}
               onKeyDown={(event) => {
-                if (boxKey(event, event.currentTarget, inline, actions, ended)) event.preventDefault();
+                const rtl = inline && getComputedStyle(host.parentElement ?? host).direction === 'rtl';
+                if (boxKey(event, event.currentTarget, inline, rtl, actions, ended)) event.preventDefault();
               }}
             />
             {error !== null && <p className='mt-1.5 text-xs text-status-error-foreground'>{error}</p>}

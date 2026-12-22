@@ -29,6 +29,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 import { SCROLLBAR_MARK } from '@web/components/ui/scroll-area';
 import { type DragImageSize, mountDragImage } from '@web/lib/drag-image';
+import { readingExtent, runsRightToLeft } from '@web/lib/reading-direction';
 import { MEDIA_CHROME } from '@web/spaces/document/DocumentMediaBlock';
 import type { DragOrientation } from '@web/spaces/document/document-table-drag';
 import { cellAt, cellsOfScope } from '@web/spaces/document/document-table-run';
@@ -114,18 +115,26 @@ export function measureDrawn(layer: HTMLElement): DragImageSize {
   const page = layer.ownerDocument;
   const frame = page.defaultView ?? window;
   const box = layer.getBoundingClientRect();
-  let right = box.left;
+  const rtl = runsRightToLeft(layer);
+  /**
+   * How far a box reaches along the reading direction.
+   * @param drawn - The box.
+   * @returns Its far edge.
+   */
+  const endOf = (drawn: DOMRect): number => readingExtent(drawn, rtl).end;
+  const { start } = readingExtent(box, rtl);
+  let end = start;
   /**
    * Takes in how far a node and what it holds draw.
    * @param node - The node.
-   * @param clip - The right edge of the boxes clipping it.
+   * @param clip - The far edge of the boxes clipping it.
    */
   const visit = (node: Node, clip: number): void => {
     if (node.nodeType === Node.TEXT_NODE) {
       if ((node.textContent ?? '').trim() === '') return;
       const range = page.createRange();
       range.selectNodeContents(node);
-      right = Math.max(right, Math.min(range.getBoundingClientRect().right, clip));
+      end = Math.max(end, Math.min(endOf(range.getBoundingClientRect()), clip));
       return;
     }
     if (!(node instanceof Element)) return;
@@ -138,13 +147,13 @@ export function measureDrawn(layer: HTMLElement): DragImageSize {
       return;
     }
     if (style.opacity === '0' || style.visibility === 'hidden') return;
-    const rect = node.getBoundingClientRect();
-    if (REPLACED.has(node.localName) || paintsBox(style)) right = Math.max(right, Math.min(rect.right, clip));
-    const inner = style.overflowX === 'visible' ? clip : Math.min(clip, rect.right);
+    const reach = Math.min(endOf(node.getBoundingClientRect()), clip);
+    if (REPLACED.has(node.localName) || paintsBox(style)) end = Math.max(end, reach);
+    const inner = style.overflowX === 'visible' ? clip : reach;
     node.childNodes.forEach((child) => visit(child, inner));
   };
   layer.childNodes.forEach((child) => visit(child, Infinity));
-  const width = right > box.left ? right - box.left : Math.max(box.width, layer.scrollWidth);
+  const width = end > start ? end - start : Math.max(box.width, layer.scrollWidth);
   return { width, height: Math.max(box.height, layer.scrollHeight) };
 }
 
@@ -184,13 +193,15 @@ export function buildDragPreview(
 
 /**
  * Hands the browser a preview of some content, in the `dragstart` being
- * dispatched, its top left at the pointer (BlockNote `dragging.ts`).
+ * dispatched, its top left at the pointer (BlockNote `dragging.ts`), or its
+ * top right on a page laid out right to left.
  * @param view - The editor view.
  * @param dataTransfer - The drag's data transfer.
  * @param placed - The content, detached, and where it stands in the body.
  */
 export function setDragPreview(view: EditorView, dataTransfer: DataTransfer, placed: PlacedContent): void {
-  dataTransfer.setDragImage(buildDragPreview(view, placed), 0, 0);
+  const root = buildDragPreview(view, placed);
+  dataTransfer.setDragImage(root, runsRightToLeft(root) ? root.offsetWidth : 0, 0);
 }
 
 /** The custom property a quoted line's rule is placed by (`document-decorations.ts`). */
@@ -240,8 +251,8 @@ function spansOf(table: Element): Map<Element, Span> {
 
 /**
  * How many of a table's columns, from its first, its frame has scrolled
- * wholly out of view on the left: every column up to the last whose right edge
- * some cell, in whichever row, draws at or left of the frame's edge. A cell
+ * wholly out of view at its start: every column up to the last whose far edge
+ * some cell, in whichever row, draws at or before the frame's edge. A cell
  * the frame's edge cuts through is in view.
  * @param table - The table in the body.
  * @returns The number of columns.
@@ -251,10 +262,11 @@ function columnsScrolledOff(table: Element | null | undefined): number {
   if (table === null || table === undefined || viewport === null || viewport === undefined || viewport.scrollLeft === 0) {
     return 0;
   }
-  const edge = viewport.getBoundingClientRect().left + 0.5;
+  const rtl = runsRightToLeft(viewport);
+  const edge = readingExtent(viewport.getBoundingClientRect(), rtl).start + 0.5;
   let off = 0;
   spansOf(table).forEach(([, end], cell) => {
-    if (cell.getBoundingClientRect().right <= edge) off = Math.max(off, end);
+    if (readingExtent(cell.getBoundingClientRect(), rtl).end <= edge) off = Math.max(off, end);
   });
   return off;
 }
@@ -321,16 +333,17 @@ function copiedSpans(original: Element | null | undefined, copy: Element | null)
  * pointer. Taken out rather than hidden by a style: WebKit draws a column set
  * to `visibility: collapse`.
  *
- * The frame's left edge says columns lie to the left. With none taken out, the
+ * The frame's start edge says columns lie before it. With none taken out, the
  * first column is drawn whole, so nothing does, and the edge goes too.
  * @param table - The copied table.
  * @param off - How many columns to take out, from the first.
  * @param spans - Each copied cell's columns.
+ * @param rtl - Whether the body is laid out right to left.
  */
-function dropColumns(table: Element | null | undefined, off: number, spans: ReadonlyMap<Element, Span>): void {
+function dropColumns(table: Element | null | undefined, off: number, spans: ReadonlyMap<Element, Span>, rtl: boolean): void {
   if (table === null || table === undefined) return;
   if (off === 0) {
-    table.closest(TABLE_FRAME)?.querySelector(`${OVERFLOW_EDGE}[data-overflow-edge="left"]`)?.removeAttribute('data-on');
+    table.closest(TABLE_FRAME)?.querySelector(`${OVERFLOW_EDGE}[data-overflow-edge="${rtl ? 'right' : 'left'}"]`)?.removeAttribute('data-on');
     return;
   }
   table.querySelectorAll('col').forEach((col, index) => {
@@ -472,7 +485,7 @@ export function blockPreviewContent(view: EditorView, blocks: readonly Element[]
       const original = originals[index];
       const off = columnsScrolledOff(original);
       const heights = copiedHeights(original, table);
-      dropColumns(table, off, copiedSpans(original, table));
+      dropColumns(table, off, copiedSpans(original, table), runsRightToLeft(view.dom));
       holdTable(table, columnWidths(original).slice(off), heights);
     });
   });
@@ -600,7 +613,7 @@ export function tableLinePreviewContent(
     holdTable(copied, [widths[at.left] ?? 0], heights);
   } else {
     const off = columnsScrolledOff(table);
-    dropColumns(copied, off, spans);
+    dropColumns(copied, off, spans, runsRightToLeft(view.dom));
     holdTable(copied, widths.slice(off), heights);
     fitFrame(copy);
   }
@@ -669,7 +682,7 @@ export function tableRowsPreviewContent(
     row.replaceChildren(...cells);
   });
   const off = columnsScrolledOff(table);
-  dropColumns(copied, off, spans);
+  dropColumns(copied, off, spans, runsRightToLeft(view.dom));
   holdTable(copied, columnWidths(table).slice(off), heights);
   fitFrame(copy);
   settle(view, copy, block);

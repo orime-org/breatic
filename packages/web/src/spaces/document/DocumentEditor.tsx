@@ -122,8 +122,8 @@ const LANDED_MARK_FADE = {
   '--tw-animation-duration': `${String(LANDED_FADE_MS)}ms`,
 } as React.CSSProperties;
 
-/** The body's left gutter, where the strips stand. */
-const GUTTER_START: React.CSSProperties = { paddingLeft: BODY_GUTTER_START };
+/** The gutter before the body, where the strips stand. */
+const GUTTER_START: React.CSSProperties = { paddingInlineStart: BODY_GUTTER_START };
 
 /** A block the body itself just wrote (an opened file, inner#2351), marked as a landed proposal is. */
 interface BodyMark {

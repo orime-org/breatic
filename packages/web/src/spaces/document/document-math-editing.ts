@@ -32,6 +32,7 @@ import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { arrowGoesBack } from '@web/lib/reading-direction';
 import { MATH_BLOCK, MATH_INLINE, openFormulaAt, removeFormulaBlock } from '@web/spaces/document/document-math';
 import { markOwnUndoStep } from '@web/spaces/document/document-undo-step';
 
@@ -432,8 +433,8 @@ export const documentMathEditingExtension = createExtension(({ editor }: { edito
         }
         : {}),
       Enter: () => openSelected(view().state, view()),
-      ArrowLeft: () => openBeside(view(), true),
-      ArrowRight: () => openBeside(view(), false),
+      ArrowLeft: () => openBeside(view(), arrowGoesBack(view(), 'ArrowLeft')),
+      ArrowRight: () => openBeside(view(), arrowGoesBack(view(), 'ArrowRight')),
     },
   } as never;
 });

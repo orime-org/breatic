@@ -14,9 +14,6 @@
  */
 
 import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
   Download,
   Maximize2,
   MessageSquarePlus,
@@ -27,12 +24,15 @@ import {
 import { autoUpdate, offset, shift, useFloating } from '@floating-ui/react';
 import * as React from 'react';
 
+import { useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
 import { usePressKeepsFocus } from '@web/lib/use-press-keeps-focus';
 import { cn } from '@web/lib/utils';
+import { ALIGN_ITEMS } from '@web/spaces/document/document-align-items';
+import { mirrorAlignment } from '@web/spaces/document/document-align-run';
 import { BUBBLE_BAR_CLASS, BUBBLE_ICON_BUTTON_SIZE, PRESSED_CLASS } from '@web/spaces/document/document-tool-button';
 import { useMediaFullscreen } from '@web/spaces/canvas/nodes/_shared/use-media-fullscreen';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
@@ -179,23 +179,17 @@ function ownsPress(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(`${MEDIA_CONTROLS}, .nodrag`) !== null;
 }
 
-/** The alignments, in the order the toolbar offers them. */
-const ALIGNMENTS = [
-  { value: 'left', Icon: AlignLeft, labelKey: 'spaces.document.commands.alignLeft' },
-  { value: 'center', Icon: AlignCenter, labelKey: 'spaces.document.commands.alignCenter' },
-  { value: 'right', Icon: AlignRight, labelKey: 'spaces.document.commands.alignRight' },
-] as const;
-
 /**
  * The corner knobs of a selected picture or video, and the side each one
  * pulls. Each takes a press on a 24px square centred on its corner, the
  * smallest target WCAG 2.5.8 allows; the stylesheet draws its 8px square.
+ * They are corners of the screen, whichever way the interface reads.
  */
 const CORNERS = [
-  { corner: 'nw', side: 'left', place: '-inset-s-3 -top-3', cursor: 'cursor-nwse-resize' },
-  { corner: 'ne', side: 'right', place: '-inset-e-3 -top-3', cursor: 'cursor-nesw-resize' },
-  { corner: 'sw', side: 'left', place: '-bottom-3 -inset-s-3', cursor: 'cursor-nesw-resize' },
-  { corner: 'se', side: 'right', place: '-bottom-3 -inset-e-3', cursor: 'cursor-nwse-resize' },
+  { corner: 'nw', side: 'left', place: '-left-3 -top-3', cursor: 'cursor-nwse-resize' }, // direction:allow -- a corner of the picture
+  { corner: 'ne', side: 'right', place: '-right-3 -top-3', cursor: 'cursor-nesw-resize' }, // direction:allow -- a corner of the picture
+  { corner: 'sw', side: 'left', place: '-bottom-3 -left-3', cursor: 'cursor-nesw-resize' }, // direction:allow -- a corner of the picture
+  { corner: 'se', side: 'right', place: '-bottom-3 -right-3', cursor: 'cursor-nwse-resize' }, // direction:allow -- a corner of the picture
 ] as const;
 
 /**
@@ -304,6 +298,7 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
   tableFullscreen,
 }: DocumentMediaBlockProps): React.JSX.Element {
   const t = useTranslation();
+  const rtl = useInterfaceDirection() === 'rtl';
   const { comment, addToAgent } = commentActions;
   const sized = type !== 'audio';
   const frame = React.useRef<HTMLDivElement>(null);
@@ -687,17 +682,18 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
     >
       {!readOnly && sized &&
             narrower &&
-            ALIGNMENTS.map(({ value, Icon, labelKey }) => (
+            // Media stand by the page's direction, having no words of their own.
+            (rtl ? ALIGN_ITEMS.toReversed() : ALIGN_ITEMS).map(({ id, Icon, labelKey }) => (
               <ToolButton
                 tabbable={floating && panelShown}
-                key={value}
+                key={id}
                 label={t(labelKey)}
                 action='align'
-                testId={`doc-media-align-${value}`}
-                pressed={alignment === value}
-                className={value === 'right' ? GROUP_RULE_AFTER : undefined}
+                testId={`doc-media-align-${id}`}
+                pressed={alignment === mirrorAlignment(id, rtl)}
+                className={mirrorAlignment(id, rtl) === 'right' ? GROUP_RULE_AFTER : undefined}
                 onPress={() => {
-                  actions.setProps({ textAlignment: value });
+                  actions.setProps({ textAlignment: mirrorAlignment(id, rtl) });
                 }}
               >
                 <Icon />

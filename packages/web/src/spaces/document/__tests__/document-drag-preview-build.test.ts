@@ -8,7 +8,7 @@
  * (design §4).
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import * as Y from 'yjs';
 
@@ -25,6 +25,7 @@ import {
   tableRowsPreviewContent,
 } from '@web/spaces/document/document-drag-preview';
 import { QUOTE_RUN_ATTRIBUTES } from '@web/spaces/document/document-decorations';
+import { layOutRightToLeft } from '@web/spaces/document/__tests__/rtl-fixtures';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
@@ -168,6 +169,20 @@ describe('buildDragPreview', () => {
     // itself names nothing a rule could reach.
     expect(layer.className).toBe('');
     expect(layer.contains(content)).toBe(true);
+  });
+
+  it('is scaled from its right and held at its top right on a page laid out right to left, where a layer wider than its root sticks out at the left', () => {
+    const editor = open([{ type: 'paragraph', content: 'one' }]);
+    layOutRightToLeft();
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(320);
+    onTestFinished(() => width.mockRestore());
+    const setDragImage = vi.fn();
+
+    setDragPreview(editor.prosemirrorView!, { setDragImage } as unknown as DataTransfer, { content: document.createElement('div'), place: null, sizedLike: null });
+
+    const [root, x, y] = setDragImage.mock.calls[0]!;
+    expect([x, y]).toEqual([320, 0]);
+    expect(((root as HTMLElement).firstElementChild as HTMLElement).style.transformOrigin).toBe('100% 0px');
   });
 
   it('is handed to the browser by one exit, anchored at its top left', () => {

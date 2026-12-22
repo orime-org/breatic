@@ -38,6 +38,7 @@ import {
   TableMap,
   toggleHeader,
 } from '@tiptap/pm/tables';
+import type { EditorView } from '@tiptap/pm/view';
 
 import { NO_COLOUR } from '@web/spaces/document/document-colour-run';
 import {
@@ -149,10 +150,10 @@ export function insertRow(editor: TableEditor, cellPos: number, side: 'above' | 
 }
 
 /**
- * Inserts a column to the left or right of the cell.
+ * Inserts a column beside the cell.
  * @param editor - The editor to write to.
  * @param cellPos - The cell.
- * @param side - Which side.
+ * @param side - Which side, in a table read left to right.
  */
 export function insertColumn(editor: TableEditor, cellPos: number, side: 'left' | 'right'): void {
   // In the cell's own state: `addColumn` maps its positions through the whole
@@ -488,7 +489,7 @@ export function blocksInCells(doc: PMNode, cells: readonly number[]): BlockUnder
 export function alignCellsAt(editor: TableEditor, cellPos: number, scope: CellScope, alignment: Alignment): void {
   runOnTable(editor, cellPos, (tr, at) => {
     const cells = scopeCells(at, scope);
-    writeAlignment(tr, blocksInCells(tr.doc, cells), alignment);
+    writeAlignment(tr, blocksInCells(tr.doc, cells), alignment, editor.prosemirrorView);
   });
 }
 
@@ -497,10 +498,11 @@ export function alignCellsAt(editor: TableEditor, cellPos: number, scope: CellSc
  * @param doc - The document.
  * @param cellPos - The cell.
  * @param scope - Which cells.
+ * @param view - The view they are drawn in; without one every line reads left to right.
  * @returns What the alignment menu shows for them.
  */
-export function cellsAlignFace(doc: PMNode, cellPos: number, scope: CellScope): AlignFace {
-  return alignFaceOf(blocksInCells(doc, cellsOfScope(doc, cellPos, scope)));
+export function cellsAlignFace(doc: PMNode, cellPos: number, scope: CellScope, view?: EditorView): AlignFace {
+  return alignFaceOf(blocksInCells(doc, cellsOfScope(doc, cellPos, scope)), view);
 }
 
 /**

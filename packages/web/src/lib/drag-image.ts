@@ -22,6 +22,8 @@
  * on the layer inside it.
  */
 
+import { runsRightToLeft } from '@web/lib/reading-direction';
+
 /** The class `index.css` places and styles every drag image by. */
 export const DRAG_IMAGE_CLASS = 'drag-image';
 
@@ -110,10 +112,12 @@ export function mountDragImage(
   // own ascent, and the root, cut to the scaled size, would clip its foot.
   layer.style.verticalAlign = 'top';
   layer.style.padding = '0';
-  layer.style.transformOrigin = '0px 0px';
   layer.append(content);
   root.append(layer);
   page.body.append(root);
+  // A layer wider than the root starts at its left, or at its right on a page
+  // laid out right to left, and shrinks towards the side it starts at.
+  layer.style.transformOrigin = runsRightToLeft(root) ? '100% 0px' : '0px 0px';
   const size = measure(layer);
   const scale = dragImageScale(size.width, size.height);
   root.style.width = `${size.width * scale}px`;
