@@ -76,7 +76,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   const done = results.filter((cell) => cell.status === 'done').length;
   const draftLabel = t('canvas.generatePanel.param.draft');
   const rows = (
-    <div data-testid='node-result-rows' className={cn('gap-1', results.length > PER_ROW ? 'grid w-max grid-cols-8' : 'flex')}>
+    <div data-testid='result-rows' className={cn('gap-1', results.length > PER_ROW ? 'grid w-max grid-cols-8' : 'flex')}>
       {results.map((cell, index) =>
         cell.status === 'done' ? (
           // Cells are positional: a run's cells never reorder.
@@ -130,7 +130,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
     <ZoomCounterScaled className={cn('nodrag origin-top-left', className)}>
       <div data-testid='node-result-strip' className='flex items-start gap-1 pt-2'>
         {results.length > UNSCROLLED
-          ? <ScrollArea data-testid='node-result-scroll' className='nowheel shrink-0' viewportClassName='max-h-[173px]'>{rows}</ScrollArea>
+          ? <ScrollArea data-testid='result-scroll' className='nowheel shrink-0' viewportClassName='max-h-[173px]'>{rows}</ScrollArea>
           : rows}
         {done >= 2 && (
           <Tooltip>

@@ -426,19 +426,19 @@ describe('NodeResultStrip — many results', () => {
 
   it('keeps up to eight in one row, with no scroller', () => {
     mount({ results: many(8) });
-    expect(screen.queryByTestId('node-result-scroll')).toBeNull();
-    expect(screen.getByTestId('node-result-rows')).toHaveClass('flex');
+    expect(screen.queryByTestId('result-scroll')).toBeNull();
+    expect(screen.getByTestId('result-rows')).toHaveClass('flex');
   });
 
   it('wraps nine into rows of eight, still with no scroller', () => {
     mount({ results: many(9) });
-    expect(screen.getByTestId('node-result-rows')).toHaveClass('grid', 'grid-cols-8');
-    expect(screen.queryByTestId('node-result-scroll')).toBeNull();
+    expect(screen.getByTestId('result-rows')).toHaveClass('grid', 'grid-cols-8');
+    expect(screen.queryByTestId('result-scroll')).toBeNull();
   });
 
   it('scrolls past three rows, the split square staying outside the scroller', () => {
     const { onPick, onSplit } = mount({ results: many(25) });
-    const scroll = screen.getByTestId('node-result-scroll');
+    const scroll = screen.getByTestId('result-scroll');
     expect(scroll).toContainElement(screen.getByTestId('node-result-24'));
     const split = screen.getByTestId('node-result-split');
     expect(scroll).not.toContainElement(split);
@@ -452,11 +452,11 @@ describe('NodeResultStrip — many results', () => {
 
   it('keeps the wheel over the scroller from moving the canvas', () => {
     mount({ results: many(25) });
-    expect(screen.getByTestId('node-result-scroll').closest('.nowheel')).not.toBeNull();
+    expect(screen.getByTestId('result-scroll').closest('.nowheel')).not.toBeNull();
   });
 
   it('draws twenty-four in three rows without a scroller', () => {
     mount({ results: many(24) });
-    expect(screen.queryByTestId('node-result-scroll')).toBeNull();
+    expect(screen.queryByTestId('result-scroll')).toBeNull();
   });
 });
