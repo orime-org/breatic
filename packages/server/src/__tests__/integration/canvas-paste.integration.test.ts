@@ -37,6 +37,7 @@ import {
   loadLocales,
   getStorageAdapter,
   coverKeyFor,
+  getMembershipLimits,
 } from "@breatic/core";
 import type { Hono } from "hono";
 
@@ -119,6 +120,19 @@ async function asset(
     RETURNING id
   `;
   return { id: rows[0]!.id, url, hash };
+}
+
+/** Many picture rows in one statement; their addresses in the order made. */
+async function assets(studioId: string, userId: string, count: number): Promise<string[]> {
+  const rows = Array.from({ length: count }, () => {
+    const storageKey = key("image");
+    return {
+      studio_id: studioId, content_hash: crypto.randomBytes(32).toString("hex"), storage_key: storageKey, file_url: publicUrl(storageKey),
+      size_bytes: "4096", mime_type: "image/png", kind: "image", source: "upload", produced_by_user_id: userId, width: 640, height: 480,
+    };
+  });
+  await sql`INSERT INTO studio_assets ${sql(rows)}`;
+  return rows.map((row) => row.file_url);
 }
 
 /** Fill a studio's storage. */
@@ -307,6 +321,60 @@ describe("POST /canvas/paste", () => {
     expect(res.status).toBe(507);
     expect(await ledger(b.studioId)).toHaveLength(before);
     expect(await history(b.projectId, node)).toEqual([]);
+  });
+
+  // inner#2467: one node holds up to a hundred pictures, so a few dozen copies name thousands of addresses.
+  it("lands a paste of over a thousand pictures whole in a Studio with little storage left, checking its storage once", async () => {
+    const a = await seedEditor();
+    const b = await seedEditor();
+    const many = await assets(a.studioId, a.userId, 1200);
+    const limit = getMembershipLimits("base").storage_bytes;
+    await asset(b.studioId, b.userId, { key: key("video"), kind: "video", sizeBytes: String(limit - 1) });
+    const node = crypto.randomUUID();
+
+    const res = await paste(b.cookie, b.projectId, { urls: many, history: many.map((content) => ({ node_id: node, kind: "media", content })) });
+
+    expect(res.status).toBe(200);
+    expect(Object.keys((await res.json()).data.map)).toHaveLength(many.length);
+    expect(await ledger(b.studioId)).toHaveLength(many.length + 1);
+    expect(await relations(b.projectId)).toHaveLength(many.length);
+    // The panel pages through a node's rows by when they were written, so no two share an instant.
+    const [rows] = await sql<{ n: number; instants: number; ordered: string[] }[]>`
+      SELECT count(*)::int n, count(DISTINCT created_at)::int instants, array_agg(content ORDER BY created_at) ordered
+      FROM node_history WHERE project_id = ${b.projectId} AND node_id = ${node}`;
+    expect(rows).toEqual({ n: many.length, instants: many.length, ordered: many });
+    // The Studio is full now, so the next paste that files something is refused.
+    const more = await asset(a.studioId, a.userId, { key: key("image") });
+    expect((await paste(b.cookie, b.projectId, { urls: [more.url] })).status).toBe(507);
+  });
+
+  it("writes every copy's history when many copies of one node share their addresses", async () => {
+    const a = await seedEditor();
+    const img = await asset(a.studioId, a.userId, { key: key("image") });
+    const nodes = Array.from({ length: 4001 }, () => crypto.randomUUID());
+    const res = await paste(a.cookie, a.projectId, { urls: [img.url], history: nodes.map((id) => ({ node_id: id, kind: "media", content: img.url })) });
+    expect(res.status).toBe(200);
+    const [count] = await sql<{ n: number }[]>`SELECT count(*)::int n FROM node_history WHERE project_id = ${a.projectId} AND content = ${img.url}`;
+    expect(count!.n).toBe(nodes.length);
+  });
+
+  it("files the covers it can when one cover of a paste cannot be filed", async () => {
+    const a = await seedEditor();
+    const b = await seedEditor();
+    const pairs: { url: string; cover: string; coverHash: string; hash: string }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const cover = await asset(a.studioId, a.userId, { key: key("video", true), source: "cover" });
+      const vid = await asset(a.studioId, a.userId, { key: key("video"), kind: "video", coverAssetId: cover.id });
+      pairs.push({ url: vid.url, cover: cover.url, coverHash: cover.hash, hash: vid.hash });
+    }
+    await refusing("studio_assets", `NEW.source = 'cover' AND NEW.content_hash = '${pairs[1]!.coverHash}' AND NEW.studio_id = '${b.studioId}'::uuid`, async () => {
+      const res = await paste(b.cookie, b.projectId, { pairs: pairs.map(({ url, cover }) => ({ url, cover })) });
+      expect(res.status).toBe(200);
+      const map = (await res.json()).data.map as Record<string, string | null>;
+      expect(pairs.map((pair) => map[pair.cover] === null)).toEqual([false, true, false]);
+    });
+    const rows = await ledger(b.studioId);
+    expect(pairs.map((pair) => rows.find((r) => r.content_hash === pair.hash)!.cover_asset_id !== null)).toEqual([true, false, true]);
   });
 
   it("keeps a text copy's words as a snapshot row, with no ledger rows", async () => {

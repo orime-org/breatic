@@ -10,9 +10,9 @@
  */
 
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { db } from "@breatic/core";
+import { db, inList } from "@breatic/core";
 import { nodeHistory, studios } from "@breatic/core";
-import { redactText, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
+import { redactText, type DraftInfo, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
 
 /**
  * Read successful history provenance in immutable-id order for backfill.
@@ -26,6 +26,17 @@ export async function scanSuccessfulMediaHistory(cursor: string | null, limit: n
     eq(nodeHistory.status, "success"), isNull(nodeHistory.deletedAt), cursor === null ? undefined : gt(nodeHistory.id, cursor),
   )).orderBy(nodeHistory.id).limit(limit);
   return rows.map((row) => toEntity(row));
+}
+
+/** What one copied node holds, for its history. */
+export interface NodeCopy {
+  nodeId: string;
+  /** A medium's address, or a text node's words. */
+  content: string;
+  thumbnailUrl?: string;
+  metadata?: { draft?: DraftInfo };
+  /** The media numbers it landed with; none for words. */
+  media?: NodeMediaNumbers;
 }
 
 /**
@@ -183,6 +194,59 @@ async function findLiveSetHolding(
     .limit(1);
   if (rows[0] === undefined || (await findLiveSuccessByContent(projectId, nodeId, content)) !== null) return null;
   return rows[0];
+}
+
+/**
+ * Which of these nodes have a live successful row.
+ * @param projectId - The project owning the nodes.
+ * @param nodeIds - The nodes.
+ * @returns Those with one.
+ * @throws {Error} When the database read fails.
+ */
+export async function findNodesWithSuccess(projectId: string, nodeIds: readonly string[]): Promise<Set<string>> {
+  const rows = await db
+    .selectDistinct({ nodeId: nodeHistory.nodeId })
+    .from(nodeHistory)
+    .where(
+      and(
+        eq(nodeHistory.projectId, projectId),
+        inList(nodeHistory.nodeId, "uuid", nodeIds),
+        eq(nodeHistory.status, "success"),
+        isNull(nodeHistory.deletedAt),
+      ),
+    );
+  return new Set(rows.map((row) => row.nodeId));
+}
+
+/** Rows of one insert: each binds a dozen parameters, and a statement takes at most 65,535. */
+const COPIES_PER_INSERT = 1000;
+
+/**
+ * Write the first rows of nodes that have none, in the order given. A content named twice for one node is kept once.
+ * @param projectId - The project owning the nodes.
+ * @param userId - Who made the copies.
+ * @param copies - What each node holds: an upload with its media numbers, or a text node's words with none.
+ * @throws {Error} When the database write fails.
+ */
+export async function createFirstRows(projectId: string, userId: string, copies: readonly NodeCopy[]): Promise<void> {
+  for (let at = 0; at < copies.length; at += COPIES_PER_INSERT) {
+    await db
+      .insert(nodeHistory)
+      .values(copies.slice(at, at + COPIES_PER_INSERT).map((copy, index) => ({
+        projectId,
+        nodeId: copy.nodeId,
+        userId,
+        entryType: copy.media === undefined ? "snapshot" : "upload",
+        status: "success",
+        content: copy.content,
+        thumbnailUrl: copy.thumbnailUrl ?? null,
+        metadata: copy.metadata ?? {},
+        // The list pages by this instant, and `now()` is one instant for the whole statement.
+        createdAt: sql`now() + ${at + index} * interval '1 microsecond'`,
+        ...(copy.media !== undefined && mediaColumns(copy.media)),
+      })))
+      .onConflictDoNothing();
+  }
 }
 
 /**

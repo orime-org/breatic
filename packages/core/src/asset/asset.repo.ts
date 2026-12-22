@@ -15,6 +15,7 @@
 import { and, desc, eq, gt, isNotNull, isNull, inArray, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, type DbTx } from "@core/db/client.js";
+import { inList } from "@core/db/in-list.js";
 import { projectAssetRefs, projects, studioAssets } from "@core/db/schema.js";
 import { coverKeyFor } from "@core/infra/storage/index.js";
 import * as maintenanceRepo from "@core/maintenance/maintenance.repo.js";
@@ -124,6 +125,21 @@ export async function findByStudioAndHash(
 }
 
 /**
+ * The live assets owned by a studio with these content hashes.
+ * @param studioId - Owner studio.
+ * @param contentHashes - sha256 hex of each content.
+ * @param tx - An enclosing transaction, when the caller holds one.
+ * @returns Per hash the studio holds, its row.
+ * @throws {Error} When the database query fails.
+ */
+export async function findByStudioAndHashes(studioId: string, contentHashes: readonly string[], tx?: DbTx): Promise<Map<string, StudioAssetEntity>> {
+  if (contentHashes.length === 0) return new Map();
+  const rows = await (tx ?? db).select().from(studioAssets)
+    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.contentHash, "text", contentHashes), isNull(studioAssets.deletedAt)));
+  return new Map(rows.map((row) => [row.contentHash, toEntity(row)]));
+}
+
+/**
  * A live asset row by id, only when it belongs to `studioId`.
  * @param studioId - The studio the row must belong to.
  * @param assetId - The row's id.
@@ -182,6 +198,20 @@ export async function findLiveByKeyInStudio(
     )
     .limit(1);
   return rows[0] ? toEntity(rows[0]) : null;
+}
+
+/**
+ * The live rows of a studio stored under these keys.
+ * @param studioId - The studio the rows must belong to.
+ * @param storageKeys - The objects' storage keys.
+ * @returns Per key the studio has a live row under, that row.
+ * @throws {Error} When the database query fails.
+ */
+export async function findLiveByKeysInStudio(studioId: string, storageKeys: readonly string[]): Promise<Map<string, StudioAssetEntity>> {
+  if (storageKeys.length === 0) return new Map();
+  const rows = await db.select().from(studioAssets)
+    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.storageKey, "text", storageKeys), isNull(studioAssets.deletedAt)));
+  return new Map(rows.map((row) => [row.storageKey, toEntity(row)]));
 }
 
 /**
@@ -287,22 +317,54 @@ export async function listLiveByStorageKey(storageKey: string): Promise<StudioAs
 export async function registerWithDedup(
   input: RegisterAssetInput,
 ): Promise<{ asset: StudioAssetEntity; deduped: boolean }> {
+  const { studioId, ...asset } = input;
+  return (await registerBatch(studioId, [asset]))[0]!;
+}
+
+/** Each registration holds an advisory lock to the end of its transaction, and PostgreSQL's lock table is shared by every connection. */
+const REGISTRATIONS_PER_TRANSACTION = 500;
+
+/**
+ * Register many assets of one studio, each as {@link registerWithDedup} does. Every {@link REGISTRATIONS_PER_TRANSACTION}
+ * are one transaction, so a failure leaves the batches before it registered and nothing of its own.
+ * @param studioId - The owning studio.
+ * @param inputs - The assets' fields; two of the same content resolve to one row.
+ * @returns Per input, in order, its row and whether the studio held that content before.
+ * @throws {StorageKeyRetiredError} When a key is retired without a live canonical alternative.
+ * @throws {Error} When a database statement fails.
+ */
+export async function registerManyWithDedup(
+  studioId: string,
+  inputs: readonly Omit<RegisterAssetInput, "studioId">[],
+): Promise<Array<{ asset: StudioAssetEntity; deduped: boolean }>> {
+  const registered: Array<{ asset: StudioAssetEntity; deduped: boolean }> = [];
+  for (let at = 0; at < inputs.length; at += REGISTRATIONS_PER_TRANSACTION) {
+    registered.push(...await registerBatch(studioId, inputs.slice(at, at + REGISTRATIONS_PER_TRANSACTION)));
+  }
+  return registered;
+}
+
+/**
+ * Register one transaction's worth of assets.
+ * @param studioId - The owning studio.
+ * @param inputs - The assets' fields.
+ * @returns Per input, its row and whether the studio held that content before.
+ * @throws {StorageKeyRetiredError} When a key is retired without a live canonical alternative.
+ * @throws {Error} When a statement fails, or an insert conflicts and no row holds that content.
+ */
+async function registerBatch(
+  studioId: string,
+  inputs: readonly Omit<RegisterAssetInput, "studioId">[],
+): Promise<Array<{ asset: StudioAssetEntity; deduped: boolean }>> {
   return db.transaction(async (tx) => {
-    await maintenanceRepo.lockKey(input.storageKey, tx);
-    const retired = await maintenanceRepo.findObject(input.storageKey, tx);
-    if (retired?.retiredAt) {
-      const [canonical] = await tx.select().from(studioAssets).where(and(
-        eq(studioAssets.studioId, input.studioId),
-        eq(studioAssets.contentHash, input.contentHash),
-        isNull(studioAssets.deletedAt),
-      )).limit(1);
-      if (canonical && canonical.storageKey !== input.storageKey) return { asset: toEntity(canonical), deduped: true };
-      throw new StorageKeyRetiredError(input.storageKey);
-    }
-    const inserted = await tx
+    const keys = inputs.map((input) => input.storageKey);
+    await maintenanceRepo.lockKeys(keys, tx);
+    const retired = await maintenanceRepo.findRetiredKeys(keys, tx);
+    const usable = inputs.filter((input) => !retired.has(input.storageKey));
+    const inserted = usable.length === 0 ? [] : await tx
       .insert(studioAssets)
-      .values({
-        studioId: input.studioId,
+      .values(usable.map((input) => ({
+        studioId,
         // Only lands on an INSERT. A dedup hit takes the onConflictDoNothing
         // path and returns the EXISTING row, so the first producer is kept —
         // see StudioAssetEntity.producedByUserId.
@@ -319,24 +381,28 @@ export async function registerWithDedup(
         height: input.height ?? null,
         durationSeconds: input.durationSeconds ?? null,
         coverAssetId: input.coverAssetId ?? null,
-      })
+      })))
       .onConflictDoNothing({
         target: [studioAssets.studioId, studioAssets.contentHash],
         where: sql`deleted_at IS NULL`,
       })
       .returning();
-    if (inserted[0]) return { asset: toEntity(inserted[0]), deduped: false };
-    const [row] = await tx.select().from(studioAssets).where(and(
-      eq(studioAssets.studioId, input.studioId),
-      eq(studioAssets.contentHash, input.contentHash),
-      isNull(studioAssets.deletedAt),
-    )).limit(1);
-    if (!row) {
-      throw new Error(
-        "studio_assets dedup conflict but no existing row (index/predicate drift)",
-      );
-    }
-    return { asset: toEntity(row), deduped: true };
+    const written = new Map(inserted.map((row) => [row.contentHash, toEntity(row)]));
+    const rest = inputs.filter((input) => !written.has(input.contentHash)).map((input) => input.contentHash);
+    const standing = rest.length === 0 ? written : await findByStudioAndHashes(studioId, rest, tx);
+    return inputs.map((input) => {
+      const own = written.get(input.contentHash);
+      const asset = own ?? standing.get(input.contentHash);
+      if (retired.has(input.storageKey) && (asset === undefined || asset.storageKey === input.storageKey)) {
+        throw new StorageKeyRetiredError(input.storageKey);
+      }
+      if (asset === undefined) {
+        throw new Error(
+          "studio_assets dedup conflict but no existing row (index/predicate drift)",
+        );
+      }
+      return { asset, deduped: own === undefined };
+    });
   });
 }
 
@@ -404,6 +470,24 @@ export async function findCoverUrlOf(asset: { id: string; kind: string }): Promi
 }
 
 /**
+ * The addresses of several videos' live covers, each as {@link findCoverUrlOf} reads one.
+ * @param assets - The assets' ids and kinds.
+ * @returns Per video that has a live cover in its own Studio, by its id, the cover's address.
+ * @throws {Error} When the database query fails.
+ */
+export async function findCoverUrlsOf(assets: readonly { id: string; kind: string }[]): Promise<Map<string, string>> {
+  const videos = assets.filter((asset) => asset.kind === "video").map((asset) => asset.id);
+  if (videos.length === 0) return new Map();
+  const cover = alias(studioAssets, "cover");
+  const rows = await db
+    .select({ id: studioAssets.id, url: cover.fileUrl })
+    .from(studioAssets)
+    .innerJoin(cover, eq(cover.id, studioAssets.coverAssetId))
+    .where(and(inList(studioAssets.id, "uuid", videos), isNull(cover.deletedAt), eq(cover.studioId, studioAssets.studioId)));
+  return new Map(rows.map((row) => [row.id, row.url]));
+}
+
+/**
  * One live row for each storage key, and the cover row under each key that
  * names a video, in two queries.
  * @param keys - The storage keys.
@@ -420,7 +504,7 @@ export async function findByStorageKeys(
   const rows = await db
     .selectDistinctOn([studioAssets.storageKey])
     .from(studioAssets)
-    .where(and(inArray(studioAssets.storageKey, unique), isNull(studioAssets.deletedAt)))
+    .where(and(inList(studioAssets.storageKey, "text", unique), isNull(studioAssets.deletedAt)))
     .orderBy(studioAssets.storageKey);
   for (const row of rows) found.set(row.storageKey, { asset: toEntity(row), cover: null });
   const cover = alias(studioAssets, "cover");
@@ -430,10 +514,10 @@ export async function findByStorageKeys(
     .innerJoin(cover, eq(cover.id, studioAssets.coverAssetId))
     .where(
       and(
-        inArray(studioAssets.storageKey, unique),
+        inList(studioAssets.storageKey, "text", unique),
         eq(studioAssets.kind, "video"),
         isNull(studioAssets.deletedAt),
-        inArray(cover.storageKey, unique.map(coverKeyFor)),
+        inList(cover.storageKey, "text", unique.map(coverKeyFor)),
         isNull(cover.deletedAt),
       ),
     );
@@ -540,7 +624,7 @@ export interface ProjectMediaRow { media: ProjectRegisteredAsset; cursorAt: stri
 export async function findLiveManyInStudio(studioId: string, assetIds: readonly string[], tx?: DbTx): Promise<StudioAssetEntity[]> {
   if (assetIds.length === 0) return [];
   const rows = await (tx ?? db).select().from(studioAssets)
-    .where(and(eq(studioAssets.studioId, studioId), inArray(studioAssets.id, [...assetIds]), isNull(studioAssets.deletedAt)));
+    .where(and(eq(studioAssets.studioId, studioId), inList(studioAssets.id, "uuid", assetIds), isNull(studioAssets.deletedAt)));
   return rows.map(toEntity);
 }
 
@@ -639,6 +723,9 @@ export interface ProjectReferenceAcceptance {
   insertedAssetIds: string[];
 }
 
+/** Rows of one association insert: each binds several parameters, and a statement takes at most 65,535. */
+const REFERENCES_PER_INSERT = 5000;
+
 /**
  * Ensure a validated batch and distinguish actual inserts from existing rows.
  * @param projectId - The Project accepting the assets.
@@ -655,20 +742,22 @@ export async function ensureProjectReferencesDetailed(
   tx: DbTx,
 ): Promise<ProjectReferenceAcceptance> {
   if (assetIds.length === 0) return { references: [], insertedAssetIds: [] };
-  const inserted = await tx.insert(projectAssetRefs).values(assetIds.map((assetId) => ({
-    projectId, assetId, displayName: displayNames[assetId] || null,
-  }))).onConflictDoNothing({
-    target: [projectAssetRefs.projectId, projectAssetRefs.assetId],
-    where: sql`deleted_at IS NULL`,
-  }).returning({ assetId: projectAssetRefs.assetId });
+  const inserted: { assetId: string }[] = [];
+  for (let at = 0; at < assetIds.length; at += REFERENCES_PER_INSERT) {
+    inserted.push(...await tx.insert(projectAssetRefs).values(assetIds.slice(at, at + REFERENCES_PER_INSERT).map((assetId) => ({
+      projectId, assetId, displayName: displayNames[assetId] || null,
+    }))).onConflictDoNothing({
+      target: [projectAssetRefs.projectId, projectAssetRefs.assetId],
+      where: sql`deleted_at IS NULL`,
+    }).returning({ assetId: projectAssetRefs.assetId }));
+  }
   // A Space can accept a URL before an upload supplies its first verified name.
-  for (const assetId of assetIds) {
-    const displayName = displayNames[assetId];
-    if (!displayName) continue;
+  const names = Object.fromEntries(assetIds.flatMap((assetId) => (displayNames[assetId] ? [[assetId, displayNames[assetId]]] : [])));
+  if (Object.keys(names).length > 0) {
     await tx.update(projectAssetRefs).set({
-      displayName, updatedAt: sql`${projectAssetRefs.updatedAt}`,
+      displayName: sql`${JSON.stringify(names)}::text::jsonb ->> ${projectAssetRefs.assetId}::text`, updatedAt: sql`${projectAssetRefs.updatedAt}`,
     }).where(and(
-      eq(projectAssetRefs.projectId, projectId), eq(projectAssetRefs.assetId, assetId),
+      eq(projectAssetRefs.projectId, projectId), inList(projectAssetRefs.assetId, "uuid", Object.keys(names)),
       isNull(projectAssetRefs.deletedAt), isNull(projectAssetRefs.displayName),
     ));
   }
@@ -689,7 +778,7 @@ export async function ensureProjectReferencesDetailed(
 export async function findLiveProjectReferences(projectId: string, assetIds: readonly string[], tx: DbTx): Promise<ProjectAssetReferenceEntity[]> {
   if (assetIds.length === 0) return [];
   const rows = await tx.select().from(projectAssetRefs)
-    .where(and(eq(projectAssetRefs.projectId, projectId), inArray(projectAssetRefs.assetId, [...assetIds]), isNull(projectAssetRefs.deletedAt)))
+    .where(and(eq(projectAssetRefs.projectId, projectId), inList(projectAssetRefs.assetId, "uuid", assetIds), isNull(projectAssetRefs.deletedAt)))
     .orderBy(projectAssetRefs.assetId);
   return rows.map(toReferenceEntity);
 }

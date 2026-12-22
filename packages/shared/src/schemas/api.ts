@@ -26,7 +26,6 @@ import {
 
 import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
-import { CANVAS_PASTE_MAX_ADDRESSES } from "@shared/constants/canvas-paste.js";
 import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/output-count.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
@@ -999,15 +998,17 @@ export type PasteHistoryItem = z.infer<typeof pasteHistoryItemSchema>;
 
 /**
  * `POST /canvas/paste` (inner#1349): the stored addresses a paste or
- * duplicate names and each copy's history. The array caps bound one request.
+ * duplicate names and each copy's history. How much one request carries is
+ * bounded by its bytes, not a count: `transfer.route_max_bytes.canvas_paste` in
+ * `config/storage.yaml` holds a whole document's worth.
  */
 export const canvasPasteSchema = z.object({
   project_id: z.string().uuid(),
   /** Stored addresses that are not one half of a pair, each once. */
-  urls: z.array(pasteAddressSchema).max(CANVAS_PASTE_MAX_ADDRESSES),
-  pairs: z.array(pastePairSchema).max(CANVAS_PASTE_MAX_ADDRESSES),
+  urls: z.array(pasteAddressSchema),
+  pairs: z.array(pastePairSchema),
   /** One address can be the content of several copies, and a text copy names none. */
-  history: z.array(pasteHistoryItemSchema).max(CANVAS_PASTE_MAX_ADDRESSES * 4),
+  history: z.array(pasteHistoryItemSchema),
 });
 export type CanvasPasteInput = z.infer<typeof canvasPasteSchema>;
 

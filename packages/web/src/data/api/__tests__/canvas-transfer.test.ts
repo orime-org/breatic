@@ -8,7 +8,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CANVAS_PASTE_MAX_ADDRESSES, canvasPasteSchema, type CanvasPasteAnswer, type CanvasPasteInput } from '@breatic/shared';
+import type { CanvasPasteInput } from '@breatic/shared';
 
 const transfer = vi.hoisted(() => ({ bodyOrTransfer: vi.fn() }));
 vi.mock('@web/data/upload/transfer-body', () => transfer);
@@ -69,60 +69,17 @@ describe('paste and snapshot go through bodyOrTransfer', () => {
   });
 });
 
-// inner#2467: one node holds up to a hundred results, so a copy of a dozen names more addresses than one request takes.
-describe('a paste naming more addresses than one request takes', () => {
-  const NODE = '33333333-3333-4333-8333-333333333333';
-  const image = (n: number): string => `https://cdn.test/${String(n)}.png`;
-  const pair = (n: number): { url: string; cover: string } => ({ url: `https://cdn.test/${String(n)}.mp4`, cover: `https://cdn.test/${String(n)}_cover.png` });
-  const MOST = CANVAS_PASTE_MAX_ADDRESSES;
-
-  beforeEach(() => {
+// inner#2467: the server checks the Studio's storage once per request, so a paste cut in two could be refused half way.
+describe('a paste naming thousands of addresses', () => {
+  it('goes in one request the page waits for', async () => {
     vi.clearAllMocks();
     transfer.bodyOrTransfer.mockImplementation(async (_project: string, body: unknown) => body);
-    // Answers as the server does: every address of the request, mapped to a new one.
-    vi.mocked(apiPost).mockImplementation(async (_path: string, body?: unknown): Promise<unknown> => {
-      const { urls, pairs } = body as CanvasPasteInput;
-      const named = [...urls, ...pairs.flatMap((each) => [each.url, each.cover])];
-      return { map: Object.fromEntries(named.map((url) => [url, `${url}#new`])), media: Object.fromEntries(named.map((url) => [`${url}#new`, { width: 1 }])) };
-    });
-  });
+    const answer = { map: { a: 'b' }, media: {} };
+    vi.mocked(apiPost).mockResolvedValue(answer);
+    const body: CanvasPasteInput = { ...PASTE, urls: Array.from({ length: 3000 }, (_, n) => `https://cdn.test/${String(n)}.png`) };
 
-  const sent = (): CanvasPasteInput[] => vi.mocked(apiPost).mock.calls.map((call) => call[1] as CanvasPasteInput);
+    expect(await canvasApi.paste(body)).toEqual(answer);
 
-  it('sends exactly the most in one request, untouched', async () => {
-    const body: CanvasPasteInput = { project_id: P, urls: Array.from({ length: MOST }, (_, n) => image(n)), pairs: [], history: [] };
-    await canvasApi.paste(body);
-    expect(sent()).toEqual([body]);
-  });
-
-  it('sends the rest in further requests, each valid and each history item beside its address, and answers them as one', async () => {
-    const urls = Array.from({ length: MOST * 2 + 1 }, (_, n) => image(n));
-    const pairs = Array.from({ length: MOST + 1 }, (_, n) => pair(n));
-    const contents = [...urls, ...pairs.map((each) => each.url), pair(MOST).cover];
-    const history: CanvasPasteInput['history'] = [
-      { node_id: NODE, kind: 'text', content: 'words' },
-      ...contents.map((content) => ({ node_id: NODE, kind: 'media' as const, content })),
-    ];
-
-    const answer: CanvasPasteAnswer = await canvasApi.paste({ project_id: P, urls: [...urls, pair(0).cover], pairs, history });
-
-    expect(sent()).toHaveLength(3);
-    for (const body of sent()) {
-      expect(canvasPasteSchema.safeParse(body).success).toBe(true);
-      const named = new Set([...body.urls, ...body.pairs.flatMap((each) => [each.url, each.cover])]);
-      expect(body.history.filter((item) => item.kind === 'media' && !named.has(item.content))).toEqual([]);
-    }
-    expect(sent().flatMap((body) => body.history)).toHaveLength(history.length);
-    expect(sent().flatMap((body) => body.pairs)).toEqual(pairs);
-    expect(sent().flatMap((body) => body.urls)).toEqual(urls);
-    const named = [...urls, ...pairs.flatMap((each) => [each.url, each.cover])];
-    expect(Object.keys(answer.map).sort()).toEqual([...named].sort());
-    expect(Object.keys(answer.media)).toHaveLength(named.length);
-  });
-
-  it('stops at the first request refused', async () => {
-    vi.mocked(apiPost).mockRejectedValueOnce(new Error('full'));
-    await expect(canvasApi.paste({ project_id: P, urls: Array.from({ length: MOST + 1 }, (_, n) => image(n)), pairs: [], history: [] })).rejects.toThrow('full');
-    expect(apiPost).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(apiPost).mock.calls).toEqual([['/canvas/paste', body, { timeout: 0 }]]);
   });
 });

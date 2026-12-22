@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { RetakeLimits } from '@breatic/shared/mini-tools';
-import { CANVAS_PASTE_MAX_ADDRESSES } from '@breatic/shared';
 import type { CanvasPasteAnswer, CanvasPasteInput, CanvasRunCreateInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
 
+import { NO_CLIENT_TIMEOUT } from '@web/data/api/assets';
 import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
 import { bodyOrTransfer } from '@web/data/upload/transfer-body';
 
@@ -219,29 +219,6 @@ export interface WaveformLimits {
   maxBytes: number;
 }
 
-/**
- * Split a paste into requests that each name at most {@link CANVAS_PASTE_MAX_ADDRESSES} addresses and as many pairs. One
- * node can hold a hundred results (inner#2467), and the server reads the ledger address by address, so a larger request
- * would outlast its timeout. Each history item goes with its address: the server writes only those whose address the
- * request names.
- * @param body - The paste.
- * @returns The requests, the paste itself when it fits in one.
- */
-function pasteRequests(body: CanvasPasteInput): CanvasPasteInput[] {
-  const most = CANVAS_PASTE_MAX_ADDRESSES;
-  if (body.urls.length <= most && body.pairs.length <= most) return [body];
-  // A pair names both its addresses, so neither is sent again by itself.
-  const paired = new Map(body.pairs.flatMap(({ url, cover }, at) => [url, cover].map((address) => [address, Math.floor(at / most)] as const)));
-  const urls = body.urls.filter((url) => !paired.has(url));
-  const partOf = new Map([...paired, ...urls.map((url, at) => [url, Math.floor(at / most)] as const)]);
-  return Array.from({ length: Math.ceil(Math.max(urls.length, body.pairs.length) / most) }, (_, part) => ({
-    project_id: body.project_id,
-    urls: urls.slice(part * most, (part + 1) * most),
-    pairs: body.pairs.slice(part * most, (part + 1) * most),
-    history: body.history.filter((item) => (partOf.get(item.content) ?? 0) === part),
-  }));
-}
-
 export const canvasApi = {
   /**
    * Fetch the canvas limits knobs, cached for the session (they only
@@ -396,8 +373,8 @@ export const canvasApi = {
   },
   /**
    * Register what a paste or duplicate brings into this project's Studio and
-   * write each copy's history (inner#1349). A paste naming more addresses than one request takes is sent in several,
-   * one after another, so the first refusal ends it.
+   * write each copy's history (inner#1349). One paste is one request, whatever it names: the server checks the
+   * Studio's storage once, before it files anything (inner#2467).
    * @param body - The project, the addresses the copies name, and their history.
    * @returns Old address → address in this Studio (null for a cover that could not be filed), and what
    *   this Studio's ledger holds for each address it maps to.
@@ -405,17 +382,8 @@ export const canvasApi = {
    * @throws {Error} When a body over the request limit could not be moved through storage.
    */
   async paste(body: CanvasPasteInput): Promise<CanvasPasteAnswer> {
-    const answer: CanvasPasteAnswer = { map: {}, media: {} };
-    for (const part of pasteRequests(body)) {
-      // Long text history goes through storage when it is over the request limit (inner#1006).
-      const { map, media } = await apiPost<CanvasPasteAnswer>(
-        '/canvas/paste',
-        await bodyOrTransfer(part.project_id, part),
-      );
-      Object.assign(answer.map, map);
-      Object.assign(answer.media, media);
-    }
-    return answer;
+    // Long text history goes through storage when it is over the request limit (inner#1006).
+    return apiPost<CanvasPasteAnswer>('/canvas/paste', await bodyOrTransfer(body.project_id, body), NO_CLIENT_TIMEOUT);
   },
 
   listTasks(projectId: string, params: { page?: number; limit?: number } = {}) {

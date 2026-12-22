@@ -205,6 +205,27 @@ export async function recordSnapshot(opts: {
 }
 
 /**
+ * Record what a paste's copies hold: an upload for a medium, a snapshot for words. A node with no history yet, as every
+ * new copy is, gets its rows in bulk; one that has some (a replacement writes on the node it changes) goes through the
+ * writers that know what it already holds.
+ * @param opts - Whose copies, and what they hold.
+ * @param opts.projectId - Owning project.
+ * @param opts.userId - Who made them.
+ * @param opts.copies - Each copy, in the order they are to be listed, oldest first.
+ * @throws {Error} When the history cannot be read or written.
+ */
+export async function recordCopies(opts: { projectId: string; userId: string; copies: readonly repo.NodeCopy[] }): Promise<void> {
+  const { projectId, userId, copies } = opts;
+  if (copies.length === 0) return;
+  const known = await repo.findNodesWithSuccess(projectId, [...new Set(copies.map((copy) => copy.nodeId))]);
+  await repo.createFirstRows(projectId, userId, copies.filter((copy) => !known.has(copy.nodeId)));
+  for (const { media, ...copy } of copies.filter((each) => known.has(each.nodeId))) {
+    if (media === undefined) await recordSnapshot({ projectId, userId, nodeId: copy.nodeId, content: copy.content });
+    else await recordUpload({ projectId, userId, ...copy, media });
+  }
+}
+
+/**
  * List history entries for a node, paginated, most recent first.
  * @param projectId - Project UUID
  * @param nodeId - Node ID (from Canvas)

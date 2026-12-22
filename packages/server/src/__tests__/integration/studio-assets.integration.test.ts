@@ -138,6 +138,24 @@ const baseAsset = (
 });
 
 describe("asset repo — within-studio dedup", () => {
+  // inner#2467: a paste registers all it names together, and each must land as it would alone.
+  it("registers many at once as it registers each alone: held content answers its row, a repeat resolves to one row", async () => {
+    const { personalStudioId } = await insertUserWithPersonalStudio();
+    const held = await assetRepo.registerWithDedup(baseAsset(personalStudioId, fakeHash(), 100));
+    const many = Array.from({ length: 1100 }, () => baseAsset(personalStudioId, fakeHash(), 100));
+    const inputs = [many[0]!, { ...many[1]!, contentHash: held.asset.contentHash }, ...many.slice(1), baseAsset(personalStudioId, many[0]!.contentHash, 100)];
+
+    const filed = await assetRepo.registerManyWithDedup(personalStudioId, inputs);
+
+    expect(filed.map(({ asset }) => asset.contentHash)).toEqual(inputs.map((input) => input.contentHash));
+    expect(filed[1]).toEqual({ asset: held.asset, deduped: true });
+    expect(filed.at(-1)!.asset.id).toBe(filed[0]!.asset.id);
+    expect(filed.filter(({ deduped }) => deduped)).toHaveLength(2);
+    const [count] = await sql<{ n: number }[]>`SELECT count(*)::int n FROM studio_assets WHERE studio_id = ${personalStudioId}`;
+    expect(count!.n).toBe(many.length + 1);
+    expect(await assetRepo.registerManyWithDedup(personalStudioId, [])).toEqual([]);
+  });
+
   it("registers once; a second (studio, hash) is a dedup hit → ONE row", async () => {
     const { personalStudioId } = await insertUserWithPersonalStudio();
     const hash = fakeHash();
