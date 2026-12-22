@@ -501,14 +501,14 @@ export async function findCoverUrlOf(asset: { id: string; kind: string }): Promi
 }
 
 /** A ledger row together with whether its media is still to be read. */
-export type StoredAsset = StudioAssetEntity & { mediaRead: MediaReadState };
+export type AssetWithMediaRead = StudioAssetEntity & { mediaRead: MediaReadState };
 
 /**
- * Map a row to a {@link StoredAsset}.
+ * Map a row to an {@link AssetWithMediaRead}.
  * @param row - Raw row selected from `studio_assets`.
  * @returns The entity and its media read state, of one read.
  */
-function toStoredAsset(row: typeof studioAssets.$inferSelect): StoredAsset {
+function toAssetWithMediaRead(row: typeof studioAssets.$inferSelect): AssetWithMediaRead {
   return { ...toEntity(row), mediaRead: { dueAt: row.mediaReadDueAt, attempts: row.mediaReadAttempts } };
 }
 
@@ -521,8 +521,8 @@ function toStoredAsset(row: typeof studioAssets.$inferSelect): StoredAsset {
  */
 export async function findByStorageKeys(
   keys: readonly string[],
-): Promise<Map<string, { asset: StoredAsset; cover: StoredAsset | null }>> {
-  const found = new Map<string, { asset: StoredAsset; cover: StoredAsset | null }>();
+): Promise<Map<string, { asset: AssetWithMediaRead; cover: AssetWithMediaRead | null }>> {
+  const found = new Map<string, { asset: AssetWithMediaRead; cover: AssetWithMediaRead | null }>();
   if (keys.length === 0) return found;
   const unique = [...new Set(keys)];
   // Rows under one key describe the same bytes, so one per key is enough.
@@ -531,7 +531,7 @@ export async function findByStorageKeys(
     .from(studioAssets)
     .where(and(inArray(studioAssets.storageKey, unique), isNull(studioAssets.deletedAt)))
     .orderBy(studioAssets.storageKey);
-  for (const row of rows) found.set(row.storageKey, { asset: toStoredAsset(row), cover: null });
+  for (const row of rows) found.set(row.storageKey, { asset: toAssetWithMediaRead(row), cover: null });
   const cover = alias(studioAssets, "cover");
   const covers = await db
     .select({ videoKey: studioAssets.storageKey, cover })
@@ -548,7 +548,7 @@ export async function findByStorageKeys(
     );
   for (const { videoKey, cover: row } of covers) {
     const entry = found.get(videoKey);
-    if (entry !== undefined && entry.cover === null && row.storageKey === coverKeyFor(videoKey)) entry.cover = toStoredAsset(row);
+    if (entry !== undefined && entry.cover === null && row.storageKey === coverKeyFor(videoKey)) entry.cover = toAssetWithMediaRead(row);
   }
   return found;
 }

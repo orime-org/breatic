@@ -228,7 +228,7 @@ export * as projectMembersRepo from "@core/auth/projectMembers.repo.js";
 export * as projectsRepo from "@core/project/projects.repo.js";
 export * as projectAssetReferenceService from "@core/asset/project-asset-reference.service.js";
 export * as assetRepo from "@core/asset/asset.repo.js";
-export { StorageKeyRetiredError, type DueMediaRead, type MediaReadState, type RegisterAssetInput, type StoredAsset } from "@core/asset/asset.repo.js";
+export { StorageKeyRetiredError, type DueMediaRead, type MediaReadState, type RegisterAssetInput, type AssetWithMediaRead } from "@core/asset/asset.repo.js";
 export * as projectEditsRepo from "@core/project/project-edits.repo.js";
 export { announceExecutionChange } from "@core/timeline/execution-change.js";
 export { announceSpaceTasksVersion } from "@core/infra/space-tasks-version.js";

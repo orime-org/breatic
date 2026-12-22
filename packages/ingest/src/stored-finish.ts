@@ -249,7 +249,10 @@ async function finishStored(
     sha256,
     sizeBytes: sizeBytes,
     contentType: storedType,
-    ...NO_MEASUREMENT,
+    // Read by the step after this one.
+    width: null,
+    height: null,
+    durationSeconds: null,
     cover: null,
     upright: null,
   } };
@@ -343,13 +346,6 @@ interface MediaAnswer {
    */
   contentType: string;
 }
-
-/** What a medium with no numbers to read answers with. */
-export const NO_MEASUREMENT: MediaMetadata = {
-  width: null,
-  height: null,
-  durationSeconds: null,
-};
 
 /** A cover as the ledger files it. */
 interface StoredCover {

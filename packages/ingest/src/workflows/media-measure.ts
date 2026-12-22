@@ -16,6 +16,7 @@
  * class `platform/cloudflare/media-measure-workflow.ts` is only its Cloudflare shell.
  */
 
+import type { MediaMeasureStart } from "@breatic/shared";
 import type { WorkflowEvent, WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
 import { noteFailure } from "@ingest/error-monitoring.js";
@@ -31,15 +32,7 @@ import {
 } from "@ingest/workflows/steps.js";
 
 /** The stored object to read. */
-export interface MediaMeasureParams {
-  storageKey: string;
-  /** The type the ledger holds, which the read may correct. */
-  contentType: string;
-  /** Where a video's cover goes. */
-  coverKey?: string;
-  /** The task budget (`default_budget_ms`, inner#1367) the read is held to from its own start. */
-  budgetMs: number;
-}
+export type MediaMeasureParams = Omit<MediaMeasureStart, "dueAt">;
 
 /**
  * Run an md_ instance.

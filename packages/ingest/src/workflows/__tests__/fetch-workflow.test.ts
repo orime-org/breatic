@@ -184,8 +184,6 @@ describe("a link that is pulled and stored", () => {
   });
 });
 
-// inner#2048 (ingest completion design 4.15, F15): a pull for a planned tool's model step carries the step it lands on;
-// the instance writes it into its message unchanged, a refusal included, so the pull loop knows which step to write.
 // inner#2379: a pasted link's or a generation's picture gets the same retries an upload's does.
 describe("a media read that goes wrong after a pull", () => {
   /** A 1200x800 still picture as ffprobe reports it. */
@@ -212,6 +210,8 @@ describe("a media read that goes wrong after a pull", () => {
   });
 });
 
+// inner#2048 (ingest completion design 4.15, F15): a pull for a planned tool's model step carries the step it lands on;
+// the instance writes it into its message unchanged, a refusal included, so the pull loop knows which step to write.
 describe("a pull for a model step writes the step it lands on into its message", () => {
   const STEP_OUTPUT = { kind: "derived", taskId: "0198f0c2-aaaa-7c3d-8e4f-5a6b7c8d9e01", stepId: "0198f0c2-bbbb-7c3d-8e4f-5a6b7c8d9e02" } as const;
   const QUEUE_WAITER = { queue: "tasks", jobId: STEP_OUTPUT.taskId };

@@ -89,8 +89,8 @@ export type IngestReport =
       /**
        * What the media container read off the object (#209). Absent for a
        * medium that has no such number, and equally for a container that could
-       * not answer — the two need not be told apart, because neither decides
-       * whether this upload succeeded.
+       * not answer; `mediaRead` says which, and neither decides whether this
+       * upload succeeded.
        */
       width?: number | null;
       height?: number | null;
@@ -527,9 +527,9 @@ export async function claimFinalize(params: {
  *
  * Never fails the upload (storage rule ③: a cover is its own asset, and a
  * video whose frame could not be lifted or filed is still a video). The frame
- * itself may be missing for two reasons that need not be told apart — nothing
- * decodable in the video, or a container that did not answer — and both leave
- * the node showing the Film icon.
+ * itself may be missing because nothing in the video decodes or because the
+ * container did not answer; `mediaReadOf` tells them apart, and either way the
+ * node shows the Film icon until there is one.
  *
  * Filed BEFORE the video, so the video row can be inserted already pointing at
  * it and is never readable without one. A dedup hit resolves to that row and
