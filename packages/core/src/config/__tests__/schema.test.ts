@@ -39,6 +39,16 @@ describe("parseConfig — SMTP sender", () => {
   });
 });
 
+describe("parseConfig — ORIME_SEARCH_ENABLED (inner#2460)", () => {
+  it("is off unless it is exactly true", () => {
+    expect(parseConfig(baseEnv()).ORIME_SEARCH_ENABLED).toBe(false);
+    for (const value of ["false", "", "TRUE", "1", "yes"]) {
+      expect(parseConfig(baseEnv({ ORIME_SEARCH_ENABLED: value })).ORIME_SEARCH_ENABLED, value).toBe(false);
+    }
+    expect(parseConfig(baseEnv({ ORIME_SEARCH_ENABLED: "true" })).ORIME_SEARCH_ENABLED).toBe(true);
+  });
+});
+
 describe("parseConfig — yjs DB separation", () => {
   it("rejects YJS_DATABASE_URL == DATABASE_URL (same database) outside dev", () => {
     expect(() =>
