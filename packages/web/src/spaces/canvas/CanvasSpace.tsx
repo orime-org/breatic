@@ -53,11 +53,11 @@ import {
   type NodeType,
 } from '@breatic/shared';
 import {
+  FRAME_NAME_PREFIX,
   defaultParamsOf,
   isModelTool,
   miniToolById,
   miniToolsFor,
-  nodeNamePrefix,
   servedMiniToolsFor,
   type MiniToolAnalysisRecord,
   type MiniToolSnapshot,
@@ -661,10 +661,10 @@ function CanvasSpaceInner({
   // Says why a deletion was refused: the recording a node is being held for, or the gate that stopped it.
   const warnBlockedDeletion = React.useCallback((reason: NodeGateReason, asked: readonly { id: string }[]): void => {
     const { recordingHold, panelHostId: host } = sessionStore.getState();
-    const group = graphStore.getState().flowNodes.find((node) => node.id === host)?.parentId;
-    const recording = reason === 'handling' && recordingHold !== 'none' && asked.some((node) => node.id === host || node.id === group);
+    // Deleting a Group names its members too.
+    const recording = reason === 'handling' && recordingHold !== 'none' && asked.some((node) => node.id === host);
     warnNodeGate(t(recording ? 'canvas.record.held' : NODE_GATE_TOAST_KEY[reason]));
-  }, [sessionStore, graphStore, t]);
+  }, [sessionStore, t]);
   const flowNodes = useStoreOf(graphStore, (s) => s.flowNodes);
   const setFlowNodes = useStoreOf(graphStore, (s) => s.setFlowNodes);
   const flowEdges = useStoreOf(graphStore, (s) => s.flowEdges);
@@ -955,6 +955,11 @@ function CanvasSpaceInner({
     },
     [setFlowNodes, setFlowEdges, rfStoreApi],
   );
+  // Opens a node's panel and leaves only that node selected; with something recorded, not before the user lets it go (inner#1697 §6).
+  const openOn = React.useCallback((nodeId: string, open: () => void): void => guardRecording(() => {
+    open();
+    selectOnlyNode(nodeId);
+  }), [guardRecording, selectOnlyNode]);
   // Opening a text node full screen selects it alone, as entering it in place
   // does, so collaborators see who holds it.
   React.useEffect(() => {
@@ -3772,11 +3777,8 @@ function CanvasSpaceInner({
     const join = joinOfSelection(buffer.settled());
     const first = join?.clips[0]?.nodeId;
     if (join === null || first === undefined) return;
-    guardRecording(() => {
-      openJoinPanel(join.tool.id, join.clips);
-      selectOnlyNode(first);
-    });
-  }, [buffer, openJoinPanel, selectOnlyNode, guardRecording]);
+    openOn(first, () => openJoinPanel(join.tool.id, join.clips));
+  }, [buffer, openJoinPanel, openOn]);
 
   const copySelection = React.useCallback((): void => {
     writeNodesToClipboard(collectSelectedClipboard());
@@ -4146,11 +4148,8 @@ function CanvasSpaceInner({
   // History — right-click never gates on node state, only execution does).
   const resetImageFromMenu = React.useCallback((): void => {
     const nodeId = nodeMenu.nodeId;
-    guardRecording(() => {
-      openEmptyImagePanel(nodeId);
-      selectOnlyNode(nodeId);
-    });
-  }, [nodeMenu.nodeId, openEmptyImagePanel, selectOnlyNode, guardRecording]);
+    openOn(nodeId, () => openEmptyImagePanel(nodeId));
+  }, [nodeMenu.nodeId, openEmptyImagePanel, openOn]);
   // Restore a past result onto the node (#1619): gate 2 (execute, fresh Yjs) +
   // a media-aware, lease-safe write-back that records NO new history row
   // (restore re-points to an existing result). A successful restore CLOSES the
@@ -4205,11 +4204,8 @@ function CanvasSpaceInner({
     !nodeMenu.isGroup && !readOnly && HISTORY_MODALITIES.has(nodes.find((n) => n.id === nodeMenu.nodeId)?.type ?? '');
   const openHistoryFromMenu = React.useCallback((): void => {
     const nodeId = nodeMenu.nodeId;
-    guardRecording(() => {
-      openHistoryPanel(nodeId);
-      selectOnlyNode(nodeId);
-    });
-  }, [nodeMenu.nodeId, openHistoryPanel, selectOnlyNode, guardRecording]);
+    openOn(nodeId, () => openHistoryPanel(nodeId));
+  }, [nodeMenu.nodeId, openHistoryPanel, openOn]);
   // Replace (inner#2329): pick on the canvas the node whose content this one
   // takes. Refused on a locked node as Upload is, on a fresh read of the lock.
   const replaceFromMenu = React.useCallback((): void => {
@@ -4350,7 +4346,7 @@ function CanvasSpaceInner({
       if (spec === undefined) return;
       // A join's list starts with the node it opened on (inner#1825 §6.5).
       const clip = isJoinTool(spec) ? miniToolSlotValue(buffer.settled().find((n) => n.id === nodeId) ?? { id: nodeId }) : null;
-      guardRecording(() => {
+      openOn(nodeId, () => {
         if (clip !== null) openJoinPanel(toolId, [clip]);
         else {
           openMiniTool(nodeId, toolId, {
@@ -4358,13 +4354,12 @@ function CanvasSpaceInner({
             params: defaultParamsOf(spec),
           });
         }
-        selectOnlyNode(nodeId);
         if (spec.source === 'image' && !isModelTool(spec) && spec.params.some((param) => param.kind === 'adjust')) {
           inspectNode(nodeId);
         }
       });
     },
-    [inspectNode, openMiniTool, openJoinPanel, buffer, selectOnlyNode, guardRecording],
+    [inspectNode, openMiniTool, openJoinPanel, buffer, openOn],
   );
   const openToolFromBar = React.useCallback(
     (toolId: string): void => {
@@ -4693,7 +4688,7 @@ function CanvasSpaceInner({
     const draft = createVideoToolDraft('video.extract-frames', source, presentationRef);
     void startPlannedVideoRun({
       ...press, toolId: 'video.extract-frames', draft: { ...draft, params: { ...draft.params, mode: frame } }, analyses: [], presentationRef,
-      grid: { fps: display.fps, frameCount: display.frameCount }, press: { name: frame, ...(frame === 'first' ? { label: nodeNamePrefix('FIRST-FRAME'), row: 0 } : { label: nodeNamePrefix('LAST-FRAME'), row: 1 }) },
+      grid: { fps: display.fps, frameCount: display.frameCount }, press: { namePrefix: FRAME_NAME_PREFIX[frame], row: frame === 'first' ? 0 : 1 },
       source: { ...press.source, width: display.width, height: display.height },
     });
   }, [nodeMenu.nodeId, videoPressOf, menuVideo, menuPresentation, menuVideoURL, t]);
@@ -4712,10 +4707,9 @@ function CanvasSpaceInner({
         if (typeof content !== 'string' || content === '' || spec === undefined) return;
         const url = content;
         const session = sessionStore.getState();
-        session.guardRecording(() => {
+        openOn(nodeId, () => {
           session.openMiniTool(nodeId, spec.id, { sourceContent: url, params: defaultParamsOf(spec) });
           session.setMiniToolParam('frameMode', mode);
-          selectOnlyNode(nodeId);
         });
       },
       renameNode: (nodeId: string, name: string): void =>
@@ -4723,21 +4717,6 @@ function CanvasSpaceInner({
       deleteEdge: (edgeId: string): void => {
         if (readOnly) return;
         removeEdge(projectId, spaceId, edgeId);
-      },
-      deleteNode: (nodeId: string): void => {
-        const node = buffer.settled().find((item) => item.id === nodeId);
-        if (!node) return;
-        // Read at the press, not through a dependency: this object is the
-        // value every node body reads out of context, so a dependency that
-        // changes on every edge write would hand all of them a new one and
-        // no `React.memo` below would ever bail. Same lazy read as the
-        // connect guard above, and the edges a delete needs are the ones on
-        // screen when it happens.
-        const touching = graphStore.getState()
-          .flowEdges.filter(
-            (edge) => edge.source === nodeId || edge.target === nodeId,
-          );
-        commitGuardedDelete([node], touching);
       },
       beginGroupResize: (groupId): void => {
         // Every path out of here leaves no write open, so a press this end may
@@ -4875,7 +4854,6 @@ function CanvasSpaceInner({
       showSplitGroup: (sourceId, group): void => showMiniToolResults(sourceId, [], group),
     }),
     [
-      graphStore,
       projectId,
       spaceId,
       readOnly,
@@ -4883,12 +4861,11 @@ function CanvasSpaceInner({
       buffer,
       gesture,
       t,
-      commitGuardedDelete,
       videoRuntime.onVideoBinding,
       videoRuntime.onVideoFrame,
       audioRuntime.onAudioPlayback,
       sessionStore,
-      selectOnlyNode,
+      openOn,
       showMiniToolResults,
     ],
   );
@@ -5644,10 +5621,7 @@ function CanvasSpaceInner({
                 // open after Cmd-adding a co-selection) is invisible to it —
                 // the action layer asserts unconditionally; both writes are
                 // idempotent.
-                  guardRecording(() => {
-                    openGeneratePanel(nodeMenu.nodeId, genType);
-                    selectOnlyNode(nodeMenu.nodeId);
-                  });
+                  openOn(nodeMenu.nodeId, () => openGeneratePanel(nodeMenu.nodeId, genType));
                 }
                 : undefined;
             })()}

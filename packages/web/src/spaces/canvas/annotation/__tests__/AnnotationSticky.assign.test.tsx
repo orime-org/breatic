@@ -73,7 +73,6 @@ function page(role: ProjectRole, locked: boolean, data: AnnotationNodeView): Rea
             value={{
               renameNode: () => undefined,
               deleteEdge: () => undefined,
-              deleteNode: () => undefined,
               activateNodeUpload: () => undefined,
               commitGroupResize: () => undefined,
               reportGroupResize: () => undefined,
