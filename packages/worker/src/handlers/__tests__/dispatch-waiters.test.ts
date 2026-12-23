@@ -87,7 +87,7 @@ vi.mock("@breatic/domain", async () => ({
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: { recordGenerationFailure: vi.fn(), recordGenerationSuccess: vi.fn() },
   settleTaskForNode: vi.fn(),
-  ledgerMedia: async () => new Map(),
+  materialFacts: async () => new Map(),
   sceneTaskService: {},
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},

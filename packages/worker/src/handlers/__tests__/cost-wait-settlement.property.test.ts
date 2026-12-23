@@ -139,7 +139,7 @@ vi.mock("@breatic/domain", async () => ({
     }),
   },
   settleTaskForNode: vi.fn(async () => undefined),
-  ledgerMedia: async () => new Map(),
+  materialFacts: async () => new Map(),
   sceneTaskService: {},
   createUsageRecorder: vi.fn(() => ({ recordLookedUpCall: vi.fn(), settle: async () => 0 })),
   UNDERSTAND_PINS: {},

@@ -150,7 +150,7 @@ vi.mock("@breatic/domain", async () => ({
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: { recordGenerationFailure: vi.fn(), recordGenerationSuccess: h.recordGenerationSuccess },
   settleTaskForNode: h.settleTaskForNode,
-  ledgerMedia: async () => new Map(),
+  materialFacts: async () => new Map(),
   understandMediaAt: h.understandMediaAt,
   readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
   MediaUnavailable: class extends Error {},

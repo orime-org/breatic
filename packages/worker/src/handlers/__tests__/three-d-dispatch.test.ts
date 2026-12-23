@@ -119,7 +119,7 @@ vi.mock("@breatic/domain", async () => ({
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: { recordGenerationFailure: vi.fn(), recordGenerationSuccess: vi.fn() },
   settleTaskForNode: h.settleTaskForNode,
-  ledgerMedia: async () => new Map(),
+  materialFacts: async () => new Map(),
   sceneTaskService: {
     generationOutcome: (await import("@domain/node-task/scene-task.service.js")).generationOutcome,
     settleById: h.settleSceneRowById,

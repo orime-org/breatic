@@ -30,7 +30,7 @@ import { SyncChildAdded, type SyncParent } from "@worker/handlers/provider-sync-
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
-import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
+import { announceSpaceTasksVersion, getStreamRedis, getWorkerConfig, projectActivitiesRepo, projectsRepo, publishActivityNew } from "@breatic/core";
 import { runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { accountKeyFailureIn, costsOf, noteFailedCall, type Cost, type KeySet } from "@breatic/provider";
@@ -44,7 +44,7 @@ import {
   createUsageRecorder,
   handOffLookups,
   keysById,
-  ledgerMedia,
+  materialFacts,
   settleTaskForNode,
   readingLimitsUntil,
   understandMediaAt,
@@ -2518,9 +2518,11 @@ export async function recordGenerationForNodes(
   const nodeShare = new Map(delivered.map((o, i) => [o, nodeShares[i]]));
   // A result stored before its media could be read may have been read since: a run of several waits for its slowest one,
   // and a late read is told once, to the nodes and rows that hold the file by then (inner#2379).
-  let ledger: Awaited<ReturnType<typeof ledgerMedia>> = new Map();
+  // A Project deleted meanwhile has no ledger to read, and its results are handed on as stored.
+  let ledger: Awaited<ReturnType<typeof materialFacts>> = new Map();
   try {
-    ledger = await ledgerMedia(outputs
+    const studioId = await projectsRepo.findOwnerStudioId(ctx.projectId);
+    if (studioId !== undefined) ledger = await materialFacts(studioId, outputs
       .flatMap((o) => [o.content, ...(o.cells ?? []).map((cell) => (cell.status === "done" ? cell.output.url : undefined))])
       .filter((url) => typeof url === "string"));
   } catch (err) {
@@ -2552,10 +2554,13 @@ export async function recordGenerationForNodes(
      * @param index - Its place.
      * @returns The result.
      */
-    const handedOn = (each: NodeTaskResult, index: number): NodeTaskResult => ({
-      ...fillResultMedia(each, ledger.get(each.content) ?? {}),
-      ...(draftBase !== undefined && { draft: draftInfoOf(draftBase, index) }),
-    });
+    const handedOn = (each: NodeTaskResult, index: number): NodeTaskResult => {
+      const facts = ledger.get(each.content) ?? "missing";
+      return {
+        ...(facts === "missing" ? each : fillResultMedia(each, facts.media)),
+        ...(draftBase !== undefined && { draft: draftInfoOf(draftBase, index) }),
+      };
+    };
     const recorded = o.cells === undefined
       ? (result === null ? [] : [{ index: 0, result: handedOn(result, 0), credits: undefined }])
       : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: handedOn(taskResultOf(cell.output), cell.index), credits: cell.credits }] : []));

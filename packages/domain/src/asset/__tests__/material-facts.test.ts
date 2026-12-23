@@ -9,18 +9,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { StudioAssetEntity } from "@breatic/shared";
 
-const findLiveByKeyInStudio = vi.fn();
-const findCoverUrlOf = vi.fn();
-const findByStorageKeys = vi.fn();
+const findLiveByKeysInStudio = vi.fn();
 
 vi.mock("@breatic/core", () => ({
   getStorageAdapter: async () => ({
     keyFromUrl: (url: string) => (url.startsWith("https://ours.example/") ? url.slice("https://ours.example/".length) : null),
   }),
 }));
-vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeyInStudio, findCoverUrlOf, findByStorageKeys }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveByKeysInStudio }));
 
-const { ledgerMedia, materialFacts } = await import("@domain/asset/material-facts.js");
+const { materialFacts } = await import("@domain/asset/material-facts.js");
 
 /**
  * A registration row.
@@ -50,18 +48,28 @@ function row(kind: StudioAssetEntity["kind"], extra: Partial<StudioAssetEntity> 
   };
 }
 
+/**
+ * Let the studio hold one row.
+ * @param key - Its storage key.
+ * @param asset - The row.
+ * @param coverUrl - Its cover's address.
+ */
+function hold(key: string, asset: StudioAssetEntity, coverUrl: string | null = null): void {
+  findLiveByKeysInStudio.mockResolvedValue(new Map([[key, { asset, coverUrl }]]));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  findCoverUrlOf.mockResolvedValue(null);
+  findLiveByKeysInStudio.mockResolvedValue(new Map());
 });
 
 describe("materialFacts", () => {
   it("reads the studio's registration behind one of our addresses", async () => {
-    findLiveByKeyInStudio.mockResolvedValue(row("image"));
+    hold("image/a.png", row("image"));
 
     const table = await materialFacts("s1", ["https://ours.example/image/a.png"]);
 
-    expect(findLiveByKeyInStudio).toHaveBeenCalledWith("s1", "image/a.png");
+    expect(findLiveByKeysInStudio).toHaveBeenCalledWith("s1", ["image/a.png"]);
     expect(table.get("https://ours.example/image/a.png")).toEqual({
       kind: "image",
       media: { coverUrl: null, width: 640, height: 480, duration: null, mimeType: "image/png", size: 100 },
@@ -69,58 +77,45 @@ describe("materialFacts", () => {
   });
 
   it("reads a generation result registered in the studio like an upload, so a result on the canvas can be material (breatic#1361)", async () => {
-    findLiveByKeyInStudio.mockResolvedValue(row("image", { source: "ai", generationTaskId: "task-1" }));
+    hold("image/result.png", row("image", { source: "ai", generationTaskId: "task-1" }));
 
     const table = await materialFacts("s1", ["https://ours.example/image/result.png"]);
 
-    expect(findLiveByKeyInStudio).toHaveBeenCalledWith("s1", "image/result.png");
+    expect(findLiveByKeysInStudio).toHaveBeenCalledWith("s1", ["image/result.png"]);
     expect(table.get("https://ours.example/image/result.png")).toEqual({
       kind: "image",
       media: { coverUrl: null, width: 640, height: 480, duration: null, mimeType: "image/png", size: 100 },
     });
   });
 
-  it("leaves out an address that is not ours, without asking the ledger", async () => {
+  it("leaves out an address that is not ours, without asking the ledger for it", async () => {
     const table = await materialFacts("s1", ["https://elsewhere.example/a.png"]);
 
     expect(table.has("https://elsewhere.example/a.png")).toBe(false);
-    expect(findLiveByKeyInStudio).not.toHaveBeenCalled();
+    expect(findLiveByKeysInStudio).toHaveBeenCalledWith("s1", []);
   });
 
   it("marks an address of ours with no live row in this studio as missing", async () => {
-    findLiveByKeyInStudio.mockResolvedValue(null);
-
     const table = await materialFacts("s1", ["https://ours.example/image/b.png"]);
 
     expect(table.get("https://ours.example/image/b.png")).toBe("missing");
   });
 
   it("carries a video's cover", async () => {
-    findLiveByKeyInStudio.mockResolvedValue(row("video"));
-    findCoverUrlOf.mockResolvedValue("https://ours.example/cover.png");
+    hold("video/c.mp4", row("video"), "https://ours.example/cover.png");
 
     const table = await materialFacts("s1", ["https://ours.example/video/c.mp4"]);
 
-    expect(findCoverUrlOf).toHaveBeenCalledWith(expect.objectContaining({ id: "a1", kind: "video" }));
     expect(table.get("https://ours.example/video/c.mp4")).toMatchObject({ media: { coverUrl: "https://ours.example/cover.png", duration: 5 } });
   });
 
-  it("reads each address once", async () => {
-    findLiveByKeyInStudio.mockResolvedValue(row("image"));
+  it("reads every address in one question to the ledger", async () => {
+    hold("image/a.png", row("image"));
 
-    await materialFacts("s1", ["https://ours.example/image/a.png", "https://ours.example/image/a.png"]);
+    const table = await materialFacts("s1", ["https://ours.example/image/a.png", "https://ours.example/image/a.png", "https://ours.example/image/gone.png", "just words"]);
 
-    expect(findLiveByKeyInStudio).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("ledgerMedia", () => {
-  it("reads every address of ours at once and leaves out what has no live row or is not ours", async () => {
-    findByStorageKeys.mockResolvedValue(new Map([["video/c.mp4", { asset: row("video"), cover: row("image", { fileUrl: "https://ours.example/cover.png" }) }]]));
-
-    const media = await ledgerMedia(["https://ours.example/video/c.mp4", "https://ours.example/image/gone.png", "https://other.example/a.png", "just words"]);
-
-    expect(findByStorageKeys.mock.calls).toEqual([[["video/c.mp4", "image/gone.png"]]]);
-    expect([...media]).toEqual([["https://ours.example/video/c.mp4", { coverUrl: "https://ours.example/cover.png", width: 640, height: 480, duration: 5, mimeType: "video/mp4", size: 100 }]]);
+    expect(findLiveByKeysInStudio.mock.calls).toEqual([["s1", ["image/a.png", "image/gone.png"]]]);
+    expect([...table.keys()]).toEqual(["https://ours.example/image/a.png", "https://ours.example/image/gone.png"]);
+    expect(table.get("https://ours.example/image/gone.png")).toBe("missing");
   });
 });

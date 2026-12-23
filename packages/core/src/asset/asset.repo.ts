@@ -187,6 +187,31 @@ export async function findLiveByKeyInStudio(
 }
 
 /**
+ * A Studio's live rows under several storage keys, each with the address of
+ * its live cover as the row itself points at it, in one query.
+ * @param studioId - The owner Studio.
+ * @param storageKeys - The storage keys.
+ * @returns Per key the Studio holds, its row and its cover's address, null when it has none.
+ * @throws {Error} When the database query fails.
+ */
+export async function findLiveByKeysInStudio(
+  studioId: string,
+  storageKeys: readonly string[],
+): Promise<Map<string, { asset: StudioAssetEntity; coverUrl: string | null }>> {
+  if (storageKeys.length === 0) return new Map();
+  const cover = alias(studioAssets, "cover");
+  const rows = await db
+    .select({ asset: studioAssets, coverUrl: cover.fileUrl })
+    .from(studioAssets)
+    .leftJoin(
+      cover,
+      and(eq(studioAssets.kind, "video"), eq(cover.id, studioAssets.coverAssetId), eq(cover.studioId, studioAssets.studioId), isNull(cover.deletedAt)),
+    )
+    .where(and(eq(studioAssets.studioId, studioId), inArray(studioAssets.storageKey, [...new Set(storageKeys)]), isNull(studioAssets.deletedAt)));
+  return new Map(rows.map(({ asset, coverUrl }) => [asset.storageKey, { asset: toEntity(asset), coverUrl }]));
+}
+
+/**
  * An asset row by id, deleted or not.
  * @param assetId - The row's id.
  * @param tx - An enclosing transaction, when the caller holds one.
