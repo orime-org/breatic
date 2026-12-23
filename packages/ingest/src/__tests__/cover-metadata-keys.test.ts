@@ -19,7 +19,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 import type { ProbeReport } from "@ingest/media-metadata.js";
-import { measureMedia } from "@ingest/stored-finish.js";
+import { measureMedia, type MediaAnswer } from "@ingest/stored-finish.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
 
@@ -60,7 +60,7 @@ function keys(): { storageKey: string; coverKey: string } {
  * @param coverKey - The key.
  * @returns What a re-delivery answers.
  */
-async function standing(coverKey: string): Promise<Awaited<ReturnType<typeof measureMedia>>> {
+async function standing(coverKey: string): Promise<MediaAnswer> {
   return measureMedia({ ...env, store: cloudflareObjectStore(env.BUCKET) }, { storageKey: "video/unused.mp4", contentType: "video/mp4", coverKey, deadlineAt: Date.now() + 7_200_000 });
 }
 

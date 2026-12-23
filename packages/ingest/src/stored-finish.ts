@@ -132,7 +132,7 @@ export async function finishUpload(
  * @param stored.sizeBytes - Its size.
  * @param stored.deadlineAt - The deadline the upright turn is held to.
  * @param stored.limits - The upright limits.
- * @returns What was measured, or why this could not finish.
+ * @returns What the ledger files about the object, or why this could not finish.
  */
 async function finishStored(
   env: PlatformEnv,
@@ -201,8 +201,8 @@ async function finishStored(
     );
   }
   // The other direction (inner#1006): a transfer ticket takes only our own
-  // transfer file, so bytes that are anything else never reach the upright
-  // turn or a media read below.
+  // transfer file, so bytes that are anything else are refused before the
+  // upright turn below and before the run's media read.
   if (contentType === TRANSFER_MEDIA_TYPE && storedType !== TRANSFER_MEDIA_TYPE) {
     noteFailure("ingest_stored_type_refused", { storageKey, storedType }, undefined, {
       userInput: true,
@@ -336,7 +336,7 @@ export async function storePeaks(env: PlatformEnv, audioKey: string, bytes: Uint
 }
 
 /** What one finish answers about the media it stored. */
-interface MediaAnswer {
+export interface MediaAnswer {
   media: MediaMetadata;
   cover: StoredCover | null;
   /** Set when the last try missed the cover, which is then still owed. */

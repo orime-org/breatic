@@ -613,8 +613,9 @@ function sampleAspectRatioOf(raw: RawStream): { sampleAspectRatio?: { numerator:
  * Read ffprobe's JSON into the shape the container answers with.
  *
  * Output it cannot read answers as nothing found, which is what a medium with
- * no streams looks like too — neither decides whether the upload succeeded, so
- * they need not be told apart.
+ * no streams looks like too. Either is the answer about the file: the upload
+ * stands without numbers and the file is not read again (inner#2379). A run of
+ * ffprobe that ended without an answer throws before it gets here.
  * @param stdout - What ffprobe wrote.
  * @returns The normalised report.
  */

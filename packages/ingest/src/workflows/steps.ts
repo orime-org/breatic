@@ -13,7 +13,7 @@ import { workflowInstanceId, type CompletionWaiter, type IngestMeasurements, typ
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { isMedia } from "@ingest/media-read.js";
 import type { BackgroundTasks, Outbox, PlatformEnv } from "@ingest/platform/types.js";
-import { measureMedia } from "@ingest/stored-finish.js";
+import { measureMedia, type MediaAnswer } from "@ingest/stored-finish.js";
 import { announce } from "@ingest/workflows/announce.js";
 
 /**
@@ -239,7 +239,7 @@ export async function measured(
   step: WorkflowStep,
   env: RunEnv,
   object: Omit<Parameters<typeof measureMedia>[1], "lastTry">,
-): Promise<Awaited<ReturnType<typeof measureMedia>> | null> {
+): Promise<MediaAnswer | null> {
   try {
     return await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(object.deadlineAt) }, (ctx) =>
       measureMedia(env, { ...object, lastTry: ctx.attempt > STEP_RETRIES.limit }),
