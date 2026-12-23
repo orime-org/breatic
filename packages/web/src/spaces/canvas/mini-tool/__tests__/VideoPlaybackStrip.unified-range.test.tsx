@@ -93,18 +93,30 @@ describe('PlaybackStrip on a right-to-left page', () => {
   it('keeps the time after an Arabic word together with its unit (inner#2466)', () => {
     setLocale('ar');
     const { rerender } = render(<PlaybackStrip background={null} duration={10} presentedTime={1.25} />);
-    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · \u20681.25 s\u2069`);
+    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · \u20681.25 ث\u2069`);
     rerender(<PlaybackStrip background={null} duration={10} presentedTime={1.25} range={{ start: 2, end: 6 }} rangeLabel='المدة' />);
-    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent('المدة · \u20684.00 s\u2069');
+    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent('المدة · \u20684.00 ث\u2069');
   });
 });
 
 describe('the strip\'s times in the interface language (inner#2466)', () => {
-  it.each([['en', '1.50 s', '0.00 s'], ['de', '1,50 s', '0,00 s']])('writes two decimals as %s does', (locale, time, start) => {
+  it.each([['en', '1.50 s', '0.00 s'], ['de', '1,50\u00a0s', '0,00\u00a0s']])('writes two decimals as %s does', (locale, time, start) => {
     setLocale(locale);
     expect([secondsLabel(1.5), secondsLabel(-0.001), secondsLabel(0)]).toEqual([time, start, start]);
     render(<PlaybackStrip background={null} duration={10} presentedTime={1.5} />);
-    expect(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · ${time}`);
+    expect(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · ${time.replace('\u00a0', ' ')}`);
+  });
+
+  it.each([
+    ['en', '1.50 s', '4 s'],
+    ['zh-CN', '1.50 秒', '4 秒'],
+    ['ru', '1,50\u00a0с', '4\u00a0с'],
+    ['ar', '\u20681.50 ث\u2069', '4 ث'],
+  ])('writes the unit %s uses, on a time and on the range\'s length', (locale, time, length) => {
+    setLocale(locale);
+    expect.soft(secondsLabel(1.5)).toBe(time);
+    mountStrip();
+    expect.soft(screen.getByTestId('video-range-length').textContent?.replace(/[\u2068\u2069]/g, '')).toBe(length);
   });
 });
 

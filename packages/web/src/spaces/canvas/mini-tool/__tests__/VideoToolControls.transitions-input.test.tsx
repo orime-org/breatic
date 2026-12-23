@@ -67,7 +67,14 @@ describe('the transitions panel\'s clips', () => {
     setLocale('de');
     const grid = { fps: { numerator: 24, denominator: 1 }, frameCount: 180 };
     mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
-    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(['7,50 s', '6,25 s']);
+    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(['7,50\u00a0s', '6,25\u00a0s']);
+  });
+
+  it.each([['zh-CN', ['6.00 秒', '5.00 秒']], ['ru', ['6,00\u00a0с', '5,00\u00a0с']]])('writes each clip\'s length with the unit %s uses (inner#2466)', (locale, lengths) => {
+    setLocale(locale);
+    const grid = { fps: { numerator: 30, denominator: 1 }, frameCount: 180 };
+    mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
+    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(lengths);
   });
 
   it('names the picked video in its row and not in the slot', () => {

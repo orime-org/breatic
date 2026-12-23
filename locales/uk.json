@@ -1984,6 +1984,7 @@
         "transitionTooShort": "Кліпи закороткі для переходу",
         "timelineSlotHint": "Виберіть одне відео; воно з’єднається з поточним за допомогою переходу.",
         "clipDuration": "Тривалість кліпу",
+        "framesPerSecond": "{fps} кадр/с",
         "overlapLimit": "Не більше {limit}: половина тривалості коротшого кліпу.",
         "transitionDurationInvalid": "Введіть від {min} до {max} с.",
         "selectedClip": "Виділений кліп",

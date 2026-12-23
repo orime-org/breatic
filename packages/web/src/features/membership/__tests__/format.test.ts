@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { usageRatio } from '@web/features/membership/format';
+import { daysLeft, usageRatio } from '@web/features/membership/format';
 
 describe('usageRatio', () => {
   it('给出进度条要画多满', () => {
@@ -29,5 +29,17 @@ describe('usageRatio', () => {
     // 所以这里不能除出一个 NaN 交给样式。
     expect(usageRatio(0, 0)).toBe(0);
     expect(usageRatio(1, 0)).toBe(1);
+  });
+});
+
+describe('daysLeft (inner#2466)', () => {
+  const HOUR = 3_600_000;
+
+  it.each([['a few hours ago', -5], ['three days ago', -72]])('answers a plain zero for a term that ended %s', (_when, hours) => {
+    expect(daysLeft(new Date(Date.now() + hours * HOUR).toISOString())).toBe(0);
+  });
+
+  it('counts a part day as a day while the term runs', () => {
+    expect(daysLeft(new Date(Date.now() + 25 * HOUR).toISOString())).toBe(2);
   });
 });

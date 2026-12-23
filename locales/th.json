@@ -1984,6 +1984,7 @@
         "transitionTooShort": "คลิปสั้นเกินไปสำหรับทรานซิชัน",
         "timelineSlotHint": "เลือกหนึ่งวิดีโอเพื่อต่อกับวิดีโอปัจจุบันด้วยทรานซิชัน",
         "clipDuration": "ระยะเวลาคลิป",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "สูงสุด {limit} ซึ่งเป็นครึ่งหนึ่งของความยาวคลิปที่สั้นกว่า",
         "transitionDurationInvalid": "ป้อน {min} ถึง {max} วินาที",
         "selectedClip": "คลิปที่เลือก",

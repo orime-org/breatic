@@ -1984,6 +1984,7 @@
         "transitionTooShort": "クリップが短すぎてトランジションを追加できません",
         "timelineSlotHint": "動画を 1 つ選ぶと、現在の動画とトランジションでつながります。",
         "clipDuration": "クリップの長さ",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",
         "transitionDurationInvalid": "{min}〜{max} 秒の値を入力してください。",
         "selectedClip": "選択中のクリップ",

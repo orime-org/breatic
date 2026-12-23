@@ -24,7 +24,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t, type FrameRate } from '@breatic/shared';
+import { setLocale, t, type FrameRate } from '@breatic/shared';
 import type { VideoPlanGrid, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
@@ -406,6 +406,30 @@ describe('a trimmed end has room to be dragged back into', () => {
   });
 });
 
+describe('the ruler\'s seconds (inner#2466)', () => {
+  /**
+   * The ruler's labels.
+   * @returns Their texts.
+   */
+  function rulerLabels(): (string | null)[] {
+    return [...screen.getByTestId('timeline-ruler').querySelectorAll('span')].map((label) => label.textContent);
+  }
+
+  it.each([['en', '5 s'], ['zh-CN', '5 秒'], ['ru', '5\u00a0с']])('carry the unit %s uses', (locale, label) => {
+    setLocale(locale);
+    open(twoClips().draft);
+    expect(rulerLabels()[5]).toBe(label);
+  });
+
+  it('leave out one with less than 40 px before the tracks end', () => {
+    // 112 + 150 frames with a 15-frame fade keep 247, and the tracks are 248 long at 4 px a frame: second 8 starts at
+    // frame 240, 32 px before their end.
+    const { draft, picked } = twoClips();
+    open({ ...draft, params: { clips: [{ ...hostClip, in: 0, out: 112 }, { ...picked, in: 0, out: 150 }] } });
+    expect(rulerLabels().at(-1)).toMatch(/^7/);
+  });
+});
+
 describe('undo and redo work while the Dialog is open', () => {
   beforeEach(() => { useCanvasStore.setState({ pendingHistoryCommand: null }); });
 
@@ -481,8 +505,8 @@ describe('the trim lane reads at a glance (visual review round 2)', () => {
     for (const band of after) expect(band.style.left).toBe(`${(30 + 135) * 4}px`);
     // Ruler seconds past the composition end (4.5 s) read as outside it; those inside do not.
     const ruler = screen.getByTestId('timeline-ruler');
-    expect(within(ruler).getByText('6s')).toHaveAttribute('data-outside', 'true');
-    expect(within(ruler).getByText('2s')).not.toHaveAttribute('data-outside', 'true');
+    expect(within(ruler).getByText('6 s')).toHaveAttribute('data-outside', 'true');
+    expect(within(ruler).getByText('2 s')).not.toHaveAttribute('data-outside', 'true');
   });
 
   it('item 6: a lane with no trimmed room draws no bands', () => {

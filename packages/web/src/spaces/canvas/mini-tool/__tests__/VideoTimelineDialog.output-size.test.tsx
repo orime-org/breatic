@@ -14,7 +14,7 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { setLocale, t } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 import type { VideoPlanGrid, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 const preview = vi.hoisted(() => ({ formats: [] as unknown[] }));
@@ -100,9 +100,26 @@ describe('the transitions preview frame is the export output frame (§13.5; fram
     setLocale('de');
     open(1920, 1080, false);
     const dialog = screen.getByTestId('video-timeline-dialog');
-    expect.soft(setApart(dialog)).toEqual(expect.arrayContaining(['1920 × 1080 · 30 fps · 7,50 s', '5,00 s', '4,00 s', '0,00 s → 4,00 s']));
+    expect.soft(setApart(dialog)).toEqual(expect.arrayContaining(['1920 × 1080 · 30 fps · 7,50\u00a0s', '5,00\u00a0s', '4,00\u00a0s', '0,00\u00a0s → 4,00\u00a0s']));
     expect.soft(screen.getByTestId('video-clip-overlap')).toHaveValue('0,5');
     expect.soft(screen.getByTestId('video-clip-overlap-message')).toHaveTextContent(t('canvas.miniTool.videoUI.overlapLimit', { limit: '2,00 s' }));
+  });
+
+  it.each([
+    ['zh-CN', '1920 × 1080 · 30 fps · 7.50 秒', ['5.00 秒', '4.00 秒', '0.00 秒 → 4.00 秒'], '2.00 秒'],
+    ['ru', '1920 × 1080 · 30 кадр/с · 7,50\u00a0с', ['5,00\u00a0с', '4,00\u00a0с', '0,00\u00a0с → 4,00\u00a0с'], '2,00\u00a0с'],
+  ])('writes its rate, its lengths and the overlap\'s limit with the units %s uses (inner#2466)', (locale, composition, lengths, limit) => {
+    setLocale(locale);
+    open(1920, 1080, false);
+    expect.soft(setApart(screen.getByTestId('video-timeline-dialog'))).toContain(composition);
+    expect.soft(setApart(screen.getByTestId('video-clip-lengths'))).toEqual(lengths);
+    expect.soft(screen.getByTestId('video-clip-overlap-message').textContent).toBe(t('canvas.miniTool.videoUI.overlapLimit', { limit }));
+  });
+
+  it.each(INTERFACE_LOCALE_CODES)('names a frame rate in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    const units: Partial<Record<string, string>> = { ru: 'кадр/с', uk: 'кадр/с', ar: 'إطار/ث' };
+    expect(t('canvas.miniTool.videoUI.framesPerSecond', { fps: '30' }).replace(/\s/g, ' ')).toBe(`30 ${units[locale] ?? 'fps'}`);
   });
 
   it.each([['en', '29.97 fps'], ['de', '29,97 fps']])('writes a rate that is not whole as %s does (inner#2466)', (locale, rate) => {

@@ -1984,6 +1984,7 @@
         "transitionTooShort": "클립이 너무 짧아 전환을 추가할 수 없음",
         "timelineSlotHint": "동영상 하나를 선택하면 현재 동영상과 전환으로 이어집니다.",
         "clipDuration": "클립 길이",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "최대 {limit}(짧은 클립 길이의 절반).",
         "transitionDurationInvalid": "{min}~{max}초 사이의 값을 입력하세요.",
         "selectedClip": "선택한 클립",

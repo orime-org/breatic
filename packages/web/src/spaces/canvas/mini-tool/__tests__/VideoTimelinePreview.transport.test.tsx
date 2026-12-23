@@ -44,6 +44,11 @@ it('keeps the total length together with its unit', () => {
   expect(setApart(transport).at(-1)).toMatch(/3\.20 s$/);
 });
 
+it.each([['zh-CN', '1.00 / 3.20 秒'], ['ru', '1,00 / 3,20\u00a0с']])('writes the clock with the unit %s uses (inner#2466)', (locale, clock) => {
+  setLocale(locale);
+  expect(setApart(mountClock()).at(-1)).toBe(clock);
+});
+
 it('writes the clock as German does (inner#2466)', () => {
   setLocale('de');
   expect(mountClock()).toHaveTextContent('1,00 / 3,20 s');

@@ -244,7 +244,7 @@ function apart(ast: Ast): Ast {
 function formatterOf(message: string, locale: Locale): Formatter {
   const plain = new IntlMessageFormat(message, locale);
   const format = new IntlMessageFormat(apart(plain.getAst()), locale);
-  const numbers = new Intl.NumberFormat(locale, { useGrouping: false });
+  const numbers = new Intl.NumberFormat(locale, { useGrouping: false, signDisplay: "negative" });
   return (params, tags) => {
     const written = Object.entries(params).map(([name, value]) => [`${name}#`, typeof value === "number" ? numbers.format(value) : value]);
     let formatted: unknown;

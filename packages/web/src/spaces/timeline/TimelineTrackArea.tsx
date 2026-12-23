@@ -16,6 +16,7 @@ import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useTranslation } from '@web/i18n/use-translation';
+import { secondsText } from '@web/lib/seconds-text';
 import { cn } from '@web/lib/utils';
 import { previewTimelineGesture, timelineGestureCommand, timelineInsertMarkerFrame, type TimelineGestureMode, type TimelineGesturePreview } from '@web/spaces/timeline/timeline-gesture';
 import type { TimelineTrackLabels } from '@web/spaces/timeline/timeline-track-labels';
@@ -27,7 +28,7 @@ import { timelineUploadText, type TimelineUploadView } from '@web/spaces/timelin
 
 const DRAG_ACTIVATION_PX = 3;
 // The room a ruler label takes; tracks that never scroll sideways leave out a label cut by the lane's end.
-const RULER_LABEL_PX = 24;
+const RULER_LABEL_PX = 56;
 // The narrowest clip whose name still reads as a cut-short word: its borders and px-2 (18px), the 16px kind icon, the gap-2
 // after it (8px) and an ellipsis at text-xs (about 12px). A narrower clip shows its icon alone rather than a sliver of a letter.
 const CLIP_NAME_MIN_PX = 56;
@@ -356,7 +357,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
           <div className='sticky top-0 z-30 flex h-6 border-b border-border bg-background'>
             <div className={header} style={HEADER_STYLE} />
             <div data-testid='timeline-ruler' className='relative flex-1 cursor-pointer' onPointerDown={seekFromRuler}>
-              {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{second}s</span>)}
+              {Array.from({ length: Math.floor(seconds / labelStep) + 1 }, (_, index) => index * labelStep).filter((second) => !fixed || (extent - second * fps) * pixelsPerFrame >= RULER_LABEL_PX).map((second) => <span key={second} data-outside={kept !== undefined && second * fps > kept ? 'true' : undefined} className='absolute inset-y-0 border-s border-border ps-1 text-2xs tabular-nums text-muted-foreground data-[outside=true]:text-foreground-disabled' style={{ left: leadPx + second * fps * pixelsPerFrame }}>{secondsText(String(second))}</span>)}
               <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadHeadStyle} />
             </div>
           </div>

@@ -18,6 +18,7 @@ import {
   tInEveryLocale,
   tRich,
 } from "@shared/i18n/index.js";
+import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 type Params = Record<string, string | number | Date>;
 
@@ -77,6 +78,12 @@ describe.each(FORMATTERS)("%s writes a number given to a plain argument in the m
     speak(locale, "= {x} =");
     const written = new Intl.NumberFormat(locale, { maximumFractionDigits: 3, useGrouping: false });
     for (const value of [12.345, 100000, -1.5]) expect(format("m", { x: value })).toBe(`= ${written.format(value)} =`);
+  });
+
+  it.each(INTERFACE_LOCALE_CODES)("with no minus before a zero in %s, and with one before a number below it", (locale) => {
+    speak(locale, "= {x} =");
+    for (const zero of [-0, -0.0001]) expect(format("m", { x: zero })).toBe("= 0 =");
+    expect(format("m", { x: -2.5 })).toBe(`= ${new Intl.NumberFormat(locale).format(-2.5)} =`);
   });
 
   it("inside a plural branch, which the number itself still chooses", () => {

@@ -96,7 +96,7 @@ export const PARAMS: Readonly<Record<string, AudioParamSpec>> = {
     // sound effect's length and a video's generated length read alike today
     // and are separate quantities, so wording either later leaves the other
     // alone (user 2026-09-05).
-    format: (v, t) => t('canvas.generatePanel.sfxDurationSeconds', { n: formatDecimal(v) }),
+    format: (v, t) => t('canvas.generatePanel.sfxDurationSeconds', { n: v }),
   },
 };
 

@@ -38,6 +38,7 @@ import {
 } from '@breatic/shared/mini-tools';
 
 import { formatDecimal } from '@web/lib/format-decimal';
+import { secondsText } from '@web/lib/seconds-text';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
@@ -363,10 +364,10 @@ function clock(seconds: number): string {
  * Seconds as a join's lines read them: to the tenth, as the crossfade slider
  * reads its own value.
  * @param seconds - The time.
- * @returns The number as text.
+ * @returns The rounded number.
  */
-function joinSeconds(seconds: number): string {
-  return formatDecimal(Math.round(seconds * 10) / 10);
+function joinSeconds(seconds: number): number {
+  return Math.round(seconds * 10) / 10;
 }
 
 /** A point's step on the source, in seconds, and how far it stays off either end. */
@@ -848,6 +849,7 @@ function numberReading(value: number, param: NumberParam, t: (key: string, value
     if (value === 0) return t('canvas.miniTool.audio.pan.center');
     return value < 0 ? t('canvas.miniTool.audio.pan.left', { n: -value }) : t('canvas.miniTool.audio.pan.right', { n: value });
   }
+  if (param.unit === 's') return secondsText(formatDecimal(value));
   return `${formatDecimal(value)}${param.unit ?? ''}`;
 }
 

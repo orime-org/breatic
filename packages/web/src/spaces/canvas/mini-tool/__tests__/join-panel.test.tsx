@@ -238,6 +238,14 @@ describe('the join panel (inner#1825 §6.5)', () => {
     expect.soft(screen.getByTestId('join-crossfade-cap').textContent).toBe(t('canvas.miniTool.panel.joinCrossfadeCap', { cap, shortest }));
   });
 
+  it.each([['en', '0.1 s'], ['zh-CN', '0.1 秒'], ['ru', '0,1\u00a0с']])('reads the crossfade with the unit %s uses (inner#2466)', (locale, reading) => {
+    setLocale(locale);
+    session().openJoinPanel('audio.join', [clip('a', 10), clip('b', 4)]);
+    mount();
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+    expect(screen.getByTestId('mini-tool-param-crossfade-value').textContent).toBe(reading);
+  });
+
   it('sends the list’s first clip as the source and the rest as clips, so reordering changes the source', () => {
     const onRun = vi.fn(() => Promise.resolve());
     session().openJoinPanel('audio.join', [clip('a', 10), clip('b', 4), clip('c', 8)]);

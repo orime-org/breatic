@@ -1984,6 +1984,7 @@
         "transitionTooShort": "Clips demasiado cortos para una transición",
         "timelineSlotHint": "Elige un vídeo; se unirá al vídeo actual con una transición.",
         "clipDuration": "Duración del clip",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "Como máximo {limit}, la mitad de lo que dura el clip más corto.",
         "transitionDurationInvalid": "Introduce de {min} a {max} s.",
         "selectedClip": "Clip seleccionado",

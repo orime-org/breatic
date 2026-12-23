@@ -1984,6 +1984,7 @@
         "transitionTooShort": "Klipler geçiş için çok kısa",
         "timelineSlotHint": "Bir video seçin; geçerli videoya bir geçişle bağlanır.",
         "clipDuration": "Klip süresi",
+        "framesPerSecond": "{fps} fps",
         "overlapLimit": "En fazla {limit}, yani kısa klibin uzunluğunun yarısı.",
         "transitionDurationInvalid": "{min} ile {max} sn arasında bir değer girin.",
         "selectedClip": "Seçili klip",

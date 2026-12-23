@@ -4,7 +4,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '@xyflow/react';
-import { formatDecimal } from '@web/lib/format-decimal';
 import { VideoToolNodeOverlay } from '@web/spaces/canvas/mini-tool/video/VideoToolNodeOverlay';
 import type { PresentedMediaFrame, MediaSurfaceBinding, VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 import { worstVideoToolPanelState, type VideoToolPanelState } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
@@ -194,7 +193,7 @@ function retakeBlock(draft: VideoToolDraftById['video.retake'], video: (VideoPla
   t: (key: string, params?: Record<string, string | number>) => string): string | undefined {
   if (transparent) return t('canvas.miniTool.videoUI.transparentSource');
   const refusal = video === null || limits === undefined ? null : retakeRangeCheck(video, draft.params.range, limits).refusal;
-  if (refusal === 'aspect') return t('canvas.miniTool.videoUI.retakeAspect', { min: formatDecimal(limits!.minAspect), max: formatDecimal(limits!.maxAspect) });
+  if (refusal === 'aspect') return t('canvas.miniTool.videoUI.retakeAspect', { min: limits!.minAspect, max: limits!.maxAspect });
   if (refusal === 'short') return t('canvas.miniTool.videoUI.retakeTooShort', { min: limits!.minSeconds });
   if (refusal === 'range') return t('canvas.miniTool.videoUI.retakeRange', { min: limits!.minSeconds, max: limits!.maxSeconds });
   return extractPromptText(draft.params.prompt).trim() === '' ? t('canvas.miniTool.videoUI.retakePromptMissing') : undefined;

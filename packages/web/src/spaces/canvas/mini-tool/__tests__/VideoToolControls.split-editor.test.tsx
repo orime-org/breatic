@@ -94,6 +94,15 @@ describe('split panel rows (demo main.tsx split branch)', () => {
   });
 });
 
+describe('the unit after a cut\'s time (inner#2466)', () => {
+  it.each([['zh-CN', '秒'], ['ru', 'с']])('is the one %s uses, on a cut outside the video too', (locale, unit) => {
+    setLocale(locale);
+    mount({ draft: draftWith([25, 200]) });
+    expect(screen.getByTestId('video-cut-outside-remove-0')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: t('canvas.miniTool.videoUI.removeCut') }).map((remove) => remove.previousElementSibling?.textContent)).toEqual([unit, unit]);
+  });
+});
+
 describe('cut handles on the filmstrip (demo PlaybackStrip cuts)', () => {
   it('draws one numbered handle per cut on the strip and no separate slider', () => {
     mount();
@@ -272,7 +281,7 @@ describe('segment preview (canvas design §4 split row preview; demo CutEditor)'
     mount({ onPlayRange: vi.fn(() => ({ stop: vi.fn(), done: new Promise<void>(() => undefined) })) });
     fireEvent.click(screen.getByTestId('video-segment-1'));
     expect(screen.getByTestId('video-segment-preview')).toHaveTextContent(
-      t('canvas.miniTool.videoUI.segmentPreview', { start: '\u20681.00 s\u2069', end: '\u20683.00 s\u2069' }));
+      t('canvas.miniTool.videoUI.segmentPreview', { start: '\u20681.00 ث\u2069', end: '\u20683.00 ث\u2069' }));
   });
 
   it('says the media is unavailable when the player refuses to play', async () => {

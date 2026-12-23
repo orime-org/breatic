@@ -39,11 +39,17 @@ describe('the single frame preview (§97 G1; canvas design §4)', () => {
     expect(chain.some((node) => node.classList.contains('w-full'))).toBe(true);
   });
 
+  it.each([['zh-CN', '0.120 秒'], ['ru', '0,120\u00a0с']])('writes the frame\'s time with the unit %s uses (inner#2466)', (locale, time) => {
+    setLocale(locale);
+    render(<VideoToolControls toolId='video.extract-frames' draft={draft} analyses={[]} grid={grid} disabled={false} onAnalyse={vi.fn()} analysing={false} presentedTime={0.13} onChange={vi.fn()} />);
+    expect(setApart(screen.getByTestId('video-frame-previews'))).toEqual([time]);
+  });
+
   it('writes the frame\'s time as German does, and keeps the number itself for the page (inner#2466)', () => {
     setLocale('de');
     render(<VideoToolControls toolId='video.extract-frames' draft={draft} analyses={[]} grid={grid} disabled={false} onAnalyse={vi.fn()} analysing={false} presentedTime={0.13} onChange={vi.fn()} />);
     const previews = screen.getByTestId('video-frame-previews');
-    expect(setApart(previews)).toEqual(['0,120 s']);
+    expect(setApart(previews)).toEqual(['0,120\u00a0s']);
     expect(previews.querySelector('img')).toHaveAttribute('data-frame-time', '0.12');
   });
 });
