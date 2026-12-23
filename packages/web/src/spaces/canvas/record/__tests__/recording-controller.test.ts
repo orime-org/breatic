@@ -7,6 +7,7 @@
  * any route lets go of the microphone.
  */
 
+import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -370,15 +371,18 @@ describe('microphones that come and go while the panel is open', () => {
   });
 
   it('opens the one that is left when the open one is unplugged while the library loads', async () => {
+    // A picked one: a default that is renamed by it is followed on its own.
+    writeUserPreference('u1', { recordingMicId: 'mic-b' });
+    list = [defaultIs('Desk'), { id: 'mic-b', label: 'Headset' }];
     let loaded!: (library: unknown) => void;
     h.loadRecorder.mockReturnValue(new Promise((resolve) => { loaded = resolve; }));
     open();
     await settle();
-    await unplug(defaultIs('Built-in'));
+    await unplug(defaultIs('Desk'));
     loaded({});
     await settle();
     expect(phase()).toBe('ready');
-    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Built-in', held: 1 });
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Desk', held: 1 });
   });
 
   it('follows a headset that is plugged in, unplugged and plugged in again', async () => {
@@ -404,11 +408,94 @@ describe('microphones that come and go while the panel is open', () => {
     expect(readUserPreferences('u1').recordingMicId).toBe('mic-b');
   });
 
-  it('says there is no microphone when the only one is unplugged', async () => {
+  it('takes the picked one up again once it is back, but not while recording', async () => {
+    writeUserPreference('u1', { recordingMicId: 'mic-b' });
+    const both = [defaultIs('Desk'), { id: 'mic-b', label: 'Headset' }];
+    list = both;
+    open();
+    await settle();
+    await unplug(defaultIs('Desk'));
+    await change(...both);
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'mic-b', open: 'Headset', held: 1 });
+    await unplug(defaultIs('Desk'));
+    controller.record();
+    await vi.advanceTimersByTimeAsync(3000);
+    await change(...both);
+    expect(phase()).toBe('recording');
+    expect(inUse().open).toBe('Default - Desk');
+  });
+
+  it('says there is no microphone when the only one is unplugged, and opens one that is plugged in', async () => {
     open();
     await settle();
     await unplug();
+    await change();
     expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'missing' });
+    await change(defaultIs('Headset'));
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Headset', held: 1 });
+  });
+
+  it('does not ask again by itself for a microphone the user has not allowed', async () => {
+    h.openMicrophone.mockRejectedValue(new DOMException('no', 'NotAllowedError'));
+    open();
+    await settle();
+    await change(defaultIs('Headset'));
+    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'denied' });
+  });
+
+  it('says the microphone cannot be opened when it ends by itself twice, and tries anew each time it is asked to', async () => {
+    const endsAtOnce = async (): Promise<void> => {
+      for (let n = 0; n < 5 && phase() !== 'blocked'; n += 1) await unplug(defaultIs('Desk'));
+    };
+    open();
+    await settle();
+    await endsAtOnce();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'unavailable' });
+    expect(opened).toHaveLength(2);
+    expect(inUse().held).toBe(0);
+    const again = [controller.retry, () => controller.setMicrophone('default'), () => devices.dispatchEvent(new Event('devicechange'))];
+    for (const [at, ask] of again.entries()) {
+      ask();
+      await settle();
+      await endsAtOnce();
+      expect(phase()).toBe('blocked');
+      expect(opened).toHaveLength(4 + 2 * at);
+    }
+  });
+
+  it.each([
+    ['the noise setting is changed', async (): Promise<void> => { controller.setDenoise(false); }],
+    ['Record again is pressed', async (): Promise<void> => {
+      controller.record();
+      await vi.advanceTimersByTimeAsync(3000);
+      sinks.onElapsed(5);
+      controller.stop();
+      await settle();
+      controller.redo();
+    }],
+  ])('opens one that ended before once more after %s', async (_name, ask) => {
+    open();
+    await settle();
+    await unplug(defaultIs('Desk'));
+    await ask();
+    await settle();
+    await unplug(defaultIs('Desk'));
+    expect(phase()).toBe('ready');
+    expect(inUse().held).toBe(1);
+  });
+
+  it('keeps what was recorded when a microphone opened again before it goes away', async () => {
+    open();
+    await settle();
+    await unplug(defaultIs('Desk'));
+    controller.record();
+    await vi.advanceTimersByTimeAsync(3000);
+    sinks.onElapsed(5);
+    await unplug();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'review', note: 'unplugged' });
   });
 
   it('opens the one picked while another is still opening', async () => {
@@ -433,6 +520,101 @@ describe('microphones that come and go while the panel is open', () => {
     expect(phase()).toBe('ready');
     expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: null, denoise: false });
     expect(inUse().held).toBe(1);
+  });
+});
+
+/**
+ * What must hold however microphones come and go (design §5): once everything has
+ * answered, the one open is the user's choice while it is there and the browser's
+ * default otherwise, or the panel says why there is none, and nothing else is left open.
+ */
+describe('any order of plugging, moving the default and picking', () => {
+  const NAMES = ['Desk', 'Headset', 'Usb'];
+  const steps = fc.array(fc.record({
+    kind: fc.constantFrom('plug' as const, 'default' as const, 'pick' as const, 'denoise' as const, 'wait' as const),
+    n: fc.nat(2),
+    // Chrome says the track ended before it says the list changed; another browser may not.
+    endedFirst: fc.boolean(),
+    gap: fc.constantFrom(0, 5, 30),
+  }), { maxLength: 12 });
+
+  it.each([['with an entry for the default', true], ['without one', false]] as const)('ends on the microphone that should be in use, %s', async (_name, defaultEntry) => {
+    await fc.assert(fc.asyncProperty(steps, fc.option(fc.nat(2), { nil: null }), fc.subarray([0, 1, 2], { maxLength: 2 }), fc.constantFrom(0, 7), fc.constantFrom(0, 11), async (acts, saved, broken, openMs, listMs) => {
+      // One a failed run left open.
+      session.getState().forceClosePanel();
+      window.localStorage.clear();
+      session = createCanvasSessionStore();
+      if (saved !== null) writeUserPreference('u1', { recordingMicId: `m${saved}` });
+      const devices = new EventTarget();
+      vi.stubGlobal('navigator', Object.create(navigator, { mediaDevices: { value: devices } }));
+      const plugged = [true, true, true];
+      const live: { n: number; track: EventTarget }[] = [];
+      let [byDefault, chosen, opens, asks] = [0, saved, 0, 2];
+      const wait = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+      const listed = (): { id: string; label: string }[] => {
+        const own = NAMES.map((label, n) => ({ id: `m${n}`, label })).filter((_, n) => plugged[n]);
+        return defaultEntry && own.length > 0 ? [{ id: 'default', label: `Default - ${NAMES[byDefault]}` }, ...own] : own;
+      };
+      const end = (one: { n: number; track: EventTarget }): void => {
+        const at = live.indexOf(one);
+        if (at < 0) return;
+        live.splice(at, 1);
+        one.track.dispatchEvent(new Event('ended'));
+      };
+      h.listMicrophones.mockImplementation(async () => { const now = listed(); await wait(listMs); return now; });
+      h.openMicrophone.mockImplementation(async ({ micId }: { micId: string | null }) => {
+        opens += 1;
+        await wait(openMs);
+        const now = listed();
+        const entry = now.find(({ id }) => id === micId) ?? now.find(({ id }) => id === (defaultEntry ? 'default' : `m${byDefault}`));
+        if (entry === undefined) throw new DOMException('none', 'NotFoundError');
+        const opened = micStream(entry.id, entry.label);
+        const one = { n: entry.id === 'default' ? byDefault : Number(entry.id[1]), track: opened.track };
+        live.push(one);
+        opened.track.stop.mockImplementation(() => { live.splice(live.indexOf(one), 1); });
+        // It opens and then gives nothing.
+        if (broken.includes(one.n)) setTimeout(() => end(one), 20);
+        return opened.stream;
+      });
+
+      open();
+      for (const { kind, n, endedFirst, gap } of acts) {
+        if (kind !== 'wait') asks += 1;
+        if (kind === 'plug') {
+          plugged[n] = !plugged[n];
+          if (!plugged[byDefault]) byDefault = Math.max(plugged.indexOf(true), 0);
+          const gone = (): void => { if (!plugged[n]) [...live].filter((one) => one.n === n).forEach(end); };
+          if (endedFirst) gone();
+          devices.dispatchEvent(new Event('devicechange'));
+          if (!endedFirst) gone();
+        } else if (kind === 'default' && plugged[n]) {
+          byDefault = n;
+          devices.dispatchEvent(new Event('devicechange'));
+        } else if (kind === 'pick' && plugged[n]) {
+          chosen = n;
+          controller.setMicrophone(`m${n}`);
+        } else if (kind === 'denoise') controller.setDenoise(endedFirst);
+        await vi.advanceTimersByTimeAsync(gap);
+      }
+      await vi.advanceTimersByTimeAsync(500);
+
+      const { recording: { phase: at, reason, micId }, stream } = controller.store.getState();
+      const picked = chosen !== null && plugged[chosen] ? chosen : null;
+      expect(opens).toBeLessThanOrEqual(3 * asks);
+      if (at === 'ready') {
+        expect(live).toHaveLength(1);
+        // Without an entry for the default, the browser's earlier choice stays while it is there.
+        if (picked !== null || defaultEntry) expect(live[0]?.n).toBe(picked ?? byDefault);
+        expect(listed().find(({ id }) => id === micId)?.label).toBe(stream?.getAudioTracks()[0]?.label);
+      } else {
+        expect([at, live]).toEqual(['blocked', []]);
+        if (reason === 'missing') expect(listed()).toEqual([]);
+        else expect(broken).toContain(picked ?? (defaultEntry ? byDefault : Number(micId?.[1] ?? byDefault)));
+      }
+      session.getState().forceClosePanel();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(live).toEqual([]);
+    }), { numRuns: 300 });
   });
 });
 

@@ -878,7 +878,7 @@
       "deniedWindows": "開啟 Windows 設定的「隱私權與安全性 › 麥克風」，開啟「允許傳統型應用程式存取您的麥克風」。改好後按一下「重試」。",
       "deniedLinux": "在系統設定裡允許 {product} 使用麥克風。改好後按一下「重試」。",
       "missingTitle": "找不到麥克風",
-      "missingBody": "接上麥克風後按一下「重試」。",
+      "missingBody": "接上麥克風後會自動開啟。",
       "unavailableTitle": "麥克風打不開",
       "unavailableBody": "它可能正被別的應用程式占用。關掉那個應用程式後按一下「重試」。",
       "unloadedTitle": "錄音功能沒有載入",

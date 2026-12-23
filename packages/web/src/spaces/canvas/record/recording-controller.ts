@@ -101,8 +101,12 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   }));
   /** Which ask for the microphone is the current one; an answer to an earlier one is let go. */
   let asked = 0;
+  /** The microphone the user chose, kept while it is away and another answers; null for the browser's own choice. */
+  let chosen = saved.recordingMicId;
   /** The name the microphone was last opened again for; null once the open one has the name the list gives it. */
   let followed: string | null = null;
+  /** Whether one that ended by itself was opened again since the user last asked for one or the list last changed. */
+  let reopened = false;
   /** Set once the panel has it, which is before anything can be recorded. */
   let library: RecorderLibrary | null = null;
   let recorder: ActiveRecording | null = null;
@@ -129,10 +133,20 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   };
 
   /**
-   * The microphone went away by itself.
-   * @returns Nothing.
+   * Take an event that asks for a microphone anew: the user's own.
+   * @param event - The event.
    */
-  const onEnded = (): void => dispatch({ type: 'unplug' });
+  const askAnew = (event: RecordingEvent): void => {
+    reopened = false;
+    dispatch(event);
+  };
+
+  /** The microphone went away by itself. Before recording it is opened again once: Chrome says so before it says the list changed. */
+  const onEnded = (): void => {
+    const recorded = recordingHoldOf(phase()) === 'unsaved';
+    dispatch(reopened && !recorded ? { type: 'failed', reason: 'unavailable' } : { type: 'unplug' });
+    reopened = true;
+  };
 
   /**
    * Take the open microphone off the panel.
@@ -147,24 +161,33 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
 
   /**
    * Read which microphones there are; without an answer the list stays as it was.
-   * Chrome keeps the entry of the system's default under one id and renames it when the
-   * default moves, while the open microphone stays the old one under its own name: until
-   * recording starts it is opened again, once for each new name, as another browser may
-   * never give the two the same name.
+   * The one that should be in use is the user's choice while it is listed, else the entry
+   * that answered. Chrome keeps the entry of the system's default under one id and renames
+   * it when the default moves, while the open microphone stays the old one under its own
+   * name, so names are compared: until recording starts another one is opened, once for each
+   * new name, as another browser may never give the two the same name.
    */
   const readMicrophones = (): void => {
     void listMicrophones().then((microphones) => {
       store.setState({ microphones });
       const { stream, recording: { micId } } = store.getState();
       const open = stream?.getAudioTracks()[0]?.label;
-      const name = microphones.find((microphone) => microphone.id === micId)?.label;
-      if (phase() !== 'ready' || micId === null || !open || !name) return;
-      if (open === name) followed = null;
-      else if (name !== followed) {
-        followed = name;
-        dispatch({ type: 'device', micId });
+      const wanted = microphones.find(({ id }) => id === chosen) ?? microphones.find(({ id }) => id === micId);
+      if (phase() !== 'ready' || !open || !wanted?.label) return;
+      if (open === wanted.label) followed = null;
+      else if (wanted.label !== followed) {
+        followed = wanted.label;
+        dispatch({ type: 'device', micId: wanted.id });
       }
     }, () => undefined);
+  };
+
+  /** The microphones there are changed: where there was none, or none would open, one is asked for again. */
+  const onListChanged = (): void => {
+    const { reason } = store.getState().recording;
+    reopened = false;
+    if (reason === 'missing' || reason === 'unavailable') dispatch({ type: 'retry' });
+    else readMicrophones();
   };
 
   /** Read how long a recording may run; without an answer it is asked again when the user starts one. */
@@ -301,25 +324,26 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     start: () => {
       if (leave !== null) return;
       const devices = navigator.mediaDevices as MediaDevices | undefined;
-      devices?.addEventListener('devicechange', readMicrophones);
+      devices?.addEventListener('devicechange', onListChanged);
       const unsubscribe = session.subscribe((s) => {
         if (s.panelSession !== panelSession) dispatch({ type: 'gone' });
       });
       leave = () => {
         unsubscribe();
-        devices?.removeEventListener('devicechange', readMicrophones);
+        devices?.removeEventListener('devicechange', onListChanged);
       };
       readLimit();
       void askForMicrophone();
     },
-    retry: () => dispatch({ type: 'retry' }),
+    retry: () => askAnew({ type: 'retry' }),
     setMicrophone: (micId) => {
       writeUserPreference(userId, { recordingMicId: micId });
-      dispatch({ type: 'device', micId });
+      chosen = micId;
+      askAnew({ type: 'device', micId });
     },
     setDenoise: (on) => {
       writeUserPreference(userId, { recordingDenoise: on });
-      dispatch({ type: 'denoise', on });
+      askAnew({ type: 'denoise', on });
     },
     record: () => {
       if (store.getState().maxSeconds === null) readLimit();
@@ -329,7 +353,7 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     pause: () => dispatch({ type: 'pause' }),
     resume: () => dispatch({ type: 'resume' }),
     stop: () => dispatch({ type: 'stop' }),
-    redo: () => dispatch({ type: 'redo' }),
+    redo: () => askAnew({ type: 'redo' }),
     use: () => {
       if (store.getState().take !== null) dispatch({ type: 'use' });
     },

@@ -298,6 +298,7 @@ test.describe('the record panel', () => {
         window.addEventListener('unplug-microphone', () => {
           track.stop();
           track.dispatchEvent(new Event('ended'));
+          devices.dispatchEvent(new Event('devicechange'));
         }, { once: true });
         return stream;
       };
@@ -314,6 +315,67 @@ test.describe('the record panel', () => {
     await shot(page, 'unplugged-another');
     await unplug();
     await expect(panel).toContainText('No microphone found');
+  });
+
+  test('goes back to the microphone picked once it is plugged in again, and says so when one keeps going away', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    // The browser's own microphones, one of which can be out, and each of which can end soon after it opens.
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices;
+      const real = MediaDevices.prototype;
+      const now = Object.assign(window, { mic: { out: '', ends: false, opens: 0, track: null as MediaStreamTrack | null } }).mic;
+      devices.enumerateDevices = async () => (await real.enumerateDevices.call(devices)).filter((device) => device.deviceId !== now.out);
+      devices.getUserMedia = async (constraints) => {
+        const asked = (constraints?.audio as MediaTrackConstraints).deviceId as { exact?: string } | undefined;
+        if (asked?.exact !== undefined && asked.exact === now.out) throw new OverconstrainedError('deviceId');
+        const stream = await real.getUserMedia.call(devices, constraints);
+        const [track] = stream.getAudioTracks();
+        now.track = track!;
+        now.opens += 1;
+        if (now.ends) setTimeout(() => track!.dispatchEvent(new Event('ended')), 200);
+        return stream;
+      };
+    });
+    type Mics = { mic: { out: string; ends: boolean; opens: number; track: MediaStreamTrack | null } };
+    const panel = await openRecord(page, id);
+    const picker = panel.getByTestId('record-microphone');
+    const start = panel.getByRole('button', { name: 'Start recording' });
+    await expect(picker).toContainText('Fake Default Audio Input', { timeout: 10_000 });
+    await picker.click();
+    await page.getByRole('option', { name: 'Fake Audio Input 1', exact: true }).click();
+    await expect(picker).toContainText('Fake Audio Input 1');
+    await expect(start).toBeEnabled({ timeout: 10_000 });
+
+    await page.evaluate(() => {
+      const { mic } = window as unknown as Mics;
+      mic.out = mic.track!.getSettings().deviceId!;
+      mic.track!.dispatchEvent(new Event('ended'));
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+    });
+    await expect(picker).toContainText('Fake Default Audio Input', { timeout: 10_000 });
+    await page.evaluate(() => {
+      (window as unknown as Mics).mic.out = '';
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+    });
+    await expect(picker).toContainText('Fake Audio Input 1', { timeout: 10_000 });
+    await expect(start).toBeEnabled();
+
+    const before = await page.evaluate(() => {
+      const { mic } = window as unknown as Mics;
+      mic.ends = true;
+      mic.track!.dispatchEvent(new Event('ended'));
+      return mic.opens;
+    });
+    await expect(panel).toContainText('The microphone could not be opened', { timeout: 10_000 });
+    await page.waitForTimeout(1000);
+    await expect(panel).toContainText('The microphone could not be opened');
+    expect(await page.evaluate(() => (window as unknown as Mics).mic.opens) - before).toBe(1);
+    await shot(page, 'keeps-ending');
+    await page.evaluate(() => { (window as unknown as Mics).mic.ends = false; });
+    await panel.getByRole('button', { name: 'Try again' }).click();
+    await expect(start).toBeEnabled({ timeout: 10_000 });
+    await expect(picker).toContainText('Fake Audio Input 1');
   });
 
   test('opens the microphone picked from the list while the panel is still changing to a new default', async ({ page }) => {

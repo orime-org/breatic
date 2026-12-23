@@ -1195,8 +1195,9 @@ export function renderProductGuide(): string {
     `- Before recording: a list picks the microphone, the wave moves with the sound coming in, and the switch ` +
       `${quoted(t("canvas.record.denoise"))}, on at first, removes background noise; its hint is ` +
       `${quoted(t("canvas.record.denoiseOn"))} when on and ${quoted(t("canvas.record.denoiseOff"))} when off. Both choices are kept ` +
-      "for next time in this browser. When the open microphone is unplugged another one is opened if there is one, and when the " +
-      "system's default changes the new one is opened; once the countdown starts, a new default changes nothing. " +
+      "for next time in this browser. When the open microphone is unplugged another one is opened if there is one, the picked one is " +
+      "opened again when it is back, and when the system's default changes the new one is opened; once the countdown starts, neither changes " +
+      "the microphone. " +
       `The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
       `${quoted(t("canvas.record.cancel"))} stops the countdown.`,
     `- While recording: the bottom row shows the time, with ${quoted(t("canvas.record.pause"))}, which turns into ` +
@@ -1211,7 +1212,7 @@ export function renderProductGuide(): string {
       `Until then undo, redo and deleting the node are stopped with ${quoted(t("canvas.record.held"))}`,
     `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
       `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
-      `${quoted(t("canvas.record.missingTitle"))} (none is connected) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +
+      `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +
       `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first.`,
     "",
     "## Notes",

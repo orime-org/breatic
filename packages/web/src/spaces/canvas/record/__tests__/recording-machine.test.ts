@@ -59,9 +59,11 @@ const TABLE: Record<RecordingPhase, Partial<Record<RecordingEvent['type'], Parti
     denoise: { phase: 'requesting', denoise: false },
     record: { phase: 'countdown', count: 3 },
     unplug: { phase: 'requesting' },
+    // It opened, and ended by itself again.
+    failed: { phase: 'blocked', reason: 'denied' },
     gone: { phase: 'closed' },
   },
-  countdown: { second: { phase: 'countdown', count: 2 }, cancel: { phase: 'ready' }, unplug: { phase: 'requesting' }, gone: { phase: 'closed' } },
+  countdown: { second: { phase: 'countdown', count: 2 }, cancel: { phase: 'ready' }, unplug: { phase: 'requesting' }, failed: { phase: 'blocked', reason: 'denied' }, gone: { phase: 'closed' } },
   recording: {
     tick: { phase: 'recording', elapsed: 12 },
     pause: { phase: 'paused' },

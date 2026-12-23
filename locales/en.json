@@ -900,7 +900,7 @@
       "deniedWindows": "Open “Privacy & security › Microphone” in Windows Settings and turn on “Let desktop apps access your microphone”. Then press “Try again”.",
       "deniedLinux": "Allow {product} to use the microphone in system settings. Then press “Try again”.",
       "missingTitle": "No microphone found",
-      "missingBody": "Connect a microphone, then press “Try again”.",
+      "missingBody": "Connect a microphone and it opens by itself.",
       "unavailableTitle": "The microphone could not be opened",
       "unavailableBody": "Another app may be using it. Close that app, then press “Try again”.",
       "unloadedTitle": "Recording could not be loaded",

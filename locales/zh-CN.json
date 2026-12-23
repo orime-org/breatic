@@ -878,7 +878,7 @@
       "deniedWindows": "打开 Windows 设置的「隐私和安全性 › 麦克风」，打开「允许桌面应用访问你的麦克风」。改好后点击「重试」。",
       "deniedLinux": "在系统设置里允许 {product} 使用麦克风。改好后点击「重试」。",
       "missingTitle": "没有找到麦克风",
-      "missingBody": "接上麦克风后点击「重试」。",
+      "missingBody": "接上麦克风后会自动打开。",
       "unavailableTitle": "麦克风打不开",
       "unavailableBody": "它可能正被别的应用占用。关掉那个应用后点击「重试」。",
       "unloadedTitle": "录音功能没有加载出来",
