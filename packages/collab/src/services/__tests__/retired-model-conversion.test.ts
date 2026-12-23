@@ -13,7 +13,7 @@ import * as Y from "yjs";
 
 import { CANVAS_NODES_KEY } from "@breatic/shared";
 
-import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import {
   canvasNeedsModelUpgrade,
   convertRetiredModelsOnLoad,

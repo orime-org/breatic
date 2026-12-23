@@ -14,7 +14,7 @@ import * as Y from "yjs";
 
 import { initializeTimelineDocument, readTimelineDocument } from "@breatic/shared/space-content";
 
-import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import {
   convertStoredTimelineTransformsOnLoad,
 } from "@collab/services/legacy-timeline-transform-conversion.js";

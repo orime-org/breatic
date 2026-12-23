@@ -34,7 +34,7 @@ import {
   type RejectionTrap,
 } from "../../__tests__/helpers/live-hocuspocus.js";
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
-import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import {
   beginStore,
   commitStore,

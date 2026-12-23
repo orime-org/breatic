@@ -18,7 +18,8 @@ import * as Y from "yjs";
 import { env } from "@breatic/core";
 import { CANVAS_NODES_KEY, GENERATION_TEMPLATES, matchTemplateStyle, setTemplateStyle, storedParagraphWords, templateStyleOf, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
 
-import { ON_LOAD_UPGRADE_ORIGIN, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
+import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 /**
  * The lock key for one document's upgrade.

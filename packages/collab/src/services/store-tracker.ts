@@ -31,7 +31,7 @@ const changeCount = new Map<string, number>();
 /** Update count that the last SUCCESSFUL store covered, per document. */
 const storedCount = new Map<string, number>();
 
-/** Update count at each document's last update somebody made, as opposed to one of ours. */
+/** Update count at each document's last edit made on this instance. */
 const editCount = new Map<string, number>();
 
 /** One attempt's permission, and what became of it. */

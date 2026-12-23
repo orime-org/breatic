@@ -29,8 +29,13 @@
 import { isTransactionOrigin } from "@hocuspocus/server";
 import type * as Y from "yjs";
 import { isAssetMediaFill } from "@collab/services/asset-media.js";
-import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/legacy-table-conversion.js";
 import { forgetDocument, noteDocumentChange } from "@collab/services/store-tracker.js";
+
+/**
+ * The transaction origin of every upgrade a load makes to the stored format.
+ * Such an upgrade is stored, and is nobody's edit.
+ */
+export const ON_LOAD_UPGRADE_ORIGIN = "on-load-upgrade";
 
 /**
  * Runs before every other extension.

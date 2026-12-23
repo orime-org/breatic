@@ -35,6 +35,7 @@ import * as Y from "yjs";
 
 import { env } from "@breatic/core";
 import { documentBodyFragment, newId } from "@breatic/shared";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 
 /** A stored table's own node, under its `blockContainer`. */
 const LEGACY_TABLE = "table";
@@ -292,12 +293,6 @@ export function convertLegacyTables(doc: Y.Doc): number {
   }, ON_LOAD_UPGRADE_ORIGIN);
   return replacements.length;
 }
-
-/**
- * The transaction origin of every upgrade a load makes to the stored format.
- * The change tracker reads it: such an upgrade is stored, and is nobody's edit.
- */
-export const ON_LOAD_UPGRADE_ORIGIN = "on-load-upgrade";
 
 /** What converting on load needs from the process around it. */
 export interface ConversionOnLoad {

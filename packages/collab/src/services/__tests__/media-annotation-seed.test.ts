@@ -14,7 +14,8 @@ import * as Y from "yjs";
 
 import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY } from "@breatic/shared";
 
-import { ON_LOAD_UPGRADE_ORIGIN, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
+import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 vi.mock("@breatic/core", () => ({ env: { ENV: "test" } }));
 
