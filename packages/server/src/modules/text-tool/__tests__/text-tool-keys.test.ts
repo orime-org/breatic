@@ -46,6 +46,7 @@ vi.mock("@breatic/domain", async () => ({
     },
   }),
   streamTextRetry: (opts: { onLanguageModelCallEnd?: (event: unknown) => void }) => ({
+    finishReason: Promise.resolve("stop"),
     fullStream: (async function* () {
       if (!h.cutOff.value) {
         opts.onLanguageModelCallEnd?.({ responseId: "gen-done", usage: { inputTokens: 0, outputTokens: 2000, totalTokens: 2000 }, providerMetadata: {} });

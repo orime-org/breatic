@@ -557,7 +557,7 @@ describe('what the panel says went wrong (inner#1530)', () => {
     }
 
     expect(toastSpy.error.mock.calls.map((call) => call[0])).toEqual([
-      t('canvas.task.failure.content_blocked', { said: 'none' }),
+      t('chat.error.turnContentBlocked', { said: 'none' }),
       t('chat.error.turnTooLong'),
       t('chat.error.turnFailed'),
     ]);

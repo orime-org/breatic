@@ -21,12 +21,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import type * as DomainModule from "@breatic/domain";
+import type { MessageData, MessagePart } from "@breatic/shared";
 import type { MockLanguageModelV4 } from "ai/test";
 import { FINISHED, finishedSpending, finishing } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
 
 const addMessage = vi.fn(async (_id: string, _msg: Record<string, unknown>) => 1);
 const foldIfTooLong = vi.fn(async () => "none");
+const dropTitleOfTurn = vi.fn(async (_id: string, _turn: number): Promise<void> => undefined);
 const chargeOnce = vi.fn(async (..._args: unknown[]): Promise<unknown> => null);
 const buildAgentConfig = vi.hoisted(() => vi.fn());
 
@@ -119,6 +121,7 @@ vi.mock("@server/modules/conversation/conversation-message.repo.js", () => ({
 vi.mock("@server/modules/conversation/conversation.service.js", () => ({
   getMessagesForLlm: async () => [],
   titleForTurn: vi.fn(async () => null),
+  dropTitleOfTurn,
 }));
 
 vi.mock("@server/agent/turn-fold.js", () => ({ foldIfTooLong }));
@@ -209,7 +212,7 @@ function wrapUpMessages(): Array<Record<string, unknown>> {
 }
 
 beforeEach(() => {
-  [addMessage, foldIfTooLong, chargeOnce, buildAgentConfig].forEach((m) => {
+  [addMessage, foldIfTooLong, dropTitleOfTurn, chargeOnce, buildAgentConfig].forEach((m) => {
     m.mockClear();
   });
 });
@@ -398,6 +401,103 @@ describe("a turn the ceiling cut off", () => {
     expect(parts?.map((p) => p.type)).not.toContain("truncated");
   });
 
+});
+
+describe("a turn the upstream's content filter ended (inner#2472)", () => {
+  /**
+   * The stored reply's parts.
+   * @returns The parts.
+   */
+  const stored = (): Array<{ type: string; reason?: string }> => wrapUpMessages().at(-1)?.parts as Array<{ type: string; reason?: string }>;
+
+  it("is told and stored as refused content when it said nothing", async () => {
+    await runTurn([finishing("content-filter", 12)]);
+
+    expect(sent).toContainEqual({ type: "data-failed", data: { reason: "content_blocked" } });
+    expect(sent.map((c) => c.type)).toContain("error");
+    expect(stored()).toContainEqual({ type: "failed", reason: "content_blocked" });
+  });
+
+  it("keeps the words it had already shown", async () => {
+    await runTurn([
+      { type: "text-start", id: "t1" },
+      { type: "text-delta", id: "t1", delta: "Half a sen" },
+      { type: "text-end", id: "t1" },
+      finishing("content-filter", 12),
+    ]);
+
+    expect(stored()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "text", text: "Half a sen" }),
+      { type: "failed", reason: "content_blocked" },
+    ]));
+  });
+
+  it("logs one warning naming the reason, the model and the upstream", async () => {
+    const { logger } = await import("@breatic/core");
+    const { TEST_UPSTREAM } = await import("../helpers/fake-provider.js");
+    vi.mocked(logger.warn).mockClear();
+    vi.mocked(logger.error).mockClear();
+    await runTurn([finishing("content-filter", 12)]);
+
+    expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "agent_turn_failed")).toEqual([
+      [expect.objectContaining({ cause: "content_blocked", model: expect.any(String), upstream: TEST_UPSTREAM, conversationId: "c1" }), "agent_turn_failed"],
+    ]);
+    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => message === "agent_turn_failed")).toEqual([]);
+  });
+
+  it("is charged for what it spent, like any other turn", async () => {
+    await runTurn([finishing("content-filter", 12)]);
+    expect(chargeOnce).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up the name the conversation took from it, and no other turn does", async () => {
+    await runTurn([finishing("content-filter", 12)]);
+    expect(dropTitleOfTurn.mock.calls).toEqual([["c1", 1]]);
+    dropTitleOfTurn.mockClear();
+
+    await runTurn(saidAndSpent("all of it", 100));
+    await runTurn([{ type: "error", error: new Error("401 expired key") }, FINISHED]);
+    expect(dropTitleOfTurn).not.toHaveBeenCalled();
+  });
+
+  it("is left out of the next request, the user's words and the reply, and of what a fold is given", async () => {
+    const { buildTurnContext } = await import("@server/agent/turn-context.js");
+    const row = (role: "user" | "assistant", turnIndex: number, parts: MessagePart[]): MessageData =>
+      ({ role, turnIndex, parts, content: parts.map((p) => (p.type === "text" ? p.text : "")).join(""), ts: "" });
+    vi.mocked(buildTurnContext).mockResolvedValueOnce({
+      memoryContext: { entries: [], migrated: [], olderCount: 0, progress: "" },
+      history: [
+        row("user", 1, [{ type: "text", text: "kept question" }]),
+        row("assistant", 1, [{ type: "text", text: "kept answer" }]),
+        row("user", 2, [{ type: "text", text: "lantern question" }]),
+        row("assistant", 2, [{ type: "text", text: "lantern half" }, { type: "failed", reason: "content_blocked" }]),
+        row("user", 3, [{ type: "text", text: "broken question" }]),
+        row("assistant", 3, [{ type: "failed" }]),
+      ],
+    } as never);
+    await runTurn(saidAndSpent("hi", 1));
+
+    const prompt = JSON.stringify(thisCase.model?.doStreamCalls[0]?.prompt);
+    const folded = JSON.stringify((foldIfTooLong.mock.calls as unknown[][])[0]);
+    for (const said of [prompt, folded]) {
+      expect(said).toContain("kept question");
+      expect(said).toContain("kept answer");
+      expect(said).toContain("broken question");
+      expect(said).not.toContain("lantern");
+    }
+  });
+
+  it("stays the user's stop when they stopped it", async () => {
+    await runAndStop([
+      { type: "text-start", id: "t1" },
+      { type: "text-delta", id: "t1", delta: "Half a sen" },
+      { type: "text-end", id: "t1" },
+      finishing("content-filter", 12),
+    ], "text-delta");
+
+    expect(stored().filter((p) => p.type === "failed")).toEqual([]);
+    expect(stored()).toContainEqual({ type: "interrupted" });
+  });
 });
 
 describe("a turn the user stopped", () => {

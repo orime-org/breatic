@@ -445,6 +445,7 @@
     "error": {
       "network": "网络错误",
       "turnFailed": "这条回复没能完成，可以再发送一次。",
+      "turnContentBlocked": "内容没有通过模型的审核，这一轮已停止，智能体之后不会再读到这一轮。{said, select, none {} other {模型的原话：「{said}」。}}请换个说法或换一个模型再试。",
       "turnTooLong": "这次要处理的内容太多，没能完成。可以缩小范围再试。"
     },
     "message": {

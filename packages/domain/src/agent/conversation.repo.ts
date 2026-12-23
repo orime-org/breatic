@@ -608,6 +608,19 @@ export async function nameIfUnnamed(id: string, title: string): Promise<string |
   return held?.title ?? null;
 }
 
+/**
+ * Take a conversation's name away, but only while it is this one: decided in
+ * the statement, as in {@link nameIfUnnamed}.
+ * @param id - Conversation UUID.
+ * @param title - The name to take away, as it was given.
+ */
+export async function dropTitle(id: string, title: string): Promise<void> {
+  await db
+    .update(conversations)
+    .set({ title: null, updatedAt: sql`${conversations.updatedAt}` })
+    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt), eq(conversations.title, cutTitle(title))));
+}
+
 /** What an edit of an Agent changes; a field left out stays as it is (inner#2250). */
 export interface ProfilePatch {
   title?: string | undefined;

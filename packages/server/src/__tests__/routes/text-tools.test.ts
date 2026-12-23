@@ -89,6 +89,7 @@ vi.mock("@breatic/domain", async () => {
         | ((event: Record<string, unknown>) => void)
         | undefined;
       return {
+        finishReason: Promise.resolve("stop"),
         fullStream: (async function* () {
           if (model.gate) await model.gate;
           ended?.({

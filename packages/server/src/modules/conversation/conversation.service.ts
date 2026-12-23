@@ -13,7 +13,7 @@ import { softDeleteConversation } from "@server/modules/conversation/conversatio
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
+import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t, wordsForTitle } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, RequestShapeError, type DbTx } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
@@ -230,6 +230,24 @@ export async function titleForTurn(
   // between the read above and this write. The repository decides in one
   // statement and says which; deciding here would leave the same gap again.
   return conversationRepo.nameIfUnnamed(conversationId, named);
+}
+
+/**
+ * Take back the name a conversation got from a turn the model's content
+ * review refused (inner#2472): the name goes out with every request. A name
+ * from anywhere else stays, and the next message names the conversation.
+ * @param conversationId - The conversation.
+ * @param turnIndex - The refused turn.
+ */
+export async function dropTitleOfTurn(conversationId: string, turnIndex: number): Promise<void> {
+  const { messages } = await messageRepo.getTurns(conversationId, { fromTurn: turnIndex, toTurn: turnIndex });
+  const parts = messages.find((message) => message.role === "user")?.parts ?? [];
+  const said = wordsForTitle(
+    parts.flatMap((part) => (part.type === "attachment" ? [part.chip] : [])),
+    parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(""),
+  );
+  const named = titleFromMessage(said, getAgentConfig().conversation_title_max_chars);
+  if (named !== null) await conversationRepo.dropTitle(conversationId, named);
 }
 
 /** What the new-Agent dialog chose; each may be left out (inner#2250). */

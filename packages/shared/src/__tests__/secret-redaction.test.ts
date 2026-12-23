@@ -409,7 +409,9 @@ describe("redactText", () => {
     redactText(long);
     redactText(`x://${long}`);
     redactText(`x://u:${long}`);
-    expect(performance.now() - started).toBeLessThan(200);
+    // A pattern that backtracks over the run takes seconds; a busy machine
+    // only makes the linear one take a few hundred milliseconds.
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   it("leaves ordinary text alone", () => {

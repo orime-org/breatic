@@ -15,10 +15,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelMessage } from "ai";
 import type * as CoreModule from "@breatic/core";
 import type { MessageData } from "@breatic/shared";
-import { prefixHash, replayRows, type RequestPrefix, type ReplayRow } from "@server/agent/history-replay.js";
+import { prefixHash, replayRows, withoutRefusedTurns, type RequestPrefix, type ReplayRow } from "@server/agent/history-replay.js";
 import { costPerTurn } from "@server/agent/request-size.js";
 import { measureMessages } from "@server/agent/payload-size.js";
-import { saying } from "../helpers/model-double.js";
+import { finishing, saying } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
 
 const addMessage = vi.fn(async (_id: string, _msg: Record<string, unknown>, _forModel?: unknown) => 3);
@@ -81,6 +81,7 @@ vi.mock("@server/modules/conversation/conversation-message.repo.js", () => ({
 vi.mock("@server/modules/conversation/conversation.service.js", () => ({
   getMessagesForLlm: async () => [],
   titleForTurn: vi.fn(async () => null),
+  dropTitleOfTurn: vi.fn(async () => undefined),
 }));
 vi.mock("@server/agent/turn-fold.js", () => ({ foldIfTooLong }));
 
@@ -205,6 +206,17 @@ describe("the resumed segment", () => {
     for await (const chunk of turn) void chunk;
     const kept = storedReply().forModel as unknown as { messages: ModelMessage[]; turnTokens: number };
     expect(kept.turnTokens).toBe(measureMessages(kept.messages));
+  });
+
+  it("is stored as refused under the turn that asked when the content filter ended it, so the whole turn is left out (inner#2472)", async () => {
+    modelSays.parts = [finishing("content-filter", 1)];
+    const turn = await runWithContext({ userId: "u1", conversationId: "c1", projectId: "p1" }, () =>
+      new MainAgent().answer("ask-1", { answers: [] }, 3, undefined, "UTC", {}),
+    );
+    for await (const chunk of turn) void chunk;
+    const reply = storedReply().message as unknown as MessageData;
+    expect(reply).toMatchObject({ turnIndex: 3, parts: [{ type: "failed", reason: "content_blocked" }] });
+    expect(withoutRefusedTurns([...pausedTurn(), reply])).toEqual([]);
   });
 
   it("is charged under a key of its own", async () => {
