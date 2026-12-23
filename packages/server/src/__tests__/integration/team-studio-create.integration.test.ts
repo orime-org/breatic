@@ -189,8 +189,8 @@ describe("createTeamStudio", () => {
   });
 
   it("tells the person what their own tier allows, not a number from the catalog", async () => {
-    // The refusal sentence used to carry the cap as literal text in all five
-    // languages ("the limit of 50 team studios"). That was true while the cap
+    // The refusal sentence used to carry the cap as literal text in every
+    // language ("the limit of 50 team studios"). That was true while the cap
     // was a constant; the moment it became per-tier the sentence was wrong for
     // every tier at once. This pins that the number reaching the user is the
     // one actually enforced on them.

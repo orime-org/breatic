@@ -96,6 +96,20 @@ export function documentCommentThreads(doc: Y.Doc): Y.Map<unknown> {
   return doc.getMap(DOCUMENT_COMMENTS_KEY);
 }
 
+/** The root that says which stored forms a document Space's body already uses. */
+const DOCUMENT_FORMAT_KEY = "format";
+
+/**
+ * Which stored forms a document Space's body already uses. `lineAlignment` is
+ * true once `left` and `right` name the side a line starts and ends at rather
+ * than a side of the screen (inner#2466).
+ * @param doc - The document Space's Y.Doc.
+ * @returns The map, created on first access.
+ */
+export function documentFormat(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap(DOCUMENT_FORMAT_KEY);
+}
+
 /** The root of a Motion Space document that holds its annotation threads (#1490). */
 const WEB_ANIMATION_ANNOTATIONS_KEY = "webAnimationAnnotationThreads";
 
@@ -170,6 +184,7 @@ export function encodeInitialSpaceContent(kind: SpaceType, timelineSettings?: Ti
     switch (kind) {
       case "document":
         documentBodyFragment(doc).insert(0, [buildInitialDocumentBlock()]);
+        documentFormat(doc).set("lineAlignment", true);
         return Y.encodeStateAsUpdate(doc);
       case "timeline":
         if (timelineSettings === undefined) throw new Error("Timeline creation settings are required");

@@ -23,6 +23,7 @@ import {
 } from "@breatic/domain";
 import {
   formatBytes,
+  getActiveLocale,
   paramValueAllowed,
   t,
   type ModelEntry,
@@ -143,7 +144,7 @@ async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest
     throw new AppError(400, t("server.mini_tool.sourceTooLong", { ...lengthLimitOf(maxSeconds), kind: spec.source }));
   }
   if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes) }));
+    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { size: formatBytes(maxBytes, getActiveLocale()) }));
   }
   if (!sourceContainerAllowed(declared, measured.mimeType)) {
     throw new AppError(400, t("server.mini_tool.sourceFormat", { formats: containersLabelOf(declared) }));

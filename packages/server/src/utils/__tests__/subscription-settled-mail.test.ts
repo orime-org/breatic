@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
-import { INTERFACE_LOCALE_CODES, membershipSubscriptionSettledProjection, t, type MembershipSubscriptionSettledNotice } from "@breatic/shared";
+import { directionOf, INTERFACE_LOCALE_CODES, membershipSubscriptionSettledProjection, t, type MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import { buildSubscriptionSettledMail } from "../notification-mail.js";
 
 loadLocales();
@@ -12,12 +12,23 @@ const notice: MembershipSubscriptionSettledNotice = {
   subscriptionSituation: "none", effectiveTier: "team", survivingSources: [{ kind: "manual", tier: "team", expiresAt: "2099-01-01T00:00:00.000Z" }],
 };
 
+/**
+ * A name as a mail in some language holds it: in one piece where the language
+ * reads right to left (inner#2466), as it is elsewhere.
+ * @param locale - The recipient's language.
+ * @param name - The name.
+ * @returns The name.
+ */
+function named(locale: string, name: string): string {
+  return directionOf(locale) === "rtl" ? `\u2068${name}\u2069` : name;
+}
+
 describe("subscription settlement mail uses the bell event", () => {
   it.each(INTERFACE_LOCALE_CODES)("renders the same fact projection in %s", async (locale) => {
     const expected = runWithLocale(locale, () => membershipSubscriptionSettledProjection(notice, t, (at) => `${new Date(at).toLocaleString(locale, { timeZone: "UTC" })} UTC`));
     const mail = await buildSubscriptionSettledMail({ locale, recipientEmail: "recipient@example.test", notice });
     expect(mail.to).toBe("recipient@example.test");
-    expect(mail.subject).toBe(`Breatic - ${expected.title}`);
+    expect(mail.subject).toBe(`Breatic - ${named(locale, expected.title)}`);
     expect(mail.text).toContain(expected.title);
     for (const line of expected.body) expect(mail.text).toContain(line);
     expect(mail.text).toContain(expected.body.join(" "));

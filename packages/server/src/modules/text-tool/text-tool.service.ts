@@ -12,8 +12,8 @@
 
 import { accountActivityRepo } from "@breatic/core";
 import {
+  englishNameOf,
   extractElementSchema,
-  INTERFACE_LOCALES,
   mergeExtractItems,
   mergeTarget,
   serializeCreditMicro,
@@ -67,11 +67,6 @@ const STILL_MISSING: Record<SettingKind, string> = {
   shot: "Do the shots above stop short of the end of this part? Answer with a single letter, Y or N.",
 };
 
-/** The interface languages a selection can be translated into, as the model reads them. */
-const TRANSLATE_TARGET_NAMES: ReadonlyMap<unknown, string> = new Map(
-  INTERFACE_LOCALES.map((locale) => [locale.code, locale.englishName]),
-);
-
 /**
  * Build the user message from tool params.
  *
@@ -94,7 +89,7 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
 
     // Tool-specific extras
     if (tool === "translate" && typeof params.language === "string") {
-      msg += `\nTranslate into: ${TRANSLATE_TARGET_NAMES.get(params.language)}`;
+      msg += `\nTranslate into: ${englishNameOf(params.language)}`;
     }
     if (tool === "rewrite" && params.style) {
       msg += `\nTarget style: ${params.style as string}`;

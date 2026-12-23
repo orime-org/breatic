@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadLocales, runWithLocale } from "@breatic/core";
-import { INTERFACE_LOCALE_CODES, t } from "@breatic/shared";
+import { directionOf, INTERFACE_LOCALE_CODES, t } from "@breatic/shared";
 import {
   buildProjectSignupInvitationMail,
   buildStudioSignupInvitationMail,
@@ -20,6 +20,17 @@ const TOKEN = "b".repeat(64);
 const LINK = `https://app.test/register?invite=${TOKEN}`;
 const LOCALES = INTERFACE_LOCALE_CODES;
 
+/**
+ * A name as a mail in some language holds it: in one piece where the language
+ * reads right to left (inner#2466), as it is elsewhere.
+ * @param locale - The recipient's language.
+ * @param name - The name.
+ * @returns The name.
+ */
+function named(locale: string, name: string): string {
+  return directionOf(locale) === "rtl" ? `\u2068${name}\u2069` : name;
+}
+
 beforeEach(() => {
   window.days = 3;
 });
@@ -35,7 +46,7 @@ describe("signup invitation mail", () => {
       inviteLink: LINK,
     });
     const subject = runWithLocale(locale, () => t("server.mail.project_signup_invite.subject", {
-      inviter: "Alice", project: "Launch",
+      inviter: named(locale, "Alice"), project: named(locale, "Launch"),
     }));
     const action = runWithLocale(locale, () => t("server.mail.project_signup_invite.action"));
     const expiry = runWithLocale(locale, () => t("server.mail.expiry.invitation", { days: 3 }));
@@ -62,7 +73,7 @@ describe("signup invitation mail", () => {
       inviteLink: LINK,
     });
     const subject = runWithLocale(locale, () => t("server.mail.studio_signup_invite.subject", {
-      inviter: "Alice", studio: "Creative Team",
+      inviter: named(locale, "Alice"), studio: named(locale, "Creative Team"),
     }));
     const action = runWithLocale(locale, () => t("server.mail.studio_signup_invite.action"));
     const expiry = runWithLocale(locale, () => t("server.mail.expiry.invitation", { days: 3 }));

@@ -10,7 +10,7 @@
  *
  * A role is a copy (design 5.5, 7, 10.4): an Agent the server makes on its
  * own gets the General template in the request's language, as
- * `Accept-Language` negotiates it, English when it names none of the five; one
+ * `Accept-Language` negotiates it, English when it names no interface language; one
  * made from the dialog keeps the text the dialog sent, untouched. The copy
  * stays as it is when the templates change, and editing one Agent's copy
  * changes no other Agent.

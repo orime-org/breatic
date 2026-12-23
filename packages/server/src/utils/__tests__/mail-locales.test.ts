@@ -39,7 +39,7 @@ import {
 } from "@server/utils/notification-mail.js";
 import { buildStorageQuotaExceededMail, escapeHtml, type RenderedMail } from "@breatic/domain";
 import { buildSignupCodeMail, buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
-import { INTERFACE_LOCALE_CODES, officialSiteLocale, t, type InterfaceLocale } from "@breatic/shared";
+import { directionOf, INTERFACE_LOCALE_CODES, officialSiteLocale, t, type InterfaceLocale } from "@breatic/shared";
 
 loadLocales();
 
@@ -57,6 +57,17 @@ const WITH_ACTION = [
   "studioInvite", "projectInvite", "studioTransfer", "projectTransfer",
   "roleUpgrade", "projectJoin", "passwordReset",
 ];
+
+/**
+ * A name as a mail in some language holds it: in one piece where the language
+ * reads right to left (inner#2466), as it is elsewhere.
+ * @param locale - The recipient's language.
+ * @param name - The name.
+ * @returns The name.
+ */
+function named(locale: string, name: string): string {
+  return directionOf(locale) === "rtl" ? `\u2068${name}\u2069` : name;
+}
 
 /**
  * Reads the `server.mail` subtree of one catalog.
@@ -186,7 +197,7 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
   });
 
   it("puts the links, bold names and roles where the catalog marks them", () => {
-    expect(mails.studioInvite!.html).toContain(`<strong>${ESCAPED}</strong>`);
+    expect(mails.studioInvite!.html).toContain(`<strong>${named(locale, ESCAPED)}</strong>`);
     // Each role as the member lists name it (inner#2384).
     const role = runWithLocale(locale, () => ({
       admin: t("studio.container.members.roleAdmin"),
@@ -195,7 +206,7 @@ describe.each(LOCALES)("every mail in %s", (locale) => {
     }));
     expect(mails.studioInvite!.html).toMatch(new RegExp(`<code[^>]*>${role.maintainer}</code>`));
     expect(mails.projectInvite!.html).toMatch(new RegExp(`<code[^>]*>${role.editor}</code>`));
-    expect(mails.roleUpgrade!.html).toContain(`<em>${ESCAPED}</em>`);
+    expect(mails.roleUpgrade!.html).toContain(`<em>${named(locale, ESCAPED)}</em>`);
     expect(mails.roleUpgrade!.html).toMatch(new RegExp(`<code[^>]*>${role.editor}</code>`));
     expect(mails.studioTransfer!.html).toMatch(new RegExp(`<code[^>]*>${role.admin}</code>`));
   });

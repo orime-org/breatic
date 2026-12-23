@@ -17,7 +17,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { decideClientIdentity, logger, closeAfterRefusal } from "@breatic/core";
-import { formatBytes, t } from "@breatic/shared";
+import { formatBytes, getActiveLocale, t } from "@breatic/shared";
 import { getRequestBodyLingerSeconds, getRequestBodyMaxBytes } from "@server/config/limits.js";
 import { readSessionCookie } from "@server/middleware/session-cookie.js";
 import { authService } from "@server/modules";
@@ -57,7 +57,7 @@ async function sessionUserId(c: Context): Promise<string | null> {
  */
 export function payloadTooLarge(c: Context, limitBytes: number): Response {
   return c.json(
-    { error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(limitBytes) }) } },
+    { error: { code: 413, message: t("server.error.payload_too_large", { limit: formatBytes(limitBytes, getActiveLocale()) }) } },
     413,
   );
 }

@@ -16,7 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import * as React from 'react';
-import { formatBytes, spaceContentDocName, type ProjectRole } from '@breatic/shared';
+import { spaceContentDocName, type ProjectRole } from '@breatic/shared';
 
 vi.mock('@hocuspocus/provider', async (importOriginal) =>
   (await import('@web/data/yjs/__tests__/helpers/doc-size-driver')).mockProviderModule(await importOriginal()),
@@ -50,6 +50,7 @@ import { getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import type { SocketState } from '@web/data/yjs/use-socket';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
+import { formatBytes } from '@web/lib/format-bytes';
 import {
   latestProvider,
   push,
@@ -334,5 +335,15 @@ describe('N-12 the figures are shared formatBytes', () => {
     renderOutlet('document');
     push(provider, fixture);
     expect(notice()!.textContent).toBe(sentenceFor(fixture, sentence));
+  });
+});
+
+describe('the figures on an Arabic page (inner#2466)', () => {
+  it('keep each size together with its unit', async () => {
+    await changeLocale('ar');
+    const provider = open('document');
+    renderOutlet('document');
+    push(provider, P_WARNING);
+    expect(notice()!.textContent!.split(/\u2068[\d.]+ [KMGT]iB\u2069/)).toHaveLength(3);
   });
 });

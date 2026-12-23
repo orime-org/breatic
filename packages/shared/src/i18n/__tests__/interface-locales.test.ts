@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   directionOf,
+  englishNameOf,
   INTERFACE_LOCALE_CODES,
   INTERFACE_LOCALES,
   matchInterfaceLocale,
@@ -71,6 +72,23 @@ describe("directionOf", () => {
   ])("gives left to right for %j, which is not listed", (locale) => {
     expect(directionOf(locale)).toBe("ltr");
   });
+});
+
+// The name a model reads a language by: translation and media understanding ask for the same one.
+describe("englishNameOf", () => {
+  it("gives every interface language the English name the list has for it", () => {
+    expect(INTERFACE_LOCALE_CODES.map((code) => [code, englishNameOf(code)])).toEqual(
+      INTERFACE_LOCALES.map(({ code, englishName }) => [code, englishName]),
+    );
+    expect(englishNameOf("pt-BR")).toBe("Brazilian Portuguese");
+  });
+
+  it.each([["nl"], ["pt"], ["EN"], [""], ["constructor"], ["__proto__"], [undefined], [null], [7], [{ code: "en" }], [["en"]]])(
+    "gives nothing for %j, which is no code of the list",
+    (code) => {
+      expect(englishNameOf(code)).toBeUndefined();
+    },
+  );
 });
 
 describe("matchInterfaceLocale", () => {

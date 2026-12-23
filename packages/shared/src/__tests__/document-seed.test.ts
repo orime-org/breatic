@@ -15,8 +15,9 @@ import * as Y from "yjs";
 
 import {
   documentBodyFragment,
+  documentFormat,
   encodeInitialSpaceContent,
-} from "@shared/document-body.js";
+} from "@shared/index.js";
 
 describe("Space content seeds", () => {
   it.each(["canvas", "timeline"] as const)(
@@ -68,5 +69,24 @@ describe("Space content seeds", () => {
       "blockGroup",
       "blockContainer",
     ]);
+  });
+
+  // inner#2466: a new line's `left` already means the side the line starts at,
+  // so collab must never convert a document that starts out this way.
+  it("marks a document as storing alignment by the line's own direction", () => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, encodeInitialSpaceContent("document"));
+    expect(documentFormat(doc).get("lineAlignment")).toBe(true);
+    expect(doc.getMap("format").toJSON()).toEqual({ lineAlignment: true });
+    doc.destroy();
+  });
+
+  it.each(["canvas", "timeline", "3d", "web_animation"] as const)("writes no such mark into a %s", (kind) => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, encodeInitialSpaceContent(kind, kind === "timeline"
+      ? { width: 1920, height: 1080, fps: { num: 24, den: 1 } }
+      : undefined));
+    expect(doc.share.has("format")).toBe(false);
+    doc.destroy();
   });
 });

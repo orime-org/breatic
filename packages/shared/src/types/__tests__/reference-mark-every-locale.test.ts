@@ -5,7 +5,7 @@
  * A reference mark a collaborator wrote in another language is read back to
  * its bare label even when that language's full catalog was never downloaded
  * (breatic#1374): the web app registers English in full and the reference
- * wording of the other four through the every-locale table.
+ * wording of the others through the every-locale table.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

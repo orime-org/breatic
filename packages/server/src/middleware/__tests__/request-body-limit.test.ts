@@ -280,3 +280,23 @@ describe("T13: the payload_too_large copy", () => {
     expect(await res.json()).toEqual({ error: { code: 413, message: zh } });
   });
 });
+
+// inner#2466: the limit is written as the user's language writes a number.
+describe("the limit named to the user", () => {
+  it.each([
+    ["en", "1.5 MiB"],
+    ["de", "1,5 MiB"],
+    ["fr", "1,5 MiB"],
+    ["ar", "\u20681.5 MiB\u2069"],
+  ])("is written in %s", async (locale, limit) => {
+    const { payloadTooLarge } = await import("@server/middleware/request-body-limit.js");
+    const app = new Hono();
+    app.get("/x", (c) => payloadTooLarge(c, 1_572_864));
+    const { message, sentence } = await runWithLocale(locale, async () => {
+      const body = (await (await app.request("/x")).json()) as { error: { message: string } };
+      return { message: body.error.message, sentence: t("server.error.payload_too_large", { limit }) };
+    });
+    expect(message).toBe(sentence);
+    expect(message).toContain(limit);
+  });
+});

@@ -27,7 +27,7 @@ vi.mock("ai", async (importOriginal) => ({
 import postgres from "postgres";
 import { ConflictError, initCore } from "@breatic/core";
 import { nameCollationFor } from "@breatic/domain";
-import type { StudioProjectSort } from "@breatic/shared";
+import { INTERFACE_LOCALE_CODES, type StudioProjectSort } from "@breatic/shared";
 import * as projectService from "@server/modules/project/project.service.js";
 
 try {
@@ -240,14 +240,15 @@ describe("studio project list — every page together is the sorted list, once e
   });
 
   it("names only collations the database has, one for each interface language that has its own", async () => {
-    const locales = ["en", "zh-CN", "zh-TW", "ja", "ko", "es", "pt-BR", "de", "fr", "ar", "ru", "uk", "tr", "th"];
     const rows = await sql<{ collname: string }[]>`
-      SELECT DISTINCT collname FROM pg_collation WHERE collname = ANY(${locales.map(nameCollationFor)})
+      SELECT DISTINCT collname FROM pg_collation WHERE collname = ANY(${INTERFACE_LOCALE_CODES.map(nameCollationFor)})
     `;
-    expect(rows.map((r) => r.collname).sort()).toEqual([
-      "ar-x-icu", "de-x-icu", "es-x-icu", "fr-x-icu", "ja-x-icu", "ko-x-icu", "pt-BR-x-icu", "ru-x-icu",
-      "th-x-icu", "tr-x-icu", "uk-x-icu", "und-x-icu", "zh-Hans-x-icu", "zh-Hant-x-icu",
-    ]);
+    expect(rows.map((r) => r.collname).sort()).toEqual(INTERFACE_LOCALE_CODES.map(nameCollationFor).sort());
+  });
+
+  it("gives every interface language but English a collation of its own", () => {
+    expect(INTERFACE_LOCALE_CODES.filter((locale) => nameCollationFor(locale) === "und-x-icu")).toEqual(["en"]);
+    expect(new Set(INTERFACE_LOCALE_CODES.map(nameCollationFor)).size).toBe(INTERFACE_LOCALE_CODES.length);
   });
 
   it("sorts names by the Turkish alphabet for a Turkish user", async () => {

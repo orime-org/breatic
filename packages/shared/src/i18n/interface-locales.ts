@@ -51,6 +51,15 @@ export function directionOf(locale: string): "ltr" | "rtl" {
   return listed?.dir ?? "ltr";
 }
 
+/**
+ * The English name of an interface language, as a model reads it.
+ * @param code - The language's code.
+ * @returns The name, or undefined for a code not in the list.
+ */
+export function englishNameOf(code: unknown): string | undefined {
+  return INTERFACE_LOCALES.find((entry) => entry.code === code)?.englishName;
+}
+
 /** The regions that write Chinese in traditional characters. */
 const TRADITIONAL_REGIONS: ReadonlySet<string> = new Set(["TW", "HK", "MO"]);
 

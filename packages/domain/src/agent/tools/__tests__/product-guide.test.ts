@@ -591,7 +591,7 @@ describe("what the guide says", () => {
     // The pill falls back to this word when the model has no values to show,
     // so a user with such a model sees it on screen.
     expect(webSource("spaces/canvas/generate/RatioResolutionPicker.tsx")).toContain(
-      ".join(' · ') || t('canvas.generatePanel.imageParams')",
+      ") || t('canvas.generatePanel.imageParams')",
     );
     expect(section("Inside the generation panel")).toContain(
       `On the picture panel a model with no settings shows the pill as "${t("canvas.generatePanel.imageParams")}"`,

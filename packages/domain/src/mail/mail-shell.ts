@@ -22,7 +22,7 @@
 
 import mjml2html from "mjml";
 import { getMailLayout, runWithLocale, type SendMailOptions } from "@breatic/core";
-import { directionOf, officialSiteLocale, t, tRich } from "@breatic/shared";
+import { directionOf, isolate, officialSiteLocale, t, tRich } from "@breatic/shared";
 
 const BRAND = "Breatic";
 const SLOGAN = "Create Freely. Collaborate Better";
@@ -108,14 +108,34 @@ interface RenderedPieces {
   notice: string;
 }
 
+/** The placeholders a message reads to pick its words by, which are never shown. */
+const SELECTORS: ReadonlySet<string> = new Set(["role"]);
+
+/**
+ * A message's placeholders, each name kept in one piece in a language that
+ * runs right to left.
+ * @param message - The key and its placeholders.
+ * @param locale - The recipient's language.
+ * @returns The placeholders.
+ */
+function placeholders(message: MailMessage, locale: string): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(message.params ?? {}).map(([name, value]) => [
+      name,
+      typeof value === "string" && !SELECTORS.has(name) ? isolate(value, locale) : value,
+    ]),
+  );
+}
+
 /**
  * Render a catalog message as HTML in the current locale.
  * @param message - The key and its placeholders.
+ * @param locale - The recipient's language.
  * @returns The HTML fragment.
  */
-function toHtml(message: MailMessage): string {
+function toHtml(message: MailMessage, locale: string): string {
   const escaped = Object.fromEntries(
-    Object.entries(message.params ?? {}).map(([name, value]) => [
+    Object.entries(placeholders(message, locale)).map(([name, value]) => [
       name,
       typeof value === "string" ? escapeHtml(value) : value,
     ]),
@@ -132,16 +152,17 @@ function toHtml(message: MailMessage): string {
 /**
  * Render a catalog message as plain text in the current locale.
  * @param message - The key and its placeholders.
+ * @param locale - The recipient's language.
  * @returns The text, with the catalog's tags dropped and names as typed.
  */
-function toText(message: MailMessage): string {
+function toText(message: MailMessage, locale: string): string {
   /**
    * Keep a tag's content and drop the tag.
    * @param chunks - The tag's rendered content.
    * @returns The content as plain text.
    */
   const plain = (chunks: string[]): string => chunks.join("");
-  return tRich(message.key, message.params ?? {}, { b: plain, code: plain, em: plain, mailto: plain });
+  return tRich(message.key, placeholders(message, locale), { b: plain, code: plain, em: plain, mailto: plain });
 }
 
 /**
@@ -174,17 +195,17 @@ function renderPieces(locale: string, spec: MailSpec): RenderedPieces {
   const pages = officialSiteLocale(locale);
   const site = pages === siteRootLocale ? siteUrl : `${siteUrl}/${pages}`;
   const manualUrl = `${site}/tutorials/`;
-  const heading = t(spec.subject.key, spec.subject.params);
+  const heading = t(spec.subject.key, placeholders(spec.subject, locale));
   return {
     subject: `${BRAND} - ${heading}`,
     heading,
-    bodyHtml: spec.body.map(toHtml).join(""),
-    bodyText: spec.body.map(toText).join(""),
-    previewText: spec.body[0] ? toText(spec.body[0]) : "",
-    actionLabelHtml: spec.action ? toHtml(spec.action.label) : "",
-    actionLabelText: spec.action ? toText(spec.action.label) : "",
-    noteHtml: spec.note ? toHtml(spec.note) : "",
-    noteText: spec.note ? toText(spec.note) : "",
+    bodyHtml: spec.body.map((message) => toHtml(message, locale)).join(""),
+    bodyText: spec.body.map((message) => toText(message, locale)).join(""),
+    previewText: spec.body[0] ? toText(spec.body[0], locale) : "",
+    actionLabelHtml: spec.action ? toHtml(spec.action.label, locale) : "",
+    actionLabelText: spec.action ? toText(spec.action.label, locale) : "",
+    noteHtml: spec.note ? toHtml(spec.note, locale) : "",
+    noteText: spec.note ? toText(spec.note, locale) : "",
     helpHtml: tRich("server.mail.help", { email: escapeHtml(contactEmail) }, {
       manual: (chunks) => footerLink(chunks.join(""), manualUrl),
       contact: (chunks) => footerLink(chunks.join(""), `mailto:${contactEmail}`),
