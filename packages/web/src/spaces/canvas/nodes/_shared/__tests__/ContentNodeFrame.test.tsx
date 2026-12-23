@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 import { ContentNodeFrame } from '@web/spaces/canvas/nodes/_shared/ContentNodeFrame';
+import { NodeScaleContext } from '@web/spaces/canvas/nodes/_shared/node-scale';
 
 describe('ContentNodeFrame', () => {
   // #1449: the frame renders the name header (not the modality body), so it must
@@ -30,28 +31,49 @@ describe('ContentNodeFrame', () => {
     );
   });
 
-  // #1616: image/video nodes show their pixel resolution in a badge mirroring
-  // the name header. The badge is its OWN corner anchor pinned to the card's
-  // top-RIGHT (origin-bottom-right), so it stays glued to the right corner at
-  // every zoom — a full-width justify-between row drifted the badge off-corner
-  // (mid-card above 100%, past the right edge below 100%).
-  it('resolution present + idle: badge is a top-right corner anchor', () => {
+  // #1616: image/video nodes show their pixel resolution at the card's top-right, on the name's line. The line is as
+  // wide as the card at every zoom, so the size keeps to the right corner; one that does not fit beside the name wraps
+  // to a second line, which is clipped away, so the two are never drawn over each other (inner#2467).
+  it.each([[1, '100%'], [2, '50%'], [0.5, '200%']])('puts the size at the end of a line as wide as the card, at counter-scale %s', (scale, width) => {
     render(
-      <ContentNodeFrame
-        modality='image'
-        name='Hero'
-        resolution={{ width: 1920, height: 1080 }}
-      >
-        <div />
-      </ContentNodeFrame>,
+      <NodeScaleContext.Provider value={scale}>
+        <ContentNodeFrame modality='image' name='Hero' resolution={{ width: 1920, height: 1080 }}>
+          <div />
+        </ContentNodeFrame>
+      </NodeScaleContext.Provider>,
     );
     const badge = screen.getByTestId('node-resolution-badge');
     expect(badge).toHaveTextContent('1920×1080');
-    const anchor = screen.getByTestId('node-resolution-anchor');
-    expect(anchor).toContainElement(badge);
-    expect(anchor).toHaveClass('bottom-full');
-    expect(anchor).toHaveClass('right-0');
-    expect(anchor).toHaveClass('origin-bottom-right');
+    const anchor = screen.getByTestId('node-header-anchor');
+    expect(anchor).toHaveClass('absolute', 'bottom-full', 'left-0', 'origin-bottom-left');
+    expect(anchor.style.width).toBe(width);
+    const line = screen.getByTestId('node-label-line');
+    expect(anchor).toContainElement(line);
+    expect(line).toContainElement(screen.getByTestId('node-header'));
+    expect(line).toContainElement(badge);
+    expect(line).toHaveClass('flex-wrap', 'overflow-y-clip', 'h-4');
+  });
+
+  it('wraps the size away before a badge that says more, the name first on the line', () => {
+    render(
+      <ContentNodeFrame modality='video' name='Hero' resolution={{ width: 1920, height: 1080 }} headerBadge={<span data-testid='days'>3 days left</span>}>
+        <div />
+      </ContentNodeFrame>,
+    );
+    const [name, days, size] = [...screen.getByTestId('node-label-line').children];
+    expect(name).toContainElement(screen.getByTestId('node-header'));
+    expect(days).toContainElement(screen.getByTestId('days'));
+    expect(size).toContainElement(screen.getByTestId('node-resolution-badge'));
+  });
+
+  it('takes no press between the name and the size, which belongs to the canvas', () => {
+    render(
+      <ContentNodeFrame modality='image' name='Hero' resolution={{ width: 1920, height: 1080 }}>
+        <div />
+      </ContentNodeFrame>,
+    );
+    expect(screen.getByTestId('node-header-anchor')).toHaveClass('pointer-events-none');
+    for (const label of screen.getByTestId('node-label-line').children) expect(label).toHaveClass('pointer-events-auto');
   });
 
   it('no resolution: no badge is rendered (empty / unloaded state)', () => {

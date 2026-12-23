@@ -94,18 +94,10 @@ export function ContentNodeFrame({
   // the card alone, which centres the wrapper's Left/Right connection handles on
   // the card body. The bottom padding is the (constant) gap to the card.
   //
-  // The resolution badge (image/video only) is a MIRROR anchor pinned to the
-  // card's top-RIGHT, counter-scaled from `origin-bottom-right` so it stays
-  // glued to the card's right corner at every zoom. It must be its OWN
-  // corner-pinned anchor, NOT a right item in a full-width row: a full-width row
-  // has a constant screen width while the card's screen width scales with zoom,
-  // so at >100% the badge would land mid-card and at <100% it would spill past
-  // the right edge (#1616).
-  // At 100% the name is stopped short of the badge (`sharesLine` below). Below
-  // 100% the two constant-size labels can still overlap, because the card
-  // shrinks under them while they do not; that is accepted (user, 2026-07-06)
-  // — low zoom is for overview / moving nodes, not editing, so a corner-pinned
-  // badge matters more than the overlap.
+  // The resolution badge (image/video only) sits at the other end of the same line, which is exactly as wide as the
+  // card on screen at every zoom, so the badge keeps to the card's right corner (#1616). Both labels hold their screen
+  // size while the card shrinks under them, so below some zoom they no longer fit side by side: the line then wraps the
+  // size onto a second one and clips it away, and the name, which tells nodes apart, stays whole (inner#2467).
   const occupants = React.useContext(NodeOccupantsContext);
   const badgeShown = resolution !== undefined || headerBadge !== undefined;
   const t = useTranslation();
@@ -118,37 +110,34 @@ export function ContentNodeFrame({
     <div className='group/media relative'>
       <ZoomCounterScaled
         testId='node-header-anchor'
-        className='absolute bottom-full left-0 origin-bottom-left pb-1'
+        // The line's empty middle belongs to the canvas; its labels take the pointer back.
+        className='pointer-events-none absolute bottom-full left-0 origin-bottom-left pb-1'
+        spans
       >
         {/* Inside this anchor, not on the render root: the root's top edge is
             the card's top edge, so an `absolute bottom-full` row hung there
             lands on the same line as the name (measured 2026-08-25). The 4px
             inset matches `NodeHeader`'s own `px-1`. */}
         <NodeOccupantTags userIds={occupants} indentPx={4} />
-        <NodeHeader
-          modality={modality}
-          name={name}
-          selected={selected}
-          locked={locked}
-          onRename={onRename}
-          sharesLine={badgeShown}
-        />
-      </ZoomCounterScaled>
-      {badgeShown && (
-        <ZoomCounterScaled
-          testId='node-resolution-anchor'
-          className='absolute bottom-full right-0 flex origin-bottom-right items-center gap-1 pb-1'
-        >
-          {headerBadge}
-          {resolution && (
-            <NodeResolutionBadge
-              width={resolution.width}
-              height={resolution.height}
+        <div data-testid='node-label-line' className='flex h-4 flex-wrap justify-end gap-x-1 overflow-y-clip'>
+          <div className='pointer-events-auto mr-auto shrink-0'>
+            <NodeHeader
+              modality={modality}
+              name={name}
               selected={selected}
+              locked={locked}
+              onRename={onRename}
+              sharesLine={badgeShown}
             />
+          </div>
+          {headerBadge === undefined ? null : <div className='pointer-events-auto shrink-0'>{headerBadge}</div>}
+          {resolution === undefined ? null : (
+            <div className='pointer-events-auto shrink-0'>
+              <NodeResolutionBadge width={resolution.width} height={resolution.height} selected={selected} />
+            </div>
           )}
-        </ZoomCounterScaled>
-      )}
+        </div>
+      </ZoomCounterScaled>
       {!badgeShown && cornerAction ? (
         <ZoomCounterScaled
           testId='node-corner-anchor'
