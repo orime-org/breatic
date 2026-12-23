@@ -46,22 +46,22 @@ export interface RecordingSinks {
 /**
  * Open a microphone, asking the user to allow it where that was not settled.
  * @param ask - What to open.
- * @param ask.micId - The microphone, used when it is there; null for the browser's own choice.
+ * @param ask.micId - The microphone; null, or one no longer there, for the browser's own choice.
  * @param ask.denoise - Whether the browser cleans up a voice: noise, echo and level.
  * @returns The open stream.
  * @throws {DOMException} When the browser refuses, finds none or cannot open it.
  * @throws {TypeError} When the page may not use microphones at all.
  */
 export async function openMicrophone({ micId, denoise }: { micId: string | null; denoise: boolean }): Promise<MediaStream> {
-  return navigator.mediaDevices.getUserMedia({
-    audio: {
-      ...(micId !== null && { deviceId: { ideal: micId } }),
-      channelCount: { ideal: 1 },
-      noiseSuppression: denoise,
-      echoCancellation: denoise,
-      autoGainControl: denoise,
-    },
-  });
+  const audio = { channelCount: { ideal: 1 }, noiseSuppression: denoise, echoCancellation: denoise, autoGainControl: denoise };
+  if (micId === null) return navigator.mediaDevices.getUserMedia({ audio });
+  try {
+    // Chrome opens its own default whatever an `ideal` deviceId names.
+    return await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: micId }, ...audio } });
+  } catch (err) {
+    if ((err as { name?: unknown }).name !== 'OverconstrainedError') throw err;
+    return navigator.mediaDevices.getUserMedia({ audio });
+  }
 }
 
 /**
@@ -84,7 +84,8 @@ export async function listMicrophones(): Promise<Microphone[]> {
   return devices.filter((device) => device.kind === 'audioinput' && device.deviceId !== '').map((device) => ({ id: device.deviceId, label: device.label }));
 }
 
-type RecorderLibrary = typeof import('extendable-media-recorder');
+/** The recording library, once it is loaded. */
+export type RecorderLibrary = typeof import('extendable-media-recorder');
 
 let library: Promise<RecorderLibrary> | undefined;
 
@@ -105,13 +106,14 @@ export function loadRecorder(): Promise<RecorderLibrary> {
 
 /**
  * Start recording a microphone.
+ * @param library - The recording library.
+ * @param library.MediaRecorder - Its recorder.
  * @param stream - The open microphone.
  * @param sinks - What hears how it goes.
  * @returns The recorder.
- * @throws {Error} When the library cannot be loaded or refuses the stream.
+ * @throws {Error} When the library refuses the stream.
  */
-export async function startRecording(stream: MediaStream, sinks: RecordingSinks): Promise<ActiveRecording> {
-  const { MediaRecorder } = await loadRecorder();
+export function startRecording({ MediaRecorder }: Pick<RecorderLibrary, 'MediaRecorder'>, stream: MediaStream, sinks: RecordingSinks): ActiveRecording {
   const recorder = new MediaRecorder(stream, { mimeType: 'audio/wav' });
   const chunks: Blob[] = [];
   let bytes = 0;
@@ -133,6 +135,8 @@ export async function startRecording(stream: MediaStream, sinks: RecordingSinks)
     void byteRate.then((rate) => sinks.onElapsed(dataBytes / rate));
   });
   recorder.addEventListener('error', sinks.onBroken);
+  // Heard from the start: a recorder whose microphone goes away or that fails stops by itself, its last chunk just before.
+  const stopped = new Promise<void>((resolve) => { recorder.addEventListener('stop', () => resolve()); });
   recorder.start(TIMESLICE_MS);
   watch();
 
@@ -145,17 +149,13 @@ export async function startRecording(stream: MediaStream, sinks: RecordingSinks)
       recorder.resume();
       watch();
     },
-    stop: () =>
-      new Promise((resolve) => {
-        clearTimeout(silence);
-        const giveUp = setTimeout(() => resolve(chunks), RECORDER_SILENT_MS);
-        recorder.addEventListener('stop', () => {
-          clearTimeout(giveUp);
-          resolve(chunks);
-        });
-        // One that stopped by itself has handed over what it had.
-        if (recorder.state === 'inactive') resolve(chunks);
-        else recorder.stop();
-      }),
+    stop: async () => {
+      clearTimeout(silence);
+      recorder.stop();
+      let giveUp: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([stopped, new Promise<void>((resolve) => { giveUp = setTimeout(resolve, RECORDER_SILENT_MS); })]);
+      clearTimeout(giveUp);
+      return chunks;
+    },
   };
 }

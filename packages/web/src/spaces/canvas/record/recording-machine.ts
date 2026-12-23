@@ -62,10 +62,11 @@ export function initialRecording(start: Pick<RecordingState, 'micId' | 'denoise'
  */
 export function stepRecording(s: RecordingState, event: RecordingEvent): RecordingState {
   if (event.type === 'gone') return s.phase === 'closed' ? s : { ...s, phase: 'closed' };
-  // A recorder that failed after giving something leaves a recording to keep.
   if (event.type === 'broken') {
-    const taking = s.phase === 'recording' || s.phase === 'paused' || s.phase === 'review';
-    return taking && s.elapsed === 0 ? { ...s, phase: 'blocked', reason: 'unavailable', note: null } : s;
+    const live = s.phase === 'recording' || s.phase === 'paused';
+    if (s.elapsed === 0 && (live || s.phase === 'review')) return { ...s, phase: 'blocked', reason: 'unavailable', note: null };
+    // A recorder that failed after giving something leaves a recording to keep.
+    return live ? { ...s, phase: 'review', note: 'unplugged' } : s;
   }
   switch (s.phase) {
     case 'requesting':
@@ -74,6 +75,7 @@ export function stepRecording(s: RecordingState, event: RecordingEvent): Recordi
       if (event.type === 'unplug') return { ...s, phase: 'blocked', reason: 'missing' };
       return s;
     case 'blocked':
+      if (event.type === 'device') return { ...s, phase: 'requesting', reason: null, micId: event.micId };
       return event.type === 'retry' ? { ...s, phase: 'requesting', reason: null } : s;
     case 'ready':
       if (event.type === 'device') return { ...s, phase: 'requesting', micId: event.micId };

@@ -19,7 +19,7 @@ import { t } from '@breatic/shared';
 import { canvasApi } from '@web/data/api';
 import { formatLocalDay } from '@web/lib/format-day';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
-import { listMicrophones, loadRecorder, micFailureOf, openMicrophone, startRecording, type ActiveRecording, type Microphone } from '@web/spaces/canvas/record/recorder';
+import { listMicrophones, loadRecorder, micFailureOf, openMicrophone, startRecording, type ActiveRecording, type Microphone, type RecorderLibrary } from '@web/spaces/canvas/record/recorder';
 import { initialRecording, recordingHoldOf, stepRecording, type RecordingEvent, type RecordingPhase, type RecordingState } from '@web/spaces/canvas/record/recording-machine';
 import { wavTake, type RecordingTake } from '@web/spaces/canvas/record/wav-take';
 import { startUploadIntoNode, type UploadTarget } from '@web/spaces/canvas/upload-into-node';
@@ -101,7 +101,9 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   }));
   /** Which ask for the microphone is the current one; an answer to an earlier one is let go. */
   let asked = 0;
-  let recorder: { work: Promise<ActiveRecording>; active: ActiveRecording | null } | null = null;
+  /** Set once the panel has it, which is before anything can be recorded. */
+  let library: RecorderLibrary | null = null;
+  let recorder: ActiveRecording | null = null;
   let countdown: ReturnType<typeof setInterval> | undefined;
   let leave: (() => void) | null = null;
 
@@ -161,9 +163,9 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
      * @returns True while it is.
      */
     const current = (): boolean => mine === asked && phase() === 'requesting';
-    const library = loadRecorder();
+    const loading = loadRecorder();
     // Its failure is read once the microphone has answered.
-    library.catch(() => undefined);
+    loading.catch(() => undefined);
     try {
       const stream = await openMicrophone({ micId, denoise });
       if (!current()) {
@@ -173,10 +175,9 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
       const [track] = stream.getAudioTracks();
       track?.addEventListener('ended', onEnded);
       store.setState({ stream });
-      await library;
+      library = await loading;
       if (!current()) return;
       dispatch({ type: 'granted', micId: track?.getSettings().deviceId ?? micId });
-      readMicrophones();
     } catch (err) {
       if (!current()) return;
       console.warn('recording could not be set up', err);
@@ -187,30 +188,22 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   /** Start the recorder on the open microphone. */
   const beginRecorder = (): void => {
     const { stream, maxSeconds } = store.getState();
-    if (stream === null) return;
+    if (stream === null || library === null) return;
     if (maxSeconds === null) readLimit();
-    /**
-     * The recorder failed: what it had already given is kept.
-     * @returns Nothing.
-     */
-    const onBroken = (): void => dispatch({ type: store.getState().recording.elapsed > 0 ? 'unplug' : 'broken' });
-    const mine: NonNullable<typeof recorder> = {
-      active: null,
-      work: startRecording(stream, { onElapsed: (elapsed) => dispatch({ type: 'tick', elapsed, max: store.getState().maxSeconds }), onBroken }),
-    };
-    recorder = mine;
-    mine.work.then((active) => {
-      mine.active = active;
-      if (phase() === 'paused') active.pause();
-    }, (err: unknown) => {
+    try {
+      recorder = startRecording(library, stream, {
+        onElapsed: (elapsed) => dispatch({ type: 'tick', elapsed, max: store.getState().maxSeconds }),
+        onBroken: () => dispatch({ type: 'broken' }),
+      });
+    } catch (err) {
       console.warn('recorder could not start', err);
-      onBroken();
-    });
+      dispatch({ type: 'broken' });
+    }
   };
 
   /** Stop the recorder and let go of the microphone, whatever it recorded. */
   const abandon = (): void => {
-    void recorder?.work.then((active) => active.stop()).catch(() => undefined);
+    void recorder?.stop().catch(() => undefined);
     recorder = null;
     release(detachMicrophone());
   };
@@ -219,7 +212,7 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   const finish = async (): Promise<void> => {
     const mine = recorder;
     const stream = detachMicrophone();
-    const chunks = await mine?.work.then((active) => active.stop()).catch(() => undefined);
+    const chunks = await mine?.stop().catch(() => undefined);
     release(stream);
     const take = await wavTake(chunks ?? [], recordingFileName());
     // Recorded again, or closed, before the file was made.
@@ -265,11 +258,14 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
       recorder = null;
       dropTake();
       void askForMicrophone();
-    } else if (to === 'blocked') abandon();
-    else if (to === 'countdown') countdown = setInterval(() => dispatch({ type: 'second' }), 1000);
+    } else if (to === 'blocked' || to === 'ready') {
+      // The list is offered in both, and the browser gives the names once one was allowed.
+      readMicrophones();
+      if (to === 'blocked') abandon();
+    } else if (to === 'countdown') countdown = setInterval(() => dispatch({ type: 'second' }), 1000);
     else if (to === 'recording' && from === 'countdown') beginRecorder();
-    else if (to === 'recording') recorder?.active?.resume();
-    else if (to === 'paused') recorder?.active?.pause();
+    else if (to === 'recording') recorder?.resume();
+    else if (to === 'paused') recorder?.pause();
     else if (to === 'review' && from !== 'using') void finish();
     else if (to === 'using') send();
     else if (to === 'closed') {

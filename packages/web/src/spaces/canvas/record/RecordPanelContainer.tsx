@@ -242,16 +242,17 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
         testId='record-panel'
       >
         <div className='flex flex-col gap-2.5 px-3 pb-2.5'>
+          {/* Another microphone may open where this one does not. */}
+          {setup || live || (reason === 'unavailable' && microphones.length > 0) ? (
+            <MicrophonePicker microphones={microphones} value={recording.micId} disabled={phase !== 'ready' && phase !== 'blocked'} onPick={controller.setMicrophone} />
+          ) : null}
           {phase === 'blocked' && reason !== null ? <Blocked reason={reason} /> : null}
           {setup || live ? (
-            <>
-              <MicrophonePicker microphones={microphones} value={recording.micId} disabled={phase !== 'ready'} onPick={controller.setMicrophone} />
-              <div className={cn(WAVE_BOX, 'flex items-center justify-center')}>
-                {phase === 'requesting' ? <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Loader2 className='size-3.5 animate-spin' aria-hidden='true' />{t('canvas.record.opening')}</span> : null}
-                {phase === 'countdown' ? <span data-testid='record-count' className='text-3xl font-semibold tabular-nums'>{recording.count}</span> : null}
-                {stream !== null && (phase === 'ready' || live) ? <LiveWaveform stream={stream} dimmed={phase === 'paused'} /> : null}
-              </div>
-            </>
+            <div className={cn(WAVE_BOX, 'flex items-center justify-center')}>
+              {phase === 'requesting' ? <span className='flex items-center gap-1.5 text-xs text-muted-foreground'><Loader2 className='size-3.5 animate-spin' aria-hidden='true' />{t('canvas.record.opening')}</span> : null}
+              {phase === 'countdown' ? <span data-testid='record-count' className='text-3xl font-semibold tabular-nums'>{recording.count}</span> : null}
+              {stream !== null && (phase === 'ready' || live) ? <LiveWaveform stream={stream} dimmed={phase === 'paused'} /> : null}
+            </div>
           ) : null}
           {setup ? (
             <ParamToggleRow

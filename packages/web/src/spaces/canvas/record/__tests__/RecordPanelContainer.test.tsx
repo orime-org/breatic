@@ -123,6 +123,21 @@ describe('a microphone that cannot be opened', () => {
     fireEvent.click(button(words.retry));
     expect(press.retry).toHaveBeenCalledOnce();
   });
+
+  it('offers the other microphones when this one will not open', () => {
+    open({ phase: 'blocked', reason: 'unavailable' }, { stream: null });
+    expect(screen.getByTestId('record-microphone')).toBeEnabled();
+    expect(screen.getByTestId('record-microphone')).toHaveTextContent('Desk mic');
+  });
+
+  it.each([
+    ['none is known', { reason: 'unavailable' }, []],
+    ['none may be used', { reason: 'denied' }, undefined],
+    ['there is none', { reason: 'missing' }, undefined],
+  ] as const)('offers no microphone when %s', (_name, { reason }, microphones) => {
+    open({ phase: 'blocked', reason }, { stream: null, ...(microphones !== undefined && { microphones: [...microphones] }) });
+    expect(screen.queryByTestId('record-microphone')).toBeNull();
+  });
 });
 
 describe('a recording library that was not loaded', () => {

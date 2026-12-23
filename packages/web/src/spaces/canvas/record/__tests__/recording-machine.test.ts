@@ -51,7 +51,7 @@ const TABLE: Record<RecordingPhase, Partial<Record<RecordingEvent['type'], Parti
     unplug: { phase: 'blocked', reason: 'missing' },
     gone: { phase: 'closed' },
   },
-  blocked: { retry: { phase: 'requesting', reason: null }, gone: { phase: 'closed' } },
+  blocked: { retry: { phase: 'requesting', reason: null }, device: { phase: 'requesting', reason: null, micId: 'mic-c' }, gone: { phase: 'closed' } },
   ready: {
     device: { phase: 'requesting', micId: 'mic-c' },
     denoise: { phase: 'requesting', denoise: false },
@@ -65,6 +65,8 @@ const TABLE: Record<RecordingPhase, Partial<Record<RecordingEvent['type'], Parti
     pause: { phase: 'paused' },
     stop: { phase: 'review' },
     unplug: { phase: 'review', note: 'unplugged' },
+    // What it had given before it failed is kept.
+    broken: { phase: 'review', note: 'unplugged' },
     gone: { phase: 'closed' },
   },
   paused: {
@@ -73,6 +75,8 @@ const TABLE: Record<RecordingPhase, Partial<Record<RecordingEvent['type'], Parti
     resume: { phase: 'recording' },
     stop: { phase: 'review' },
     unplug: { phase: 'review', note: 'unplugged' },
+    // What it had given before it failed is kept.
+    broken: { phase: 'review', note: 'unplugged' },
     gone: { phase: 'closed' },
   },
   review: { redo: { phase: 'requesting', elapsed: 0, note: null }, use: { phase: 'using' }, gone: { phase: 'closed' } },

@@ -81,7 +81,7 @@ beforeEach(() => {
   h.openMicrophone.mockResolvedValue(mic.stream);
   h.loadRecorder.mockResolvedValue({});
   h.listMicrophones.mockResolvedValue([{ id: 'mic-a', label: 'Desk' }]);
-  h.startRecording.mockImplementation(async (_stream, given) => { sinks = given; return recording; });
+  h.startRecording.mockImplementation((_library, _stream, given) => { sinks = given; return { ...recording }; });
   recording.stop.mockResolvedValue([new Blob(['x'])]);
   h.wavTake.mockResolvedValue(TAKE);
   h.fetchLimits.mockResolvedValue({ audioRecordingMaxSeconds: 600 });
@@ -200,6 +200,19 @@ describe('another panel opened before anything is recorded', () => {
 });
 
 describe('a microphone that answers late', () => {
+  it('does not start a panel that asked again since', async () => {
+    let loaded!: (library: unknown) => void;
+    h.loadRecorder.mockReturnValueOnce(new Promise((resolve) => { loaded = resolve; }));
+    open();
+    await settle();
+    mic.track.dispatchEvent(new Event('ended'));
+    h.openMicrophone.mockReturnValue(new Promise(() => undefined));
+    controller.retry();
+    loaded({});
+    await settle();
+    expect(phase()).toBe('requesting');
+  });
+
   it('is let go at once when the panel has closed', async () => {
     let answer!: (stream: MediaStream) => void;
     h.openMicrophone.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
@@ -211,7 +224,7 @@ describe('a microphone that answers late', () => {
     expect(phase()).toBe('closed');
   });
 
-  it('is let go when another one was picked while recording again', async () => {
+  it('is let go when the panel was closed and opened again meanwhile', async () => {
     const answers: ((stream: MediaStream) => void)[] = [];
     open();
     await settle();
@@ -228,6 +241,24 @@ describe('a microphone that answers late', () => {
     expect(late.track.stop).toHaveBeenCalledOnce();
     expect(current.track.stop).not.toHaveBeenCalled();
     expect(controller.store.getState().stream).toBe(current.stream);
+  });
+});
+
+describe('a microphone that will not open', () => {
+  it('can be changed for another one, which is opened at once and remembered', async () => {
+    writeUserPreference('u1', { recordingMicId: 'mic-bad' });
+    h.openMicrophone.mockImplementation(async ({ micId }) => {
+      if (micId === 'mic-bad') throw new DOMException('no', 'NotReadableError');
+      return mic.stream;
+    });
+    open();
+    await settle();
+    expect(controller.store.getState()).toMatchObject({ recording: { phase: 'blocked', reason: 'unavailable' }, microphones: [{ id: 'mic-a', label: 'Desk' }] });
+    controller.setMicrophone('mic-a');
+    await settle();
+    expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: 'mic-a', denoise: true });
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'ready', reason: null });
+    expect(readUserPreferences('u1').recordingMicId).toBe('mic-a');
   });
 });
 
@@ -285,7 +316,7 @@ describe('recording', () => {
   });
 
   it.each([
-    ['cannot start', (): void => { h.startRecording.mockRejectedValue(new Error('no worklet')); }, undefined],
+    ['cannot start', (): void => { h.startRecording.mockImplementation(() => { throw new Error('no worklet'); }); }, undefined],
     ['starts and gives nothing', (): void => undefined, (): void => sinks.onBroken()],
   ])('says the microphone cannot be opened when the recorder %s', async (_name, before, after) => {
     before();
@@ -328,6 +359,35 @@ describe('recording', () => {
     expect(controller.store.getState()).toMatchObject({ take: null, url: null });
     expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:take');
     expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a file made after Record again was pressed', async () => {
+    let made!: (take: typeof TAKE) => void;
+    h.wavTake.mockReturnValueOnce(new Promise((resolve) => { made = resolve; }));
+    await record();
+    controller.stop();
+    await settle();
+    controller.redo();
+    await settle();
+    controller.record();
+    await vi.advanceTimersByTimeAsync(3000);
+    sinks.onElapsed(5);
+    h.wavTake.mockReturnValueOnce(new Promise(() => undefined));
+    controller.stop();
+    made(TAKE);
+    await settle();
+    expect(controller.store.getState()).toMatchObject({ take: null, recording: { phase: 'review' } });
+  });
+
+  it('starts a second countdown from three', async () => {
+    open();
+    await settle();
+    controller.record();
+    await vi.advanceTimersByTimeAsync(1500);
+    controller.cancel();
+    controller.record();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'countdown', count: 1 });
   });
 
   it.each([
