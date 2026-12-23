@@ -81,6 +81,17 @@ function choose(id: string, item: string): void {
   fireEvent.click(screen.getByTestId(item));
 }
 
+/** Click the empty canvas: with a marquee on the left button, ReactFlow reads it from a press and release that did not move. */
+function clickPane(): void {
+  act(() => {
+    for (const type of ['pointerdown', 'pointerup']) {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+      Object.defineProperties(event, { isPrimary: { value: true }, pointerId: { value: 1 } });
+      document.querySelector('.react-flow__pane')!.dispatchEvent(event);
+    }
+  });
+}
+
 /**
  * Open the recording on the audio node and hold it.
  * @param hold - What it holds.
@@ -131,7 +142,7 @@ describe('clicking elsewhere', () => {
   it('closes the panel while nothing has been recorded', () => {
     mount();
     choose('rec', 'node-menu-record');
-    fireEvent.click(document.querySelector('.react-flow__pane')!);
+    clickPane();
     expect(session().panelKind).toBeNull();
   });
 
@@ -150,7 +161,7 @@ describe('clicking elsewhere', () => {
     act(() => session().setRecordingHold('none'));
     expect(selected()).toEqual(['rec']);
     expect(session().panelKind).toBe('record');
-    fireEvent.click(document.querySelector('.react-flow__pane')!);
+    clickPane();
     expect(session().panelKind).toBeNull();
   });
 });

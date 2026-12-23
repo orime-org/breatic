@@ -1,0 +1,337 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * One opening of the record panel: the microphone, the recorder, the finished
+ * take and its upload (inner#1697 design §5, §7).
+ *
+ * It lives beside the canvas session rather than in the panel, because a Space
+ * switched away from loses its effects and a recording goes on there. What
+ * ends it is the session's panel slot: another panel, a close, a node deleted,
+ * the right to edit lost or the Space's tab closed all end the opening, and
+ * the microphone is let go in one place.
+ */
+
+import { createStore, type StoreApi } from 'zustand';
+
+import { t } from '@breatic/shared';
+
+import { canvasApi } from '@web/data/api';
+import { formatLocalDay } from '@web/lib/format-day';
+import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
+import { listMicrophones, micFailureOf, openMicrophone, startRecording, type ActiveRecording, type Microphone } from '@web/spaces/canvas/record/recorder';
+import { initialRecording, recordingHoldOf, stepRecording, type RecordingEvent, type RecordingPhase, type RecordingState } from '@web/spaces/canvas/record/recording-machine';
+import { wavTake, type RecordingTake } from '@web/spaces/canvas/record/wav-take';
+import { startUploadIntoNode, type UploadTarget } from '@web/spaces/canvas/upload-into-node';
+import type { CanvasSessionStore } from '@web/stores/canvas-session';
+import { useSpaceOperationsStore } from '@web/stores/space-operations';
+
+/** What the panel shows. */
+export interface RecordingView {
+  recording: RecordingState;
+  /** The open microphone, from when it is allowed until the recording ends. */
+  stream: MediaStream | null;
+  microphones: Microphone[];
+  /** The longest recording in seconds; null until the server has said. */
+  maxSeconds: number | null;
+  take: RecordingTake | null;
+  /** Where the take plays from. */
+  url: string | null;
+}
+
+/** The node recorded into, and whose settings to start with. */
+export interface RecordingPlace extends UploadTarget {
+  userId: string | undefined;
+}
+
+/** One opening of the record panel. */
+export interface RecordingController {
+  store: StoreApi<RecordingView>;
+  /** Ask for the microphone. Only the first call does anything. */
+  start: () => void;
+  retry: () => void;
+  setMicrophone: (micId: string) => void;
+  setDenoise: (on: boolean) => void;
+  record: () => void;
+  cancel: () => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  redo: () => void;
+  /** Put the take into the node. */
+  use: () => void;
+}
+
+/**
+ * The name a recording is uploaded under: what it is and when it was taken.
+ * @returns The file name.
+ */
+function recordingFileName(): string {
+  const now = new Date();
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map((part) => String(part).padStart(2, '0')).join('.');
+  return `${t('canvas.record.fileName', { stamp: `${formatLocalDay(now.getTime())} ${time}` })}.wav`;
+}
+
+/**
+ * Let go of a microphone.
+ * @param stream - Its stream.
+ */
+function release(stream: MediaStream | null): void {
+  stream?.getTracks().forEach((track) => track.stop());
+}
+
+/**
+ * Build one opening's controller.
+ * @param session - The canvas session whose panel slot it holds.
+ * @param place - The node recorded into.
+ * @returns The controller.
+ */
+function createRecordingController(session: CanvasSessionStore, place: RecordingPlace): RecordingController {
+  const { userId, ...target } = place;
+  const { spaceId, nodeId } = target;
+  const { panelSession } = session.getState();
+  const saved = readUserPreferences(userId);
+  const store = createStore<RecordingView>(() => ({
+    recording: initialRecording({ micId: saved.recordingMicId, denoise: saved.recordingDenoise }),
+    stream: null,
+    microphones: [],
+    maxSeconds: null,
+    take: null,
+    url: null,
+  }));
+  /** Which ask for the microphone is the current one; an answer to an earlier one is let go. */
+  let asked = 0;
+  let recorder: { work: Promise<ActiveRecording>; active: ActiveRecording | null } | null = null;
+  let countdown: ReturnType<typeof setInterval> | undefined;
+  let busy = false;
+  let leave: (() => void) | null = null;
+
+  /**
+   * Where the recording stands.
+   * @returns The phase.
+   */
+  const phase = (): RecordingPhase => store.getState().recording.phase;
+
+  /**
+   * Take an event, and do what the phase it leads to calls for.
+   * @param event - The event.
+   */
+  const dispatch = (event: RecordingEvent): void => {
+    const before = store.getState().recording;
+    const after = stepRecording(before, event);
+    if (after === before) return;
+    store.setState({ recording: after });
+    if (after.phase !== before.phase) enter(before.phase, after.phase);
+  };
+
+  /**
+   * The microphone went away by itself.
+   * @returns Nothing.
+   */
+  const onEnded = (): void => dispatch({ type: 'unplug' });
+
+  /**
+   * Take the open microphone off the panel.
+   * @returns Its stream, for the caller to let go.
+   */
+  const detachMicrophone = (): MediaStream | null => {
+    const { stream } = store.getState();
+    stream?.getAudioTracks().forEach((track) => track.removeEventListener('ended', onEnded));
+    if (stream !== null) store.setState({ stream: null });
+    return stream;
+  };
+
+  /** Read which microphones there are; without an answer the list stays as it was. */
+  const readMicrophones = (): void => {
+    void listMicrophones().then((microphones) => store.setState({ microphones }), () => undefined);
+  };
+
+  /** Read how long a recording may run; without an answer it is asked again when one starts. */
+  const readLimit = (): void => {
+    void canvasApi.fetchLimits().then((limits) => store.setState({ maxSeconds: limits.audioRecordingMaxSeconds ?? null }), () => undefined);
+  };
+
+  /** Open the microphone the state names. */
+  const askForMicrophone = async (): Promise<void> => {
+    release(detachMicrophone());
+    asked += 1;
+    const mine = asked;
+    const { micId, denoise } = store.getState().recording;
+    /**
+     * Whether this ask is still the one waited for.
+     * @returns True while it is.
+     */
+    const current = (): boolean => mine === asked && phase() === 'requesting';
+    try {
+      const stream = await openMicrophone({ micId, denoise });
+      if (!current()) {
+        release(stream);
+        return;
+      }
+      const [track] = stream.getAudioTracks();
+      track?.addEventListener('ended', onEnded);
+      store.setState({ stream });
+      dispatch({ type: 'granted', micId: track?.getSettings().deviceId ?? micId });
+      readMicrophones();
+    } catch (err) {
+      if (!current()) return;
+      console.warn('microphone could not be opened', err);
+      dispatch({ type: 'failed', reason: micFailureOf(err) });
+    }
+  };
+
+  /** Start the recorder on the open microphone. */
+  const beginRecorder = (): void => {
+    const { stream, maxSeconds } = store.getState();
+    if (stream === null) return;
+    if (maxSeconds === null) readLimit();
+    /**
+     * The recorder failed: what it had already given is kept.
+     * @returns Nothing.
+     */
+    const onBroken = (): void => dispatch({ type: store.getState().recording.elapsed > 0 ? 'unplug' : 'broken' });
+    const mine: NonNullable<typeof recorder> = {
+      active: null,
+      work: startRecording(stream, { onElapsed: (elapsed) => dispatch({ type: 'tick', elapsed, max: store.getState().maxSeconds }), onBroken }),
+    };
+    recorder = mine;
+    mine.work.then((active) => {
+      mine.active = active;
+      if (phase() === 'paused') active.pause();
+    }, (err: unknown) => {
+      console.warn('recorder could not start', err);
+      onBroken();
+    });
+  };
+
+  /** Stop the recorder and let go of the microphone, whatever it recorded. */
+  const abandon = (): void => {
+    void recorder?.work.then((active) => active.stop()).catch(() => undefined);
+    recorder = null;
+    release(detachMicrophone());
+  };
+
+  /** Stop the recorder, let go of the microphone and make the file. */
+  const finish = async (): Promise<void> => {
+    const mine = recorder;
+    const stream = detachMicrophone();
+    const chunks = await mine?.work.then((active) => active.stop()).catch(() => undefined);
+    release(stream);
+    const take = await wavTake(chunks ?? [], recordingFileName());
+    // Recorded again, or closed, before the file was made.
+    if (recorder !== mine || phase() !== 'review') return;
+    recorder = null;
+    if (take.duration === 0) dispatch({ type: 'broken' });
+    else store.setState({ take, url: URL.createObjectURL(take.file) });
+  };
+
+  /** Forget the finished take. */
+  const dropTake = (): void => {
+    const { url } = store.getState();
+    if (url === null) return;
+    URL.revokeObjectURL(url);
+    store.setState({ take: null, url: null });
+  };
+
+  /** Upload the take into the node; the panel closes once it is on its way. */
+  const send = (): void => {
+    const { take } = store.getState();
+    let kept = true;
+    const work = take === null ? undefined : startUploadIntoNode(target, take.file, { modality: 'audio', onUnkept: () => { kept = false; } });
+    if (work === undefined) {
+      dispatch({ type: 'refused' });
+      return;
+    }
+    void work.then(() => dispatch({ type: kept ? 'sent' : 'refused' }), () => dispatch({ type: 'refused' }));
+  };
+
+  /**
+   * Do what a phase calls for.
+   * @param from - The phase before.
+   * @param to - The phase entered.
+   */
+  function enter(from: RecordingPhase, to: RecordingPhase): void {
+    const hold = recordingHoldOf(to);
+    session.getState().setRecordingHold(hold);
+    // The node counts as busy, so it is not deleted and the user is asked before leaving.
+    if ((hold !== 'none') !== busy) {
+      busy = !busy;
+      const operations = useSpaceOperationsStore.getState();
+      if (busy) operations.register(spaceId, nodeId);
+      else operations.unregister(spaceId, nodeId);
+    }
+    clearInterval(countdown);
+    if (to === 'requesting') {
+      recorder = null;
+      dropTake();
+      void askForMicrophone();
+    } else if (to === 'blocked') abandon();
+    else if (to === 'countdown') countdown = setInterval(() => dispatch({ type: 'second' }), 1000);
+    else if (to === 'recording' && from === 'countdown') beginRecorder();
+    else if (to === 'recording') recorder?.active?.resume();
+    else if (to === 'paused') recorder?.active?.pause();
+    else if (to === 'review' && from !== 'using') void finish();
+    else if (to === 'using') send();
+    else if (to === 'closed') {
+      abandon();
+      dropTake();
+      leave?.();
+      session.getState().forceClosePanel();
+    }
+  }
+
+  return {
+    store,
+    start: () => {
+      if (leave !== null) return;
+      const devices = navigator.mediaDevices as MediaDevices | undefined;
+      devices?.addEventListener('devicechange', readMicrophones);
+      const unsubscribe = session.subscribe((s) => {
+        if (s.panelSession !== panelSession) dispatch({ type: 'gone' });
+      });
+      leave = () => {
+        unsubscribe();
+        devices?.removeEventListener('devicechange', readMicrophones);
+      };
+      readLimit();
+      void askForMicrophone();
+    },
+    retry: () => dispatch({ type: 'retry' }),
+    setMicrophone: (micId) => {
+      writeUserPreference(userId, { recordingMicId: micId });
+      dispatch({ type: 'device', micId });
+    },
+    setDenoise: (on) => {
+      writeUserPreference(userId, { recordingDenoise: on });
+      dispatch({ type: 'denoise', on });
+    },
+    record: () => dispatch({ type: 'record' }),
+    cancel: () => dispatch({ type: 'cancel' }),
+    pause: () => dispatch({ type: 'pause' }),
+    resume: () => dispatch({ type: 'resume' }),
+    stop: () => dispatch({ type: 'stop' }),
+    redo: () => dispatch({ type: 'redo' }),
+    use: () => {
+      if (store.getState().take !== null) dispatch({ type: 'use' });
+    },
+  };
+}
+
+/** The controller of each canvas's latest opening of the record panel. */
+const CONTROLLERS = new WeakMap<CanvasSessionStore, { panelSession: number; controller: RecordingController }>();
+
+/**
+ * The controller of the record panel open on a canvas now: one for as long as
+ * it stays open, however often the panel is drawn.
+ * @param session - The canvas's session, with the record panel open.
+ * @param place - The node recorded into.
+ * @returns The controller.
+ */
+export function recordingControllerOf(session: CanvasSessionStore, place: RecordingPlace): RecordingController {
+  const { panelSession } = session.getState();
+  const held = CONTROLLERS.get(session);
+  if (held?.panelSession === panelSession) return held.controller;
+  const controller = createRecordingController(session, place);
+  CONTROLLERS.set(session, { panelSession, controller });
+  return controller;
+}

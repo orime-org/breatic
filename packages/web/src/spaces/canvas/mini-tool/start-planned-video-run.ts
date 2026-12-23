@@ -28,6 +28,8 @@ export interface PlannedVideoRun extends Pick<MiniToolRun, 'projectId' | 'spaceI
   plan?: Pick<PlannedVideoPress, 'analysisRefs' | 'outputNodeIds'>;
   /** The source's compact presentation table, which frames and split plan their outputs from; null while not read. */
   grid?: VideoPlanGrid | null;
+  /** Tells this press from another of the same tool on the same source, so both can wait at once (inner#1697 §8). */
+  press?: string;
   /** The selected version's display size, which an expansion's node is sized on as admission sizes it (§10.5). */
   display?: { width: number; height: number };
 }
@@ -172,7 +174,7 @@ export function startPlannedVideoRun(run: PlannedVideoRun): Promise<RunOnceOutco
       else marks.fail(run.spaceId, nodeId, op, message);
     }
   }
-  return runOnce(miniToolIntent(run.spaceId, run.source.id, run.toolId), {
+  return runOnce(miniToolIntent(run.spaceId, run.source.id, run.press === undefined ? run.toolId : `${run.toolId}:${run.press}`), {
     scope: 'mini-tool',
     prepare: async () => {
       const body = await preparePlannedVideoRun(run);

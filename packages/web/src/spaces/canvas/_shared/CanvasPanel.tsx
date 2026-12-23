@@ -30,6 +30,8 @@ export interface CanvasPanelProps {
   closeLabel: string;
   /** Closes the panel. */
   onClose: () => void;
+  /** Whether the panel cannot be closed now, while what it holds is on its way. */
+  closeDisabled?: boolean;
   /** Test hook for the close button, so each panel keeps its own. */
   closeTestId?: string;
   /** The panel's body, below the header. */
@@ -47,6 +49,7 @@ export interface CanvasPanelProps {
  * @param props.aside - A count or other aside beside the title.
  * @param props.closeLabel - The close button's accessible name.
  * @param props.onClose - Closes the panel.
+ * @param props.closeDisabled - Whether the close button takes no press.
  * @param props.closeTestId - Test hook for the close button.
  * @param props.children - The panel's body.
  * @param props.wide - Whether the body takes the wide panel.
@@ -58,6 +61,7 @@ export function CanvasPanel({
   aside,
   closeLabel,
   onClose,
+  closeDisabled,
   closeTestId,
   children,
   wide = false,
@@ -80,8 +84,9 @@ export function CanvasPanel({
           size={null}
           {...(closeTestId !== undefined && { 'data-testid': closeTestId })}
           aria-label={closeLabel}
+          disabled={closeDisabled}
           onClick={onClose}
-          className='flex h-6 w-6 items-center justify-center rounded-content-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+          className='flex h-6 w-6 items-center justify-center rounded-content-sm text-muted-foreground transition-colors hover-enabled:bg-accent hover-enabled:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
         >
           <X className='h-3.5 w-3.5' aria-hidden='true' />
         </Button>

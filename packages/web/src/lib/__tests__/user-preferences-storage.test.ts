@@ -113,6 +113,8 @@ describe('user preferences storage', () => {
       downloadPanelPosition: null,
       generatePanelOnSelect: true,
       toolsOnSelect: true,
+      recordingMicId: null,
+      recordingDenoise: true,
     });
   });
 

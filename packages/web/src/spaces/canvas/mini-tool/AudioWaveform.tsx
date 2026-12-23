@@ -16,7 +16,7 @@ const DECODE_RATE = 3000;
  * the canvas keeps the colour it was drawn in, so a change draws them again.
  * @returns The `data-theme` on the document, or undefined when none is set.
  */
-function useDocumentTheme(): string | undefined {
+export function useDocumentTheme(): string | undefined {
   const [theme, setTheme] = React.useState(() => document.documentElement.dataset.theme);
   React.useEffect(() => {
     const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme));

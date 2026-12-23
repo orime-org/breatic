@@ -5,7 +5,7 @@
  * Undo, redo and brush size while a drawing tool is open (inner#1302 §6.3).
  * The canvas has two ways in to its history, the keyboard and the view bar,
  * and both route through here, so neither reaches the canvas's own history
- * while the user is drawing.
+ * while the user is drawing or holds a recording (inner#1697 §6).
  */
 
 import type { HistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
@@ -18,9 +18,11 @@ import type { DrawingDraft } from '@web/stores/drawing-draft';
  * canvas's to act on.
  * @param session - The canvas session, read when the command arrives.
  * @param action - Undo or redo.
- * @returns `drawing` when it was taken here, `canvas` when the canvas acts on it.
+ * @returns `drawing` when it was taken here, `recording` when an unused recording stops it, `canvas` when the canvas acts on it.
  */
-export function routeHistoryCommand(session: CanvasSessionState, action: HistoryShortcut): 'drawing' | 'canvas' {
+export function routeHistoryCommand(session: CanvasSessionState, action: HistoryShortcut): 'drawing' | 'recording' | 'canvas' {
+  // Undoing past the node would take the recording with it.
+  if (session.recordingHold !== 'none') return 'recording';
   const draft = session.miniTool;
   if (draft?.drawing == null) return 'canvas';
   if (draft.exporting) return 'drawing';
@@ -33,19 +35,19 @@ export function routeHistoryCommand(session: CanvasSessionState, action: History
  * Whether the view bar's undo and redo can act: on the drawing while a
  * drawing tool is open, on the canvas otherwise.
  * @param drawing - The open tool's drawing, or null without one.
- * @param exporting - Whether the run is exporting.
+ * @param held - Whether neither may act now: the drawing is being exported, or a recording is held.
  * @param canvasUndo - Whether the canvas has something to undo.
  * @param canvasRedo - Whether the canvas has something to redo.
  * @returns The two availabilities.
  */
 export function historyAvailability(
   drawing: DrawingDraft | null,
-  exporting: boolean,
+  held: boolean,
   canvasUndo: boolean,
   canvasRedo: boolean,
 ): { canUndo: boolean; canRedo: boolean } {
+  if (held) return { canUndo: false, canRedo: false };
   if (drawing === null) return { canUndo: canvasUndo, canRedo: canvasRedo };
-  if (exporting) return { canUndo: false, canRedo: false };
   return { canUndo: drawing.steps.length > 0, canRedo: drawing.undone.length > 0 };
 }
 
