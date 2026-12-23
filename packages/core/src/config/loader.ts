@@ -248,8 +248,8 @@ const agentConfigSchema = z.object({
   fold_trigger_tokens: z.number().int().positive().default(750000),
   /**
    * The main model's context window when the model directory cannot say, in
-   * tokens: the smallest window among the providers that serve the default
-   * model.
+   * tokens: a round figure just under the window of the backend the default
+   * model is held to.
    */
   context_window_fallback_tokens: z.number().int().positive().default(1000000),
   /**

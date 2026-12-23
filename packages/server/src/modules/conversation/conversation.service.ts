@@ -754,8 +754,9 @@ export async function listChatModels(userId: string): Promise<{ models: AgentMod
 /**
  * The model the deployment lists by this id, or the refusal the user reads.
  * The page offers only listed models, so one that is not comes from a page
- * left open over a release: the refusal is marked as such, and the page asks
- * its user to reload (inner#2461).
+ * opened before the model was taken off: the refusal is marked as a shape one,
+ * and the page asks its user to reload when a newer build is live, else reads
+ * the list again (inner#2461).
  * @param model - The model id the client sent.
  * @returns It.
  * @throws {RequestShapeError} When the deployment does not list it.

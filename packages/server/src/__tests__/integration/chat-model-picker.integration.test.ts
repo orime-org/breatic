@@ -9,8 +9,9 @@
  * before the picker until its next message writes one. A pick is checked like
  * a rename: this member's conversation, in this Project, not deleted. A model
  * the deployment no longer lists is skipped when read; picked or sent, it is
- * refused as a request's shape is, since only a page left open over a release
- * holds one, and such a page then asks its user to reload (inner#2461).
+ * refused as a request's shape is, since only a page opened before the model
+ * was taken off holds one; such a page asks its user to reload when a newer
+ * build is live (inner#2461).
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
