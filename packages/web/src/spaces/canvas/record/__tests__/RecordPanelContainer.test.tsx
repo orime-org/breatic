@@ -125,6 +125,15 @@ describe('a microphone that cannot be opened', () => {
   });
 });
 
+describe('a recording library that was not loaded', () => {
+  it('says to refresh the page, and offers no other try, which could not work', () => {
+    open({ phase: 'blocked', reason: 'unloaded' }, { stream: null });
+    expect(screen.getByText(words.unloadedTitle)).toBeInTheDocument();
+    expect(screen.getByText(words.unloadedBody)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: words.retry })).toBeNull();
+  });
+});
+
 describe('recording', () => {
   it('shows the time gone by and pauses, resumes and stops', () => {
     open({ phase: 'recording', elapsed: 65.4 });
@@ -165,6 +174,23 @@ describe('listening', () => {
     expect(button(words.use)).toBeDisabled();
   });
 
+  it.each([['countdown', 'cancel'], ['recording', 'pause'], ['recording', 'stop'], ['review', 'redo'], ['review', 'use']] as const)('takes the second click of a double click for the button it was meant for (%s, %s)', (phase, name) => {
+    open({ phase, elapsed: 5 }, phase === 'review' ? TAKEN : {});
+    fireEvent.click(button(words[name]), { detail: 2 });
+    expect(press[name]).not.toHaveBeenCalled();
+    fireEvent.click(button(words[name]), { detail: 1 });
+    expect(press[name]).toHaveBeenCalledOnce();
+  });
+
+  it('stops playing once it goes into the node', () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    open({ phase: 'review' }, TAKEN);
+    pause.mockClear();
+    act(() => store.setState((s) => ({ recording: { ...s.recording, phase: 'using' } })));
+    expect(pause).toHaveBeenCalled();
+    pause.mockRestore();
+  });
+
   it('holds every key while it goes into the node', () => {
     open({ phase: 'using' }, TAKEN);
     expect(button(words.use)).toHaveAttribute('aria-busy', 'true');
@@ -178,6 +204,16 @@ describe('closing', () => {
     open({ phase: 'ready' });
     fireEvent.click(button(en.canvas.miniTool.panel.close));
     expect(session().panelKind).toBeNull();
+  });
+
+  it.each([
+    ['a node is being picked', (): void => session().startReplaceContentPick('n2')],
+    ['the note tool is in hand', (): void => session().startAnnotationPlacement()],
+  ])('leaves Escape alone while %s', (_name, begin) => {
+    open({ phase: 'recording' });
+    act(begin);
+    fireEvent.keyDown(screen.getByTestId('record-panel'), { key: 'Escape' });
+    expect(session().recordingAsk).toBeNull();
   });
 
   it.each([

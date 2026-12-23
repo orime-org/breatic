@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   openMicrophone: vi.fn(),
+  loadRecorder: vi.fn(),
   startRecording: vi.fn(),
   listMicrophones: vi.fn(),
   wavTake: vi.fn(),
@@ -19,7 +20,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@web/spaces/canvas/record/recorder', async (original) => ({
   ...await original<typeof import('@web/spaces/canvas/record/recorder')>(),
-  openMicrophone: h.openMicrophone, startRecording: h.startRecording, listMicrophones: h.listMicrophones,
+  openMicrophone: h.openMicrophone, loadRecorder: h.loadRecorder, startRecording: h.startRecording, listMicrophones: h.listMicrophones,
 }));
 vi.mock('@web/spaces/canvas/record/wav-take', () => ({ wavTake: h.wavTake }));
 vi.mock('@web/spaces/canvas/upload-into-node', () => ({ startUploadIntoNode: h.upload }));
@@ -78,6 +79,7 @@ beforeEach(() => {
   session = createCanvasSessionStore();
   mic = micStream();
   h.openMicrophone.mockResolvedValue(mic.stream);
+  h.loadRecorder.mockResolvedValue({});
   h.listMicrophones.mockResolvedValue([{ id: 'mic-a', label: 'Desk' }]);
   h.startRecording.mockImplementation(async (_stream, given) => { sinks = given; return recording; });
   recording.stop.mockResolvedValue([new Blob(['x'])]);
@@ -128,6 +130,72 @@ describe('opening', () => {
     await settle();
     expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: 'mic-c', denoise: false });
     expect(readUserPreferences('u1')).toMatchObject({ recordingMicId: 'mic-c', recordingDenoise: false });
+  });
+});
+
+describe('the recording library', () => {
+  let loaded!: () => void;
+  beforeEach(() => { h.loadRecorder.mockReturnValue(new Promise<unknown>((resolve) => { loaded = () => resolve({}); })); });
+
+  it('is loaded as the panel opens, and recording waits for it', async () => {
+    open();
+    expect(h.loadRecorder).toHaveBeenCalledOnce();
+    await settle();
+    expect(phase()).toBe('requesting');
+    loaded();
+    await settle();
+    expect(phase()).toBe('ready');
+  });
+
+  it('says it was not loaded and lets go of the microphone', async () => {
+    h.loadRecorder.mockRejectedValueOnce(new Error('chunk failed to load'));
+    open();
+    await settle();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'unloaded' });
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+  });
+
+  it('does not keep the microphone of a panel closed while it loads', async () => {
+    open();
+    await settle();
+    session.getState().closeActivePanel();
+    expect(mic.track.stop).toHaveBeenCalledOnce();
+    loaded();
+    await settle();
+    expect(phase()).toBe('closed');
+  });
+
+  it('says there is no microphone when it is unplugged while the library loads', async () => {
+    open();
+    await settle();
+    mic.track.dispatchEvent(new Event('ended'));
+    loaded();
+    await settle();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'missing' });
+  });
+});
+
+describe('another panel opened before anything is recorded', () => {
+  it.each([
+    ['requesting', async (): Promise<void> => { h.openMicrophone.mockReturnValue(new Promise(() => undefined)); open(); }],
+    ['blocked', async (): Promise<void> => { h.openMicrophone.mockRejectedValue(new DOMException('no', 'NotAllowedError')); open(); await settle(); }],
+    ['ready', async (): Promise<void> => { open(); await settle(); }],
+    ['countdown', async (): Promise<void> => { open(); await settle(); controller.record(); }],
+  ])('takes the place of a panel that is %s, and stays', async (at, reach) => {
+    await reach();
+    expect(phase()).toBe(at);
+    session.getState().openHistoryPanel('n2');
+    await settle();
+    expect(phase()).toBe('closed');
+    expect(session.getState()).toMatchObject({ panelKind: 'history', panelHostId: 'n2', recordingHold: 'none' });
+    expect(busy()).toBe(false);
+  });
+
+  it('may be the record panel of another node', async () => {
+    open();
+    await settle();
+    session.getState().openRecordPanel('n2');
+    expect(session.getState()).toMatchObject({ panelKind: 'record', panelHostId: 'n2' });
   });
 });
 

@@ -137,6 +137,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.record.deniedLinux": { described: /the panel says where/ },
   "canvas.record.missingBody": { described: /none is connected/ },
   "canvas.record.unavailableBody": { described: /another app may be using it/ },
+  "canvas.record.unloadedBody": { described: /the page has to be refreshed first/ },
   "canvas.record.discardBody": { described: /Nothing reaches the node before/ },
   "canvas.record.limitReached": { described: /At the longest length it stops by itself and keeps what was recorded/ },
   "canvas.record.maxLength": { described: /The bottom row says how long a recording can be/ },

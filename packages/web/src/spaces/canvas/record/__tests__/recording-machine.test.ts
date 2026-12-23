@@ -44,7 +44,13 @@ const EVENTS: readonly RecordingEvent[] = [
 
 /** What each phase does with each event; a pair left out changes nothing. */
 const TABLE: Record<RecordingPhase, Partial<Record<RecordingEvent['type'], Partial<RecordingState>>>> = {
-  requesting: { granted: { phase: 'ready', micId: 'mic-b' }, failed: { phase: 'blocked', reason: 'denied' }, gone: { phase: 'closed' } },
+  requesting: {
+    granted: { phase: 'ready', micId: 'mic-b' },
+    failed: { phase: 'blocked', reason: 'denied' },
+    // It answered and went while the recording library was still loading.
+    unplug: { phase: 'blocked', reason: 'missing' },
+    gone: { phase: 'closed' },
+  },
   blocked: { retry: { phase: 'requesting', reason: null }, gone: { phase: 'closed' } },
   ready: {
     device: { phase: 'requesting', micId: 'mic-c' },

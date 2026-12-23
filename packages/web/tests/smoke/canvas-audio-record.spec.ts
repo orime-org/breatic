@@ -81,7 +81,7 @@ async function recordFor(panel: Locator, seconds: number): Promise<void> {
   await panel.getByRole('button', { name: 'Start recording' }).click();
   await expect(panel.getByTestId('record-time')).toHaveText(new RegExp(`0:0${String(seconds)}`), { timeout: 15_000 });
   await panel.getByRole('button', { name: 'Stop' }).click();
-  await expect(panel.getByRole('button', { name: 'Use' })).toBeEnabled({ timeout: 10_000 });
+  await expect(panel.getByRole('button', { name: 'Use', exact: true })).toBeEnabled({ timeout: 10_000 });
 }
 
 test.describe('the record panel', () => {
@@ -118,12 +118,12 @@ test.describe('the record panel', () => {
     await visibleSpace(page).locator('.react-flow__pane').click({ position: { x: 120, y: 700 } });
     await expect(panel).toBeVisible();
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(page.getByText('Recording in progress. Finish or close it first.')).toBeVisible();
+    await expect(page.getByText('Use or discard the recording first.')).toBeVisible();
 
     await panel.getByRole('button', { name: 'Resume' }).click();
     await expect(time).not.toHaveText(held!, { timeout: 5_000 });
     await panel.getByRole('button', { name: 'Stop' }).click();
-    await expect(panel.getByRole('button', { name: 'Use' })).toBeEnabled({ timeout: 10_000 });
+    await expect(panel.getByRole('button', { name: 'Use', exact: true })).toBeEnabled({ timeout: 10_000 });
     await expect.poll(() => painted(panel)).toBeGreaterThan(50);
     await shot(page, '5-review');
     await panel.getByRole('button', { name: 'Play' }).click();
@@ -136,7 +136,7 @@ test.describe('the record panel', () => {
     await page.waitForTimeout(400);
     await shot(page, '6-discard');
     await ask.getByRole('button', { name: 'Keep' }).click();
-    await expect(panel.getByRole('button', { name: 'Use' })).toBeEnabled();
+    await expect(panel.getByRole('button', { name: 'Use', exact: true })).toBeEnabled();
     await panel.getByRole('button', { name: 'Close' }).click();
     await ask.getByRole('button', { name: 'Discard' }).click();
     await expect(panel).toHaveCount(0);
@@ -160,7 +160,7 @@ test.describe('the record panel', () => {
 
     await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete node' }).click();
-    await expect(page.getByText('Recording in progress. Finish or close it first.')).toBeVisible();
+    await expect(page.getByText('Use or discard the recording first.')).toBeVisible();
     await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible();
 
     await page.getByTestId(`space-tab-name-${spaceId}`).hover();
@@ -172,6 +172,52 @@ test.describe('the record panel', () => {
     await panel.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
     await expect(panel).toHaveCount(0);
+  });
+
+  test('gives its place to another panel before anything is recorded, and keeps a take from a double click and from Escape meant for the note tool', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    let uploads = 0;
+    await page.route('**/assets/upload-ticket', async (route) => { uploads += 1; await route.abort(); });
+    for (const counting of [false, true]) {
+      const panel = await openRecord(page, id);
+      await expect(panel.getByRole('button', { name: 'Start recording' })).toBeEnabled();
+      if (counting) await panel.getByRole('button', { name: 'Start recording' }).click();
+      await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
+      await page.getByTestId('node-menu-history').click();
+      await expect(panel).toHaveCount(0);
+      await expect(visibleSpace(page).getByTestId('node-history-empty')).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+
+    const panel = await openRecord(page, id);
+    await panel.getByRole('button', { name: 'Start recording' }).click();
+    await expect(panel.getByTestId('record-time')).toHaveText(/0:02/, { timeout: 15_000 });
+    const tool = page.getByTestId('tool-comment');
+    await tool.click();
+    await expect(tool).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(tool).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+    await panel.getByRole('button', { name: 'Stop' }).dblclick({ delay: 60 });
+    await expect(panel.getByRole('button', { name: 'Use', exact: true })).toBeEnabled();
+    await page.waitForTimeout(500);
+    expect(uploads).toBe(0);
+  });
+
+  test('says to refresh the page when the recording library cannot be loaded, and records after it', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    await page.route(/extendable-media-recorder/, (route) => route.abort());
+    const panel = await openRecord(page, id);
+    await expect(panel.getByText('Recording could not be loaded')).toBeVisible();
+    await expect(panel.getByText('Refresh the page to use it.')).toBeVisible();
+    await expect(panel.getByRole('button')).toHaveCount(1);
+
+    await page.unroute(/extendable-media-recorder/);
+    await page.reload();
+    await expect((await openRecord(page, id)).getByRole('button', { name: 'Start recording' })).toBeEnabled();
   });
 
   test('says why the microphone cannot be used, and opens it once it can be', async ({ page }) => {
@@ -211,7 +257,13 @@ test.describe('the record panel', () => {
       const panel = await openRecord(page, id);
       await recordFor(panel, seconds);
       if (contents.length > 0) await expect(panel).toContainText('Replaces what the node holds now');
-      await panel.getByRole('button', { name: 'Use' }).click();
+      const take = panel.getByTestId('media-element');
+      await take.evaluate(async (audio: HTMLAudioElement) => { audio.muted = true; audio.loop = true; await audio.play(); });
+      const stopped = take.evaluate((audio: HTMLAudioElement) => new Promise<boolean>((resolve) => {
+        audio.addEventListener('pause', () => resolve(audio.isConnected), { once: true });
+      }));
+      await panel.getByRole('button', { name: 'Use', exact: true }).click();
+      expect(await stopped, 'the take stops while the panel is still there').toBe(true);
       await expect(panel).toHaveCount(0, { timeout: 60_000 });
       await expect.poll(async () => {
         const at = (await documentNodes(c)).find((n) => n.id === id)?.content ?? '';

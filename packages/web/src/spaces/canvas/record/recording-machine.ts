@@ -15,14 +15,14 @@ const COUNTDOWN_SECONDS = 3;
 /** Where a recording stands. */
 export type RecordingPhase = 'requesting' | 'blocked' | 'ready' | 'countdown' | 'recording' | 'paused' | 'review' | 'using' | 'closed';
 
-/** Why the microphone could not be opened: not allowed, none there, or there and not opening. */
-export type MicFailure = 'denied' | 'missing' | 'unavailable';
+/** Why recording is not possible now: the microphone is not allowed, not there or not opening, or the recording library was not loaded. */
+export type RecordingFailure = 'denied' | 'missing' | 'unavailable' | 'unloaded';
 
 /** A recording's state. */
 export interface RecordingState {
   phase: RecordingPhase;
   /** Why it is blocked; null in every other phase. */
-  reason: MicFailure | null;
+  reason: RecordingFailure | null;
   /** The microphone asked for, or the one that answered; null for the browser's own choice. */
   micId: string | null;
   /** Whether background noise is reduced. */
@@ -38,7 +38,7 @@ export interface RecordingState {
 /** What happens to a recording. */
 export type RecordingEvent =
   | { type: 'granted'; micId: string | null }
-  | { type: 'failed'; reason: MicFailure }
+  | { type: 'failed'; reason: RecordingFailure }
   | { type: 'broken' | 'retry' | 'record' | 'second' | 'cancel' | 'pause' | 'resume' | 'stop' | 'unplug' | 'redo' | 'use' | 'sent' | 'refused' | 'gone' }
   | { type: 'device'; micId: string }
   | { type: 'denoise'; on: boolean }
@@ -71,6 +71,7 @@ export function stepRecording(s: RecordingState, event: RecordingEvent): Recordi
     case 'requesting':
       if (event.type === 'granted') return { ...s, phase: 'ready', micId: event.micId };
       if (event.type === 'failed') return { ...s, phase: 'blocked', reason: event.reason };
+      if (event.type === 'unplug') return { ...s, phase: 'blocked', reason: 'missing' };
       return s;
     case 'blocked':
       return event.type === 'retry' ? { ...s, phase: 'requesting', reason: null } : s;

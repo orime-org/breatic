@@ -31,7 +31,7 @@ import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-playe
 import { LiveWaveform } from '@web/spaces/canvas/record/LiveWaveform';
 import type { Microphone } from '@web/spaces/canvas/record/recorder';
 import { recordingControllerOf, type RecordingController } from '@web/spaces/canvas/record/recording-controller';
-import type { MicFailure } from '@web/spaces/canvas/record/recording-machine';
+import type { RecordingFailure } from '@web/spaces/canvas/record/recording-machine';
 import type { RecordingTake } from '@web/spaces/canvas/record/wav-take';
 import { useEscapeInSpace } from '@web/spaces/canvas/use-escape-in-space';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -41,6 +41,15 @@ type Translate = ReturnType<typeof useTranslation>;
 /** The box the wave, the countdown and the wait share, so the panel keeps its height between them. */
 const WAVE_BOX = 'relative h-14 overflow-hidden rounded-content-sm bg-muted';
 const FOOTER_BUTTON = 'gap-1.5 px-3 text-xs';
+
+/**
+ * Keep the second click of a double click from the button that has taken the
+ * pressed one's place: Use stands where Stop was.
+ * @param event - The click.
+ */
+function ignoreSecondClick(event: React.MouseEvent): void {
+  if (event.detail > 1) event.stopPropagation();
+}
 
 /**
  * How to let this app use the microphone, where the user is.
@@ -56,12 +65,12 @@ function deniedBody(t: Translate): string {
 }
 
 /**
- * Why the microphone is not open, and what to do about it.
+ * Why recording is not possible now, and what to do about it.
  * @param root0 - Component props.
  * @param root0.reason - Why.
  * @returns The block.
  */
-function Blocked({ reason }: { reason: MicFailure }): React.JSX.Element {
+function Blocked({ reason }: { reason: RecordingFailure }): React.JSX.Element {
   const t = useTranslation();
   return (
     <div className='flex gap-2.5 rounded-content-sm bg-muted p-3'>
@@ -135,6 +144,9 @@ const TakePlayer = React.memo(function TakePlayer({ take, url, disabled }: TakeP
   const t = useTranslation();
   const ref = React.useRef<HTMLAudioElement>(null);
   const player = useMediaPlayer(ref, take.duration);
+  React.useEffect(() => {
+    if (disabled) ref.current?.pause();
+  }, [disabled]);
   return (
     <>
       {/* eslint-disable-next-line jsx-a11y/media-has-caption -- the user's own recording, just made. */}
@@ -209,7 +221,9 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
   const { recording, stream, microphones, maxSeconds, take, url } = useStore(controller.store);
   const { phase, reason, note } = recording;
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
-  useEscapeInSpace(true, closeActivePanel);
+  // A node pick or the note tool takes the press first.
+  const otherMode = useCanvasSession((s) => s.pickSession !== null || s.placingAnnotation);
+  useEscapeInSpace(!otherMode, closeActivePanel);
   React.useEffect(() => controller.start(), [controller]);
 
   const live = phase === 'recording' || phase === 'paused';
@@ -254,33 +268,35 @@ function OpenRecordPanel({ nodeId, filled }: OpenRecordPanelProps): React.JSX.El
           {listening && note === 'limit' && minutes !== null ? <p className='text-xs text-muted-foreground'>{t('canvas.record.limitReached', { minutes })}</p> : null}
           {listening && note === 'unplugged' ? <p className='text-xs text-muted-foreground'>{t('canvas.record.unplugged')}</p> : null}
         </div>
-        <div className='flex min-h-12 items-center justify-between gap-2 border-t border-border px-3 py-2'>
-          <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
-            {live ? (
-              <>
-                <span className={cn('size-2 shrink-0 rounded-full', phase === 'recording' ? 'animate-pulse bg-status-error' : 'bg-muted-foreground')} />
-                <span data-testid='record-time' className='text-sm font-medium tabular-nums text-foreground'>{formatSeconds(recording.elapsed)}</span>
-                {maxSeconds === null ? null : <span className='tabular-nums'>/ {formatSeconds(maxSeconds)}</span>}
-              </>
-            ) : null}
-            {setup && minutes !== null ? t('canvas.record.maxLength', { minutes }) : null}
-            {listening && filled ? <span className='[word-break:auto-phrase]'>{t('canvas.record.replaces')}</span> : null}
-          </span>
-          <span className='flex shrink-0 gap-2'>
-            {phase === 'blocked' ? <Button type='button' className={FOOTER_BUTTON} onClick={controller.retry}>{t('canvas.record.retry')}</Button> : null}
-            {phase === 'requesting' || phase === 'ready' ? <Button type='button' className={FOOTER_BUTTON} disabled={phase !== 'ready'} icon={<Mic className='size-3.5' aria-hidden='true' />} onClick={controller.record}>{t('canvas.record.start')}</Button> : null}
-            {phase === 'countdown' ? <Button type='button' variant='outline' className={FOOTER_BUTTON} onClick={controller.cancel}>{t('canvas.record.cancel')}</Button> : null}
-            {phase === 'recording' ? <Button type='button' variant='outline' className={FOOTER_BUTTON} icon={<Pause className='size-3.5' aria-hidden='true' />} onClick={controller.pause}>{t('canvas.record.pause')}</Button> : null}
-            {phase === 'paused' ? <Button type='button' variant='outline' className={FOOTER_BUTTON} icon={<Mic className='size-3.5' aria-hidden='true' />} onClick={controller.resume}>{t('canvas.record.resume')}</Button> : null}
-            {live ? <Button type='button' className={FOOTER_BUTTON} icon={<Square className='size-3' fill='currentColor' aria-hidden='true' />} onClick={controller.stop}>{t('canvas.record.stop')}</Button> : null}
-            {listening ? (
-              <>
-                <Button type='button' variant='outline' className={FOOTER_BUTTON} disabled={using} icon={<RotateCcw className='size-3.5' aria-hidden='true' />} onClick={controller.redo}>{t('canvas.record.redo')}</Button>
-                <Button type='button' className={FOOTER_BUTTON} disabled={take === null} loading={using} onClick={controller.use}>{t('canvas.record.use')}</Button>
-              </>
-            ) : null}
-          </span>
-        </div>
+        {reason === 'unloaded' ? null : (
+          <div className='flex min-h-12 items-center justify-between gap-2 border-t border-border px-3 py-2'>
+            <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+              {live ? (
+                <>
+                  <span className={cn('size-2 shrink-0 rounded-full', phase === 'recording' ? 'animate-pulse bg-status-error' : 'bg-muted-foreground')} />
+                  <span data-testid='record-time' className='text-sm font-medium tabular-nums text-foreground'>{formatSeconds(recording.elapsed)}</span>
+                  {maxSeconds === null ? null : <span className='tabular-nums'>/ {formatSeconds(maxSeconds)}</span>}
+                </>
+              ) : null}
+              {setup && minutes !== null ? t('canvas.record.maxLength', { minutes }) : null}
+              {listening && filled ? <span className='[word-break:auto-phrase]'>{t('canvas.record.replaces')}</span> : null}
+            </span>
+            <span className='flex shrink-0 gap-2' onClickCapture={ignoreSecondClick}>
+              {phase === 'blocked' ? <Button type='button' className={FOOTER_BUTTON} onClick={controller.retry}>{t('canvas.record.retry')}</Button> : null}
+              {phase === 'requesting' || phase === 'ready' ? <Button type='button' className={FOOTER_BUTTON} disabled={phase !== 'ready'} icon={<Mic className='size-3.5' aria-hidden='true' />} onClick={controller.record}>{t('canvas.record.start')}</Button> : null}
+              {phase === 'countdown' ? <Button type='button' variant='outline' className={FOOTER_BUTTON} onClick={controller.cancel}>{t('canvas.record.cancel')}</Button> : null}
+              {phase === 'recording' ? <Button type='button' variant='outline' className={FOOTER_BUTTON} icon={<Pause className='size-3.5' aria-hidden='true' />} onClick={controller.pause}>{t('canvas.record.pause')}</Button> : null}
+              {phase === 'paused' ? <Button type='button' variant='outline' className={FOOTER_BUTTON} icon={<Mic className='size-3.5' aria-hidden='true' />} onClick={controller.resume}>{t('canvas.record.resume')}</Button> : null}
+              {live ? <Button type='button' className={FOOTER_BUTTON} icon={<Square className='size-3' fill='currentColor' aria-hidden='true' />} onClick={controller.stop}>{t('canvas.record.stop')}</Button> : null}
+              {listening ? (
+                <>
+                  <Button type='button' variant='outline' className={FOOTER_BUTTON} disabled={using} icon={<RotateCcw className='size-3.5' aria-hidden='true' />} onClick={controller.redo}>{t('canvas.record.redo')}</Button>
+                  <Button type='button' className={FOOTER_BUTTON} disabled={take === null} loading={using} onClick={controller.use}>{t('canvas.record.use')}</Button>
+                </>
+              ) : null}
+            </span>
+          </div>
+        )}
       </CanvasPanel>
       <DiscardDialog />
     </NodePanelMount>

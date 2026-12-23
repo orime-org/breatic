@@ -11,7 +11,7 @@
 import { AUDIO_PEAK_COUNT, AUDIO_PEAK_MAX } from '@breatic/shared';
 
 /** The recorder's header: `RIFF`, one 16-byte `fmt ` chunk, then `data`. */
-const HEADER_BYTES = 44;
+export const HEADER_BYTES = 44;
 /** Where the header keeps the bytes a second of sound takes. */
 const BYTE_RATE_AT = 28;
 const FULL_SCALE = 32768;

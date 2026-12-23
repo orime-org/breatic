@@ -19,7 +19,7 @@ import { t } from '@breatic/shared';
 import { canvasApi } from '@web/data/api';
 import { formatLocalDay } from '@web/lib/format-day';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
-import { listMicrophones, micFailureOf, openMicrophone, startRecording, type ActiveRecording, type Microphone } from '@web/spaces/canvas/record/recorder';
+import { listMicrophones, loadRecorder, micFailureOf, openMicrophone, startRecording, type ActiveRecording, type Microphone } from '@web/spaces/canvas/record/recorder';
 import { initialRecording, recordingHoldOf, stepRecording, type RecordingEvent, type RecordingPhase, type RecordingState } from '@web/spaces/canvas/record/recording-machine';
 import { wavTake, type RecordingTake } from '@web/spaces/canvas/record/wav-take';
 import { startUploadIntoNode, type UploadTarget } from '@web/spaces/canvas/upload-into-node';
@@ -68,7 +68,7 @@ export interface RecordingController {
  */
 function recordingFileName(): string {
   const now = new Date();
-  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map((part) => String(part).padStart(2, '0')).join('.');
+  const time = now.toTimeString().slice(0, 8).replaceAll(':', '.');
   return `${t('canvas.record.fileName', { stamp: `${formatLocalDay(now.getTime())} ${time}` })}.wav`;
 }
 
@@ -103,7 +103,6 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   let asked = 0;
   let recorder: { work: Promise<ActiveRecording>; active: ActiveRecording | null } | null = null;
   let countdown: ReturnType<typeof setInterval> | undefined;
-  let busy = false;
   let leave: (() => void) | null = null;
 
   /**
@@ -151,7 +150,7 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     void canvasApi.fetchLimits().then((limits) => store.setState({ maxSeconds: limits.audioRecordingMaxSeconds ?? null }), () => undefined);
   };
 
-  /** Open the microphone the state names. */
+  /** Open the microphone the state names, and load what records it. */
   const askForMicrophone = async (): Promise<void> => {
     release(detachMicrophone());
     asked += 1;
@@ -162,6 +161,9 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
      * @returns True while it is.
      */
     const current = (): boolean => mine === asked && phase() === 'requesting';
+    const library = loadRecorder();
+    // Its failure is read once the microphone has answered.
+    library.catch(() => undefined);
     try {
       const stream = await openMicrophone({ micId, denoise });
       if (!current()) {
@@ -171,12 +173,14 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
       const [track] = stream.getAudioTracks();
       track?.addEventListener('ended', onEnded);
       store.setState({ stream });
+      await library;
+      if (!current()) return;
       dispatch({ type: 'granted', micId: track?.getSettings().deviceId ?? micId });
       readMicrophones();
     } catch (err) {
       if (!current()) return;
-      console.warn('microphone could not be opened', err);
-      dispatch({ type: 'failed', reason: micFailureOf(err) });
+      console.warn('recording could not be set up', err);
+      dispatch({ type: 'failed', reason: store.getState().stream === null ? micFailureOf(err) : 'unloaded' });
     }
   };
 
@@ -254,12 +258,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     const hold = recordingHoldOf(to);
     session.getState().setRecordingHold(hold);
     // The node counts as busy, so it is not deleted and the user is asked before leaving.
-    if ((hold !== 'none') !== busy) {
-      busy = !busy;
-      const operations = useSpaceOperationsStore.getState();
-      if (busy) operations.register(spaceId, nodeId);
-      else operations.unregister(spaceId, nodeId);
-    }
+    const held = hold !== 'none';
+    if (held !== (recordingHoldOf(from) !== 'none')) useSpaceOperationsStore.getState()[held ? 'register' : 'unregister'](spaceId, nodeId);
     clearInterval(countdown);
     if (to === 'requesting') {
       recorder = null;
@@ -276,7 +276,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
       abandon();
       dropTake();
       leave?.();
-      session.getState().forceClosePanel();
+      // Another panel opened in its place stays.
+      if (session.getState().panelSession === panelSession) session.getState().forceClosePanel();
     }
   }
 

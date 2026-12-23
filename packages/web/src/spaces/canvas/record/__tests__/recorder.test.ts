@@ -9,11 +9,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const lib = vi.hoisted(() => ({ made: [] as { options: unknown; timeslice?: number; target: EventTarget; calls: string[] }[], connects: 0, failConnect: false }));
+const lib = vi.hoisted(() => ({ made: [] as { options: unknown; timeslice?: number; target: EventTarget; calls: string[] }[], connects: 0 }));
 vi.mock('extendable-media-recorder-wav-encoder', () => ({
   connect: async () => {
     lib.connects += 1;
-    if (lib.failConnect) throw new Error('chunk failed to load');
     return {};
   },
 }));
@@ -38,7 +37,7 @@ vi.mock('extendable-media-recorder', () => ({
   },
 }));
 
-import { micFailureOf, openMicrophone, RECORDER_SILENT_MS, startRecording } from '@web/spaces/canvas/record/recorder';
+import { loadRecorder, micFailureOf, openMicrophone, RECORDER_SILENT_MS, startRecording } from '@web/spaces/canvas/record/recorder';
 
 const getUserMedia = vi.fn();
 const STREAM = {} as MediaStream;
@@ -96,6 +95,12 @@ describe('micFailureOf', () => {
 });
 
 describe('startRecording', () => {
+  it('uses the library already loaded', async () => {
+    await loadRecorder();
+    await startRecording(STREAM, { onElapsed: vi.fn(), onBroken: vi.fn() });
+    expect(lib.connects).toBe(1);
+  });
+
   it('records wav and reports the length of what has been recorded', async () => {
     const onElapsed = vi.fn();
     await startRecording(STREAM, { onElapsed, onBroken: vi.fn() });
@@ -148,18 +153,5 @@ describe('startRecording', () => {
     await startRecording(STREAM, { onElapsed: vi.fn(), onBroken });
     lib.made[0]!.target.dispatchEvent(new Event('error'));
     expect(onBroken).toHaveBeenCalledOnce();
-  });
-
-  it('loads the library once, and again after a load that failed', async () => {
-    vi.resetModules();
-    const fresh = await import('@web/spaces/canvas/record/recorder');
-    lib.connects = 0;
-    lib.failConnect = true;
-    const sinks = { onElapsed: vi.fn(), onBroken: vi.fn() };
-    await expect(fresh.startRecording(STREAM, sinks)).rejects.toThrow('chunk failed to load');
-    lib.failConnect = false;
-    await fresh.startRecording(STREAM, sinks);
-    await fresh.startRecording(STREAM, sinks);
-    expect(lib.connects).toBe(2);
   });
 });

@@ -8,8 +8,8 @@
  * reads.
  */
 
-import type { MicFailure } from '@web/spaces/canvas/record/recording-machine';
-import { wavByteRate } from '@web/spaces/canvas/record/wav-take';
+import type { RecordingFailure } from '@web/spaces/canvas/record/recording-machine';
+import { HEADER_BYTES, wavByteRate } from '@web/spaces/canvas/record/wav-take';
 
 /** How often the recorder hands over what it has, which is how often the time shown moves on. */
 const TIMESLICE_MS = 250;
@@ -20,9 +20,6 @@ const TIMESLICE_MS = 250;
  * event at all, and its `stop` then never answers.
  */
 export const RECORDER_SILENT_MS = 3000;
-
-/** The bytes before the first sample. */
-const HEADER_BYTES = 44;
 
 /** A microphone the user can pick. */
 export interface Microphone {
@@ -72,7 +69,7 @@ export async function openMicrophone({ micId, denoise }: { micId: string | null;
  * @param err - What `openMicrophone` threw.
  * @returns The reason.
  */
-export function micFailureOf(err: unknown): MicFailure {
+export function micFailureOf(err: unknown): RecordingFailure {
   const name = err instanceof DOMException ? err.name : '';
   if (name === 'NotAllowedError') return 'denied';
   return name === 'NotFoundError' ? 'missing' : 'unavailable';
@@ -89,22 +86,20 @@ export async function listMicrophones(): Promise<Microphone[]> {
 
 type RecorderLibrary = typeof import('extendable-media-recorder');
 
-let library: Promise<RecorderLibrary> | null = null;
+let library: Promise<RecorderLibrary> | undefined;
 
 /**
- * Load the recording library with its wav encoder, once for the page. A load
- * that failed is forgotten, so the next recording tries again.
+ * Load the recording library with its wav encoder, once for the page: the
+ * browser keeps a module that failed to load as failed until a refresh.
  * @returns The library.
+ * @throws {Error} When it cannot be loaded.
  */
-function loadLibrary(): Promise<RecorderLibrary> {
+export function loadRecorder(): Promise<RecorderLibrary> {
   library ??= (async (): Promise<RecorderLibrary> => {
     const [recorder, encoder] = await Promise.all([import('extendable-media-recorder'), import('extendable-media-recorder-wav-encoder')]);
     await recorder.register(await encoder.connect());
     return recorder;
-  })().catch((err: unknown) => {
-    library = null;
-    throw err;
-  });
+  })();
   return library;
 }
 
@@ -116,7 +111,7 @@ function loadLibrary(): Promise<RecorderLibrary> {
  * @throws {Error} When the library cannot be loaded or refuses the stream.
  */
 export async function startRecording(stream: MediaStream, sinks: RecordingSinks): Promise<ActiveRecording> {
-  const { MediaRecorder } = await loadLibrary();
+  const { MediaRecorder } = await loadRecorder();
   const recorder = new MediaRecorder(stream, { mimeType: 'audio/wav' });
   const chunks: Blob[] = [];
   let bytes = 0;

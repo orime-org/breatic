@@ -1207,7 +1207,8 @@ export function renderProductGuide(): string {
       `Until then undo, redo and deleting the node are stopped with ${quoted(t("canvas.record.held"))}`,
     `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
       `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
-      `${quoted(t("canvas.record.missingTitle"))} (none is connected) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it).`,
+      `${quoted(t("canvas.record.missingTitle"))} (none is connected) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it). ` +
+      `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first.`,
     "",
     "## Notes",
     `${quoted(t("menu.item.comment"))} (a speech bubble) in the left menu leaves a note on the canvas: press it, ` +
