@@ -7,6 +7,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import type { ImageNodeView } from '@web/data/yjs/node-view';
 import { cn } from '@web/lib/utils';
 import { usePreviewSrc } from '@web/lib/preview-src';
+import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
 import { ContentNodeFrame } from '@web/spaces/canvas/nodes/_shared/ContentNodeFrame';
 import { NodeContent } from '@web/spaces/canvas/nodes/_shared/NodeContent';
 import { useMediaFullscreen } from '@web/spaces/canvas/nodes/_shared/use-media-fullscreen';
@@ -124,6 +125,7 @@ export const ImageNode = React.memo(function ImageNode({
                 loading='lazy'
                 decoding='async'
                 data-testid='image-node-img'
+                style={TRANSPARENCY_BACKDROP}
                 // Under the skeleton the picture is hidden: a half-decoded or
                 // stretched picture would show through it (inner#1472). With
                 // no size it also leaves the flow, so the skeleton alone sizes

@@ -199,7 +199,7 @@ interface ContentNodeViewBase extends NodeViewCommon {
 // `useTextBody`.
 export type TextNodeView = ContentNodeViewBase;
 
-/** What a picture, video or sound node keeps of its runs that asked for several results (inner#2037). */
+/** What a picture, video or sound node keeps of its runs that made several results (inner#2037). */
 export interface RunResultsView {
   /** How many results the panel's next run asks for. */
   outputCount?: OutputCount;

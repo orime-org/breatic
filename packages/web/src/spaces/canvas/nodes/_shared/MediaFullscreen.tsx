@@ -9,6 +9,7 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { useTranslation } from '@web/i18n/use-translation';
 import { takeStray } from '@web/lib/stray-file-drop';
 import { cn } from '@web/lib/utils';
+import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
 import type { MediaElementState } from '@web/spaces/canvas/video-presentation/types';
@@ -163,6 +164,7 @@ export function MediaFullscreen({
                 alt=''
                 draggable={false}
                 data-testid='media-fullscreen-image'
+                style={TRANSPARENCY_BACKDROP}
                 onLoad={() => setImage('loaded')}
                 onError={() => setImage('failed')}
                 className={image === 'failed' ? 'hidden' : box ? 'h-full w-full object-contain' : 'h-auto max-h-[90vh] w-auto max-w-full object-contain'}

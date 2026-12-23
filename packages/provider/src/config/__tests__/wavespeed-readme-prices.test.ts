@@ -332,6 +332,15 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "2k", images: urls(1) }, usd: 0.043 },
     { input: { resolution: "2k", images: urls(10) }, usd: 0.115 },
   ],
+  "bytedance/seedream-v5.5/layer-decomposition": [
+    { input: { resolution: "1k", max_images: 2 }, usd: 0.048 },
+    { input: { resolution: "1.5k", max_images: 30 }, usd: 0.608 },
+    { input: { resolution: "2k", max_images: 100 }, usd: 3.508 },
+  ],
+  "bytedance/seedream-v5.0-lite/edit-sequential": [
+    { input: { max_images: 1, images: urls(1) }, usd: 0.035 },
+    { input: { max_images: 14, images: urls(1) }, usd: 0.49 },
+  ],
   "bytedance/seedance-2.5/video-extend": [{ input: { resolution: "480p", video: "v" }, durations: { video: [5] }, usd: 1.1 }],
   "black-forest-labs/flux-3/video-upscale": [
     { input: { creativity: 1, video: "v" }, durations: { video: [10] }, usd: 8.3 },

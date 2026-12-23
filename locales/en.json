@@ -1140,7 +1140,9 @@
         "repair": "Repair",
         "fps": "Frame rate",
         "save_audio": "Keep original sound",
-        "method": "Way"
+        "method": "Way",
+        "aspect_ratio": "Ratio",
+        "max_images": "Most to make"
       },
       "paramField": {
         "speaker": "Name",
@@ -1424,6 +1426,11 @@
           "label": "Extract object",
           "prompt": "What to cut out, e.g. the red car; leave empty for the main subject"
         },
+        "layers": {
+          "label": "Split into layers",
+          "prompt": "How to divide it, e.g. people, text and background apart (optional)",
+          "count": "Most to make (base plus layers)"
+        },
         "upscale": {
           "label": "Upscale",
           "variant": {
@@ -1492,6 +1499,14 @@
           "slotTitle": "Style pictures",
           "slot": {
             "style": "Pick up to three pictures whose style to use"
+          }
+        },
+        "series": {
+          "label": "Make a set",
+          "prompt": "What each picture of the set shows, e.g. the same lake at dawn, at noon, at night and in snow",
+          "slotTitle": "Reference pictures (up to {max})",
+          "slot": {
+            "references": "Pick up to nine reference pictures, such as a character, a product or a place"
           }
         },
         "quickEdit": {
@@ -3923,6 +3938,7 @@
       "JOIN-AUDIO": "JOIN-AUDIO",
       "JOIN-VIDEO": "JOIN-VIDEO",
       "KEYS": "KEYS",
+      "LAYERS": "LAYERS",
       "LIPSYNC": "LIPSYNC",
       "LOUDNESS": "LOUDNESS",
       "MARK": "MARK",
@@ -3940,11 +3956,13 @@
       "RETAKE": "RETAKE",
       "REVERB": "REVERB",
       "ROTATE": "ROTATE",
+      "SERIES": "SET",
       "SKETCH": "SKETCH",
       "SMOOTH": "SMOOTH",
       "SPEECH": "SPEECH",
       "SPEED": "SPEED",
       "SPLIT": "SPLIT",
+      "SPLIT-RESULTS": "SPLIT",
       "STABLE": "STABLE",
       "STRINGS": "STRINGS",
       "SYNTH": "SYNTH",

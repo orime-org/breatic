@@ -59,7 +59,7 @@ const MINI_TOOL_RESULT_ORIGIN_KEY = "miniToolResultOrigin";
  * @param event.result - The content fields, present only on the transition
  *   that reached `done`.
  * @param event.resultOrigin - The immutable planned media identity, when present.
- * @param event.results - Every result of a run that asked for several (inner#2037), riding with `result`: the node
+ * @param event.results - Every result of a run that made several (inner#2037), riding with `result`: the node
  *   keeps them all and shows the first that succeeded. A run of one clears what an earlier run of several left.
  * @param at - Versions.
  * @param at.version - This event's version: its origin id, else its stream id.

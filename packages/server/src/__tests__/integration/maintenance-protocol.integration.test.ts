@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReclaimOperationView } from "@breatic/core";
 import { setMaintenanceDependenciesForTest, resetMaintenanceDependenciesForTest } from "@server/modules/maintenance/dependencies.js";
 import { runMaintenanceLoopOnce } from "@server/modules/maintenance/maintenance-loop.js";
-import { registerWithDedup } from "@domain/asset/asset.repo.js";
+import { registerManyWithDedup, registerWithDedup } from "@domain/asset/asset.repo.js";
 import { statusOf } from "@domain/asset/upload-status.service.js";
 import { call, resetInternalRateLimit, useInternalApp } from "./internal-api-harness.js";
 import { waitUntilBlockedOn } from "./lock-probe.js";
@@ -710,6 +710,24 @@ describe("registration and retirement share an observed SQL lock", () => {
     const [count] = await suite.sql<{ n: number }[]>`SELECT count(*)::int n FROM studio_assets WHERE storage_key=${fixture.storageKey} AND deleted_at IS NULL`;
     expect(count!.n).toBe(0);
     expect((await view(key)).operation!.firstRun!.state).toBe("completed");
+  });
+
+  it("answers a retired key's canonical row in a batch, and refuses the whole batch when a retired key has none", async () => {
+    const fixture = await world();
+    await approve(fixture);
+    await runMaintenanceLoopOnce();
+    const input = (contentHash: string, storageKey: string): Omit<Parameters<typeof registerWithDedup>[0], "studioId"> => ({
+      producedByUserId: fixture.userId, contentHash, storageKey, fileUrl: `https://cdn.example.test/${storageKey}`, sizeBytes: 128, mimeType: "image/png", kind: "image", source: "upload",
+    });
+    const fresh = (digit: string): string => fixture.contentHash.replace(/^../, `${digit}${fixture.contentHash[0] === digit ? "0" : digit}`);
+
+    const filed = await registerManyWithDedup(fixture.studioId, [input(fresh("a"), `${fixture.storageKey}.a.png`), input(fixture.contentHash, fixture.storageKey)]);
+    expect(filed.map(({ asset, deduped }) => [asset.storageKey, deduped])).toEqual([[`${fixture.storageKey}.a.png`, false], [fixture.keptStorageKey, true]]);
+
+    await expect(registerManyWithDedup(fixture.studioId, [input(fresh("b"), `${fixture.storageKey}.b.png`), input(fresh("c"), fixture.storageKey)]))
+      .rejects.toThrow("storage_key_retired");
+    const [count] = await suite.sql<{ n: number }[]>`SELECT count(*)::int n FROM studio_assets WHERE storage_key = ${`${fixture.storageKey}.b.png`}`;
+    expect(count!.n).toBe(0);
   });
 });
 
