@@ -201,7 +201,7 @@ export function TransferStudioSection({
                 </SelectTrigger>
                 <SelectContent>
                   {candidates.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
+                    <SelectItem key={m.id} value={m.id} textValue={m.name}>
                       {valuesLine([m.name, m.email])}
                     </SelectItem>
                   ))}

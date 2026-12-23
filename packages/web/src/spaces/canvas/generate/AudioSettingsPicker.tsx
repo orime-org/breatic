@@ -281,7 +281,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <ToolTip tip={summary}>
+      <ToolTip tip={summary} dir='auto'>
         <PopoverTrigger asChild>
           <Button
             type='button'
@@ -294,7 +294,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
             {hasVoice ? <Volume2 className='h-4 w-4 shrink-0' aria-hidden='true' /> : null}
             {/* Truncated past 150px: the first words name the voice well enough
                 to recognise, and the rest is one click away (design §16.1). */}
-            <span className='truncate'>{summary}</span>
+            <span dir='auto' className='truncate'>{summary}</span>
             <ChevronDown className='h-3.5 w-3.5 shrink-0 opacity-60' aria-hidden='true' />
           </Button>
         </PopoverTrigger>

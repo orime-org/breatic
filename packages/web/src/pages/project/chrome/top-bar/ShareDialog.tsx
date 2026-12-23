@@ -596,7 +596,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
             )}
           </div>
         </TooltipTrigger>
-        <TooltipContent portal className='max-w-sm break-all'>{invitation.email}</TooltipContent>
+        <TooltipContent portal dir='ltr' className='max-w-sm break-all'>{invitation.email}</TooltipContent>
       </Tooltip>
       <Badge variant='outline' className='shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
         {invitation.awaitingSignup ? `${role} · ${t('share.awaitingSignup')}` : t('share.pendingBadge', { role })}

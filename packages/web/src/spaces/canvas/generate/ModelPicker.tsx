@@ -71,7 +71,7 @@ export const ModelPicker = React.memo(function ModelPicker({
       {/* The trigger is wide enough for a model and its variant ("Mureka
           V9.5 Background music") and keeps that width in a full footer, where
           the mode pill gives way; a longer name is cut and hovering names it. */}
-      <ToolTip tip={label}>
+      <ToolTip tip={label} dir='auto'>
         <PopoverTrigger asChild>
           <Button
             type='button'

@@ -348,7 +348,7 @@ export const SceneTaskList = React.memo(function SceneTaskList({ projectId, spac
                 : <span className={cn('size-2 rounded-full', DOT_CLASS[hasResult ? 'done' : task.status])} />}
             </span>
             <Tooltip><TooltipTrigger asChild><span dir='auto' className='min-w-0 flex-1 truncate font-medium'>{task.label}</span></TooltipTrigger>
-              <TooltipContent portal side='top' className='max-w-sm break-words'>{generation && task.prompt ? task.prompt : task.label}</TooltipContent></Tooltip>
+              <TooltipContent portal side='top' dir='auto' className='max-w-sm break-words'>{generation && task.prompt ? task.prompt : task.label}</TooltipContent></Tooltip>
             {generation ? <KindBadge icon={Sparkles} label={t('spaces.threeD.taskList.kindGeneration')} colorClassName='text-muted-foreground' />
               : <KindBadge icon={Upload} label={t('spaces.threeD.taskList.kind')} colorClassName='text-muted-foreground' />}
           </div>

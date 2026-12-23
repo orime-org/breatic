@@ -150,6 +150,15 @@ describe('a card waiting for the user', () => {
     expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('data-state'))).toEqual(['checked', 'unchecked', 'checked']);
   });
 
+  // `dir` on the words would put a short Latin label at the far end of a right-to-left row (inner#2466).
+  it('keeps an option\'s words beside its control whichever way they read', () => {
+    waitingCard();
+    const label = screen.getByText('16:9');
+    expect(label.parentElement).toHaveClass('items-start');
+    for (const words of [label, screen.getByText('Wide')]) expect(words).toHaveClass('max-w-full');
+    expect(screen.getByText('Film')).not.toHaveClass('flex-1');
+  });
+
   it('picks a text option from anywhere in its box, not only from its words', async () => {
     const user = userEvent.setup();
     waitingCard();
@@ -299,6 +308,11 @@ describe('a card already answered', () => {
     const joined = new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(['People', 'City', 'A dog']);
 
     expect(screen.getByTestId('questionnaire-answer')).toHaveTextContent(joined);
+  });
+
+  it('keeps an answer beside its label whichever way it reads (inner#2466)', () => {
+    render(<QuestionnaireCard questionnaire={{ toolCallId: 'ask-1', questions: QUESTIONS, state: 'answered', answers: [{ index: 0, selected: ['16:9'], other: '' }] }} />);
+    expect(screen.getByTestId('questionnaire-answer')).toHaveClass('justify-self-start', 'max-w-full');
   });
 
   it('lets a long answer with no spaces wrap inside the card', () => {

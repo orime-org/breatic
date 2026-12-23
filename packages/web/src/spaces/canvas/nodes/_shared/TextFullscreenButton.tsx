@@ -64,7 +64,7 @@ export function TextFullscreenButton({
         </Button>
       </TooltipTrigger>
       {/* Through the body: a canvas node clips its children. */}
-      <TooltipContent portal>{label}</TooltipContent>
+      <TooltipContent portal>{label}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

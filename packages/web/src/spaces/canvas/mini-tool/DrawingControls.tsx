@@ -47,7 +47,7 @@ export function Tip({ tip, children }: { tip: string; children: React.ReactEleme
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side='top'>{tip}</TooltipContent>
+      <TooltipContent side='top'>{tip}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

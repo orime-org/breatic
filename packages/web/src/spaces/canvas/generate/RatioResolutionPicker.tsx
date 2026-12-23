@@ -152,7 +152,7 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
                 cap at the sanitize boundary — unbounded, a verbose value would
                 stretch the panel footer row (same class as the ModelPicker
                 display_name fix). */}
-            <span className='truncate'>{label}</span>
+            <span className='truncate'>{label}</span>{/* direction:allow -- short settings, each in one piece */}
             <ChevronDown
               className='h-3.5 w-3.5 shrink-0 opacity-60'
               aria-hidden='true'

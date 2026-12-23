@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
-import { deriveId, getLocale, setLocale, type DocumentVersion } from '@breatic/shared';
+import { deriveId, getLocale, setLocale, t, type DocumentVersion } from '@breatic/shared';
 
 import { documentsApi } from '@web/data/api/documents';
 import { ApiException } from '@web/data/api/types';
@@ -21,7 +21,7 @@ import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName } from '@web/data/yjs/manager';
 import { spaceRefusalMessage } from '@web/data/yjs/space-write';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
-import { pulledApart } from '@web/test-utils/__tests__/one-piece';
+import { expectNamesCut, pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { selectThreads } from '@web/spaces/document/document-comment-selection';
@@ -245,6 +245,21 @@ describe('the snapshot panel', () => {
     const banner = await screen.findByTestId('doc-version-banner');
     const when = new Date(Date.UTC(2026, 10, 10, 8, 0)).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
     expect(pulledApart(banner, ['First draft', 'Mia', when])).toEqual([]);
+  });
+
+  it('cuts the snapshots\' names in its banner at their own ends, whether one is viewed or two compared (inner#2466)', async () => {
+    const user = userEvent.setup();
+    api.list.mockResolvedValue({ versions: [row('v1', 'مسودة أولى', 0)], nextCursor: null });
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    expectNamesCut(await screen.findByTestId('doc-version-banner'), ['مسودة أولى']);
+
+    await user.click(screen.getByTestId('doc-version-compare-current'));
+    await screen.findByTestId('doc-version-exit-compare');
+    const current = t('spaces.document.versions.current');
+    expectNamesCut(screen.getByTestId('doc-version-banner'), ['مسودة أولى', current]);
+    expect(screen.getByTestId('doc-version-banner')).toHaveTextContent(t('spaces.document.versions.comparing', { from: 'مسودة أولى', to: current }));
   });
 
   it('gives a viewer no way to restore, rename or delete', async () => {

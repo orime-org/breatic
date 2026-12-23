@@ -160,7 +160,9 @@ describe('H-34 the spend caps section', () => {
     spendLimits.mockResolvedValue(LIMITS);
     renderTab(<CreditsTab slug='acme' />);
     await userEvent.hover(await screen.findByText(long));
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(long);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent(long);
+    expect(ownDirection(tip, long).dir).toBe('auto');
   });
 
   it('cuts a member\'s name at the end of its own words (inner#2466)', async () => {

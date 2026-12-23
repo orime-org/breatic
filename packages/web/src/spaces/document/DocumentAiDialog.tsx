@@ -899,7 +899,7 @@ function InstructionLine({ text }: { text: string }): React.JSX.Element {
           {renderSlottedText(t('spaces.document.ai.instruction', { text: slotMarker('text') }), { text: <span dir='auto' className='min-w-0 truncate'>{text}</span> })}
         </div>
       </TooltipTrigger>
-      <TooltipContent portal className='max-w-sm whitespace-pre-wrap'>{text}</TooltipContent>
+      <TooltipContent portal dir='auto' className='max-w-sm whitespace-pre-wrap'>{text}</TooltipContent>
     </Tooltip>
   );
 }

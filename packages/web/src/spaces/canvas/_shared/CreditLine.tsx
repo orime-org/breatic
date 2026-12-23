@@ -57,7 +57,7 @@ export function CreditLine({ text, detail, also, testId, className }: CreditLine
   return (
     <Tooltip>
       <TooltipTrigger asChild>{line}</TooltipTrigger>
-      <TooltipContent>{detail}</TooltipContent>
+      <TooltipContent>{detail}</TooltipContent>{/* direction:allow -- always a sentence from the catalogs */}
     </Tooltip>
   );
 }

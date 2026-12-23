@@ -428,7 +428,7 @@ function TransferOwnershipSection({
               </SelectTrigger>
               <SelectContent>
                 {candidates.map((c) => (
-                  <SelectItem key={c.userId} value={c.userId}>
+                  <SelectItem key={c.userId} value={c.userId} textValue={c.name}>
                     {valuesLine([c.name, c.email])}
                   </SelectItem>
                 ))}

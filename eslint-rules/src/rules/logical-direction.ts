@@ -24,7 +24,7 @@ const FAMILIES: readonly RegExp[] = [
 const LOGICAL: Readonly<Record<string, string>> = { l: "s", r: "e", tl: "ss", tr: "se", bl: "es", br: "ee", left: "start", right: "end" };
 
 /** What the rule reports. */
-type MessageId = "physicalSide" | "oneWayStep" | "ownDirection" | "cutDirection";
+type MessageId = "physicalSide" | "oneWayStep" | "ownDirection" | "cutDirection" | "tipDirection";
 
 /** Half a step along the row, which centres an element placed at half its container. */
 const HALF_STEP = /translate-x-(?:1\/2|\[-?50%\])/;
@@ -51,8 +51,14 @@ const LINE_SIDE = new RegExp(
 /** A class that cuts its element's words short. */
 const CUTS = /^!?(?:truncate|text-ellipsis|line-clamp-(?!none!?$)[^\s]+)!?$/;
 
-/** The functions whose words are the interface's own, each part a user wrote kept in one piece. */
-const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich", "withNames", "renderSlottedText", "valuesLine"]);
+/** The functions whose words are the interface's own. */
+const OWN_WORDS: ReadonlySet<string> = new Set(["t", "tRich"]);
+
+/** Those, and what keeps each part a user wrote in one piece: enough where nothing is cut. */
+const WHOLE_WORDS: ReadonlySet<string> = new Set([...OWN_WORDS, "withNames", "renderSlottedText", "valuesLine", "bdi"]);
+
+/** The element that holds a tooltip's words. */
+const TOOLTIP: ReadonlySet<string> = new Set(["TooltipContent"]);
 
 /** An overlay's own side, which Radix gives as a side of the screen. */
 const SCREEN_SIDE = /(?:^|:)data-\[side=/;
@@ -148,25 +154,54 @@ function hasDirection(element: TSESTree.JSXOpeningElement): boolean {
 }
 
 /**
+ * Whether a function or an element is one of the named ones.
+ * @param node - What is called, or the element's name.
+ * @param names - The names.
+ * @returns True when it is.
+ */
+function isNamed(node: TSESTree.Node, names: ReadonlySet<string>): boolean {
+  return (node.type === AST_NODE_TYPES.Identifier || node.type === AST_NODE_TYPES.JSXIdentifier) && names.has(node.name);
+}
+
+/** The function that keeps a part of a sentence in one piece. */
+const PIECE: ReadonlySet<string> = new Set(["isolate"]);
+
+/**
+ * Whether a message's parameters hold a part from outside the catalogs, which `isolate` marks.
+ * @param argument - The argument.
+ * @returns True when one does.
+ */
+function holdsPiece(argument: TSESTree.CallExpressionArgument): boolean {
+  return argument.type === AST_NODE_TYPES.ObjectExpression && argument.properties.some((property) => property.type === AST_NODE_TYPES.Property
+    && property.value.type === AST_NODE_TYPES.CallExpression && isNamed(property.value.callee, PIECE));
+}
+
+/**
  * Whether an expression shows only words the interface wrote, or none.
- * @param node - The expression.
+ * @param node - The expression, or an element, read through to its words.
  * @param scope - The scope it stands in.
+ * @param words - The functions and elements whose words count as the interface's.
  * @param seen - The constants already being read, so that two naming each other end.
  * @returns False when it may hold a name, a title or anything else from outside the catalogs.
  */
-function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: ReadonlySet<TSESLint.Scope.Variable> = new Set()): boolean {
+function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, words: ReadonlySet<string>, seen: ReadonlySet<TSESLint.Scope.Variable> = new Set()): boolean {
   /**
    * The same question about a part of it.
    * @param one - The part.
    * @returns The answer.
    */
-  const own = (one: TSESTree.Node): boolean => isOwnWords(one, scope, seen);
+  const own = (one: TSESTree.Node): boolean => isOwnWords(one, scope, words, seen);
   switch (node.type) {
     case AST_NODE_TYPES.Literal:
-    case AST_NODE_TYPES.JSXElement:
-    case AST_NODE_TYPES.JSXFragment:
+    case AST_NODE_TYPES.JSXText:
     case AST_NODE_TYPES.JSXEmptyExpression:
       return true;
+    case AST_NODE_TYPES.JSXElement:
+      return hasDirection(node.openingElement) || isNamed(node.openingElement.name, words) || node.children.every(own);
+    case AST_NODE_TYPES.JSXFragment:
+      return node.children.every(own);
+    case AST_NODE_TYPES.JSXExpressionContainer:
+      return own(node.expression);
     case AST_NODE_TYPES.TemplateLiteral:
       return node.expressions.every(own);
     case AST_NODE_TYPES.ConditionalExpression:
@@ -177,14 +212,14 @@ function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: Read
     case AST_NODE_TYPES.TSNonNullExpression:
       return own(node.expression);
     case AST_NODE_TYPES.CallExpression:
-      return node.callee.type === AST_NODE_TYPES.Identifier && OWN_WORDS.has(node.callee.name);
+      return isNamed(node.callee, words) && (words === WHOLE_WORDS || !node.arguments.some(holdsPiece));
     case AST_NODE_TYPES.Identifier: {
       if (node.name === "undefined") return true;
       const variable = ASTUtils.findVariable(scope, node.name);
       const definition = variable?.defs[0]?.node;
       if (!variable || seen.has(variable) || definition?.type !== AST_NODE_TYPES.VariableDeclarator) return false;
       if (definition.parent.kind !== "const" || definition.id.type !== AST_NODE_TYPES.Identifier || definition.init === null) return false;
-      return isOwnWords(definition.init, variable.scope, new Set([...seen, variable]));
+      return isOwnWords(definition.init, variable.scope, words, new Set([...seen, variable]));
     }
     default:
       return false;
@@ -207,6 +242,8 @@ function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: Read
  * An element that cuts words short cuts them where its own direction ends
  * them, so one that shows a name or a title takes a `dir`: without it an
  * English title loses its beginning in Arabic, and an Arabic name in English.
+ * A tooltip that gives such words in full takes one too, or a path in it moves
+ * its slashes.
  */
 export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[], MessageId>({
   name: "logical-direction",
@@ -224,6 +261,8 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
         "{{name}} follows this element's own `dir`, not the row it stands in. Put it on an element around this one, or put `direction:allow` and the reason on the line when it belongs to the words.",
       cutDirection:
         "This element cuts words short that the interface did not write, at the wrong end where they read the other way. Give it `dir='auto'` (`dir='ltr'` for an address), or put `direction:allow` and the reason on the line when the words are always the interface's own.",
+      tipDirection:
+        "This tooltip shows words that the interface did not write in the interface's direction, which moves the marks at their ends. Give it `dir='auto'` (`dir='ltr'` for an address), or put `direction:allow` and the reason on the line when the words are always the interface's own.",
     },
   },
   defaultOptions: [],
@@ -282,17 +321,17 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
     }
 
     /**
-     * Reports an element that cuts short words from outside the catalogs and has no `dir`.
+     * Reports an element without a `dir` that cuts short words from outside the catalogs, or a tooltip that shows them.
      * @param node - The element.
      */
     function checkCut(node: TSESTree.JSXElement): void {
       const element = node.openingElement;
-      if (hasDirection(element) || !element.attributes.some(cutsShort)) return;
-      const words = node.children.find((child) => child.type === AST_NODE_TYPES.JSXExpressionContainer
-        && !isOwnWords(child.expression, context.sourceCode.getScope(child)));
+      const cuts = element.attributes.some(cutsShort);
+      if (hasDirection(element) || (!cuts && !isNamed(element.name, TOOLTIP))) return;
+      const words = node.children.find((child) => !isOwnWords(child, context.sourceCode.getScope(child), cuts ? OWN_WORDS : WHOLE_WORDS));
       if (words === undefined) return;
       for (let line = element.loc.start.line; line <= words.loc.end.line; line += 1) if (allowed.has(line)) return;
-      context.report({ node: words, messageId: "cutDirection" });
+      context.report({ node: words, messageId: cuts ? "cutDirection" : "tipDirection" });
     }
 
     /**

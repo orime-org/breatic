@@ -95,7 +95,10 @@ describe('a Motion line of several facts (inner#2466)', () => {
 
   it('writes both as plain lines in English', async () => {
     showAnnotations();
-    expect(await within(screen.getByTestId('motion-annotation-t1')).findByText(annotationFacts().join(' · '))).toBeInTheDocument();
+    const line = await within(screen.getByTestId('motion-annotation-t1')).findByText(annotationFacts().join(' · '));
+    // The author stands first, so the line is cut at the end of the author's own words.
+    expect(line).toHaveClass('truncate');
+    expect(line).toHaveAttribute('dir', 'auto');
     showExecutions();
     expect(screen.getByTestId(`motion-row-${RESULT}`).textContent).toBe(`Logo spin${executionFacts().join(' · ')}`);
   });

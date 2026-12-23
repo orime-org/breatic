@@ -255,7 +255,7 @@ function AssetBox({ assets, at, onMove, onClose, copying }: AssetBoxProps): Reac
       open={at !== null}
       onOpenChange={onClose}
       testId='asset-box'
-      title={current === undefined ? null : <span dir='auto' className='truncate'>{current.title}</span>}
+      title={current?.title ?? null}
       actions={
         current === undefined ? undefined : (
           <span className='relative inline-flex shrink-0'>

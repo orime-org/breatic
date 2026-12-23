@@ -115,7 +115,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
                 </Button>
               </TooltipTrigger>
               {/* Through the body: the next node would cover a tip drawn inside this one. */}
-              <TooltipContent portal side='bottom' className='max-w-xs break-words'>{failureSentence(cell.reason, t, medium, keys)}</TooltipContent>
+              <TooltipContent portal side='bottom' className='max-w-xs break-words'>{failureSentence(cell.reason, t, medium, keys)}</TooltipContent>{/* direction:allow -- a sentence from the catalogs */}
             </Tooltip>
           ),
         )}

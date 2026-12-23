@@ -378,14 +378,15 @@ describe('MembersModal waiting buttons', () => {
 describe('the person in the transfer list (inner#2466)', () => {
   /**
    * Open the list.
-   * @returns The one person in it.
+   * @param members - The project's members.
+   * @returns Real Editor in it.
    */
-  async function person(): Promise<HTMLElement> {
+  async function person(members = REAL_MEMBERS): Promise<HTMLElement> {
     vi.mocked(projectsApi.liveTransfer).mockReset().mockResolvedValue(null);
-    vi.mocked(membersApi.transferCandidates).mockReset().mockResolvedValue([{ userId: 'u-b', role: 'editor' }]);
+    vi.mocked(membersApi.transferCandidates).mockReset().mockResolvedValue([{ userId: 'u-b', role: 'editor' }, { userId: 'u-c', role: 'editor' }]);
     act(() => useUIStore.getState().setActiveOverlayId('members-modal'));
     const user = userEvent.setup();
-    renderModal(<MembersModal projectId='p1' members={REAL_MEMBERS} currentUserId='u-a' currentUserRole='owner' />);
+    renderModal(<MembersModal projectId='p1' members={members} currentUserId='u-a' currentUserRole='owner' />);
     await user.click(await screen.findByTestId('members-modal-transfer-open'));
     await user.click(await screen.findByTestId('members-modal-transfer-select'));
     return screen.findByRole('option', { name: /Real Editor/ });
@@ -398,6 +399,13 @@ describe('the person in the transfer list (inner#2466)', () => {
 
   it('reads as a plain line in English', async () => {
     expect((await person()).textContent).toBe('Real Editor · b@e.com');
+  });
+
+  it('is found by typing the start of the name in Arabic', async () => {
+    setLocale('ar');
+    const first = await person([{ id: 'u-c', userId: 'u-c', name: 'Nadia', email: 'c@e.com', role: 'editor' }, ...REAL_MEMBERS]);
+    await userEvent.keyboard('re');
+    await waitFor(() => expect(first).toHaveFocus());
   });
 });
 

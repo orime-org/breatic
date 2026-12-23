@@ -192,7 +192,7 @@ export const TaskRow = React.memo(function TaskRow({
                   <span data-testid='task-detail'>{kind.detail}</span>
                 </span>
               </TooltipTrigger>
-              <TooltipContent portal className='max-w-xs break-words'>{kind.detail}</TooltipContent>
+              <TooltipContent portal dir='auto' className='max-w-xs break-words'>{kind.detail}</TooltipContent>
             </Tooltip>
           ) : null}
           {starter !== null ? (
@@ -200,7 +200,7 @@ export const TaskRow = React.memo(function TaskRow({
               <TooltipTrigger asChild>
                 <span className='ms-auto min-w-10 max-w-28 text-end text-2xs text-muted-foreground'><span dir='auto' className='block truncate'>{starter}</span></span>
               </TooltipTrigger>
-              <TooltipContent portal className='max-w-xs break-words'>{starter}</TooltipContent>
+              <TooltipContent portal dir='auto' className='max-w-xs break-words'>{starter}</TooltipContent>
             </Tooltip>
           ) : null}
         </span>

@@ -29,7 +29,7 @@ interface ReplyBoxProps {
   /** Called when the user shuts it -- Escape, the backdrop, or the button. */
   onOpenChange: (open: boolean) => void;
   /** What the box is showing. */
-  title: React.ReactNode;
+  title: string | null;
   /** Marks the box for the tests. */
   testId: string;
   /** The body, which takes the room the header leaves. */
@@ -81,7 +81,7 @@ export function ReplyBox({
       >
         <DialogHeader>
           <div className='flex min-w-0 items-center justify-between gap-2'>
-            <DialogTitle className='min-w-0 truncate text-sm font-medium'>{title}</DialogTitle>{/* direction:allow -- a name inside it brings its own */}
+            <DialogTitle dir='auto' className='min-w-0 truncate text-sm font-medium'>{title}</DialogTitle>
             {actions}
           </div>
         </DialogHeader>

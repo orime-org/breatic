@@ -163,20 +163,23 @@ export function ToggleTool({
  * could not hold (#1946).
  * @param root0 - Component props.
  * @param root0.tip - The tooltip text.
+ * @param root0.dir - `auto` when it is a name or begins with one.
  * @param root0.children - The button the tooltip describes.
  * @returns The tooltip-wrapped button.
  */
 export function ToolTip({
   tip,
+  dir,
   children,
 }: {
   tip: string;
+  dir?: 'auto';
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side='top'>{tip}</TooltipContent>
+      <TooltipContent side='top' dir={dir}>{tip}</TooltipContent>
     </Tooltip>
   );
 }

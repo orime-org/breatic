@@ -102,7 +102,7 @@ export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerCla
       {nameOnHover ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-          <TooltipContent side='top'>{heldLabel}</TooltipContent>
+          <TooltipContent side='top' dir='auto'>{heldLabel}</TooltipContent>
         </Tooltip>
       ) : trigger}
       <PopoverContent side={side} align='start' avoidCollisions={avoidCollisions} className={cn('w-auto min-w-[10rem] p-1 shadow-md', contentClassName)}>

@@ -261,7 +261,7 @@ function ToolButton({
         </Button>
       </TooltipTrigger>
       {/* The toolbar hangs in the body's scroller, which would cut it off. */}
-      <TooltipContent portal>{label}</TooltipContent>
+      <TooltipContent portal>{label}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

@@ -83,7 +83,7 @@ function RailButton({ icon: Icon, label, pressed = false, dot = false, loading =
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side='left'>{label}</TooltipContent>
+      <TooltipContent side='left'>{label}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

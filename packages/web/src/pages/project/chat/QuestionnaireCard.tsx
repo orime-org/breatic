@@ -355,9 +355,9 @@ function OptionRow({
       )}
     >
       <span className='mt-0.5 flex'>{children}</span>
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span dir='auto' className='break-words text-sm text-foreground'>{label}</span>
-        {description ? <span dir='auto' className='break-words text-xs text-muted-foreground'>{description}</span> : null}
+      <span className='flex min-w-0 flex-1 flex-col items-start'>
+        <span dir='auto' className='max-w-full break-words text-sm text-foreground'>{label}</span>
+        {description ? <span dir='auto' className='max-w-full break-words text-xs text-muted-foreground'>{description}</span> : null}
       </span>
     </label>
   );
@@ -424,7 +424,7 @@ function MediaTile({
           pictures apart. Tiles in a row stretch to the tallest. */}
       <span className='flex min-w-0 items-start gap-1.5 px-1.5 py-1'>
         {children}
-        <span dir='auto' className='min-w-0 flex-1 break-words text-xs text-foreground'>{option.label}</span>
+        <span dir='auto' className='min-w-0 break-words text-xs text-foreground'>{option.label}</span>
       </span>
     </label>
   );
@@ -469,7 +469,7 @@ function AnsweredSummary({
                   {t('chat.questionnaire.skipped')}
                 </span>
               ) : (
-                <span data-testid='questionnaire-answer' dir={given.length === 1 ? 'auto' : undefined} className='min-w-0 break-words text-foreground'>
+                <span data-testid='questionnaire-answer' dir={given.length === 1 ? 'auto' : undefined} className='min-w-0 max-w-full justify-self-start break-words text-foreground'>
                   {new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(given.length === 1 ? given : given.map((one) => isolate(one, getLocale())))}
                 </span>
               )}

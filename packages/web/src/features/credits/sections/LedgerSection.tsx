@@ -138,14 +138,14 @@ export function LedgerSection({
                     <SelectItem value={ALL_STUDIOS}>
                       {t('credits.allStudios')}
                     </SelectItem>
-                    {overview.studios.map((studio) => (
-                      <SelectItem key={studio.studioId} value={studio.studioId}>
-                        {valuesLine([
-                          studio.studioName === '' ? t('credits.deletedStudio') : studio.studioName,
-                          studio.deleted ? t('credits.deletedBadge') : undefined,
-                        ])}
-                      </SelectItem>
-                    ))}
+                    {overview.studios.map((studio) => {
+                      const name = studio.studioName === '' ? t('credits.deletedStudio') : studio.studioName;
+                      return (
+                        <SelectItem key={studio.studioId} value={studio.studioId} textValue={name}>
+                          {valuesLine([name, studio.deleted ? t('credits.deletedBadge') : undefined])}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

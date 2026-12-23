@@ -10,7 +10,7 @@
 import type { CommentBody, ThreadData } from '@blocknote/core/comments';
 import { MapPin, Pause, Pencil, Play } from 'lucide-react';
 import * as React from 'react';
-import { withNames } from '@web/lib/slotted-text';
+import { cutNames } from '@web/lib/slotted-text';
 import type { AssignedThread } from '@web/spaces/document/ThreadStoreCard';
 import { canComment, type AnnotationTarget, type MediaAnnotationAnchor, type MediaAnnotationNodeType, type ProjectRole, readMediaAnnotationAnchor } from '@breatic/shared';
 import { useAnnotationNotices } from '@web/features/annotation-mentions/use-annotation-notices';
@@ -540,7 +540,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
         }}
       >
         <DialogHeader className='shrink-0 border-b border-border'>
-          <DialogTitle className='truncate'>{withNames(t, 'canvas.mediaAnnotation.title', { name: facts.name })}</DialogTitle>
+          <DialogTitle className='flex min-w-0 whitespace-pre'>{cutNames(t, 'canvas.mediaAnnotation.title', { name: facts.name })}</DialogTitle>
         </DialogHeader>
         <div className='flex min-h-0 flex-1'>
           <div className='flex min-w-0 flex-1 flex-col bg-background'>

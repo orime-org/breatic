@@ -47,3 +47,18 @@ export function expectOnlyValueCut(row: Element, value: string, dir: 'auto' | 'l
   expect.soft(cut.map((one) => one.textContent), 'what is cut short').toEqual([value]);
   expect.soft(cut[0]?.getAttribute('dir'), 'the direction it is cut in').toBe(dir);
 }
+
+/**
+ * A sentence on one line that is cut short in the names it holds: each name
+ * is cut at its own end, and the words around them stand whole.
+ * @param root - Where the sentence is.
+ * @param names - The names in it.
+ */
+export function expectNamesCut(root: Element, names: readonly string[]): void {
+  const cut = [...root.querySelectorAll('span[dir="auto"]')].filter((one) => one.matches('.min-w-0.truncate') && one.childElementCount === 0);
+  expect.soft(cut.map((one) => one.textContent), 'the names cut short').toEqual(names);
+  for (const line of new Set(cut.map((one) => one.parentElement))) {
+    expect.soft(line, 'the line they stand in').toHaveClass('flex', 'whitespace-pre');
+    expect.soft(line, 'the line they stand in').not.toHaveClass('truncate');
+  }
+}

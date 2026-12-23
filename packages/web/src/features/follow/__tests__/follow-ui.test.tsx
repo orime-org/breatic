@@ -4,7 +4,7 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { FOLLOW_BAR_HEIGHT, FollowBar } from '@web/features/follow/FollowBar';
 import { useFollowExitToast } from '@web/features/follow/use-follow-exit-toast';
@@ -12,6 +12,7 @@ import { useFollowLeaderPresence, type FollowLeaderPresenceInput } from '@web/fe
 import { plainWords } from '@web/lib/slotted-text';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
 import { userPaletteColor } from '@web/lib/user-color';
+import { expectNamesCut } from '@web/test-utils/__tests__/one-piece';
 
 const toastMock = vi.hoisted(() => ({ info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast: toastMock }));
@@ -35,6 +36,14 @@ describe('FollowBar', () => {
     // The bar takes the leader's collaborator colour itself, from whom the store follows.
     expect(screen.getByTestId('follow-bar').style.background).toBe(userPaletteColor('u1'));
     expect(screen.getByTestId('follow-outline')).toBeInTheDocument();
+  });
+
+  it.each(['en', 'ar'])('cuts the leader\'s name at its own end and keeps the words around it whole in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    useFollowStore.getState().start('u1', 'Li Lei');
+    render(<FollowBar spaceType='canvas' />);
+    expectNamesCut(screen.getByTestId('follow-bar'), ['Li Lei']);
+    expect(screen.getByTestId('follow-bar')).toHaveTextContent(t('members.follow.bar', { name: 'Li Lei' }));
   });
 
   it('draws the label as heavy as other names on a collaborator colour, and Stop on a deeper chip', () => {

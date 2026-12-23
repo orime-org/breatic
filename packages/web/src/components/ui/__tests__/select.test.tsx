@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
+import { ownDirection } from '@web/test-utils/own-direction';
+
 import {
   Select,
   SelectContent,
@@ -80,6 +82,16 @@ describe('Select', () => {
       </Select>,
     );
     expect(within(screen.getByTestId('trigger')).getByText('1920 x 1080')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('reads an option in the direction of its own words (inner#2466)', () => {
+    render(
+      <Select open>
+        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value='a'>مشهد الميناء</SelectItem></SelectContent>
+      </Select>,
+    );
+    expect(ownDirection(screen.getByRole('option'), 'مشهد الميناء')).toEqual({ dir: 'auto', from: 'مشهد الميناء' });
   });
 
   it('renders all options when open=true', () => {

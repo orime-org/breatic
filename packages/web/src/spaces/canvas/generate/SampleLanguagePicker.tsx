@@ -70,7 +70,7 @@ export const SampleLanguagePicker = React.memo(function SampleLanguagePicker({
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent side='top' portal>{named}</TooltipContent>
+        <TooltipContent side='top' portal dir='auto'>{named}</TooltipContent>
       </Tooltip>
       <PopoverContent side='bottom' align='end' avoidCollisions={false} className='w-[200px] p-0 shadow-md'>
         <OptionList

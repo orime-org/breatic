@@ -18,6 +18,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useUIStore } from '@web/stores';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
@@ -788,6 +789,13 @@ describe('SpaceTabBar', () => {
         measureName(scrollWidth, clientWidth);
         hoverTab();
         expect(tooltipTexts()).toContain(LONG);
+      });
+
+      it('reads the whole name in the direction of its own words (inner#2466)', () => {
+        setup(withLongName);
+        measureName(211, 100);
+        hoverTab();
+        expect(ownDirection(screen.getByRole('tooltip'), LONG).dir).toBe('auto');
       });
 
       it('stays quiet while the name is being edited', () => {

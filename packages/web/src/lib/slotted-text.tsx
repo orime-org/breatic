@@ -44,6 +44,9 @@ export function renderSlottedText(
   );
 }
 
+type Translate = (key: string, params?: Record<string, string | number | Date>) => string;
+type Params = Readonly<Record<string, string | number>>;
+
 /** The placeholders that carry words a user wrote: a name, a file, a request. */
 const USER_WORDS = new Set([
   'actor', 'base', 'document', 'entity', 'file', 'filename', 'from', 'inviterName', 'message', 'name', 'note', 'oldSpaceName',
@@ -60,15 +63,35 @@ const USER_WORDS = new Set([
  * @param params - The message's parameters.
  * @returns The sentence's words and names in order.
  */
-export function withNames(
-  t: (key: string, params?: Record<string, string | number | Date>) => string,
-  key: string,
-  params: Readonly<Record<string, string | number>> = {},
-): React.ReactNode[] {
+export function withNames(t: Translate, key: string, params: Params = {}): React.ReactNode[] {
+  return named(t, key, params, (name, value) => <bdi key={name}>{value}</bdi>);
+}
+
+/**
+ * The same sentence on one line too narrow for it: each name is cut at its own
+ * end. It goes in an element with `flex whitespace-pre`.
+ * @param t - The translator.
+ * @param key - The message key.
+ * @param params - The message's parameters.
+ * @returns The sentence's words and names in order.
+ */
+export function cutNames(t: Translate, key: string, params: Params): React.ReactNode[] {
+  return named(t, key, params, (name, value) => <span key={name} dir='auto' className='min-w-0 truncate'>{value}</span>);
+}
+
+/**
+ * A translated sentence with a node for each part a user wrote.
+ * @param t - The translator.
+ * @param key - The message key.
+ * @param params - The message's parameters.
+ * @param node - Draws one of those parts from its placeholder and its words.
+ * @returns The sentence's words and nodes in order.
+ */
+function named(t: Translate, key: string, params: Params, node: (name: string, value: string | number) => React.ReactNode): React.ReactNode[] {
   const names = Object.entries(params).filter(([name, value]) => USER_WORDS.has(name) && typeof value === 'string');
   return renderSlottedText(
     t(key, { ...params, ...Object.fromEntries(names.map(([name]) => [name, slotMarker(name)])) }),
-    Object.fromEntries(names.map(([name, value]) => [name, <bdi key={name}>{value}</bdi>])),
+    Object.fromEntries(names.map(([name, value]) => [name, node(name, value)])),
   );
 }
 

@@ -16,7 +16,7 @@ import { usersApi } from '@web/data/api/users';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
-import { pulledApart } from '@web/test-utils/__tests__/one-piece';
+import { expectNamesCut, pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
@@ -137,6 +137,16 @@ describe('MediaAnnotationDialog on a video', () => {
   });
 });
 
+describe('the dialog\'s title (inner#2466)', () => {
+  it.each(['en', 'ar'])('cuts the node\'s name at its own end and keeps its words whole in %s', (locale) => {
+    setLocale(locale);
+    held.threads = [];
+    open(video);
+    const title = screen.getByRole('heading', { name: t('canvas.mediaAnnotation.title', { name: 'clip' }) });
+    expectNamesCut(title.parentElement!, ['clip']);
+  });
+});
+
 describe('MediaAnnotationDialog on a sound', () => {
   it('keeps the band on the sound\'s strip, says how to mark a range, and lets the waveform fall back to decoding', () => {
     held.threads = [thread('s1', SOUND, 'too fast here', { start: 3, end: 6 }, null)];
@@ -182,7 +192,9 @@ describe('the line under a note of who wrote it, its replies and its pin (inner#
     expect(pulledApart(await facts(), ['Anna Lee', t('canvas.mediaAnnotation.replies', { count: 3 }), t('canvas.mediaAnnotation.hasPin')])).toEqual([]);
   });
 
-  it('is a plain line in English', async () => {
-    expect((await facts()).textContent).toBe('Anna Lee · 3 replies · Pinned');
+  it('is a plain line in English, cut at the end of its own words', async () => {
+    const line = await facts();
+    expect(line.textContent).toBe('Anna Lee · 3 replies · Pinned');
+    expect(line).toHaveAttribute('dir', 'auto');
   });
 });

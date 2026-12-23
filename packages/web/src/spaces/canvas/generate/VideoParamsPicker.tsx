@@ -7,7 +7,6 @@ import * as React from 'react';
 import type { ModelEntry, ShotsChoice } from '@breatic/shared';
 
 import { valuesLine } from '@web/lib/values-line';
-import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import {
   Popover,
@@ -318,7 +317,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     [onChange],
   );
   const formatSeconds = React.useCallback(
-    (n: number) => t('canvas.generatePanel.durationSeconds', { n: formatDecimal(n) }),
+    (n: number) => t('canvas.generatePanel.durationSeconds', { n }),
     [t],
   );
   const onPickShots = React.useCallback(
@@ -341,7 +340,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           >
             {/* truncate: catalog values carry no length cap at the sanitize
                 boundary — unbounded, a verbose value would stretch the footer. */}
-            <span className='truncate'>{label}</span>
+            <span className='truncate'>{label}</span>{/* direction:allow -- short settings, each in one piece */}
             <ChevronDown
               className='h-3.5 w-3.5 shrink-0 opacity-60'
               aria-hidden='true'

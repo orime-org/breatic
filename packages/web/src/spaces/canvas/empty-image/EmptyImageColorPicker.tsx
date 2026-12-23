@@ -89,7 +89,7 @@ export const EmptyImageColorPicker = React.memo(function EmptyImageColorPicker({
       ) : (
         <Tooltip>
           <TooltipTrigger asChild>{opener}</TooltipTrigger>
-          <TooltipContent side='top'>{tip}</TooltipContent>
+          <TooltipContent side='top'>{tip}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
         </Tooltip>
       )}
       <PopoverContent

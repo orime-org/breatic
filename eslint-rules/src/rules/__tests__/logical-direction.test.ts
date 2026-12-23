@@ -425,18 +425,28 @@ describe("breatic/logical-direction leaves alone, beside a direction", () => {
 });
 
 /**
- * Lint one file for words cut short with no direction of their own.
+ * Lint one file for one kind of message.
  * @param code The file's source.
+ * @param messageId The kind.
  * @returns What each such message says.
  */
-function cutReports(code: string): string[] {
+function reportsOf(code: string, messageId: string): string[] {
   const messages = new Linter().verify(code, {
     plugins: { breatic: breaticPlugin as never },
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
     rules: { [RULE]: "error" },
   });
   if (messages.some((message) => message.fatal)) throw new Error(`cannot be read: ${code}`);
-  return messages.filter((message) => message.messageId === "cutDirection").map((message) => message.message);
+  return messages.filter((message) => message.messageId === messageId).map((message) => message.message);
+}
+
+/**
+ * Lint one file for words cut short with no direction of their own.
+ * @param code The file's source.
+ * @returns What each such message says.
+ */
+function cutReports(code: string): string[] {
+  return reportsOf(code, "cutDirection");
 }
 
 /**
@@ -515,6 +525,24 @@ describe("breatic/logical-direction reports words cut short with no direction of
     expect(cutChild(child, before)).toHaveLength(1);
   });
 
+  // The element is cut where its own direction ends it, whatever the words inside it are wrapped in.
+  it.each([
+    ["a bdi", "<bdi>{name}</bdi>"],
+    ["an element inside it", "<span>{name}</span>"],
+    ["an element inside an element", "<span><b>{name}</b></span>"],
+    ["a fragment", "<>{name}</>"],
+    ["an element in braces", "{<b>{name}</b>}"],
+    ["a fragment in braces", "{<>{name}</>}"],
+    ["an element in a choice", "{open ? (member ? t('a') : 'b') : <b>{name}</b>}"],
+    ["withNames()", "{withNames(t, 'a', { name })}"],
+    ["withNames() or nothing", "{name ? withNames(t, 'a', { name }) : null}"],
+    ["renderSlottedText()", "{renderSlottedText(t('a'), { name })}"],
+    ["valuesLine()", "{valuesLine([name, member.email])}"],
+    ["t() with a word set apart", "{t('a', { count: 2, name: isolate(name) })}"],
+  ])("given %s", (_what, child) => {
+    expect(cutChild(child)).toHaveLength(1);
+  });
+
   it("given a parameter that hides a const of the same name", () => {
     expect(cutChild("{label}", "", "const name = t('a');\nconst label = name;")).toEqual([]);
     expect(cutChild("{name}", "", "const name = t('a');")).toHaveLength(1);
@@ -549,7 +577,6 @@ describe("breatic/logical-direction leaves alone, where words are cut short", ()
   it.each([
     ["no className", "<span>{name}</span>"],
     ["the class of a child", "<p>{name}<i className='truncate'>x</i></p>"],
-    ["the class of the element around it", "<p className='truncate'><b>{name}</b></p>"],
     ["another attribute's words", "<span title='truncate' data-kind='line-clamp-2' className='flex'>{name}</span>"],
     ["a class handed over in another attribute", "<Row icon={<i className='truncate' />} className='flex'>{name}</Row>"],
     ["an element that closes itself", "<Name className='truncate' value={name} />"],
@@ -564,9 +591,10 @@ describe("breatic/logical-direction leaves alone, where words are cut short", ()
     ["t()", "{t('a')}"],
     ["t() with words filled in", "{t('a', { name })}"],
     ["tRich()", "{tRich('a', { name }, tags)}"],
-    ["withNames()", "{withNames(t, 'a', { name })}"],
-    ["renderSlottedText()", "{renderSlottedText(t('a'), { name })}"],
-    ["valuesLine()", "{valuesLine([name, member.email])}"],
+    ["an element with a direction inside it", "<b dir='auto'>{name}</b>"],
+    ["an element whose direction the code works out", "<bdi dir={directionOf(name)}>{name}</bdi>"],
+    ["an element inside it with the interface's words", "<b>{t('a')}</b>"],
+    ["a component with nothing inside it", "<Name value={name} />"],
     ["a string", "{'Breatic'}"],
     ["a space", "{' '}"],
     ["a template with no expression", "{`Breatic`}"],
@@ -574,11 +602,9 @@ describe("breatic/logical-direction leaves alone, where words are cut short", ()
     ["null", "{null}"],
     ["undefined", "{undefined}"],
     ["a boolean", "{false}"],
-    ["an element", "{<b>{name}</b>}"],
-    ["a fragment", "{<>{name}</>}"],
     ["a choice of them", "{open ? t('a') : t('b')}"],
-    ["a choice of one and nothing", "{name ? withNames(t, 'a', { name }) : null}"],
-    ["a choice inside a choice", "{open ? (member ? t('a') : 'b') : <b>{name}</b>}"],
+    ["a choice of one and nothing", "{name ? t('a', { name }) : null}"],
+    ["a choice inside a choice", "{open ? (member ? t('a') : 'b') : <b dir='auto'>{name}</b>}"],
     ["one on a condition", "{open && t('a')}"],
     ["one on a condition of words", "{name && t('a')}"],
     ["one or the other", "{t('a') || t('b')}"],
@@ -622,6 +648,47 @@ describe("breatic/logical-direction does not excuse, for words cut short, a dire
     ["on the element beside it", "<p>\n<i className='truncate'>{t('a')}</i>{/* direction:allow: a code */}\n<span className='truncate'>{name}</span>\n</p>"],
   ])("%s", (_where, element) => {
     expect(cutReports(`export const A = ({ name }) => (\n${element}\n);`)).toHaveLength(1);
+  });
+});
+
+/**
+ * Lint one tooltip for words with no direction of their own.
+ * @param tip The tooltip's content.
+ * @returns What each such message says.
+ */
+function tipReports(tip: string): string[] {
+  return reportsOf(`export function A({ name, member, open, t }) {\nreturn (\n${tip}\n);\n}`, "tipDirection");
+}
+
+describe("breatic/logical-direction reports a tooltip whose words have no direction of their own", () => {
+  it.each([
+    ["a name", "<TooltipContent>{name}</TooltipContent>"],
+    ["a name or the interface's words", "<TooltipContent portal className='max-w-sm'>{name ?? t('a')}</TooltipContent>"],
+    ["a name in an element", "<TooltipContent><span>{name}</span><span>{t('a')}</span></TooltipContent>"],
+    ["a name in an element in a choice", "<TooltipContent>{open ? <p><b>{name}</b></p> : t('a')}</TooltipContent>"],
+  ])("%s", (_what, tip) => {
+    const messages = tipReports(tip);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/\bdir\b/);
+  });
+});
+
+describe("breatic/logical-direction leaves alone a tooltip", () => {
+  it.each([
+    ["with a direction", "<TooltipContent dir='auto'>{name}</TooltipContent>"],
+    ["with a direction the code works out", "<TooltipContent dir={dir}>{name}</TooltipContent>"],
+    ["with the interface's words", "<TooltipContent>{t('a', { name })}</TooltipContent>"],
+    ["with tRich()", "<TooltipContent>{tRich('a', { name }, tags)}</TooltipContent>"],
+    ["with withNames()", "<TooltipContent>{withNames(t, 'a', { name })}</TooltipContent>"],
+    ["with renderSlottedText()", "<TooltipContent>{renderSlottedText(t('a'), { name })}</TooltipContent>"],
+    ["with valuesLine()", "<TooltipContent>{valuesLine([name, member.email])}</TooltipContent>"],
+    ["with a bdi", "<TooltipContent><bdi>{name}</bdi></TooltipContent>"],
+    ["with a direction on the name's own element", "<TooltipContent><p dir='auto'>{name}</p>{t('a')}</TooltipContent>"],
+    ["with a direction:allow marker on its opening tag", "<TooltipContent> {/* direction:allow: a code */}\n<span>\n{name}\n</span>\n</TooltipContent>"],
+    ["with a direction:allow marker on the way to the words", "<TooltipContent>\n<span> {/* direction:allow: a code */}\n{name}\n</span>\n</TooltipContent>"],
+    ["with a direction:allow marker on the words", "<TooltipContent>\n<span>\n{name} {/* direction:allow: a code */}\n</span>\n</TooltipContent>"],
+  ])("%s", (_what, tip) => {
+    expect(tipReports(tip)).toEqual([]);
   });
 });
 

@@ -61,6 +61,6 @@ export const BarButton = React.memo(React.forwardRef<HTMLButtonElement, BarButto
         {count > 0 && <CountChip count={count} className='pointer-events-none absolute -inset-e-1.5 -top-1.5 min-w-[18px] text-center text-2xs' />}
       </span>
     </TooltipTrigger>
-    <TooltipContent>{label}{shortcut !== undefined && <kbd className='ms-2 font-sans tracking-widest opacity-70'><bdi dir='ltr'>{shortcut}</bdi></kbd>}</TooltipContent>
+    <TooltipContent>{label}{shortcut !== undefined && <kbd className='ms-2 font-sans tracking-widest opacity-70'><bdi dir='ltr'>{shortcut}</bdi></kbd>}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
   </Tooltip>;
 }));

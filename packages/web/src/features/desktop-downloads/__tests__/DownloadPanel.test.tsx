@@ -21,6 +21,7 @@ import { changeLocale } from '@web/i18n/locale-bootstrap';
 import * as preferences from '@web/lib/user-preferences-storage';
 import { useCurrentUserStore, type CurrentUser } from '@web/stores/current-user';
 import { expectOnlyValueCut } from '@web/test-utils/__tests__/one-piece';
+import { ownDirection } from '@web/test-utils/own-direction';
 import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 
 const MiB = 1024 * 1024;
@@ -223,6 +224,17 @@ describe('DownloadPanel', () => {
     renderWithTooltips(<DownloadPanel />);
     await userEvent.setup().hover(await screen.findByText('still.png'));
     expect(await screen.findByRole('tooltip')).toHaveTextContent('still.png');
+    vi.restoreAllMocks();
+  });
+
+  it.each([['still.png', 'auto'], ['/Users/anna/Downloads', 'ltr']])('reads a cut-off %s in full with dir=%s on a right-to-left page (inner#2466)', async (words, dir) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(150);
+    inClient({ open: true, items: [{ ...done, folder: '/Users/anna/Downloads' }] });
+    renderWithTooltips(<DirectionRegion dir='rtl'><DownloadPanel /></DirectionRegion>);
+    await screen.findByText('still.png');
+    await userEvent.setup().hover(cutPart(words));
+    expect(ownDirection(await screen.findByRole('tooltip'), words).dir).toBe(dir);
     vi.restoreAllMocks();
   });
 

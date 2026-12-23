@@ -99,7 +99,7 @@ const Item = React.memo(function Item({ item, label, author, active, timed, onOp
             {threadSummary(item.thread)}
           </span>
         )}
-        {details !== '' ? <span className={cn('truncate text-2xs', secondary)}>{details}</span> : null}{/* direction:allow -- each value in one piece */}
+        {details !== '' ? <span dir='auto' className={cn('truncate text-2xs', secondary)}>{details}</span> : null}
       </span>
     </Button>
   );

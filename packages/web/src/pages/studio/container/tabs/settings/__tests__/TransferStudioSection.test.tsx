@@ -191,12 +191,13 @@ describe('TransferStudioSection', () => {
 describe('the person in the transfer list (inner#2466)', () => {
   /**
    * Open the list.
-   * @returns The one person in it.
+   * @param members - The Studio's members.
+   * @returns Mo Maintainer in it.
    */
-  async function person(): Promise<HTMLElement> {
+  async function person(members = MEMBERS): Promise<HTMLElement> {
     vi.mocked(studiosApi.liveTransfer).mockReset().mockResolvedValue(null);
     const user = userEvent.setup();
-    renderSection(<TransferStudioSection slug={SLUG} members={MEMBERS} />);
+    renderSection(<TransferStudioSection slug={SLUG} members={members} />);
     await user.click(await screen.findByTestId('settings-transfer-open'));
     await user.click(await screen.findByTestId('settings-transfer-select'));
     return screen.findByRole('option', { name: /Mo Maintainer/ });
@@ -205,6 +206,14 @@ describe('the person in the transfer list (inner#2466)', () => {
   it('keeps the name and the e-mail in one piece each in Arabic', async () => {
     setLocale('ar');
     expect(pulledApart(await person(), ['Mo Maintainer', 'mo@e.com'])).toEqual([]);
+  });
+
+  it('is found by typing the start of the name in Arabic', async () => {
+    setLocale('ar');
+    const nadia = { id: 'u-n', name: 'Nadia', email: 'nadia@e.com', studioRole: 'maintainer' } as unknown as StudioMember;
+    const mo = await person([nadia, ...MEMBERS]);
+    await userEvent.keyboard('mo');
+    await waitFor(() => expect(mo).toHaveFocus());
   });
 
   it('reads as a plain line in English', async () => {

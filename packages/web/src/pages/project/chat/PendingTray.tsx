@@ -68,7 +68,7 @@ function TrayButton({ label, icon, busy, onPress, testId }: TrayButtonProps): Re
           className='size-[var(--btn-compact)] shrink-0'
         />
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{label}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

@@ -191,7 +191,7 @@ const OutlineRow = React.memo(function OutlineRow({
             <span dir='auto' ref={label} className='min-w-0 truncate'>{entry.text}</span>
           </Button>
         </TooltipTrigger>
-        <TooltipContent side='right'>{entry.text}</TooltipContent>
+        <TooltipContent side='right' dir='auto'>{entry.text}</TooltipContent>
       </Tooltip>
       {entry.children.length > 0 && (
         <Button

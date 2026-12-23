@@ -10,7 +10,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
-import { t, type ExtractItem } from '@breatic/shared';
+import { setLocale, t, type ExtractItem } from '@breatic/shared';
 
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import type { ExtractSession } from '@web/spaces/document/document-extract-session';
@@ -18,6 +18,7 @@ import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel'
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
 import { ownDirection } from '@web/test-utils/own-direction';
+import { expectNamesCut } from '@web/test-utils/__tests__/one-piece';
 
 const heard = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
 
@@ -67,6 +68,16 @@ function show(session: ExtractSession, herePaused = false, hidden = false, style
 }
 
 const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, checked: true, calls: [0] }], styleId: null };
+
+describe('the heading (inner#2466)', () => {
+  it.each(['en', 'ar'])('cuts the document\'s name at its own end and keeps the words around it whole in %s', (locale) => {
+    setLocale(locale);
+    show(DONE);
+    const heading = screen.getByTestId('doc-extract-close').parentElement!;
+    expectNamesCut(heading, ['Episode 1']);
+    expect(heading).toHaveTextContent(`· ${t('spaces.document.extract.read', { document: 'Episode 1' })}`);
+  });
+});
 
 describe('Escape', () => {
   it('in the body closes the panel while it is on screen', () => {

@@ -299,7 +299,7 @@ function VtButton({
           {children}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side='top'>{tooltip}</TooltipContent>
+      <TooltipContent side='top'>{tooltip}</TooltipContent>{/* direction:allow -- always a name from the catalogs */}
     </Tooltip>
   );
 }

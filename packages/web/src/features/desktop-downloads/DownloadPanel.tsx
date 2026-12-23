@@ -66,7 +66,7 @@ function CutText({ text, className, dir = 'auto' }: { text: string; className: s
           {text}
         </span>
       </TooltipTrigger>
-      <TooltipContent className='max-w-sm break-all'>{text}</TooltipContent>
+      <TooltipContent dir={dir} className='max-w-sm break-all'>{text}</TooltipContent>
     </Tooltip>
   );
 }

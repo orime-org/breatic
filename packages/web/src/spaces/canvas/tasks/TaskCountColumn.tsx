@@ -134,7 +134,7 @@ function TaskCount({
         </Button>
       </TooltipTrigger>
       {/* On the page, over the nodes: inline it sits in the canvas's transformed layer, under the next node. */}
-      <TooltipContent portal side={side} className='max-w-xs'>
+      <TooltipContent portal side={side} className='max-w-xs'>{/* direction:allow -- always sentences from the catalogs */}
         {status === 'waiting' ? (
           <>
             <span className='block font-medium'>{tip}</span>

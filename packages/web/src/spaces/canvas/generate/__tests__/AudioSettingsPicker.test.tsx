@@ -98,6 +98,7 @@ describe('AudioSettingsPicker — the pill', () => {
     fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
     const summary = trigger.querySelector('span.truncate')?.textContent ?? '';
     expect(summary).not.toBe('');
+    expect(trigger.querySelector('span.truncate')).toHaveAttribute('dir', 'auto');
     expect((await screen.findByRole('tooltip')).textContent).toBe(summary);
   });
 

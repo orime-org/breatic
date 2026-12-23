@@ -577,6 +577,16 @@ describe('the credits overlay, section by section', () => {
       else expect(pulledApart(option, ['Studio 54', t('credits.deletedBadge')])).toEqual([]);
     });
 
+    it('finds a Studio in the filter by typing the start of its name in Arabic (inner#2466)', async () => {
+      setLocale('ar');
+      const user = await openOn('ledger');
+      await panel();
+      await user.click(screen.getByRole('combobox'));
+      const option = await screen.findByRole('option', { name: /Orime Studio/ });
+      await user.keyboard('ori');
+      await waitFor(() => expect(option).toHaveFocus());
+    });
+
     it('lists usage even where nothing is charged', async () => {
       fetchCreditOverview.mockResolvedValue(overview({ charging: false, selling: false }));
       await openOn('ledger');

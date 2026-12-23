@@ -28,7 +28,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
-import { withNames } from '@web/lib/slotted-text';
+import { cutNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
@@ -92,7 +92,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       <div className='flex items-center gap-2 border-b border-border px-3 py-2'>
         <Sparkles className='size-4 text-muted-foreground' />
         <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
-        <span className='truncate text-xs text-muted-foreground'>· {withNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
+        <span className='flex min-w-0 whitespace-pre text-xs text-muted-foreground'>· {cutNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
         <Button variant='ghost' size='icon' className='ms-auto size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
           <X className='size-4' />
         </Button>
@@ -208,7 +208,7 @@ function DisabledHint({ hint, children }: { hint: string | null; children: React
       <TooltipTrigger asChild>
         <div>{children}</div>
       </TooltipTrigger>
-      <TooltipContent side='left'>{hint}</TooltipContent>
+      <TooltipContent side='left'>{hint}</TooltipContent>{/* direction:allow -- always a sentence from the catalogs */}
     </Tooltip>
   );
 }

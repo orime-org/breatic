@@ -274,7 +274,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
               <TooltipTrigger asChild>
                 <Tag className='bg-status-selected-bg text-status-selected-foreground'>{styleName}</Tag>
               </TooltipTrigger>
-              <TooltipContent className='max-w-xs'>{styleText}</TooltipContent>
+              <TooltipContent dir='auto' className='max-w-xs'>{styleText}</TooltipContent>
             </Tooltip>
             <span className='text-muted-foreground'>{t('spaces.document.settings.styleNote')}</span>
           </>

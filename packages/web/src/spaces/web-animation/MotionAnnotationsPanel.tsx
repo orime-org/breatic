@@ -52,7 +52,7 @@ const AnnotationItem = React.memo(function AnnotationItem({ item, author, active
     <span className={cn('mt-0.5 w-10 shrink-0 text-2xs tabular-nums', secondary)}>{formatMotionTime(item.anchor.timeSeconds)}</span>
     <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
       <span dir='auto' className={cn('line-clamp-2 text-xs', item.thread.resolved && cn('line-through', secondary))}>{threadSummary(item.thread)}</span>
-      {details !== '' && <span className={cn('truncate text-2xs', secondary)}>{details}</span>}{/* direction:allow -- each value in one piece */}
+      {details !== '' && <span dir='auto' className={cn('truncate text-2xs', secondary)}>{details}</span>}
     </span>
   </Button>;
 });
