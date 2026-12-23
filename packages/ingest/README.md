@@ -2,7 +2,8 @@
 
 The Worker the browser sends its file bytes to. It writes them into R2, hashes
 what actually landed, and runs the work that outlasts a request: finishing an
-upload, pulling a link (three Workflows: `up_`, `ft_`, `pk_`) and the
+upload, pulling a link, reading a waveform and reading a file's size, length
+and cover again (four Workflows: `up_`, `ft_`, `pk_`, `md_`) and the
 containers. What that work ends with goes into a completion
 message held by the `CompletionOutbox` Durable Object, which our worker service
 and each server process pull.
@@ -65,9 +66,9 @@ and once under `[env.production]`, plus `"enable_request_signal"` in the top-lev
 **A `wrangler.toml` copied before completion messages were added needs, once at
 the top level and once under `[env.production]`,** the `COMPLETIONS` Durable
 Object binding with `[exports.CompletionOutbox]` (`storage = "sqlite"`) and the
-three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`,
-`PEAKS_WORKFLOW`, each with its `default_retention`), copied from the
-template. Delete any
+four `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`,
+`PEAKS_WORKFLOW`, `MEDIA_MEASURE_WORKFLOW`, each with its
+`default_retention`), copied from the template. Delete any
 `HARNESS_` line left in `.dev.vars`: nothing reads it. Until they are there,
 every request answers 500 naming what is missing.
 
@@ -220,9 +221,9 @@ reader (`WEB_READER`, one instance per `web_fetch` call), and, when enabled,
 `WebAnimationContainer` (`WEB_ANIMATION`, one instance per creation or
 modification job) and `WebAnimationRenderContainer` (`WEB_ANIMATION_RENDER`,
 one instance per export). It also binds
-the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the three
-Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`), which
-keep finished and errored instances for one day. Keep
+the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the four
+Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`,
+`MEDIA_MEASURE_WORKFLOW`), which keep finished and errored instances for one day. Keep
 these bindings and their `exports` aligned with the template in each
 environment.
 The upload path itself keeps nothing between requests: an upload's id and its
