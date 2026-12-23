@@ -53,8 +53,10 @@ describe("buildWebAnimationManifest", () => {
 });
 
 describe("the font set", () => {
-  it("allows exactly the design's three families and Noto Sans KR, JP and TC for Korean, Japanese and Traditional Chinese text", () => {
-    expect([...WEB_ANIMATION_FONT_FAMILIES]).toEqual(["Noto Sans SC", "Noto Serif SC", "Inter", "Noto Sans KR", "Noto Sans JP", "Noto Sans TC"]);
+  it("allows exactly the design's three families and one for each language they have no letters of: Korean, Japanese, Traditional Chinese, Thai and Arabic", () => {
+    expect([...WEB_ANIMATION_FONT_FAMILIES]).toEqual([
+      "Noto Sans SC", "Noto Serif SC", "Inter", "Noto Sans KR", "Noto Sans JP", "Noto Sans TC", "Noto Sans Thai", "Noto Sans Arabic",
+    ]);
   });
 
   it("declares only @font-face rules whose files resolve beside the package under the version's directory", () => {
@@ -176,6 +178,11 @@ describe("judgeWebAnimationCheck", () => {
   it("passes Japanese text drawn in Noto Sans JP and Traditional Chinese text drawn in Noto Sans TC from the font set", () => {
     expect(judgeWebAnimationCheck({ ...passing, textFonts: [{ family: "Noto Sans JP", isCustomFont: true }] }, expected)).toBeNull();
     expect(judgeWebAnimationCheck({ ...passing, textFonts: [{ family: "Noto Sans TC", isCustomFont: true }] }, expected)).toBeNull();
+  });
+
+  it("passes Thai text drawn in Noto Sans Thai and Arabic text drawn in Noto Sans Arabic from the font set (inner#2466)", () => {
+    expect(judgeWebAnimationCheck({ ...passing, textFonts: [{ family: "Noto Sans Thai", isCustomFont: true }] }, expected)).toBeNull();
+    expect(judgeWebAnimationCheck({ ...passing, textFonts: [{ family: "Noto Sans Arabic", isCustomFont: true }] }, expected)).toBeNull();
   });
 
   it("accepts a package of exactly the size limit and a page with no text", () => {

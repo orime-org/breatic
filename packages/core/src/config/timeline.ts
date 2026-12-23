@@ -33,7 +33,7 @@ const webAnimationSchema = z.object({
   /** How long past the drain a job's last report may still arrive, covering how late its stop's alarm may run. */
   report_grace_ms: positiveInt.default(10_000),
   max_package_bytes: positiveInt.default(5_000_000),
-  font_set_version: positiveInt.default(3),
+  font_set_version: positiveInt.default(4),
   /** How long a signed preview address stays readable. */
   preview_token_ttl_ms: positiveInt.default(3_600_000),
   /** How long the preview waits for a page's bridge-ready before it shows the copy unavailable. */

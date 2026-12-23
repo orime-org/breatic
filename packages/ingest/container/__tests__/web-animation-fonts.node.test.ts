@@ -87,12 +87,24 @@ describe("the laid-out font set", () => {
     );
     expect(missing).toEqual([]);
   });
+
+  // The interface ships in both (inner#2466), so a request comes in both and the page must be drawn in both.
+  it.each([
+    ["Noto Sans Thai", "แอนิเมชันเปิดเรื่อง น้ำผึ้ง ๒๕๖๙"],
+    ["Noto Sans Arabic", "مقدمة الفيلم القصير، ٢٠٢٦؟"],
+  ])("covers in %s every character of %s", (family, text) => {
+    const missing = [...text.replace(/\s/g, "")].filter(
+      (char) => !faces.some((face) => face.family === family && rangeCovers(face.unicodeRange, char.codePointAt(0)!)),
+    );
+    expect(missing).toEqual([]);
+  });
 });
 
 describe("the earlier font sets", () => {
   it.each([
     ["v1", ["Noto Sans SC", "Noto Serif SC", "Inter"]],
     ["v2", ["Noto Sans SC", "Noto Serif SC", "Inter", "Noto Sans KR"]],
+    ["v3", ["Noto Sans SC", "Noto Serif SC", "Inter", "Noto Sans KR", "Noto Sans JP", "Noto Sans TC"]],
   ])("lays out %s as it was released, so a result packed with it can still be modified and exported", (version, families) => {
     expect(versions).toContain(version);
     expect(facesOf(version)).toEqual(faces.filter((face) => families.includes(face.family)));

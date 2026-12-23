@@ -54,7 +54,7 @@ assert.ok(versions.length > 0);
 assert.deepEqual(versions, versions.map((_, index) => index + 1));
 const fontRoot = join(fontsDir, `v${String(versions.at(-1))}`);
 const faces = JSON.parse(await readFile(join(fontRoot, 'faces.json'), 'utf8'));
-assert.deepEqual([...new Set(faces.map((face) => face.family))].sort(), ['Inter', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans TC', 'Noto Serif SC']);
+assert.deepEqual([...new Set(faces.map((face) => face.family))].sort(), ['Inter', 'Noto Sans Arabic', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans Thai', 'Noto Serif SC']);
 for (const face of faces) {
   const bytes = await readFile(join(fontRoot, `${face.file}.woff2`));
   assert.equal(bytes.subarray(0, 4).toString(), 'wOF2', face.file);

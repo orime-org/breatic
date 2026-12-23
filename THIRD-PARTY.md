@@ -223,7 +223,7 @@ preview carry these for web-animation execution and export:
 | FFmpeg (render container) | Debian bookworm's `ffmpeg` package; the image's `/usr/share/ffmpeg-source/SOURCE` records the exact version | **GPL-2.0-or-later** as Debian builds it, with its licences at `/usr/share/doc/ffmpeg/copyright` | A separate program the producer and the runner start to encode, measure and cut the cover; none of its libraries is loaded into our process | `https://snapshot.debian.org/package/ffmpeg/` at the recorded version |
 | `@hyperframes/producer` and its `@hyperframes/*` packages (`core`, `engine`, `lint`, `parsers`, `studio-server`) | `0.8.186` | Reported as **Unknown**, because their `package.json` names no licence; each tarball's `LICENSE` is **Apache-2.0** | Installed beside the render container's bundled service, which imports the producer | https://github.com/heygen-com/hyperframes |
 | The producer's other dependencies | as installed by `npm install @hyperframes/producer@0.8.186` | MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause and 0BSD, and `argparse` (**Python-2.0**); `sharp` and its native `@img/*` packages (libvips is LGPL-3.0) are removed while the image is built | Installed beside the bundled service | — |
-| `@fontsource-variable/noto-sans-sc`, `@fontsource-variable/noto-serif-sc`, `@fontsource-variable/inter`, `@fontsource-variable/noto-sans-kr`, `@fontsource-variable/noto-sans-jp`, `@fontsource-variable/noto-sans-tc` | `5.3.1`, `5.3.1`, `5.3.0`, `5.3.1`, `5.3.1`, `5.3.1` | **OFL-1.1** | Their `wght-normal` woff2 files are served as the ingest Worker's static assets and carried by the image; each package's licence text travels beside the files as `<package>-OFL.txt` | https://github.com/notofonts/noto-cjk, https://github.com/rsms/inter |
+| `@fontsource-variable/noto-sans-sc`, `@fontsource-variable/noto-serif-sc`, `@fontsource-variable/inter`, `@fontsource-variable/noto-sans-kr`, `@fontsource-variable/noto-sans-jp`, `@fontsource-variable/noto-sans-tc`, `@fontsource-variable/noto-sans-thai`, `@fontsource-variable/noto-sans-arabic` | `5.3.1`, `5.3.1`, `5.3.0`, `5.3.1`, `5.3.1`, `5.3.1`, `5.3.1`, `5.3.1` | **OFL-1.1** | Their `wght-normal` woff2 files are served as the ingest Worker's static assets and carried by the image; each package's licence text travels beside the files as `<package>-OFL.txt` | https://github.com/notofonts/noto-cjk, https://github.com/rsms/inter, https://github.com/notofonts/thai, https://github.com/notofonts/arabic |
 
 The runner bundles nothing but Node and our own code
 (`breatic/media-container-own-code-only` holds it to that, as for the media
@@ -231,7 +231,7 @@ container). The render container's service is bundled the same way and imports
 only the producer installed beside it; the producer reaches `sharp` only through
 `@hyperframes/studio-server`'s thumbnails, which a render never loads, so the
 image ships without it. The OFL's one prohibition, selling the fonts on their own, is not
-something Breatic does, and none of the six copyright lines declares a
+something Breatic does, and none of the eight copyright lines declares a
 Reserved Font Name.
 
 `@hyperframes/player` 0.8.186 declares `@hyperframes/core` as a dependency

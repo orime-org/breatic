@@ -49,12 +49,12 @@ describe("web_animation.duration_seconds", () => {
 });
 
 describe("web_animation.font_set_version", () => {
-  it("defaults to 3, the set that carries Noto Sans JP and Noto Sans TC", () => {
-    expect(timelineConfigSchema.parse({}).web_animation.font_set_version).toBe(3);
+  it("defaults to 4, the set that carries Noto Sans Thai and Noto Sans Arabic", () => {
+    expect(timelineConfigSchema.parse({}).web_animation.font_set_version).toBe(4);
   });
 
-  it("reads 3 from the tracked yaml, so new packages name the set with Japanese and Traditional Chinese glyphs", () => {
-    expect(getTimelineConfig().web_animation.font_set_version).toBe(3);
+  it("reads 4 from the tracked yaml, so new packages name the set with Thai and Arabic glyphs", () => {
+    expect(getTimelineConfig().web_animation.font_set_version).toBe(4);
   });
 });
 
