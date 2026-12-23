@@ -4268,7 +4268,7 @@
         "deleteLocked": "잠긴 스페이스는 삭제할 수 없습니다",
         "deleteLastSpace": "프로젝트에는 스페이스가 최소 1개 필요합니다",
         "deleteConfirmTitle": "스페이스 \"{name}\"을(를) 삭제하시겠습니까?",
-        "deleteConfirmDescription": "이 스페이스와 콘텐츠는 소프트 삭제됩니다. 소유자는 프로젝트 메시지 채널에서 복원할 수 있습니다.",
+        "deleteConfirmDescription": "이 스페이스와 콘텐츠는 소프트 삭제됩니다. 소유자는 ‘프로젝트 활동’에서 복원할 수 있습니다.",
         "lockFail": "잠금에 실패했습니다",
         "unlockFail": "잠금 해제에 실패했습니다",
         "deleteFail": "삭제에 실패했습니다"

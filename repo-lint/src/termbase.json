@@ -14586,6 +14586,13 @@
       "ru": [
         "studio.rail.joinedStudios",
         "projectJoin.request"
+      ],
+      "fr": [
+        "notifications.subtitle.invitedAsCommenter",
+        "notifications.subtitle.invitedAsEditor",
+        "notifications.subtitle.invitedAsGuest",
+        "notifications.subtitle.invitedAsMaintainer",
+        "notifications.subtitle.invitedAsViewer"
       ]
     },
     "accepted": {

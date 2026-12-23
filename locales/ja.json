@@ -4268,7 +4268,7 @@
         "deleteLocked": "ロックされたスペースは削除できません",
         "deleteLastSpace": "プロジェクトにはスペースが少なくとも 1 つ必要です",
         "deleteConfirmTitle": "スペース「{name}」を削除しますか？",
-        "deleteConfirmDescription": "このスペースと内容はソフト削除されます。オーナーはプロジェクトメッセージチャンネルから復元できます。",
+        "deleteConfirmDescription": "このスペースと内容はソフト削除されます。オーナーは「プロジェクトアクティビティ」から復元できます。",
         "lockFail": "ロックに失敗しました",
         "unlockFail": "ロック解除に失敗しました",
         "deleteFail": "削除に失敗しました"

@@ -109,7 +109,7 @@ The six public credit readers require `amountFormat=decimal-v1` before business 
 
 Signed internal operator grants accept compensation or gift quantities from 0.01 through 99999999999999.99, with at most two decimal places. The product resolves and locks the account's personal Studio, records the immutable original operation, creates the source receipt and lot, and repays the Studio debt with the same `min(debt, lot remaining)` function purchased designation uses, all in one transaction. Gift receipts distinguish registration from operator funding; account lot and acquisition views carry `giftOrigin`.
 
-The shared Web source formatter preserves the recorded funding facts across acquisition, assignment, refund and Studio credit views. Its five-locale categories and receipt details are:
+The shared Web source formatter preserves the recorded funding facts across acquisition, assignment, refund and Studio credit views. Its categories, translated into every interface language, and receipt details are:
 
 | Recorded source | Category | Receipt detail |
 |---|---|---|

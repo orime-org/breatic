@@ -9,7 +9,7 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 // The sentence a task row shows for a failure it can name. The code is stored
 // and the sentence is made where the user is, so every code needs a line in
 // every catalog — miss English and the user gets the bare identifier,
-// miss one of the other four and that language shows an English sentence.
+// miss one of the others and that language shows an English sentence.
 //
 // Neither is caught by anything else: `i18n-no-missing-keys` only sees keys
 // written as a whole literal argument to `t()`, and these are built as
@@ -17,7 +17,7 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 //
 // Walked off the list rather than copied beside it. A copy is a list that
 // drifts, and the day it drifts is the day someone adds a code without
-// adding the five sentences that make it readable.
+// adding the sentences that make it readable.
 const FAILURE_KEYS = TASK_FAILURE_REASONS.map(
   (reason) => `canvas.task.failure.${reason}`,
 );

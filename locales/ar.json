@@ -264,7 +264,7 @@
       "trackingStale": "لم يعد التتبع مطابقًا لهذا التحديد. يرجى تتبع التحديد مرة أخرى.",
       "transparentSource": "لا تعمل هذه الأداة على مقاطع الفيديو الشفافة.",
       "expandTooLong": "تقبل أداة «توسيع» مقاطع الفيديو التي لا تتجاوز مدتها {max} ث.",
-      "expandTooLarge": "الحد الأقصى للضلع الأطول في الفيديو بعد توسيعه: {max} px. يرجى تصغير الإطار.",
+      "expandTooLarge": "الحد الأقصى للضلع الأطول في الفيديو بعد توسيعه: \u200e{max} px. يرجى تصغير الإطار.",
       "lipSyncModelUnavailable": "مزامنة الشفاه غير متاحة في نسخة breatic المثبتة هذه.",
       "lipSyncDurationOutOfRange": "{max, select, none {يقبل هذا النموذج نتيجة لا تقل مدتها عن {min} ث.} other {يقبل هذا النموذج نتيجة مدتها من {min} إلى {max} ث.}}",
       "lipSyncTrackingOutOfRange": "{max, select, none {يتطلب تتبع الأشخاص {min} ث على الأقل من الفيديو.} other {يتطلب تتبع الأشخاص من {min} إلى {max} ث من الفيديو.}}",
@@ -1916,7 +1916,7 @@
         "retakePrompt": "ما يحدث في هذا النطاق، مثلًا: ينظر إلى الكاميرا، ويرفع إبهامه، ثم يواصل التدحرج نحو اليمين",
         "anchorOutsideRange": "يرجى وضع التحديد على إطار داخل النطاق.",
         "expandTooLong": "تقبل أداة «توسيع» مقاطع الفيديو التي لا تتجاوز مدتها {max} ث.",
-        "expandTooLarge": "الحد الأقصى للضلع الأطول في الفيديو بعد توسيعه: {max} px.",
+        "expandTooLarge": "الحد الأقصى للضلع الأطول في الفيديو بعد توسيعه: \u200e{max} px.",
         "tooManyOutputs": "الحد الأقصى في عملية التنفيذ الواحدة: {max, plural, zero {# نتيجة} one {نتيجة واحدة} two {نتيجتان} few {# نتائج} many {# نتيجة} other {# نتيجة}}.",
         "transparentSource": "لا تعمل هذه الأداة على مقاطع الفيديو الشفافة.",
         "trackingStale": "تغير التحديد. يرجى تتبعه مرة أخرى.",
@@ -4268,7 +4268,7 @@
         "deleteLocked": "لا يمكن حذف المساحات المقفلة",
         "deleteLastSpace": "يجب أن تبقى في المشروع مساحة واحدة على الأقل",
         "deleteConfirmTitle": "هل تريد حذف المساحة «{name}»؟",
-        "deleteConfirmDescription": "سيتم حذف هذه المساحة ومحتواها، لكن ليس نهائيًا، ويمكن للمالك استعادتها من قناة رسائل المشروع.",
+        "deleteConfirmDescription": "سيتم حذف هذه المساحة ومحتواها، لكن ليس نهائيًا، ويمكن للمالك استعادتها من «نشاط المشروع».",
         "lockFail": "فشل القفل",
         "unlockFail": "فشل إلغاء القفل",
         "deleteFail": "فشل الحذف"
@@ -4772,7 +4772,7 @@
         "imageFailed": "لم يتم تحميل بعض صور الأجزاء.",
         "imageOverLimit": "بعض صور الأجزاء تجعل هذا الكائن يتجاوز الحد الأقصى للصور، ولذلك لا يتم عرضها.",
         "pictureReadFailed": "تعذرت قراءة {filename}. يرجى إعادة المحاولة.",
-        "objectTexturesTooLarge": "ستستهلك صور هذا الكائن معًا {actual} MiB، والحد الأقصى {allowed} MiB. يرجى استخدام صورة أصغر أو إزالة صورة جزء آخر.",
+        "objectTexturesTooLarge": "ستستهلك صور هذا الكائن معًا \u200e{actual} MiB، والحد الأقصى \u200e{allowed} MiB. يرجى استخدام صورة أصغر أو إزالة صورة جزء آخر.",
         "objectGone": "تم رفع الصورة، لكن الكائن تم حذفه أو قفله؛ والصورة موجودة ضمن صور المشروع",
         "partChanged": "تم رفع الصورة، لكن صورة هذا الجزء تغيرت أثناء ذلك؛ والصورة موجودة ضمن صور المشروع",
         "pickSpaceClosed": "تم إغلاق هذه المساحة قبل وضع الصورة",
@@ -4820,7 +4820,7 @@
         "description": "يرجى اختيار GLB أو glTF أو ZIP، مع تضمين الملفات المرافقة للمجسم.",
         "chooseFiles": "اختيار ملفات",
         "chooseFolder": "اختيار مجلد",
-        "inputLimit": "الحد الأقصى {size} MiB",
+        "inputLimit": "الحد الأقصى \u200e{size} MiB",
         "dropFiles": "يمكنك إفلات المجسم وملفاته المرافقة هنا",
         "resourceHint": "يمكن اختيار ملف GLB مباشرة. أما glTF فيجب تضمين ملفات النسيج وملفات bin معه، أو اختيار ملف ZIP كامل.",
         "readOnly": "للقراءة فقط حاليًا",
@@ -4853,13 +4853,13 @@
         "errorUpload": "تعذر رفع المجسم. يرجى إعادة المحاولة.",
         "errorLoad": "تعذر تحميل المجسم. يرجى إعادة المحاولة.",
         "limit": {
-          "input": "إجمالي حجم الملفات المحددة {actual} MiB، والحد الأقصى {allowed} MiB.",
+          "input": "إجمالي حجم الملفات المحددة \u200e{actual} MiB، والحد الأقصى \u200e{allowed} MiB.",
           "files": "عدد الملفات {actual}، والحد الأقصى {allowed}.",
-          "expanded": "الحجم بعد فك الضغط {actual} MiB، والحد الأقصى {allowed} MiB.",
-          "entryJson": "حجم وصف المجسم {actual} MiB، والحد الأقصى {allowed} MiB.",
-          "artifact": "حجم المجسم المحزوم {actual} MiB، والحد الأقصى {allowed} MiB.",
-          "textureEdge": "طول ضلع النسيج {actual} px، والحد الأقصى {allowed} px.",
-          "textureBytes": "ذاكرة الأنسجة {actual} MiB، والحد الأقصى {allowed} MiB."
+          "expanded": "الحجم بعد فك الضغط \u200e{actual} MiB، والحد الأقصى \u200e{allowed} MiB.",
+          "entryJson": "حجم وصف المجسم \u200e{actual} MiB، والحد الأقصى \u200e{allowed} MiB.",
+          "artifact": "حجم المجسم المحزوم \u200e{actual} MiB، والحد الأقصى \u200e{allowed} MiB.",
+          "textureEdge": "طول ضلع النسيج \u200e{actual} px، والحد الأقصى \u200e{allowed} px.",
+          "textureBytes": "ذاكرة الأنسجة \u200e{actual} MiB، والحد الأقصى \u200e{allowed} MiB."
         }
       },
       "taskList": {
@@ -5468,7 +5468,7 @@
         "saveFailed": "تعذر حفظ تغييراتك.",
         "bioCount": "{count}/{max}",
         "avatarUpload": "رفع صورة",
-        "avatarHint": "الصورة المربعة هي الأنسب. PNG أو JPEG، بحجم 20 MB كحد أقصى.",
+        "avatarHint": "الصورة المربعة هي الأنسب. PNG أو JPEG، بحجم \u200e20 MB كحد أقصى.",
         "avatarRemove": "إزالة",
         "avatarRemoveTitle": "هل تريد إزالة صورة الملف الشخصي هذه؟",
         "avatarRemoveBody": "ستظهر الأحرف الأولى من اسم الاستوديو بدلًا منها. ويمكنك رفع صورة جديدة في أي وقت.",
@@ -5546,7 +5546,7 @@
         }
       },
       "imageError": {
-        "too_large": "حجم هذا الملف أكبر من 20 MB، يرجى اختيار صورة أصغر.",
+        "too_large": "حجم هذا الملف أكبر من \u200e20 MB، يرجى اختيار صورة أصغر.",
         "empty": "هذا الملف فارغ.",
         "too_many_pixels": "هذه الصورة أكبر من أن تتم معالجتها. يرجى تجربة صورة يقل كل ضلع فيها عن 8000 بكسل.",
         "not_an_image": "تعذرت قراءة هذا الملف كصورة.",
@@ -5710,7 +5710,7 @@
       "expires": "انتهاء الصلاحية"
     },
     "expiresBefore": "حتى {date}",
-    "actorWithHandle": "{name} (@{handle})",
+    "actorWithHandle": "{name} (\u200e@{handle})",
     "windowNote": "كان الرد على هذا الطلب ممكنًا خلال {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}.",
     "acceptedTitle": "سبق أن قبلت هذا الطلب",
     "acceptedBody": "لم يعد هناك أي إجراء مطلوب هنا.",

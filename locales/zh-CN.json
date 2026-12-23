@@ -4268,7 +4268,7 @@
         "deleteLocked": "锁定的空间无法删除",
         "deleteLastSpace": "项目至少保留一个空间",
         "deleteConfirmTitle": "删除空间「{name}」？",
-        "deleteConfirmDescription": "此空间及其内容将被软删除。所有者可从项目消息频道恢复。",
+        "deleteConfirmDescription": "此空间及其内容将被软删除。所有者可在“项目活动”中恢复。",
         "lockFail": "锁定失败",
         "unlockFail": "解锁失败",
         "deleteFail": "删除失败"

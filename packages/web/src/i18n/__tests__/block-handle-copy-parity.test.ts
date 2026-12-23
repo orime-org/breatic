@@ -6,8 +6,8 @@
  * exists in every catalog and is really translated.
  *
  * The repo's `i18n-no-missing-keys` guard reads `locales/en.json` as the
- * catalogue and never opens the other four, so a key present in English alone
- * passes it while four languages render the bare key.
+ * catalogue and never opens the others, so a key present in English alone
+ * passes it while every other language renders the bare key.
  */
 
 import { describe, expect, it } from 'vitest';

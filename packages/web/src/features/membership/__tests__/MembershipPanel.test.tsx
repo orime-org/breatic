@@ -38,6 +38,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setLocale } from '@breatic/shared';
 import type {
   AccountMembership,
   MembershipLimits,
@@ -47,6 +48,7 @@ import type {
 import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { formatBytes } from '@web/lib/format-bytes';
+import { DIRECTION_MARKS } from '@web/test-utils/own-direction';
 
 const membershipMock = vi.fn();
 vi.mock('@web/data/api/account', () => ({
@@ -1317,5 +1319,42 @@ describe('MembershipPanel running tasks row (inner#1968 I-11)', () => {
     expect(screen.getByTestId('compare-cell-base-runningTasksPerUser').textContent).toBe('2');
     expect(screen.getByTestId('compare-cell-pro-runningTasksPerUser').textContent).toBe('5');
     expect(screen.getByTestId('compare-cell-team-runningTasksPerUser').textContent).toBe('10');
+  });
+});
+
+// A size holds a Latin unit, which on an Arabic line pulls the next number to its own side ("GiB / 5 GiB 1.5").
+describe('byte sizes on an Arabic line (inner#2466)', () => {
+  const NEAR_LIMIT = answer({ usage: { teamStudios: 1, storageBytes: 1.5 * GIB }, storageLimitBytes: 5 * GIB });
+
+  it('keeps each size of the storage quota together, the number before its unit', async () => {
+    setLocale('ar');
+    membershipMock.mockResolvedValue(NEAR_LIMIT);
+    setup();
+    expect(await screen.findByTestId('quota-storage')).toHaveTextContent('\u20681.5 GiB\u2069 / \u20685 GiB\u2069');
+  });
+
+  it('keeps the size used against no cap together', async () => {
+    setLocale('ar');
+    membershipMock.mockResolvedValue(answer({ tier: 'enterprise', limits: null, usage: { teamStudios: 1, storageBytes: 1.5 * GIB }, storageLimitBytes: null }));
+    setup();
+    expect(await screen.findByTestId('quota-storage')).toHaveTextContent('\u20681.5 GiB\u2069 / ');
+  });
+
+  it('keeps the size on each tier card and in each comparison cell together', async () => {
+    setLocale('ar');
+    membershipMock.mockResolvedValue(answer());
+    setup();
+    await screen.findByTestId('current-tier-name');
+    for (const [tier, size] of [['base', '5 GiB'], ['pro', '200 GiB'], ['team', '500 GiB']] as const) {
+      expect.soft(screen.getByTestId(`tier-card-${tier}`)).toHaveTextContent(`\u2068${size}\u2069`);
+      expect.soft(screen.getByTestId(`compare-cell-${tier}-storage`).textContent).toBe(`\u2068${size}\u2069`);
+    }
+  });
+
+  it('adds nothing to them in English', async () => {
+    membershipMock.mockResolvedValue(NEAR_LIMIT);
+    setup();
+    expect(await screen.findByTestId('quota-storage')).toHaveTextContent('1.5 GiB / 5 GiB');
+    expect(document.body.textContent).not.toMatch(DIRECTION_MARKS);
   });
 });

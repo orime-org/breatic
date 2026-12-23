@@ -1360,7 +1360,7 @@
         "no_audio_track": "{kind, select, audio {Bu ses dosyasında okunabilecek ses yok.} other {Bu videoda ses parçası yok.}}",
         "cut_short": "Bu, tamamı yazıya dökülemeyecek kadar uzun.",
         "upstream_failed": "Bundan önceki adım sonuç vermediği için bu adım çalıştırılmadı.",
-        "missing_source": "Bu modele üzerinde çalışacağı bir kaynak gerekiyor, ancak önceki adım kaynak sağlamadı; bu yüzden çalıştırılmadı.",
+        "missing_source": "Bu modele üzerinde çalışacağı bir kaynak gerekiyor, ancak bu adım kaynak sağlamadı; bu yüzden çalıştırılmadı.",
         "prompt_not_taken": "Bu model bu ayarlarla istem kabul etmediği için çalıştırılmadı.",
         "too_many_inputs": "Bu adım, modele bir türden kabul edebileceğinden fazla girdi verdiği için çalıştırılmadı.",
         "param_too_short": "Bu modelin gerektirdiği bir ayar boş bırakıldığı için çalıştırılmadı.",
@@ -4268,7 +4268,7 @@
         "deleteLocked": "Kilitli alanlar silinemez",
         "deleteLastSpace": "Bir projede en az bir alan kalmalıdır",
         "deleteConfirmTitle": "\"{name}\" alanı silinsin mi?",
-        "deleteConfirmDescription": "Bu alan ve içeriği geri yüklenebilir biçimde silinir. Proje sahibi, alanı proje mesajları kanalından geri yükleyebilir.",
+        "deleteConfirmDescription": "Bu alan ve içeriği geri yüklenebilir biçimde silinir. Proje sahibi, alanı \"Proje etkinliği\" bölümünden geri yükleyebilir.",
         "lockFail": "Kilitlenemedi",
         "unlockFail": "Kilidi açılamadı",
         "deleteFail": "Silinemedi"
@@ -6040,7 +6040,7 @@
     "lotsEmpty": "Henüz kredi yok.",
     "lotsEmptyNotice": {
       "title": "Sahip olduğunuz tüm krediler burada listelenir",
-      "body": "Satın alınan ve hediye edilen tüm krediler; her birinin nereden geldiği, kaça mal olduğu, ne kadarının kullanıldığı ve hangi stüdyoya gittiği."
+      "body": "Satın alınan ve hediye edilen tüm krediler; her birinin nereden geldiği, kaça mal olduğu, işlemin hangi aşamada olduğu ve hangi stüdyoya gittiği."
     },
     "assignedTo": "Atandığı stüdyo: {studio}",
     "ofPurchased": "/ {amount}",

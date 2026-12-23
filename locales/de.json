@@ -58,7 +58,7 @@
     },
     "studio": {
       "slug_taken": "Dieser Kurzname ist bereits vergeben. Wähle einen anderen.",
-      "team_limit_reached": "{limit, plural, =0 {Dein Tarif enthält keine Teamstudios. Führe ein Upgrade durch, um eines zu erstellen.} one {Dein Tarif erlaubt # Teamstudio. Führe ein Upgrade durch, um weitere zu erstellen.} other {Dein Tarif erlaubt bis zu # Teamstudios. Führe ein Upgrade durch, um weitere zu erstellen.}}",
+      "team_limit_reached": "{limit, plural, =0 {Dein Tarif enthält keine Team-Studios. Führe ein Upgrade durch, um eines zu erstellen.} one {Dein Tarif erlaubt # Team-Studio. Führe ein Upgrade durch, um weitere zu erstellen.} other {Dein Tarif erlaubt bis zu # Team-Studios. Führe ein Upgrade durch, um weitere zu erstellen.}}",
       "email_not_registered": "Für diese E-Mail-Adresse ist kein Konto registriert.",
       "already_member": "Dieser Nutzer ist bereits Mitglied.",
       "already_invited": "Dieser Nutzer hat bereits eine ausstehende Einladung.",
@@ -4268,7 +4268,7 @@
         "deleteLocked": "Gesperrte Bereiche können nicht gelöscht werden",
         "deleteLastSpace": "Ein Projekt muss mindestens einen Bereich behalten",
         "deleteConfirmTitle": "Bereich „{name}“ löschen?",
-        "deleteConfirmDescription": "Dieser Bereich und sein Inhalt werden vorläufig gelöscht. Eigentümer können ihn über den Nachrichtenkanal des Projekts wiederherstellen.",
+        "deleteConfirmDescription": "Dieser Bereich und sein Inhalt werden vorläufig gelöscht. Eigentümer können ihn unter „Projektaktivität“ wiederherstellen.",
         "lockFail": "Sperren fehlgeschlagen",
         "unlockFail": "Entsperren fehlgeschlagen",
         "deleteFail": "Löschen fehlgeschlagen"
@@ -6040,7 +6040,7 @@
     "lotsEmpty": "Noch keine Credits.",
     "lotsEmptyNotice": {
       "title": "Hier sind alle deine Credits aufgeführt",
-      "body": "Gekaufte ebenso wie geschenkte: woher sie kommen, was sie gekostet haben, wie viel davon verbraucht ist und welchem Studio sie zugewiesen sind."
+      "body": "Gekaufte ebenso wie geschenkte: woher sie kommen, was sie gekostet haben, wie weit die Bearbeitung ist und welchem Studio sie zugewiesen sind."
     },
     "assignedTo": "{studio} zugewiesen",
     "ofPurchased": "von {amount}",

@@ -342,7 +342,7 @@
       "model_choice_refused": "Ce fournisseur ne peut pas exécuter ce modèle avec vos clés enregistrées."
     },
     "spend_cap": {
-      "member": "Vous avez atteint votre limite de dépenses mensuelle dans ce studio (crédits : {limit, select, 1 {1} other {{limit}}}). Contactez l’administrateur du studio s’il vous en faut plus.",
+      "member": "Vous avez atteint votre limite de dépenses mensuelle dans ce studio (crédits : {limit}). Contactez l’administrateur du studio s’il vous en faut plus.",
       "studio": "Ce studio a atteint sa limite de dépenses mensuelle. Contactez l’administrateur du studio."
     }
   },
@@ -376,7 +376,7 @@
     "empty": {
       "greetingWithName": "Bonjour, {name} !",
       "greetingDefault": "Bonjour !",
-      "capabilities": "Je peux chercher de la documentation, écrire des articles et des scénarios, construire des flux de génération sur le canevas et modifier des documents",
+      "capabilities": "Je peux chercher des ressources et des références, écrire des articles et des scénarios, construire des flux de génération sur le canevas et modifier des documents",
       "quick": {
         "findReference": "Trouve des images de référence de style cyberpunk",
         "writeScript": "Écris le scénario d’un court-métrage de trois minutes",
@@ -4268,7 +4268,7 @@
         "deleteLocked": "Un espace verrouillé ne peut pas être supprimé",
         "deleteLastSpace": "Un projet doit garder au moins un espace",
         "deleteConfirmTitle": "Supprimer l’espace « {name} » ?",
-        "deleteConfirmDescription": "Cet espace et son contenu seront supprimés, mais pas définitivement : un propriétaire peut le restaurer depuis le canal de messages du projet.",
+        "deleteConfirmDescription": "Cet espace et son contenu seront supprimés, mais pas définitivement : un propriétaire peut le restaurer depuis « Activité du projet ».",
         "lockFail": "Échec du verrouillage",
         "unlockFail": "Échec du déverrouillage",
         "deleteFail": "Échec de la suppression"
@@ -5202,13 +5202,13 @@
     },
     "actorFallback": "Quelqu’un",
     "subtitle": {
-      "invitedAsMaintainer": "A rejoint avec le rôle Gestionnaire",
-      "invitedAsGuest": "A rejoint avec le rôle Invité",
+      "invitedAsMaintainer": "Rôle proposé : Gestionnaire",
+      "invitedAsGuest": "Rôle proposé : Invité",
       "studioTransferHint": "Acceptez pour devenir administrateur du studio",
       "projectTransferHint": "Acceptez pour devenir propriétaire du projet",
-      "invitedAsEditor": "A rejoint avec le rôle Éditeur",
-      "invitedAsCommenter": "A rejoint avec le rôle Commentateur",
-      "invitedAsViewer": "A rejoint avec le rôle Spectateur"
+      "invitedAsEditor": "Rôle proposé : Éditeur",
+      "invitedAsCommenter": "Rôle proposé : Commentateur",
+      "invitedAsViewer": "Rôle proposé : Spectateur"
     },
     "expiresLabel": {
       "expired": "expirée",
@@ -5402,8 +5402,8 @@
           "relationFormer": "A quitté le studio (lecture seule)",
           "unlimited": "Illimité",
           "zero": "0 (aucune consommation de crédits)",
-          "amount": "{amount, select, 1 {1 crédit} other {{amount} crédits}}",
-          "spentOfLimit": "{spent} / {limit, select, 1 {1 crédit} other {{limit} crédits}}",
+          "amount": "Crédits : {amount}",
+          "spentOfLimit": "Crédits : {spent} / {limit}",
           "sourceOverride": "Personnelle",
           "sourceDefault": "Par défaut",
           "atCap": "Limite atteinte",
@@ -6138,7 +6138,7 @@
       "spendCap": "La limite de dépenses mensuelle est atteinte. Contactez l’administrateur du studio."
     },
     "spendCap": {
-      "member": "Vous avez atteint votre limite de dépenses mensuelle dans ce studio ({limit, select, 1 {1 crédit} other {{limit} crédits}}). Elle sera réinitialisée le {date}. Contactez l’administrateur du studio s’il vous en faut plus.",
+      "member": "Vous avez atteint votre limite de dépenses mensuelle dans ce studio (crédits : {limit}). Elle sera réinitialisée le {date}. Contactez l’administrateur du studio s’il vous en faut plus.",
       "studio": "Ce studio a atteint sa limite de dépenses mensuelle. Elle sera réinitialisée le {date}. Contactez l’administrateur du studio."
     }
   },

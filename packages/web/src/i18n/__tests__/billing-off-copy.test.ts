@@ -4,7 +4,7 @@
 /**
  * The billing-off sentences (inner#1968, test spec E-07). A deployment that
  * does not charge credits is called self-hosted; the old "this deployment" wording is
- * gone from the five locales that had it.
+ * gone from every locale that had it.
  */
 
 import { describe, expect, it } from 'vitest';

@@ -342,7 +342,7 @@
       "model_choice_refused": "Este provedor não pode executar este modelo com suas chaves salvas."
     },
     "spend_cap": {
-      "member": "Você atingiu seu limite de gastos mensal neste estúdio ({limit, select, 1 {1 crédito} other {{limit} créditos}}). Entre em contato com o administrador do estúdio se precisar de mais.",
+      "member": "Você atingiu seu limite de gastos mensal neste estúdio (créditos: {limit}). Entre em contato com o administrador do estúdio se precisar de mais.",
       "studio": "Este estúdio atingiu o limite de gastos mensal. Entre em contato com o administrador do estúdio."
     }
   },
@@ -1948,7 +1948,7 @@
         "dialoguePairs": "Pessoas e diálogo",
         "targetPerson": "Pessoa-alvo",
         "dialogueAudio": "Áudio do diálogo",
-        "dialogueStartTime": "Hora de início",
+        "dialogueStartTime": "Tempo de início",
         "dialogueStartInvalid": "Digite um tempo a partir de 0 segundo.",
         "dialogueStartPastEnd": "Digite um tempo de até {last} s, antes do fim do vídeo.",
         "dialogueTimingHint": "Os tempos se referem ao vídeo. O silêncio dentro de cada áudio é mantido.",
@@ -4268,7 +4268,7 @@
         "deleteLocked": "Espaços bloqueados não podem ser excluídos",
         "deleteLastSpace": "Um projeto precisa manter pelo menos um espaço",
         "deleteConfirmTitle": "Excluir o espaço “{name}”?",
-        "deleteConfirmDescription": "Este espaço e o conteúdo dele serão excluídos, mas não de forma definitiva. Os proprietários podem restaurá-lo pelo canal de mensagens do projeto.",
+        "deleteConfirmDescription": "Este espaço e o conteúdo dele serão excluídos, mas não de forma definitiva. Os proprietários podem restaurá-lo em “Atividade do projeto”.",
         "lockFail": "Falha ao bloquear",
         "unlockFail": "Falha ao desbloquear",
         "deleteFail": "Falha ao excluir"
@@ -5402,8 +5402,8 @@
           "relationFormer": "Saiu (somente leitura)",
           "unlimited": "Ilimitado",
           "zero": "0 (sem gasto de créditos)",
-          "amount": "{amount, select, 1 {1 crédito} other {{amount} créditos}}",
-          "spentOfLimit": "{spent} / {limit, select, 1 {1 crédito} other {{limit} créditos}}",
+          "amount": "Créditos: {amount}",
+          "spentOfLimit": "Créditos: {spent} / {limit}",
           "sourceOverride": "Individual",
           "sourceDefault": "Padrão",
           "atCap": "No limite",
@@ -6040,7 +6040,7 @@
     "lotsEmpty": "Ainda não há créditos.",
     "lotsEmptyNotice": {
       "title": "Todos os créditos que você tem aparecem aqui",
-      "body": "Comprados ou recebidos, com a origem de cada um, quanto custaram, quanto já foi gasto e a qual estúdio foram atribuídos."
+      "body": "Comprados ou recebidos, com a origem de cada um, quanto custaram, em que etapa está o processamento e a qual estúdio foram atribuídos."
     },
     "assignedTo": "Atribuídos a {studio}",
     "ofPurchased": "de {amount}",
@@ -6138,7 +6138,7 @@
       "spendCap": "O limite de gastos mensal foi atingido. Entre em contato com o administrador do estúdio."
     },
     "spendCap": {
-      "member": "Você atingiu seu limite de gastos mensal neste estúdio ({limit, select, 1 {1 crédito} other {{limit} créditos}}). Ele reinicia em {date}. Entre em contato com o administrador do estúdio se precisar de mais.",
+      "member": "Você atingiu seu limite de gastos mensal neste estúdio (créditos: {limit}). Ele reinicia em {date}. Entre em contato com o administrador do estúdio se precisar de mais.",
       "studio": "Este estúdio atingiu o limite de gastos mensal. Ele reinicia em {date}. Entre em contato com o administrador do estúdio."
     }
   },

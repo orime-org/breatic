@@ -4268,7 +4268,7 @@
         "deleteLocked": "No se puede eliminar un espacio bloqueado",
         "deleteLastSpace": "Un proyecto debe conservar al menos un espacio",
         "deleteConfirmTitle": "¿Eliminar el espacio “{name}”?",
-        "deleteConfirmDescription": "Este espacio y su contenido se eliminarán, pero no de forma definitiva. Los propietarios pueden restaurarlo desde el canal de mensajes del proyecto.",
+        "deleteConfirmDescription": "Este espacio y su contenido se eliminarán, pero no de forma definitiva. Los propietarios pueden restaurarlo desde “Actividad del proyecto”.",
         "lockFail": "No se pudo bloquear",
         "unlockFail": "No se pudo desbloquear",
         "deleteFail": "No se pudo eliminar"
@@ -6040,7 +6040,7 @@
     "lotsEmpty": "Aún no hay créditos.",
     "lotsEmptyNotice": {
       "title": "Aquí aparecen todos los créditos que tienes",
-      "body": "Tanto los comprados como los de obsequio, con su origen, su coste, cuánto se ha gastado y a qué estudio se asignaron."
+      "body": "Tanto los comprados como los de obsequio, con su origen, su coste, en qué fase está su procesamiento y a qué estudio se asignaron."
     },
     "assignedTo": "Asignados a {studio}",
     "ofPurchased": "de {amount}",

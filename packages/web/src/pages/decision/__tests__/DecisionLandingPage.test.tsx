@@ -24,7 +24,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { DecisionKind, DecisionView } from '@breatic/shared';
+import { setLocale, type DecisionKind, type DecisionView } from '@breatic/shared';
 
 import DecisionLandingPage from '@web/pages/decision/DecisionLandingPage';
 import { ApiException } from '@web/data/api/types';
@@ -557,6 +557,19 @@ describe('the clock on an answerable card', () => {
     // "Within 7 days" belongs on the expired card, where it answers WHY the
     // request cannot be answered any more; here it contradicted the bell.
     expect(screen.queryByText(/within 7 days/i)).toBeNull();
+  });
+});
+
+describe('the requester on an Arabic card (inner#2466)', () => {
+  it('keeps the @ before the handle, beside a name written in Arabic', async () => {
+    setLocale('ar');
+    vi.mocked(decisionsApi.view).mockResolvedValueOnce(makeView({ kind: 'project_join', role: null, actorName: 'ليلى', actorHandle: 'layla' }));
+    const { rendered } = setup();
+    const requester = (await screen.findByText(/layla/)).closest('dd')!;
+    expect(requester).toHaveTextContent('ليلى');
+    // Either the handle runs left to right by itself, or a mark before the @ says so.
+    const apart = [...rendered.container.querySelectorAll('bdi, [dir="ltr"]')].some((one) => one.textContent === '@layla');
+    expect(apart || /[\u200E\u2066\u2068]@layla/.test(requester.textContent ?? '')).toBe(true);
   });
 });
 

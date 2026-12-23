@@ -4268,7 +4268,7 @@
         "deleteLocked": "鎖定的空間無法刪除",
         "deleteLastSpace": "專案至少保留一個空間",
         "deleteConfirmTitle": "刪除空間「{name}」？",
-        "deleteConfirmDescription": "此空間及其內容將被軟刪除。擁有者可從專案訊息頻道還原。",
+        "deleteConfirmDescription": "此空間及其內容將被軟刪除。擁有者可在「專案活動」中還原。",
         "lockFail": "鎖定失敗",
         "unlockFail": "解除鎖定失敗",
         "deleteFail": "刪除失敗"

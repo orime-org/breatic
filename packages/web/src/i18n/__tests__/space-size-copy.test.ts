@@ -15,9 +15,10 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { formatBytes, t } from '@breatic/shared';
+import { t } from '@breatic/shared';
 
 import { changeLocale } from '@web/i18n/locale-bootstrap';
+import { formatBytes } from '@web/lib/format-bytes';
 import { glossaryNoun, LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import {
   COPY_V2_EN,
