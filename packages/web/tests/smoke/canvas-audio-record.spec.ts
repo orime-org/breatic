@@ -1,0 +1,268 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Recording into an audio node, and a video's first and last frame from its menu, on the running app (inner#1697).
+ *
+ * The microphone is Chromium's own fake device, a beep once a second, and headless Chromium plays nothing aloud. What a
+ * real system does with its permission dialog, an unplugged device and Safari are walked by hand.
+ */
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { expect, type Locator, type Page } from 'playwright/test';
+import { test } from '../helpers/slot';
+
+import { registerCanvasStage, seedNode } from '../helpers/audio-panel';
+import { deleteSpace, visibleSpace } from '../helpers/space';
+import { roomForUploads } from '../helpers/upload-budget';
+import { documentNodes, ffmpeg, nodeOf, openCanvas, presented, probe, stored, upload, type Canvas } from '../helpers/video-canvas';
+import { smokeProjectId } from '../helpers/project';
+
+test.use({
+  viewport: { width: 1440, height: 900 },
+  launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+});
+
+/**
+ * Keep a picture of the panel for the run's report.
+ * @param page - The page.
+ * @param name - The state it shows.
+ */
+async function shot(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+}
+
+/**
+ * Open the record panel from an audio node's menu.
+ * @param page - The page.
+ * @param nodeId - The node.
+ * @returns The panel.
+ */
+async function openRecord(page: Page, nodeId: string): Promise<Locator> {
+  await visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`).click({ button: 'right' });
+  await page.getByTestId('node-menu-record').click();
+  const panel = visibleSpace(page).getByTestId('record-panel');
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * How much of a drawn wave is not empty.
+ * @param panel - The record panel.
+ * @returns The painted pixels, over every canvas in the panel, shadow roots included.
+ */
+function painted(panel: Locator): Promise<number> {
+  return panel.evaluate((root) => {
+    const canvases: HTMLCanvasElement[] = [];
+    const walk = (at: ParentNode): void => at.querySelectorAll('*').forEach((el) => {
+      if (el instanceof HTMLCanvasElement) canvases.push(el);
+      if (el.shadowRoot !== null) walk(el.shadowRoot);
+    });
+    walk(root);
+    return canvases.reduce((sum, canvas) => {
+      if (canvas.width === 0 || canvas.height === 0) return sum;
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      let seen = 0;
+      for (let at = 3; at < data.length; at += 4) if (data[at]! > 0) seen += 1;
+      return sum + seen;
+    }, 0);
+  });
+}
+
+/**
+ * Record for some seconds and stop.
+ * @param panel - The record panel, ready.
+ * @param seconds - How long the timer runs first.
+ */
+async function recordFor(panel: Locator, seconds: number): Promise<void> {
+  await panel.getByRole('button', { name: 'Start recording' }).click();
+  await expect(panel.getByTestId('record-time')).toHaveText(new RegExp(`0:0${String(seconds)}`), { timeout: 15_000 });
+  await panel.getByRole('button', { name: 'Stop' }).click();
+  await expect(panel.getByRole('button', { name: 'Use' })).toBeEnabled({ timeout: 10_000 });
+}
+
+test.describe('the record panel', () => {
+  registerCanvasStage();
+
+  test('records, pauses, plays back, and asks before a take is thrown away', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    const panel = await openRecord(page, id);
+    const start = panel.getByRole('button', { name: 'Start recording' });
+    await expect(start).toBeEnabled({ timeout: 10_000 });
+    await expect(panel.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    await expect(panel).toContainText('Up to 10 min');
+    await expect.poll(() => painted(panel), { timeout: 10_000 }).toBeGreaterThan(50);
+    await shot(page, '1-ready');
+
+    await start.click();
+    await expect(panel.getByTestId('record-count')).toHaveText('3');
+    await shot(page, '2-countdown');
+    await panel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(start).toBeEnabled();
+    await start.click();
+
+    const time = panel.getByTestId('record-time');
+    await expect(time).toHaveText(/0:02/, { timeout: 15_000 });
+    await shot(page, '3-recording');
+    await panel.getByRole('button', { name: 'Pause' }).click();
+    const held = await time.textContent();
+    await page.waitForTimeout(1_500);
+    await expect(time).toHaveText(held!);
+    await shot(page, '4-paused');
+
+    // Elsewhere on the canvas keeps the panel, undo is refused and says so.
+    await visibleSpace(page).locator('.react-flow__pane').click({ position: { x: 120, y: 700 } });
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByText('Recording in progress. Finish or close it first.')).toBeVisible();
+
+    await panel.getByRole('button', { name: 'Resume' }).click();
+    await expect(time).not.toHaveText(held!, { timeout: 5_000 });
+    await panel.getByRole('button', { name: 'Stop' }).click();
+    await expect(panel.getByRole('button', { name: 'Use' })).toBeEnabled({ timeout: 10_000 });
+    await expect.poll(() => painted(panel)).toBeGreaterThan(50);
+    await shot(page, '5-review');
+    await panel.getByRole('button', { name: 'Play' }).click();
+    await expect(panel.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Play' })).toBeVisible({ timeout: 10_000 });
+
+    await panel.getByRole('button', { name: 'Close' }).click();
+    const ask = page.getByRole('alertdialog');
+    await expect(ask).toContainText('Discard this recording?');
+    await page.waitForTimeout(400);
+    await shot(page, '6-discard');
+    await ask.getByRole('button', { name: 'Keep' }).click();
+    await expect(panel.getByRole('button', { name: 'Use' })).toBeEnabled();
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('keeps recording on another tab, and holds back closing the tab and deleting the node', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    const spaceId = (await visibleSpace(page).getAttribute('data-space-outlet'))!;
+    let panel = await openRecord(page, id);
+    await panel.getByRole('button', { name: 'Start recording' }).click();
+    const time = panel.getByTestId('record-time');
+    await expect(time).toHaveText(/0:01/, { timeout: 15_000 });
+
+    await page.locator(`[data-testid^="space-tab-name-"]:not([data-testid="space-tab-name-${spaceId}"])`).first().click();
+    await expect(visibleSpace(page)).not.toHaveAttribute('data-space-outlet', spaceId);
+    await page.waitForTimeout(3_000);
+    await page.getByTestId(`space-tab-name-${spaceId}`).click();
+    panel = visibleSpace(page).getByTestId('record-panel');
+    await expect(panel.getByTestId('record-time')).toHaveText(/0:0[4-9]/);
+
+    await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete node' }).click();
+    await expect(page.getByText('Recording in progress. Finish or close it first.')).toBeVisible();
+    await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`)).toBeVisible();
+
+    await page.getByTestId(`space-tab-name-${spaceId}`).hover();
+    await page.getByTestId(`space-tab-close-${spaceId}`).click();
+    await expect(page.getByText('An operation is still in progress')).toBeVisible();
+    await shot(page, 'close-tab');
+    await expect(panel.getByTestId('record-time')).toBeVisible();
+    await panel.getByRole('button', { name: 'Stop' }).click();
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('says why the microphone cannot be used, and opens it once it can be', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices;
+      const real = devices.getUserMedia.bind(devices);
+      const refusals = ['NotAllowedError', 'NotFoundError', 'NotReadableError'];
+      devices.getUserMedia = (constraints) => {
+        const name = refusals.shift();
+        return name === undefined ? real(constraints) : Promise.reject(new DOMException('refused', name));
+      };
+    });
+    const panel = await openRecord(page, id);
+    const titles = ['No access to the microphone', 'No microphone found', 'The microphone could not be opened'];
+    for (const [at, title] of titles.entries()) {
+      await expect(panel).toContainText(title);
+      await shot(page, `blocked-${String(at)}`);
+      await panel.getByRole('button', { name: 'Try again' }).click();
+    }
+    await expect(panel.getByRole('button', { name: 'Start recording' })).toBeEnabled({ timeout: 10_000 });
+    // Nothing was recorded, so a click elsewhere closes the panel.
+    await visibleSpace(page).locator('.react-flow__pane').click({ position: { x: 120, y: 700 } });
+    await expect(panel).toHaveCount(0);
+  });
+
+  test('puts the take in the node as a WAV file, and a second one leaves the first in the history @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+    test.setTimeout(4 * 60_000);
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    const spaceId = await visibleSpace(page).getAttribute('data-space-outlet');
+    const c: Canvas = { page, projectId: smokeProjectId(), spaceId: spaceId!, media: '', sources: new Map() };
+    const contents: string[] = [];
+    for (const seconds of [2, 3]) {
+      await roomForUploads(1);
+      const panel = await openRecord(page, id);
+      await recordFor(panel, seconds);
+      if (contents.length > 0) await expect(panel).toContainText('Replaces what the node holds now');
+      await panel.getByRole('button', { name: 'Use' }).click();
+      await expect(panel).toHaveCount(0, { timeout: 60_000 });
+      await expect.poll(async () => {
+        const at = (await documentNodes(c)).find((n) => n.id === id)?.content ?? '';
+        return at !== '' && !contents.includes(at) ? at : '';
+      }, { timeout: 90_000, intervals: [1_000] }).toMatch(/^https?:.*\.wav$/);
+      contents.push((await documentNodes(c)).find((n) => n.id === id)!.content);
+
+      const file = probe(contents.at(-1)!);
+      expect(file.format.format_name).toBe('wav');
+      expect(file.streams.map((stream) => stream.codec_name)).toEqual(['pcm_s16le']);
+      expect(Number(file.format.duration)).toBeGreaterThanOrEqual(seconds);
+      expect(Number(file.format.duration)).toBeLessThan(seconds + 2);
+    }
+    await shot(page, 'node-after');
+    await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
+    await page.getByTestId('node-menu-history').click();
+    await expect(visibleSpace(page).getByRole('button', { name: 'Restore' })).toHaveCount(1, { timeout: 15_000 });
+    await shot(page, 'history');
+  });
+});
+
+test('a video\'s first and last frame land in two connected pictures at once, with no panel @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
+  test.setTimeout(6 * 60_000);
+  const dir = mkdtempSync(join(tmpdir(), 'first-last-'));
+  ffmpeg('-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25:duration=3', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+    '-metadata', `comment=first-last ${String(Date.now())}`, join(dir, 'clip.mp4'));
+  const c = await openCanvas(page, 'first-last', dir);
+  try {
+    await upload(c, 'clip.mp4');
+    await presented(c, 'clip.mp4');
+    const known = new Set((await documentNodes(c)).map((n) => n.id));
+    for (const frame of ['first', 'last']) {
+      await nodeOf(c, 'clip.mp4').click({ button: 'right' });
+      const item = page.getByTestId(`node-menu-${frame}-frame`);
+      await expect(item).not.toHaveAttribute('data-disabled', /.*/, { timeout: 30_000 });
+      if (frame === 'first') await shot(page, 'video-menu');
+      await item.click();
+    }
+    await expect.poll(async () => (await documentNodes(c)).filter((n) => !known.has(n.id)).map((n) => n.type), { timeout: 20_000 })
+      .toEqual(['image', 'image']);
+    await expect(visibleSpace(page).locator('.react-flow__edge')).toHaveCount(2);
+    await expect(visibleSpace(page).locator('.react-flow__node-image')).toHaveCount(2);
+    const [first, last] = await Promise.all([0, 1].map(async (at) => (await visibleSpace(page).locator('.react-flow__node-image').nth(at).boundingBox())!));
+    expect(Math.abs(first!.y - last!.y), 'neither picture covers the other').toBeGreaterThanOrEqual(Math.min(first!.height, last!.height));
+    await expect(visibleSpace(page).getByTestId('mini-tool-credit')).toHaveCount(0);
+    await stored(c, (await documentNodes(c)).filter((n) => !known.has(n.id)).map((n) => n.id));
+    await page.getByRole('button', { name: 'Fit to viewport' }).click();
+    await page.waitForTimeout(1_000);
+    await shot(page, 'frames');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    await deleteSpace(page, c.spaceId);
+  }
+});
