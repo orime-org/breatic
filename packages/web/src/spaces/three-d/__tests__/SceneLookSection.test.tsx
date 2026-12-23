@@ -398,6 +398,12 @@ describe('SceneLookSection', () => {
     expect(screen.getByTestId('scene-look-uploading').parentElement?.textContent).toContain(t('spaces.threeD.taskList.running'));
   });
 
+  it.each([['tr', '%40'], ['de', '40 %']])('writes an upload\'s percent as %s writes one, on its row and in its fields (inner#2466)', (locale, text) => {
+    setLocale(locale);
+    renderSection({ selectedPart: '1', uploadPercentOf: (part) => (part === '1' ? 40 : null) });
+    for (const id of ['scene-look-upload-1', 'scene-look-uploading']) expect.soft(screen.getByTestId(id).textContent!.replace(/[\u00a0\u202f]/u, ' '), id).toBe(text);
+  });
+
   it('tints the part row\'s picture with the part\'s colour, as the scene does', () => {
     const own = [{ ...PARTS[0]!, thumbnail: 'data:image/png;base64,own' }, ...PARTS.slice(1)] as typeof PARTS;
     renderSection({ parts: own, look: { 0: { color: '#3a7bd5' } } });

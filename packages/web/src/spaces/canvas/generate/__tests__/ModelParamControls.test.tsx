@@ -5,7 +5,7 @@
  * The controls only one model has, as a params popover draws them (#2156).
  */
 
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -385,6 +385,12 @@ describe('a range shown as a percentage', () => {
       <ModelParamControls mode='enhance' model={enhance} controls={controls} value={{ strength: 0.55 }} onChange={() => {}} />,
     );
     expect(screen.getByTestId('generate-param-strength-value')).toHaveTextContent('55%');
+  });
+
+  it.each([['tr', '%85'], ['de', '85 %']])('writes it as %s writes a percentage (inner#2466)', (locale, text) => {
+    setLocale(locale);
+    render(<ModelParamControls mode='enhance' model={enhance} controls={controls} value={{ strength: 0.85 }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-param-strength-value').textContent!.replace(/[\u00a0\u202f]/u, ' ')).toBe(text);
   });
 });
 

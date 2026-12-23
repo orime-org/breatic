@@ -7,7 +7,7 @@ import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODER
 import { ChevronDown, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
-import { formatDecimal } from '@web/lib/format-decimal';
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
@@ -77,16 +77,6 @@ interface ModelParamControlsProps {
   inline?: boolean;
   /** Whether a held choice says which rule holds it beside its name, as the video panel does (inner#2410). */
   lockNotes?: boolean;
-}
-
-/**
- * A 0–1 value as a whole percentage; rounded, so 0.55 reads 55% and not the
- * float it multiplies out to.
- * @param value - The value.
- * @returns The percentage.
- */
-function asPercent(value: number): string {
-  return `${Math.round(value * 100)}%`;
 }
 
 /**
@@ -372,7 +362,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           step={control.step}
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
-          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : formatDecimal}
+          format={control.display === 'percent' ? formatPercent : control.display === 'times' ? asTimes : formatDecimal}
           origin={zeroOriginOf(control.min, control.max)}
           onChange={onChange}
           testIdPrefix='generate-param'

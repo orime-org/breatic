@@ -23,6 +23,7 @@ import {
 } from '@web/components/ui/popover';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { cn } from '@web/lib/utils';
+import { formatPercent } from '@web/lib/format-decimal';
 import { parseDecimal } from '@web/lib/parse-decimal';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -383,7 +384,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
               onFocusCapture={suppressTooltipFocusOpen}
               className='inline-flex h-8 w-12 shrink-0 items-center justify-center rounded-md bg-transparent text-2xs tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
             >
-              <span data-testid='zoom-readout'>{Math.round(zoom * 100)}%</span>
+              <span data-testid='zoom-readout'>{formatPercent(zoom)}</span>
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>
@@ -401,7 +402,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
         <div className='flex flex-col gap-0.5'>
           {ZOOM_PRESETS.map((preset) => {
             const isCurrent = Math.abs(preset - zoom) < 0.001;
-            const label = `${Math.round(preset * 100)}%`;
+            const label = formatPercent(preset);
             return (
               <Button
                 key={preset}
@@ -423,7 +424,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
           })}
         </div>
         <div className='my-1 h-px bg-border' />
-        <div className='flex items-center gap-1 px-1 py-1'>
+        <div className={cn('flex items-center gap-1 px-1 py-1', formatPercent(1).startsWith('%') && 'flex-row-reverse')}>
           <Input
             autoComplete='off'
             // eslint-disable-next-line jsx-a11y/no-autofocus -- popover custom-zoom input; users open the popover expecting to type a value immediately

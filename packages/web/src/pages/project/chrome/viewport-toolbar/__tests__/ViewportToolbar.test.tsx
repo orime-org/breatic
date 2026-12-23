@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setLocale } from '@breatic/shared';
 
@@ -71,6 +71,28 @@ describe('ViewportToolbar', () => {
   it('zoom readout shows zoom * 100 rounded as %', () => {
     setup(0.756);
     expect(screen.getByTestId('zoom-readout')).toHaveTextContent('76%');
+  });
+
+  it.each([
+    ['en', '76%', '50%'], ['tr', '%76', '%50'], ['de', '76 %', '50 %'],
+  ])('writes the readout and the presets as %s writes a percentage (inner#2466)', async (locale, readout, preset) => {
+    setLocale(locale);
+    setup(0.756);
+    const shown = (id: string): string => screen.getByTestId(id).textContent!.replace(/[\u00a0\u202f]/u, ' ');
+    expect.soft(shown('zoom-readout')).toBe(readout);
+    await userEvent.click(screen.getByTestId('zoom-readout-trigger'));
+    await screen.findByTestId('zoom-menu');
+    expect.soft(shown('zoom-preset-50')).toBe(preset);
+  });
+
+  it.each([['en', false], ['de', false], ['ar', false], ['tr', true]])('puts the sign beside the custom box where %s writes it (inner#2466)', async (locale, before) => {
+    setLocale(locale);
+    setup();
+    await userEvent.click(screen.getByTestId('zoom-readout-trigger'));
+    const row = within(await screen.findByTestId('zoom-menu')).getByText('%').closest('.flex')!;
+    expect(row).toContainElement(screen.getByTestId('zoom-custom-input'));
+    expect(row.textContent).toBe('%');
+    expect(row.classList.contains('flex-row-reverse')).toBe(before);
   });
 
   it('clicking Zoom in / out invoke their handlers', async () => {

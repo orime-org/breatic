@@ -11,6 +11,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { useTranslation } from '@web/i18n/use-translation';
+import { formatPercent } from '@web/lib/format-decimal';
 import { cn } from '@web/lib/utils';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { useRunning } from '@web/stores/task-actions-in-flight';
@@ -87,7 +88,7 @@ function rowSummary(row: WebAnimationRowView, t: (key: string, params?: Record<s
 function rowStep(row: WebAnimationRowView, t: (key: string) => string): string {
   if (row.status !== 'running' || row.phase === null) return t(`timeline.webAnimation.status.${row.status}`);
   const step = t(phaseKey(row.kind, row.phase));
-  return row.progress === null ? step : `${step} · ${new Intl.NumberFormat(getLocale(), { style: 'percent' }).format(row.progress / 100)}`;
+  return row.progress === null ? step : `${step} · ${formatPercent(row.progress / 100)}`;
 }
 
 /** A row's title and summary. */

@@ -8,7 +8,7 @@ import {
   SCENE_LOOK_ROTATION_MAX, isSceneLookPartKey, type SceneLook,
   type SceneLookPart,
 } from '@breatic/shared';
-import { formatDecimal } from '@web/lib/format-decimal';
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Slider } from '@web/components/ui/slider';
 import type { SceneCommand, SceneLookSet } from '@web/data/yjs/scene-document';
@@ -301,7 +301,7 @@ export const SceneLookSection = React.memo(function SceneLookSection(props: Scen
               style={picture ? { backgroundImage: `url(${picture})`, backgroundColor: color, backgroundBlendMode: 'multiply' } : { backgroundColor: color }} />
             <span dir='auto' className='min-w-0 flex-1 truncate'>{labels[index]}</span>
             {uploading !== null && uploading !== undefined
-              ? <span className='shrink-0 tabular-nums text-muted-foreground' data-testid={`scene-look-upload-${part.key}`}>{`${uploading}%`}</span>
+              ? <span className='shrink-0 tabular-nums text-muted-foreground' data-testid={`scene-look-upload-${part.key}`}>{formatPercent(uploading / 100)}</span>
               : Object.keys(fields).length > 0 ? <span className='size-1.5 shrink-0 rounded-full bg-foreground' data-testid={`scene-look-modified-${part.key}`} /> : null}
           </Button>
         </li>;
@@ -322,7 +322,7 @@ export const SceneLookSection = React.memo(function SceneLookSection(props: Scen
           : uploadPercent !== null && uploadPercent !== undefined
             ? <>
               <span className='grid h-8 min-w-8 place-items-center rounded-chrome-sm border border-swatch-border px-1 text-2xs tabular-nums text-muted-foreground'
-                data-testid='scene-look-uploading'>{`${uploadPercent}%`}</span>
+                data-testid='scene-look-uploading'>{formatPercent(uploadPercent / 100)}</span>
               <span className='text-xs text-muted-foreground'>{t('spaces.threeD.taskList.running')}</span>
             </>
             : <>

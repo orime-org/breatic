@@ -19,6 +19,7 @@ import { Switch } from '@web/components/ui/switch';
 import { Textarea } from '@web/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
+import { formatPercent } from '@web/lib/format-decimal';
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
@@ -194,7 +195,7 @@ function SoundFields({ spaceId, gain, mute, readOnly, onCommit }: SoundFieldsPro
   if (readOnly) {
     return <div className='flex flex-col gap-1'>
       <span className={LABEL}>{t('timeline.audio.gain')}</span>
-      <span data-testid='timeline-clip-gain' className='text-sm tabular-nums'>{mute ? t('timeline.audio.mute') : `${storedPercent}%`}</span>
+      <span data-testid='timeline-clip-gain' className='text-sm tabular-nums'>{mute ? t('timeline.audio.mute') : formatPercent(storedPercent / 100)}</span>
     </div>;
   }
   return <>
@@ -203,7 +204,7 @@ function SoundFields({ spaceId, gain, mute, readOnly, onCommit }: SoundFieldsPro
       <div data-testid='timeline-clip-gain' className='flex items-center gap-3'>
         <Slider aria-label={t('timeline.audio.gain')} value={value} min={0} max={GAIN_MAX_PERCENT} step={1} disabled={mute}
           onValueChange={change} onValueCommit={commit} className='min-w-0 flex-1' />
-        <span className='w-11 shrink-0 text-end text-xs tabular-nums'>{`${percent.value}%`}</span>
+        <span className='w-11 shrink-0 text-end text-xs tabular-nums'>{formatPercent(percent.value / 100)}</span>
       </div>
     </div>
     <div className='flex items-center gap-2'>

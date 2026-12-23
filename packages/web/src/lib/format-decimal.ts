@@ -16,3 +16,12 @@ export function formatDecimal(value: number, maxDigits = 20, minDigits = 0): str
   const rounded = Number(value.toFixed(maxDigits)) || 0;
   return new Intl.NumberFormat(getLocale(), { useGrouping: false, minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits }).format(rounded);
 }
+
+/**
+ * A share as a whole percentage, its sign where the interface language puts it.
+ * @param ratio - The share, 1 for all of it.
+ * @returns The text.
+ */
+export function formatPercent(ratio: number): string {
+  return new Intl.NumberFormat(getLocale(), { style: 'percent' }).format(ratio);
+}

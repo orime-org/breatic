@@ -10,7 +10,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { INTERFACE_LOCALE_CODES, setLocale } from '@breatic/shared';
 
-import { formatDecimal } from '@web/lib/format-decimal';
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
 import { parseAmount, parseDecimal } from '@web/lib/parse-decimal';
 
 const COMMA: readonly string[] = ['de', 'fr', 'es', 'pt-BR', 'ru', 'uk', 'tr'];
@@ -42,6 +42,20 @@ describe('formatDecimal', () => {
       expect(formatDecimal(value, digits, digits)).toBe(value.toFixed(digits));
       expect(formatDecimal(value, digits)).toBe(String(Number(value.toFixed(digits))));
     }));
+  });
+});
+
+describe('formatPercent', () => {
+  it.each([
+    ['en', '50%'], ['zh-CN', '50%'], ['tr', '%50'], ['de', '50\u00a0%'], ['es', '50\u00a0%'], ['fr', '50\u00a0%'], ['ru', '50\u00a0%'],
+  ])('writes the sign where %s has it', (locale, text) => {
+    setLocale(locale);
+    // Which no-break blank stands between them is up to the language data.
+    expect(formatPercent(0.5).replace('\u202f', '\u00a0')).toBe(text);
+  });
+
+  it('writes whole percent', () => {
+    expect([0, 0.004, 0.55, 0.756, 1, 3.98].map((ratio) => formatPercent(ratio))).toEqual(['0%', '0%', '55%', '76%', '100%', '398%']);
   });
 });
 
