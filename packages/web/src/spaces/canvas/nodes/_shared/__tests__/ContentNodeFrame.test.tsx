@@ -54,13 +54,14 @@ describe('ContentNodeFrame', () => {
     expect(line).toHaveClass('flex-wrap', 'overflow-y-clip', 'h-4');
   });
 
-  it('wraps the size away before a badge that says more, the name first on the line', () => {
+  it('keeps a badge with the name when the size wraps away', () => {
     render(
       <ContentNodeFrame modality='video' name='Hero' resolution={{ width: 1920, height: 1080 }} headerBadge={<span data-testid='days'>3 days left</span>}>
         <div />
       </ContentNodeFrame>,
     );
-    const [name, days, size] = [...screen.getByTestId('node-label-line').children];
+    const [named, size] = [...screen.getByTestId('node-label-line').children];
+    const [name, days] = [...named!.children];
     expect(name).toContainElement(screen.getByTestId('node-header'));
     expect(days).toContainElement(screen.getByTestId('days'));
     expect(size).toContainElement(screen.getByTestId('node-resolution-badge'));
@@ -73,7 +74,7 @@ describe('ContentNodeFrame', () => {
       </ContentNodeFrame>,
     );
     expect(screen.getByTestId('node-header-anchor')).toHaveClass('pointer-events-none');
-    for (const label of screen.getByTestId('node-label-line').children) expect(label).toHaveClass('pointer-events-auto');
+    for (const label of ['node-header', 'node-resolution-badge']) expect(screen.getByTestId(label).parentElement).toHaveClass('pointer-events-auto');
   });
 
   it('no resolution: no badge is rendered (empty / unloaded state)', () => {

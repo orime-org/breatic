@@ -144,3 +144,46 @@ test('zoomed out, a node keeps its name and drops the size that no longer fits b
     await deleteSpace(page, c.spaceId);
   }
 });
+
+test('a draft with a long name keeps its days-left mark down to a card 230px wide, the size going first', async ({ page }, info) => {
+  await page.route(`${MEDIA_HOST}/**`, (route) => route.abort());
+  const c = await openCanvas(page, 'draft-mark', info.outputPath());
+  try {
+    const name = 'The harbour at dusk with every fishing boat coming home';
+    const node = {
+      id: 'draft', type: 'video', position: { x: 0, y: 0 },
+      data: {
+        name, content: `${MEDIA_HOST}/draft.mp4`, mediaWidth: 854, mediaHeight: 480,
+        draft: { taskId: '11111111-2222-4333-8444-555555555555', resultIndex: 0, createdAt: Date.now(), duration: 8, aspectRatio: '16:9', videoSeconds: 0 },
+      },
+    };
+    const at = await liveModuleUrl(c.page, CANVAS_SPACE);
+    await page.evaluate(async ([pid, sid, url, json]) => {
+      const canvas = await import(/* @vite-ignore */ url) as { addNode: (p: string, s: string, n: unknown) => void };
+      canvas.addNode(pid, sid, JSON.parse(json));
+    }, [c.projectId, c.spaceId, at, JSON.stringify(node)] as [string, string, string, string]);
+    await page.getByRole('button', { name: 'Fit to viewport' }).click();
+    const drawn = visibleSpace(page).locator('.react-flow__node[data-id="draft"]');
+    const mark = drawn.getByTestId('draft-badge');
+    await expect(mark).toContainText('days left');
+    const card = await box(drawn);
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+    await page.keyboard.down('Control');
+    let seen = 0;
+    for (let turn = 0; turn < 60 && (await box(drawn)).width > 236; turn++) {
+      await page.mouse.wheel(0, 20);
+      const [now, label, days] = [await box(drawn), await box(drawn.getByTestId('node-header-name')), await box(mark)];
+      if (now.width > 300) continue;
+      seen++;
+      const line = await box(drawn.getByTestId('node-label-line'));
+      expect(days.y, `the mark is on the name's line on a card ${String(Math.round(now.width))}px wide`).toBeLessThan(line.y + line.height / 2);
+      expect(label.x + label.width, 'the name stops short of the mark').toBeLessThanOrEqual(days.x + 1);
+      expect(Math.abs(days.x + days.width - (now.x + now.width)), 'the mark keeps to the right corner').toBeLessThan(1);
+    }
+    expect(seen).toBeGreaterThan(1);
+  } finally {
+    // Held through a failed step, it would turn the clean-up's clicks into context clicks.
+    await page.keyboard.up('Control');
+    await deleteSpace(page, c.spaceId);
+  }
+});

@@ -97,9 +97,12 @@ export function ContentNodeFrame({
   // The resolution badge (image/video only) sits at the other end of the same line, which is exactly as wide as the
   // card on screen at every zoom, so the badge keeps to the card's right corner (#1616). Both labels hold their screen
   // size while the card shrinks under them, so below some zoom they no longer fit side by side: the line then wraps the
-  // size onto a second one and clips it away, and the name, which tells nodes apart, stays whole (inner#2467).
+  // size onto a second one and clips it away, and the name, which tells nodes apart, stays whole (inner#2467). A
+  // header badge is a control, so the size goes before it does and the name gives way to it, down to 96px; only on a
+  // card too narrow for both is the badge clipped away too.
   const occupants = React.useContext(NodeOccupantsContext);
-  const badgeShown = resolution !== undefined || headerBadge !== undefined;
+  const badged = headerBadge !== undefined;
+  const badgeShown = resolution !== undefined || badged;
   const t = useTranslation();
   const nodeId = React.useContext(NodeIdContext);
   // A Replace waiting on its request (inner#2329): the node says so until the new content lands or the replacement
@@ -120,17 +123,19 @@ export function ContentNodeFrame({
             inset matches `NodeHeader`'s own `px-1`. */}
         <NodeOccupantTags userIds={occupants} indentPx={4} />
         <div data-testid='node-label-line' className='flex h-4 flex-wrap justify-end gap-x-1 overflow-y-clip'>
-          <div className='pointer-events-auto mr-auto shrink-0'>
-            <NodeHeader
-              modality={modality}
-              name={name}
-              selected={selected}
-              locked={locked}
-              onRename={onRename}
-              sharesLine={badgeShown}
-            />
+          <div className={badged ? 'flex h-4 min-w-0 max-w-full grow flex-wrap justify-end gap-x-1 overflow-y-clip' : 'contents'}>
+            <div className={cn('pointer-events-auto mr-auto', badged ? 'min-w-0 max-w-max grow basis-24' : 'shrink-0')}>
+              <NodeHeader
+                modality={modality}
+                name={name}
+                selected={selected}
+                locked={locked}
+                onRename={onRename}
+                sharesLine={badgeShown}
+              />
+            </div>
+            {badged ? <div className='pointer-events-auto shrink-0'>{headerBadge}</div> : null}
           </div>
-          {headerBadge === undefined ? null : <div className='pointer-events-auto shrink-0'>{headerBadge}</div>}
           {resolution === undefined ? null : (
             <div className='pointer-events-auto shrink-0'>
               <NodeResolutionBadge width={resolution.width} height={resolution.height} selected={selected} />
