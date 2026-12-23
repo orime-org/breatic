@@ -178,7 +178,7 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
       data-state={state}
       className='mt-2 flex flex-col gap-2 rounded-overlay border border-border bg-popover px-3 py-2.5'
     >
-      <div dir='auto' className='text-sm font-semibold text-foreground'>{proposal.title}</div>
+      <div className='text-sm font-semibold text-foreground'><bdi>{proposal.title}</bdi></div>
       <div data-testid='document-proposal-where' className='text-xs text-muted-foreground'>
         {where}
         {place === '' ? null : <> · <bdi>{place}</bdi></>}

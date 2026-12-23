@@ -306,7 +306,7 @@ export default function DecisionLandingPage(): React.JSX.Element {
                 : withNames(t, 'decision.actorWithHandle', { name: view.actorName, handle: view.actorHandle })}
             </dd>
             <dt className='text-muted-foreground'>{t('decision.field.project')}</dt>
-            <dd dir='auto' className='text-foreground'>{view.entityName}</dd>
+            <dd className='text-foreground'><bdi>{view.entityName}</bdi></dd>
             {view.message !== null && view.message !== '' && (
               <>
                 <dt className='text-muted-foreground'>{t('decision.field.message')}</dt>

@@ -18,7 +18,7 @@ import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel'
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
 import { ownDirection } from '@web/test-utils/own-direction';
-import { expectNamesCut } from '@web/test-utils/__tests__/one-piece';
+import { expectNamesCut, expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const heard = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
 
@@ -154,6 +154,12 @@ describe('the style it applies (design 6.2)', () => {
     show(DONE, false, false, { ...STYLES, styles: [film] });
     fireEvent.keyDown(screen.getByTestId('doc-extract-style'), { key: 'Enter' });
     expect(ownDirection(await screen.findByRole('menu'), 'thick paint')).toEqual({ dir: 'auto', from: 'thick paint' });
+  });
+
+  it('starts a style\'s name on the side of the list (inner#2466)', async () => {
+    show(DONE, false, false, { ...STYLES, styles: [film] });
+    fireEvent.keyDown(screen.getByTestId('doc-extract-style'), { key: 'Enter' });
+    expectOnNeighboursSide(await screen.findByRole('menu'), film.name);
   });
 
   it('waits for a film style\'s words before inserting', () => {

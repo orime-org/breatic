@@ -21,6 +21,7 @@ import userEvent from '@testing-library/user-event';
 
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import type { ChatSource } from '@web/pages/project/chat/types';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { ownDirection } from '@web/test-utils/own-direction';
 
 /**
@@ -219,22 +220,18 @@ describe('the card of a marker\'s source', () => {
   it.each([
     ['its title', 'مرحبا بالعالم'],
     ['its address in the title line when the page has no title', ''],
-  ])('reads each line in its own direction, with %s (inner#2466)', async (_, title) => {
+  ])('starts its lines on one side, each reading in its own direction, with %s (inner#2466)', async (_, title) => {
     const one = { ...source(1), publisher: 'صحيفة اليوم', title };
     render(<MessageBubble message={{ id: 'm', role: 'assistant', content: 'A claim [1].', citations: { 1: one } }} />);
     await userEvent.hover(screen.getByTestId('citation-chip'));
 
     const card = await screen.findByTestId('source-hover-card');
-    expect.soft(ownDirection(card, one.publisher)).toEqual({ dir: 'auto', from: one.publisher });
-    if (title !== '') expect.soft(ownDirection(card, title)).toEqual({ dir: 'auto', from: title });
+    expectOnNeighboursSide(card, one.publisher);
+    if (title !== '') expectOnNeighboursSide(card, title);
     const addresses = within(card).getAllByText(one.url);
     expect(addresses).toHaveLength(title === '' ? 2 : 1);
-    for (const line of addresses) {
-      const own = line.closest('[dir]');
-      expect.soft(own).toHaveAttribute('dir', 'ltr');
-      // Its own, and not the direction of the whole card, which is the page's.
-      expect.soft(own!.textContent).toBe(one.url);
-    }
+    for (const address of addresses) expect.soft(address.tagName).toBe('BDI');
+    expectOnNeighboursSide(card, one.url, 'ltr');
   });
 });
 

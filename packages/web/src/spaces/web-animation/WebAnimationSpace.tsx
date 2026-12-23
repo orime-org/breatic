@@ -259,12 +259,12 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
       <BarButton testId='motion-details' label={t('spaces.webAnimation.details')} icon={DETAILS_ICON} />
     </PopoverTrigger>
     <PopoverContent side='top' align='end' sideOffset={BAR_MENU_OFFSET} className='flex w-80 flex-col gap-2 p-3 text-xs'>
-      <span dir='auto' className='break-words font-medium'>{webAnimationTitle(row, t)}</span>
+      <span className='break-words font-medium'><bdi>{webAnimationTitle(row, t)}</bdi></span>
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
         {/* A create or modification is headed by its prompt or instruction already; an export's heading is not its source. */}
         {row.kind === 'web_animation_export' && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.sourceLabel')}</dt>
-          <dd dir='auto' className='min-w-0 break-words'>{requestTitle(row.source, t)}</dd>
+          <dd className='min-w-0 break-words'><bdi>{requestTitle(row.source, t)}</bdi></dd>
         </>}
         <dt className='text-muted-foreground'>{t('timeline.webAnimation.usageLabel')}</dt>
         <dd>{t('timeline.webAnimation.usage', { credits: formatCredits(row.usageCredits, getLocale()) })}</dd>

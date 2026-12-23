@@ -62,3 +62,23 @@ export function expectNamesCut(root: Element, names: readonly string[]): void {
     expect.soft(line, 'the line they stand in').not.toHaveClass('truncate');
   }
 }
+
+/**
+ * Whether words on a line of their own stand on the side the lines beside them
+ * stand on: the element they are in takes no direction, and they read in their
+ * own inside it.
+ * @param root - Where the line is.
+ * @param words - The words, whole.
+ * @param dir - The direction they always read in, for an address or a path.
+ */
+export function expectOnNeighboursSide(root: Element, words: string, dir?: 'ltr'): void {
+  const apart = [...root.querySelectorAll('bdi')].filter((one) => one.textContent === words);
+  expect.soft(apart.length, `"${words}" in a <bdi>`).toBeGreaterThan(0);
+  for (const one of apart) {
+    const line = one.parentElement!;
+    expect.soft(line, `the line of "${words}"`).not.toHaveAttribute('dir');
+    // A menu or a scrolled list around it sets the page's own direction, never one taken from words.
+    expect.soft(line.closest('[dir]')?.getAttribute('dir'), `the direction around "${words}"`).not.toBe('auto');
+    if (dir !== undefined) expect.soft(one, `the direction of "${words}"`).toHaveAttribute('dir', dir);
+  }
+}

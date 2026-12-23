@@ -483,10 +483,9 @@ const WrittenWords = React.memo(function WrittenWords({ node }: { node: Proposal
           from. */}
       <div
         data-testid='proposal-words-name'
-        dir='auto'
         className='text-xs font-medium text-foreground'
       >
-        {node.name}
+        <bdi>{node.name}</bdi>
       </div>
       <div
         data-testid='proposal-words'

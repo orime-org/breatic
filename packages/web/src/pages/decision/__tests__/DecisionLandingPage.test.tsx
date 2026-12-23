@@ -28,6 +28,7 @@ import { setLocale, type DecisionKind, type DecisionView } from '@breatic/shared
 
 import DecisionLandingPage from '@web/pages/decision/DecisionLandingPage';
 import { ApiException } from '@web/data/api/types';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 
 vi.mock('@web/data/api/decisions', () => ({
@@ -570,6 +571,14 @@ describe('the requester on an Arabic card (inner#2466)', () => {
     // Either the handle runs left to right by itself, or a mark before the @ says so.
     const apart = [...rendered.container.querySelectorAll('bdi, [dir="ltr"]')].some((one) => one.textContent === '@layla');
     expect(apart || /[\u200E\u2066\u2068]@layla/.test(requester.textContent ?? '')).toBe(true);
+  });
+});
+
+describe('the project on the card (inner#2466)', () => {
+  it('stands under the requester, on the side the other answers start at', async () => {
+    vi.mocked(decisionsApi.view).mockResolvedValueOnce(makeView({ kind: 'project_join', role: null, entityName: 'فيلم الميناء' }));
+    setup();
+    expectOnNeighboursSide((await screen.findByText(/@ana/)).closest('dl')!, 'فيلم الميناء');
   });
 });
 

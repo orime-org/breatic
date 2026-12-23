@@ -46,6 +46,7 @@ import { useCurrentUserStore } from '@web/stores';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { resetAnnotationSendQueueForTests } from '@web/stores/annotation-send-queue';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
@@ -2121,6 +2122,15 @@ describe('the details popover', () => {
     expect(screen.queryByText(t('timeline.webAnimation.dialog.prompt'))).toBeNull();
   });
 
+  it('starts its heading on the side of the rows under it (inner#2466)', async () => {
+    listing([done(NEWER, 'شعار يدور', '2026-11-15T09:00:00.000000Z')]);
+    show();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    await userEvent.setup().click(screen.getByTestId('motion-details'));
+    const rows = (await screen.findByText(t('timeline.webAnimation.usageLabel'))).closest('dl')!;
+    expectOnNeighboursSide(rows.parentElement!, 'شعار يدور');
+  });
+
   it('has no Status row, as the preview only holds finished results', async () => {
     listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
     show();
@@ -2139,7 +2149,9 @@ describe('the details popover', () => {
     await user.click(screen.getByTestId('motion-action-view-video'));
     await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', EXPORT));
     await user.click(screen.getByTestId('motion-details'));
-    expect(await screen.findByText(t('spaces.webAnimation.sourceLabel'))).toBeInTheDocument();
+    const label = await screen.findByText(t('spaces.webAnimation.sourceLabel'));
+    // On the side of the other rows' answers, whatever language it is in (inner#2466).
+    expectOnNeighboursSide(label.closest('dl')!, 'Newer logo');
   });
 });
 

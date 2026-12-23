@@ -181,7 +181,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                 </ContextMenuTrigger>
                 {/* Portalled: the rail scrolls, and its edge would cut the tip off. */}
                 <TooltipContent side='right' portal className='flex flex-col gap-0.5'>
-                  <span dir='auto' className='font-medium'>{row.title ?? t('chat.agent.untitled')}</span>
+                  <span className='font-medium'><bdi>{row.title ?? t('chat.agent.untitled')}</bdi></span>
                   {mark === undefined ? null : <span data-testid='tip-status'>{t(MARK_TEXT_KEY[mark])}</span>}
                   <span className='opacity-70'>{t(ROLE_NAME_KEY[row.role.template])}</span>
                 </TooltipContent>

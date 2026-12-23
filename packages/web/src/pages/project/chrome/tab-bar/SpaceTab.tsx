@@ -360,7 +360,7 @@ export function SpaceTab({
           it. */}
       <TooltipTrigger asChild>{tab}</TooltipTrigger>
       <TooltipContent className='flex flex-col gap-1'>
-        <span dir='auto'>{shown}</span>
+        <span><bdi>{shown}</bdi></span>
         {busy ? <span>{t('canvas.task.status.running')}</span> : null}
       </TooltipContent>
     </Tooltip>

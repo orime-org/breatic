@@ -31,7 +31,7 @@ import { useCanvasStore, type ProposalOutcome } from '@web/stores/canvas';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { PANEL_EDITOR_PARAM } from '@breatic/shared';
-import { pulledApart } from '@web/test-utils/__tests__/one-piece';
+import { expectOnNeighboursSide, pulledApart } from '@web/test-utils/__tests__/one-piece';
 import { STYLE_SLOT } from '@web/spaces/canvas/generate/style-slot';
 
 const listModels = vi.fn();
@@ -316,6 +316,13 @@ describe('a flow that is more than one thing', () => {
 
     const heads = screen.getAllByTestId('proposal-words-name').map((el) => el.textContent);
     expect(heads).toEqual(['Your copy', 'Your subtitle']);
+  });
+
+  it('starts a node\'s name on the side of the card, whatever language it is in (inner#2466)', () => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard({ ...COPY, nodes: [{ ...(COPY.nodes[0] as ProposalNode), name: 'نص الإعلان' }] });
+
+    expectOnNeighboursSide(screen.getByTestId('proposal-card'), 'نص الإعلان');
   });
 
   it('draws nothing about a model the catalog does not carry', () => {

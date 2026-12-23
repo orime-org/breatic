@@ -85,6 +85,7 @@ vi.mock('@web/pages/studio/container/dialogs/ImageCropDialog', () => ({
 
 import { setLocale, t } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { chatApi } from '@web/data/api/chat';
 import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
 import { AgentRail } from '@web/pages/project/chrome/agent-rail/AgentRail';
@@ -371,6 +372,13 @@ describe('the rail', () => {
 
     expect(tip).toHaveTextContent('Agent c-2');
     expect(tip).toHaveTextContent(t('chat.agent.role.screenwriter'));
+  });
+
+  it('starts the name on the side of the role under it (inner#2466)', async () => {
+    opensWith(FIVE, 'c-1');
+    await openRail();
+
+    expectOnNeighboursSide(await hover('c-2'), 'Agent c-2');
   });
 
   it('calls an Agent with no name by the untitled name on hover', async () => {

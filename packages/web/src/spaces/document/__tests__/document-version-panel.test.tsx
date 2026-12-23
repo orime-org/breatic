@@ -64,6 +64,17 @@ function row(id: string, name: string | null, minutes: number): DocumentVersion 
   return { id, projectId: 'p', spaceId: 's', name, schemaVersion: 'x', createdAt: at, updatedAt: at, createdBy: { id: 'u1', name: 'Mia' } };
 }
 
+/**
+ * The words of a banner start from their own width: from none at all, there is always room for the buttons beside them
+ * and the row never breaks.
+ * @param banner - The banner, showing the snapshot named "First draft".
+ */
+function expectWordsAskForTheirRoom(banner: HTMLElement): void {
+  const words = within(banner).getByText('First draft').parentElement;
+  expect.soft(words, 'the words').toHaveClass('flex-auto');
+  expect.soft(words, 'the words').not.toHaveClass('flex-1');
+}
+
 describe('the snapshot panel', () => {
   let doc: Y.Doc;
   let awareness: Awareness;
@@ -260,6 +271,40 @@ describe('the snapshot panel', () => {
     const current = t('spaces.document.versions.current');
     expectNamesCut(screen.getByTestId('doc-version-banner'), ['مسودة أولى', current]);
     expect(screen.getByTestId('doc-version-banner')).toHaveTextContent(t('spaces.document.versions.comparing', { from: 'مسودة أولى', to: current }));
+  });
+
+  // jsdom lays nothing out: what these name is what lets the row break before the buttons and share its room.
+  it('lets the banner of a snapshot break before its buttons, and cuts its author and time by themselves (inner#2466)', async () => {
+    const user = userEvent.setup();
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    const banner = await screen.findByTestId('doc-version-banner');
+    const detail = `Mia · ${new Date(Date.UTC(2026, 10, 10, 8, 0)).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`;
+    const buttons = ['doc-version-compare-current', 'doc-version-restore', 'doc-version-exit-preview'].map((id) => screen.getByTestId(id));
+
+    expect(banner.textContent).toBe(`${t('spaces.document.versions.viewing', { name: 'First draft' })} · ${detail}${buttons.map((one) => one.textContent).join('')}`);
+    expect.soft(banner).toHaveClass('flex-wrap');
+    expectWordsAskForTheirRoom(banner);
+    expect.soft([...buttons[0]!.parentElement!.children], 'what stands with the buttons').toEqual(buttons);
+    const cut = [...banner.querySelectorAll('.truncate[dir="auto"]')].filter((one) => one.textContent === detail);
+    expect.soft(cut, 'the author and time, without the dot before them').toHaveLength(1);
+    expect.soft(cut[0]?.className.split(' ')).toEqual(expect.arrayContaining(['flex-1', 'max-w-max']));
+  });
+
+  it('lets the banner of a comparison break before its legend and button (inner#2466)', async () => {
+    const user = userEvent.setup();
+    show();
+    await openPanel(user);
+    await user.click(await screen.findByTestId('doc-version-row-v1'));
+    await user.click(await screen.findByTestId('doc-version-compare-current'));
+    const exit = await screen.findByTestId('doc-version-exit-compare');
+    const banner = screen.getByTestId('doc-version-banner');
+
+    expect.soft(banner).toHaveClass('flex-wrap');
+    expectWordsAskForTheirRoom(banner);
+    const legend = ['legendInsert', 'legendDelete', 'legendFormat'].map((key) => t(`spaces.document.versions.${key}`)).join('');
+    expect(exit.parentElement!.textContent).toBe(`${legend}${exit.textContent}`);
   });
 
   it('gives a viewer no way to restore, rename or delete', async () => {

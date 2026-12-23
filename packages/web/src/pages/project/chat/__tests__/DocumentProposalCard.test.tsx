@@ -17,6 +17,7 @@ import { seedSpaceEntry } from '@web/data/yjs/__tests__/meta-doc-fixtures';
 import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCard';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useDocumentProposals } from '@web/stores/document-proposals';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -372,6 +373,13 @@ describe('the rule beside a quoted passage', () => {
   });
 });
 
+describe('the title', () => {
+  it('starts on the side of the card, whatever language it is in (inner#2466)', () => {
+    draw({ ...BASE, title: 'تعليق على المشهد' });
+    expectOnNeighboursSide(screen.getByTestId('document-proposal-card'), 'تعليق على المشهد');
+  });
+});
+
 describe('after a press', () => {
   it('waits on the pressed button with the other one held', async () => {
     const { quote: _quote, ...rewrite } = { ...BASE, kind: 'rewrite' as const };
@@ -523,6 +531,11 @@ describe('a setting card proposal (inner#2322 design 4.2)', () => {
     expect(preview).toHaveTextContent('crew cut');
     expect(preview).toHaveTextContent('Not filled');
     expect(within(preview).getByText('simple, steadfast').tagName).toBe('STRONG');
+  });
+
+  it('starts the card\'s name on the side of its fields (inner#2466)', () => {
+    draw(CARD);
+    expectOnNeighboursSide(screen.getByTestId('doc-proposal-setting-card'), 'Forrest');
   });
 
   it('offers to write it into the document, and no comment', () => {

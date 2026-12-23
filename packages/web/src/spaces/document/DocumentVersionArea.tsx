@@ -387,36 +387,40 @@ export default function DocumentVersionArea({
           the body's gutters. */}
       <div data-testid='doc-version-preview' className='flex min-w-0 flex-1 flex-col'>
         {comparing !== undefined ? (
-          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-popover px-4 py-2 text-sm'>
-            <span className='flex min-w-0 flex-1 whitespace-pre'>
+          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-popover px-4 py-2 text-sm'>
+            <span className='flex min-w-0 flex-auto whitespace-pre'>
               {cutNames(t, 'spaces.document.versions.comparing', { from: nameOf(comparing), to: nameOf(displayed) })}
             </span>
-            <span className='flex shrink-0 items-center gap-2 text-xs'>
-              <span className='doc-version-legend-insert rounded-chrome px-1'>{t('spaces.document.versions.legendInsert')}</span>
-              <span className='doc-version-legend-delete'>{t('spaces.document.versions.legendDelete')}</span>
-              <span className='doc-version-legend-format rounded-chrome px-1'>{t('spaces.document.versions.legendFormat')}</span>
-            </span>
-            <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-compare' onClick={() => void select(displayed)}>
-              {t('spaces.document.versions.exitCompare')}
-            </Button>
+            <div className='flex flex-wrap items-center gap-3'>
+              <span className='flex shrink-0 items-center gap-2 text-xs'>
+                <span className='doc-version-legend-insert rounded-chrome px-1'>{t('spaces.document.versions.legendInsert')}</span>
+                <span className='doc-version-legend-delete'>{t('spaces.document.versions.legendDelete')}</span>
+                <span className='doc-version-legend-format rounded-chrome px-1'>{t('spaces.document.versions.legendFormat')}</span>
+              </span>
+              <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-compare' onClick={() => void select(displayed)}>
+                {t('spaces.document.versions.exitCompare')}
+              </Button>
+            </div>
           </div>
         ) : displayed.type === 'snapshot' ? (
-          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-popover px-4 py-2 text-sm'>
-            <span className='flex min-w-0 flex-1 whitespace-pre'>
+          <div data-testid='doc-version-banner' className='sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-popover px-4 py-2 text-sm'>
+            <span className='flex min-w-0 flex-auto whitespace-pre'>
               {cutNames(t, 'spaces.document.versions.viewing', { name: nameOf(displayed) })}
-              {shownDetail.length > 0 && <span className='text-muted-foreground'>{` · ${valuesLine(shownDetail)}`}</span>}
+              {shownDetail.length > 0 && <><span className='text-muted-foreground'>{' · '}</span><span dir='auto' className='max-w-max flex-1 truncate text-muted-foreground'>{valuesLine(shownDetail)}</span></>}
             </span>
-            <Button variant='outline' size='sm' icon={<GitCompare />} disabled={restoring} data-testid='doc-version-compare-current' onClick={() => void select({ type: 'current' }, displayed.id)}>
-              {t('spaces.document.versions.compareWithCurrent')}
-            </Button>
-            {!readOnly && (
-              <Button size='sm' icon={<Undo2 className='rtl:-scale-x-100' />} disabled={restoring || open?.pending !== undefined} data-testid='doc-version-restore' onClick={() => setConfirmingRestore(true)}>
-                {t('spaces.document.versions.restore')}
+            <div className='flex flex-wrap items-center gap-2'>
+              <Button variant='outline' size='sm' icon={<GitCompare />} disabled={restoring} data-testid='doc-version-compare-current' onClick={() => void select({ type: 'current' }, displayed.id)}>
+                {t('spaces.document.versions.compareWithCurrent')}
               </Button>
-            )}
-            <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-preview' onClick={() => void select({ type: 'current' })}>
-              {t('spaces.document.versions.exitPreview')}
-            </Button>
+              {!readOnly && (
+                <Button size='sm' icon={<Undo2 className='rtl:-scale-x-100' />} disabled={restoring || open?.pending !== undefined} data-testid='doc-version-restore' onClick={() => setConfirmingRestore(true)}>
+                  {t('spaces.document.versions.restore')}
+                </Button>
+              )}
+              <Button variant='outline' size='sm' disabled={restoring} data-testid='doc-version-exit-preview' onClick={() => void select({ type: 'current' })}>
+                {t('spaces.document.versions.exitPreview')}
+              </Button>
+            </div>
           </div>
         ) : null}
         <div className='flex flex-1 flex-col pe-[var(--doc-body-gutter)]' style={columnStyle}>

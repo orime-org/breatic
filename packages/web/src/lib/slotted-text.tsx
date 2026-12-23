@@ -69,14 +69,14 @@ export function withNames(t: Translate, key: string, params: Params = {}): React
 
 /**
  * The same sentence on one line too narrow for it: each name is cut at its own
- * end. It goes in an element with `flex whitespace-pre`.
+ * end, and a short one leaves its room to the others. It goes in an element with `flex whitespace-pre`.
  * @param t - The translator.
  * @param key - The message key.
  * @param params - The message's parameters.
  * @returns The sentence's words and names in order.
  */
 export function cutNames(t: Translate, key: string, params: Params): React.ReactNode[] {
-  return named(t, key, params, (name, value) => <span key={name} dir='auto' className='min-w-0 truncate'>{value}</span>);
+  return named(t, key, params, (name, value) => <span key={name} dir='auto' className='min-w-0 max-w-max flex-1 truncate'>{value}</span>);
 }
 
 /**

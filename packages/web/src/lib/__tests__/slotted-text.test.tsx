@@ -35,6 +35,13 @@ describe('cutNames (inner#2466)', () => {
     expect(out.textContent).toBe(t('spaces.document.versions.comparing', params));
   });
 
+  it('shares the free room between the names, none taking more than its own words need', () => {
+    render(<span data-testid='out' className='flex whitespace-pre'>{cutNames(t, 'spaces.document.versions.comparing', { from: 'مسودة', to: 'Final cut' })}</span>);
+    const names = [...screen.getByTestId('out').querySelectorAll('[dir="auto"]')];
+    expect(names.map((name) => name.textContent)).toEqual(['مسودة', 'Final cut']);
+    for (const name of names) expect.soft(name, name.textContent!).toHaveClass('min-w-0', 'truncate', 'flex-1', 'max-w-max');
+  });
+
   it('counts a number the way the sentence is written', () => {
     render(<span data-testid='out' className='flex whitespace-pre'>{cutNames(t, 'spaces.threeD.peerSelection', { name: 'Anna', count: 2 })}</span>);
     expect(screen.getByTestId('out').textContent).toBe(t('spaces.threeD.peerSelection', { name: 'Anna', count: 2 }));

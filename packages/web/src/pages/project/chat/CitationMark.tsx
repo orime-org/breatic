@@ -79,9 +79,9 @@ export const CitationMark = React.memo(function CitationMark({
         className='w-72 p-3'
       >
         <div className='flex flex-col gap-1'>
-          <span dir='auto' className='text-2xs text-muted-foreground'>{source.publisher}</span>
-          <span dir={source.title ? 'auto' : 'ltr'} className='text-xs font-medium leading-snug'>{source.title || source.url}</span>
-          <span dir='ltr' className='break-all text-2xs text-muted-foreground'>{source.url}</span>
+          <span className='text-2xs text-muted-foreground'><bdi>{source.publisher}</bdi></span>
+          <span className='text-xs font-medium leading-snug'><bdi dir={source.title ? 'auto' : 'ltr'}>{source.title || source.url}</bdi></span>
+          <span className='break-all text-2xs text-muted-foreground'><bdi dir='ltr'>{source.url}</bdi></span>
         </div>
       </HoverCardContent>
     </HoverCard>
