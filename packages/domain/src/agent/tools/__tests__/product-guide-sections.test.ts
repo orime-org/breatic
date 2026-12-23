@@ -58,6 +58,7 @@ const SPACE_SECTIONS: Record<string, readonly string[]> = {
     "Making nodes",
     "Filling a node",
     "Node menus",
+    "Recording sound",
     "Notes",
     "Moving around the canvas",
     "Generating",

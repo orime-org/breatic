@@ -130,6 +130,21 @@ const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   ...TOOL_NAME_PREFIXES,
   ...AUDIO_PRESETS,
+  // Recording into a sound node (inner#1697).
+  "canvas.record.deniedWeb": { described: /the panel says where/ },
+  "canvas.record.deniedMac": { described: /the panel says where/ },
+  "canvas.record.deniedWindows": { described: /the panel says where/ },
+  "canvas.record.deniedLinux": { described: /the panel says where/ },
+  "canvas.record.missingBody": { described: /none is connected/ },
+  "canvas.record.unavailableBody": { described: /another app may be using it/ },
+  "canvas.record.discardBody": { described: /Nothing reaches the node before/ },
+  "canvas.record.limitReached": { described: /At the longest length it stops by itself and keeps what was recorded/ },
+  "canvas.record.maxLength": { described: /The bottom row says how long a recording can be/ },
+  "canvas.record.play": { described: /the recording can be played in the panel/ },
+  "canvas.record.microphone": { described: /a list picks the microphone/ },
+  "canvas.record.microphoneNumber": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.record.opening": { excluded: REASONS.PASSING },
+  "canvas.record.fileName": { excluded: REASONS.FILLS_A_VALUE },
   // The names of Breatic's things the Agent's system prompt lists (inner#2384 design 6); the Studio roles show on the Studio page.
   "glossary.project": { excluded: REASONS.AGENT_TERMS },
   "glossary.space": { excluded: REASONS.AGENT_TERMS },

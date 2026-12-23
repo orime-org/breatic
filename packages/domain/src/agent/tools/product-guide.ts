@@ -68,6 +68,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Making nodes", "adding nodes to a canvas"],
       ["Filling a node", "putting text, pictures, video or sound into a node"],
       ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, and annotating a picture, video or sound and mentioning members there"],
+      ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
@@ -978,7 +979,7 @@ export function renderProductGuide(): string {
       "keyboard, Tab moves onto a node, and Enter there only selects it, except on a text node, where it starts " +
       "typing. On an empty picture, video or sound node, press Tab once more to reach its " +
       `${quoted(t("canvas.nodePlaceholder.image"))} line, and Enter or Space there opens the file picker. To replace ` +
-      `what a node holds, right-click it and choose ${quoted(t("canvas.nodeMenu.upload"))}. A picture, video or ` +
+      `what a node holds, right-click it and choose ${quoted(t("canvas.nodeMenu.upload"))}; a sound node can also be recorded into (see the Recording sound section). A picture, video or ` +
       "sound node takes a new file of its kind; a file of another kind is refused with " +
       `${quoted(t("canvas.upload.typeMismatch"))} A text node's picker lists text, Markdown, PDF, Word and ` +
       "Excel files: plain text, PDF, .docx and Excel files give their text, which replaces what the node held. " +
@@ -1040,6 +1041,7 @@ export function renderProductGuide(): string {
       "content and the new one both go into the node's history, from which the old one can be put back (its row is " +
       `described further down this list). A locked node refuses it, and a replacement that does not go through says ` +
       `${quoted(t("canvas.replaceContent.failed"))}`,
+    `- On a sound node, ${quoted(t("canvas.nodeMenu.record"))}: a panel under the node that records from the microphone into it, described in the Recording sound section.`,
     `- On a picture node, ${quoted(t("canvas.nodeMenu.resetEmpty"))}: a panel under the node, headed ` +
       `${quoted(t("canvas.emptyImage.title"))}, has ${quoted(t("canvas.emptyImage.sections.ratio"))}, ` +
       `${quoted(t("canvas.emptyImage.sections.resolution"))} (width ${quoted(t("canvas.emptyImage.width"))} and ` +
@@ -1105,6 +1107,9 @@ export function renderProductGuide(): string {
       "greyed while the source holds nothing. If it cannot begin it says " +
       `${quoted(t("canvas.transcribe.couldNotStart"))} If the source is deleted as it starts, ` +
       `${quoted(t("canvas.transcribe.sourceGone"))}`,
+    `- On a video node, ${quoted(t("canvas.miniTool.videoUI.first"))} and ${quoted(t("canvas.miniTool.videoUI.last"))}: each makes a picture ` +
+      "node connected to the video, to its right, holding that frame, at once and with no panel. It costs no credits. Both are greyed while the node holds " +
+      "no video or while its video is still being made ready.",
     `- On a video put on the canvas from a Motion Space, ${quoted(t("canvas.nodeMenu.openSourceAnimation"))}, after those: it opens that Motion Space with the web animation ` +
       "the video was exported from selected. It is not offered once the node shows another video (regenerated, uploaded over or replaced). " +
       `When that Space is gone it says ${quoted(t("spaces.webAnimation.sourceSpaceGone"))} When the animation cannot be found there it says ${quoted(t("spaces.webAnimation.notFound"))}`,
@@ -1180,6 +1185,29 @@ export function renderProductGuide(): string {
       "With nodes picked one by one with Cmd/Ctrl-click, right-clicking one opens that node's own menu. A note's " +
       `menu has ${quoted(t("canvas.nodeMenu.lock"))} or ${quoted(t("canvas.nodeMenu.unlock"))}, ` +
       `${quoted(t("canvas.contextMenu.addToAgent"))} and ${quoted(t("canvas.contextMenu.deleteNode"))}.`,
+    "",
+    "## Recording sound",
+    `Right-click a sound node, empty or not, and choose ${quoted(t("canvas.nodeMenu.record"))}: a panel headed ` +
+      `${quoted(t("canvas.record.title"))} opens under the node, and the browser or the system may ask to allow the microphone. ` +
+      "A locked node refuses it.",
+    `- Before recording: a list picks the microphone, the wave moves with the sound coming in, and the switch ` +
+      `${quoted(t("canvas.record.denoise"))}, on at first, removes background noise; its hint is ` +
+      `${quoted(t("canvas.record.denoiseOn"))} when on and ${quoted(t("canvas.record.denoiseOff"))} when off. Both choices are kept ` +
+      `for next time in this browser. The bottom row says how long a recording can be. ${quoted(t("canvas.record.start"))} counts down 3 seconds first; ` +
+      `${quoted(t("canvas.record.cancel"))} stops the countdown.`,
+    `- While recording: the bottom row shows the time, with ${quoted(t("canvas.record.pause"))}, which turns into ` +
+      `${quoted(t("canvas.record.resume"))}, and ${quoted(t("canvas.record.stop"))}. At the longest length it stops by itself and keeps what was recorded, ` +
+      `and when the microphone is unplugged it says ${quoted(t("canvas.record.unplugged"))}`,
+    `- After stopping: the recording can be played in the panel. ${quoted(t("canvas.record.use"))} puts it into the node as a WAV file and closes the panel ` +
+      `(${quoted(t("canvas.record.replaces"))} shows when the node already holds sound; the old sound stays in the node's ` +
+      `${quoted(t("canvas.nodeMenu.history"))}), and ${quoted(t("canvas.record.redo"))} throws it away and starts over. Nothing reaches the node before ` +
+      `${quoted(t("canvas.record.use"))}.`,
+    `Clicking elsewhere on the canvas does not close the panel once recording has begun. Closing it, or opening another panel, asks ` +
+      `${quoted(t("canvas.record.discardTitle"))} with ${quoted(t("canvas.record.keep"))} and ${quoted(t("canvas.record.discard"))}. ` +
+      `Until then undo, redo and deleting the node are stopped with ${quoted(t("canvas.record.held"))}`,
+    `When the microphone cannot be used the panel says why, with ${quoted(t("canvas.record.retry"))} to try again once it is put right: ` +
+      `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
+      `${quoted(t("canvas.record.missingTitle"))} (none is connected) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it).`,
     "",
     "## Notes",
     `${quoted(t("menu.item.comment"))} (a speech bubble) in the left menu leaves a note on the canvas: press it, ` +
