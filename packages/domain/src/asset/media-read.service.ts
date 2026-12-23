@@ -73,7 +73,7 @@ export function storedTypeAccepted(
 
 /**
  * What came of reading an upload's media: `read` with what the file holds,
- * `owed` when nobody could tell, `none` for a file that has nothing to read or
+ * `owed` when some of it is still to be read, `none` for a file that has nothing to read or
  * that nobody is shown.
  */
 export type MediaReadOutcome = "read" | "owed" | "none";

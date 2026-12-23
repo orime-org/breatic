@@ -106,23 +106,11 @@ export interface ProbeAnswer {
 /**
  * Write one container answer.
  * @param report - What ffprobe found.
- * @param cover - The PNG frame, or null when none was lifted.
- * @param preview - The WebP preview, or null when none was cut.
- * @param upright - How turning the picture upright ended, when it was asked.
- * @param peaks - The peaks file, or null when none was read.
- * @param agentPicture - The model-readable JPEG, or null when none was made.
- * @param coverMissed - Whether the system ended the cover cut.
+ * @param made - What else the run made; a part left out is one it did not make.
  * @returns The response the container sends.
  */
-export function buildProbeAnswer(
-  report: ProbeReport,
-  cover: Uint8Array | null,
-  preview: Uint8Array | null = null,
-  upright: UprightOutcome | null = null,
-  peaks: Uint8Array | null = null,
-  agentPicture: Uint8Array | null = null,
-  coverMissed = false,
-): Response {
+export function buildProbeAnswer(report: ProbeReport, made: Partial<Omit<ProbeAnswer, "report" | "answered">> = {}): Response {
+  const { agentPicture = null, upright = null, coverMissed = false, cover = null, preview = null, peaks = null } = made;
   const form = new FormData();
   form.set("meta", JSON.stringify(report));
   if (agentPicture !== null) {

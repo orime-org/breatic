@@ -13,7 +13,7 @@ const REPORT = { streams: [], durationSeconds: null };
 
 describe("agent JPEG multipart agreement", () => {
   it("round-trips a distinct JPEG beside an independent WebP preview", async () => {
-    const response = buildProbeAnswer(REPORT, null, WEBP, null, null, JPEG);
+    const response = buildProbeAnswer(REPORT, { preview: WEBP, agentPicture: JPEG });
     const form = await response.clone().formData();
     const part = form.get("agentPicture");
     expect(part).toBeInstanceOf(File);
@@ -27,7 +27,7 @@ describe("agent JPEG multipart agreement", () => {
   });
 
   it("keeps old container responses readable without synthesizing a picture", async () => {
-    const read = await readProbeAnswer(buildProbeAnswer(REPORT, null));
+    const read = await readProbeAnswer(buildProbeAnswer(REPORT));
     expect(read.agentPicture).toBeNull();
     expect(read.report).toEqual(REPORT);
     expect(read.answered).toBe(true);
@@ -70,7 +70,7 @@ describe("the agent picture request crossing the edge/container boundary", () =>
         },
         fetch: async (request: Request): Promise<Response> => {
           asked.push(await request.json<ProbeRequest>());
-          return buildProbeAnswer(REPORT, null, null, null, null, JPEG);
+          return buildProbeAnswer(REPORT, { agentPicture: JPEG });
         },
       }),
     } as unknown as MediaEnv["MEDIA"];

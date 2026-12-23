@@ -324,7 +324,7 @@ async function probeRoute(text: string): Promise<Response> {
     // The probe and the preview are of the turned picture, which is written
     // back last with its pixel size (inner#1367 §4.4).
     const ran = await runUpright(request.objectUrl, upright, request, signal, UPRIGHT_DEPS);
-    return buildProbeAnswer(ran.report, null, ran.preview, ran.outcome);
+    return buildProbeAnswer(ran.report, { preview: ran.preview, upright: ran.outcome });
   }
 
   const found = await probe(request.objectUrl, request.wantCover, signal);
@@ -333,7 +333,7 @@ async function probeRoute(text: string): Promise<Response> {
   const peaks =
     samples === null ? null : await streamPeaks("ffmpeg", peaksArgs(request.objectUrl), samples, signal);
   const agentPicture = await cutAgentPicture(request, signal);
-  return buildProbeAnswer(found.report, found.cover, preview, null, peaks, agentPicture, found.coverMissed);
+  return buildProbeAnswer(found.report, { ...found, preview, peaks, agentPicture });
 }
 
 /**

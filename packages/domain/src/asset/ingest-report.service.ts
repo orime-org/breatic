@@ -96,10 +96,11 @@ export type IngestReport =
       height?: number | null;
       durationSeconds?: number | null;
       /**
-       * Whether the read of those numbers succeeded, null numbers from a read
-       * that did being the file's own answer (inner#2379). Absent when no
-       * read was made: an avatar's or a cover's comes after this report, and
-       * a container job measured what it wrote itself.
+       * Whether all of the media was read, null numbers from a read that did
+       * being the file's own answer (inner#2379); `failed` beside numbers says
+       * only the cover was missed. Absent when no read was made: an avatar's
+       * or a cover's comes after this report, and a container job measured
+       * what it wrote itself.
        */
       mediaRead?: "read" | "failed";
       /**

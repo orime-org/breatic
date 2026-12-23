@@ -19,16 +19,12 @@
 import type { MediaMeasureStart } from "@breatic/shared";
 import type { WorkflowEvent, WorkflowStep } from "@ingest/platform/cloudflare/runtime-types.js";
 
-import { noteFailure } from "@ingest/error-monitoring.js";
-import { measureMedia } from "@ingest/stored-finish.js";
 import {
   announceStep,
   deadlineStep,
   isAudio,
-  isLastTry,
+  measured,
   startPeaksStep,
-  STEP_RETRIES,
-  untilDeadline,
   type RunEnv,
 } from "@ingest/workflows/steps.js";
 
@@ -51,15 +47,8 @@ export async function runMediaMeasure(
   const { budgetMs, ...object } = event.payload;
   const { storageKey } = object;
   const deadlineAt = await deadlineStep(step, "deadline", budgetMs);
-  let read: Awaited<ReturnType<typeof measureMedia>>;
-  try {
-    read = await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, (ctx) =>
-      measureMedia(env, { ...object, deadlineAt, lastTry: isLastTry(ctx) }),
-    );
-  } catch (err) {
-    noteFailure("ingest_media_measure_failed", { storageKey, instanceId: event.instanceId }, err);
-    return "failed";
-  }
+  const read = await measured(step, env, { ...object, deadlineAt });
+  if (read === null) return "failed";
   await announceStep(step, env, {
     instanceId: event.instanceId,
     body: { kind: "asset_media", objectId: storageKey, source: event.instanceId, status: "done", ...read },

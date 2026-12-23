@@ -32,14 +32,14 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
 
 describe("an answer carrying a cover", () => {
   it("comes back with the report and the exact bytes that went in", async () => {
-    const read = await readProbeAnswer(buildProbeAnswer(REPORT, PNG));
+    const read = await readProbeAnswer(buildProbeAnswer(REPORT, { cover: PNG }));
 
     expect(read.report).toEqual(REPORT);
     expect(read.cover).toEqual(PNG);
   });
 
   it("declares the cover as a PNG, which is what gets stored as its type", async () => {
-    const answer = buildProbeAnswer(REPORT, PNG);
+    const answer = buildProbeAnswer(REPORT, { cover: PNG });
     const form = await answer.clone().formData();
     const cover = form.get("cover");
 
@@ -50,7 +50,7 @@ describe("an answer carrying a cover", () => {
 
 describe("an answer with no cover", () => {
   it("carries the report alone", async () => {
-    const read = await readProbeAnswer(buildProbeAnswer(REPORT, null));
+    const read = await readProbeAnswer(buildProbeAnswer(REPORT));
 
     expect(read.report).toEqual(REPORT);
     expect(read.cover).toBeNull();
@@ -122,7 +122,7 @@ describe("an answer carrying a preview", () => {
     const preview = new Uint8Array([0x52, 0x49, 0x46, 0x46, 5, 6]);
     const report = { streams: [], durationSeconds: null };
 
-    const read = await readProbeAnswer(buildProbeAnswer(report, null, preview));
+    const read = await readProbeAnswer(buildProbeAnswer(report, { preview }));
 
     expect(read).toEqual({ report, cover: null, coverMissed: false, preview, peaks: null, agentPicture: null, answered: true, upright: null });
   });
@@ -136,7 +136,7 @@ describe("an answer saying how turning the picture upright ended", () => {
   ])("reads %o back as it was written", async (upright) => {
     const report = { streams: [], durationSeconds: null };
 
-    const read = await readProbeAnswer(buildProbeAnswer(report, null, null, upright));
+    const read = await readProbeAnswer(buildProbeAnswer(report, { upright }));
 
     expect(read.upright).toEqual(upright);
   });
@@ -156,12 +156,12 @@ describe("an answer saying how turning the picture upright ended", () => {
 describe("an answer carrying peaks", () => {
   it("comes back with the exact bytes that went in", async () => {
     const peaks = new TextEncoder().encode('{"version":1,"peaks":[1,2]}');
-    const answer = await readProbeAnswer(buildProbeAnswer(REPORT, null, null, null, peaks));
+    const answer = await readProbeAnswer(buildProbeAnswer(REPORT, { peaks }));
     expect(answer.peaks).toEqual(peaks);
   });
 
   it("reads no peaks from an answer without them", async () => {
-    const answer = await readProbeAnswer(buildProbeAnswer(REPORT, null));
+    const answer = await readProbeAnswer(buildProbeAnswer(REPORT));
     expect(answer.peaks).toBeNull();
   });
 });

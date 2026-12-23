@@ -106,7 +106,7 @@ function uprightContainer(turned: Uint8Array): UprightRun {
       fetch: async (request: Request): Promise<Response> => {
         const asked = await request.json<ProbeRequest>();
         run.asked = asked;
-        if (asked.upright === undefined) return buildProbeAnswer(PORTRAIT, null, null);
+        if (asked.upright === undefined) return buildProbeAnswer(PORTRAIT);
         const written = await writeUpright(
           // On Cloudflare the order names one address.
           new Request(asked.upright.writeUrl as string, {
@@ -119,7 +119,7 @@ function uprightContainer(turned: Uint8Array): UprightRun {
         );
         const outcome: UprightOutcome =
           written.status === 200 ? { state: "written" } : { state: "failed", step: "write" };
-        return buildProbeAnswer(PORTRAIT, null, null, outcome);
+        return buildProbeAnswer(PORTRAIT, { upright: outcome });
       },
     }),
   } as unknown as Env["MEDIA"];

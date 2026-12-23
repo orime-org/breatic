@@ -171,10 +171,10 @@ function uprightContainer(
       fetch: async (request: Request): Promise<Response> => {
         const asked = await request.json<ProbeRequest>();
         run.asked = asked;
-        if (asked.upright === undefined) return buildProbeAnswer(report, null, asked.wantPreview ? preview : null);
+        if (asked.upright === undefined) return buildProbeAnswer(report, { preview: asked.wantPreview ? preview : null });
         if (turned === null) {
           const failed: UprightOutcome = { state: "failed", step: "turn" };
-          return buildProbeAnswer({ durationSeconds: null, streams: [] }, null, null, failed);
+          return buildProbeAnswer({ durationSeconds: null, streams: [] }, { upright: failed });
         }
         const written = await writeUpright(
           // On Cloudflare the order names one address.
@@ -188,7 +188,7 @@ function uprightContainer(
         );
         const outcome: UprightOutcome =
           written.status === 200 ? { state: "written" } : { state: "failed", step: "write" };
-        return buildProbeAnswer(report, null, preview, outcome);
+        return buildProbeAnswer(report, { preview, upright: outcome });
       },
     }),
   } as unknown as Env["MEDIA"];

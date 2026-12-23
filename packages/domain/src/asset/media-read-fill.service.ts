@@ -32,7 +32,8 @@ export interface MediaReadResult {
  * left to do, which is what a message delivered twice meets.
  *
  * The rows stop waiting last, so an application that broke off is done again
- * whole; each part of it changes nothing the second time.
+ * whole; each part of it changes nothing the second time. A read that missed
+ * the cover leaves them waiting.
  * @param read - What the read found.
  * @returns Nothing, once applied.
  * @throws {Error} When the ledger or the history cannot be written, or a Project cannot be told.

@@ -35,16 +35,6 @@ export type MessageBody = { waiter?: CompletionWaiter; kind: string; status: str
  */
 export const STEP_RETRIES = { limit: 2, delay: "5 seconds", backoff: "exponential" } as const;
 
-/**
- * Whether a step under {@link STEP_RETRIES} is on its last try.
- * @param ctx - What the step's callback is handed.
- * @param ctx.attempt - The try, counted from 1.
- * @returns True when nothing tries again after it.
- */
-export function isLastTry(ctx: { attempt: number }): boolean {
-  return ctx.attempt > STEP_RETRIES.limit;
-}
-
 /** The prefix a step's error message carries for a refusal no retry changes. */
 const REFUSED = "refused:";
 /** The prefix a step's error message carries for a failure our side may retry. */
@@ -238,11 +228,32 @@ export async function createInstance<P>(binding: CreatesInstances<P>, id: string
 type MeasuredReport = IngestMeasurements & Pick<StorageReport, "storageKey" | "mediaRead">;
 
 /**
- * Read the numbers of what `finish` stored and cut its cover, in a step of
- * its own (inner#2379): a container that did not start is tried again without
- * assembling and hashing the object a second time, and a read that still
- * fails leaves the upload done, saying so in `mediaRead`. Numbers read without
- * the cover are reported all the same.
+ * Measure a stored object in a step of its own (inner#2379), so a container
+ * that did not start is tried again on its own.
+ * @param step - The run's step API.
+ * @param env - The bindings.
+ * @param object - The stored object, where its cover goes and its deadline.
+ * @returns What the read found, or null when every try failed, which is written down here.
+ */
+export async function measured(
+  step: WorkflowStep,
+  env: RunEnv,
+  object: Omit<Parameters<typeof measureMedia>[1], "lastTry">,
+): Promise<Awaited<ReturnType<typeof measureMedia>> | null> {
+  try {
+    return await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(object.deadlineAt) }, (ctx) =>
+      measureMedia(env, { ...object, lastTry: ctx.attempt > STEP_RETRIES.limit }),
+    );
+  } catch (err) {
+    noteFailure("ingest_media_measure_failed", { storageKey: object.storageKey }, err);
+    return null;
+  }
+}
+
+/**
+ * Read the numbers of what `finish` stored and cut its cover, apart from the
+ * assembling and hashing: a read that fails leaves the upload done, saying so
+ * in `mediaRead`. Numbers read without the cover are reported all the same.
  * @param step - The run's step API.
  * @param env - The bindings.
  * @param about - What to measure.
@@ -261,15 +272,9 @@ export async function measureStep(
   // Turned upright, so already read by the run that turned it.
   if (report.upright != null) return { ...report, mediaRead: "read" };
   const { storageKey, contentType } = report;
-  try {
-    const read = await step.do("measure", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, (ctx) =>
-      measureMedia(env, { storageKey, contentType, deadlineAt, lastTry: isLastTry(ctx), ...(coverKey !== undefined && { coverKey }) }),
-    );
-    return { ...report, ...read.media, cover: read.cover, contentType: read.contentType, mediaRead: read.coverMissed ? "failed" : "read" };
-  } catch (err) {
-    noteFailure("ingest_media_measure_failed", { storageKey }, err);
-    return { ...report, mediaRead: "failed" };
-  }
+  const read = await measured(step, env, { storageKey, contentType, deadlineAt, ...(coverKey !== undefined && { coverKey }) });
+  if (read === null) return { ...report, mediaRead: "failed" };
+  return { ...report, ...read.media, cover: read.cover, contentType: read.contentType, mediaRead: read.coverMissed ? "failed" : "read" };
 }
 
 /** Audio types whose waveform is read beside them. */

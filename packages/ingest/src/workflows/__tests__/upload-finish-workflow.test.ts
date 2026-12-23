@@ -257,7 +257,7 @@ describe("a media read that goes wrong", () => {
   });
 
   it("cuts the cover again after the system ended the cut", async () => {
-    const missed = (): Response => buildProbeAnswer(FILM, null, null, null, null, null, true);
+    const missed = (): Response => buildProbeAnswer(FILM, { coverMissed: true });
     const run = containerFailingFirst(1, containerAnswering(FILM, COVER_BYTES), missed);
 
     const { step } = await finishFilm(run.media);
@@ -307,7 +307,7 @@ describe("a media read that goes wrong", () => {
     ["keeps the numbers and owes the cover once it could not be stored three times", 3, 3, { width: 1920, durationSeconds: 12.5, mediaRead: "failed", cover: null }],
   ])("%s", async (_what, times, attempts, report) => {
     let refusals = times;
-    const coverPutFailsOnce = {
+    const refusingCoverPut = {
       ...bucketMethods(),
       put: (key: string, ...rest: unknown[]) =>
         key.endsWith("_cover.png") && refusals-- > 0
@@ -320,7 +320,7 @@ describe("a media read that goes wrong", () => {
     const step = new FakeStep();
 
     await runUploadFinish(
-      { ...wf.env, BUCKET: coverPutFailsOnce as never },
+      { ...wf.env, BUCKET: refusingCoverPut as never },
       eventFor(paramsFor(held, { coverKey: held.storageKey.replace(".mp4", "_cover.png") }), await expectedInstanceId("up", held.storageKey)),
       step as never,
     );

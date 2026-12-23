@@ -79,7 +79,7 @@ export function containerAnswering(
           asked.wantPreview &&
           (asked.wantCover ? cut !== null : hasPreviewableFrame(report));
         const reads = peaksSampleCount({ wantPeaks: asked.wantPeaks === true, report }) !== null;
-        return buildProbeAnswer(report, cut, previews ? preview : null, null, reads ? peaks : null, null, lifts && coverMissed);
+        return buildProbeAnswer(report, { cover: cut, preview: previews ? preview : null, peaks: reads ? peaks : null, coverMissed: lifts && coverMissed });
       },
     }),
   } as unknown as Env["MEDIA"];
