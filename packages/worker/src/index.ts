@@ -702,6 +702,7 @@ export async function startWorker(): Promise<void> {
       () => deadlineSweep.close(),
       () => membershipExpiryReminder.close(),
       () => creditChargeSweep.close(),
+      () => mediaReadSweep.close(),
       () => lotMirror?.close() ?? Promise.resolve(),
       () => slotWaitSweep.close(),
       () => runStepSweep.close(),
