@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { parseCreditDecimal, ASK_AWAITING_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART } from "@breatic/shared";
 
 import { createUIMessageStream, stepCountIs, wrapLanguageModel } from "ai";
-import { gradeFailure, provider, streamTextRetry } from "@breatic/domain";
+import { gradeFailure, ModelStopped, provider, streamTextRetry } from "@breatic/domain";
 import { ON_OUR_KEYS, turnKeysOf, type TurnKeys } from "@server/agent/turn-keys.js";
 import type { ModelMessage, Tool, ToolSet, UIMessage, UIMessageChunk, UIMessageStreamWriter } from "ai";
 import type { PreparedCall } from "@breatic/provider";
@@ -55,9 +55,9 @@ import { knownTokensAtStart, requestTokens } from "@server/agent/request-size.js
 import type { Assembly, FoldResult, FoldTrigger, TurnIdentity } from "@server/agent/turn-fold.js";
 import { claimFirstMilestone, currentConsent, getContext, serverAnalyticsWanted, trackServerEvent } from "@breatic/core";
 import { logger } from "@breatic/core";
-import { readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
+import { noteFailedCall, readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { failureFrame } from "@server/agent/failure-frame.js";
-import { canvasReadsOfChips, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads, withoutProposed } from "@server/agent/history-replay.js";
+import { canvasReadsOfChips, endedRefused, pictureFactsOfRows, prefixHash, readCanvasesOf, readDocumentsOf, replayRows, stripThinking, withCanvasReads, withoutProposed, withoutRefusedTurns } from "@server/agent/history-replay.js";
 import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
@@ -804,12 +804,13 @@ export class MainAgent {
         userMessage = { role: "user", content: continuationMessageForModel(opening.clockNote, opening.space) };
         pageLinks.addUserMessage(userMessage);
       }
+      const replayable = withoutRefusedTurns(history);
       requestPictureFacts = [
-        ...pictureFactsOfRows(history),
+        ...pictureFactsOfRows(replayable),
         ...(preparedTurn?.pictures ?? []),
         ...takenIn.flatMap((t) => t.pictures),
       ];
-      const replayed = replayRows(history, agentConfig, { messages: [userMessage], pictures: preparedTurn?.pictures ?? [] });
+      const replayed = replayRows(replayable, agentConfig, { messages: [userMessage], pictures: preparedTurn?.pictures ?? [] });
       // Keep logical facts before projection so a later turn can reselect pictures.
       const userKept: UserForModel = {
         messages: [userMessage],
@@ -1043,7 +1044,7 @@ export class MainAgent {
       // Set from the stream's own error callback, which has run for every
       // error chunk by the time the user sees the stream end, and before the
       // stream's end callback.
-      const seen: { failed?: true; turnedAway?: { error: unknown; overflow: ContextOverflow } } = {};
+      const seen: { failed?: true; refused?: true; turnedAway?: { error: unknown; overflow: ContextOverflow } } = {};
       /**
        * The tools' context for the Spaces the turn works against now. The
        * paying tools record their calls on this turn's recorder, the save
@@ -1328,6 +1329,14 @@ export class MainAgent {
           if (finishReason === "length") {
             writer.write({ type: TRUNCATED_DATA_PART, data: {} });
           }
+          // The stream carries no error for a reply the content filter ended,
+          // so the failure is made here and told below as any other is.
+          if (finishReason === "content-filter" && seen.failed !== true && signal?.aborted !== true) {
+            streamFailure = new ModelStopped(finishReason, "the content filter ended the reply");
+            noteFailedCall(streamFailure, { model: modelId, upstream: watch.served() });
+            seen.failed = true;
+            seen.refused = true;
+          }
           // Said on the wire for the same reason as the one above: the SDK
           // turns the frame into a part of the reply, so the figure reaches
           // the user as the turn ends, ahead of an error the stream held.
@@ -1407,6 +1416,7 @@ export class MainAgent {
         }
         sayThoughtFor(writer);
       }
+      if (seen.refused === true) failed ??= { type: "error", errorText: wireLineOf(endingOf(streamFailure)) };
       if (failed !== undefined) {
         if (signal?.aborted !== true) sayThoughtFor(writer);
         writer.write({ type: FAILED_DATA_PART, data: failureFrame(streamFailure, keyOwner) });
@@ -1652,6 +1662,13 @@ export class MainAgent {
             },
           },
         });
+
+        // Ahead of the next message, which names the conversation again.
+        if (endedRefused(replyParts)) {
+          await conversationService.dropTitleOfTurn(conversationId, turnIndex).catch((err: unknown) =>
+            logger.error({ err, userId, conversationId, turnIndex }, "refused_turn_title_drop_failed"),
+          );
+        }
 
         hooks.onEnded?.({
           exit,

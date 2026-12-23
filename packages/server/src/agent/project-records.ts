@@ -24,6 +24,7 @@ import {
 } from "@breatic/core";
 import { conversationRepo, MAX_TURN_INDEX, nodeHistoryService, nodeTaskService, RecordsRefused, type ProjectRecords } from "@breatic/domain";
 import type { ChatSpace, ConversationEntity } from "@breatic/shared";
+import { withoutRefusedTurns } from "@server/agent/history-replay.js";
 import { projectService, studioService } from "@server/modules";
 import { countProjectActivities, listProjectActivities } from "@server/modules/activity/projectActivity.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -192,7 +193,7 @@ export function projectRecordsFor(turn: RecordsTurn): ProjectRecords {
         title: conversation.title,
         totalTurns: read.totalTurns,
         current: conversation.id === conversationId,
-        messages: read.messages,
+        messages: withoutRefusedTurns(read.messages),
       };
     },
 

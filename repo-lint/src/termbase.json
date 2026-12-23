@@ -1835,6 +1835,7 @@
       "canvas.task.failure.retake_rejected",
       "canvas.task.failure.too_many_inputs",
       "canvas.task.failure.tracking_rejected",
+      "chat.error.turnContentBlocked",
       "chat.modelPicker.label",
       "chat.modelPicker.listFailed",
       "chat.modelPicker.saveFailed",
@@ -8528,6 +8529,7 @@
     "sense": "read: the Agent (or document AI) reads a source - web pages, Spaces, a template, memory, the conversation, the product guide, a document - as a tool step or in messages about it",
     "keys": [
       "chat.composer.sendWhileRunning",
+      "chat.error.turnContentBlocked",
       "chat.proposal.conflicted",
       "chat.tool.failure.pageEmpty",
       "chat.tool.failure.pageRefused",

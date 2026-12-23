@@ -445,6 +445,7 @@
     "error": {
       "network": "Network error",
       "turnFailed": "This reply could not be finished. Try sending it again.",
+      "turnContentBlocked": "This content did not pass the model's review, so this turn stopped and the Agent will not read it again.{said, select, none {} other { The model said: “{said}”}} Rephrase it or switch to another model and try again.",
       "turnTooLong": "This turn had too much to process and could not finish. Try a narrower request."
     },
     "message": {

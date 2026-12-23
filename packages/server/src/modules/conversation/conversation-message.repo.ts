@@ -739,7 +739,8 @@ function searchableWords(part: SQL): SQL {
 /**
  * The searchable messages: each live message of the user's live
  * conversations in the project, as one row holding its searchable words in
- * part order. The turn now running is left out.
+ * part order. The turn now running is left out, and so is a turn the
+ * model's content review refused (inner#2472).
  * @param scope - Whose messages, and which to leave out.
  * @param scope.userId - The user.
  * @param scope.projectId - The project.
@@ -759,6 +760,11 @@ function searchable(scope: {
     c.user_id = ${scope.userId} AND c.project_id = ${scope.projectId}
       AND c.deleted_at IS NULL AND m.deleted_at IS NULL
       AND NOT (m.conversation_id = ${scope.currentConversationId} AND m.turn_index >= ${scope.turnIndex})
+      AND NOT EXISTS (
+        SELECT 1 FROM conversation_messages r
+        WHERE r.conversation_id = m.conversation_id AND r.turn_index = m.turn_index AND r.deleted_at IS NULL
+          AND r.parts @> '[{"type":"failed","reason":"content_blocked"}]'::jsonb
+      )
       ${scope.conversationId === undefined ? sql`` : sql`AND m.conversation_id = ${scope.conversationId}`}`;
   // A message the user sent while a turn ran is kept inside the reply that
   // read it, and found as a message of its own: the user's, at the time they

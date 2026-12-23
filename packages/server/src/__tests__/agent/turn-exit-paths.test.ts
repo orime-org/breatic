@@ -442,7 +442,7 @@ describe("a turn the upstream's content filter ended (inner#2472)", () => {
     expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "agent_turn_failed")).toEqual([
       [expect.objectContaining({ cause: "content_blocked", model: expect.any(String), upstream: TEST_UPSTREAM, conversationId: "c1" }), "agent_turn_failed"],
     ]);
-    expect(logger.error).not.toHaveBeenCalled();
+    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => message === "agent_turn_failed")).toEqual([]);
   });
 
   it("is charged for what it spent, like any other turn", async () => {
@@ -469,8 +469,8 @@ describe("a turn the upstream's content filter ended (inner#2472)", () => {
       history: [
         row("user", 1, [{ type: "text", text: "kept question" }]),
         row("assistant", 1, [{ type: "text", text: "kept answer" }]),
-        row("user", 2, [{ type: "text", text: "refused question" }]),
-        row("assistant", 2, [{ type: "text", text: "refused half" }, { type: "failed", reason: "content_blocked" }]),
+        row("user", 2, [{ type: "text", text: "lantern question" }]),
+        row("assistant", 2, [{ type: "text", text: "lantern half" }, { type: "failed", reason: "content_blocked" }]),
         row("user", 3, [{ type: "text", text: "broken question" }]),
         row("assistant", 3, [{ type: "failed" }]),
       ],
@@ -483,7 +483,7 @@ describe("a turn the upstream's content filter ended (inner#2472)", () => {
       expect(said).toContain("kept question");
       expect(said).toContain("kept answer");
       expect(said).toContain("broken question");
-      expect(said).not.toContain("refused");
+      expect(said).not.toContain("lantern");
     }
   });
 

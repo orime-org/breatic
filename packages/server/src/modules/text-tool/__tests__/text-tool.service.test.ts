@@ -310,7 +310,7 @@ describe("a model call the provider refuses or breaks off", () => {
 });
 
 describe("a model call that ended before it gave a whole answer (inner#2472)", () => {
-  it.each([["content-filter", "content_blocked"], ["length", undefined]])("ends with an error event on %s, and is charged for what it spent", async (finishReason, cause) => {
+  it.each([["content-filter", "content_blocked"], ["length", "upstream_failed"]])("ends with an error event on %s, and is charged for what it spent", async (finishReason, cause) => {
     const { causeOfFailure } = await import("../../../../../domain/src/provider/grade-failure.js");
     modelRun.finishReason = finishReason;
     modelRun.tokens = 500;
@@ -318,7 +318,7 @@ describe("a model call that ended before it gave a whole answer (inner#2472)", (
     const events = await run();
 
     expect(events.map((event) => event.type)).toEqual(["text_delta", "error"]);
-    expect(causeOfFailure((events.at(-1) as { err: unknown }).err)).toBe(cause);
+    expect(causeOfFailure((events.at(-1) as { type: string; err?: unknown }).err)).toBe(cause);
     expect(charge.calls).toHaveLength(1);
   });
 });
