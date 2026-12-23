@@ -26,8 +26,10 @@ const ALLOWED = [
   'stores/chat-live.ts',
 ];
 
-/** Modules whose timer reaches an `await` of the browser itself: the countdown before a recording, whose steps open the microphone. */
-const AWAITS_THE_BROWSER = ['spaces/canvas/record/recording-controller.ts'];
+/** What a module's timer may wait for, all of it the browser's own: the countdown before a recording leads to the microphone, the recorder and its file. */
+const BROWSER_AWAITS: Record<string, RegExp> = {
+  'spaces/canvas/record/recording-controller.ts': /\bawait (?:openMicrophone\(|loading;|mine\?\.stop\(|wavTake\()/g,
+};
 
 /**
  * The web source file an import names, if it is one of ours.
@@ -103,10 +105,7 @@ function localFunction(text: string, name: string): string | null {
 }
 
 /** What a timer's work may not reach: a query invalidated or refetched, one of our API modules, a request. */
-const SERVER_CALL = /invalidateQueries|\brefetch\w*\s*\(|\w+Api\.\w+\s*\(|\bapi(?:Get|Post|Put|Patch|Delete)\s*\(|\bfetch\w*\s*\(/;
-
-/** The same, taking whatever is awaited for a request. */
-const SERVER_READ = new RegExp(`${SERVER_CALL.source}|\\bawait\\b`);
+const SERVER_READ = /invalidateQueries|\brefetch\w*\s*\(|\w+Api\.\w+\s*\(|\bapi(?:Get|Post|Put|Patch|Delete)\s*\(|\bfetch\w*\s*\(|\bawait\b/;
 
 /**
  * Whether code a timer runs reaches the server, following the file's own functions it calls.
@@ -114,18 +113,17 @@ const SERVER_READ = new RegExp(`${SERVER_CALL.source}|\\bawait\\b`);
  * @param code - The code the timer runs.
  * @param seen - Functions already followed.
  * @param depth - How many calls deep this is.
- * @param read - What counts as reaching it.
  * @returns True when it does.
  */
-function reachesServer(text: string, code: string, seen: Set<string>, depth: number, read: RegExp): boolean {
-  if (read.test(code)) return true;
+function reachesServer(text: string, code: string, seen: Set<string>, depth: number): boolean {
+  if (SERVER_READ.test(code)) return true;
   if (depth >= 3) return false;
   for (const m of code.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
     const name = m[1] as string;
     if (seen.has(name)) continue;
     seen.add(name);
     const body = localFunction(text, name);
-    if (body !== null && reachesServer(text, body, seen, depth + 1, read)) return true;
+    if (body !== null && reachesServer(text, body, seen, depth + 1)) return true;
   }
   return false;
 }
@@ -133,10 +131,9 @@ function reachesServer(text: string, code: string, seen: Set<string>, depth: num
 /**
  * Whether a module reads the server again on a timer.
  * @param text - The module's source.
- * @param read - What counts as reading the server.
  * @returns True when it does.
  */
-export function readsOnATimer(text: string, read = SERVER_READ): boolean {
+export function readsOnATimer(text: string): boolean {
   if (/\brefetchInterval\b/.test(text)) return true;
   for (const match of text.matchAll(/\bset(?:Timeout|Interval)\s*\(/g)) {
     const callback = insideParens(text, (match.index ?? 0) + match[0].length - 1);
@@ -144,10 +141,10 @@ export function readsOnATimer(text: string, read = SERVER_READ): boolean {
     if (named !== undefined) {
       // A callback handed in from elsewhere (a Promise's resolve, a caller's tick) is judged where it is written.
       const body = named.includes('.') ? null : localFunction(text, named);
-      if (body !== null && reachesServer(text, body, new Set([named]), 1, read)) return true;
+      if (body !== null && reachesServer(text, body, new Set([named]), 1)) return true;
       continue;
     }
-    if (reachesServer(text, callback, new Set(), 0, read)) return true;
+    if (reachesServer(text, callback, new Set(), 0)) return true;
   }
   return false;
 }
@@ -158,7 +155,7 @@ export function readsOnATimer(text: string, read = SERVER_READ): boolean {
  * @returns Their paths, sorted.
  */
 function offenders(modules: Map<string, string>): string[] {
-  return [...modules].filter(([file, text]) => readsOnATimer(text, AWAITS_THE_BROWSER.includes(file) ? SERVER_CALL : SERVER_READ)).map(([file]) => file).sort();
+  return [...modules].filter(([file, text]) => readsOnATimer(BROWSER_AWAITS[file] === undefined ? text : text.replace(BROWSER_AWAITS[file], ''))).map(([file]) => file).sort();
 }
 
 describe('the Project page', () => {
@@ -195,10 +192,13 @@ describe('the guard', () => {
   });
 
   it('leaves an await of the browser in the module listed for it, and still reports a request there', () => {
-    const at = AWAITS_THE_BROWSER[0]!;
+    const [at] = Object.keys(BROWSER_AWAITS) as [string];
     const opening = 'async function open() { await openMicrophone(); }\nsetInterval(() => open(), 1000);';
     expect(offenders(new Map([[at, opening], ['features/fixture/use-fixture.ts', opening]]))).toEqual(['features/fixture/use-fixture.ts']);
-    expect(offenders(new Map([[at, opening.replace('openMicrophone()', 'canvasApi.fetchLimits()')]]))).toEqual([at]);
+    // An API module, and a helper imported from one that asks the server.
+    for (const read of ['canvasApi.fetchLimits()', 'longestRecording()']) {
+      expect(offenders(new Map([[at, opening.replace('openMicrophone()', read)]]))).toEqual([at]);
+    }
   });
 
   it('leaves a timer that only moves the screen', () => {
@@ -211,6 +211,6 @@ describe('the guard', () => {
 /** Make sure every listed module exists, so a rename cannot quietly empty the allowed list. */
 describe('the allowed modules', () => {
   it('exist', () => {
-    for (const file of [...ALLOWED, ...AWAITS_THE_BROWSER]) expect(readdirSync(path.dirname(path.join(WEB, file)))).toContain(path.basename(file));
+    for (const file of [...ALLOWED, ...Object.keys(BROWSER_AWAITS)]) expect(readdirSync(path.dirname(path.join(WEB, file)))).toContain(path.basename(file));
   });
 });
