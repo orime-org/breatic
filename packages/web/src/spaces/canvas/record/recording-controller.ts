@@ -101,8 +101,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   }));
   /** Which ask for the microphone is the current one; an answer to an earlier one is let go. */
   let asked = 0;
-  /** What the list called the open microphone when it was opened. */
-  let openedAs: string | null = null;
+  /** The name the microphone was last opened again for; null once the open one has the name the list gives it. */
+  let followed: string | null = null;
   /** Set once the panel has it, which is before anything can be recorded. */
   let library: RecorderLibrary | null = null;
   let recorder: ActiveRecording | null = null;
@@ -124,7 +124,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
     const after = stepRecording(before, event);
     if (after === before) return;
     store.setState({ recording: after });
-    if (after.phase !== before.phase) enter(before.phase, after.phase);
+    // Asked for again while it is still opening, the microphone is opened anew.
+    if (after.phase !== before.phase || after.phase === 'requesting') enter(before.phase, after.phase);
   };
 
   /**
@@ -147,20 +148,26 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   /**
    * Read which microphones there are; without an answer the list stays as it was.
    * Chrome keeps the entry of the system's default under one id and renames it when the
-   * default moves, while the open microphone stays the old one: until recording starts it is opened again.
+   * default moves, while the open microphone stays the old one under its own name: until
+   * recording starts it is opened again, once for each new name, as another browser may
+   * never give the two the same name.
    */
   const readMicrophones = (): void => {
     void listMicrophones().then((microphones) => {
       store.setState({ microphones });
-      const { micId } = store.getState().recording;
+      const { stream, recording: { micId } } = store.getState();
+      const open = stream?.getAudioTracks()[0]?.label;
       const name = microphones.find((microphone) => microphone.id === micId)?.label;
-      if (phase() !== 'ready' || micId === null || !name) return;
-      if (openedAs !== null && openedAs !== name) dispatch({ type: 'device', micId });
-      else openedAs = name;
+      if (phase() !== 'ready' || micId === null || !open || !name) return;
+      if (open === name) followed = null;
+      else if (name !== followed) {
+        followed = name;
+        dispatch({ type: 'device', micId });
+      }
     }, () => undefined);
   };
 
-  /** Read how long a recording may run; without an answer it is asked again when one starts. */
+  /** Read how long a recording may run; without an answer it is asked again when the user starts one. */
   const readLimit = (): void => {
     void canvasApi.fetchLimits().then((limits) => store.setState({ maxSeconds: limits.audioRecordingMaxSeconds ?? null }), () => undefined);
   };
@@ -168,7 +175,6 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
   /** Open the microphone the state names, and load what records it. */
   const askForMicrophone = async (): Promise<void> => {
     release(detachMicrophone());
-    openedAs = null;
     asked += 1;
     const mine = asked;
     const { micId, denoise } = store.getState().recording;
@@ -201,9 +207,8 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
 
   /** Start the recorder on the open microphone. */
   const beginRecorder = (): void => {
-    const { stream, maxSeconds } = store.getState();
+    const { stream } = store.getState();
     if (stream === null || library === null) return;
-    if (maxSeconds === null) readLimit();
     try {
       recorder = startRecording(library, stream, {
         onElapsed: (elapsed) => dispatch({ type: 'tick', elapsed, max: store.getState().maxSeconds }),
@@ -316,7 +321,10 @@ function createRecordingController(session: CanvasSessionStore, place: Recording
       writeUserPreference(userId, { recordingDenoise: on });
       dispatch({ type: 'denoise', on });
     },
-    record: () => dispatch({ type: 'record' }),
+    record: () => {
+      if (store.getState().maxSeconds === null) readLimit();
+      dispatch({ type: 'record' });
+    },
     cancel: () => dispatch({ type: 'cancel' }),
     pause: () => dispatch({ type: 'pause' }),
     resume: () => dispatch({ type: 'resume' }),

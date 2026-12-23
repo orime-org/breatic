@@ -36,9 +36,9 @@ import { useSpaceOperationsStore } from '@web/stores/space-operations';
 
 const TAKE = { file: new File(['x'], 'take.wav', { type: 'audio/wav' }), duration: 5, peaks: [1] };
 
-/** One microphone stream; stopping its track is letting go of the microphone. */
-function micStream(id = 'mic-a'): { stream: MediaStream; track: EventTarget & { stop: ReturnType<typeof vi.fn> } } {
-  const track = Object.assign(new EventTarget(), { stop: vi.fn(), getSettings: () => ({ deviceId: id }) });
+/** One microphone stream, its track named as the browser lists it; stopping the track is letting go of the microphone. */
+function micStream(id = 'mic-a', label = 'Desk'): { stream: MediaStream; track: EventTarget & { stop: ReturnType<typeof vi.fn> } } {
+  const track = Object.assign(new EventTarget(), { label, stop: vi.fn(), getSettings: () => ({ deviceId: id }) });
   return { stream: { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream, track };
 }
 
@@ -165,14 +165,6 @@ describe('the recording library', () => {
     expect(phase()).toBe('closed');
   });
 
-  it('says there is no microphone when it is unplugged while the library loads', async () => {
-    open();
-    await settle();
-    mic.track.dispatchEvent(new Event('ended'));
-    loaded();
-    await settle();
-    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'missing' });
-  });
 });
 
 describe('another panel opened before anything is recorded', () => {
@@ -202,12 +194,11 @@ describe('another panel opened before anything is recorded', () => {
 describe('a microphone that answers late', () => {
   it('does not start a panel that asked again since', async () => {
     let loaded!: (library: unknown) => void;
-    h.loadRecorder.mockReturnValueOnce(new Promise((resolve) => { loaded = resolve; }));
+    h.loadRecorder.mockReturnValue(new Promise((resolve) => { loaded = resolve; }));
     open();
     await settle();
-    mic.track.dispatchEvent(new Event('ended'));
     h.openMicrophone.mockReturnValue(new Promise(() => undefined));
-    controller.retry();
+    mic.track.dispatchEvent(new Event('ended'));
     loaded({});
     await settle();
     expect(phase()).toBe('requesting');
@@ -247,49 +238,97 @@ describe('a microphone that answers late', () => {
 describe('microphones that come and go while the panel is open', () => {
   /** The browser's device events. */
   let devices: EventTarget;
+  /** The microphones there are, the system's default first. */
+  let list: { id: string; label: string }[];
+  /** Every microphone opened, in order. */
+  const opened: ReturnType<typeof micStream>[] = [];
+  /** The entry Chrome keeps for the system's default, named after the microphone it is now. */
+  const defaultIs = (label: string): { id: string; label: string } => ({ id: 'default', label: `Default - ${label}` });
   /**
    * The browser reports a change of its microphones.
    * @param microphones - The ones there are now.
    */
-  async function change(microphones: { id: string; label: string }[]): Promise<void> {
-    h.listMicrophones.mockResolvedValue(microphones);
+  async function change(...microphones: { id: string; label: string }[]): Promise<void> {
+    list = microphones;
     devices.dispatchEvent(new Event('devicechange'));
     await settle();
   }
+  /**
+   * The open microphone is unplugged.
+   * @param left - The ones there are after it.
+   */
+  async function unplug(...left: { id: string; label: string }[]): Promise<void> {
+    list = left;
+    opened.at(-1)!.track.dispatchEvent(new Event('ended'));
+    await settle();
+  }
+  /** The microphone chosen, the name of the one really open, and how many are open. */
+  const inUse = (): { chosen: string | null; open: string | undefined; held: number } => {
+    const { recording: { micId }, stream } = controller.store.getState();
+    return { chosen: micId, open: stream?.getAudioTracks()[0]?.label, held: opened.filter(({ track }) => track.stop.mock.calls.length === 0).length };
+  };
   beforeEach(() => {
     devices = new EventTarget();
     vi.stubGlobal('navigator', Object.create(navigator, { mediaDevices: { value: devices } }));
-    mic = micStream('default');
-    h.openMicrophone.mockResolvedValue(mic.stream);
-    h.listMicrophones.mockResolvedValue([{ id: 'default', label: 'Default - Desk' }]);
+    opened.length = 0;
+    list = [defaultIs('Desk')];
+    h.listMicrophones.mockImplementation(async () => list);
+    h.openMicrophone.mockImplementation(async ({ micId }: { micId: string | null }) => {
+      const answers = list.find(({ id }) => id === micId) ?? list[0];
+      if (answers === undefined) throw new DOMException('none', 'NotFoundError');
+      const one = micStream(answers.id, answers.label);
+      opened.push(one);
+      return one.stream;
+    });
   });
 
   it('lists one plugged in, and leaves the open one alone', async () => {
     open();
     await settle();
-    const now = [{ id: 'default', label: 'Default - Desk' }, { id: 'mic-b', label: 'Headset' }];
-    await change(now);
-    expect(controller.store.getState().microphones).toEqual(now);
-    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    await change(defaultIs('Desk'), { id: 'mic-b', label: 'Headset' });
+    expect(controller.store.getState().microphones).toEqual(list);
+    expect(opened).toHaveLength(1);
   });
 
   it('opens the new default once when the system default moves before recording, and stores no choice', async () => {
     open();
     await settle();
-    await change([{ id: 'default', label: 'Default - Headset' }]);
-    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
-    expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: 'default', denoise: true });
-    expect(mic.track.stop).toHaveBeenCalled();
+    await change(defaultIs('Headset'));
     expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Headset', held: 1 });
     expect(readUserPreferences('u1').recordingMicId).toBeNull();
-    await change([{ id: 'default', label: 'Default - Headset' }]);
-    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+    await change(defaultIs('Headset'));
+    expect(opened).toHaveLength(2);
+  });
+
+  it('opens the new default when it moved while the panel was still opening', async () => {
+    let loaded!: (library: unknown) => void;
+    h.loadRecorder.mockReturnValueOnce(new Promise((resolve) => { loaded = resolve; }));
+    open();
+    await settle();
+    await change(defaultIs('Headset'));
+    loaded({});
+    await settle();
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Headset', held: 1 });
+  });
+
+  it('ends on the last default when it moves several times at once', async () => {
+    open();
+    await settle();
+    for (const name of ['Headset', 'Webcam', 'Desk', 'Headset']) {
+      list = [defaultIs(name)];
+      devices.dispatchEvent(new Event('devicechange'));
+    }
+    await settle();
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Headset', held: 1 });
   });
 
   it('keeps the microphone it records from when the system default moves', async () => {
     await record();
-    await change([{ id: 'default', label: 'Default - Headset' }]);
-    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    await change(defaultIs('Headset'));
+    expect(opened).toHaveLength(1);
     expect(phase()).toBe('recording');
   });
 
@@ -297,19 +336,114 @@ describe('microphones that come and go while the panel is open', () => {
     open();
     await settle();
     controller.record();
-    await change([{ id: 'default', label: 'Default - Headset' }]);
-    expect(h.openMicrophone).toHaveBeenCalledOnce();
+    await change(defaultIs('Headset'));
+    expect(opened).toHaveLength(1);
     controller.cancel();
     await settle();
-    expect(h.openMicrophone).toHaveBeenCalledTimes(2);
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Headset', held: 1 });
+  });
+
+  it('opens a microphone again once for one new name in a browser whose two names never agree', async () => {
+    h.openMicrophone.mockImplementation(async () => {
+      const one = micStream('default', 'Another name');
+      opened.push(one);
+      return one.stream;
+    });
+    open();
+    await settle();
+    await change(defaultIs('Desk'));
+    expect(phase()).toBe('ready');
+    expect(opened).toHaveLength(2);
+  });
+
+  it.each([
+    ['is ready', async (): Promise<void> => settle().then(() => undefined)],
+    ['counts down', async (): Promise<void> => { await settle(); controller.record(); }],
+  ])('opens the one that is left when the open one is unplugged while it %s', async (_name, reach) => {
+    open();
+    await reach();
+    await unplug(defaultIs('Built-in'));
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Built-in', held: 1 });
+    expect(session.getState().recordingHold).toBe('none');
+    expect(busy()).toBe(false);
+  });
+
+  it('opens the one that is left when the open one is unplugged while the library loads', async () => {
+    let loaded!: (library: unknown) => void;
+    h.loadRecorder.mockReturnValue(new Promise((resolve) => { loaded = resolve; }));
+    open();
+    await settle();
+    await unplug(defaultIs('Built-in'));
+    loaded({});
+    await settle();
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Built-in', held: 1 });
+  });
+
+  it('follows a headset that is plugged in, unplugged and plugged in again', async () => {
+    open();
+    await settle();
+    await change(defaultIs('Headset'));
+    await unplug(defaultIs('Desk'));
+    await change(defaultIs('Desk'));
+    expect(inUse().open).toBe('Default - Desk');
+    await change(defaultIs('Headset'));
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Headset', held: 1 });
+  });
+
+  it('opens the browser\'s own choice when the picked one is unplugged, and still remembers the pick', async () => {
+    list = [defaultIs('Desk'), { id: 'mic-b', label: 'Headset' }];
+    open();
+    await settle();
+    controller.setMicrophone('mic-b');
+    await settle();
+    expect(inUse()).toEqual({ chosen: 'mic-b', open: 'Headset', held: 1 });
+    await unplug(defaultIs('Desk'));
+    expect(inUse()).toEqual({ chosen: 'default', open: 'Default - Desk', held: 1 });
+    expect(readUserPreferences('u1').recordingMicId).toBe('mic-b');
+  });
+
+  it('says there is no microphone when the only one is unplugged', async () => {
+    open();
+    await settle();
+    await unplug();
+    expect(controller.store.getState().recording).toMatchObject({ phase: 'blocked', reason: 'missing' });
+  });
+
+  it('opens the one picked while another is still opening', async () => {
+    list = [defaultIs('Desk'), { id: 'mic-b', label: 'Headset' }];
+    const answer = h.openMicrophone.getMockImplementation()!;
+    let first!: () => void;
+    h.openMicrophone.mockImplementationOnce((ask: unknown) => new Promise((resolve) => { first = () => resolve(answer(ask)); }));
+    open();
+    controller.setMicrophone('mic-b');
+    await settle();
+    first();
+    await settle();
+    expect(phase()).toBe('ready');
+    expect(inUse()).toEqual({ chosen: 'mic-b', open: 'Headset', held: 1 });
+    expect(readUserPreferences('u1').recordingMicId).toBe('mic-b');
+  });
+
+  it('takes a noise setting changed while the microphone is still opening', async () => {
+    open();
+    controller.setDenoise(false);
+    await settle();
+    expect(phase()).toBe('ready');
+    expect(h.openMicrophone).toHaveBeenLastCalledWith({ micId: null, denoise: false });
+    expect(inUse().held).toBe(1);
   });
 });
 
 describe('the longest length', () => {
-  it('is asked for again when a recording starts without it', async () => {
+  it('is asked for again when the user starts a recording without it', async () => {
     h.fetchLimits.mockRejectedValueOnce(new Error('offline'));
-    await record();
+    open();
     await settle();
+    controller.record();
+    await settle();
+    expect(phase()).toBe('countdown');
     expect(controller.store.getState().maxSeconds).toBe(600);
   });
 });

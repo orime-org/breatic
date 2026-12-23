@@ -55,6 +55,20 @@ export function initialRecording(start: Pick<RecordingState, 'micId' | 'denoise'
 }
 
 /**
+ * The state after an event that asks for the microphone again before anything
+ * is recorded: another one, another noise setting, or the open one going away,
+ * when only asking tells whether another is there.
+ * @param s - The state.
+ * @param event - The event.
+ * @returns The next state, always a new object; the same one when the event asks for nothing.
+ */
+function askedAgain(s: RecordingState, event: RecordingEvent): RecordingState {
+  if (event.type === 'device') return { ...s, phase: 'requesting', micId: event.micId };
+  if (event.type === 'denoise') return { ...s, phase: 'requesting', denoise: event.on };
+  return event.type === 'unplug' ? { ...s, phase: 'requesting' } : s;
+}
+
+/**
  * The state after an event.
  * @param s - The state.
  * @param event - The event.
@@ -72,21 +86,16 @@ export function stepRecording(s: RecordingState, event: RecordingEvent): Recordi
     case 'requesting':
       if (event.type === 'granted') return { ...s, phase: 'ready', micId: event.micId };
       if (event.type === 'failed') return { ...s, phase: 'blocked', reason: event.reason };
-      if (event.type === 'unplug') return { ...s, phase: 'blocked', reason: 'missing' };
-      return s;
+      return askedAgain(s, event);
     case 'blocked':
       if (event.type === 'device') return { ...s, phase: 'requesting', reason: null, micId: event.micId };
       return event.type === 'retry' ? { ...s, phase: 'requesting', reason: null } : s;
     case 'ready':
-      if (event.type === 'device') return { ...s, phase: 'requesting', micId: event.micId };
-      if (event.type === 'denoise') return { ...s, phase: 'requesting', denoise: event.on };
-      if (event.type === 'record') return { ...s, phase: 'countdown', count: COUNTDOWN_SECONDS };
-      if (event.type === 'unplug') return { ...s, phase: 'blocked', reason: 'missing' };
-      return s;
+      return event.type === 'record' ? { ...s, phase: 'countdown', count: COUNTDOWN_SECONDS } : askedAgain(s, event);
     case 'countdown':
       if (event.type === 'second') return s.count > 1 ? { ...s, count: s.count - 1 } : { ...s, phase: 'recording', elapsed: 0, note: null };
       if (event.type === 'cancel') return { ...s, phase: 'ready' };
-      if (event.type === 'unplug') return { ...s, phase: 'blocked', reason: 'missing' };
+      if (event.type === 'unplug') return { ...s, phase: 'requesting' };
       return s;
     case 'recording':
     case 'paused':

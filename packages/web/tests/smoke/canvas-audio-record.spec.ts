@@ -278,6 +278,74 @@ test.describe('the record panel', () => {
     await shot(page, 'default-moved');
   });
 
+  test('opens the microphone that is left when the open one is unplugged, and says there is none once the last one goes', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices;
+      const real = devices.getUserMedia.bind(devices);
+      const names = ['Headset', 'Built-in'];
+      // The system's default, named after the one that is left.
+      let label = '';
+      devices.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'default', groupId: 'one', label } as MediaDeviceInfo];
+      devices.getUserMedia = async (constraints) => {
+        const name = names.shift();
+        if (name === undefined) throw new DOMException('none', 'NotFoundError');
+        label = name;
+        const stream = await real(constraints);
+        const track = stream.getAudioTracks()[0]!;
+        Object.defineProperty(track, 'label', { value: name });
+        window.addEventListener('unplug-microphone', () => {
+          track.stop();
+          track.dispatchEvent(new Event('ended'));
+        }, { once: true });
+        return stream;
+      };
+    });
+    const unplug = (): Promise<void> => page.evaluate(() => { window.dispatchEvent(new Event('unplug-microphone')); });
+    const panel = await openRecord(page, id);
+    const picker = panel.getByTestId('record-microphone');
+    await expect(picker).toContainText('Headset', { timeout: 10_000 });
+    await panel.getByRole('button', { name: 'Start recording' }).click();
+    await expect(panel.getByTestId('record-count')).toBeVisible();
+    await unplug();
+    await expect(picker).toContainText('Built-in');
+    await expect(panel.getByRole('button', { name: 'Start recording' })).toBeEnabled();
+    await shot(page, 'unplugged-another');
+    await unplug();
+    await expect(panel).toContainText('No microphone found');
+  });
+
+  test('opens the microphone picked from the list while the panel is still changing to a new default', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    const panel = await openRecord(page, id);
+    const picker = panel.getByTestId('record-microphone');
+    await expect(picker).toContainText('Fake Default Audio Input', { timeout: 10_000 });
+    await picker.click();
+    // The default moves, and the browser takes until `microphone-opens` to open the new one.
+    await page.evaluate(() => {
+      const devices = navigator.mediaDevices;
+      const real = MediaDevices.prototype;
+      devices.enumerateDevices = async () => (await real.enumerateDevices.call(devices)).map((device) => (
+        device.kind === 'audioinput' && device.deviceId === 'default' ? { kind: device.kind, deviceId: device.deviceId, groupId: device.groupId, label: 'Default - Headset' } as MediaDeviceInfo : device));
+      let held = false;
+      devices.getUserMedia = async (constraints) => {
+        if (!held) {
+          held = true;
+          await new Promise((resolve) => { window.addEventListener('microphone-opens', resolve, { once: true }); });
+        }
+        return real.getUserMedia.call(devices, constraints);
+      };
+      devices.dispatchEvent(new Event('devicechange'));
+    });
+    await expect(panel).toContainText('Opening the microphone');
+    await page.getByRole('option', { name: 'Fake Audio Input 2' }).click();
+    await page.evaluate(() => { window.dispatchEvent(new Event('microphone-opens')); });
+    await expect(panel.getByRole('button', { name: 'Start recording' })).toBeEnabled({ timeout: 10_000 });
+    await expect(picker).toContainText('Fake Audio Input 2');
+  });
+
   test('says why the microphone cannot be used, and opens it once it can be', async ({ page }) => {
     const id = randomUUID();
     await seedNode(id, 'audio');
