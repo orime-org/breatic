@@ -13,7 +13,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@locales/en.json';
-import { setLocale, type CanvasNodeFields } from '@breatic/shared';
+import { CANVAS_NODES_KEY, setLocale, type CanvasNodeFields } from '@breatic/shared';
 
 vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: vi.fn(() => ({ provider: null, synced: false, hasEverSynced: false, status: 'connecting', writeAccess: 'unknown', authFailedReason: null })),
@@ -199,6 +199,27 @@ describe('what a held recording stops', () => {
     expect([session().panelKind, selected()]).toEqual(['record', ['rec']]);
     act(() => session().discardRecording());
     expect([session().panelHostId, selected()]).toEqual(['img', ['img']]);
+  });
+
+  it('selects nothing for a tool on another node until the user answers', () => {
+    mount();
+    recordOnNode('unsaved');
+    fireEvent.contextMenu(element('img'));
+    fireEvent.keyDown(screen.getByTestId('node-menu-tools'), { key: 'ArrowRight' });
+    fireEvent.click(screen.getByTestId('node-menu-tool-image.rotate'));
+    expect(session().recordingAsk).not.toBeNull();
+    expect([session().panelKind, selected()]).toEqual(['record', ['rec']]);
+    act(() => session().discardRecording());
+    expect([session().panelHostId, selected()]).toEqual(['img', ['img']]);
+  });
+
+  it('is let go without asking when a collaborator deletes its node', () => {
+    mount();
+    recordOnNode('unsaved');
+    const doc = getDoc(docName.canvasSpace(PID, SID));
+    act(() => doc.transact(() => { doc.getMap(CANVAS_NODES_KEY).delete('rec'); }, 'remote'));
+    expect(session().panelKind).toBeNull();
+    expect(session().recordingAsk).toBeNull();
   });
 
   it('is let go without asking when the right to edit is lost', () => {

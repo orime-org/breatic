@@ -14,7 +14,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Y from 'yjs';
 import type * as React from 'react';
@@ -48,6 +48,7 @@ vi.mock('@web/data/yjs/space-connection', async (importOriginal) => {
 vi.mock('@web/spaces/canvas/generate/GeneratePanelContainer', () => ({ GeneratePanelContainer: (): null => null }));
 vi.mock('@web/spaces/canvas/generate/VideoGeneratePanelContainer', () => ({ VideoGeneratePanelContainer: (): null => null }));
 vi.mock('@web/spaces/canvas/generate/AudioGeneratePanelContainer', () => ({ AudioGeneratePanelContainer: (): null => null }));
+vi.mock('@web/spaces/canvas/record/RecordPanelContainer', () => ({ RecordPanelContainer: (): null => null }));
 
 import { toast } from '@web/lib/toast';
 import { modelsApi } from '@web/data/api';
@@ -62,6 +63,7 @@ import { createEmptyNode, type CreatableNodeType } from '@web/spaces/canvas/node
 import { mockSpace, type Nodes } from '@web/spaces/canvas/__tests__/canvas-harness';
 import { useSocket } from '@web/data/yjs/use-socket';
 import { useCanvasStore } from '@web/stores';
+import { canvasSessions } from '@web/stores/canvas-session';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { voicesApi } from '@web/data/api/voices';
@@ -154,6 +156,19 @@ describe('Apply on a card that changes a node already on the canvas (inner#2039 
     expect(toast.warning).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByTestId('proposal-apply').getAttribute('aria-busy')).toBeNull());
+  });
+
+  it('leaves a held recording its panel, asking nothing (inner#1697 §6)', async () => {
+    const recorded = seed('audio', { name: 'Voice' });
+    mount(proposalOf([{ role: 'generate', type: 'image', name: 'Poster', mode: 't2i', model: 'paint', takesPrompt: true, prompt: [{ text: 'A poster.' }] }]));
+    const session = canvasSessions.of(SID).getState;
+    act(() => { session().openRecordPanel(recorded); session().setRecordingHold('unsaved'); });
+
+    await pressApply();
+
+    await waitFor(() => expect(canvasSpace.readCanvasGraph(PID, SID).nodes).toHaveLength(2));
+    expect(session()).toMatchObject({ panelKind: 'record', panelHostId: recorded, recordingAsk: null });
+    act(() => session().forceClosePanel());
   });
 
   it('runs what it landed when pressed again after Apply, writing nothing twice, and stops once a node it runs is gone or another card changed one', async () => {

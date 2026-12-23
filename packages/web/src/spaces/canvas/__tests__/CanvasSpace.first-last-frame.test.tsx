@@ -30,6 +30,7 @@ import { destroyDoc, docName, getDoc } from '@web/data/yjs/manager';
 import { SpaceConnectionContext } from '@web/data/yjs/space-connection';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { presentedDisplay, PRESENTED, seedUsablePresentation } from '@web/test-utils/video-presentation';
+import { toast } from '@web/lib/toast';
 import { canvasSessions } from '@web/stores/canvas-session';
 import { useCanvasStore } from '@web/stores/canvas';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -104,12 +105,14 @@ describe('First frame and Last frame', () => {
     for (const id of ['first', 'last']) expect(screen.getByTestId(`node-menu-${id}-frame`)).toHaveAttribute('data-disabled');
   });
 
-  it('make nothing from a video locked meanwhile', async () => {
+  it('make nothing from a locked video, saying so', async () => {
+    const warned = vi.spyOn(toast, 'warning');
     seedUsablePresentation(client, PROJECT, URL);
     openMenu({ locked: true });
     fireEvent.click(screen.getByTestId('node-menu-first-frame'));
     await act(async () => { await Promise.resolve(); });
     expect(bodies()).toEqual([]);
     expect(readNodes(getDoc(NAME))).toHaveLength(1);
+    expect(warned).toHaveBeenCalledOnce();
   });
 });
