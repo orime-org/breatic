@@ -9,18 +9,6 @@
 import { directionOf } from "@shared/i18n/interface-locales.js";
 
 /**
- * A value to put into a sentence of a language, or beside other values, that
- * keeps its own order there: a right-to-left line would otherwise move a unit,
- * a sign or a mark to the other side of its number.
- * @param text - The value.
- * @param locale - The language of what is around it.
- * @returns The value between a first-strong isolate and its end in a right-to-left language, as it is in any other.
- */
-export function isolate(text: string, locale: string): string {
-  return directionOf(locale) === "rtl" ? `\u2068${text}\u2069` : text;
-}
-
-/**
  * What gives a line its direction: a letter, a direction mark, Arabic
  * punctuation, or a flag, which a browser reads as the letters it is made of.
  */
@@ -29,6 +17,20 @@ const STRONG = /[\p{L}\p{Nl}\u200E\u200F\u061C\u061B-\u061F\u{1F1E6}-\u{1F1FF}]/
 /** One of those that is written right to left. */
 const RIGHT_TO_LEFT =
   /[\p{Script_Extensions=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Hanifi_Rohingya}\u200F\u061C]/u;
+
+/**
+ * A value to put into a sentence of a language, or beside other values, that
+ * keeps its own order there: right-to-left words around it would otherwise
+ * move a unit, a sign or a mark to the other side of its number, and a
+ * right-to-left value would do that to what follows it.
+ * @param text - The value.
+ * @param locale - The language of what is around it.
+ * @param line - The whole line, when other values stand on it.
+ * @returns The value between a first-strong isolate and its end when the language or the line has right-to-left words, as it is otherwise.
+ */
+export function isolate(text: string, locale: string, line: string = text): string {
+  return directionOf(locale) === "rtl" || RIGHT_TO_LEFT.test(line) ? `\u2068${text}\u2069` : text;
+}
 
 /**
  * Which way a line of text reads, by the first character that has a direction,

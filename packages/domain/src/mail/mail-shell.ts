@@ -112,8 +112,8 @@ interface RenderedPieces {
 const SELECTORS: ReadonlySet<string> = new Set(["role"]);
 
 /**
- * A message's placeholders, each name kept in one piece in a language that
- * runs right to left.
+ * A message's placeholders, each name kept in one piece where it or the
+ * language runs right to left.
  * @param message - The key and its placeholders.
  * @param locale - The recipient's language.
  * @returns The placeholders.

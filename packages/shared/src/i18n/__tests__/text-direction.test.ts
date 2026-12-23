@@ -27,6 +27,16 @@ describe("isolate", () => {
   ])("leaves a value as it is in %s", (locale) => {
     expect(isolate("1.5 GiB", locale)).toBe("1.5 GiB");
   });
+
+  // A right-to-left value turns the numbers and marks beside it over in a left-to-right line too (inner#2466).
+  it.each(["en", "de", "zh-CN"])("sets a right-to-left value apart in %s, and every value on its line with it", (locale) => {
+    expect.soft(isolate("\u0645\u062D\u0645\u062F", locale)).toBe("\u2068\u0645\u062D\u0645\u062F\u2069");
+    expect.soft(isolate("\u05E9\u05DC\u05D5\u05DD", locale)).toBe("\u2068\u05E9\u05DC\u05D5\u05DD\u2069");
+    // The first letter of the value is not enough to go by.
+    expect.soft(isolate("Anna \u0645\u062D\u0645\u062F", locale)).toBe("\u2068Anna \u0645\u062D\u0645\u062F\u2069");
+    expect.soft(isolate("3 replies", locale, "\u0645\u062D\u0645\u062F 3 replies")).toBe("\u20683 replies\u2069");
+    expect.soft(isolate("3 replies", locale, "Anna 3 replies")).toBe("3 replies");
+  });
 });
 
 describe("firstStrongDirection", () => {

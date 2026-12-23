@@ -9,5 +9,6 @@ import { getLocale, isolate } from '@breatic/shared';
  * @returns The line, each value in one piece, or an empty string.
  */
 export function valuesLine(parts: readonly (string | null | undefined)[]): string {
-  return parts.flatMap((part) => (part ? [isolate(part, getLocale())] : [])).join(' · ');
+  const shown = parts.filter((part): part is string => Boolean(part));
+  return shown.map((part) => isolate(part, getLocale(), shown.join(' '))).join(' · ');
 }

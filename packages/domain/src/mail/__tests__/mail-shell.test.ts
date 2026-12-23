@@ -272,13 +272,16 @@ describe("names a user typed, in an Arabic mail", () => {
 });
 
 describe("names a user typed, in a mail that reads left to right", () => {
-  it.each(INTERFACE_LOCALES.filter(({ dir }) => dir === "ltr").map(({ code }) => [code]))("stand as they are in %s", async (locale) => {
+  it.each(INTERFACE_LOCALES.filter(({ dir }) => dir === "ltr").map(({ code }) => [code]))("stay in one piece when they read right to left, and as they are when not, in %s", async (locale) => {
     const params = { requester: "نورة", project: "Launch film #1!" };
     const mail = await renderMail(locale, specOf(
       { key: "server.mail.project_join.subject", params },
       [{ key: "server.mail.project_join.lead", params }, { key: "server.mail.reason", params: { message: "Please" } }],
     ));
-    for (const part of [mail.subject, mail.html, mail.text]) expect(part).not.toMatch(ISOLATES);
+    for (const part of [mail.subject, wordsOf(mail.html), mail.text]) {
+      expect(part).toContain(apart(params.requester));
+      expect(part.replaceAll(apart(params.requester), "")).not.toMatch(ISOLATES);
+    }
     expect(mail.html).toContain("<strong>Launch film #1!</strong>");
     expect(mail.html).toContain("<em>Please</em>");
   });
