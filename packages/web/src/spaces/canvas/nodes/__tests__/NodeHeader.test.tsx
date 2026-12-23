@@ -112,8 +112,9 @@ describe('NodeHeader', () => {
     render(<NodeHeader modality='image' name='Old' onRename={() => {}} />);
     fireEvent.doubleClick(screen.getByTestId('node-header-name'));
     const input = screen.getByTestId('node-header-input');
+    // On both sides: the input reads in the name's own direction, not the row's.
     expect(input.className).toContain('px-1');
-    expect(input.className).toContain('-ms-1');
+    expect(input.className).toContain('-mx-1');
   });
 
   // #1314: the rename input uses the new 2px radius tier (rounded-content-xs),

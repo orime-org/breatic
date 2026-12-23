@@ -8,6 +8,7 @@ import {
   SCENE_LOOK_ROTATION_MAX, isSceneLookPartKey, type SceneLook,
   type SceneLookPart,
 } from '@breatic/shared';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Slider } from '@web/components/ui/slider';
 import type { SceneCommand, SceneLookSet } from '@web/data/yjs/scene-document';
@@ -148,7 +149,7 @@ function LookSlider({ label, labelId, value, min = 0, max = 1, step = 0.01, disa
   return <Row label={label} labelId={labelId}>
     <Slider aria-labelledby={labelId} className='w-28' min={min} max={max} step={step} value={[value]} disabled={disabled || !gesture} data-testid={testId}
       onValueChange={([next]) => { if (next !== undefined) onPreview(next); }} onPointerDown={gesture?.begin} onKeyDown={gesture?.stepKey} onPointerUp={gesture?.commit} />
-    <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'><bdi>{`${(Number(value.toFixed(digits)) || 0).toFixed(digits)}${suffix}`}</bdi></span>
+    <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'><bdi>{`${formatDecimal(value, digits, digits)}${suffix}`}</bdi></span>
   </Row>;
 }
 
@@ -199,7 +200,7 @@ function LookPair({ label, labelId, value, accepts, disabled, testId, draftKey, 
   }), [x, y, accepts, onCommit]);
   return <Row label={label} labelId={labelId}>
     {(['X', 'Y'] as const).map((axis, index) => <SceneField key={`${draftKey}:${index}`} label={axis} numeric inline
-      value={String(value[index])} disabled={disabled} spaceId={spaceId} testId={`${testId}-${index}`}
+      value={formatDecimal(value[index]!)} disabled={disabled} spaceId={spaceId} testId={`${testId}-${index}`}
       draftKey={`${draftKey}:${index}`} draft={drafts.get(`${draftKey}:${index}`)} onFieldDraftChange={onFieldDraftChange}
       onCommit={commits[index]!} />)}
   </Row>;
@@ -298,7 +299,7 @@ export const SceneLookSection = React.memo(function SceneLookSection(props: Scen
             onClick={() => onSelectPart(active ? null : part.key)}>
             <span className='size-4 shrink-0 rounded-chrome-sm border border-swatch-border bg-cover bg-center'
               style={picture ? { backgroundImage: `url(${picture})`, backgroundColor: color, backgroundBlendMode: 'multiply' } : { backgroundColor: color }} />
-            <span className='min-w-0 flex-1 truncate'>{labels[index]}</span>
+            <span dir='auto' className='min-w-0 flex-1 truncate'>{labels[index]}</span>
             {uploading !== null && uploading !== undefined
               ? <span className='shrink-0 tabular-nums text-muted-foreground' data-testid={`scene-look-upload-${part.key}`}>{`${uploading}%`}</span>
               : Object.keys(fields).length > 0 ? <span className='size-1.5 shrink-0 rounded-full bg-foreground' data-testid={`scene-look-modified-${part.key}`} /> : null}

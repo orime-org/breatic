@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getLocale } from '@breatic/shared';
 
+import { europeanDigits } from '@web/lib/european-digits';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import {
@@ -430,7 +431,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
             type='text'
             inputMode='numeric'
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setDraft(europeanDigits(e.target.value))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();

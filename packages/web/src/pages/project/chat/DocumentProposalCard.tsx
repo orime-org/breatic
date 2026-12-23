@@ -182,12 +182,10 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
       </div>
       {proposal.kind === 'comment' ? (
         <>
-          <div
-            data-testid='document-proposal-quote'
-            dir='auto'
-            className='line-clamp-2 border-s border-border ps-2 text-xs text-muted-foreground'
-          >
-            {proposal.quote}
+          <div className='border-s border-border ps-2 text-xs text-muted-foreground'>
+            <div data-testid='document-proposal-quote' dir='auto' className='line-clamp-2'>
+              {proposal.quote}
+            </div>
           </div>
           <div dir='auto' className='[unicode-bidi:plaintext] whitespace-pre-wrap rounded-chrome border border-border px-2 py-1.5 text-xs text-foreground'>
             {proposal.body}
@@ -207,14 +205,12 @@ export const DocumentProposalCard = React.memo(function DocumentProposalCard({
           <div data-testid='document-proposal-anchor-label' className='text-xs text-muted-foreground'>
             {t('chat.documentProposal.insertAfter')}
           </div>
-          <div
-            data-testid='document-proposal-anchor'
-            dir='auto'
-            className='line-clamp-2 border-s border-border ps-2 text-xs text-muted-foreground'
-          >
-            {hasWords(proposal.original)
-              ? proposal.original
-              : t(BLOCK_NAME_KEY[proposal.blockType ?? ''] ?? 'spaces.document.commands.paragraph')}
+          <div className='border-s border-border ps-2 text-xs text-muted-foreground'>
+            <div data-testid='document-proposal-anchor' dir='auto' className='line-clamp-2'>
+              {hasWords(proposal.original)
+                ? proposal.original
+                : t(BLOCK_NAME_KEY[proposal.blockType ?? ''] ?? 'spaces.document.commands.paragraph')}
+            </div>
           </div>
         </div>
       ) : null}

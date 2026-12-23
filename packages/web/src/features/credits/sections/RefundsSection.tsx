@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { valuesLine } from '@web/lib/values-line';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
 
 import { parseCreditDecimal } from '@breatic/shared';
@@ -259,11 +260,12 @@ const LotRow = React.memo(function LotRow({
 
   return (
     <Row
-      main={`${
+      main={valuesLine([
         lot.paidCents === null
           ? creditSourceText(lot, t)
-          : formatMoney(lot.paidCents, lot.currency ?? 'usd')
-      } · ${formatLocalDay(lot.createdAt)}`}
+          : formatMoney(lot.paidCents, lot.currency ?? 'usd'),
+        formatLocalDay(lot.createdAt),
+      ])}
       sub={
         lot.designatedStudioName === null
           ? t('credits.unassigned')

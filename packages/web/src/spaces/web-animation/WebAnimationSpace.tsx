@@ -741,7 +741,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
       <span className='mx-2 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground'>
         {row === undefined ? '—' : `${formatMotionTime(clock.time)} / ${formatMotionTime(durationSeconds)}`}
       </span>
-      <DirectionRegion dir='ltr' className='relative me-2 flex h-8 min-w-24 flex-1 items-center'>
+      <DirectionRegion dir='ltr' className='relative flex h-8 min-w-24 flex-1 items-center'>
         <Slider aria-label={t('timeline.seek')} value={seekValue} onValueChange={seekTo} min={0} max={Math.max(0.01, durationSeconds)} step={0.01} disabled={row === undefined} className='w-full' />
         {/* Each tab stands on this 10px row at the top of the bar's seek row, so its 6x10 mark sits above the thumb and its
             hit area grows up from there; placed where the Slider puts its thumb for that time: Radix keeps the 12px thumb
@@ -753,7 +753,7 @@ export function WebAnimationSpace({ projectId, spaceId, readOnly = true, myRole 
         </div>
       </DirectionRegion>
       {row !== undefined && <>
-        <Separator orientation='vertical' className='mx-1 h-5' />
+        <Separator orientation='vertical' className='ms-3 me-1 h-5' />
         {playable(row) && <>
           {mayComment && <BarButton testId='motion-action-add-annotation' label={t('spaces.webAnimation.addAnnotation')} icon={ADD_ANNOTATION_ICON}
             pressed={annotation.status !== 'idle'} onClick={addAnnotation} disabled={!annotationsWritable} loading={!docReady || readingId !== null} />}

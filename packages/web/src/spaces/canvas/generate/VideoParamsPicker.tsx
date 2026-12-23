@@ -6,6 +6,8 @@ import * as React from 'react';
 
 import type { ModelEntry, ShotsChoice } from '@breatic/shared';
 
+import { valuesLine } from '@web/lib/values-line';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import {
   Popover,
@@ -25,7 +27,7 @@ import { modelControls } from '@web/spaces/canvas/generate/model-controls';
 import { lockNotice, ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
 import type { ModelControl } from '@web/spaces/canvas/generate/model-controls';
-import { optionLabel, ownControlSummary, valuesLine } from '@web/spaces/canvas/generate/model-controls';
+import { optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 
 /** The subset of generate params this picker edits. */
@@ -316,7 +318,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     [onChange],
   );
   const formatSeconds = React.useCallback(
-    (n: number) => t('canvas.generatePanel.durationSeconds', { n }),
+    (n: number) => t('canvas.generatePanel.durationSeconds', { n: formatDecimal(n) }),
     [t],
   );
   const onPickShots = React.useCallback(

@@ -7,6 +7,7 @@ import { AUTO_LIGHT_SWATCH, getLocale, LIGHT_COLORS, lightColorOf, RELAXED_MODER
 import { ChevronDown, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
@@ -94,7 +95,7 @@ function asPercent(value: number): string {
  * @returns The factor with its times sign.
  */
 function asTimes(value: number): string {
-  return `${String(value)}x`;
+  return `${formatDecimal(value)}x`;
 }
 
 /**
@@ -371,7 +372,7 @@ function ModelControlBody({ control, label, shown, customShown, onChange, autoNo
           step={control.step}
           stops={control.stops}
           value={typeof shown === 'number' ? shown : undefined}
-          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : String}
+          format={control.display === 'percent' ? asPercent : control.display === 'times' ? asTimes : formatDecimal}
           origin={zeroOriginOf(control.min, control.max)}
           onChange={onChange}
           testIdPrefix='generate-param'

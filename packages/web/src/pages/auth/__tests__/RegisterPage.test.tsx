@@ -3,7 +3,7 @@
 
 import type * as MockModule0 from '@web/data/api/auth';
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -211,6 +211,22 @@ describe('RegisterPage with email (code step, #287)', () => {
     expect(useCurrentUserStore.getState().user?.personalStudio).toBeNull();
     expect(accountChannel.announceSignedIn).toHaveBeenCalledWith({ userId: USER.id, email: USER.email });
     expect(screen.queryByText(/recovery code/i)).not.toBeInTheDocument();
+  });
+
+  // inner#2466: the number row of an Arabic layout types these, and the boxes stayed empty without a word.
+  it.each([
+    ['typed', async (user: ReturnType<typeof userEvent.setup>, box: HTMLElement) => user.type(box, '١٢٣٤٥٦')],
+    ['pasted', async (user: ReturnType<typeof userEvent.setup>, box: HTMLElement) => { box.focus(); await user.paste('١٢٣٤٥٦'); }],
+  ] as const)('checks a code %s in Arabic digits as the mailed one', async (_how, enter) => {
+    // An answer nobody asked for would be the next test's.
+    onTestFinished(() => { vi.mocked(authApi.verifySignupCode).mockReset(); });
+    vi.mocked(authApi.register).mockResolvedValueOnce(CODE_SENT);
+    vi.mocked(authApi.verifySignupCode).mockResolvedValueOnce({ user: USER });
+    const user = userEvent.setup();
+    setup();
+    await submitForm(user);
+    await enter(user, await screen.findByLabelText('Verification code'));
+    await waitFor(() => expect(authApi.verifySignupCode).toHaveBeenCalledExactlyOnceWith({ code: '123456' }));
   });
 
   it('clears the boxes and shows why after a wrong code, and a later code is sent again (A3)', async () => {

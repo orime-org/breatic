@@ -258,7 +258,7 @@ function actorNode(
       className='font-medium text-foreground underline-offset-2 hover:underline'
     >
       <bdi>{label}</bdi>
-      <span dir='ltr' className='ms-1 inline-block text-muted-foreground'>@{handle}</span>
+      <span className='ms-1 inline-block text-muted-foreground'><bdi dir='ltr'>@{handle}</bdi></span>
     </Link>
   );
 }

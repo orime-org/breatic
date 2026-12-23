@@ -80,7 +80,7 @@ export function AnnotationSendEntry(props: AnnotationSendEntryProps): React.JSX.
         {scroller === undefined ? words : scroller(words)}
         {byline === undefined ? null : (
           <div className='mt-0.5 flex min-w-0 items-center gap-1 text-2xs text-muted-foreground'>
-            <span className='min-w-0 truncate'>{byline}</span>
+            <span dir='auto' className='min-w-0 truncate'>{byline}</span>
             <span aria-hidden>·</span>
             {status}
           </div>

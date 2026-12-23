@@ -240,7 +240,7 @@ export function MembersTab({
                       <span dir='auto' className='truncate font-semibold text-foreground'>
                         {member.name}
                       </span>
-                      <span className='truncate text-xs text-muted-foreground'>
+                      <span dir='ltr' className='truncate text-xs text-muted-foreground'>
                         {member.email}
                       </span>
                     </span>
@@ -308,11 +308,11 @@ export function MembersTab({
                         size='md'
                       />
                       <span className='flex min-w-0 flex-col'>
-                        <span className='truncate font-semibold text-foreground'>
+                        <span dir='auto' className='truncate font-semibold text-foreground'>
                           {inv.awaitingSignup ? inv.email : inv.name}
                         </span>
                         {inv.awaitingSignup ? null : (
-                          <span className='truncate text-xs text-muted-foreground'>
+                          <span dir='ltr' className='truncate text-xs text-muted-foreground'>
                             {inv.email}
                           </span>
                         )}

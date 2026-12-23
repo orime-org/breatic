@@ -6,6 +6,7 @@ import {
   TIMELINE_LAYER_TRANSFORM_LIMITS, getLocale, normalizeTimelineLayerTransform, sameTimelineLayerTransform, type TimelineLayerTransform,
 } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Switch } from '@web/components/ui/switch';
@@ -68,7 +69,7 @@ function syncDrafts(drafts: Record<Field, FieldDraft> | null, values: TimelineTr
   let changed = drafts === null;
   const next = {} as Record<Field, FieldDraft>;
   for (const { field } of FIELDS) {
-    const shown = String(shownTransformValue(field, values[field]));
+    const shown = formatDecimal(shownTransformValue(field, values[field]));
     const kept = drafts?.[field];
     if (kept?.shown === shown) next[field] = kept;
     else {

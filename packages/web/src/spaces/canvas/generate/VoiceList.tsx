@@ -208,7 +208,7 @@ export const VoiceList = React.memo(function VoiceList({
                       onClick={() => onPick(voice)}
                     >
                       <span className='flex min-w-0 flex-1 flex-col items-start'>
-                        <span dir='auto' className='w-full truncate'>
+                        <span dir='auto' className='max-w-full truncate'>
                           {voice.name}
                         </span>
                         {voice.description !== undefined && (
@@ -216,7 +216,7 @@ export const VoiceList = React.memo(function VoiceList({
                           <span
                             dir='auto'
                             className={cn(
-                              'w-full truncate text-xs',
+                              'max-w-full truncate text-xs',
                               chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           >

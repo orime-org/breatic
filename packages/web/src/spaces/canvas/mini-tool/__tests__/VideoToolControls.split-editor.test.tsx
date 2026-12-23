@@ -376,6 +376,20 @@ describe('a numeric field reports what it shows', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it('opens in the notation it reads, also when the stored value changes elsewhere (inner#2466)', () => {
+    setLocale('de');
+    const invalid = new Set<string>();
+    const report = (key: string, bad: boolean): void => { if (bad) invalid.add(key); else invalid.delete(key); };
+    const onChange = vi.fn();
+    const view = render(<VideoNumericInput value={1.5} label='Start' testId='start' min={0} disabled={false} onInvalidChange={report} onChange={onChange} />);
+    expect(screen.getByTestId('start')).toHaveValue('1,5');
+    // Milliseconds are the finest a seconds field shows (`fieldSeconds`).
+    view.rerender(<VideoNumericInput value={1234.125} label='Start' testId='start' min={0} disabled={false} onInvalidChange={report} onChange={onChange} />);
+    expect(screen.getByTestId('start')).toHaveValue('1234,125');
+    expect([...invalid]).toEqual([]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('takes no comma in English, where it groups (inner#2466)', () => {
     const onChange = vi.fn();
     render(<VideoNumericInput value={0} label='Start' testId='start' min={0} disabled={false} onChange={onChange} />);

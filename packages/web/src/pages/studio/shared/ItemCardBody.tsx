@@ -57,6 +57,7 @@ export function ItemCardBody({
         {subtitle !== undefined ? (
           <div
             data-testid='item-card-subtitle'
+            dir='auto'
             className='truncate text-xs text-muted-foreground'
           >
             {subtitle}

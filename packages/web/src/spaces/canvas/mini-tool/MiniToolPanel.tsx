@@ -37,6 +37,7 @@ import {
   nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
@@ -365,7 +366,7 @@ function clock(seconds: number): string {
  * @returns The number as text.
  */
 function joinSeconds(seconds: number): string {
-  return String(Math.round(seconds * 10) / 10);
+  return formatDecimal(Math.round(seconds * 10) / 10);
 }
 
 /** A point's step on the source, in seconds, and how far it stays off either end. */
@@ -842,12 +843,12 @@ function RectSideInput({ side, value, onCommit }: RectSideInputProps): React.JSX
  */
 function numberReading(value: number, param: NumberParam, t: (key: string, values?: Record<string, number>) => string): string {
   if (param.format === 'signed') return signedReading(value);
-  if (param.format === 'denoiseDb') return `${denoiseReductionDb(value)} dB`;
+  if (param.format === 'denoiseDb') return `${formatDecimal(denoiseReductionDb(value))} dB`;
   if (param.format === 'balance') {
     if (value === 0) return t('canvas.miniTool.audio.pan.center');
     return value < 0 ? t('canvas.miniTool.audio.pan.left', { n: -value }) : t('canvas.miniTool.audio.pan.right', { n: value });
   }
-  return param.unit === undefined ? String(value) : `${value}${param.unit}`;
+  return `${formatDecimal(value)}${param.unit ?? ''}`;
 }
 
 /**
@@ -1029,7 +1030,7 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
                       step={1}
                       origin={0}
                       value={value[field]}
-                      format={String}
+                      format={formatDecimal}
                       // Each step goes into the session draft as the thumb moves,
                       // so the node's picture follows it (A2); nothing here is in
                       // the document, so no step becomes an undo entry.

@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { setLocale } from '@breatic/shared';
 import type * as Thumbnails from '../video/use-video-frame-thumbnails';
 import { setApart } from '@web/test-utils/own-direction';
 import { VideoToolControls } from '../video/VideoToolControls';
@@ -36,5 +37,13 @@ describe('the single frame preview (§97 G1; canvas design §4)', () => {
     for (let node = images[0].parentElement; node !== null && node !== previews; node = node.parentElement) chain.push(node);
     expect(chain.some((node) => node.className.includes('50%'))).toBe(false);
     expect(chain.some((node) => node.classList.contains('w-full'))).toBe(true);
+  });
+
+  it('writes the frame\'s time as German does, and keeps the number itself for the page (inner#2466)', () => {
+    setLocale('de');
+    render(<VideoToolControls toolId='video.extract-frames' draft={draft} analyses={[]} grid={grid} disabled={false} onAnalyse={vi.fn()} analysing={false} presentedTime={0.13} onChange={vi.fn()} />);
+    const previews = screen.getByTestId('video-frame-previews');
+    expect(setApart(previews)).toEqual(['0,120 s']);
+    expect(previews.querySelector('img')).toHaveAttribute('data-frame-time', '0.12');
   });
 });

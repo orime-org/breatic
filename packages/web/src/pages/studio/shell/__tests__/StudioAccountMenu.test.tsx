@@ -24,6 +24,7 @@ import type { ByokView } from '@web/data/api/byok';
 import { ApiException } from '@web/data/api/types';
 import { StudioAccountMenu } from '@web/pages/studio/shell/StudioAccountMenu';
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const meMock = vi.fn();
 // Only the two calls are replaced. `deriveDisplayName` stays real because the
@@ -205,6 +206,15 @@ describe('StudioAccountMenu', () => {
     expect(screen.getByRole('button', { name: 'Account' })).toHaveTextContent(
       'A',
     );
+  });
+
+  it('cuts a long name and handle at their end, both starting on the row\'s side (inner#2466)', async () => {
+    useCurrentUserStore.getState().setUser({ ...ALEX, name: 'Alexander Hamilton-Smith' });
+    setup();
+    await openMenu(userEvent.setup());
+    const menu = within(screen.getByRole('menu'));
+    expectCutAtItsEnd(menu.getByText('Alexander Hamilton-Smith'));
+    expectCutAtItsEnd(menu.getByText('@alex'));
   });
 
   it('shows the account itself, not just its name', async () => {

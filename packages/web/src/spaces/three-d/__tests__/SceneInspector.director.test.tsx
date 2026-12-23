@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
+import { setLocale, t, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { applySceneCommand, readSceneDocument } from '@web/data/yjs/scene-document';
 import { SceneSession } from '@web/data/yjs/scene-session';
@@ -65,6 +65,19 @@ describe('properties of a camera or a light (inner#1694 design 3.2)', () => {
     expect(legends()).toEqual([t('spaces.threeD.position')]);
     expect(screen.getByText(t('spaces.threeD.intensity'))).toBeInTheDocument();
     expect(screen.queryByText(t('spaces.threeD.angle'))).toBeNull();
+  });
+
+  // inner#2466: what a box opens with has to be what it reads.
+  it.each([['en', '35.5'], ['de', '35,5']])('opens a camera\'s focal length as %s writes it', (locale, length) => {
+    setLocale(locale);
+    show({ name: 'Camera 1', model: { kind: 'camera' }, number: 1, focalLength: 35.5, frame: '16:9' });
+    expect(screen.getByRole('textbox', { name: 'mm' })).toHaveValue(length);
+  });
+
+  it.each([['en', '2.5'], ['de', '2,5']])('reads a light\'s intensity as %s writes it', (locale, intensity) => {
+    setLocale(locale);
+    show({ name: 'Sun 1', model: { kind: 'light', type: 'directional' }, number: 1, color: '#ffffff', intensity: 2.5, castShadow: true });
+    expect(screen.getByText(t('spaces.threeD.intensity')).parentElement).toHaveTextContent(new RegExp(`${intensity.replace('.', '\\.')}$`));
   });
 
   it('shows a spotlight\'s angle', () => {

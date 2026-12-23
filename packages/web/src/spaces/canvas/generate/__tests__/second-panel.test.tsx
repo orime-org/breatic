@@ -4,6 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
+import { setLocale } from '@breatic/shared';
+
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { SecondPanelFrame, useSecondPanelSide } from '@web/spaces/canvas/generate/second-panel';
 
@@ -82,6 +84,29 @@ describe('useSecondPanelSide (#2254)', () => {
     render(<Probe openKey={null} maxWidth={AUDIO} />);
     expect(spy).not.toHaveBeenCalled();
     expect(screen.getByTestId('first')).toHaveAttribute('data-left', 'false');
+  });
+});
+
+describe('the side a second panel opens on, by the way the page reads (inner#2466)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    { locale: 'en', room: 'both sides', at: [500, 800], left: false },
+    { locale: 'ar', room: 'both sides', at: [500, 800], left: true },
+    { locale: 'en', room: 'the right only', at: [100, 400], left: false },
+    { locale: 'ar', room: 'the right only', at: [100, 400], left: false },
+    { locale: 'en', room: 'the left only', at: [1000, 1300], left: true },
+    { locale: 'ar', room: 'the left only', at: [1000, 1300], left: true },
+    { locale: 'en', room: 'neither side', at: [100, 1300], left: false },
+    { locale: 'ar', room: 'neither side', at: [100, 1300], left: true },
+  ] as const)('in $locale, with room on $room', ({ locale, at: [from, to], left }) => {
+    setLocale(locale);
+    place(from, to, 1400);
+    render(<DirectionRegion dir='interface'><Probe openKey='voice' maxWidth={AUDIO} /></DirectionRegion>);
+    expect(screen.getByTestId('first')).toHaveAttribute('data-left', String(left));
   });
 });
 

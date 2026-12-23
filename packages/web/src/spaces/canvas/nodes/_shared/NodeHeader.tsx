@@ -126,10 +126,10 @@ export function NodeHeader({
           // width follows the content length (`field-sizing`) up to the cap.
           // `nodrag` lets a pointer press select text instead of dragging the
           // node (the input only renders while editing, so it's always safe).
-          // `-ms-1` cancels the offset of the `px-1` padding at the start so the text stays
+          // `-mx-1` cancels the offset of the `px-1` padding so the text stays
           // at the same x as the static span — entering edit must not shift the
           // name sideways (the fill still gets its breathing room from px-1).
-          className='nodrag -ms-1 min-w-[3rem] max-w-full rounded-content-xs border-0 bg-muted px-1 text-foreground outline-none [field-sizing:content]'
+          className='nodrag -mx-1 min-w-[3rem] max-w-full rounded-content-xs border-0 bg-muted px-1 text-foreground outline-none [field-sizing:content]'
         />
       ) : (
         <span

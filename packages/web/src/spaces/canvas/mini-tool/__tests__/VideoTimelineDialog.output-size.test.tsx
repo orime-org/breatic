@@ -14,6 +14,7 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLocale, t } from '@breatic/shared';
 import type { VideoPlanGrid, VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 const preview = vi.hoisted(() => ({ formats: [] as unknown[] }));
@@ -63,11 +64,12 @@ function draftOf(width: number, height: number): Draft {
  * @param width - The first clip's display width.
  * @param height - The first clip's display height.
  * @param transparent - Whether the first clip is transparent.
+ * @param grid - Both clips' grid.
  */
-function open(width: number, height: number, transparent: boolean): void {
+function open(width: number, height: number, transparent: boolean, grid = GRID): void {
   const formats = new Map([[CURRENT_INPUT, { width, height, transparent }], [PICKED_INPUT, { width: 640, height: 360, transparent: false }]]);
   render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><VideoTimelineDialog projectId='01000000-0000-4000-8000-000000000001' open onOpenChange={vi.fn()} draft={draftOf(width, height)} onChange={vi.fn()}
-    inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} disabled={false} onRun={vi.fn()} inputGrids={new Map([[CURRENT_INPUT, GRID], [PICKED_INPUT, GRID]])} inputFormats={formats} /></TooltipProvider></QueryClientProvider>);
+    inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} disabled={false} onRun={vi.fn()} inputGrids={new Map([[CURRENT_INPUT, grid], [PICKED_INPUT, grid]])} inputFormats={formats} /></TooltipProvider></QueryClientProvider>);
 }
 
 beforeEach(() => { preview.formats = []; });
@@ -92,5 +94,20 @@ describe('the transitions preview frame is the export output frame (§13.5; fram
     const dialog = screen.getByTestId('video-timeline-dialog');
     for (const line of lines) expect(dialog).toHaveTextContent(line);
     expect(setApart(dialog)).toEqual(expect.arrayContaining(lines));
+  });
+
+  it('writes its rate, lengths, limit and length box as German does (inner#2466)', () => {
+    setLocale('de');
+    open(1920, 1080, false);
+    const dialog = screen.getByTestId('video-timeline-dialog');
+    expect.soft(setApart(dialog)).toEqual(expect.arrayContaining(['1920 × 1080 · 30 fps · 7,50 s', '5,00 s', '4,00 s', '0,00 s → 4,00 s']));
+    expect.soft(screen.getByTestId('video-clip-overlap')).toHaveValue('0,5');
+    expect.soft(screen.getByTestId('video-clip-overlap-message')).toHaveTextContent(t('canvas.miniTool.videoUI.overlapLimit', { limit: '2,00 s' }));
+  });
+
+  it.each([['en', '29.97 fps'], ['de', '29,97 fps']])('writes a rate that is not whole as %s does (inner#2466)', (locale, rate) => {
+    setLocale(locale);
+    open(1920, 1080, false, { fps: { numerator: 30000, denominator: 1001 }, frameCount: 150 });
+    expect(screen.getByText(/1920 × 1080/)).toHaveTextContent(`1920 × 1080 · ${rate} · `);
   });
 });

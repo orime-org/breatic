@@ -364,6 +364,16 @@ describe('SceneLookSection', () => {
     expect(screen.getByText(t('spaces.threeD.look.emissionIntensity'))).toBeTruthy();
   });
 
+  it('writes the slider values and opens the tiling boxes as German does (inner#2466)', () => {
+    setLocale('de');
+    const parts = [{ ...PARTS[0]!, metalness: 1, roughness: 0.15, mapRepeat: [2.34567, 4] }, ...PARTS.slice(1)] as unknown as typeof PARTS;
+    renderSection({ selectedPart: '0', gesture: OPEN_GESTURE, parts });
+    const value = (testId: string): string | null | undefined => screen.getByTestId(testId).parentElement?.lastElementChild?.textContent;
+    expect.soft(['scene-look-gloss', 'scene-look-metalness', 'scene-look-transmission', 'scene-look-rotation'].map(value)).toEqual(['0,85', '1,00', '0,00', '30°']);
+    // The box holds the count as stored, however fine, so leaving it untouched moves nothing.
+    expect.soft(['scene-look-repeat-0', 'scene-look-repeat-1', 'scene-look-offset-0'].map((id) => screen.getByTestId<HTMLInputElement>(id).value)).toEqual(['2,34567', '4', '0,5']);
+  });
+
   it('writes the colour and glow values beside their swatches', () => {
     renderSection({ selectedPart: '1', gesture: OPEN_GESTURE, look: { 1: { color: '#3a7bd5' } } });
     const fields = screen.getByTestId('scene-look-part-fields');

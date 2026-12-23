@@ -195,6 +195,15 @@ describe('MiniToolPanel', () => {
     expect(width).toHaveValue('1600');
   });
 
+  it('takes a side typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    const props = mount({ spec: tool('image.crop'), params: { aspect: 'free', rect: null } });
+    const width = screen.getByTestId('mini-tool-rect-w');
+    fireEvent.change(width, { target: { value: '٥٠٠' } });
+    expect(width).toHaveValue('500');
+    fireEvent.blur(width);
+    expect(props.onParams).toHaveBeenLastCalledWith({ rect: { x: 0, y: 0, w: 500, h: 1000 } });
+  });
+
   // The upscale tool's size reads as tiers with the size each comes to.
   it('offers output sizes with their pixel size, holding back one that cannot be used', () => {
     const props = mount({
@@ -922,6 +931,12 @@ describe('the point on the waveform', () => {
     expect(reading).toHaveTextContent('01:20.0 / 01:40.0');
     expect(within(reading).getByText('01:20.0')).toHaveClass('text-foreground');
     expect(screen.getByText('Continue from')).toBeInTheDocument();
+  });
+
+  it('keeps a clock-style time as it is where a comma marks the decimals (inner#2466)', () => {
+    setLocale('de');
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80.5 }, source: AUDIO });
+    expect(screen.getByTestId('mini-tool-point-reading')).toHaveTextContent('01:20.5 / 01:40.0');
   });
 
   it('heads the lyrics box like the settings below it, and leaves a tool\'s plain prompt unheaded', () => {

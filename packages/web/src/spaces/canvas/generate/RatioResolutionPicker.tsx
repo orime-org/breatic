@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import type { ModelEntry } from '@breatic/shared';
 
+import { valuesLine } from '@web/lib/values-line';
 import { Button } from '@web/components/ui/button';
 import {
   Popover,
@@ -26,7 +27,7 @@ import {
 import { paramValues } from '@breatic/shared';
 import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
-import { modelControls, optionLabel, ownControlSummary, valuesLine } from '@web/spaces/canvas/generate/model-controls';
+import { modelControls, optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { SecondPanelFrame, SecondPanelRow, useSecondPanelSide } from '@web/spaces/canvas/generate/second-panel';
 

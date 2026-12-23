@@ -382,8 +382,10 @@ describe('a limit in the interface language', () => {
   }
 
   const STORED: [string, string][] = [['12.340000', '12.34'], ['25000.000000', '25000'], ['1.500000', '1.5'], ['1234567.890000', '1234567.89']];
+  /** The languages that write a comma before the decimals; a point in one of their boxes would be read back as a group mark. */
+  const COMMA: readonly string[] = ['de', 'fr', 'es', 'pt-BR', 'ru', 'uk', 'tr'];
 
-  it.each(INTERFACE_LOCALE_CODES.flatMap((locale) => STORED.map(([stored, shown]) => [locale, stored, shown] as const)))(
+  it.each(INTERFACE_LOCALE_CODES.flatMap((locale) => STORED.map(([stored, shown]) => [locale, stored, COMMA.includes(locale) ? shown.replace('.', ',') : shown] as const)))(
     'in %s opens a stored %s as %s, for the Studio and for a person, with nothing to save', async (locale, stored, shown) => {
       expect(await showIn(locale, stored)).toHaveValue(shown);
       expect(screen.getByRole('button', { name: t(`${CAP}.save`) })).toBeDisabled();
@@ -396,6 +398,20 @@ describe('a limit in the interface language', () => {
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put.mock.lastCall?.[0]).toBe('/studio/acme/members/u3/spend-limit');
     expect(Object.values(put.mock.lastCall?.[1] as object)).toEqual([credits]);
+  });
+
+  it('in German takes one more digit after an opened 12.34 as a third decimal, never as thousands', async () => {
+    const box = await showIn('de', '12.340000');
+    await userEvent.type(box, '5');
+    await userEvent.click(screen.getByRole('button', { name: t(`${CAP}.save`) }));
+    expect(put).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes an amount typed with an Arabic keyboard\'s digits', async () => {
+    await retype(await showIn('ar'), '١٢٥٫٥');
+    await userEvent.click(screen.getByRole('button', { name: t(`${CAP}.save`) }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/studio/acme/spend-limits', { studioMonthly: 125.5, memberDefault: 300 }));
   });
 
   const TYPED: [string, string, number][] = [

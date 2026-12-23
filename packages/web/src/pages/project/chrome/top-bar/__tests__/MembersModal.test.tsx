@@ -43,6 +43,7 @@ import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { toast } from '@web/lib/toast';
 import { ownDirection, setApart } from '@web/test-utils/own-direction';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 /**
  * Render the modal inside a fresh QueryClientProvider. The modal invalidates
@@ -186,6 +187,14 @@ describe('MembersModal', () => {
     const confirm = screen.getByTestId('members-modal-remove-confirm');
     expect(confirm).toHaveTextContent('ليلى will lose access to this project. This cannot be undone.');
     expect(setApart(confirm)).toEqual(['ليلى']);
+  });
+
+  it('cuts a long name and address at their end (inner#2466)', () => {
+    act(() => {
+      useUIStore.getState().setActiveOverlayId('members-modal');
+    });
+    renderModal(<MembersModal projectId='p1' members={REAL_MEMBERS} />);
+    for (const words of ['Real Editor', 'b@e.com']) expectCutAtItsEnd(screen.getByText(words));
   });
 
   it('owner row has Owner label, non-owner rows have role select', () => {

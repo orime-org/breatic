@@ -529,7 +529,7 @@ const InviteCandidateRow = React.memo(function InviteCandidateRow({
           ) : (
             <>
               <div dir='auto' className='truncate text-sm font-semibold'>{name}</div>
-              <div className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
+              <div dir='ltr' className='truncate text-xs text-muted-foreground group-hover/row:text-row-foreground-muted'>{email}</div>
             </>
           )}
         </div>
@@ -592,7 +592,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
           >
             <div dir='auto' className='truncate text-sm font-semibold'>{name}</div>
             {invitation.awaitingSignup ? null : (
-              <div className='truncate text-xs text-muted-foreground'>{invitation.email}</div>
+              <div dir='ltr' className='truncate text-xs text-muted-foreground'>{invitation.email}</div>
             )}
           </div>
         </TooltipTrigger>

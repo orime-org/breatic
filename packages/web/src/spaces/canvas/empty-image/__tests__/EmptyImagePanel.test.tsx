@@ -70,6 +70,17 @@ describe('EmptyImagePanel', () => {
     );
   });
 
+  it('takes a size typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    const onExecute = vi.fn();
+    render(<EmptyImagePanel onExecute={onExecute} onExit={() => {}} />);
+    fireEvent.change(screen.getByTestId('empty-image-width'), { target: { value: '٨٠٠' } });
+    fireEvent.change(screen.getByTestId('empty-image-height'), { target: { value: '۶۰۰' } });
+    expect(screen.getByTestId('empty-image-width')).toHaveValue('800');
+    expect(screen.getByTestId('empty-image-height')).toHaveValue('600');
+    fireEvent.click(screen.getByTestId('empty-image-execute'));
+    expect(onExecute).toHaveBeenCalledWith(expect.objectContaining({ width: 800, height: 600 }));
+  });
+
   it('an empty field on execute falls back to the default (blur-independent)', () => {
     const onExecute = vi.fn();
     render(<EmptyImagePanel onExecute={onExecute} onExit={() => {}} />);

@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { getLocale } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Input } from '@web/components/ui/input';
 import { parseDecimal } from '@web/lib/parse-decimal';
 
@@ -50,7 +51,7 @@ export interface NumericProps {
  */
 export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   const { value: persisted, testId, onInvalidChange } = props;
-  const [text, setText] = React.useState(String(props.value));
+  const [text, setText] = React.useState(formatDecimal(props.value));
   const written = React.useRef(props.value);
   const onChange = React.useRef(props.onChange);
   onChange.current = props.onChange;
@@ -69,7 +70,7 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   React.useEffect(() => {
     if (persisted !== written.current) {
       written.current = persisted;
-      setText(String(persisted));
+      setText(formatDecimal(persisted));
     }
   }, [persisted]);
   // Reported under the field's current key whenever the shown text, a limit or the key changes, so a row that moves to

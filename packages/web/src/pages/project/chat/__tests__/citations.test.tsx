@@ -21,6 +21,7 @@ import userEvent from '@testing-library/user-event';
 
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import type { ChatSource } from '@web/pages/project/chat/types';
+import { ownDirection } from '@web/test-utils/own-direction';
 
 /**
  * A source, as the panel holds it.
@@ -255,6 +256,15 @@ describe('the line at the foot of the reply', () => {
     expect(rows[0]).toHaveTextContent('1');
     expect(rows[0]).toHaveTextContent('Page 1');
     expect(rows[0]).toHaveTextContent('https://s1.example/page');
+  });
+
+  it('reads each title and address in its own direction (inner#2466)', async () => {
+    const one = { ...source(1), title: 'مرحبا بالعالم' };
+    render(<MessageBubble message={{ id: 'm', role: 'assistant', content: 'answer', sources: [one] }} />);
+    await userEvent.click(screen.getByTestId('turn-sources'));
+
+    const row = screen.getByTestId('source-box-row');
+    for (const words of [one.title, one.url]) expect.soft(ownDirection(row, words), words).toEqual({ dir: 'auto', from: words });
   });
 
   it('draws its own focus ring on each row of the box', async () => {

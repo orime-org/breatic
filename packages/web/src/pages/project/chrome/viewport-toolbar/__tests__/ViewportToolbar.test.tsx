@@ -4,6 +4,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { setLocale } from '@breatic/shared';
 
 import { ViewportToolbar } from '@web/pages/project/chrome/viewport-toolbar/ViewportToolbar';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -114,6 +115,30 @@ describe('ViewportToolbar', () => {
     await user.clear(input);
     await user.type(input, '150{Enter}');
     expect(handlers.onZoomChange).toHaveBeenCalledWith(1.5);
+  });
+
+  it('custom input takes an Arabic keyboard\'s digits (inner#2466)', async () => {
+    const user = userEvent.setup();
+    const handlers = setup();
+    await user.click(screen.getByTestId('zoom-readout-trigger'));
+    const input = await screen.findByTestId('zoom-custom-input');
+    await user.clear(input);
+    await user.type(input, '١٥٠');
+    expect(input).toHaveValue('150');
+    await user.type(input, '{Enter}');
+    expect(handlers.onZoomChange).toHaveBeenCalledExactlyOnceWith(1.5);
+  });
+
+  it('custom input reads a decimal as the interface language writes it (inner#2466)', async () => {
+    setLocale('de');
+    const user = userEvent.setup();
+    const handlers = setup();
+    await user.click(screen.getByTestId('zoom-readout-trigger'));
+    const input = await screen.findByTestId('zoom-custom-input');
+    await user.clear(input);
+    await user.type(input, '33,3{Enter}');
+    expect(handlers.onZoomChange).toHaveBeenCalledTimes(1);
+    expect(handlers.onZoomChange.mock.calls[0]![0]).toBeCloseTo(0.333, 6);
   });
 
   it('custom input clamps to [10%, 800%]', async () => {

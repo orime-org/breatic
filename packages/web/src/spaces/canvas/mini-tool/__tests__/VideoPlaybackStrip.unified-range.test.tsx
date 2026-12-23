@@ -10,7 +10,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { setLocale, t } from '@breatic/shared';
-import { PlaybackStrip } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
+import { PlaybackStrip, secondsLabel } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
@@ -96,6 +96,15 @@ describe('PlaybackStrip on a right-to-left page', () => {
     expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · \u20681.25 s\u2069`);
     rerender(<PlaybackStrip background={null} duration={10} presentedTime={1.25} range={{ start: 2, end: 6 }} rangeLabel='المدة' />);
     expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent('المدة · \u20684.00 s\u2069');
+  });
+});
+
+describe('the strip\'s times in the interface language (inner#2466)', () => {
+  it.each([['en', '1.50 s', '0.00 s'], ['de', '1,50 s', '0,00 s']])('writes two decimals as %s does', (locale, time, start) => {
+    setLocale(locale);
+    expect([secondsLabel(1.5), secondsLabel(-0.001), secondsLabel(0)]).toEqual([time, start, start]);
+    render(<PlaybackStrip background={null} duration={10} presentedTime={1.5} />);
+    expect(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · ${time}`);
   });
 });
 

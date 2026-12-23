@@ -5,6 +5,7 @@ import * as React from 'react';
 import { ArrowLeftRight, Film } from 'lucide-react';
 import type { FrameRate } from '@breatic/shared';
 import { clampTransitions, clipFrameOnOutput, planVideoTimeline, transitionDurationBounds, transitionOutputSize, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -73,7 +74,7 @@ const PLACEMENT = { magnet: false, linkage: false };
  * @throws {never} Never.
  */
 function fpsText(fps: FrameRate): string {
-  return String(Number((fps.numerator / fps.denominator).toFixed(2)));
+  return formatDecimal(fps.numerator / fps.denominator, 2);
 }
 
 /**
@@ -229,7 +230,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
   }
   const outputFps = first === undefined ? undefined : grids.get(first.inputId)?.fps;
   const compositionText = [`${format.width} × ${format.height}`, outputFps === undefined ? null : `${fpsText(outputFps)} fps`,
-    value === null ? null : `${gridSeconds(value.timeline, value.timeline.frameCount).toFixed(2)} s`].filter((part) => part !== null).join(' · ');
+    value === null ? null : `${formatDecimal(gridSeconds(value.timeline, value.timeline.frameCount), 2, 2)} s`].filter((part) => part !== null).join(' · ');
   const clipGrid = clip === undefined ? undefined : grids.get(clip.inputId);
   return <div className='grid min-h-0 flex-1 grid-rows-[minmax(240px,1fr)_auto_auto]'>
     <div className='grid min-h-0 grid-cols-[minmax(0,1fr)_232px] border-y border-border'>
@@ -244,9 +245,9 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
           {clip === undefined ? <p className='p-3 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.selectedClipEmpty')}</p> : <div className='grid min-w-0 gap-3 p-3'>
             <label className='grid min-w-0 gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.selectedClip')}<Select value={clip.clipId} onValueChange={setSelected}><SelectTrigger className={SELECT_CLASS}><SelectValue /></SelectTrigger><SelectContent>{clips.map((item, index) => <SelectItem key={item.clipId} value={item.clipId}>{index + 1} · {inputNames.get(item.inputId)}</SelectItem>)}</SelectContent></Select></label>
             {clipGrid === undefined ? null : <div data-testid='video-clip-lengths' className='grid gap-1 text-xs tabular-nums text-muted-foreground'>
-              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: <bdi>{gridSeconds(clipGrid, clipGrid.frameCount).toFixed(2)} s</bdi></span>
-              <span>{t('canvas.miniTool.videoUI.clipDuration')}: <bdi>{gridSeconds(clipGrid, clip.out - clip.in).toFixed(2)} s</bdi></span>
-              <span><bdi>{gridSeconds(clipGrid, clip.in).toFixed(2)} s → {gridSeconds(clipGrid, clip.out).toFixed(2)} s</bdi></span>
+              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: <bdi>{formatDecimal(gridSeconds(clipGrid, clipGrid.frameCount), 2, 2)} s</bdi></span>
+              <span>{t('canvas.miniTool.videoUI.clipDuration')}: <bdi>{formatDecimal(gridSeconds(clipGrid, clip.out - clip.in), 2, 2)} s</bdi></span>
+              <span><bdi>{formatDecimal(gridSeconds(clipGrid, clip.in), 2, 2)} s → {formatDecimal(gridSeconds(clipGrid, clip.out), 2, 2)} s</bdi></span>
             </div>}
           </div>}
           <h3 className='border-y border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.transitionBetween')}</h3>

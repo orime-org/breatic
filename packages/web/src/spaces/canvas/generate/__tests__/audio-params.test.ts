@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect } from 'vitest';
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import {
   audioParamControls,
@@ -217,6 +217,12 @@ describe('formatAudioParam — a value reads in its own unit', () => {
     expect(formatAudioParam('volume', 0.5, t)).toBe('0.50x');
   });
 
+  it('writes the decimals as German does (inner#2466)', () => {
+    setLocale('de');
+    expect([formatAudioParam('stability', 0.5, t), formatAudioParam('similarity', 0.75, t), formatAudioParam('speed', 1.25, t), formatAudioParam('volume', 1, t), formatAudioParam('duration', 2.5, t)])
+      .toEqual(['0,50', '0,75', '1,25x', '1,00x', '2,5 秒']);
+  });
+
   it('falls back to the bare number for a param it does not know', () => {
     expect(formatAudioParam('latency_mode', 2, t)).toBe('2');
   });
@@ -243,7 +249,7 @@ describe('formatAudioParam — a value reads in its own unit', () => {
     };
     formatAudioParam('duration', 30, spy);
     expect(calls).toEqual([
-      { key: 'canvas.generatePanel.sfxDurationSeconds', params: { n: 30 } },
+      { key: 'canvas.generatePanel.sfxDurationSeconds', params: { n: '30' } },
     ]);
   });
 });

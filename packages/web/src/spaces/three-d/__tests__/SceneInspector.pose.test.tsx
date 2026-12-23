@@ -258,6 +258,29 @@ describe('a number typed in the interface language', () => {
     expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
   });
 
+  it.each([['en', ['1.5', '-0.25', '0'], ['1', '0.3333', '1']], ['de', ['1,5', '-0,25', '0'], ['1', '0,3333', '1']]] as const)('opens the boxes as %s writes them and leaves an untouched one alone', (locale, position, scale) => {
+    setLocale(locale);
+    const { doc, session } = setup();
+    act(() => { applySceneCommand(doc, { type: 'patch', patches: [{ id: ID, position: [1.5, -0.25, 0], scale: [1, 1 / 3, 1] }] }, Symbol('fixture'), true, NAME); });
+    const boxes = (legend: string): HTMLInputElement[] => within(screen.getByRole('group', { name: legend })).getAllByRole('textbox') as HTMLInputElement[];
+    expect(boxes(t('spaces.threeD.position')).map((box) => box.value)).toEqual(position);
+    expect(boxes(t('spaces.threeD.scale')).map((box) => box.value)).toEqual(scale);
+    const execute = vi.spyOn(session, 'execute');
+    for (const box of [...boxes(t('spaces.threeD.position')), ...boxes(t('spaces.threeD.scale'))]) {
+      fireEvent.focus(box);
+      fireEvent.keyDown(box, { key: 'Enter' });
+    }
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('takes a number typed with an Arabic keyboard\'s digits', () => {
+    setLocale('ar');
+    const { doc } = setup();
+    enter(t('spaces.threeD.position'), 'X', '-١٫٥');
+    expect(stored(doc).position).toEqual([-1.5, 0, 0]);
+    expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
+  });
+
   it('takes no comma in English, keeps it in its box and says so', () => {
     const { doc } = setup();
     enter(t('spaces.threeD.position'), 'X', '1,5');

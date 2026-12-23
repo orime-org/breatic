@@ -101,7 +101,7 @@ export const ChatReference = Node.create<ChatReferenceOptions>({
         'data-testid': 'chat-reference',
         class: REFERENCE_BLOCK_CLASS,
       },
-      ['span', { class: 'truncate' }, String(node.attrs[CHAT_REFERENCE_LABEL_ATTR] ?? '')],
+      ['span', { class: 'truncate', dir: 'auto' }, String(node.attrs[CHAT_REFERENCE_LABEL_ATTR] ?? '')],
     ];
   },
 

@@ -12,7 +12,8 @@ import type { useTranslation } from '@web/i18n/use-translation';
 import { formatCredits, setLocale, t as sharedT } from '@breatic/shared';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 import type { LocaleTag } from '@web/test-utils/locale-catalogs';
-import { setApart } from '@web/test-utils/own-direction';
+import { ownDirection, setApart } from '@web/test-utils/own-direction';
+import { rowBoxWith, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 /** A fake `t()` that interpolates `{name}` placeholders from a template map. */
 function fakeT(
@@ -81,6 +82,25 @@ describe('notificationHeadline', () => {
     expect(actorLink).toHaveAttribute('rel', 'noopener noreferrer');
     expect(projLink).toHaveAttribute('target', '_blank');
     expect(projLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  // A side class on an element with a direction of its own follows that direction: in Arabic the space went to the handle's far side.
+  it('keeps the space between a name and its handle on the row, not on the handle (inner#2466)', () => {
+    const n = makeNotification({ type: 'studio.invite_request', payload: { inviterUserId: 'u-bo', studioId: 's-design' } });
+    const resolved = {
+      users: { 'u-bo': { slug: 'bo-h', name: 'Bo', deleted: false } },
+      studios: { 's-design': { slug: 'design-team', name: 'Design Team', deleted: false } },
+      projects: {},
+    };
+    render(<MemoryRouter>{notificationHeadline(n, resolved, t)}</MemoryRouter>);
+
+    const link = screen.getByRole('link', { name: /Bo/ });
+    expect.soft(sidesTurnedByWords(link)).toEqual([]);
+    expect.soft(ownDirection(link, 'Bo').from).toBe('Bo');
+    const handle = [...link.querySelectorAll<HTMLElement>('[dir=\'ltr\']')].find((one) => one.textContent === '@bo-h');
+    expect(handle, 'the handle reads left to right').toBeDefined();
+    const spaced = rowBoxWith(handle!, /^(?:ms|ps|gap|gap-x)-/) ?? [...link.children].find((one) => rowBoxWith(one, /^(?:me|pe)-/) !== null);
+    expect(spaced, 'a space between the two').toBeDefined();
   });
 
   it('renders the studio entity link for a studio invite', () => {

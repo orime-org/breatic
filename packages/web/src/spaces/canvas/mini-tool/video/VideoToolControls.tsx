@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { useVideoFrameThumbnails } from '@web/spaces/canvas/mini-tool/video/use-video-frame-thumbnails';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 import { Skeleton } from '@web/components/ui/skeleton';
@@ -192,7 +193,7 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
   // Cut off drops what lies past the video's end, so a dialogue starting there would never be heard.
   const startEnd = draft.params.syncMode === 'cut_off' ? props.videoEnd : undefined;
   // The field ends before the video does and takes whole hundredths, so the last start it takes is the hundredth below the end.
-  const lastStart = startEnd === undefined ? undefined : ((Math.ceil(startEnd * 100 - 1e-9) - 1) / 100).toFixed(2);
+  const lastStart = startEnd === undefined ? undefined : formatDecimal((Math.ceil(startEnd * 100 - 1e-9) - 1) / 100, 2, 2);
   // The start fields whose text is no time a dialogue can start at, each said under its own row (demo DialogueStartTime), by
   // whether it lies past the video's end.
   const [invalidStarts, setInvalidStarts] = React.useState<ReadonlyMap<string, boolean>>(new Map());
@@ -298,7 +299,7 @@ function TransitionsInput(props: VideoToolControlsProps): React.JSX.Element {
       const clipInput = draft.inputs.find((item) => item.inputId === clip.inputId);
       const cover = clipInput?.cover ?? props.inputCovers?.get(clip.inputId);
       const grid = props.inputGrids?.get(clip.inputId);
-      return <div key={clip.clipId} data-testid='video-timeline-clip-summary' className='flex items-center gap-2 rounded-chrome border border-border p-2 text-xs'>{cover === undefined ? <span className='flex h-8 w-14 shrink-0 items-center justify-center'><Film className='size-4 text-muted-foreground' aria-hidden='true' /></span> : <PreviewImg src={cover} alt='' className='h-8 w-14 shrink-0 rounded-content-xs object-cover' />}<span className='shrink-0'>{index + 1} ·</span><span dir='auto' className='min-w-0 flex-1 truncate'>{names.get(clip.inputId) ?? t('canvas.miniTool.videoUI.video')}</span>{grid === undefined ? null : <bdi className='shrink-0 tabular-nums text-muted-foreground'>{((clip.out - clip.in) * grid.fps.denominator / grid.fps.numerator).toFixed(2)} s</bdi>}</div>;
+      return <div key={clip.clipId} data-testid='video-timeline-clip-summary' className='flex items-center gap-2 rounded-chrome border border-border p-2 text-xs'>{cover === undefined ? <span className='flex h-8 w-14 shrink-0 items-center justify-center'><Film className='size-4 text-muted-foreground' aria-hidden='true' /></span> : <PreviewImg src={cover} alt='' className='h-8 w-14 shrink-0 rounded-content-xs object-cover' />}<span className='shrink-0'>{index + 1} ·</span><span dir='auto' className='min-w-0 flex-1 truncate'>{names.get(clip.inputId) ?? t('canvas.miniTool.videoUI.video')}</span>{grid === undefined ? null : <bdi className='shrink-0 tabular-nums text-muted-foreground'>{formatDecimal((clip.out - clip.in) * grid.fps.denominator / grid.fps.numerator, 2, 2)} s</bdi>}</div>;
     })}</div>
     {input === undefined || props.onEditTimeline === undefined ? null : <Button variant='outline' size='sm' onClick={props.onEditTimeline}>{t('canvas.miniTool.videoUI.editTimeline')}</Button>}</>;
 }
@@ -787,7 +788,7 @@ function VideoFrameCardRow(props: FrameCardsProps): React.JSX.Element {
     const image = decoded.frames.find((item) => item.frameIndex === frameIndex);
     const start = gridSeconds(props.grid, frameIndex);
     // A jump to a frame seeks its midpoint (frames-split §4.3).
-    return <Button key={frameIndex} variant={null} size={null} className='grid w-full min-w-0 items-stretch justify-stretch overflow-hidden rounded-chrome border border-border text-start' onClick={() => props.onSeek?.(frameMidpointSeconds(frameIndex, props.grid.fps))}><span className='relative block w-full bg-muted' style={{ aspectRatio: props.aspect }}>{image === undefined ? <Skeleton className='absolute inset-0 size-full' /> : <img src={image.url} alt='' data-frame-time={start} className='absolute inset-0 size-full object-contain object-center' />}</span><span className='px-2 py-1 text-xs tabular-nums'><bdi>{start.toFixed(3)} s</bdi></span></Button>;
+    return <Button key={frameIndex} variant={null} size={null} className='grid w-full min-w-0 items-stretch justify-stretch overflow-hidden rounded-chrome border border-border text-start' onClick={() => props.onSeek?.(frameMidpointSeconds(frameIndex, props.grid.fps))}><span className='relative block w-full bg-muted' style={{ aspectRatio: props.aspect }}>{image === undefined ? <Skeleton className='absolute inset-0 size-full' /> : <img src={image.url} alt='' data-frame-time={start} className='absolute inset-0 size-full object-contain object-center' />}</span><span className='px-2 py-1 text-xs tabular-nums'><bdi>{formatDecimal(start, 3, 3)} s</bdi></span></Button>;
   })}</div>{decoded.status === 'failed' ? <div className='flex items-center justify-center gap-2 text-xs text-status-error-foreground'><span>{t('canvas.miniTool.videoUI.mediaError')}</span><Button variant='outline' size='compact' onClick={() => setRetry((value) => value + 1)}>{t('canvas.miniTool.videoUI.retryPreview')}</Button></div> : null}</div>;
 }
 

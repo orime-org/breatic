@@ -673,6 +673,37 @@ describe('TimelineClipProperties position and size (breatic#1410)', () => {
     act(() => { setLocale('en'); });
   });
 
+  it('takes a position typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    act(() => { setLocale('ar'); });
+    const onCommit = showPlaced();
+    typeAndEnter('timeline-clip-x', '١٩٫٢');
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameX: 0.01 }));
+  });
+
+  // A field that opened with a point beside notes written with a comma asked a German for the wrong mark.
+  it('opens the fields as the language writes them, and a Viewer reads the same (inner#2466)', () => {
+    act(() => { setLocale('de'); });
+    const shown = ['100', '-51', '33,3', '25,7', '12,3'];
+    const onCommit = showPlaced();
+    expect(FIELDS.map(fieldText)).toEqual(shown);
+    for (const field of FIELDS) fireEvent.keyDown(screen.getByTestId(field), { key: 'Enter' });
+    expect(onCommit).not.toHaveBeenCalled();
+    cleanup();
+    showPlaced(PLACED, true);
+    expect(FIELDS.map((field) => screen.getByTestId(field).textContent)).toEqual(shown);
+  });
+
+  // Arabic writes a mark that shows nothing before the minus; the field holds it, and the text still reads as its number.
+  it('commits an Arabic field with its minus kept', () => {
+    act(() => { setLocale('ar'); });
+    const onCommit = showPlaced();
+    const box = screen.getByTestId<HTMLInputElement>('timeline-clip-y');
+    fireEvent.change(box, { target: { value: `${box.value}2` } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    // -512 / 1080
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameY: -0.47407 }));
+  });
+
   it('takes a decimal comma in German, where a comma in English is no number (inner#2466)', () => {
     act(() => { setLocale('de'); });
     const inGerman = showPlaced();

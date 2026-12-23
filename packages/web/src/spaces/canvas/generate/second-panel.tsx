@@ -4,6 +4,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import * as React from 'react';
 
+import { useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { cn } from '@web/lib/utils';
 
@@ -16,11 +17,11 @@ const WINDOW_SHARE = 0.88;
 /**
  * Which side a popover's second panel opens on (#2156 design §16.1, #2254).
  *
- * The second panel opens to the right of the first; when the first sits near
- * the right edge and there is no room there, it opens to the left instead,
- * rather than being cut off by the window. The side is measured each time a
- * different second panel opens, because the first panel follows the canvas
- * and can have moved since the last one.
+ * The second panel opens on the side the interface reads towards, the right of
+ * the first or the left in a right-to-left language; when there is room only
+ * on the other side it opens there, rather than being cut off by the window.
+ * The side is measured each time a different second panel opens, because the
+ * first panel follows the canvas and can have moved since the last one.
  * @param openKey - Which second panel is open, or null when none is.
  * @param maxWidth - The second panel's widest width in pixels, as given to `SecondPanelFrame`.
  * @returns A ref for the first panel, and whether the second opens on the left.
@@ -30,14 +31,17 @@ export function useSecondPanelSide(
   maxWidth: number,
 ): [React.RefObject<HTMLDivElement | null>, boolean] {
   const firstPanelRef = React.useRef<HTMLDivElement>(null);
-  const [onLeft, setOnLeft] = React.useState(false);
+  const rtl = useInterfaceDirection() === 'rtl';
+  const [onLeft, setOnLeft] = React.useState(rtl);
   React.useLayoutEffect(() => {
     const el = firstPanelRef.current;
     if (openKey === null || !el) return;
     const box = el.getBoundingClientRect();
     const span = Math.min(maxWidth, window.innerWidth * WINDOW_SHARE) + GAP_PX;
-    setOnLeft(box.right + span > window.innerWidth && box.left >= span);
-  }, [openKey, maxWidth]);
+    const left = box.left >= span;
+    const right = box.right + span <= window.innerWidth;
+    setOnLeft(rtl ? left || !right : left && !right);
+  }, [openKey, maxWidth, rtl]);
   return [firstPanelRef, onLeft];
 }
 

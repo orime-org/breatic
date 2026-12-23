@@ -430,3 +430,15 @@ describe('a range around zero, and a factor', () => {
     expect(screen.getByTestId('generate-param-upscale_factor-value')).toHaveTextContent('2.5x');
   });
 });
+
+// inner#2466: an integer box wrote an Arabic keyboard's digits as words, which its rule then refused.
+it('writes an integer typed with an Arabic keyboard\'s digits as that number', () => {
+  const onChange = vi.fn();
+  render(
+    <TooltipProvider>
+      <ModelParamControls model={model({ seed: { description: '', default: null, type: 'integer', fill: 'panel' } })} mode='' value={{ seed: null }} onChange={onChange} controls={[{ kind: 'integer', name: 'seed' }]} />
+    </TooltipProvider>,
+  );
+  fireEvent.change(screen.getByTestId('generate-param-seed-input'), { target: { value: '٤٢' } });
+  expect(onChange).toHaveBeenLastCalledWith({ seed: 42 });
+});

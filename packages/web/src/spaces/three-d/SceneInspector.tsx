@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { Euler, Quaternion } from 'three';
 import { SceneObjectValuesSchema, getLocale, isSceneLight, isSceneModelFile, type SceneImportLimits, type SceneLook, type SceneObject } from '@breatic/shared';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { parseDecimal } from '@web/lib/parse-decimal';
 import { withNames } from '@web/lib/slotted-text';
 import type { SceneEditorProps } from '@web/spaces/three-d/SceneEditor';
@@ -83,7 +84,17 @@ const PoseSection = React.memo(function PoseSection({ objectId, state, mutable, 
  * @throws {never} Never.
  */
 function numberText(value: number): string {
-  return String(Number(value.toFixed(4)));
+  return formatDecimal(value, 4);
+}
+
+/**
+ * Several numbers on one line, a semicolon between them where the interface
+ * language writes its decimals with a comma.
+ * @param values - The numbers.
+ * @returns The line.
+ */
+function listed(values: readonly number[]): string {
+  return values.map(numberText).join(formatDecimal(0.5).includes(',') ? '; ' : ', ');
 }
 
 /**
@@ -203,7 +214,7 @@ export const SceneInspector = React.memo(function SceneInspector({ session, snap
         showing={look.pictures.get(object.id)?.shown ?? NO_PICTURES} fieldDrafts={fieldDrafts} onFieldDraftChange={onFieldDraftChange} /> : null}
       {skeleton ? <PoseSection objectId={object.id} state={skeleton} mutable={mutable} session={session}
         jointMode={jointMode} onJointModeChange={onJointModeChange} /> : null}</> : <><p className='text-xs font-medium'>{t('spaces.threeD.selectedCount', { count: selected.length })}</p><p className='text-xs text-muted-foreground'>{t('spaces.threeD.multiTransform')}</p>
-        {(['position', 'rotation', 'scale'] as const).map((field) => <p key={field} className='text-xs'>{geometryLabels[field]}: {geometries.every((item) => JSON.stringify(item[field]) === JSON.stringify(geometries[0]?.[field])) ? <bdi>{geometries[0]?.[field].map(numberText).join(', ')}</bdi> : t('spaces.threeD.mixed')}</p>)}</>}
+        {(['position', 'rotation', 'scale'] as const).map((field) => <p key={field} className='text-xs'>{geometryLabels[field]}: {geometries.every((item) => JSON.stringify(item[field]) === JSON.stringify(geometries[0]?.[field])) ? <bdi>{listed(geometries[0]?.[field] ?? [])}</bdi> : t('spaces.threeD.mixed')}</p>)}</>}
     </>}
     {namedPeers.map((peer) => <p key={peer.clientId} className={cn('text-xs', peer.selectedIds.length === 0 && 'hidden')} style={{ color: peer.color }}>{withNames(t, 'spaces.threeD.peerSelection', { name: peer.name, count: peer.selectedIds.length })}</p>)}
   </div>;

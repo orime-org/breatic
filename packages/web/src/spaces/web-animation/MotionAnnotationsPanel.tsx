@@ -140,7 +140,7 @@ export const MotionAnnotationsPanel = React.memo(function MotionAnnotationsPanel
         : groups.map((group) => {
           const row = rowOf(group.executionId);
           return <section key={group.executionId}>
-            <h4 className='truncate px-3 pb-1 pt-2.5 text-2xs font-medium text-muted-foreground'>{row === undefined ? t('spaces.webAnimation.unlistedResult') : webAnimationTitle(row, t)}</h4>
+            <h4 dir='auto' className='truncate px-3 pb-1 pt-2.5 text-2xs font-medium text-muted-foreground'>{row === undefined ? t('spaces.webAnimation.unlistedResult') : webAnimationTitle(row, t)}</h4>
             {group.threads.map((item) => <AnnotationItem key={item.id} item={item} author={profiles.get(item.thread.comments[0]?.userId ?? '')?.name ?? null}
               active={item.id === activeThreadId} onOpen={onOpen} />)}
             {sending.filter((item) => item.anchor.executionId === group.executionId).map((item) => <SendingItem key={item.id} item={item} active={item.id === activeThreadId} onOpen={onOpen} />)}

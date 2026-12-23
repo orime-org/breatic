@@ -142,7 +142,7 @@ function PreviewLine({
 }): React.JSX.Element {
   const line = usePromptPreviewLine(fragment);
   return (
-    <span className={cn('min-w-0 truncate text-xs', line === '' ? 'text-muted-foreground' : 'text-foreground/80')}>
+    <span dir={line === '' ? undefined : 'auto'} className={cn('min-w-0 truncate text-xs', line === '' ? 'text-muted-foreground' : 'text-foreground/80')}>
       {line === '' ? placeholder : line}
     </span>
   );

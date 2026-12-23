@@ -23,7 +23,7 @@ vi.mock('@web/data/api/request', async (importOriginal) => {
   return { ...actual, apiGet: vi.fn() };
 });
 
-import { t, type ModelCatalog } from '@breatic/shared';
+import { setLocale, t, type ModelCatalog } from '@breatic/shared';
 import type { MiniToolSlotValue } from '@breatic/shared/mini-tools';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -228,6 +228,14 @@ describe('the join panel (inner#1825 §6.5)', () => {
     expect(screen.getByTestId('join-total')).toHaveTextContent(t('canvas.miniTool.panel.joinTotal', { seconds: '21.8' }));
     act(() => session().fillMiniToolSlot('clips', { url: 'https://cdn/d.mp3', nodeId: 'd', name: 'D' } as MiniToolSlotValue, true));
     expect(screen.queryByTestId('join-total')).toBeNull();
+  });
+
+  it.each([['en', '21.7', '1.8', '3.7'], ['de', '21,7', '1,8', '3,7']])('writes its lengths as %s does (inner#2466)', (locale, seconds, cap, shortest) => {
+    setLocale(locale);
+    session().openJoinPanel('audio.join', [clip('a', 10), clip('b', 3.7), clip('c', 8)]);
+    mount();
+    expect.soft(screen.getByTestId('join-total').textContent).toBe(t('canvas.miniTool.panel.joinTotal', { seconds }));
+    expect.soft(screen.getByTestId('join-crossfade-cap').textContent).toBe(t('canvas.miniTool.panel.joinCrossfadeCap', { cap, shortest }));
   });
 
   it('sends the list’s first clip as the source and the rest as clips, so reordering changes the source', () => {

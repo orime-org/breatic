@@ -21,8 +21,6 @@ import {
   CAMERA_ANGLE_GRID,
   appliesInMode,
   gateHolds,
-  getLocale,
-  isolate,
   nearestCameraAngle,
   resolveParams,
   type AngleGrid,
@@ -38,15 +36,6 @@ import {
 import type { AngleParams } from '@web/spaces/canvas/generate/angle-spheres';
 import type { ParamOption } from '@web/spaces/canvas/generate/ParamOptionGroup';
 import type { SliderStop } from '@web/spaces/canvas/generate/ParamSliderRow';
-
-/**
- * Values on one line, as a settings button and its tooltip write them.
- * @param parts - The values; one that is missing or empty is left out.
- * @returns The line, each value in one piece, or an empty string.
- */
-export function valuesLine(parts: readonly (string | undefined)[]): string {
-  return parts.flatMap((part) => (part === undefined || part === '' ? [] : [isolate(part, getLocale())])).join(' · ');
-}
 
 /** One field of a list editor's row. */
 export type ItemFieldControl =

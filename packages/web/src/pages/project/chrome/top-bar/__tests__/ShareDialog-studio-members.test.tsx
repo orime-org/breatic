@@ -18,6 +18,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useUIStore } from '@web/stores';
 import { ApiException } from '@web/data/api/types';
 import type { Member } from '@web/data/api/members';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const PID = '11111111-1111-4111-8111-111111111111';
 const SLUG = 'lumen';
@@ -96,6 +97,12 @@ describe('ShareDialog — Studio member list', () => {
       expect(within(row(m.userId)).getByText(m.name)).toBeInTheDocument();
       expect(within(row(m.userId)).getByText(m.email)).toBeInTheDocument();
     }
+  });
+
+  it('cuts a long name and address at their end (inner#2466)', async () => {
+    setup();
+    await screen.findByTestId('share-candidate-u-zhou');
+    for (const words of [ZHOU.name, ZHOU.email]) expectCutAtItsEnd(within(row(ZHOU.userId)).getByText(words));
   });
 
   it('marks Project members and invited people and does not let them be picked', async () => {

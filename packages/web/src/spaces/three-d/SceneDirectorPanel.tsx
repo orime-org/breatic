@@ -8,6 +8,7 @@ import {
   SCENE_AMBIENT_INTENSITY_MAX, SCENE_LIGHT_TYPES, compareDirectorRecords, isSceneCamera, isSceneLight,
   type SceneCameraObject, type SceneLightObject, type SceneLightType,
 } from '@breatic/shared';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { Skeleton } from '@web/components/ui/skeleton';
@@ -105,7 +106,7 @@ const MonitorCard = React.memo(function MonitorCard({ camera, active, canEdit, s
     <div className={DIRECTOR_ROW}>
       <span className='grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-2xs text-background'>{camera.number}</span>
       <span dir='auto' className='min-w-0 flex-1 truncate'>{camera.name}</span>
-      <span className='shrink-0 tabular-nums text-muted-foreground'>{`${Number(camera.focalLength.toFixed(1))}mm · ${camera.frame === 'Free' ? camera.freeRatio.toFixed(2) : camera.frame}`}</span>
+      <span className='shrink-0 tabular-nums text-muted-foreground'>{`${formatDecimal(camera.focalLength, 1)}mm · ${camera.frame === 'Free' ? formatDecimal(camera.freeRatio, 2, 2) : camera.frame}`}</span>
       {camera.locked ? lockIcon : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild><SceneIconButton label={t('spaces.threeD.director.more')}>{moreIcon}</SceneIconButton></DropdownMenuTrigger>
@@ -204,7 +205,7 @@ export const SceneDirectorPanel = React.memo(function SceneDirectorPanel(props: 
           <Slider aria-labelledby={`${ids}-ambient-intensity`} className='w-28' min={0} max={SCENE_AMBIENT_INTENSITY_MAX} step={0.1} disabled={!canEdit}
             value={[environment.ambientIntensity]} onValueChange={([ambientIntensity]) => { if (ambientIntensity !== undefined) onAmbientPreview({ ambientIntensity }); }}
             onPointerDown={onAmbientPressStart} onKeyDown={onAmbientStepKey} onPointerUp={onAmbientCommit} />
-          <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{environment.ambientIntensity.toFixed(1)}</span>
+          <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{formatDecimal(environment.ambientIntensity, 1, 1)}</span>
         </div>
       </div>
     </section>

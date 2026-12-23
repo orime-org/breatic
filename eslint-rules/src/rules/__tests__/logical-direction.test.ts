@@ -345,6 +345,85 @@ describe("breatic/logical-direction reports a side in an inline style", () => {
   });
 });
 
+/**
+ * Lint one file for sides on an element with a direction of its own.
+ * @param code The file's source.
+ * @returns What each such message says.
+ */
+function ownDirectionReports(code: string): string[] {
+  const messages = new Linter().verify(code, {
+    plugins: { breatic: breaticPlugin as never },
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    rules: { [RULE]: "error" },
+  });
+  if (messages.some((message) => message.fatal)) throw new Error(`cannot be read: ${code}`);
+  return messages.filter((message) => message.messageId === "ownDirection").map((message) => message.message);
+}
+
+describe("breatic/logical-direction reports a side on an element with its own direction", () => {
+  it.each([
+    "ms-2", "me-auto", "ps-1.5", "pe-0", "ms-[2px]", "pe-(--gap)",
+    "border-s", "border-e", "border-s-2", "border-e-border",
+    "rounded-s", "rounded-e", "rounded-s-md", "rounded-e-chrome", "rounded-ss", "rounded-ee-md",
+    "inset-s-0", "inset-e-full", "text-start", "text-end",
+    "-ms-1", "-inset-e-1", "!ms-2", "ms-2!", "!-me-1", "hover:me-2", "data-[state=open]:ps-2", "group-hover/row:border-s", "md:hover:!text-end",
+  ])("%s", (name) => {
+    const messages = ownDirectionReports(`export const A = () => <span dir='auto' className='truncate ${name} text-xs' />;`);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(name);
+  });
+
+  it.each([
+    ["dir='auto'", "<span dir='auto' className='ms-2' />"],
+    ['dir="ltr"', '<span dir="ltr" className="ms-2" />'],
+    ["dir={'rtl'}", "<span dir={'rtl'} className='ms-2' />"],
+    ["the class first", "<span className='ms-2' dir='auto' />"],
+    ["a class in braces", "<span dir='auto' className={'ms-2'} />"],
+    ["a template", "<span dir='auto' className={`ms-2 ${tone}`} />"],
+    ["a cn() call", "<span dir='auto' className={cn('flex', 'ms-2', className)} />"],
+    ["a condition in a cn() call", "<span dir='auto' className={cn('flex', open && 'ms-2')} />"],
+    ["a choice", "<span dir='auto' className={open ? 'ms-2' : 'mx-2'} />"],
+    ["a component", "<DirectionRegion dir='ltr' className='ms-2' />"],
+    ["lines of their own", "<span\n  dir='auto'\n  className='ms-2'\n/>"],
+  ])("written with %s", (_how, element) => {
+    const messages = ownDirectionReports(`export const A = ({ open, tone, className }) => (${element});`);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("ms-2");
+  });
+
+  it("and says a left or a right there once, as a side of the screen", () => {
+    const code = "export const A = () => <span dir='auto' className='ml-2' />;";
+    expect(reportsOn(code)).toHaveLength(1);
+    expect(ownDirectionReports(code)).toEqual([]);
+  });
+});
+
+describe("breatic/logical-direction leaves alone, beside a direction", () => {
+  it.each([
+    "border-solid", "border-separate", "border-spacing-2", "border-emerald-500", "border-slate-500", "border-sky-500", "border-sidebar", "border-error",
+    "inset-shadow-sm", "inset-0", "inset-x-0", "rounded-sm", "rounded-md", "rounded-t", "mx-2", "px-2", "mt-2", "text-center", "text-sm", "text-emerald-500", "truncate",
+  ])("%s, which has no side", (name) => {
+    expect(reportsOn(`export const A = () => <span dir='auto' className='${name}' />;`)).toEqual([]);
+  });
+
+  it.each([
+    ["no direction of its own", "<span className='ms-2' />"],
+    ["a direction the code works out", "<span dir={x} className='ms-2' />"],
+    ["a child's class", "<div dir='ltr'><p className='ms-2' /></div>"],
+    ["the class of the element around it", "<p className='ms-2'><bdi dir='auto'>a</bdi></p>"],
+    ["another attribute's words", "<span dir='auto' title='ms-2' className='flex' />"],
+    ["a component handed over in another attribute", "<Row dir='ltr' icon={<i className='ms-2' />} className='flex' />"],
+    ["a direction:allow line", "<span dir='auto' className='ms-2' />/* direction:allow: follows the words */"],
+  ])("%s", (_what, element) => {
+    expect(reportsOn(`export const A = ({ x }) => (${element});`)).toEqual([]);
+  });
+
+  it("but only on the direction:allow line", () => {
+    const code = "export const A = () => (<span\n  dir='auto' // direction:allow: follows the words\n  className='ms-2'\n/>);";
+    expect(ownDirectionReports(code)).toHaveLength(1);
+  });
+});
+
 it("logicalDirection is the export the plugin registers", async () => {
   const module: Record<string, unknown> = await import("#rules/rules/logical-direction");
   expect(module["logicalDirection"]).toBe((breaticPlugin.rules as Record<string, unknown>)["logical-direction"]);

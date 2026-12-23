@@ -7,12 +7,14 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { setLocale, type CreditDecimal, type CreditLotView, type PurchaseRow } from '@breatic/shared';
+import { setLocale, t, type CreditDecimal, type CreditLotView, type PurchaseRow } from '@breatic/shared';
 import { PurchasesSection } from '@web/features/credits/sections/PurchasesSection';
 import { AssignSection } from '@web/features/credits/sections/AssignSection';
 import { RefundsSection } from '@web/features/credits/sections/RefundsSection';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
-import { creditSourceLabelKey } from '@web/features/credits/credit-source-label';
+import { formatMoney } from '@web/features/credits/section-chrome';
+import { formatLocalDay } from '@web/lib/format-day';
+import { creditSourceLabelKey, creditSourceText } from '@web/features/credits/credit-source-label';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
 const history = vi.fn();
@@ -174,5 +176,59 @@ describe('enterprise and gift provenance in the actual product surfaces', () => 
     expect(lot).toHaveTextContent('Enterprise credits');
     expect(lot).toHaveTextContent('CONTRACT-174');
     expect(lot).toHaveTextContent('Enterprise buyer');
+  });
+});
+
+// inner#2466: `20.00 US$ · 2026-12-23` on an Arabic line was drawn as `US$ · 2026-12-23 20.00`.
+describe('an amount beside a date', () => {
+  const AT = '2026-11-19T12:00:00.000Z';
+  const DAY = formatLocalDay(AT);
+  const paid = enterpriseLot({ id: 'paid-lot', sourceKind: 'payment', contractNumber: null, paidCents: 2000, currency: 'usd', createdAt: AT });
+  const granted = enterpriseLot({ id: 'gift-lot', sourceKind: 'gift', giftOrigin: 'registration', contractNumber: null, createdAt: AT });
+  const charged: PurchaseRow = { ...acquisition('enterprise'), rowId: 'charged', sourceKind: 'payment', contractNumber: null, paymentId: 'payment-174', amountCents: 2000, totalCents: 2000, taxCents: 0, status: 'completed', createdAt: AT };
+
+  /**
+   * The line a row opens with, holding the date.
+   * @returns The element.
+   */
+  async function lineWithDay(): Promise<HTMLElement> {
+    const row = (await screen.findAllByRole('listitem')).find((item) => item.textContent?.includes(DAY));
+    return row!.querySelector<HTMLElement>('span.text-sm')!;
+  }
+
+  /**
+   * Whether a value keeps its own direction in its line: alone in an element that sets one, or between isolating marks.
+   * @param line - The line.
+   * @param value - The value.
+   * @returns True when nothing beside it can run into it.
+   */
+  function standsApart(line: HTMLElement, value: string): boolean {
+    return [...line.querySelectorAll('bdi, [dir]')].some((part) => part.textContent?.trim() === value)
+      || new RegExp(`[\u2066-\u2068]${value.replace(/[$.*+?^{}()|[\]\\]/g, '\\$&')}\u2069`).test(line.textContent ?? '');
+  }
+
+  const LINES = [
+    ['a refundable purchase', () => { fetchCreditLots.mockResolvedValue({ items: [paid], nextCursor: null }); mount(<RefundsSection userId='account-174' charging selling />); }, true],
+    ['a purchase to assign', () => { fetchCreditLots.mockResolvedValue({ items: [paid], nextCursor: null }); mount(<AssignSection userId='account-174' charging />); }, true],
+    ['granted credits on the assign list', () => { fetchCreditLots.mockResolvedValue({ items: [granted], nextCursor: null }); mount(<AssignSection userId='account-174' charging />); }, false],
+    ['a purchase in the history', () => { history.mockResolvedValue({ items: [charged], nextCursor: null }); mount(<PurchasesSection userId='account-174' charging />); }, true],
+  ] as const;
+
+  it.each(LINES)('keep apart in Arabic on %s', async (_what, show, money) => {
+    setLocale('ar');
+    show();
+    const line = await lineWithDay();
+    const lead = money ? formatMoney(2000, 'usd') : creditSourceText(granted, t);
+    expect(line.textContent).toContain(lead);
+    expect.soft(standsApart(line, lead), lead).toBe(true);
+    expect.soft(standsApart(line, DAY), DAY).toBe(true);
+  });
+
+  it.each(LINES)('read as before in English on %s', async (_what, show, money) => {
+    show();
+    const line = await lineWithDay();
+    // The history's state badge follows on the same line.
+    const text = line.textContent!.replace(line.querySelector('[data-testid="purchase-status"]')?.textContent ?? '', '');
+    expect(text.replace(/\s+/g, ' ')).toBe(`${money ? '$20.00' : creditSourceText(granted, t)} · ${DAY}`);
   });
 });

@@ -5,6 +5,7 @@ import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocale, SPEND_LIMIT_MAX_CREDITS } from '@breatic/shared';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Badge } from '@web/components/ui/badge';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -41,7 +42,7 @@ type Draft = { kind: 'none' } | { kind: 'amount'; text: string };
  * @returns The draft.
  */
 function draftOf(value: string | null): Draft {
-  return value === null ? { kind: 'none' } : { kind: 'amount', text: String(Number(value)) };
+  return value === null ? { kind: 'none' } : { kind: 'amount', text: formatDecimal(Number(value), 2) };
 }
 
 /**
@@ -311,7 +312,7 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
   const start = member.effective;
   const own = member.override === null ? null : member.override.monthlyCredits;
   const [mode, setMode] = React.useState<OverrideMode>(member.override === null ? 'default' : own === null ? 'none' : Number(own) === 0 ? 'zero' : 'amount');
-  const [text, setText] = React.useState(start !== null && Number(start) > 0 ? String(Number(start)) : '');
+  const [text, setText] = React.useState(start !== null && Number(start) > 0 ? formatDecimal(Number(start), 2) : '');
   const [saving, setSaving] = React.useState(false);
   const amount = valueOf({ kind: 'amount', text });
   const credits = mode === 'default' ? null : mode === 'none' ? null : mode === 'zero' ? 0 : amount;

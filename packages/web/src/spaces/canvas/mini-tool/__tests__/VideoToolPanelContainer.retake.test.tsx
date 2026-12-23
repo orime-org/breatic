@@ -25,7 +25,7 @@ vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => (
   NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolPanelContainer, type VideoToolPresentation } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
@@ -309,6 +309,12 @@ describe('the segment retake Run (inner#2262 design §5)', () => {
   it('refuses a picture wider than 2.5 times its height', () => {
     mount({ range: SPAN, prompt: 'He waves.' }, { display: { width: 2600, height: 1000 } });
     expectRefused(t('canvas.miniTool.videoUI.retakeAspect', { min: 0.4, max: 2.5 }));
+  });
+
+  it('names the two limits of the picture as German writes them (inner#2466)', () => {
+    setLocale('de');
+    mount({ range: SPAN, prompt: 'He waves.' }, { display: { width: 2600, height: 1000 } });
+    expectRefused(t('canvas.miniTool.videoUI.retakeAspect', { min: '0,4', max: '2,5' }));
   });
 });
 

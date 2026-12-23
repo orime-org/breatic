@@ -58,7 +58,7 @@ export function RecoveryCodePanel({
 
   return (
     <div className='flex flex-col gap-3'>
-      <div className='rounded-md border border-border bg-muted p-4 text-center font-mono text-lg tracking-wider select-all'>
+      <div dir='ltr' className='rounded-md border border-border bg-muted p-4 text-center font-mono text-lg tracking-wider select-all'>
         {code}
       </div>
 

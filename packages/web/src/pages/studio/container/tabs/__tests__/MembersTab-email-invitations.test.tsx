@@ -15,6 +15,7 @@ import { MembersTab } from '@web/pages/studio/container/tabs/MembersTab';
 import type { StudioMember } from '@web/pages/studio/container/container-types';
 import { studiosApi } from '@web/data/api/studios';
 import { toast } from '@web/lib/toast';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 vi.mock('@web/data/api/studios', async (importOriginal) => {
   const actual = await importOriginal<typeof MockModule0>();
@@ -74,6 +75,19 @@ describe('Studio email invitation display', () => {
     await user.click(screen.getByRole('button', { name: 'Revoke' }));
     await waitFor(() => expect(studiosApi.revokeInvitation).toHaveBeenCalledWith('team-studio', EMAIL.invitationId));
     expect(toast.success).toHaveBeenCalledWith(t('studio.container.members.revokeSuccess'));
+  });
+});
+
+describe('Studio people on a right-to-left page (inner#2466)', () => {
+  it.each([
+    ['a member\'s name', ADMIN.name],
+    ['a member\'s address', ADMIN.email],
+    ['an invited person\'s name', REGISTERED.name],
+    ['an invited person\'s address', REGISTERED.email],
+    ['an address with no account behind it', EMAIL.email],
+  ])('cuts %s at its end', (_what, words) => {
+    setup();
+    expectCutAtItsEnd(screen.getByText(words));
   });
 });
 

@@ -19,6 +19,7 @@ import { useCurrentUserStore, useUIStore } from '@web/stores';
 import { projectInvitationsApi } from '@web/data/api/project-invitations';
 import { toast } from '@web/lib/toast';
 import { ApiException } from '@web/data/api/types';
+import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
 const { listPending, revoke } = vi.hoisted(() => ({ listPending: vi.fn(), revoke: vi.fn() }));
 vi.mock('@web/data/api/project-invitations', async (importOriginal) => {
@@ -123,6 +124,16 @@ describe('ShareDialog pending invitations', () => {
     expect(screen.getByText(t('share.pendingBadge', { role: t('share.role.view') }))).toBeInTheDocument();
     expect(screen.getByText(t('share.awaitingSignup'), { exact: false })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: t('share.revoke') })).toHaveLength(2);
+  });
+
+  it.each([
+    ['an invited person\'s name', REGISTERED.name],
+    ['an invited person\'s address', REGISTERED.email],
+    ['an address with no account behind it', EMAIL.email],
+  ])('cuts %s at its end (inner#2466)', async (_what, words) => {
+    listPending.mockResolvedValueOnce([REGISTERED, EMAIL]);
+    setup();
+    expectCutAtItsEnd(await screen.findByText(words));
   });
 
   it.each([

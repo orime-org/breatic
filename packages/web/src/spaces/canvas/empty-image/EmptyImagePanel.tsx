@@ -4,6 +4,7 @@
 import { ArrowUp, X } from 'lucide-react';
 import * as React from 'react';
 
+import { europeanDigits } from '@web/lib/european-digits';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { EmptyImageColorPicker } from '@web/spaces/canvas/empty-image/EmptyImageColorPicker';
@@ -129,7 +130,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
               value={width}
               onChange={(e) => {
               // Plain field, digits only — no native spinner (type='number').
-                setWidth(e.target.value.replace(/[^0-9]/g, ''));
+                setWidth(europeanDigits(e.target.value).replace(/[^0-9]/g, ''));
                 setActiveRatio(null);
               }}
               onBlur={() =>
@@ -151,7 +152,7 @@ export const EmptyImagePanel = React.memo(function EmptyImagePanel({
               value={height}
               onChange={(e) => {
               // Plain field, digits only — no native spinner (type='number').
-                setHeight(e.target.value.replace(/[^0-9]/g, ''));
+                setHeight(europeanDigits(e.target.value).replace(/[^0-9]/g, ''));
                 setActiveRatio(null);
               }}
               onBlur={() =>

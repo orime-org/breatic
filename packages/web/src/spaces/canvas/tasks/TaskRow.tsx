@@ -198,7 +198,7 @@ export const TaskRow = React.memo(function TaskRow({
           {starter !== null ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span dir='auto' className='ms-auto min-w-10 max-w-28 truncate text-end text-2xs text-muted-foreground'>{starter}</span>
+                <span className='ms-auto min-w-10 max-w-28 text-end text-2xs text-muted-foreground'><span dir='auto' className='block truncate'>{starter}</span></span>
               </TooltipTrigger>
               <TooltipContent portal className='max-w-xs break-words'>{starter}</TooltipContent>
             </Tooltip>

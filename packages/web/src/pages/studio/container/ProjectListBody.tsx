@@ -255,7 +255,7 @@ function ProjectRow({ project, columns }: { project: ContainerProject; columns: 
               <span dir='auto' className='block truncate leading-4'>{project.name}</span>
               <span className='block truncate text-xs font-normal leading-3 text-muted-foreground'>{t('studio.container.card.copying')}</span>
             </>
-          ) : project.name}
+          ) : <span dir='auto' className='block truncate'>{project.name}</span>}
         </ProjectOpenTarget>
       </td>
       {columns.map((column) => (

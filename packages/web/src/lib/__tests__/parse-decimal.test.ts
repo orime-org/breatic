@@ -10,7 +10,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { INTERFACE_LOCALE_CODES } from '@breatic/shared';
 
-import { parseDecimal } from '@web/lib/parse-decimal';
+import { parseAmount, parseDecimal } from '@web/lib/parse-decimal';
 
 const COMMA = ['de', 'fr', 'es', 'pt-BR', 'ru', 'uk', 'tr'] as const;
 const POINT = INTERFACE_LOCALE_CODES.filter((code) => !(COMMA as readonly string[]).includes(code));
@@ -42,5 +42,26 @@ describe('parseDecimal', () => {
       expect(parseDecimal(String(value), locale)).toBe(value);
       expect(parseDecimal(new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 3 }).format(value).replace(/\u200e/g, ''), locale)).toBe(value);
     }));
+  });
+});
+
+// Arabic numbers carry marks that show nothing and only say which way the text runs; a box or a paste holds them too.
+describe('the marks that only turn text', () => {
+  const MARKS = [['U+200E', '\u200e'], ['U+200F', '\u200f'], ['U+061C', '\u061c']] as const;
+
+  it.each(MARKS)('%s is ignored in a number wherever it stands', (_name, mark) => {
+    for (const locale of ['ar', 'en']) {
+      expect([`${mark}-1.25`, `-${mark}1.25`, `1${mark}.25`, ` ${mark}7${mark} `].map((text) => parseDecimal(text, locale)), locale).toEqual([-1.25, -1.25, 1.25, 7]);
+    }
+    expect(parseDecimal(`${mark}-1,25`, 'de')).toBe(-1.25);
+  });
+
+  it.each(MARKS)('%s is ignored in an amount wherever it stands', (_name, mark) => {
+    expect([`${mark}1,234.5`, `1,234.5${mark}`, `1${mark},234.5`].map((text) => parseAmount(text, 'ar'))).toEqual([1234.5, 1234.5, 1234.5]);
+    expect(parseAmount(`${mark}1.234,5`, 'de')).toBe(1234.5);
+  });
+
+  it.each(MARKS)('%s alone is no number', (_name, mark) => {
+    expect([parseDecimal(mark, 'ar'), parseDecimal(`-${mark}`, 'ar'), parseAmount(mark, 'ar')]).toEqual([null, null, null]);
   });
 });

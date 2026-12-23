@@ -507,7 +507,7 @@ function ModalMemberRow({
             </span>
           ) : null}
         </span>
-        <span className='truncate text-xs text-muted-foreground'>
+        <span dir='ltr' className='truncate text-xs text-muted-foreground'>
           {member.email}
         </span>
       </div>

@@ -215,7 +215,7 @@ const PurchaseLine = React.memo(function PurchaseLine({
                 them more than nothing does. */}
           {/* Without an online listed price, the source label identifies
                 grant or enterprise funding in the amount cell. */}
-          {purchase.amountCents === null
+          <bdi>{purchase.amountCents === null
             ? creditSourceText(purchase, t)
             : over
               ? t('credits.purchase.notCharged')
@@ -225,8 +225,8 @@ const PurchaseLine = React.memo(function PurchaseLine({
                   ? formatMoney(purchase.amountCents, purchase.currency)
                   : t('credits.purchase.beforeTax', {
                     amount: formatMoney(purchase.amountCents, purchase.currency),
-                  })}{' '}
-            · {formatLocalDay(purchase.createdAt)}
+                  })}</bdi>{' '}
+            · <bdi>{formatLocalDay(purchase.createdAt)}</bdi>
           {statusKey === undefined ? null : (
             <Badge
               data-testid='purchase-status'

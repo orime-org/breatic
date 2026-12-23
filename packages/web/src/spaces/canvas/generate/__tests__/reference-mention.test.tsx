@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import type * as React from 'react';
 import { Editor } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
@@ -35,6 +35,7 @@ import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-refer
 import { resetPreviewRecords } from '@web/lib/preview-src';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 import { ownDirection } from '@web/test-utils/own-direction';
+import { rowBoxWith, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 /**
  * Mounts a bare editor carrying the ReferenceMention extension configured with
@@ -1285,6 +1286,19 @@ describe('ReferenceMention chip — the thumbnail shows the stored preview (inne
       return found!;
     });
     expect(ownDirection(chip, 'Hero')).toEqual({ dir: 'auto', from: 'Hero' });
+  });
+
+  // On the label itself the space follows the label's script, and the words touched the chip's border.
+  it('keeps the space at the end of the chip on the chip (inner#2466)', async () => {
+    render(<Host />);
+    const chip = await waitFor(() => {
+      const found = document.querySelector('.reference-mention');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect.soft(sidesTurnedByWords(chip)).toEqual([]);
+    const spaced = rowBoxWith(within(chip as HTMLElement).getByText('Hero'), /^p[ex]-/);
+    expect(spaced !== null && chip.contains(spaced), 'a space at the end of the chip').toBe(true);
   });
 });
 

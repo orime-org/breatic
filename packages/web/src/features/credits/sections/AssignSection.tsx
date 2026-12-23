@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { valuesLine } from '@web/lib/values-line';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
 
 import * as React from 'react';
@@ -239,7 +240,7 @@ function AssignRow({
   if (!isPurchased(lot.sourceKind)) {
     return (
       <Row
-        main={`${lead} · ${formatLocalDay(lot.createdAt)}`}
+        main={valuesLine([lead, formatLocalDay(lot.createdAt)])}
         sub={designationLine}
         right={
           <>
@@ -261,7 +262,7 @@ function AssignRow({
 
   return (
     <Row
-      main={`${lead} · ${formatLocalDay(lot.createdAt)}`}
+      main={valuesLine([lead, formatLocalDay(lot.createdAt)])}
       right={
         <>
           <RowBalance

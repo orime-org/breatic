@@ -4,6 +4,7 @@
 import { Circle, Eraser, Paintbrush, Square, Trash2, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
+import { formatDecimal } from '@web/lib/format-decimal';
 import { MirroredRedo2, MirroredUndo2 } from '@web/components/MirroredIcons';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
@@ -134,7 +135,7 @@ export function DrawingControls({ kind }: DrawingControlsProps): React.JSX.Eleme
         max={BRUSH_SIZE.max}
         step={BRUSH_SIZE.step}
         value={drawing.size}
-        format={String}
+        format={formatDecimal}
         onChange={onSize}
         testIdPrefix='mini-tool-draw'
         className={undefined}

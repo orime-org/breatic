@@ -307,7 +307,7 @@ export function StudioAccountMenu(): React.JSX.Element {
                 own muted class says nothing, because both halves paint the
                 same grey. Whose account this is should be the loudest thing in
                 the header, not the quietest. */}
-              <span className='truncate text-sm font-medium text-foreground'>
+              <span dir='auto' className='truncate text-sm font-medium text-foreground'>
                 {user?.name}
               </span>
               {personalStudio === null ? null : (

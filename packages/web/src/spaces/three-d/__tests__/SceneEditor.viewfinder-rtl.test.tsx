@@ -171,6 +171,22 @@ describe('beside an open panel', () => {
   });
 });
 
+describe('looking through a saved camera from its row', () => {
+  it.each([
+    ['ar', LEFT_OF_STAGE_COVERED],
+    ['en', RIGHT_OF_STAGE_COVERED],
+  ] as const)('in %s the frame stands on the part of the stage the panel leaves', async (locale, safe) => {
+    const doc = await setup(locale);
+    fireEvent.click(screen.getByTestId('scene-director-trigger'));
+    const panel = await screen.findByTestId('scene-right-panel');
+    fireEvent.click(within(panel).getByRole('button', { name: t('spaces.threeD.director.saveView') }));
+    await waitFor(() => expect(readSceneDocument(doc).objects).toHaveLength(1));
+    fireEvent.click(await within(panel).findByTestId(`scene-director-monitor-${readSceneDocument(doc).objects[0]!.id}`));
+    await screen.findByTestId('scene-viewfinder-frame');
+    expect(frame()).toEqual({ left: safe.x, width: safe.width });
+  });
+});
+
 describe('the canvases a capture can go to', () => {
   it('reads each name in its own direction, so a cut one keeps its beginning', async () => {
     await setup('ar');

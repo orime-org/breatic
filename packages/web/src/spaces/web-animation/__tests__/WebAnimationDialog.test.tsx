@@ -106,6 +106,12 @@ describe('the New dialog', () => {
     expect(onEdit).toHaveBeenLastCalledWith({ durationSeconds: Number.NaN });
   });
 
+  it('takes a length typed with an Arabic keyboard\'s digits (inner#2466)', () => {
+    const onEdit = show({});
+    fireEvent.change(screen.getByTestId('web-animation-duration'), { target: { value: '١٢' } });
+    expect(onEdit).toHaveBeenLastCalledWith({ durationSeconds: 12 });
+  });
+
   it('has no result to start from', () => {
     show({});
     expect(screen.queryByTestId('web-animation-base')).toBeNull();

@@ -8,6 +8,7 @@ import {
   SCENE_FOCAL_LENGTH_MAX, SCENE_FOCAL_LENGTH_MIN, SCENE_LIGHT_INTENSITY, SCENE_SPOT_ANGLE_DEFAULT, SCENE_SPOT_ANGLE_MAX,
   SCENE_SPOT_ANGLE_MIN, VIEWFINDER_RATIOS, getLocale, isSceneCamera, isSceneLight, type SceneObject,
 } from '@breatic/shared';
+import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
@@ -304,7 +305,7 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
           </SelectContent>
         </Select>
         <div className='w-16'>
-          <Field key={`${object.id}:focal`} label='mm' numeric value={String(Number(object.focalLength.toFixed(1)))} disabled={disabled} spaceId={spaceId}
+          <Field key={`${object.id}:focal`} label='mm' numeric value={formatDecimal(object.focalLength, 1)} disabled={disabled} spaceId={spaceId}
             draftKey={`${object.id}:focal`} draft={fieldDrafts.get(`${object.id}:focal`)} onFieldDraftChange={onFieldDraftChange} onCommit={commitFocal} />
         </div>
       </Row>
@@ -332,7 +333,7 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
     <Row label={t('spaces.threeD.intensity')} labelId={`${ids}-intensity`}>
       <Slider aria-labelledby={`${ids}-intensity`} className='w-28' min={0} max={max} step={step} value={[object.intensity]} disabled={disabled}
         onValueChange={([value]) => { if (value !== undefined) continuous.preview({ intensity: value }); }} onPointerDown={continuous.begin} onKeyDown={continuous.stepKey} onPointerUp={continuous.commit} />
-      <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{Number(object.intensity.toFixed(1))}</span>
+      <span className='w-10 text-end text-xs tabular-nums text-muted-foreground'>{formatDecimal(object.intensity, 1)}</span>
     </Row>
     {/* The director's light row carries the shadow switch itself. */}
     {compact ? null : <Row label={t('spaces.threeD.castShadow')} labelId={`${ids}-shadow`}>

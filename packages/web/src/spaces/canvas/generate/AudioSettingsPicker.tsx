@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import { getLocale, type ModelEntry, type Voice } from '@breatic/shared';
 
+import { valuesLine } from '@web/lib/values-line';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import {
@@ -29,7 +30,7 @@ import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate
 import { fixedEntries } from '@web/spaces/canvas/generate/fixed-entries';
 import { speakerColour } from '@web/spaces/canvas/generate/dialogue-line';
 import { ItemsEditor } from '@web/spaces/canvas/generate/ItemsEditor';
-import { modelControls, ownControlSummary, valuesLine, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { modelControls, ownControlSummary, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { ParamOptionGroup } from '@web/spaces/canvas/generate/ParamOptionGroup';

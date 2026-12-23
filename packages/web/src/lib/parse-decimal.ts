@@ -28,6 +28,16 @@ function marksOf(locale: string): NumberMarks {
 }
 
 /**
+ * A box's text without the marks that only say which way it reads, which
+ * Arabic puts before a minus sign.
+ * @param text - The text.
+ * @returns It, trimmed.
+ */
+function typed(text: string): string {
+  return text.replace(/[\u200e\u200f\u061c]/g, '').trim();
+}
+
+/**
  * The number a box's text says: digits with a decimal part after a point or
  * the language's own mark, and no grouping.
  * @param text - The typed text.
@@ -36,7 +46,7 @@ function marksOf(locale: string): NumberMarks {
  */
 export function parseDecimal(text: string, locale: string): number | null {
   const { decimal } = marksOf(locale);
-  const read = new RegExp(`^(-?)(?:(\\d+)(?:${decimal}(\\d*))?|${decimal}(\\d+))$`).exec(text.trim());
+  const read = new RegExp(`^(-?)(?:(\\d+)(?:${decimal}(\\d*))?|${decimal}(\\d+))$`).exec(typed(text));
   if (read === null) return null;
   const [, sign, whole = '0', fraction, bare] = read;
   return Number(`${sign}${whole}.${fraction ?? bare ?? ''}`);
@@ -51,7 +61,7 @@ export function parseDecimal(text: string, locale: string): number | null {
  */
 export function parseAmount(text: string, locale: string): number | null {
   const { decimal, group } = marksOf(locale);
-  const read = new RegExp(`^(\\d+|\\d{1,3}(?:${group}\\d{3})+)(?:${decimal}(\\d{1,2}))?$`).exec(text.trim());
+  const read = new RegExp(`^(\\d+|\\d{1,3}(?:${group}\\d{3})+)(?:${decimal}(\\d{1,2}))?$`).exec(typed(text));
   if (read === null) return null;
   return Number(`${read[1]!.replace(/\D/g, '')}.${read[2] ?? ''}`);
 }

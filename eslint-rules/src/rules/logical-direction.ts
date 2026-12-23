@@ -24,7 +24,7 @@ const FAMILIES: readonly RegExp[] = [
 const LOGICAL: Readonly<Record<string, string>> = { l: "s", r: "e", tl: "ss", tr: "se", bl: "es", br: "ee", left: "start", right: "end" };
 
 /** What the rule reports. */
-type MessageId = "physicalSide" | "oneWayStep";
+type MessageId = "physicalSide" | "oneWayStep" | "ownDirection";
 
 /** Half a step along the row, which centres an element placed at half its container. */
 const HALF_STEP = /translate-x-(?:1\/2|\[-?50%\])/;
@@ -42,6 +42,11 @@ const STYLE_KEYS: Readonly<Record<string, string>> = {
 
 /** An element placed at half its container. */
 const HALF_WAY = /^(?:left|right)-(?:1\/2|\[50%\])$/;
+
+/** A class whose side is the start or the end of a line. */
+const LINE_SIDE = new RegExp(
+  String.raw`^!?-?(?:(?:scroll-)?[mp][se]-${LENGTH}|inset-[se]-${LENGTH}|border-[se]${REST}|rounded-(?:[se]|ss|se|es|ee)${REST}|text-(?:start|end))!?$`,
+);
 
 /** An overlay's own side, which Radix gives as a side of the screen. */
 const SCREEN_SIDE = /(?:^|:)data-\[side=/;
@@ -115,6 +120,19 @@ function logicalForm(token: string, centred: boolean): string | null {
 }
 
 /**
+ * Whether an element is given one direction of its own.
+ * @param element - The element's opening tag.
+ * @returns True for `dir='auto'`, `'ltr'` or `'rtl'`, in quotes or braces.
+ */
+function hasOwnDirection(element: TSESTree.JSXOpeningElement): boolean {
+  return element.attributes.some((attribute) => {
+    if (attribute.type !== AST_NODE_TYPES.JSXAttribute || attribute.name.name !== "dir") return false;
+    const value = attribute.value?.type === AST_NODE_TYPES.JSXExpressionContainer ? attribute.value.expression : attribute.value;
+    return value?.type === AST_NODE_TYPES.Literal && /^(?:auto|ltr|rtl)$/.test(String(value.value));
+  });
+}
+
+/**
  * A class names the start or end of a line, never the left or right of the
  * screen (inner#2466).
  *
@@ -125,6 +143,8 @@ function logicalForm(token: string, centred: boolean): string | null {
  * on its line; a class under `rtl:` or `ltr:` states its direction itself.
  * A step along the row (`translate-x-4`) has no logical class, so it stands
  * beside its own `rtl:` step; an inline style's `marginLeft` has one.
+ * On an element with a `dir` of its own the start is that element's, not its
+ * row's: a gap or a line meant for the row goes on an element around it.
  */
 export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[], MessageId>({
   name: "logical-direction",
@@ -138,6 +158,8 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
         "{{name}} names a side of the screen, which is wrong in a right-to-left language. Write {{logical}}, or put `direction:allow` and the reason on the line when it must stay on that side.",
       oneWayStep:
         "{{name}} moves the wrong way in a right-to-left language. Put the opposite step beside it under `rtl:`, or put `direction:allow` and the reason on the line when it must move that way.",
+      ownDirection:
+        "{{name}} follows this element's own `dir`, not the row it stands in. Put it on an element around this one, or put `direction:allow` and the reason on the line when it belongs to the words.",
     },
   },
   defaultOptions: [],
@@ -177,11 +199,34 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
       }
     }
 
+    /**
+     * Reports the classes of an element's own `className` that name a side of its own direction.
+     * @param node - The literal or template chunk.
+     */
+    function checkOwn(node: TSESTree.Literal | TSESTree.TemplateElement): void {
+      let at: TSESTree.Node | undefined = node.parent;
+      while (at && at.type !== AST_NODE_TYPES.JSXAttribute) at = at.parent;
+      if (!at || at.name.name !== "className" || at.parent.type !== AST_NODE_TYPES.JSXOpeningElement || !hasOwnDirection(at.parent)) return;
+      for (const found of context.sourceCode.getText(node).matchAll(/[^\s"'`]+/g)) {
+        const name = found[0];
+        const { variants, start } = variantsOf(name);
+        if (!LINE_SIDE.test(name.slice(start)) || variants.includes("rtl") || variants.includes("ltr")) continue;
+        const from = node.range[0] + found.index;
+        const loc = { start: context.sourceCode.getLocFromIndex(from), end: context.sourceCode.getLocFromIndex(from + name.length) };
+        if (!allowed.has(loc.start.line)) context.report({ node, loc, messageId: "ownDirection", data: { name } });
+      }
+    }
+
     return {
       Literal: (node: TSESTree.Literal): void => {
-        if (typeof node.value === "string") check(node);
+        if (typeof node.value !== "string") return;
+        check(node);
+        checkOwn(node);
       },
-      TemplateElement: check,
+      TemplateElement: (node: TSESTree.TemplateElement): void => {
+        check(node);
+        checkOwn(node);
+      },
       "JSXAttribute[name.name='style'] > JSXExpressionContainer > ObjectExpression > Property": (node: TSESTree.Property): void => {
         const name = node.key.type === AST_NODE_TYPES.Identifier && !node.computed ? node.key.name : node.key.type === AST_NODE_TYPES.Literal ? String(node.key.value) : "";
         const logical = STYLE_KEYS[name];

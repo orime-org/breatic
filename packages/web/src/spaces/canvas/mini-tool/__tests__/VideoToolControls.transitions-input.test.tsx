@@ -10,6 +10,7 @@
 import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { setLocale } from '@breatic/shared';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 
 import { setApart } from '@web/test-utils/own-direction';
@@ -60,6 +61,13 @@ describe('the transitions panel\'s clips', () => {
     mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
     // A name beside it may be set apart too; the length is the last part of its row.
     expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(['6.00 s', '5.00 s']);
+  });
+
+  it('writes each clip\'s length as German does (inner#2466)', () => {
+    setLocale('de');
+    const grid = { fps: { numerator: 24, denominator: 1 }, frameCount: 180 };
+    mount({ inputGrids: new Map([[CURRENT, grid], [PICKED, grid]]) });
+    expect(screen.getAllByTestId('video-timeline-clip-summary').map((row) => setApart(row).at(-1))).toEqual(['7,50 s', '6,25 s']);
   });
 
   it('names the picked video in its row and not in the slot', () => {
