@@ -6,7 +6,7 @@ import { HexColorPicker } from 'react-colorful';
 
 import {
   SCENE_FOCAL_LENGTH_MAX, SCENE_FOCAL_LENGTH_MIN, SCENE_LIGHT_INTENSITY, SCENE_SPOT_ANGLE_DEFAULT, SCENE_SPOT_ANGLE_MAX,
-  SCENE_SPOT_ANGLE_MIN, VIEWFINDER_RATIOS, getLocale, isSceneCamera, isSceneLight, type SceneObject,
+  SCENE_SPOT_ANGLE_MIN, VIEWFINDER_RATIOS, isSceneCamera, isSceneLight, type SceneObject,
 } from '@breatic/shared';
 import { formatDecimal } from '@web/lib/format-decimal';
 import { Button } from '@web/components/ui/button';
@@ -276,8 +276,8 @@ export const SceneDirectorFields = React.memo(function SceneDirectorFields(props
     const next = text.trim();
     return next === '' || session.execute({ type: 'patch', patches: [{ id: object.id, name: next }] }).ok;
   }, [session, object.id]);
-  const commitFocal = React.useCallback((text: string): boolean => {
-    const value = parseDecimal(text, getLocale());
+  const commitFocal = React.useCallback((text: string, locale: string): boolean => {
+    const value = parseDecimal(text, locale);
     if (value === null || !Number.isFinite(value)) return false;
     return session.execute({ type: 'patch', patches: [{ id: object.id, focalLength: Math.min(SCENE_FOCAL_LENGTH_MAX, Math.max(SCENE_FOCAL_LENGTH_MIN, value)) }] }).ok;
   }, [session, object.id]);

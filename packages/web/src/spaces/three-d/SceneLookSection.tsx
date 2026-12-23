@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 import {
-  getLocale, SCENE_LOOK_DEFAULT_PART, SCENE_LOOK_EMISSIVE_DEFAULT, SCENE_LOOK_OFFSET_MAX, SCENE_LOOK_PICTURE_COLOR, SCENE_LOOK_REPEAT_MAX, SCENE_LOOK_REPEAT_MIN,
+  SCENE_LOOK_DEFAULT_PART, SCENE_LOOK_EMISSIVE_DEFAULT, SCENE_LOOK_OFFSET_MAX, SCENE_LOOK_PICTURE_COLOR, SCENE_LOOK_REPEAT_MAX, SCENE_LOOK_REPEAT_MIN,
   SCENE_LOOK_ROTATION_MAX, isSceneLookPartKey, type SceneLook,
   type SceneLookPart,
 } from '@breatic/shared';
@@ -191,8 +191,8 @@ function LookPair({ label, labelId, value, accepts, disabled, testId, draftKey, 
 }): React.JSX.Element {
   // The shown pair is a new array on every render; its two numbers are what the commits depend on.
   const [x, y] = value;
-  const commits = React.useMemo(() => ([0, 1] as const).map((index) => (text: string): boolean => {
-    const next = parseDecimal(text, getLocale());
+  const commits = React.useMemo(() => ([0, 1] as const).map((index) => (text: string, locale: string): boolean => {
+    const next = parseDecimal(text, locale);
     if (next === null || !Number.isFinite(next) || !accepts(next)) return false;
     const pair: [number, number] = [x, y];
     pair[index] = next;

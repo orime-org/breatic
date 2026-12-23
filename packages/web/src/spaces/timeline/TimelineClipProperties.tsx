@@ -344,7 +344,7 @@ export function TimelineClipProperties({ spaceId, document, web = EMPTY_TIMELINE
         {TIMELINE_KIND_ICON[kind]}
         <Tooltip>
           <TooltipTrigger asChild><span dir='auto' className='truncate text-sm font-semibold leading-normal'>{name}</span></TooltipTrigger>
-          <TooltipContent portal className='max-w-sm break-all'>{name}</TooltipContent>
+          <TooltipContent portal dir='auto' className='max-w-sm break-all'>{name}</TooltipContent>
         </Tooltip>
       </div>
       {webCopy !== null && webCopy.request !== null && <span dir='auto' data-testid='timeline-clip-request' className='break-words text-xs text-muted-foreground'>{webCopy.request}</span>}

@@ -1,16 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { getLocale } from '@breatic/shared';
 import * as React from 'react';
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
 import { whenBlurLeaves } from '@web/lib/blur-left';
+import { parseDecimal } from '@web/lib/parse-decimal';
+import { shownNumber, typedNumber, type TypedNumber } from '@web/lib/typed-number';
 import { useInlineEditExit } from '@web/lib/inline-edit-exit';
 
-export interface SceneFieldDraft {
-  text: string;
+export interface SceneFieldDraft extends TypedNumber {
   failed: boolean;
   editing: boolean;
 }
@@ -29,7 +31,7 @@ export interface SceneFieldDraftOwner {
  * @param root0.numeric - Whether the input requests decimal text entry.
  * @param root0.spaceId - The Space whose visibility owns blur submission.
  * @param root0.maxLength - Existing schema limit for a name field.
- * @param root0.onCommit - Applies a submitted draft and reports whether it was accepted.
+ * @param root0.onCommit - Applies a submitted draft, given with the language it was written in, and reports whether it was accepted.
  * @param root0.draftKey - Object and field identity within the owning Space.
  * @param root0.draft - Temporary input retained by the Space's editor.
  * @param root0.onFieldDraftChange - Updates or ends this field's temporary edit.
@@ -38,13 +40,15 @@ export interface SceneFieldDraftOwner {
  * @returns A labelled input retaining unaccepted drafts.
  */
 export const SceneField = React.memo(function SceneField({ label, value, disabled, numeric = false, spaceId, maxLength, onCommit, draftKey, draft, onFieldDraftChange, testId, inline = false }: {
-  label: string; value: string; disabled: boolean; numeric?: boolean; spaceId: string; maxLength?: number; onCommit: (value: string) => boolean;
+  label: string; value: string; disabled: boolean; numeric?: boolean; spaceId: string; maxLength?: number; onCommit: (text: string, locale: string) => boolean;
   draftKey: string; draft: SceneFieldDraft | undefined; onFieldDraftChange: SceneFieldDraftOwner['onFieldDraftChange']; testId?: string;
   inline?: boolean;
 }): React.JSX.Element {
   const t = useTranslation();
   const id = React.useId();
-  const text = draft?.text ?? value;
+  const written = draft?.text ?? value;
+  const locale = draft?.locale ?? getLocale();
+  const text = numeric ? shownNumber({ text: written, locale }, parseDecimal) : written;
   const failed = draft?.failed ?? false;
   const input = React.useRef<HTMLInputElement>(null);
   const focused = React.useRef(false);
@@ -56,9 +60,9 @@ export const SceneField = React.memo(function SceneField({ label, value, disable
   const commit = React.useCallback((): void => {
     if (!focused.current) return;
     focused.current = false;
-    const rejected = text !== value && !onCommit(text);
-    onFieldDraftChange(draftKey, rejected ? { text, failed: true, editing: false } : undefined);
-  }, [text, value, onCommit, onFieldDraftChange, draftKey]);
+    const rejected = text !== value && !onCommit(written, locale);
+    onFieldDraftChange(draftKey, rejected ? { text: written, locale, failed: true, editing: false } : undefined);
+  }, [text, written, locale, value, onCommit, onFieldDraftChange, draftKey]);
   /**
    * Discard a draft before the keyboard moves out of the input.
    * @throws {never} Never.
@@ -76,8 +80,8 @@ export const SceneField = React.memo(function SceneField({ label, value, disable
   const exit = useInlineEditExit({ editing: draft?.editing ?? false, target, commit, cancel });
   const box = <Input ref={input} id={id} autoComplete='off' inputMode={numeric ? 'decimal' : 'text'} value={text} disabled={disabled} maxLength={maxLength}
     className={cn('h-8 min-w-0 text-xs', inline && 'w-16')} aria-invalid={failed} data-testid={testId}
-    onFocus={() => { focused.current = true; onFieldDraftChange(draftKey, { text, failed, editing: true }); }}
-    onChange={(event) => { onFieldDraftChange(draftKey, { text: event.target.value, failed: false, editing: true }); }}
+    onFocus={() => { focused.current = true; onFieldDraftChange(draftKey, { text: written, locale, failed, editing: true }); }}
+    onChange={(event) => { onFieldDraftChange(draftKey, { ...typedNumber(event.target.value), failed: false, editing: true }); }}
     onBlur={() => whenBlurLeaves(spaceId, commit)}
     onKeyDown={exit.onKeyDown} onCompositionEnd={exit.onCompositionEnd} />;
   const caption = <Label htmlFor={id} className='text-xs text-muted-foreground'>{label}</Label>;

@@ -109,6 +109,8 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
   const commit = React.useCallback((field: Field): void => {
     const draft = current[field];
     if (draft.value === draft.shown) { if (draft.error) update(field, { error: false }); return; }
+    // Refused and not touched since: another language could read it as another number.
+    if (draft.error) return;
     const value = parsedOf(field, draft.value);
     if (value === null) { update(field, { error: true }); return; }
     update(field, { value: draft.shown, error: false });

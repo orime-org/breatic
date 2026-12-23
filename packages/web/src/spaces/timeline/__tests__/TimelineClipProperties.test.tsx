@@ -724,6 +724,22 @@ describe('TimelineClipProperties position and size (breatic#1410)', () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameY: -0.47407 }));
   });
 
+  it('keeps a number refused in English refused in German, until the user types another (inner#2466)', () => {
+    const onCommit = showPlaced();
+    typeAndBlur('timeline-clip-x', '1,920');
+    act(() => { setLocale('de'); });
+    const box = screen.getByTestId('timeline-clip-x');
+    fireEvent.focus(box);
+    fireEvent.blur(box);
+    expect.soft(onCommit).not.toHaveBeenCalled();
+    expect.soft(fieldText('timeline-clip-x')).toBe('1,920');
+    expect.soft(noteBeside('timeline-clip-x')).toBe(true);
+    onCommit.mockClear();
+    typeAndBlur('timeline-clip-x', '19,2');
+    // 19.2 / 1920
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith(setTransform({ ...STORED, frameX: 0.01 }));
+  });
+
   it('takes a decimal comma in German, where a comma in English is no number (inner#2466)', () => {
     act(() => { setLocale('de'); });
     const inGerman = showPlaced();

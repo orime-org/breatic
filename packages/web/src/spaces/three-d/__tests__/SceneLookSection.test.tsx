@@ -263,6 +263,17 @@ describe('SceneLookSection', () => {
     expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
   });
 
+  it('writes no count refused in English when the box is only visited in German (inner#2466)', async () => {
+    const { onCommand } = renderSection({ selectedPart: '0' });
+    await enter('scene-look-repeat-0', '1,920');
+    act(() => setLocale('de'));
+    const box = screen.getByTestId('scene-look-repeat-0');
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(onCommand).not.toHaveBeenCalled();
+    expect(box).toHaveValue('1,920');
+  });
+
   it('keeps a typed count in its box and says it was not applied when the Space refuses the write', async () => {
     const { onCommand } = renderSection({ selectedPart: '0' });
     onCommand.mockReturnValue(false);

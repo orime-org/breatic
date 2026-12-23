@@ -246,6 +246,31 @@ describe('a number typed in the interface language', () => {
    */
   const stored = (doc: Y.Doc): SceneObject => readSceneDocument(doc).objects.find((object) => object.id === ID)!;
 
+  /**
+   * Adds a 50 mm camera and selects it.
+   * @param doc - The Space.
+   * @param session - Its session.
+   * @returns The camera's id.
+   */
+  function addCamera(doc: Y.Doc, session: SceneSession): string {
+    const camera = '33333333-3333-4333-8333-333333333333';
+    act(() => {
+      const objects = [{ id: camera, name: 'Camera 1', model: { kind: 'camera' }, number: 1, focalLength: 50, frame: '16:9', position: [0, 1, 4], rotation: [0, 0, 0, 1], scale: [1, 1, 1], locked: false } as SceneObject];
+      expect(applySceneCommand(doc, { type: 'create', objects }, Symbol('fixture'), true, NAME).ok).toBe(true);
+      session.select(camera, false);
+    });
+    return camera;
+  }
+
+  /**
+   * A camera's lens as stored.
+   * @param doc - The Space.
+   * @param camera - The camera's id.
+   * @returns Its focal length.
+   */
+  const focalLengthOf = (doc: Y.Doc, camera: string): number | undefined =>
+    (readSceneDocument(doc).objects.find((object) => object.id === camera) as { focalLength?: number }).focalLength;
+
   it('takes a decimal comma for position, rotation and scale in German', () => {
     setLocale('de');
     const { doc } = setup();
@@ -289,19 +314,42 @@ describe('a number typed in the interface language', () => {
     expect(screen.getByText(t('spaces.threeD.valueFailed'))).toBeInTheDocument();
   });
 
+  it.each(['position', 'rotation', 'scale'] as const)('writes no %s refused in English when the box is only visited in German', (field) => {
+    const { doc } = setup();
+    enter(t(`spaces.threeD.${field}`), 'X', '1,920');
+    const before = stored(doc);
+    act(() => setLocale('de'));
+    const box = screen.getByDisplayValue('1,920');
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect.soft(stored(doc)).toEqual(before);
+    expect.soft(box).toHaveAttribute('aria-invalid', 'true');
+    enter(t(`spaces.threeD.${field}`), 'X', '1,5');
+    expect(stored(doc)).not.toEqual(before);
+  });
+
+  it('writes no focal length refused in English when the box is only visited in German', () => {
+    const { doc, session } = setup();
+    const camera = addCamera(doc, session);
+    const box = screen.getByDisplayValue('50');
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '35,500' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    act(() => setLocale('de'));
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(focalLengthOf(doc, camera)).toBe(50);
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it.each([['de', '35,5', 35.5], ['de', '35.5', 35.5], ['en', '35,5', 50]])('in %s reads %j as a lens of %d mm', (locale, text, length) => {
     setLocale(locale);
     const { doc, session } = setup();
-    const camera = '33333333-3333-4333-8333-333333333333';
-    act(() => {
-      const objects = [{ id: camera, name: 'Camera 1', model: { kind: 'camera' }, number: 1, focalLength: 50, frame: '16:9', position: [0, 1, 4], rotation: [0, 0, 0, 1], scale: [1, 1, 1], locked: false } as SceneObject];
-      expect(applySceneCommand(doc, { type: 'create', objects }, Symbol('fixture'), true, NAME).ok).toBe(true);
-      session.select(camera, false);
-    });
+    const camera = addCamera(doc, session);
     const box = screen.getByDisplayValue('50');
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: text } });
     fireEvent.keyDown(box, { key: 'Enter' });
-    expect((readSceneDocument(doc).objects.find((object) => object.id === camera) as { focalLength?: number }).focalLength).toBe(length);
+    expect(focalLengthOf(doc, camera)).toBe(length);
   });
 });
