@@ -32,6 +32,9 @@
 
 import * as assetRepo from "@domain/asset/asset.repo.js";
 import * as assetService from "@domain/asset/asset.service.js";
+import { registerCover } from "@domain/asset/cover.service.js";
+import { applyMediaRead, type MediaReadResult } from "@domain/asset/media-read-fill.service.js";
+import * as mediaReadService from "@domain/asset/media-read.service.js";
 import * as nodeHistoryService from "@domain/node-history/node-history.service.js";
 import * as nodeTaskService from "@domain/node-task/node-task.service.js";
 import * as sceneTaskService from "@domain/node-task/scene-task.service.js";
@@ -86,12 +89,20 @@ export type IngestReport =
       /**
        * What the media container read off the object (#209). Absent for a
        * medium that has no such number, and equally for a container that could
-       * not answer — the two need not be told apart, because neither decides
-       * whether this upload succeeded.
+       * not answer; `mediaRead` says which, and neither decides whether this
+       * upload succeeded.
        */
       width?: number | null;
       height?: number | null;
       durationSeconds?: number | null;
+      /**
+       * Whether all of the media was read, null numbers from a read that did
+       * being the file's own answer (inner#2379); `failed` beside numbers says
+       * only the cover was missed. Absent when no read was made: an avatar's
+       * or a cover's comes after this report, and a container job measured
+       * what it wrote itself.
+       */
+      mediaRead?: "read" | "failed";
       /**
        * The cover the container cut, already written to the key this server
        * minted for it and hashed at the edge. Absent for anything that is not
@@ -170,7 +181,7 @@ export interface IngestSideEffects {
   /**
    * The cover came back but could not be filed. The video stands and is shown
    * without one — storage rule ③ keeps a cover's own failure off the video —
-   * so this is the only account anybody gets of the object left behind.
+   * until the media read its row then owes files it (inner#2379).
    */
   coverRegisterFailed?: boolean;
   /** Presentation admission failed; canonical registration remains successful. */
@@ -214,8 +225,8 @@ export type IngestReportOutcome = IngestSideEffects &
       coverUrl: string | null;
       /**
        * Whether the row is the one this upload wrote, rather than one the
-       * studio already held the same bytes as (#299). Only an upload's own
-       * row is read later.
+       * studio already held the same bytes as (#299). A video on a row of its
+       * own has its presentation queued unconditionally.
        */
       ownRow: boolean;
       /**
@@ -517,9 +528,9 @@ export async function claimFinalize(params: {
  *
  * Never fails the upload (storage rule ③: a cover is its own asset, and a
  * video whose frame could not be lifted or filed is still a video). The frame
- * itself may be missing for two reasons that need not be told apart — nothing
- * decodable in the video, or a container that did not answer — and both leave
- * the node showing the Film icon.
+ * itself may be missing because nothing in the video decodes or because the
+ * container did not answer; `mediaReadOf` tells them apart, and either way the
+ * node shows the Film icon until there is one.
  *
  * Filed BEFORE the video, so the video row can be inserted already pointing at
  * it and is never readable without one. A dedup hit resolves to that row and
@@ -543,27 +554,9 @@ async function fileCover(
   if (cover === undefined || cover === null) {
     return { id: null, url: null, failed: false, reclaimQueueFailed: false };
   }
-  const adapter = await getStorageAdapter();
   try {
-    const registered = await assetService.register({
-      originStorageKey: grant.storageKey,
-      ownerStudioId: grant.studioId,
-      actingUserId: grant.userId,
-      contentHash: cover.sha256,
-      storageKey: cover.storageKey,
-      fileUrl: adapter.publicUrl(cover.storageKey),
-      sizeBytes: cover.sizeBytes,
-      mimeType: cover.contentType,
-      kind: assetService.detectAssetKind(cover.contentType),
-      source: "cover",
-      // The frame's own size, read off the PNG at the edge. It is not the
-      // video's: the cut is capped on the way out of ffmpeg, so anything shot
-      // larger comes back smaller, and this row is about the frame.
-      width: cover.width ?? null,
-      height: cover.height ?? null,
-      ...(grant.generationTaskId !== null && {
-        generationTaskId: grant.generationTaskId,
-      }),
+    const registered = await registerCover(cover, {
+      studioId: grant.studioId, userId: grant.userId, videoKey: grant.storageKey, generationTaskId: grant.generationTaskId,
     });
     return {
       id: registered.asset.id,
@@ -584,8 +577,7 @@ async function fileCover(
  * Which cover a row that already stood ends up showing.
  *
  * Repointing a row that already carries one would swap a cover every node
- * shows for one nobody has seen. A row with none takes this upload's: nothing
- * else will ever give it one.
+ * shows for one nobody has seen. A row with none takes this upload's.
  *
  * The standing cover is read whether or not this upload filed one, because the
  * two are unrelated: a run that timed out leaves the node with no poster while
@@ -616,6 +608,30 @@ export async function settleDedupedCover(
   } catch {
     return { url: null, failed: true };
   }
+}
+
+/**
+ * Give a row that stood without its media what this upload's read of the same
+ * bytes came to (inner#2379): what it found is written on the row and
+ * everywhere the file is shown, and a read that failed too, or missed the
+ * cover, has a row that had used all its reads ask again.
+ * @param standing - The row this upload resolved to.
+ * @param mediaRead - What came of this upload's read.
+ * @param read - What it found.
+ * @returns The row as it stands afterwards.
+ * @throws {Error} When the ledger cannot be written or a Project cannot be told; the finish runs again.
+ */
+async function catchUpStandingRow(
+  standing: StudioAssetEntity,
+  mediaRead: mediaReadService.MediaReadOutcome,
+  read: Omit<MediaReadResult, "storageKey">,
+): Promise<StudioAssetEntity> {
+  const owed = mediaRead === "owed";
+  if (owed) await assetRepo.askMediaReadNow(standing.id, "given_up");
+  const found = Object.values(read.media).some((number) => number !== null);
+  if (mediaRead === "none" || (owed && !found)) return standing;
+  await applyMediaRead({ ...read, storageKey: standing.storageKey, owed });
+  return (await assetRepo.findLiveById(standing.id)) ?? standing;
 }
 
 /**
@@ -781,7 +797,9 @@ export async function applyIngestReport(
   // The hash the Worker computed is the one the ledger keys on. The browser's
   // claim answered "have we got this already?" before a byte moved; only this
   // one names what is actually stored.
-  const { asset, deduped, reclaimQueueFailed } = await assetService.register({
+  const media = { width: filed.width, height: filed.height, durationSeconds: report.durationSeconds ?? null };
+  const mediaRead = mediaReadService.mediaReadOf(report, kind, grant);
+  const { asset: registered, deduped, reclaimQueueFailed } = await assetService.register({
       originStorageKey: grant.storageKey,
     ...(cover.id !== null && { coverAssetId: cover.id }),
     ownerStudioId: grant.studioId,
@@ -792,9 +810,10 @@ export async function applyIngestReport(
     sizeBytes: filed.sizeBytes,
     mimeType: contentType,
     kind,
-    width: filed.width,
-    height: filed.height,
-    durationSeconds: report.durationSeconds ?? null,
+    ...media,
+    // A cover that was cut and not filed stands beside the video; the read owed
+    // here files it.
+    ...((mediaRead === "owed" || cover.failed) && { mediaRead: mediaReadService.owedMediaRead() }),
     // Off the grant, because what this is was decided where the upload was
     // opened. The worker opens its own now (#181), and calling everything that
     // arrives here an upload would file a generation's output under the wrong
@@ -812,11 +831,11 @@ export async function applyIngestReport(
   const reclaimUnrecorded = reclaimQueueFailed === true || cover.reclaimQueueFailed;
 
   // A row that already stood keeps the cover it already had; one that stood
-  // without a cover takes this upload's, which is the only way a row
-  // registered before there was a container to cut one ever gets a poster.
+  // without a cover takes this upload's.
   // The frame this upload cut is registered either way, so the object is on
   // the reclaim job's list rather than lost (storage rule ①).
-  const settled = deduped ? await settleDedupedCover(asset, cover) : null;
+  const settled = deduped ? await settleDedupedCover(registered, cover) : null;
+  const asset = deduped ? await catchUpStandingRow(registered, mediaRead, { contentType, media, cover: report.cover ?? null }) : registered;
   const coverUrl = settled === null ? cover.url : settled.url;
   await referenceUploadAsset(grant, asset.id);
   const history = await recordRegisteredUploadHistory(grant, asset, coverUrl, {

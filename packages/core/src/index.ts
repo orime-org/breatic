@@ -229,7 +229,7 @@ export * as projectsRepo from "@core/project/projects.repo.js";
 export * as projectAssetReferenceService from "@core/asset/project-asset-reference.service.js";
 export * as assetRepo from "@core/asset/asset.repo.js";
 export { inList } from "@core/db/in-list.js";
-export { StorageKeyRetiredError, type RegisterAssetInput } from "@core/asset/asset.repo.js";
+export { StorageKeyRetiredError, type MediaReadState, type RegisterAssetInput, type AssetWithMediaRead } from "@core/asset/asset.repo.js";
 export * as projectEditsRepo from "@core/project/project-edits.repo.js";
 export { announceExecutionChange } from "@core/timeline/execution-change.js";
 export { announceSpaceTasksVersion } from "@core/infra/space-tasks-version.js";

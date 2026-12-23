@@ -14,8 +14,8 @@ import * as Y from "yjs";
 
 import { initializeTimelineDocument, readTimelineDocument } from "@breatic/shared/space-content";
 
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import {
-  LEGACY_TIMELINE_TRANSFORM_CONVERSION_ORIGIN,
   convertStoredTimelineTransformsOnLoad,
 } from "@collab/services/legacy-timeline-transform-conversion.js";
 
@@ -162,7 +162,7 @@ describe("which loaded Timeline documents are converted (#1502 design §5)", () 
 
     expect(takeLock).toHaveBeenCalledTimes(1);
     expect(doc.getMap("timeline").get("schemaVersion")).toBe(3);
-    expect(updates).toEqual([LEGACY_TIMELINE_TRANSFORM_CONVERSION_ORIGIN]);
+    expect(updates).toEqual([ON_LOAD_UPGRADE_ORIGIN]);
   });
 });
 
@@ -178,7 +178,7 @@ describe("converting pixel clips on load (#1502 design §5)", () => {
     expect(storedTransform(doc, PIXEL_CLIP)).toEqual({ frameX: 0.1, frameY: -0.1, ...SCALE });
     expect(storedTransform(doc, FRACTION_CLIP)).toEqual({ frameX: 0.35, frameY: -0.35, ...SCALE });
     expect(doc.getMap("timeline").get("schemaVersion")).toBe(3);
-    expect(updates).toEqual([LEGACY_TIMELINE_TRANSFORM_CONVERSION_ORIGIN]);
+    expect(updates).toEqual([ON_LOAD_UPGRADE_ORIGIN]);
   });
 
   it("moves no layer: the document reads the same before and after", async () => {

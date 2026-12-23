@@ -88,6 +88,7 @@ describe("a container run that outlasts the deadline", () => {
     expect(read).toEqual({
       report: NOTHING_FOUND,
       cover: null,
+      coverMissed: false,
       preview: null,
       peaks: null,
       agentPicture: null,
@@ -108,7 +109,7 @@ describe("a container run that outlasts the deadline", () => {
     const read = await readMediaAtEdge(
       containerThat(() => {
         started = true;
-        return Promise.resolve(buildProbeAnswer(FILM, null));
+        return Promise.resolve(buildProbeAnswer(FILM));
       }),
       { storageKey: KEY, contentType: "video/mp4", wantCover: false, deadlineAt: Date.now() - 1 },
     );
@@ -126,7 +127,7 @@ describe("a container run that answers first", () => {
     const noted = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const read = await readMediaAtEdge(
-      containerThat(() => Promise.resolve(buildProbeAnswer(FILM, null))),
+      containerThat(() => Promise.resolve(buildProbeAnswer(FILM))),
       { storageKey: KEY, contentType: "video/mp4", wantCover: false, deadlineAt: Date.now() + 20 },
     );
     // Past the deadline the run beat, which is when the timer would fire.

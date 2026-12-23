@@ -31,6 +31,9 @@ const changeCount = new Map<string, number>();
 /** Update count that the last SUCCESSFUL store covered, per document. */
 const storedCount = new Map<string, number>();
 
+/** Update count at each document's last edit made on this instance. */
+const editCount = new Map<string, number>();
+
 /** One attempt's permission, and what became of it. */
 interface ArmRecord {
   /** Identifies the attempt, so only its issuer can take it back. */
@@ -76,9 +79,15 @@ const generation = new Map<string, number>();
 /**
  * Record that a document changed, whatever the origin of the update.
  * @param documentName - Full Yjs document name.
+ * @param change - `system` for what is stored like any change but is no edit
+ *   made here (inner#2379): what we write on our own, a file's media filled in
+ *   after its upload or the format upgrade a load makes, and what another
+ *   instance relayed, which counts its own edits.
  */
-export function noteDocumentChange(documentName: string): void {
-  changeCount.set(documentName, (changeCount.get(documentName) ?? 0) + 1);
+export function noteDocumentChange(documentName: string, change: "edit" | "system" = "edit"): void {
+  const count = (changeCount.get(documentName) ?? 0) + 1;
+  changeCount.set(documentName, count);
+  if (change === "edit") editCount.set(documentName, count);
 }
 
 /**
@@ -96,6 +105,8 @@ export interface StoreTicket {
   covered: number;
   /** Which lifetime of this document the write belongs to. */
   generation: number;
+  /** Whether the write adds no edit made on this instance. */
+  onlySystem: boolean;
 }
 
 /**
@@ -111,6 +122,7 @@ export function beginStore(documentName: string): StoreTicket {
   return {
     covered: changeCount.get(documentName) ?? 0,
     generation: generation.get(documentName) ?? 0,
+    onlySystem: (editCount.get(documentName) ?? 0) <= (storedCount.get(documentName) ?? 0),
   };
 }
 
@@ -253,6 +265,7 @@ export function releaseTimedStoreArm(documentName: string, arm: StoreArm): ArmRe
 export function forgetDocument(documentName: string): void {
   changeCount.delete(documentName);
   storedCount.delete(documentName);
+  editCount.delete(documentName);
   armed.delete(documentName);
   // Not deleted — bumped. A write still in flight carries a ticket from the
   // lifetime that just ended, and this is what makes its late commit a no-op.

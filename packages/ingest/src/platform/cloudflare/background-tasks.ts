@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Background tasks on Cloudflare (inner#2181 design 4.6): the three Workflows
- * `up_`, `ft_` and `pk_`, each instance under the id computed from its key.
+ * Background tasks on Cloudflare (inner#2181 design 4.6): the four Workflows
+ * `up_`, `ft_`, `pk_` and `md_`, each instance under the id
+ * `workflowInstanceId` computes.
  */
 
 import { noteFailure } from "@ingest/error-monitoring.js";
@@ -22,11 +23,12 @@ interface WorkflowHandle {
   createBatch(batch: { id: string; params: unknown }[]): Promise<unknown>;
 }
 
-/** The three Workflows bindings. */
+/** The four Workflows bindings. */
 export interface BackgroundTasksEnv {
   UPLOAD_FINISH_WORKFLOW: unknown;
   FETCH_WORKFLOW: unknown;
   PEAKS_WORKFLOW: unknown;
+  MEDIA_MEASURE_WORKFLOW: unknown;
 }
 
 /**
@@ -45,6 +47,7 @@ export function cloudflareBackgroundTasks(env: BackgroundTasksEnv): BackgroundTa
       up: env.UPLOAD_FINISH_WORKFLOW,
       ft: env.FETCH_WORKFLOW,
       pk: env.PEAKS_WORKFLOW,
+      md: env.MEDIA_MEASURE_WORKFLOW,
     };
     return bindings[kind] as WorkflowHandle;
   };

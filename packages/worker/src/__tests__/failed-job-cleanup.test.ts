@@ -42,6 +42,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
     insertGenerationFailedIfAbsent: vi.fn(),
     upsertGenerationSucceeded: vi.fn(),
   },
+  projectsRepo: { findOwnerStudioId: vi.fn(async () => "studio-1") },
   getStreamRedis: vi.fn(),
   getRedis: vi.fn(),
   env: { ENV: "test", CREDIT_MULTIPLIER: 1 },
@@ -67,6 +68,7 @@ vi.mock("@breatic/domain", async () => ({
     "@domain/canvas-node/node-state-events.js",
   )),
   settleTaskForNode: mockSettleTaskForNode,
+  materialFacts: async () => new Map(),
   sceneTaskService: {
     generationOutcome: (await import("@domain/node-task/scene-task.service.js")).generationOutcome,
     settleById: mockSettleSceneRowById,

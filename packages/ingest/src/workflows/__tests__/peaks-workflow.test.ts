@@ -24,7 +24,7 @@ import { runPeaks, type PeaksParams } from "@ingest/workflows/peaks-workflow.js"
 import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { announce } from "@ingest/workflows/announce.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
-import { containerAnswering } from "../../__tests__/helpers/stand-in-container.js";
+import { containerAnswering, containerFailingFirst } from "../../__tests__/helpers/stand-in-container.js";
 import { FakeStep, eventFor } from "./helpers/fake-step.js";
 import { expectedInstanceId } from "./helpers/fake-workflow.js";
 import { workflowEnv } from "./helpers/workflow-env.js";
@@ -110,6 +110,21 @@ describe("reading an audio object's peaks", () => {
     expect(step.call("peaks")?.attempts).toBe(3);
     expect(outcome).toBe("failed");
     expect(step.names()).not.toContain("announce");
+    expect(announced).not.toHaveBeenCalled();
+  });
+});
+
+describe("audio whose bytes nothing can read (inner#2379)", () => {
+  it("asks a container once, writes no message and ends none", async () => {
+    const run = containerFailingFirst(0, containerAnswering({ durationSeconds: null, streams: [] }, null));
+    const wf = workflowEnv({ MEDIA: run.media });
+    const storageKey = await storedSong();
+    const step = new FakeStep();
+
+    const outcome = await runPeaks(wf.env, eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)), step as never);
+
+    expect(run.asks).toBe(1);
+    expect(outcome).toBe("none");
     expect(announced).not.toHaveBeenCalled();
   });
 });

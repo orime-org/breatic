@@ -5,7 +5,8 @@
  * The up_ instance: finishing a browser upload (inner#2072 design 4.6, F10).
  *
  * Our upload-finish task creates it through `POST /uploads/{uploadId}/complete`
- * and sleeps; the instance assembles, hashes and measures the object, and
+ * and sleeps; the instance assembles and hashes the object, measures it in a
+ * step of its own whose failure leaves the upload done (inner#2379), and
  * writes the `upload_finished` message the worker service's pull loop
  * registers. A model run's inline output is finished here too, its messages
  * naming the generation job as their waiter (design 4.7). Everything after that first message (the deferred media read of
@@ -21,7 +22,7 @@ import type { WorkflowEvent, WorkflowStep } from "@ingest/platform/cloudflare/ru
 
 import type { CompletionWaiter, MediaLimits } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
-import { finishUpload, readDeferredMedia } from "@ingest/stored-finish.js";
+import { finishUpload, measureMedia } from "@ingest/stored-finish.js";
 import type { RecordedPart } from "@ingest/stored-object.js";
 import {
   announceStep,
@@ -29,6 +30,7 @@ import {
   deadlineStep,
   failedError,
   isAudio,
+  measureStep,
   refusedError,
   retention,
   startPeaksStep,
@@ -94,7 +96,7 @@ export async function runUploadFinish(
   const about = { kind: "upload_finished", objectId: params.storageKey, source: instanceId, ...named };
   let first: MessageBody;
   try {
-    const report = await step.do(
+    const finished = await step.do(
       "finish",
       { retries: STEP_RETRIES, timeout: untilDeadline(params.deadlineAt) },
       async () => {
@@ -105,13 +107,18 @@ export async function runUploadFinish(
           parts: params.parts,
           deadlineAt: params.deadlineAt,
           limits: params.limits,
-          deferMediaRead: params.deferMediaRead,
-          ...(params.coverKey !== undefined && { coverKey: params.coverKey }),
         });
         if (outcome.ok) return { ...outcome.measurements, storageKey: params.storageKey };
         throw isRefusal(outcome.code) ? refusedError(outcome.code) : failedError(outcome.code);
       },
     );
+    const report = params.deferMediaRead
+      ? finished
+      : await measureStep(step, env, {
+        report: finished,
+        deadlineAt: params.deadlineAt,
+        ...(params.coverKey !== undefined && { coverKey: params.coverKey }),
+      });
     first = { ...about, status: "done", report };
   } catch (err) {
     first = { ...about, ...conclusionOf(err, "finish_failed") };
@@ -125,7 +132,7 @@ export async function runUploadFinish(
     try {
       const deadlineAt = await deadlineStep(step, "media-read-deadline", params.budgetMs);
       const read = await step.do("media-read", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, async () =>
-        readDeferredMedia(env, { storageKey: params.storageKey, contentType: report.contentType, deadlineAt }),
+        measureMedia(env, { storageKey: params.storageKey, contentType: report.contentType, deadlineAt }),
       );
       const second: MessageBody = {
         kind: "upload_media",

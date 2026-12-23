@@ -70,6 +70,8 @@ export type {
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   SceneLookPictureEvent,
+  AssetMediaEvent,
+  AssetMediaFacts,
   NodeEvent,
   SpaceTasksVersionEvent,
   ModelModality,
@@ -1133,6 +1135,8 @@ export {
 // The media fields a result puts on a node, written the same way by collab
 // when a task settles and by the canvas when a user restores one.
 export {
+  fillResultMedia,
+  missingNodeMedia,
   NODE_MEDIA_KEYS,
   nodeMediaEntries,
   nodeMediaOf,
@@ -1318,6 +1322,7 @@ export {
   completionWaiterSchema,
   modelStepOutputSchema,
   storageReportSchema,
+  type AssetMediaMessage,
   type CompletionAckRequest,
   type CompletionMessage,
   type ModelStepOutput,
@@ -1339,12 +1344,14 @@ export {
   readPageReadAtIngest,
   readWorkflowInstanceAtIngest,
   startFetchAtIngest,
+  startMediaMeasureAtIngest,
   startMediaReadAtIngest,
   startPageReadAtIngest,
   startUploadFinishAtIngest,
   terminateWorkflowInstanceAtIngest,
   type CompletionPullResponse,
   type FetchStart,
+  type MediaMeasureStart,
   type ReadRequestRecord,
   type WorkflowInstanceReading,
 } from "@shared/upload/completion-client.js";

@@ -14,10 +14,8 @@ import * as Y from "yjs";
 import { env } from "@breatic/core";
 import { timelineDocumentNeedsUpgrade, upgradeTimelineDocument } from "@breatic/shared/space-content";
 
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
-
-/** The transaction origin of the conversion. */
-export const LEGACY_TIMELINE_TRANSFORM_CONVERSION_ORIGIN = "timeline-transform-migrate";
 
 /**
  * The lock key for one document's conversion.
@@ -38,10 +36,10 @@ export async function convertStoredTimelineTransformsOnLoad(load: ConversionOnLo
   if (!timelineDocumentNeedsUpgrade(load.document)) return 0;
   if (!(await load.takeLock(conversionLockKey(load.documentName)))) return 0;
   const stored = await load.readStored();
-  if (stored !== null) Y.applyUpdate(load.document, stored, LEGACY_TIMELINE_TRANSFORM_CONVERSION_ORIGIN);
+  if (stored !== null) Y.applyUpdate(load.document, stored, ON_LOAD_UPGRADE_ORIGIN);
   let converted = 0;
   load.document.transact(() => {
     converted = upgradeTimelineDocument(load.document);
-  }, LEGACY_TIMELINE_TRANSFORM_CONVERSION_ORIGIN);
+  }, ON_LOAD_UPGRADE_ORIGIN);
   return converted;
 }

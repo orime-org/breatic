@@ -19,7 +19,7 @@ import { inList } from "@core/db/in-list.js";
 import { projectAssetRefs, projects, studioAssets } from "@core/db/schema.js";
 import { coverKeyFor } from "@core/infra/storage/index.js";
 import * as maintenanceRepo from "@core/maintenance/maintenance.repo.js";
-import type { ProjectAssetReferenceEntity, ProjectRegisteredAsset, StudioAssetEntity } from "@breatic/shared";
+import type { MediaNumbers, ProjectAssetReferenceEntity, ProjectRegisteredAsset, StudioAssetEntity } from "@breatic/shared";
 
 /** A retired physical key cannot acquire a new live reference. */
 export class StorageKeyRetiredError extends Error {
@@ -83,6 +83,8 @@ export interface RegisterAssetInput {
    * readable without the frame that was cut for it (#187).
    */
   coverAssetId?: string | null;
+  /** Whether its media is still to be read; absent when no read is owed. */
+  mediaRead?: MediaReadState;
 }
 
 /**
@@ -158,11 +160,6 @@ export async function findLiveInStudio(
 
 /**
  * A live asset row by its storage key, only when it belongs to `studioId`.
- *
- * What an address in our storage names: a key, and the ledger row registered
- * under it. An agent's proposal hands material over by address (inner#1315),
- * so this is how the check learns whether the address is this studio's and
- * what it holds.
  * @param studioId - The studio the row must belong to.
  * @param storageKey - The object's storage key.
  * @returns The `StudioAssetEntity`, or null when no live row of that studio
@@ -206,42 +203,136 @@ export async function findById(assetId: string, tx?: DbTx): Promise<StudioAssetE
   return rows[0] ? toEntity(rows[0]) : null;
 }
 
+/** When a row's media is to be read again, and how many reads were asked for (inner#2379). */
+export interface MediaReadState {
+  /** Null when no read is owed. */
+  dueAt: Date | null;
+  attempts: number;
+}
+
+/** A row no read of whose media succeeded: it owes one, or used all of them. */
+const unread = and(isNull(studioAssets.deletedAt), or(isNotNull(studioAssets.mediaReadDueAt), gt(studioAssets.mediaReadAttempts, 0)));
+
+/** One stored object whose media is to be read now. */
+export interface DueMediaRead {
+  storageKey: string;
+  mimeType: string;
+  /** The due time the read was claimed at; with the key it names the read. */
+  dueAt: Date;
+}
+
 /**
- * Write the media numbers read after a row was registered (#299).
- *
- * Only a live row with none of the three is written: one that has any of them
- * was measured at finish, or by an earlier delivery of this same job, and that
- * reading stands.
- * @param assetId - The row's id.
- * @param numbers - What the media container read.
- * @param numbers.width - Pixel width, or null.
- * @param numbers.height - Pixel height, or null.
- * @param numbers.durationSeconds - Running time, or null.
- * @returns True when the row was written.
+ * Claim the objects whose media read is due, latest due first, so a file
+ * somebody just brought in goes ahead of any backlog. The claim
+ * counts the read and sets the time of the next one on every live row of the
+ * object that owes it, before anybody is asked to read, so a process that
+ * dies in between loses no more than this read. The last read leaves no next.
+ * @param limit - Rows to take at most.
+ * @param retryDelaysMs - The wait before each read; its length is how many a row gets.
+ * @returns One entry per object.
  * @throws {Error} When the database query fails.
  */
-export async function fillMediaNumbers(
-  assetId: string,
-  numbers: {
-    width: number | null;
-    height: number | null;
-    durationSeconds: number | null;
-  },
-): Promise<boolean> {
-  const written = await db
-    .update(studioAssets)
-    .set(numbers)
-    .where(
-      and(
-        eq(studioAssets.id, assetId),
-        isNull(studioAssets.width),
-        isNull(studioAssets.height),
-        isNull(studioAssets.durationSeconds),
-        isNull(studioAssets.deletedAt),
-      ),
+export async function claimDueMediaReads(limit: number, retryDelaysMs: readonly number[]): Promise<DueMediaRead[]> {
+  // PostgreSQL arrays count from 1 and answer NULL past their end: after the
+  // nth read the next wait is element n + 1, and after the last one none.
+  const delays = sql`ARRAY[${sql.join(retryDelaysMs.map((delay) => sql`${delay}::bigint`), sql`, `)}]`;
+  const rows = await db.execute<{ storage_key: string; mime_type: string; due_at: string }>(sql`
+    WITH due AS (
+      SELECT storage_key, media_read_due_at FROM ${studioAssets}
+      WHERE media_read_due_at <= now() AND deleted_at IS NULL
+      ORDER BY media_read_due_at DESC LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED
+    ), objects AS (
+      SELECT storage_key, min(media_read_due_at) AS due_at FROM due GROUP BY storage_key
+    ), claimed AS (
+      UPDATE ${studioAssets} AS a
+      SET media_read_attempts = a.media_read_attempts + 1,
+          media_read_due_at = now() + (${delays})[a.media_read_attempts + 2] * interval '1 millisecond'
+      FROM objects
+      WHERE a.storage_key = objects.storage_key AND a.media_read_due_at IS NOT NULL AND a.deleted_at IS NULL
+      RETURNING a.storage_key, a.mime_type, objects.due_at
     )
-    .returning({ id: studioAssets.id });
-  return written.length === 1;
+    SELECT DISTINCT ON (due_at, storage_key) storage_key, mime_type, due_at FROM claimed ORDER BY due_at, storage_key
+  `);
+  return rows.map((row) => ({ storageKey: row.storage_key, mimeType: row.mime_type, dueAt: new Date(row.due_at) }));
+}
+
+/**
+ * Have a row's media read at the next sweep, counting from the first read
+ * again: somebody brought the same bytes in and has nothing to show them
+ * with. A row whose media was read is left alone.
+ * @param assetId - The row's id.
+ * @param only - `given_up` leaves a row that still owes a read its own time.
+ * @returns Nothing, once written.
+ * @throws {Error} When the database query fails.
+ */
+export async function askMediaReadNow(assetId: string, only?: "given_up"): Promise<void> {
+  await db
+    .update(studioAssets)
+    .set({ mediaReadDueAt: sql`now()`, mediaReadAttempts: 0 })
+    .where(and(eq(studioAssets.id, assetId), unread, only === undefined ? undefined : isNull(studioAssets.mediaReadDueAt)));
+}
+
+/** A row waiting for its media, and the state {@link settleMediaRead} expects to still find. */
+export interface UnreadAsset {
+  asset: StudioAssetEntity;
+  seen: { dueAt: string | null; attempts: number };
+}
+
+/**
+ * Write what a read found onto every live row of an object that waits for it,
+ * and say which those are. A number a row already has stands. A file sent as
+ * video that holds only sound becomes audio, as registration files one.
+ *
+ * The rows still count as waiting afterwards: {@link settleMediaRead} ends
+ * that, once everything else the read owes is done.
+ * @param storageKey - The object's key.
+ * @param read - What the read found.
+ * @param read.contentType - The type the object is.
+ * @param read.kind - The kind the ledger files that type under.
+ * @param read.media - The numbers, each null when the file has none.
+ * @returns The rows, as written.
+ * @throws {Error} When the database query fails.
+ */
+export async function fillUnreadMedia(
+  storageKey: string,
+  read: { contentType: string; kind: StudioAssetEntity["kind"]; media: MediaNumbers },
+): Promise<UnreadAsset[]> {
+  const rows = await db
+    .update(studioAssets)
+    .set({
+      width: sql`COALESCE(${studioAssets.width}, ${read.media.width}::integer)`,
+      height: sql`COALESCE(${studioAssets.height}, ${read.media.height}::integer)`,
+      durationSeconds: sql`COALESCE(${studioAssets.durationSeconds}, ${read.media.durationSeconds}::numeric)`,
+      ...(read.kind === "audio" && {
+        mimeType: sql`CASE WHEN ${studioAssets.kind} = 'video' THEN ${read.contentType} ELSE ${studioAssets.mimeType} END`,
+        kind: read.kind,
+      }),
+    })
+    .where(and(eq(studioAssets.storageKey, storageKey), unread))
+    .returning({ row: studioAssets, dueAt: sql<string | null>`${studioAssets.mediaReadDueAt}::text` });
+  return rows.map(({ row, dueAt }) => ({ asset: toEntity(row), seen: { dueAt, attempts: row.mediaReadAttempts } }));
+}
+
+/**
+ * Record that a row's media was read. A row asked for again since the read's
+ * result began to be applied stays owed: whoever asked may hold a node this
+ * application did not reach.
+ * @param unreadAsset - The row, as {@link fillUnreadMedia} gave it.
+ * @returns Nothing, once written.
+ * @throws {Error} When the database query fails.
+ */
+export async function settleMediaRead(unreadAsset: UnreadAsset): Promise<void> {
+  const { asset, seen } = unreadAsset;
+  await db
+    .update(studioAssets)
+    .set({ mediaReadDueAt: null, mediaReadAttempts: 0 })
+    .where(and(
+      eq(studioAssets.id, asset.id),
+      eq(studioAssets.mediaReadAttempts, seen.attempts),
+      // As text, which keeps the microseconds a Date drops.
+      sql`${studioAssets.mediaReadDueAt}::text IS NOT DISTINCT FROM ${seen.dueAt}::text`,
+    ));
 }
 
 /**
@@ -357,6 +448,8 @@ async function registerBatch(
         height: input.height ?? null,
         durationSeconds: input.durationSeconds ?? null,
         coverAssetId: input.coverAssetId ?? null,
+        mediaReadDueAt: input.mediaRead?.dueAt ?? null,
+        mediaReadAttempts: input.mediaRead?.attempts ?? 0,
       })))
       .onConflictDoNothing({
         target: [studioAssets.studioId, studioAssets.contentHash],
@@ -383,17 +476,14 @@ async function registerBatch(
 }
 
 /**
- * Point a video row at the cover extracted for it (#173).
+ * Point a video row that stands without a cover at one filed since (#173): the
+ * cover another upload of the same bytes cut, or the one a later media read
+ * found (inner#2379). A video registered with its cover carries it from the
+ * insert. A column left null reads as "no cover" and shows the Film icon.
  *
- * Written after the cover is registered rather than alongside the video,
- * because the cover row does not exist when the video's row is written: both
- * come out of the same report, and the cover has to be filed before anything
- * can point at it. A column left null reads as "no cover" — the same state an
- * extraction failure leaves, and the same Film icon.
- *
- * Idempotent: a replayed report reaches a cover key derived from the video's
- * own key, so the edge answers the object it already holds and the dedup
- * resolves to the same cover row, which writes the same id again.
+ * Idempotent: a replayed message or report reaches a cover key derived from
+ * the video's own key, and the dedup resolves to the same cover row, which
+ * writes the same id again.
  * @param videoAssetId - The video row to annotate.
  * @param coverAssetId - The registered cover's row id.
  * @throws {Error} When the database query fails.
@@ -436,6 +526,18 @@ export async function findCoverUrlOf(asset: { id: string; kind: string }): Promi
   return (await findCoverOf(asset))?.fileUrl ?? null;
 }
 
+/** A ledger row together with whether its media is still to be read. */
+export type AssetWithMediaRead = StudioAssetEntity & { mediaRead: MediaReadState };
+
+/**
+ * Map a row to an {@link AssetWithMediaRead}.
+ * @param row - Raw row selected from `studio_assets`.
+ * @returns The entity and its media read state, of one read.
+ */
+function toAssetWithMediaRead(row: typeof studioAssets.$inferSelect): AssetWithMediaRead {
+  return { ...toEntity(row), mediaRead: { dueAt: row.mediaReadDueAt, attempts: row.mediaReadAttempts } };
+}
+
 /**
  * Several videos' live cover rows, each as {@link findCoverOf} reads one.
  * @param assets - The assets' ids and kinds.
@@ -464,8 +566,8 @@ export async function findCoversOf(assets: readonly { id: string; kind: string }
  */
 export async function findByStorageKeys(
   keys: readonly string[],
-): Promise<Map<string, { asset: StudioAssetEntity; cover: StudioAssetEntity | null }>> {
-  const found = new Map<string, { asset: StudioAssetEntity; cover: StudioAssetEntity | null }>();
+): Promise<Map<string, { asset: AssetWithMediaRead; cover: AssetWithMediaRead | null }>> {
+  const found = new Map<string, { asset: AssetWithMediaRead; cover: AssetWithMediaRead | null }>();
   if (keys.length === 0) return found;
   const unique = [...new Set(keys)];
   // Rows under one key describe the same bytes, so one per key is enough.
@@ -474,7 +576,7 @@ export async function findByStorageKeys(
     .from(studioAssets)
     .where(and(inList(studioAssets.storageKey, unique), isNull(studioAssets.deletedAt)))
     .orderBy(studioAssets.storageKey);
-  for (const row of rows) found.set(row.storageKey, { asset: toEntity(row), cover: null });
+  for (const row of rows) found.set(row.storageKey, { asset: toAssetWithMediaRead(row), cover: null });
   const cover = alias(studioAssets, "cover");
   const covers = await db
     .select({ videoKey: studioAssets.storageKey, cover })
@@ -491,7 +593,7 @@ export async function findByStorageKeys(
     );
   for (const { videoKey, cover: row } of covers) {
     const entry = found.get(videoKey);
-    if (entry !== undefined && entry.cover === null && row.storageKey === coverKeyFor(videoKey)) entry.cover = toEntity(row);
+    if (entry !== undefined && entry.cover === null && row.storageKey === coverKeyFor(videoKey)) entry.cover = toAssetWithMediaRead(row);
   }
   return found;
 }
@@ -657,14 +759,24 @@ export async function readLiveProjectReferences(projectId: string, studioId: str
  * @throws {Error} When the database read fails.
  */
 export async function listProjectsReferencingStorageKey(storageKey: string): Promise<string[]> {
-  const rows = await db.selectDistinct({ id: projectAssetRefs.projectId }).from(projectAssetRefs)
+  return (await listProjectsKeepingStorageKey(storageKey)).filter((project) => project.archivedAt === null).map((project) => project.id);
+}
+
+/**
+ * Every Project not deleted that holds a live reference to a live row stored
+ * under a key, whatever its Studio. An archived one counts: what a late media
+ * read fills in is there when it is restored (inner#2379).
+ * @param storageKey - The stored bytes' key.
+ * @returns Each Project, its Studio and when it was archived, in no particular order.
+ * @throws {Error} When the database read fails.
+ */
+export async function listProjectsKeepingStorageKey(storageKey: string): Promise<Array<{ id: string; studioId: string; archivedAt: Date | null }>> {
+  return db.selectDistinct({ id: projects.id, studioId: projects.studioId, archivedAt: projects.archivedAt }).from(projectAssetRefs)
     .innerJoin(studioAssets, eq(studioAssets.id, projectAssetRefs.assetId))
     .innerJoin(projects, eq(projects.id, projectAssetRefs.projectId))
     .where(and(
-      eq(studioAssets.storageKey, storageKey), isNull(studioAssets.deletedAt), isNull(projectAssetRefs.deletedAt),
-      isNull(projects.deletedAt), isNull(projects.archivedAt),
+      eq(studioAssets.storageKey, storageKey), isNull(studioAssets.deletedAt), isNull(projectAssetRefs.deletedAt), isNull(projects.deletedAt),
     ));
-  return rows.map((row) => row.id);
 }
 
 /**

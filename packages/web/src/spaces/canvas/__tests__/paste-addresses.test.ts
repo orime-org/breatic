@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { collectAddresses, historyItems, replaceAddresses } from '@web/spaces/canvas/paste-addresses';
+import { collectAddresses, fillMissingMedia, historyItems, replaceAddresses } from '@web/spaces/canvas/paste-addresses';
 import type { SnapshotNode } from '@web/data/yjs/canvas-space';
 
 const BASE = 'https://resource-dev.breatic.cc';
@@ -157,5 +157,27 @@ describe('collectAddresses with result cells (inner#2329 design 7.5)', () => {
     expect(out.pairs).toEqual(expect.arrayContaining([{ url: VID, cover: COVER }, { url: SLOT_VID, cover: SLOT_COVER }]));
     expect(out.urls).not.toContain(VID);
     expect(out.urls).not.toContain(COVER);
+  });
+});
+
+describe('fillMissingMedia', () => {
+  it('fills the results and slots of a copy as well as its own fields (inner#2379)', () => {
+    const none = { coverUrl: null, width: null, height: null, duration: null, mimeType: 'video/mp4', size: 5 };
+    const facts = { ...none, coverUrl: COVER, width: 1920, height: 1080, duration: 9 };
+    const [node, bare] = fillMissingMedia([
+      n('v', 'video', {
+        content: VID, mimeType: 'video/mp4', size: 5,
+        results: [{ status: 'done', result: { content: VID, ...none } }, { status: 'done', result: { content: SLOT_VID, ...none } }],
+        sourceVideo: { url: SLOT_VID },
+      }),
+      n('t', 'text', { name: 'T' }),
+    ], { [VID]: facts, [SLOT_VID]: facts });
+
+    expect(node!.data).toEqual({
+      content: VID, mimeType: 'video/mp4', size: 5, coverUrl: COVER, mediaWidth: 1920, mediaHeight: 1080, duration: 9,
+      results: [{ status: 'done', result: { ...facts, content: VID } }, { status: 'done', result: { ...facts, content: SLOT_VID } }],
+      sourceVideo: { url: SLOT_VID, cover: COVER, duration: 9 },
+    });
+    expect(bare!.data).toEqual({ name: 'T' });
   });
 });

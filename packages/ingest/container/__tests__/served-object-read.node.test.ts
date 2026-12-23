@@ -184,7 +184,17 @@ describe("probing a served object whose connection drops inside its header", () 
     expect(await probeDropped(true)).toBe(whole);
   }, 60_000);
 
-  it("answers no probe rather than the part read before a drop it cannot resume", async () => {
-    expect(await probeDropped(false)).toBeNull();
+  it("fails rather than answering the part read before a drop it cannot resume", async () => {
+    await expect(probeDropped(false)).rejects.toThrow("The stream read failed");
+  }, 60_000);
+
+  // inner#2379: a probe cut off by its deadline says nothing about the file.
+  it("fails when its deadline cut it off", async () => {
+    const { server, url } = await serve(jpeg, { ranges: true, dropAt: null });
+    try {
+      await expect(readerOwner.probeServedObject(url, AbortSignal.abort())).rejects.toThrow("aborted");
+    } finally {
+      await stop(server);
+    }
   }, 60_000);
 });

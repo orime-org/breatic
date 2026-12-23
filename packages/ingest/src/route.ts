@@ -51,6 +51,7 @@ import {
   isBudget,
   readWorkflowInstance,
   startFetchInstance,
+  startMediaMeasureInstance,
 } from "@ingest/workflows/routes.js";
 import {
   MEDIA_READ_CANCEL_PATH,
@@ -676,6 +677,10 @@ async function dispatch(request: Request, platform: IngestPlatform): Promise<Res
 
   if (request.method === "POST" && pathname === "/workflows/ft") {
     return startFetchInstance(request, env, platform.tasks, limitsOf);
+  }
+
+  if (request.method === "POST" && pathname === "/media-measures") {
+    return startMediaMeasureInstance(request, env, platform.tasks);
   }
 
   const workflowStatus = WORKFLOW_STATUS_PATH.exec(pathname);

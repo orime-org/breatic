@@ -25,8 +25,8 @@ import { videoEncoderRates } from '../video-encoder-rates.js';
 const { loadProjectRole, findLiveByStorageKey, findById, findCoverUrlOf, keyFromUrl, publicUrl } = vi.hoisted(() => ({
   loadProjectRole: vi.fn(), findLiveByStorageKey: vi.fn(), findById: vi.fn(), findCoverUrlOf: vi.fn(), keyFromUrl: vi.fn(), publicUrl: vi.fn(),
 }));
-const { videoPresentationAtIngest, queueAdd, fillMediaNumbers, createUsageRecorder, recordServiceCall, settle, selectPin } = vi.hoisted(() => ({
-  videoPresentationAtIngest: vi.fn(), queueAdd: vi.fn(), fillMediaNumbers: vi.fn(), createUsageRecorder: vi.fn(), recordServiceCall: vi.fn(), settle: vi.fn(), selectPin: vi.fn(),
+const { videoPresentationAtIngest, queueAdd, createUsageRecorder, recordServiceCall, settle, selectPin } = vi.hoisted(() => ({
+  videoPresentationAtIngest: vi.fn(), queueAdd: vi.fn(), createUsageRecorder: vi.fn(), recordServiceCall: vi.fn(), settle: vi.fn(), selectPin: vi.fn(),
 }));
 vi.mock('@breatic/core', async (original) => {
   const actual = await original<typeof coreModule>();
@@ -40,7 +40,7 @@ vi.mock('@breatic/core', async (original) => {
   };
 });
 vi.mock('@breatic/shared', async (original) => ({ ...await original<Record<string, unknown>>(), videoPresentationAtIngest }));
-vi.mock('@domain/asset/asset.repo.js', async (original) => ({ ...await original<Record<string, unknown>>(), findLiveByStorageKey, findById, findCoverUrlOf, fillMediaNumbers }));
+vi.mock('@domain/asset/asset.repo.js', async (original) => ({ ...await original<Record<string, unknown>>(), findLiveByStorageKey, findById, findCoverUrlOf }));
 vi.mock('@domain/presentation/presentation-pin.service.js', async (original) => ({ ...await original<Record<string, unknown>>(), select: selectPin }));
 vi.mock('@domain/credit/usage-recorder.js', async (original) => ({ ...await original<Record<string, unknown>>(), createUsageRecorder }));
 

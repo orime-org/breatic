@@ -33,7 +33,7 @@ import {
 import { createProvider } from "@breatic/provider";
 import { fingerprintMiniToolAnalysisInput, projectMiniToolAnalysisInput, type MiniToolPlannedRequest } from "@breatic/shared/mini-tools";
 import {
-  acceptMiniToolExecution, initProvider, quoteMiniToolExecution, readProviderConfig, type AcceptedMiniToolExecution,
+  acceptMiniToolExecution, applyMediaRead, initProvider, quoteMiniToolExecution, readProviderConfig, type AcceptedMiniToolExecution,
 } from "@domain/index.js";
 import { resetModelCatalog } from "@domain/model-catalog/model-catalog.js";
 import { seedStudioFixture } from "../../../../server/src/__tests__/integration/studio-credit-fixtures.js";
@@ -397,6 +397,19 @@ describe("lip-sync admission checks (§13.4 受理与报价 row)", () => {
     // The draft anchored on another frame inside the used range.
     const inside = fresh(f.body); inside.draft.params.anchor = { frameIndex: 80 };
     expect(await refusal(f, inside)).toMatchObject({ statusCode: 400, message: t("server.mini_tool.lipSyncPeopleStale") });
+  });
+
+  it("LS07 refuses an audio whose length was never read, and admits it once a late read fills it (inner#2379)", async () => {
+    const f = await seed([4]); speak(f, [[0, 0, 0]]);
+    const { url } = f.body.draft.inputs[0]!;
+    // As registration files an audio-only mp4 no read of which succeeded.
+    await pg`UPDATE studio_assets SET kind='video', mime_type='video/mp4', duration_seconds=NULL, media_read_attempts=5 WHERE file_url=${url}`;
+    await expect(quote(f)).rejects.toThrow(t("server.mini_tool.foreignSource"));
+
+    const storageKey = (await getStorageAdapter()).keyFromUrl(url)!;
+    await applyMediaRead({ storageKey, contentType: "audio/mp4", media: { width: null, height: null, durationSeconds: 4 }, cover: null });
+
+    await expect(quote(f)).resolves.toBeDefined();
   });
 });
 

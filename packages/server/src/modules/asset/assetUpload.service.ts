@@ -82,6 +82,9 @@ export async function checkUploadDedup(params: {
     params.contentHash,
   );
   if (!existing) return null;
+  // Nothing uploads on a hit, so a row whose media was never read is read now
+  // for this upload to show (inner#2379).
+  await assetRepo.askMediaReadNow(existing.id);
   return {
     assetId: existing.id,
     fileUrl: existing.fileUrl,

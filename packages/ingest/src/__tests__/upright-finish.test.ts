@@ -28,13 +28,14 @@ import {
 import worker, { type Env } from "@ingest/index.js";
 import { writeUpright } from "@ingest/media-container.js";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
-import { finishUpload, limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
+import { limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
 import { cloudflareObjectStore } from "@ingest/platform/cloudflare/object-store.js";
 import { openForTest } from "./helpers/open-upload.js";
 import { answerWith, stubFetch } from "./helpers/fetch-stub.js";
+import { finishAndMeasure } from "./helpers/finish-and-measure.js";
 
 let seq = 0;
 
@@ -170,10 +171,10 @@ function uprightContainer(
       fetch: async (request: Request): Promise<Response> => {
         const asked = await request.json<ProbeRequest>();
         run.asked = asked;
-        if (asked.upright === undefined) return buildProbeAnswer(report, null, asked.wantPreview ? preview : null);
+        if (asked.upright === undefined) return buildProbeAnswer(report, { preview: asked.wantPreview ? preview : null });
         if (turned === null) {
           const failed: UprightOutcome = { state: "failed", step: "turn" };
-          return buildProbeAnswer({ durationSeconds: null, streams: [] }, null, null, failed);
+          return buildProbeAnswer({ durationSeconds: null, streams: [] }, { upright: failed });
         }
         const written = await writeUpright(
           // On Cloudflare the order names one address.
@@ -187,7 +188,7 @@ function uprightContainer(
         );
         const outcome: UprightOutcome =
           written.status === 200 ? { state: "written" } : { state: "failed", step: "write" };
-        return buildProbeAnswer(report, null, preview, outcome);
+        return buildProbeAnswer(report, { preview, upright: outcome });
       },
     }),
   } as unknown as Env["MEDIA"];
@@ -234,7 +235,7 @@ async function finish(
     deadlineAt?: number | null;
   } = {},
 ): Promise<FinishOutcome> {
-  return finishUpload(
+  return finishAndMeasure(
     {
       ...env,
       ...(run.media !== undefined && { MEDIA: run.media }),
@@ -336,6 +337,18 @@ describe("a picture with an EXIF orientation", () => {
     expect(upright?.httpMetadata?.contentType).toBe("image/jpeg");
     const stored = await env.BUCKET.get(previewKeyFor(uprightKeyFor(held.storageKey)));
     expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(preview);
+  });
+
+  it.each([
+    ["read when the copy has its size", { width: "3000", height: "4000" }, "read"],
+    ["still to be read when nothing could size the copy", undefined, "failed"],
+  ])("answers its media as %s", async (_what, customMetadata, mediaRead) => {
+    const held = await uploaded(jpeg(6));
+    const uprightKey = uprightKeyFor(held.storageKey);
+    await env.BUCKET.put(uprightKey, jpeg(1), { httpMetadata: { contentType: "image/jpeg" }, customMetadata });
+    await env.BUCKET.put(previewKeyFor(uprightKey), new Uint8Array([1]));
+
+    expect(measured(await finish(held, { media: uprightContainer(jpeg(1)).media }))).toMatchObject({ mediaRead });
   });
 
   it("answers a re-delivery from the upright copy already standing, without a run", async () => {
@@ -538,7 +551,7 @@ describe("a picture fetched from a link", () => {
 
     const pulled = await pullIntoUpload(e, ticket, "https://provider.test.example/out.jpg");
     if (!pulled.ok) throw new Error(`pull failed: ${pulled.code}`);
-    const outcome = await finishUpload(e, {
+    const outcome = await finishAndMeasure(e, {
       storageKey,
       uploadId: pulled.uploadId,
       contentType: pulled.contentType,

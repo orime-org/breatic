@@ -29,6 +29,7 @@ import {
   type UprightWriteTarget,
 } from "@ingest/upright-run.js";
 import { writeParts } from "@ingest/container/mini-tool-run.js";
+import { probePictureHeader } from "@ingest/container/picture-header.js";
 import { Readable } from "node:stream";
 import type { ToolRun } from "./run-tool.js";
 
@@ -84,11 +85,14 @@ export async function runUpright(
 
   const file = await deps.writeTemp(turned);
   try {
-    const probed = await deps.runTool("ffprobe", probeArgs(file.path, "own-file"), {
+    const report = await deps.runTool("ffprobe", probeArgs(file.path, "own-file"), {
       maxBytes: PROBE_MAX_BYTES,
       signal,
-    });
-    const report = probed === null ? NOTHING_FOUND : readProbeOutput(probed.toString("utf8"));
+      answersForFile: true,
+    }).then(
+      (probed) => (probed === null ? NOTHING_FOUND : readProbeOutput(probed.toString("utf8"))),
+      async () => (await probePictureHeader(deps.runTool, turned, signal)) ?? NOTHING_FOUND,
+    );
 
     const source = previewSource({
       wantPreview: asked.wantPreview,

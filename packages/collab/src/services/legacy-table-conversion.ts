@@ -35,12 +35,10 @@ import * as Y from "yjs";
 
 import { env } from "@breatic/core";
 import { documentBodyFragment, newId } from "@breatic/shared";
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 
 /** A stored table's own node, under its `blockContainer`. */
 const LEGACY_TABLE = "table";
-
-/** The transaction origin of a conversion, so a debugger can see who wrote it. */
-export const LEGACY_TABLE_CONVERSION_ORIGIN = "doc-table-migrate";
 
 /** The cell attributes a converted cell keeps. */
 const CELL_ATTRIBUTES = ["backgroundColor", "colspan", "colwidth", "rowspan"] as const;
@@ -292,7 +290,7 @@ export function convertLegacyTables(doc: Y.Doc): number {
       parent.insert(index, [...blocks]);
       parent.delete(index + blocks.length, 1);
     }
-  }, LEGACY_TABLE_CONVERSION_ORIGIN);
+  }, ON_LOAD_UPGRADE_ORIGIN);
   return replacements.length;
 }
 
@@ -336,6 +334,6 @@ export async function convertStoredTablesOnLoad(load: ConversionOnLoad): Promise
   if (!hasLegacyTable(load.document)) return 0;
   if (!(await load.takeLock(conversionLockKey(load.documentName)))) return 0;
   const stored = await load.readStored();
-  if (stored !== null) Y.applyUpdate(load.document, stored, LEGACY_TABLE_CONVERSION_ORIGIN);
+  if (stored !== null) Y.applyUpdate(load.document, stored, ON_LOAD_UPGRADE_ORIGIN);
   return convertLegacyTables(load.document);
 }

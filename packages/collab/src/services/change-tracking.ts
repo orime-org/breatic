@@ -26,8 +26,16 @@
  * below is what keeps that reach from being cut off the same way.
  */
 
+import { isTransactionOrigin } from "@hocuspocus/server";
 import type * as Y from "yjs";
+import { isAssetMediaFill } from "@collab/services/asset-media.js";
 import { forgetDocument, noteDocumentChange } from "@collab/services/store-tracker.js";
+
+/**
+ * The transaction origin of every upgrade a load makes to the stored format.
+ * Such an upgrade is stored, and is nobody's edit.
+ */
+export const ON_LOAD_UPGRADE_ORIGIN = "on-load-upgrade";
 
 /**
  * Runs before every other extension.
@@ -45,6 +53,9 @@ interface LoadedDocument {
   document: Y.Doc;
 }
 
+/** A Yjs `update` listener. */
+type UpdateHandler = (update: Uint8Array, origin: unknown, doc: Y.Doc, transaction: Y.Transaction) => void;
+
 /** The two lifecycle hooks the tracker needs. */
 export interface ChangeTrackingExtension {
   /** Highest of any extension, so nothing can abort the chain ahead of us. */
@@ -61,7 +72,7 @@ export interface ChangeTrackingExtension {
  */
 export function createChangeTrackingExtension(): ChangeTrackingExtension {
   /** Live listeners, so each can be detached from the document it watches. */
-  const watching = new Map<string, { document: Y.Doc; handler: () => void }>();
+  const watching = new Map<string, { document: Y.Doc; handler: UpdateHandler }>();
 
   /**
    * Detach the listener held for a document name, if there is one.
@@ -97,9 +108,18 @@ export function createChangeTrackingExtension(): ChangeTrackingExtension {
       // ordinary case and correct for this one.
       stopWatching(documentName);
 
-      /** Count one update against this document, whatever produced it. */
-      const handler = (): void => {
-        noteDocumentChange(documentName);
+      /**
+       * Count one update against this document, whatever produced it. An
+       * update another instance relayed is stored here too, and the instance
+       * it was made on says whether it was an edit.
+       * @param _update - The update.
+       * @param origin - Its origin.
+       * @param _doc - The document.
+       * @param transaction - What it changed.
+       */
+      const handler: UpdateHandler = (_update, origin, _doc, transaction): void => {
+        const relayed = isTransactionOrigin(origin) && origin.source === "redis";
+        noteDocumentChange(documentName, relayed || origin === ON_LOAD_UPGRADE_ORIGIN || isAssetMediaFill(transaction) ? "system" : "edit");
       };
       document.on("update", handler);
       watching.set(documentName, { document, handler });

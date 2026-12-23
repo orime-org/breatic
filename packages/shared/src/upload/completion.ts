@@ -38,6 +38,7 @@ export const COMPLETION_KINDS = [
   "upload_media",
   "fetch_finished",
   "peaks_ready",
+  "asset_media",
 ] as const;
 
 /** What a completion message says about its object. */
@@ -69,20 +70,23 @@ export {
   type CompletionWaiter,
 } from "@shared/upload/completion-waiter.js";
 
-/** What the Worker measured over one stored object, with the key it is stored under. */
+/**
+ * What the Worker measured over one stored object, with the key it is stored
+ * under. `mediaRead` says whether the media was read (`read`, also for a file
+ * that holds none) or the read failed on our side (`failed`, inner#2379), which
+ * still carries the numbers when only the cover was missed; a report no media
+ * read stands behind carries none.
+ */
 export const storageReportSchema = ingestMeasurements.extend({
   storageKey: z.string().min(1).max(500),
+  mediaRead: z.enum(["read", "failed"]).optional(),
 });
 
 /** One stored object's report. */
 export type StorageReport = z.infer<typeof storageReportSchema>;
 
-/** The media numbers a deferred media read found. */
-const mediaNumbersSchema = z.object({
-  width: z.number().int().positive().nullable(),
-  height: z.number().int().positive().nullable(),
-  durationSeconds: z.number().positive().nullable(),
-});
+/** The media numbers a read after the report found, held to the report's own rules. */
+const mediaNumbersSchema = ingestMeasurements.pick({ width: true, height: true, durationSeconds: true });
 
 const statusSchema = z.enum(COMPLETION_STATUSES);
 
@@ -179,6 +183,26 @@ const peaksReadyMessageSchema = z.object({
   status: z.literal("done"),
 });
 
+/**
+ * The message of an md_ instance (inner#2379): what one more read of a stored
+ * object found, numbers all null when the file holds none. `coverMissed` says
+ * the cover could not be cut or stored on our side and is still owed. Nobody
+ * waits on it, and the pull loop finds the asset rows by the key.
+ */
+const assetMediaMessageSchema = z.object({
+  kind: z.literal("asset_media"),
+  waiter: completionWaiterSchema.optional(),
+  ...common,
+  status: z.literal("done"),
+  contentType: ingestMeasurements.shape.contentType,
+  media: mediaNumbersSchema,
+  cover: ingestMeasurements.shape.cover,
+  coverMissed: z.boolean().optional(),
+});
+
+/** What one more read of a stored object found. */
+export type AssetMediaMessage = z.infer<typeof assetMediaMessageSchema>;
+
 /** Any completion message body. */
 export const completionMessageSchema = z.union([
   containerMessageSchema,
@@ -186,6 +210,7 @@ export const completionMessageSchema = z.union([
   fetchFinishedMessageSchema,
   uploadMediaMessageSchema,
   peaksReadyMessageSchema,
+  assetMediaMessageSchema,
 ]);
 
 /** A completion message body. */

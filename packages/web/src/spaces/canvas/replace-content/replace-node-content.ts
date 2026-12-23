@@ -13,7 +13,7 @@ import { toast } from '@web/lib/toast';
 import { doneResultsOf } from '@web/spaces/canvas/node-clipboard';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
-import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
+import { collectAddresses, fillMissingMedia, historyItems } from '@web/spaces/canvas/paste-addresses';
 
 /** What a replacement needs. */
 export interface ReplaceNodeContentInput {
@@ -56,12 +56,13 @@ export async function replaceNodeContent(input: ReplaceNodeContentInput): Promis
   const name = docName.canvasSpace(projectId, spaceId);
   const nodes = getDoc(name).getMap<Y.Map<unknown>>(CANVAS_NODES_KEY);
   const target = snapshotOf(nodes, targetId);
-  const source = snapshotOf(nodes, sourceId);
+  let source = snapshotOf(nodes, sourceId);
   // Asked before the server is, as a paste asks, so a Space that cannot take the new content records no history for it.
   if (target === undefined || source === undefined || !checkAdd(name).ok) return;
   const recorded = [target, { ...source, id: targetId }];
   try {
-    await canvasApi.paste({ project_id: projectId, ...collectAddresses(recorded), history: historyItems(recorded) });
+    const { media } = await canvasApi.paste({ project_id: projectId, ...collectAddresses(recorded), history: historyItems(recorded) });
+    source = fillMissingMedia([source], media)[0]!;
   } catch {
     toast.error(t('canvas.replaceContent.failed'));
     return;

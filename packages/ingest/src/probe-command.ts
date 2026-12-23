@@ -273,6 +273,13 @@ export function probeArgs(objectUrl: string, from: ReadFrom = "object"): string[
 export const COVER_CONTENT_TYPE = "image/png";
 
 /**
+ * Decode on one thread, for a run that wants the first frame. Every decoding
+ * thread holds frames of its own, and an 8K film's do not fit the media
+ * container's 1 GiB together (inner#2379).
+ */
+export const ONE_DECODING_THREAD = ["-threads", "1"] as const;
+
+/**
  * The one ffmpeg call that lifts a cover frame.
  *
  * PNG straight out, so the frame never passes through a lossy encode on its
@@ -290,6 +297,7 @@ export function coverArgs(objectUrl: string, from: ReadFrom = "object", report: 
     "error",
     "-protocol_whitelist",
     protocolsFor(from),
+    ...ONE_DECODING_THREAD,
     ...coverDecoderArgs(report),
     "-i",
     objectUrl,
@@ -605,8 +613,9 @@ function sampleAspectRatioOf(raw: RawStream): { sampleAspectRatio?: { numerator:
  * Read ffprobe's JSON into the shape the container answers with.
  *
  * Output it cannot read answers as nothing found, which is what a medium with
- * no streams looks like too — neither decides whether the upload succeeded, so
- * they need not be told apart.
+ * no streams looks like too. Either is the answer about the file: the upload
+ * stands without numbers and the file is not read again (inner#2379). A run of
+ * ffprobe that ended without an answer throws before it gets here.
  * @param stdout - What ffprobe wrote.
  * @returns The normalised report.
  */

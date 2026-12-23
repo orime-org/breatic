@@ -102,6 +102,7 @@ vi.mock("@breatic/domain", async () => ({
     updateGenerationCredits: h.updateGenerationCredits,
   },
   settleTaskForNode: h.settleTaskForNode,
+  materialFacts: async () => new Map(),
   sceneTaskService: {},
   createUsageRecorder: h.createUsageRecorder,
   UNDERSTAND_PINS: {},

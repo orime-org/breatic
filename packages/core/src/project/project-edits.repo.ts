@@ -5,8 +5,8 @@
  * When each project was last edited.
  *
  * Lives in core because two services write it: collab, after a Space
- * document's store lands or a Space is created, renamed, locked, deleted or
- * restored; and the server, with a rename, description or cover change.
+ * document's store that holds an edit lands or a Space is created, renamed,
+ * locked, deleted or restored; and the server, with a rename, description or cover change.
  */
 
 import { sql } from "drizzle-orm";

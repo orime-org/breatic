@@ -2820,12 +2820,13 @@ function CanvasSpaceInner({
         place(posted, models);
         return;
       }
-      void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
+      void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map, media }) => {
         // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
         if (!hasDoc(name)) { settle('failed'); return; }
         place({ ...posted, nodes: posted.nodes.map((node) => {
           const copy = node.material === undefined ? undefined : map[node.material];
-          return typeof copy === 'string' ? { ...node, material: copy } : node;
+          // The ledger may have read the file since the proposal was written.
+          return typeof copy === 'string' ? { ...node, material: copy, materialMedia: media[copy] ?? node.materialMedia } : node;
         }) }, models);
       }, () => {
         // The card says the proposal failed, once.

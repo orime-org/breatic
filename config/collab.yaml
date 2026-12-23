@@ -186,8 +186,8 @@ unload_rescue_reserve_ms: 1000
 store_interval_ms: 10000
 
 # ── Project edit time (inner#1020) ─────────────────────
-# After a Space document's store lands, or a Space is created, renamed,
-# locked, deleted or restored, collab records the project as edited for the
+# After a Space document's store that holds an edit lands, or a Space is
+# created, renamed, locked, deleted or restored, collab records the project as edited for the
 # studio list's "last edited" sort. One instance writes a project at most
 # once per this many milliseconds, so the list's edit time is at most this
 # stale and the business database sees at most one small write per edited

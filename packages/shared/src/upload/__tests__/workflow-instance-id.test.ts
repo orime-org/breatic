@@ -5,7 +5,7 @@
  * Workflows instance ids (inner#2072 design 4.6, 4.8).
  *
  * An instance id is derived from its storage key and never stored:
- * `up_`/`ft_`/`pk_` followed by the first 40 hex characters of the key's
+ * `up_`/`ft_`/`pk_`/`md_` followed by the first 40 hex characters of the key's
  * SHA-256. The worker service, the server and the
  * ingest Worker all compute it, so it is one browser-safe (Web Crypto)
  * function here.
@@ -24,8 +24,8 @@ import {
 const WORKFLOWS_ID = /^[a-zA-Z0-9_][a-zA-Z0-9-_]{0,99}$/;
 
 describe("workflowInstanceId", () => {
-  it("lists the three instance prefixes", () => {
-    expect([...WORKFLOW_INSTANCE_PREFIXES].sort()).toEqual(["ft", "pk", "up"]);
+  it("lists the four instance prefixes", () => {
+    expect([...WORKFLOW_INSTANCE_PREFIXES].sort()).toEqual(["ft", "md", "pk", "up"]);
   });
 
   it("derives the id from the key with the first 40 hex chars of its SHA-256", async () => {
@@ -56,7 +56,7 @@ describe("workflowInstanceId", () => {
         async (prefix, key) => {
           const id = await workflowInstanceId(prefix, key);
           expect(id).toMatch(WORKFLOWS_ID);
-          expect(id).toMatch(/^(up|ft|pk)_[0-9a-f]{40}$/);
+          expect(id).toMatch(/^(up|ft|pk|md)_[0-9a-f]{40}$/);
         },
       ),
     );

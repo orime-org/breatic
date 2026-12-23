@@ -633,6 +633,29 @@ describe("asset repo — a live row by its storage key (inner#1315)", () => {
 
     expect(await assetRepo.findLiveByKeyInStudio(personalStudioId, asset.storageKey)).toBeNull();
   });
+
+  it("finds the studio's live rows for several keys, and the live cover each points at", async () => {
+    const { personalStudioId } = await insertUserWithPersonalStudio();
+    const other = await insertUserWithPersonalStudio();
+    const register = async (studioId: string, over: Partial<Parameters<typeof assetRepo.registerWithDedup>[0]> = {}): ReturnType<typeof assetRepo.registerWithDedup> =>
+      assetRepo.registerWithDedup({ ...baseAsset(studioId, fakeHash(), 10), ...over });
+    const [cover, gone, theirs] = [await register(personalStudioId, { kind: "image" }), await register(personalStudioId, { kind: "image" }), await register(other.personalStudioId, { kind: "image" })];
+    const film = async (studioId: string, coverAssetId?: string): Promise<string> => (await register(studioId, { kind: "video", ...(coverAssetId !== undefined && { coverAssetId }) })).asset.storageKey;
+    const [first, twin, uncovered, foreign, bare, deleted] = [
+      await film(personalStudioId, cover.asset.id), await film(personalStudioId, cover.asset.id), await film(personalStudioId, gone.asset.id),
+      await film(personalStudioId, theirs.asset.id), await film(personalStudioId), await film(personalStudioId),
+    ];
+    const elsewhere = await film(other.personalStudioId);
+    await sql`UPDATE studio_assets SET deleted_at = now() WHERE id = ${gone.asset.id} OR storage_key = ${deleted}`;
+
+    const found = await assetRepo.findLiveByKeysInStudio(personalStudioId, [first, twin, uncovered, foreign, bare, deleted, elsewhere, first, "video/none.mp4"]);
+
+    const covers = await assetRepo.findCoversOf([...found.values()]);
+    expect(Object.fromEntries([...found].map(([key, asset]) => [key, [asset.storageKey, covers.get(asset.id)?.fileUrl ?? null]]))).toEqual({
+      [first]: [first, cover.asset.fileUrl], [twin]: [twin, cover.asset.fileUrl], [uncovered]: [uncovered, null], [foreign]: [foreign, null], [bare]: [bare, null],
+    });
+    expect(await assetRepo.findLiveByKeysInStudio(personalStudioId, [])).toEqual(new Map());
+  });
 });
 
 // The peaks pull tells every Project using an audio that its peaks are ready

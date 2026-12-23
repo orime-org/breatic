@@ -1,0 +1,203 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * `/probe` tells a read that did not finish from a file with nothing to read
+ * (inner#2379 design 5, acceptance 5 and 6): the first answers 500 with the
+ * error's text, which the Worker tries again; the second answers 200 with an
+ * empty report, which settles the read.
+ */
+
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingHttpHeaders, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { MEDIA_CONTAINER_ROUTES } from "@ingest/container/media-routes.js";
+import { routeListener } from "@ingest/container/route-listener.js";
+import { mediaNumbersFor } from "@ingest/media-metadata.js";
+import { PROBE_PATH, readProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
+
+let dir: string;
+let film: Buffer;
+const servers: Server[] = [];
+
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "probe-route-"));
+  const path = join(dir, "film.mp4");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:d=1:r=10",
+    "-pix_fmt", "yuv420p", "-movflags", "+faststart", path]);
+  film = readFileSync(path);
+});
+
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+/**
+ * Listen on a free local port until the case ends.
+ * @param listener - What answers.
+ * @returns The base address.
+ */
+async function listen(listener: RequestListener): Promise<string> {
+  const server = createServer(listener);
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+/**
+ * Serve an object without byte ranges, whose reads break off half way from
+ * the given one on.
+ * @param bytes - The object.
+ * @param breaksFrom - The first read that breaks off, counted from 1.
+ * @returns Its address.
+ */
+async function objectUrl(bytes: Buffer, breaksFrom = Infinity): Promise<string> {
+  let reads = 0;
+  const base = await listen((_request, response) => {
+    reads += 1;
+    response.writeHead(200, { "content-length": bytes.length });
+    if (reads < breaksFrom) response.end(bytes);
+    else response.write(bytes.subarray(0, bytes.length >> 1), () => response.destroy());
+  });
+  return `${base}/film.mp4`;
+}
+
+/**
+ * Ask the container's `/probe` for one object.
+ * @param url - The object.
+ * @param asked - What else is asked; a film's cover when left out.
+ * @returns The answer.
+ */
+async function probe(url: string, asked: Partial<ProbeRequest> = { wantCover: true }): Promise<Response> {
+  const base = await listen(routeListener(MEDIA_CONTAINER_ROUTES));
+  return fetch(`${base}${PROBE_PATH}`, {
+    method: "POST",
+    body: JSON.stringify({ objectUrl: url, ...asked, deadlineAt: Date.now() + 60_000 }),
+  });
+}
+
+/**
+ * A 64x32 JPEG, carrying an EXIF orientation when one is given.
+ * @param orientation - The orientation.
+ * @returns The bytes.
+ */
+function picture(orientation?: number): Buffer {
+  const path = join(dir, "picture.jpg");
+  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", "testsrc2=s=64x32", "-frames:v", "1", path]);
+  const bytes = readFileSync(path);
+  if (orientation === undefined) return bytes;
+  const exif = Buffer.from([...Buffer.from("Exif\0\0MM"), 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
+  return Buffer.concat([bytes.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif, bytes.subarray(2)]);
+}
+
+describe("/probe", () => {
+  it("answers the numbers and the cover of a film read to its end", async () => {
+    const answer = await readProbeAnswer(await probe(await objectUrl(film)));
+
+    expect(answer.report.streams[0]).toMatchObject({ width: 320, height: 180 });
+    expect(answer.cover?.byteLength).toBeGreaterThan(0);
+    expect(answer.coverMissed).toBe(false);
+  });
+
+  it("answers 500 naming the reason when the source breaks off during the probe", async () => {
+    const answer = await probe(await objectUrl(film, 1));
+
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).toContain("The stream read failed");
+  });
+
+  it("answers 500 when the source breaks off while the cover is cut", async () => {
+    const answer = await probe(await objectUrl(film, 2));
+
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).toContain("The stream read failed");
+  });
+
+  /**
+   * Have one tool killed as soon as it starts, as the kernel does when memory
+   * runs out: the container itself stays up.
+   * @param program - The tool.
+   */
+  function kill(program: string): void {
+    const killed = join(dir, `killed-${program}`);
+    mkdirSync(killed, { recursive: true });
+    writeFileSync(join(killed, program), "#!/bin/sh\nkill -9 $$\n", { mode: 0o755 });
+    vi.stubEnv("PATH", `${killed}:${process.env.PATH}`);
+  }
+
+  it("answers 500 when the system kills ffprobe", async () => {
+    const url = await objectUrl(film);
+    kill("ffprobe");
+
+    const answer = await probe(url);
+
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).toContain("ffprobe");
+  });
+
+  it("answers the numbers, saying the cover was missed, when the system kills ffmpeg", async () => {
+    const url = await objectUrl(film);
+    kill("ffmpeg");
+
+    const answer = await readProbeAnswer(await probe(url));
+
+    expect(answer).toMatchObject({ answered: true, coverMissed: true, cover: null });
+    expect(answer.report.streams[0]).toMatchObject({ width: 320, height: 180 });
+    expect(answer.report.durationSeconds).toBe(1);
+  });
+
+  it.each([
+    ["stored upright", undefined, { width: 64, height: 32 }],
+    ["shown on its side", 6, { width: 32, height: 64 }],
+  ])("sizes a picture %s off its header, and previews it, when the system kills ffprobe", async (_what, orientation, size) => {
+    const url = await objectUrl(picture(orientation));
+    kill("ffprobe");
+
+    const answer = await readProbeAnswer(await probe(url, { wantPreview: true }));
+
+    expect(mediaNumbersFor("image/jpeg", answer.report)).toEqual({ ...size, durationSeconds: null });
+    expect(answer.preview?.byteLength).toBeGreaterThan(0);
+  });
+
+  it("answers 500 for a sound when the system kills ffprobe", async () => {
+    const url = await objectUrl(film);
+    kill("ffprobe");
+
+    expect((await probe(url, {})).status).toBe(500);
+  });
+
+  it("writes a picture turned upright with its size when the system kills ffprobe", async () => {
+    let written: IncomingHttpHeaders = {};
+    const store = await listen((request, response) => {
+      written = request.headers;
+      request.resume().on("end", () => response.end());
+    });
+    const url = await objectUrl(picture(6));
+    kill("ffprobe");
+
+    const answer = await readProbeAnswer(await probe(url, {
+      upright: { writeUrl: `${store}/upright.jpg`, contentType: "image/jpeg", lossless: false, quality: 90, maxBytes: 1 << 20 },
+    }));
+
+    expect(answer.upright).toEqual({ state: "written" });
+    expect(written).toMatchObject({ "x-upright-width": "32", "x-upright-height": "64" });
+  });
+
+  it("answers 200 with an empty report for a file nothing can read", async () => {
+    const answer = await probe(await objectUrl(Buffer.alloc(4_096, 7)));
+
+    expect(answer.status).toBe(200);
+    expect(await readProbeAnswer(answer)).toMatchObject({ answered: true, report: { durationSeconds: null, streams: [] }, cover: null });
+  });
+});

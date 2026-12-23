@@ -18,11 +18,11 @@ import * as Y from "yjs";
 import * as encoding from "lib0/encoding";
 import { ExecutionError, Redlock, type ExecutionStats } from "@sesamecare-oss/redlock";
 
-import { createRedisClient, initCore, schema, type Redis } from "@breatic/core";
+import { createRedisClient, initCore, schema, writeSpaceEntry, type Redis } from "@breatic/core";
 import { adminDb as db } from "@collab/__tests__/helpers/admin-sql.js";
 import { eq } from "drizzle-orm";
 import {
-  CANVAS_NODES_KEY, documentBodyFragment, documentSpaceDocName, SCENE_FORMAT_VERSION,
+  CANVAS_NODES_KEY, canvasSpaceDocName, documentBodyFragment, documentSpaceDocName, projectMetaDocName, SCENE_FORMAT_VERSION,
   SPACE_TASKS_KEY, SPACE_TASKS_VERSION, threeDSpaceDocName, timelineSpaceDocName, webAnimationSpaceDocName,
   type DocumentUploadEvent, type NodeTaskCountsEvent, type SceneLookPictureEvent, type SceneLookSettledControlEvent,
 } from "@breatic/shared";
@@ -37,6 +37,7 @@ import {
   storeDocumentNow,
 } from "@collab/services/persistence.js";
 import { createUnloadGate } from "@collab/hooks/unload-gate.js";
+import { isAssetMediaFill } from "@collab/services/asset-media.js";
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
 import type { GroupConsumer } from "@collab/services/stream-group-consumer.js";
 import { startTaskListener, type TaskListenerSettings } from "@collab/services/task-listener.js";
@@ -270,6 +271,9 @@ async function readRestored(docName: string): Promise<{ note: unknown; version: 
   }
 }
 
+/** How many of the listeners' next publishes fail. */
+let refusedPublishes = 0;
+
 /** How the listeners settled every part picture, in order. */
 const settlements: Omit<SceneLookSettledControlEvent, "type" | "ts">[] = [];
 
@@ -297,6 +301,13 @@ function listen(
     coordination,
     settings: { ...SETTINGS, ...settings },
     settleSceneLook: async (settlement) => { settlements.push(settlement); },
+    publishEvent: async (event) => {
+      if (refusedPublishes > 0) {
+        refusedPublishes -= 1;
+        throw new Error("stream unavailable");
+      }
+      await stream.xadd(c.streamKey, "*", "payload", JSON.stringify(event));
+    },
   });
   listeners.push(l);
   return l;
@@ -1305,5 +1316,122 @@ describe("3D Space task versions (#1580)", () => {
     await untilUnloaded(c.docName);
     expect(await readRestored(c.docName)).toEqual({ note: "lamp", version: undefined });
     expect(await stream.xlen(`${c.streamKey}:dead`)).toBe(0);
+  });
+});
+
+describe("a file's media read after its upload ended (inner#2379)", () => {
+  const FILE = "https://cdn.example/video/1.mp4";
+  const FACTS = { coverUrl: "https://cdn.example/video/1_cover.png", width: 1920, height: 1080, duration: 12.5 };
+
+  /**
+   * A fresh Project whose Space list names two canvases, a Document and a canvas since deleted, every canvas holding one node of the file.
+   * @returns The case, named after the Project's meta document, and each canvas's document name.
+   */
+  async function newProject(): Promise<{ c: Case; canvases: string[]; deleted: string }> {
+    const projectId = randomUUID();
+    const c = bareCase(projectMetaDocName(projectId));
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    const names = ids.map((id) => canvasSpaceDocName(projectId, id));
+    const meta = new Y.Doc();
+    const spaces = meta.getMap("spaces");
+    for (const [order, [spaceId, type]] of [...ids.map((id) => [id, "canvas"] as const), [randomUUID(), "document"] as const].entries()) {
+      writeSpaceEntry(spaces, { spaceId, type, name: type, order, createdAt: 1, createdBy: OWNER_ID });
+    }
+    await yjsRepo.seedInitialState(c.docName, Y.encodeStateAsUpdate(meta));
+    for (const name of names) {
+      const doc = new Y.Doc();
+      const node = new Y.Map<unknown>([["type", "video"], ["data", new Y.Map<unknown>([["content", FILE], ["mediaWidth", 640]])]]);
+      doc.getMap(CANVAS_NODES_KEY).set("n", node);
+      await yjsRepo.seedInitialState(name, Y.encodeStateAsUpdate(doc));
+    }
+    await yjsRepo.softDeleteByName(names[2]!);
+    return { c, canvases: names.slice(0, 2), deleted: names[2]! };
+  }
+
+  /**
+   * Publish the event a late read makes for a Project.
+   * @param c - The case.
+   * @returns The entry's id.
+   */
+  async function publishRead(c: Case): Promise<string> {
+    return (await stream.xadd(c.streamKey, "*", "payload",
+      JSON.stringify({ type: "asset-media", docName: c.docName, content: FILE, media: FACTS })))!;
+  }
+
+  /**
+   * The media of a canvas's one node, as stored and synced.
+   * @param docName - The canvas.
+   * @returns Its data.
+   */
+  async function nodeMedia(docName: string): Promise<unknown> {
+    const conn = await instanceA.openDirectConnection(docName, { context: { user: { id: "test" } } });
+    try {
+      return ((conn.document!.getMap(CANVAS_NODES_KEY).get("n") as Y.Map<unknown>).get("data") as Y.Map<unknown>).toJSON();
+    } finally {
+      await conn.disconnect();
+    }
+  }
+
+  const FILLED = { content: FILE, coverUrl: FACTS.coverUrl, mediaWidth: 640, mediaHeight: 1080, duration: 12.5 };
+
+  it("reaches the nodes of every canvas the Project lists while nobody has it open", async () => {
+    const { c, canvases, deleted } = await newProject();
+    listen(c, instanceA, "a");
+    listen(c, instanceB, "b");
+    await publishRead(c);
+
+    for (const name of canvases) await until(async () => JSON.stringify(await nodeMedia(name)).includes("1080"));
+    for (const name of canvases) expect(await nodeMedia(name)).toEqual(FILLED);
+    await until(async () => (await pending(c)) === 0);
+    // One event for the Project and one for each canvas, never one for the Document.
+    expect(await stream.xlen(c.streamKey)).toBe(4);
+    await yjsRepo.restoreByName(deleted);
+    expect(await nodeMedia(deleted)).toEqual({ content: FILE, mediaWidth: 640 });
+  });
+
+  it("is spread again when some of it could not be written to the stream", async () => {
+    const { c, canvases } = await newProject();
+    refusedPublishes = 1;
+    listen(c, instanceA, "a");
+    const id = await publishRead(c);
+
+    await until(() => handled(c.streamKey, [id]));
+    for (const name of canvases) await until(async () => JSON.stringify(await nodeMedia(name)).includes("1080"));
+  });
+
+  it("is no edit when a batch holds nothing else, and part of one when a task's change comes with it", async () => {
+    const [docName] = (await newProject()).canvases;
+    const canvas = bareCase(docName!);
+    const fill = { type: "asset-media", docName, content: FILE, media: { ...FACTS, duration: null } };
+    const later = { ...fill, media: { ...FACTS, coverUrl: null, width: null, height: null } };
+    const conn = await instanceA.openDirectConnection(docName!, { context: { user: { id: "test" } } });
+    const fills: boolean[] = [];
+    conn.document!.on("update", (_update: Uint8Array, _origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => { fills.push(isAssetMediaFill(transaction)); });
+    try {
+      const alone = await stream.xadd(canvas.streamKey, "*", "payload", JSON.stringify(fill));
+      const listener = listen(canvas, instanceA, "a");
+      await until(() => handled(canvas.streamKey, [alone!]));
+      await listener.stop();
+      const together = [
+        await stream.xadd(canvas.streamKey, "*", "payload", JSON.stringify(later)),
+        await stream.xadd(canvas.streamKey, "*", "payload", JSON.stringify({ type: "node-task-counts", docName, nodeId: "n", counts: RUNNING })),
+      ];
+      listen(canvas, instanceA, "a");
+      await until(() => handled(canvas.streamKey, together as string[]));
+    } finally {
+      await conn.disconnect();
+    }
+    expect(fills).toEqual([true, false]);
+    expect(await nodeMedia(docName!)).toMatchObject(FILLED);
+  });
+
+  it("does nothing for a Project whose Space list is gone, and creates none", async () => {
+    const c = bareCase(projectMetaDocName(randomUUID()));
+    listen(c, instanceA, "a");
+    const id = await publishRead(c);
+
+    await until(() => handled(c.streamKey, [id]));
+    expect(await yjsRepo.isLiveDoc(c.docName)).toBe(false);
+    expect(await stream.xlen(c.streamKey)).toBe(1);
   });
 });

@@ -23,6 +23,7 @@ const mockSettleTaskForNode = vi.hoisted(() => vi.fn());
 
 vi.mock("@breatic/core", () => ({
   publishNodeEvent: mockPublishNodeEvent,
+  projectsRepo: { findOwnerStudioId: vi.fn(async () => "studio-1") },
   getStreamRedis: vi.fn(),
   getRedis: vi.fn(),
   env: { ENV: "test", CREDIT_MULTIPLIER: 1 },
@@ -40,6 +41,7 @@ vi.mock("@breatic/domain", async () => ({
     "@domain/canvas-node/node-state-events.js",
   )),
   settleTaskForNode: mockSettleTaskForNode,
+  materialFacts: async () => new Map(),
   taskService: {
     getByIdInternal: vi.fn(),
     markRunning: vi.fn(),

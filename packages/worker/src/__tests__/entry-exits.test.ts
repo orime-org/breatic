@@ -101,6 +101,14 @@ describe("worker drain and shutdown wiring", () => {
     expect(code).not.toMatch(/"worker_jobs_requeue_at_shutdown"/);
   });
 
+  it("waits for the worker of every queue before the process ends", () => {
+    const workers = [...code.matchAll(/(\w+) = createWorker\b/g)].map((m) => m[1]!);
+    const at = code.indexOf("drains: [");
+    const drains = code.slice(at, code.indexOf("],", at));
+    expect(workers.length).toBeGreaterThan(10);
+    expect(workers.filter((name) => !new RegExp(`\\b${name}\\??\\.close\\(\\)`).test(drains))).toEqual([]);
+  });
+
   it("bounds putting the running jobs back at the deadline by the configured shutdown_requeue_timeout_ms", () => {
     const at = code.indexOf("createShutdown(");
     expect(at).toBeGreaterThanOrEqual(0);

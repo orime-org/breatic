@@ -13,10 +13,8 @@ import * as Y from "yjs";
 import { env } from "@breatic/core";
 import { CANVAS_NODES_KEY, MEDIA_ANNOTATION_THREADS_KEY, isMediaAnnotationNodeType } from "@breatic/shared";
 
+import { ON_LOAD_UPGRADE_ORIGIN } from "@collab/services/change-tracking.js";
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
-
-/** The transaction origin of the seeding. */
-export const MEDIA_ANNOTATION_SEED_ORIGIN = "media-annotation-seed";
 
 /**
  * The lock key for one document's seeding.
@@ -56,11 +54,11 @@ export async function seedMediaAnnotationThreadsOnLoad(load: ConversionOnLoad): 
   if (unseeded(load.document).length === 0) return 0;
   if (!(await load.takeLock(seedLockKey(load.documentName)))) return 0;
   const stored = await load.readStored();
-  if (stored !== null) Y.applyUpdate(load.document, stored, MEDIA_ANNOTATION_SEED_ORIGIN);
+  if (stored !== null) Y.applyUpdate(load.document, stored, ON_LOAD_UPGRADE_ORIGIN);
   const found = unseeded(load.document);
   if (found.length === 0) return 0;
   load.document.transact(() => {
     for (const data of found) data.set(MEDIA_ANNOTATION_THREADS_KEY, new Y.Map<unknown>());
-  }, MEDIA_ANNOTATION_SEED_ORIGIN);
+  }, ON_LOAD_UPGRADE_ORIGIN);
   return found.length;
 }
