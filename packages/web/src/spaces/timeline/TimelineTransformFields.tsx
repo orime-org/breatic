@@ -153,7 +153,7 @@ export function TimelineTransformFields({ spaceId, transform, frame, atFrame, re
                 if (event.key === 'Enter') { event.preventDefault(); commit(field); }
                 if (event.key === 'Escape') { event.preventDefault(); restore(field); }
               }} />}
-          {draft.error && <span data-testid='timeline-clip-field-error' className='text-xs text-status-error-foreground'>{errorOf(field)}</span>}
+          {!readOnly && draft.error && <span data-testid='timeline-clip-field-error' className='text-xs text-status-error-foreground'>{errorOf(field)}</span>}
         </div>;
       })}
     </div>

@@ -8,12 +8,15 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setLocale, t } from '@breatic/shared';
+
 import type { KeyPlan } from '@web/data/api/byok';
 import { keyPlanKey } from '@web/features/byok/byok-query';
 import { RelaxedModerationDialog } from '@web/features/membership/RelaxedModerationDialog';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
+import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 /**
  * Draw the dialog, open.
@@ -79,6 +82,24 @@ describe('the relaxed moderation application', () => {
     expect(mail.searchParams.get('body')).toContain('Breatic account: lin@example.com');
     // A mail app reads + as a plus sign, so spaces travel as %20.
     expect(href).not.toContain('+');
+  });
+
+  it.each([['en', 'self'], ['ar', 'self'], ['ar', 'admin']] as const)('sets the address and the Studio apart on screen in %s for a %s payer, and sends plain text (inner#2466)', async (locale, payer) => {
+    setLocale(locale);
+    const email = '0501234567@gmail.com';
+    useCurrentUserStore.setState({ user: { id: 'u1', name: 'Lin', email, personalStudio: null } as never });
+    const user = userEvent.setup();
+    const written = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    vi.spyOn(toast, 'success').mockImplementation(() => '');
+    draw(payer);
+    const body = t(`canvas.generatePanel.relaxedModeration.${payer === 'admin' ? 'mailBodyAdmin' : 'mailBody'}`, { email, studio: 'lin-studio' });
+    await user.click(screen.getByRole('button', { name: t('canvas.generatePanel.relaxedModeration.copy') }));
+    const copied = written.mock.calls[0]![0];
+    expect(copied.endsWith(`\n\n${body}`)).toBe(true);
+    const mail = new URL(screen.getByRole('link').getAttribute('href')!);
+    expect(mail.searchParams.get('body')).toBe(body);
+    for (const sent of [copied, mail.href, body]) expect(decodeURIComponent(sent)).not.toMatch(/[\u2066-\u2069]|<bdi/);
+    expectPartsApart(screen.getByRole('dialog'), body, [email, 'lin-studio']);
   });
 
   it('closes', async () => {

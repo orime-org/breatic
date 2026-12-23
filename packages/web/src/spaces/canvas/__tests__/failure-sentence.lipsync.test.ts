@@ -23,6 +23,7 @@ import { INTERFACE_LOCALE_CODES, encodeTaskFailure, setLocale, type InterfaceLoc
 
 import { useTranslation } from '@web/i18n/use-translation';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
+import { pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const CODES = ['lipsync_no_face', 'lipsync_rejected', 'lipsync_model_failed'] as const;
 const MODEL_CODES = ['lipsync_rejected', 'lipsync_model_failed'] as const;
@@ -102,6 +103,11 @@ describe('a lip-sync model\'s own failure says the vendor\'s words', () => {
       expect(sentence, locale).toContain(SAID);
       expect(sentence, locale).not.toMatch(/lipsync_|\{|\}/);
     }
+  });
+
+  it.each(MODEL_CODES)('%s keeps the quote in one piece in Arabic, and a right-to-left one in any language (inner#2466)', (code) => {
+    expect.soft(pulledApart(failureSentence(stored(code, 2, SAID), translator('ar'), 'video'), [SAID])).toEqual([]);
+    expect.soft(pulledApart(failureSentence(stored(code, 2, 'فشلت المهمة'), translator('en'), 'video'), ['فشلت المهمة'])).toEqual([]);
   });
 
   it.each(MODEL_CODES)('%s quotes nothing in any language when the vendor said nothing', (code) => {

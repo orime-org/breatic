@@ -4,6 +4,7 @@
 import * as React from 'react';
 
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 
 import type { ToolCall } from '@web/pages/project/chat/types';
 
@@ -42,11 +43,11 @@ function pagesOf(args: ToolCall['args']): { host: string; count: number } {
  */
 function sentenceFor(
   call: ToolCall,
-  t: (key: string, values?: Record<string, string | number>) => string,
-): string {
+  t: ReturnType<typeof useTranslation>,
+): React.ReactNode {
   const query =
     typeof call.args === 'object' && typeof call.args.query === 'string' ? call.args.query : '';
-  if (call.runningLine !== undefined) return t(call.runningLine, { query, ...pagesOf(call.args) });
+  if (call.runningLine !== undefined) return withNames(t, call.runningLine, { query, ...pagesOf(call.args) });
   // Nothing declared, so the tool's own identifier is what there is to say.
   // It stays English in every language: it is a name in the code, and
   // translating it would name something no log or error message mentions.

@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+import { RuleTester } from "@typescript-eslint/rule-tester";
 import { Linter } from "eslint";
 import { describe, expect, it } from "vitest";
 import { breaticPlugin } from "#rules/index";
+import { logicalDirection } from "#rules/rules/logical-direction";
 
 /**
  * The interface also runs right to left (inner#2466, design 5.1 and 8), so a
@@ -689,6 +691,305 @@ describe("breatic/logical-direction leaves alone a tooltip", () => {
     ["with a direction:allow marker on the words", "<TooltipContent>\n<span>\n{name} {/* direction:allow: a code */}\n</span>\n</TooltipContent>"],
   ])("%s", (_what, tip) => {
     expect(tipReports(tip)).toEqual([]);
+  });
+});
+
+/**
+ * Lint one element for a user's words that stand bare in it.
+ * @param element The element or fragment a component returns.
+ * @returns What each such message says.
+ */
+function bareReports(element: string): string[] {
+  return reportsOf(inComponent(element), "bareWords");
+}
+
+/**
+ * Put one element in a component that has what the cases below name.
+ * @param element The element or fragment it returns.
+ * @param before Statements of the component before it returns.
+ * @returns The file's source.
+ */
+function inComponent(element: string, before = ""): string {
+  return `export function A({ member, members, row, studio, errors, open, name, request, email, caption, t }) {\n${before}\nreturn (\n${element}\n);\n}`;
+}
+
+/** The names that hold a user's words as a bare identifier too. */
+const USER_WORDS = [
+  "actorName", "studioName", "projectName", "buyerName", "styleName", "spaceName", "documentName", "username", "email", "slug",
+  "caption", "rationale", "modelNote", "suggestion", "suggestionBasis",
+];
+
+describe("breatic/logical-direction reports a user's words that stand bare", () => {
+  it.each(["name", "request", ...USER_WORDS])("the property %s", (property) => {
+    for (const element of [`<p>{row.${property}}</p>`, `<p>{row?.${property}}</p>`, `<p>{row.of.${property}}</p>`]) {
+      const messages = bareReports(element);
+      expect(messages, element).toHaveLength(1);
+      expect(messages[0]).toMatch(/\b(?:dir|bdi|withNames)\b/);
+    }
+  });
+
+  it.each(USER_WORDS)("the variable %s", (variable) => {
+    expect(reportsOf(`export const A = ({ ${variable} }) => <div>{${variable}}</div>;`, "bareWords")).toHaveLength(1);
+  });
+
+  it.each([
+    ["what may be missing", "<td>{row.actorName ?? '—'}</td>"],
+    ["what stands in", "<td>{row.label ?? row.actorName}</td>"],
+    ["what may be empty", "<td>{member.name || t('a')}</td>"],
+    ["what a condition shows", "<p>{open && member.name}</p>"],
+    ["one side of a choice", "<p>{open ? member.name : t('a')}</p>"],
+    ["the other side", "<p>{open ? t('a') : member.name}</p>"],
+    ["a side of a side", "<p>{open ? (row ? t('a') : member.name) : null}</p>"],
+    ["a template", "<b>{`@${studio.slug}`}</b>"],
+    ["a template in a choice", "<b>{open ? `${t('a')} · ${studio.slug}` : null}</b>"],
+    ["parentheses", "<p>{(member.name)}</p>"],
+    ["a fragment", "<>{studio.studioName}</>"],
+    ["a component", "<DialogTitle>{studio.name}</DialogTitle>"],
+    ["an element among others", "<p><Icon />{t('a')} {member.name}</p>"],
+    ["an element in a choice", "<p>{open ? <b>{member.name}</b> : t('a')}</p>"],
+    ["an element handed over in an attribute", "<Row icon={<b>{member.name}</b>} />"],
+    ["an element beside one with a direction", "<p><bdi>{row.label}</bdi>{member.name}</p>"],
+    ["an element around one with a direction", "<p>{member.name}<b dir='auto'>x</b></p>"],
+    ["a list in an element with a direction, which is the list's", "<ul dir='auto'>{members.map((member) => <li>{member.name}</li>)}</ul>"],
+  ])("in %s", (_where, element) => {
+    expect(bareReports(element)).toHaveLength(1);
+  });
+
+  it("once for each expression, however many of its words are a user's", () => {
+    expect(bareReports("<p>{open ? member.name : member.email}</p>")).toHaveLength(1);
+    expect(bareReports("<p>{member.name} · {member.email}</p>")).toHaveLength(2);
+  });
+});
+
+// Neither `as` nor `!` is JavaScript, which is all the helpers above read.
+new RuleTester({ languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } } }).run("logical-direction, a user's words in TypeScript", logicalDirection, {
+  valid: [
+    "const A = ({ member }: P) => <bdi>{member.name!}</bdi>;",
+    "const A = ({ member }: P) => <p>{member.label as string}</p>;",
+  ],
+  invalid: [
+    "const A = ({ member }: P) => <p>{member.name!}</p>;",
+    "const A = ({ member }: P) => <p>{member.name as string}</p>;",
+    "const A = ({ member }: P) => <p>{member!.name}</p>;",
+    "const A = ({ member }: P) => <p>{(member.name as string | null) ?? '—'}</p>;",
+  ].map((code) => ({ code, errors: [{ messageId: "bareWords" as never }] })),
+});
+
+describe("breatic/logical-direction leaves alone, where a user's words stand", () => {
+  it.each([
+    ["in a bdi", "<bdi>{row.actorName}</bdi>"],
+    ["in a bdi with a direction", "<bdi dir='ltr'>{studio.slug}</bdi>"],
+    ["in an element with a direction", "<p dir='auto'>{member.name}</p>"],
+    ["in one whose direction the code works out", "<p dir={member.dir}>{member.name}</p>"],
+    ["inside an element with a direction", "<p dir='auto'><b>{member.name}</b></p>"],
+    ["further inside one", "<p dir='auto'><b><i>{member.name}</i></b></p>"],
+    ["inside a bdi", "<bdi><b>{member.name}</b></bdi>"],
+    ["in a fragment inside one", "<bdi><>{member.name}</></bdi>"],
+    ["in an element in a choice inside one", "<bdi>{open ? <b>{member.name}</b> : null}</bdi>"],
+    ["in a bdi in a choice", "<p>{member.name ? <bdi>{member.name}</bdi> : '—'}</p>"],
+    ["in a menu's item, which brings its own", "<SelectItem value='a'>{studio.name}</SelectItem>"],
+    ["inside a menu's item", "<SelectItem value='a'><b>{studio.name}</b></SelectItem>"],
+    ["in an attribute", "<Row title={member.name} aria-label={`@${studio.slug}`} />"],
+    ["in a function call", "<p>{initials(member.name)}</p>"],
+    ["in a function call in a template", "<p>{`${initials(member.name)} · ${t('a')}`}</p>"],
+    ["in withNames()", "<p>{withNames(t, 'a', { name: member.name })}</p>"],
+    ["only in a condition", "<p>{member.name && t('a')}</p>"],
+    ["only in a choice's question", "<p>{member.name ? t('a') : t('b')}</p>"],
+    ["only as the way to something else", "<p>{member.name.length}</p>"],
+    ["only as the key of something else", "<p>{row[email]}</p>"],
+  ])("%s", (_where, element) => {
+    expect(bareReports(element)).toEqual([]);
+  });
+
+  it.each([
+    ["a form's message", "<p>{errors.email}</p>"],
+    ["a form's message that may be missing", "<p>{errors?.email}</p>"],
+    ["a form's message in a condition", "<p>{open && errors.username}</p>"],
+    ["a variable called name, which is often the interface's", "<li>{name}</li>"],
+    ["a variable called request", "<li>{request}</li>"],
+    ["another property", "<p>{row.label}</p>"],
+    ["a property that only starts like one", "<p>{row.nameCount} {row.emailed} {row.captions}</p>"],
+    ["the interface's words", "<p>{t('a')}</p>"],
+    ["written words", "<p>name, email and slug</p>"],
+  ])("%s", (_what, element) => {
+    expect(bareReports(element)).toEqual([]);
+  });
+
+  it("outside an element", () => {
+    expect(reportsOf("export const label = (member, t) => member.name ?? t('a');", "bareWords")).toEqual([]);
+  });
+});
+
+describe("breatic/logical-direction and a direction:allow marker for a user's words", () => {
+  it.each([
+    ["on the only line", "<p>{member.name}</p> /* direction:allow: a code */"],
+    ["on the words' line", "<p>\n{member.name}{/* direction:allow: a code */}\n</p>"],
+    ["on the first line of the expression", "<p>\n{open // direction:allow: a code\n? member.name\n: t('a')}\n</p>"],
+    ["on a line inside the expression", "<p>\n{open\n? member.name // direction:allow: a code\n: t('a')}\n</p>"],
+    ["on the last line of the expression", "<p>\n{open\n? member.name\n: t('a') /* direction:allow: a code */}\n</p>"],
+  ])("is excused by one %s", (_where, element) => {
+    expect(bareReports(element)).toEqual([]);
+  });
+
+  it.each([
+    ["on the line above the words", "<p>\n{/* direction:allow: a code */}\n{member.name}\n</p>"],
+    ["on the line below the words", "<p>\n{member.name}\n{/* direction:allow: a code */}\n</p>"],
+    ["on the element beside it", "<p>\n<b>{t('a')}</b>{/* direction:allow: a code */}\n<b>{member.name}</b>\n</p>"],
+  ])("is not excused by one %s", (_where, element) => {
+    expect(bareReports(element)).toHaveLength(1);
+  });
+});
+
+/**
+ * Lint one sentence for a user's words filled in bare.
+ * @param call The call that writes the sentence.
+ * @param before Statements before it.
+ * @returns What each such message says.
+ */
+function parameterReports(call: string, before = ""): string[] {
+  return reportsOf(`export function sentence({ member, file, held, open, email, locale, params, t }) {\n${before}\nreturn ${call};\n}`, "bareParameter");
+}
+
+describe("breatic/logical-direction reports a sentence filled in with a user's words", () => {
+  it.each([
+    "email", "filename", "query", "host", "style", "basis", "scenes", "contract", "oldSlug", "newSlug", "studio", "project", "space", "spaceName",
+    "document", "inviterName", "said", "request", "base",
+  ])("as its %s", (parameter) => {
+    const messages = parameterReports(`t('a', { ${parameter}: member.value })`);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("withNames");
+    expect(messages[0]).toContain("isolate");
+  });
+
+  it.each([
+    ["by its name alone", "t('a', { email })"],
+    ["among others", "t('a', { count: 2, filename: file.name, name: 'b' })"],
+    ["with the name in quotes", "t('a', { 'email': member.email })"],
+    ["with a key the code works out", "t(`a.${member.kind}`, { email })"],
+    ["with tRich()", "tRich('a', { email }, tags)"],
+    ["as what may be missing", "t('a', { said: held.said ?? 'none' })"],
+    ["as what stands in", "t('a', { said: 'b' ?? held.said })"],
+    ["as one side of a choice", "t('a', { said: open ? held.said : 'none' })"],
+    ["as the other side", "t('a', { said: open ? isolate(held.said, locale) : held.said })"],
+    ["in a template", "t('a', { document: `${t('b')} · ${file.name}` })"],
+    ["through another function", "t('a', { email: shorten(email) })"],
+    ["in a call inside another", "toast.success(t('a', { email }))"],
+    ["in a sentence inside a sentence", "t('a', { line: t('b', { email }) })"],
+    ["beside one kept in one piece", "t('a', { oldSlug: isolate(held.slug, locale), newSlug: file.slug })"],
+  ])("%s", (_how, call) => {
+    expect(parameterReports(call)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a const of a user's words", "const who = member.email;"],
+    ["a const of a mix", "const who = open ? t('b') : member.email;"],
+    ["a const taken apart", "const { who } = member;"],
+    ["a let", "let who = isolate(email, locale); if (open) who = email;"],
+  ])("through %s", (_what, before) => {
+    expect(parameterReports("t('a', { email: who })", before)).toHaveLength(1);
+  });
+
+  it.each([
+    ["an element", "<p>{t('a', { email })}</p>"],
+    ["an attribute that is shown as it stands", "<Row subtitle={t('a', { email })} />"],
+    ["an element beside a named attribute", "<p aria-label={t('b')}>{t('a', { email })}</p>"],
+  ])("in %s", (_where, element) => {
+    expect(reportsOf(inComponent(element), "bareParameter")).toHaveLength(1);
+  });
+
+  it("once for each sentence, however many of its words are a user's", () => {
+    expect(parameterReports("t('a', { oldSlug: held.slug, newSlug: file.slug })")).toHaveLength(1);
+    expect(parameterReports("[t('a', { email }), t('b', { email })]")).toHaveLength(2);
+  });
+});
+
+describe("breatic/logical-direction leaves alone a sentence", () => {
+  it.each([
+    ["written with withNames()", "withNames(t, 'a', { email })"],
+    ["written with another function", "fill('a', { email })"],
+    ["with nothing filled in", "t('a')"],
+    ["with a number filled in", "t('a', { count })"],
+    ["with another name filled in from the same words", "t('a', { line: email })"],
+    ["whose words are handed over whole", "t('a', params)"],
+    ["whose words are spread", "t('a', { ...params, count: 2 })"],
+    ["with isolate()", "t('a', { email: isolate(email, locale) })"],
+    ["with slotMarker()", "renderSlottedText(t('a', { email: slotMarker('email') }), { email })"],
+    ["with t()", "t('a', { document: t('b') })"],
+    ["with a string", "t('a', { said: 'none' })"],
+    ["with a literal number", "t('a', { scenes: 3 })"],
+    ["with a choice of a string and isolate()", "t('a', { said: held.said === undefined ? 'none' : isolate(held.said, locale) })"],
+    ["with t() or a string in its place", "t('a', { document: t('b') ?? 'none' })"],
+    ["with a template of them", "t('a', { document: `${isolate(file.name, locale)} · ${t('b')}` })"],
+    ["with a template with no expression", "t('a', { document: `none` })"],
+  ])("%s", (_how, call) => {
+    expect(parameterReports(call)).toEqual([]);
+  });
+
+  it.each([
+    ["isolate()", "const who = isolate(email, locale);"],
+    ["t()", "const who = t('b');"],
+    ["slotMarker()", "const who = slotMarker('email');"],
+    ["a string", "const who = 'none';"],
+    ["a choice of them", "const who = open ? isolate(email, locale) : 'none';"],
+    ["a const of one", "const first = isolate(email, locale); const who = first;"],
+  ])("with a const of %s", (_what, before) => {
+    expect(parameterReports("t('a', { email: who })", before)).toEqual([]);
+  });
+
+  it.each([
+    ["aria-label", "<p aria-label={t('a', { email })} />"],
+    ["aria-description", "<p aria-description={t('a', { email })} />"],
+    ["alt", "<img alt={t('a', { email })} />"],
+    ["title", "<p title={t('a', { email })} />"],
+    ["a choice in one", "<p title={open ? t('a', { email }) : undefined} />"],
+    ["a template in one", "<p aria-label={`${t('b')} ${t('a', { email })}`} />"],
+  ])("that no element shows: %s", (_what, element) => {
+    expect(reportsOf(inComponent(element), "bareParameter")).toEqual([]);
+  });
+});
+
+describe("breatic/logical-direction and a direction:allow marker for a sentence", () => {
+  it.each([
+    ["on the only line", "t('a', { email }) /* direction:allow: copied as it stands */"],
+    ["on the parameter's line", "t('a', {\nemail, // direction:allow: copied as it stands\n})"],
+  ])("is excused by one %s", (_where, call) => {
+    expect(parameterReports(call)).toEqual([]);
+  });
+
+  it.each([
+    ["on the line above", "[ // direction:allow: copied as it stands\nt('a', { email })]"],
+    ["on the line below", "[t('a', { email }),\n// direction:allow: copied as it stands\n]"],
+  ])("is not excused by one %s", (_where, call) => {
+    expect(parameterReports(call)).toHaveLength(1);
+  });
+});
+
+describe("breatic/logical-direction says one thing once", () => {
+  it.each([
+    ["words cut short", "<span className='truncate'>{member.name}</span>", "cutDirection"],
+    ["words cut short in an element inside", "<span className='truncate'><b>{member.name}</b></span>", "cutDirection"],
+    ["words cut short in a bdi", "<bdi className='truncate'>{member.name}</bdi>", "cutDirection"],
+    ["a tooltip's words", "<TooltipContent>{member.name}</TooltipContent>", "tipDirection"],
+    ["a tooltip's words in an element inside", "<TooltipContent><p>{member.name ?? t('a')}</p></TooltipContent>", "tipDirection"],
+    ["words that stand bare", "<p>{member.name}</p>", "bareWords"],
+    ["a sentence", "<p>{t('a', { email })}</p>", "bareParameter"],
+    ["a sentence cut short", "<span className='truncate'>{t('a', { email })}</span>", "bareParameter"],
+    ["a sentence with a piece cut short", "<span className='truncate'>{t('a', { email: isolate(email) })}</span>", "cutDirection"],
+  ])("about %s", (_what, element, messageId) => {
+    expect(reportsOn(inComponent(element))).toHaveLength(1);
+    expect(reportsOf(inComponent(element), messageId)).toHaveLength(1);
+  });
+
+  it("about each of two different words", () => {
+    const code = inComponent("<p>{member.email}<b className='truncate'>{member.name}</b></p>");
+    expect(reportsOn(code)).toHaveLength(2);
+    expect(reportsOf(code, "bareWords")).toHaveLength(1);
+    expect(reportsOf(code, "cutDirection")).toHaveLength(1);
+  });
+
+  it("and nothing about words the marker excuses", () => {
+    expect(reportsOn(inComponent("<span className='truncate'>{member.name}</span> /* direction:allow: a code */"))).toEqual([]);
+    expect(reportsOn(inComponent("<TooltipContent>{member.name}</TooltipContent> /* direction:allow: a code */"))).toEqual([]);
   });
 });
 

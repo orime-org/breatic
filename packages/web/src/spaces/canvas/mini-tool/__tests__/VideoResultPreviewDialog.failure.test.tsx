@@ -16,6 +16,7 @@ vi.mock('@web/spaces/canvas/video-presentation/use-resolved-video-presentation',
   useResolvedVideoPresentation: () => ({ query: {}, source: null, failure: 'presentation-query-failed' }),
 }));
 
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { VideoResultPreviewDialog } from '../video/VideoResultPreviewDialog';
 
 describe('remove-background result preview on a failed presentation', () => {
@@ -25,6 +26,6 @@ describe('remove-background result preview on a failed presentation', () => {
     const line = screen.getByText('Media unavailable');
     expect(line.className).toContain('text-status-error-foreground');
     expect(dialog.querySelector('[data-testid="media-player"]')).toBeNull();
-    expect(dialog.textContent).toContain('BG');
+    expectOnNeighboursSide(dialog, 'BG');
   });
 });

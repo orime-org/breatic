@@ -403,7 +403,7 @@ function UpstreamDetail({
     <div className='flex flex-col gap-5 p-4' data-testid={`byok-detail-${id}`}>
       <div className='flex flex-col gap-3'>
         <div className='flex items-center gap-2'>
-          <span className='text-md font-semibold'>{upstream.name}</span>
+          <span className='text-md font-semibold'><bdi>{upstream.name}</bdi></span>
           {tag === '' ? null : (
             <span className='rounded-chrome-sm bg-chip px-1.5 py-px text-2xs text-muted-foreground' data-testid='byok-tag'>{tag}</span>
           )}

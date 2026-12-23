@@ -162,7 +162,7 @@ export const MEDIA_FRAME = '[data-media-frame]';
 export function MediaCaption({ caption }: { readonly caption: string }): React.JSX.Element {
   return (
     <div data-testid='doc-media-caption' className='mt-1.5 text-center text-sm text-muted-foreground'>
-      {caption}
+      <bdi>{caption}</bdi>
     </div>
   );
 }

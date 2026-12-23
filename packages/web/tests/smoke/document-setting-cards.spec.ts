@@ -14,6 +14,8 @@
 import { expect, type Locator, type Page, type Route } from 'playwright/test';
 
 import { openFreshDocument, test } from '../helpers/bubble-bar';
+import { inLanguage } from '../helpers/language';
+import { openSmokeProject } from '../helpers/project';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
 
 /**
@@ -229,3 +231,75 @@ test('the style dialog scrolls inside itself when the window is short', async ({
   await dialog.getByTestId('doc-style-done').click();
   if (size !== null) await page.setViewportSize(size);
 });
+
+for (const language of ['en', 'de', 'ja', 'ar']) {
+  test(`the extract panel's top row keeps a short document name whole and its words clear of the close button in a narrow body, in ${language} (inner#2466)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 950 });
+    await inLanguage(page, language);
+    await openSmokeProject(page);
+    const name = 'Act 200';
+    const spaceId = await createSpace(page, 'document', name);
+    try {
+      const editor = page.locator(DOCUMENT_EDITOR);
+      await expect(editor).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByTestId('new-space-button')).toBeFocused();
+      await editor.click();
+      await expect(editor).toBeFocused();
+      await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
+
+      // The body narrows as a user narrows it: the Agent column dragged wider, the comments open beside the text.
+      const handle = (await page.locator('[data-separator]').first().boundingBox())!;
+      const by = 501 - (await page.getByTestId('agent-column-panel').boundingBox())!.width;
+      const y = handle.y + handle.height / 2;
+      await page.mouse.move(handle.x, y);
+      await page.mouse.down();
+      await page.mouse.move(handle.x + (language === 'ar' ? -by : by), y, { steps: 10 });
+      await page.mouse.up();
+
+      await answerExtract(page, [[lin({ age: '17' })]]);
+      await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+      const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+      await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+      await visibleSpace(page).getByTestId('doc-rail-comments').click();
+      await expect(visibleSpace(page).getByTestId('doc-comment-rail')).toBeVisible();
+      const width = (await panel.boundingBox())!.width;
+      expect(width).toBeGreaterThanOrEqual(304);
+      expect(width).toBeLessThanOrEqual(340);
+
+      const row = panel.locator(':scope > :has([data-testid="doc-extract-close"])');
+      const shown = await row.getByText(name, { exact: true }).evaluate((el) => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        return { box: el.getBoundingClientRect().width, words: words.getBoundingClientRect().width };
+      });
+      expect(shown.words).toBeGreaterThan(0);
+      // Less than a pixel short already draws the dots, which the rounded clientWidth and scrollWidth do not show.
+      expect.soft(shown.box, `the name shows ${String(shown.box)} of its ${String(shown.words)} px`).toBeGreaterThanOrEqual(shown.words - 0.1);
+      expect(await row.evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        const close = el.querySelector('[data-testid="doc-extract-close"]')!.getBoundingClientRect();
+        const wrong: string[] = [];
+        const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+          for (const word of (text.textContent ?? '').matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            for (const box of range.getClientRects()) {
+              const out = Math.max(bounds.left - box.left, box.right - bounds.right, bounds.top - box.top, box.bottom - bounds.bottom);
+              const across = Math.min(box.right, close.right) - Math.max(box.left, close.left);
+              const down = Math.min(box.bottom, close.bottom) - Math.max(box.top, close.top);
+              if (out > 1) wrong.push(`${word[0]} leaves the row by ${out.toFixed(1)} px`);
+              if (across > 1 && down > 1) wrong.push(`${word[0]} covers ${across.toFixed(1)} px of the close button`);
+            }
+          }
+        }
+        return wrong;
+      })).toEqual([]);
+    } finally {
+      // A panel left open keeps the drawer from opening.
+      await page.getByTestId('doc-extract-close').evaluateAll((all) => all.forEach((one) => (one as HTMLElement).click()));
+      await deleteSpace(page, spaceId);
+    }
+  });
+}

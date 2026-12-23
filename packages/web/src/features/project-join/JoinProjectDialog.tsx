@@ -139,7 +139,7 @@ export function JoinProjectDialog({
     content = (
       <>
         <DialogHeader>
-          <DialogTitle>{projectName}</DialogTitle>
+          <DialogTitle><bdi>{projectName}</bdi></DialogTitle>
           <DialogDescription>{t('projectJoin.archived')}</DialogDescription>
         </DialogHeader>
         <DialogFooter>

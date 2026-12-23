@@ -24,7 +24,7 @@ const FAMILIES: readonly RegExp[] = [
 const LOGICAL: Readonly<Record<string, string>> = { l: "s", r: "e", tl: "ss", tr: "se", bl: "es", br: "ee", left: "start", right: "end" };
 
 /** What the rule reports. */
-type MessageId = "physicalSide" | "oneWayStep" | "ownDirection" | "cutDirection" | "tipDirection";
+type MessageId = "physicalSide" | "oneWayStep" | "ownDirection" | "cutDirection" | "tipDirection" | "bareWords" | "bareParameter";
 
 /** Half a step along the row, which centres an element placed at half its container. */
 const HALF_STEP = /translate-x-(?:1\/2|\[-?50%\])/;
@@ -59,6 +59,30 @@ const WHOLE_WORDS: ReadonlySet<string> = new Set([...OWN_WORDS, "withNames", "re
 
 /** The element that holds a tooltip's words. */
 const TOOLTIP: ReadonlySet<string> = new Set(["TooltipContent"]);
+
+/** The elements that give what is in them a direction of its own: a `<bdi>`, and a menu's item, which does so itself. */
+const ISOLATES: ReadonlySet<string> = new Set(["bdi", "SelectItem"]);
+
+/** The names that hold a user's or the Agent's words, whatever they stand on. */
+const USER_WORDS: ReadonlySet<string> = new Set([
+  "actorName", "studioName", "projectName", "buyerName", "styleName", "spaceName", "documentName", "username", "email", "slug",
+  "caption", "rationale", "modelNote", "suggestion", "suggestionBasis",
+]);
+
+/** Those, and the ones that do so only as a property: a variable `name` is as often the interface's. */
+const USER_FIELDS: ReadonlySet<string> = new Set([...USER_WORDS, "name", "request"]);
+
+/** The functions that write a sentence from a message, as the callers name them. */
+const SENTENCES: ReadonlySet<string> = new Set([...OWN_WORDS, "translate"]);
+
+/** What a sentence can take as it is: the interface's words, and what keeps a part in one piece. */
+const PIECES: ReadonlySet<string> = new Set([...SENTENCES, "isolate", "slotMarker"]);
+
+/** The places in a sentence that a user's, the Agent's or a model's words fill. */
+const USER_PARAMETERS: ReadonlySet<string> = new Set([
+  "email", "filename", "query", "host", "style", "basis", "scenes", "contract", "oldSlug", "newSlug", "studio", "project", "space", "spaceName",
+  "document", "inviterName", "said", "request", "base",
+]);
 
 /** An overlay's own side, which Radix gives as a side of the screen. */
 const SCREEN_SIDE = /(?:^|:)data-\[side=/;
@@ -212,18 +236,106 @@ function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, words: Rea
     case AST_NODE_TYPES.TSNonNullExpression:
       return own(node.expression);
     case AST_NODE_TYPES.CallExpression:
-      return isNamed(node.callee, words) && (words === WHOLE_WORDS || !node.arguments.some(holdsPiece));
+      return isNamed(node.callee, words) && (words !== OWN_WORDS || !node.arguments.some(holdsPiece));
     case AST_NODE_TYPES.Identifier: {
       if (node.name === "undefined") return true;
-      const variable = ASTUtils.findVariable(scope, node.name);
-      const definition = variable?.defs[0]?.node;
-      if (!variable || seen.has(variable) || definition?.type !== AST_NODE_TYPES.VariableDeclarator) return false;
-      if (definition.parent.kind !== "const" || definition.id.type !== AST_NODE_TYPES.Identifier || definition.init === null) return false;
-      return isOwnWords(definition.init, variable.scope, words, new Set([...seen, variable]));
+      const constant = constantOf(node, scope);
+      return constant !== null && !seen.has(constant.variable) && isOwnWords(constant.value, constant.variable.scope, words, new Set([...seen, constant.variable]));
     }
     default:
       return false;
   }
+}
+
+/**
+ * What a name stands for, where it is a constant.
+ * @param node - The name.
+ * @param scope - The scope it stands in.
+ * @returns The constant and its value, or null for anything else.
+ */
+function constantOf(node: TSESTree.Identifier, scope: TSESLint.Scope.Scope): { variable: TSESLint.Scope.Variable; value: TSESTree.Expression } | null {
+  const variable = ASTUtils.findVariable(scope, node.name);
+  const definition = variable?.defs[0]?.node;
+  if (!variable || definition?.type !== AST_NODE_TYPES.VariableDeclarator) return null;
+  if (definition.parent.kind !== "const" || definition.id.type !== AST_NODE_TYPES.Identifier || definition.init === null) return null;
+  return { variable, value: definition.init };
+}
+
+/**
+ * Whether an expression can show a user's or the Agent's words as they are, going by the names that hold them.
+ * An element in it answers for itself.
+ * @param node - The expression.
+ * @param scope - The scope it stands in.
+ * @param seen - The constants already being read.
+ * @returns True when one of its values is such a name.
+ */
+function showsUserWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, seen: ReadonlySet<TSESLint.Scope.Variable> = new Set()): boolean {
+  /**
+   * The same question about a part of it.
+   * @param one - The part.
+   * @returns The answer.
+   */
+  const shows = (one: TSESTree.Node): boolean => showsUserWords(one, scope, seen);
+  switch (node.type) {
+    case AST_NODE_TYPES.TemplateLiteral:
+      return node.expressions.some(shows);
+    case AST_NODE_TYPES.ConditionalExpression:
+      return shows(node.consequent) || shows(node.alternate);
+    case AST_NODE_TYPES.LogicalExpression:
+      return shows(node.right) || (node.operator !== "&&" && shows(node.left));
+    case AST_NODE_TYPES.ChainExpression:
+    case AST_NODE_TYPES.TSAsExpression:
+    case AST_NODE_TYPES.TSNonNullExpression:
+      return shows(node.expression);
+    case AST_NODE_TYPES.MemberExpression:
+      // A form's `errors.email` is what is wrong with the address.
+      return !node.computed && isNamed(node.property, USER_FIELDS) && lastName(node.object) !== "errors";
+    case AST_NODE_TYPES.Identifier: {
+      const constant = constantOf(node, scope);
+      if (constant === null) return USER_WORDS.has(node.name);
+      return !seen.has(constant.variable) && showsUserWords(constant.value, constant.variable.scope, new Set([...seen, constant.variable]));
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * The last name of `a` or `a.b`.
+ * @param node - The expression.
+ * @returns The name, or an empty string for anything else.
+ */
+function lastName(node: TSESTree.Node): string {
+  if (node.type === AST_NODE_TYPES.Identifier) return node.name;
+  return node.type === AST_NODE_TYPES.MemberExpression ? lastName(node.property) : "";
+}
+
+/**
+ * What stands around a node in the same function and the same part of an element.
+ * @param node - The node.
+ * @returns The elements, nearest first.
+ */
+function elementsAround(node: TSESTree.Node): TSESTree.JSXOpeningElement[] {
+  const around: TSESTree.JSXOpeningElement[] = [];
+  for (let at = node.parent; at && at.type !== AST_NODE_TYPES.JSXAttribute && !ASTUtils.isFunction(at); at = at.parent) {
+    if (at.type === AST_NODE_TYPES.JSXElement) around.push(at.openingElement);
+  }
+  return around;
+}
+
+/**
+ * Whether a node is in an attribute that no element shows: a name for a screen reader, or a DOM element's `alt` or `title`.
+ * @param node - The node.
+ * @returns True when it is.
+ */
+function isOffScreen(node: TSESTree.Node): boolean {
+  let at = node.parent;
+  while (at && at.type !== AST_NODE_TYPES.JSXAttribute) at = at.parent;
+  if (!at) return false;
+  const name = String(at.name.name);
+  const element = at.parent.type === AST_NODE_TYPES.JSXOpeningElement ? at.parent.name : null;
+  // A component's `title` is usually a heading it draws.
+  return name.startsWith("aria-") || (/^(?:alt|title)$/.test(name) && element?.type === AST_NODE_TYPES.JSXIdentifier && /^[a-z]/.test(element.name));
 }
 
 /**
@@ -244,6 +356,10 @@ function isOwnWords(node: TSESTree.Node, scope: TSESLint.Scope.Scope, words: Rea
  * English title loses its beginning in Arabic, and an Arabic name in English.
  * A tooltip that gives such words in full takes one too, or a path in it moves
  * its slashes.
+ * Such words that stand bare, or fill a place in a sentence, are put in order
+ * with what is around them: `Northwind Inc.` begins with its full stop in
+ * Arabic, and `2024-summer` ends with its year. They are known by the names
+ * that hold them, so a new name for them belongs in the lists above.
  */
 export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[], MessageId>({
   name: "logical-direction",
@@ -263,6 +379,10 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
         "This element cuts words short that the interface did not write, at the wrong end where they read the other way. Give it `dir='auto'` (`dir='ltr'` for an address), or put `direction:allow` and the reason on the line when the words are always the interface's own.",
       tipDirection:
         "This tooltip shows words that the interface did not write in the interface's direction, which moves the marks at their ends. Give it `dir='auto'` (`dir='ltr'` for an address), or put `direction:allow` and the reason on the line when the words are always the interface's own.",
+      bareWords:
+        "A user or the Agent wrote these words, and what stands around them moves their marks and digits where they read the other way. Put them in a `<bdi>` (`<bdi dir='ltr'>` for an address), or put `direction:allow` and the reason on the line when they are always the interface's own.",
+      bareParameter:
+        "This sentence takes {{names}} as it is, and the words around it move its marks and digits where they read the other way. Write the sentence with `withNames`, or the value with `isolate` where only a string will do, or put `direction:allow` and the reason on the line when it must stay as it is.",
     },
   },
   defaultOptions: [],
@@ -335,6 +455,44 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
     }
 
     /**
+     * Whether a line of a node carries the marker.
+     * @param node - The node.
+     * @returns True when one does.
+     */
+    function isAllowed(node: TSESTree.Node): boolean {
+      for (let line = node.loc.start.line; line <= node.loc.end.line; line += 1) if (allowed.has(line)) return true;
+      return false;
+    }
+
+    /**
+     * Reports a user's or the Agent's words that stand in an element with no direction of their own.
+     * @param node - What the element shows.
+     */
+    function checkBare(node: TSESTree.JSXExpressionContainer): void {
+      if (node.parent.type === AST_NODE_TYPES.JSXAttribute || !showsUserWords(node.expression, context.sourceCode.getScope(node)) || isAllowed(node)) return;
+      // Where an element around cuts them short or is a tooltip, `checkCut` has said so.
+      const settled = elementsAround(node).some((element) => hasDirection(element) || isNamed(element.name, ISOLATES)
+        || isNamed(element.name, TOOLTIP) || element.attributes.some(cutsShort));
+      if (!settled) context.report({ node, messageId: "bareWords" });
+    }
+
+    /**
+     * Reports a sentence that takes a user's, the Agent's or a model's words as they are.
+     * @param node - The call that writes it.
+     */
+    function checkSentence(node: TSESTree.CallExpression): void {
+      const values = node.arguments[1];
+      if (!isNamed(node.callee, SENTENCES) || values?.type !== AST_NODE_TYPES.ObjectExpression) return;
+      const names = values.properties.flatMap((property) => {
+        if (property.type !== AST_NODE_TYPES.Property || property.computed) return [];
+        const name = property.key.type === AST_NODE_TYPES.Identifier ? property.key.name : property.key.type === AST_NODE_TYPES.Literal ? String(property.key.value) : "";
+        return USER_PARAMETERS.has(name) && !isOwnWords(property.value, context.sourceCode.getScope(node), PIECES) ? [name] : [];
+      });
+      if (names.length === 0 || isAllowed(node) || isOffScreen(node)) return;
+      context.report({ node, messageId: "bareParameter", data: { names: names.join(", ") } });
+    }
+
+    /**
      * Whether an attribute is a `className` with a class that cuts words short.
      * @param attribute - The attribute.
      * @returns True when it is.
@@ -346,6 +504,8 @@ export const logicalDirection: TSESLint.RuleModule<MessageId, []> = createRule<[
 
     return {
       JSXElement: checkCut,
+      JSXExpressionContainer: checkBare,
+      CallExpression: checkSentence,
       Literal: (node: TSESTree.Literal): void => {
         if (typeof node.value !== "string") return;
         check(node);

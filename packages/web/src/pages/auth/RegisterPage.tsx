@@ -287,7 +287,7 @@ export default function RegisterPage(): React.JSX.Element {
             ) : null}
             {openInvitation && normalizeEmail(email) !== normalizeEmail(openInvitation.email) ? (
               <p className='text-xs text-muted-foreground'>
-                {t('auth.register.invitedEmailMismatch', { email: openInvitation.email })}
+                {withNames(t, 'auth.register.invitedEmailMismatch', { email: openInvitation.email })}
               </p>
             ) : null}
           </div>

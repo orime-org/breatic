@@ -12,7 +12,7 @@
 
 import { blockToNode } from '@blocknote/core';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
-import { SETTING_FIELDS, SETTING_KINDS, t, type SettingKind } from '@breatic/shared';
+import { getLocale, isolate, SETTING_FIELDS, SETTING_KINDS, t, type SettingKind } from '@breatic/shared';
 
 import { mediaNameOf } from '@web/spaces/document/document-comment-media';
 import { formulaLeafText, holdsFormula, isFormula, textblockWords } from '@web/spaces/document/document-math';
@@ -41,8 +41,10 @@ export function cardFieldOf(cell: PMNode): CardField {
  * @returns The words, null when neither is known.
  */
 export function cardSourceText(scenes: string, source: string | undefined): string | null {
-  if (source === undefined) return scenes === '' ? null : t('spaces.document.settings.scenesOnly', { scenes });
-  return scenes === '' ? source : t('spaces.document.settings.source', { space: source, scenes });
+  const which = isolate(scenes, getLocale());
+  if (source === undefined) return scenes === '' ? null : t('spaces.document.settings.scenesOnly', { scenes: which });
+  const space = isolate(source, getLocale());
+  return scenes === '' ? space : t('spaces.document.settings.source', { space, scenes: which });
 }
 
 /**

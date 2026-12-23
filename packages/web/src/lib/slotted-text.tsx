@@ -47,10 +47,11 @@ export function renderSlottedText(
 type Translate = (key: string, params?: Record<string, string | number | Date>) => string;
 type Params = Readonly<Record<string, string | number>>;
 
-/** The placeholders that carry words a user wrote: a name, a file, a request. */
+/** The placeholders that carry words a user or the Agent wrote, or an address: a name, a file, a request, an email. */
 const USER_WORDS = new Set([
-  'actor', 'base', 'document', 'entity', 'file', 'filename', 'from', 'inviterName', 'message', 'name', 'note', 'oldSpaceName',
-  'other', 'project', 'space', 'spaceName', 'studio', 'targetName', 'to',
+  'actor', 'base', 'basis', 'document', 'email', 'entity', 'file', 'filename', 'from', 'host', 'inviterName', 'message', 'name',
+  'note', 'oldSpaceName', 'other', 'project', 'query', 'scenes', 'space', 'spaceName', 'studio', 'style',
+  'targetName', 'to',
 ]);
 
 /**

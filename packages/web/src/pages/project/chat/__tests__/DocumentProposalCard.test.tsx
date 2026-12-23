@@ -11,13 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import type { DocumentProposal } from '@breatic/shared';
+import { setLocale, t, type DocumentProposal } from '@breatic/shared';
 
 import { seedSpaceEntry } from '@web/data/yjs/__tests__/meta-doc-fixtures';
 import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCard';
 import { ProposalAction, ProposalActions } from '@web/pages/project/chat/ProposalActions';
 import { useDocumentProposals } from '@web/stores/document-proposals';
-import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
+import { expectOnNeighboursSide, expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
@@ -530,7 +530,15 @@ describe('a setting card proposal (inner#2322 design 4.2)', () => {
     expect(preview).toHaveTextContent('Forrest');
     expect(preview).toHaveTextContent('crew cut');
     expect(preview).toHaveTextContent('Not filled');
-    expect(within(preview).getByText('simple, steadfast').tagName).toBe('STRONG');
+    expect(within(preview).getByText('simple, steadfast').closest('strong')).not.toBeNull();
+  });
+
+  it.each(['en', 'ar'])('sets the suggestion and its basis apart in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    draw(CARD);
+    const value = 'simple, steadfast';
+    const basis = 'scenes 3 and 7';
+    expectPartsApart(screen.getByTestId('doc-proposal-setting-card'), t('spaces.document.settings.suggestion', { value }) + t('spaces.document.settings.basis', { basis }), [value, basis]);
   });
 
   it('starts the card\'s name on the side of its fields (inner#2466)', () => {

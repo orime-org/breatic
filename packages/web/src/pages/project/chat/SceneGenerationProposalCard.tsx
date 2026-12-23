@@ -89,7 +89,7 @@ export const SceneGenerationProposalCard = React.memo(function SceneGenerationPr
   }, [listening, request, proposal, needScene]);
   return <div data-testid='scene-proposal-card' className='mt-2 flex flex-col gap-2 rounded-overlay border border-border bg-popover px-3 py-2.5'>
     <div className='flex items-center gap-2 text-sm font-semibold text-foreground'><Box className='size-4 shrink-0' aria-hidden='true' /><span>{t('chat.sceneProposal.title')}</span></div>
-    {proposal.rationale ? <div className='text-xs text-muted-foreground'>{proposal.rationale}</div> : null}
+    {proposal.rationale ? <div className='text-xs text-muted-foreground'><bdi>{proposal.rationale}</bdi></div> : null}
     <div className='flex flex-col gap-2 rounded-chrome border border-border p-2 text-xs'>
       <div className='flex flex-wrap items-center gap-x-1.5 gap-y-1'>
         <span className='font-medium text-foreground'>{t(generationModeKey(proposal.mode))}</span>

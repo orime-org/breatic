@@ -10,6 +10,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { useKeyPlan } from '@web/features/byok/byok-query';
 import { SALES_EMAIL } from '@web/features/membership/pricing';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { useRelaxedModerationDialog } from '@web/stores/relaxed-moderation-dialog';
@@ -30,7 +31,8 @@ export function RelaxedModerationDialog({ projectId, studio }: { projectId: stri
   const setOpen = React.useCallback((next: boolean): void => useRelaxedModerationDialog.setState({ open: next }), []);
   const subject = t('canvas.generatePanel.relaxedModeration.mailSubject');
   // The account that pays is the one that needs the plan; a member writing for the Studio Admin's asks as its contact.
-  const body = t(`canvas.generatePanel.relaxedModeration.${payer === 'admin' ? 'mailBodyAdmin' : 'mailBody'}`, { email, studio });
+  const bodyKey = `canvas.generatePanel.relaxedModeration.${payer === 'admin' ? 'mailBodyAdmin' : 'mailBody'}`;
+  const body = t(bodyKey, { email, studio }); // direction:allow -- the text that is sent, which holds no invisible marks
   const rows = [
     [t('canvas.generatePanel.relaxedModeration.to'), SALES_EMAIL],
     [t('canvas.generatePanel.relaxedModeration.subject'), subject],
@@ -63,7 +65,7 @@ export function RelaxedModerationDialog({ projectId, studio }: { projectId: stri
                   <span className='select-text'>{value}</span>
                 </div>
               ))}
-              <p className='select-text whitespace-pre-wrap px-3 py-2 leading-6'>{body}</p>
+              <p className='select-text whitespace-pre-wrap px-3 py-2 leading-6'>{withNames(t, bodyKey, { email, studio })}</p>
             </div>
           </DialogBody>
         </ScrollArea>

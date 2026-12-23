@@ -6,6 +6,7 @@ import { SETTING_FIELDS, type ProposedSettingCard as Card } from '@breatic/share
 
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { Suggestion } from '@web/spaces/document/DocumentSettingCards';
 import { cardSourceText } from '@web/spaces/document/document-setting-card';
 
@@ -56,7 +57,7 @@ export function ProposedSettingCard({ card, projectId }: ProposedSettingCardProp
                   {suggestion === undefined ? null : (
                     <span className='mt-0.5 block text-2xs text-muted-foreground'>
                       <Suggestion value={suggestion.value} />
-                      {suggestion.basis === '' ? null : t('spaces.document.settings.basis', { basis: suggestion.basis })}
+                      {suggestion.basis === '' ? null : withNames(t, 'spaces.document.settings.basis', { basis: suggestion.basis })}
                     </span>
                   )}
                 </span>

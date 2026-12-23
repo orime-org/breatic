@@ -184,7 +184,7 @@ export function ChangeSlugSection({
               {t('studio.container.settings.slugChangeTitle')}
             </DialogTitle>
             <DialogDescription data-testid='settings-slug-body'>
-              {t('studio.container.settings.slugChangeBody', {
+              {t('studio.container.settings.slugChangeBody', { // direction:allow -- the message itself marks where the address starts
                 oldSlug: studio.slug,
                 newSlug: destination,
               })}

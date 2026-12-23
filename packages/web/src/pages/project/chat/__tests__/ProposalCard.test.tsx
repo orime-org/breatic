@@ -325,6 +325,18 @@ describe('a flow that is more than one thing', () => {
     expectOnNeighboursSide(screen.getByTestId('proposal-card'), 'نص الإعلان');
   });
 
+  it.each([
+    ['its heading', PAIR.rationale],
+    ['a chip\'s node', 'Your product photo'],
+    ['the note beside the model', PAIR.modelNote!],
+  ])('starts %s on the side of the card, whatever language it is in (inner#2466)', async (_what, words) => {
+    listModels.mockResolvedValue(CATALOG);
+    renderCard();
+    await screen.findByText('Some Model');
+
+    expectOnNeighboursSide(screen.getByTestId('proposal-card'), words);
+  });
+
   it('draws nothing about a model the catalog does not carry', () => {
     listModels.mockResolvedValue(CATALOG);
     renderCard({
@@ -395,8 +407,7 @@ describe('a flow that is more than one thing', () => {
       edges: [{ fromIndex: 0, toIndex: 1 }, { fromIndex: 0, toIndex: 2 }, { fromIndex: 0, toIndex: 3 }],
     });
 
-    const chip = screen.getByText('Overhead');
-    const layer = chip.parentElement;
+    const layer = screen.getByText('Overhead').closest('[data-testid="proposal-chip"]')!.parentElement;
     expect(layer?.className).toContain('flex-col');
   });
 

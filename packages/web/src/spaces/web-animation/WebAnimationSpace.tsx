@@ -271,7 +271,7 @@ function Details({ row, open, onOpenChange, unresolvedOnBase, onOpenBase, baseRe
         {base !== null && <>
           <dt className='text-muted-foreground'>{t('spaces.webAnimation.modifiedFromLabel')}</dt>
           <dd><Button type='button' variant={null} size={null} className='text-start underline' loading={baseReading} onClick={onOpenBase}>
-            {unresolvedOnBase > 0 ? withNames(t, 'spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : base.request}
+            {unresolvedOnBase > 0 ? withNames(t, 'spaces.webAnimation.baseWithAnnotations', { base: base.request, count: unresolvedOnBase }) : <bdi>{base.request}</bdi>}
           </Button></dd>
         </>}
       </dl>

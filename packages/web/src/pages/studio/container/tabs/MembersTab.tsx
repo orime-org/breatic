@@ -119,7 +119,7 @@ export function MembersTab({
       setInviteOpen(false);
       setInviteError(null);
       toast.success(result?.pendingSignup
-        ? t('studio.container.members.inviteSentPendingSignup', { email: input.email })
+        ? withNames(t, 'studio.container.members.inviteSentPendingSignup', { email: input.email })
         : t('studio.container.members.inviteSent'));
     },
     onError: (err) => {

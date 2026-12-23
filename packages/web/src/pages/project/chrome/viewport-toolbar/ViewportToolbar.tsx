@@ -338,12 +338,12 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState('');
 
-  // Seed the draft with the current zoom each time the popover opens.
+  // Seed the draft with the number the readout shows each time the popover opens.
   // No focus race here — the `<input autoFocus>` handles focus, and
   // we deliberately do not auto-select() so a `user.type()` test can
   // append characters without fighting an asynchronous selection.
   React.useEffect(() => {
-    if (open) setDraft(String(Math.round(zoom * 100)));
+    if (open) setDraft(formatPercent(zoom).replace(/\D/g, ''));
   }, [open, zoom]);
 
   /**
@@ -424,7 +424,7 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
           })}
         </div>
         <div className='my-1 h-px bg-border' />
-        <div className={cn('flex items-center gap-1 px-1 py-1', formatPercent(1).startsWith('%') && 'flex-row-reverse')}>
+        <div dir='ltr' className={cn('flex items-center gap-1 px-1 py-1', formatPercent(1).startsWith('%') && 'flex-row-reverse')}>
           <Input
             autoComplete='off'
             // eslint-disable-next-line jsx-a11y/no-autofocus -- popover custom-zoom input; users open the popover expecting to type a value immediately

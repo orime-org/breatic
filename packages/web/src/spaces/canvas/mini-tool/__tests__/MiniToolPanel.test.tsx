@@ -850,6 +850,20 @@ describe('the batch-five panels', () => {
     expect(screen.getByTestId('mini-tool-param-amount-value')).toHaveTextContent('50%');
   });
 
+  it.each([['en', '50%', '1.5×'], ['tr', '%50', '1,5×'], ['de', '50\u00a0%', '1,5×']])('writes a percent param as %s writes a percentage, any other unit after its number (inner#2466)', (locale, percent, rate) => {
+    setLocale(locale);
+    for (const [id, key, params, text] of [
+      ['audio.pan', 'width', { pan: 0, width: 50 }, percent],
+      ['audio.reverb', 'amount', { room: 'large_room', amount: 50 }, percent],
+      ['audio.voice', 'intensity', { intensity: 50 }, percent],
+      ['audio.speed', 'rate', { rate: 1.5, keepPitch: true }, rate],
+    ] as const) {
+      mount({ spec: tool(id), params, source: AUDIO });
+      expect.soft(screen.getByTestId(`mini-tool-param-${key}-value`).textContent, id).toBe(text);
+      cleanupAll();
+    }
+  });
+
   it('lists the loudness targets one to a row', () => {
     mount({ spec: tool('audio.normalize'), params: { target: '-16' }, source: AUDIO });
     expect(screen.getByTestId('mini-tool-param-target--16').parentElement).toHaveAttribute('data-layout', 'stack');

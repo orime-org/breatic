@@ -28,7 +28,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
-import { cutNames } from '@web/lib/slotted-text';
+import { cutNames, withNames } from '@web/lib/slotted-text';
 import { cn } from '@web/lib/utils';
 import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
@@ -90,10 +90,13 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       }}
     >
       <div className='flex items-center gap-2 border-b border-border px-3 py-2'>
-        <Sparkles className='size-4 text-muted-foreground' />
-        <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
-        <span className='flex min-w-0 whitespace-pre text-xs text-muted-foreground'>· {cutNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
-        <Button variant='ghost' size='icon' className='ms-auto size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
+        <Sparkles className='size-4 shrink-0 text-muted-foreground' />
+        {/* A narrow page has no room for both on one line. */}
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2'>
+          <span className='text-sm font-medium'>{t(`spaces.document.rail.extract.${kind}`)}</span>
+          <span className='flex min-w-0 whitespace-pre text-xs text-muted-foreground'>· {cutNames(t, 'spaces.document.extract.read', { document: documentName })}</span>
+        </div>
+        <Button variant='ghost' size='icon' className='size-7' aria-label={t('spaces.document.extract.close')} onClick={() => dispatch({ type: 'close' })} data-testid='doc-extract-close'>
           <X className='size-4' />
         </Button>
       </div>
@@ -102,7 +105,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button variant='outline' size='sm' className='h-7 gap-1 text-xs' data-testid='doc-extract-style'>
-              {style === undefined ? t('spaces.document.extract.noStyle') : style.name}
+              {style === undefined ? t('spaces.document.extract.noStyle') : <bdi>{style.name}</bdi>}
               <ChevronDown className='size-3.5' />
             </Button>
           </DropdownMenuTrigger>
@@ -240,7 +243,7 @@ function EntryRow({ entry, index, onToggle, kind }: { entry: ExtractEntry; index
       <span className='flex items-center gap-2'>
         <Checkbox checked={checked} onCheckedChange={onToggle} />
         <span dir='auto' className='text-sm font-semibold'>{item.name}</span>
-        {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
+        {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{withNames(t, 'spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
       </span>
       <ItemFields item={item} kind={kind} label={label} />
     </label>

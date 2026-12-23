@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The values the running line hands its sentence (inner#1664).
+ * What the running line says a call is doing (inner#1664).
  *
  * `web_fetch` declares `chat.tool.readingPages`, an ICU plural that names the
  * site when one page is being read and the count when several are. The line
@@ -12,17 +12,13 @@
  * the sentence names no site.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { setLocale, t } from '@breatic/shared';
 
 import { ToolRunLine } from '@web/pages/project/chat/ToolRunLine';
 import type { ToolCall } from '@web/pages/project/chat/types';
-
-const translate = vi.hoisted(() =>
-  vi.fn((key: string, values?: Record<string, string | number>): string => `${key} ${JSON.stringify(values ?? {})}`),
-);
-
-vi.mock('@web/i18n/use-translation', () => ({ useTranslation: () => translate }));
+import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 /** The running line `web_fetch` declares. */
 const READING = 'chat.tool.readingPages';
@@ -38,26 +34,14 @@ function running(name: string, args: ToolCall['args'], runningLine: string): Too
   return { id: `c-${name}`, name, args, status: 'pending', runningLine };
 }
 
-/**
- * The values the line's sentence was formatted with.
- * @param key - The sentence key.
- * @returns The values of the last call with that key.
- */
-function valuesFor(key: string): Record<string, string | number> | undefined {
-  const call = translate.mock.calls.filter(([k]) => k === key).at(-1);
-  return call?.[1];
-}
-
-beforeEach(() => {
-  translate.mockClear();
-});
+/** What the line says. */
+const said = (): string | null => screen.getByTestId('tool-run-line').textContent;
 
 describe('the line while web_fetch reads pages', () => {
   it('names the site and a count of one for one page', () => {
     render(<ToolRunLine call={running('web_fetch', { pages: [{ url: 'https://www.example.com/x' }] }, READING)} />);
 
-    const values = valuesFor(READING);
-    expect({ host: values?.host, count: values?.count }).toEqual({ host: 'www.example.com', count: 1 });
+    expect(said()).toBe('Reading www.example.com');
   });
 
   it('counts every page when several are read', () => {
@@ -77,8 +61,7 @@ describe('the line while web_fetch reads pages', () => {
       />,
     );
 
-    const values = valuesFor(READING);
-    expect({ host: values?.host, count: values?.count }).toEqual({ host: 'a.example.com', count: 3 });
+    expect(said()).toBe('Reading 3 web pages');
   });
 
   it.each<[string, ToolCall['args']]>([
@@ -90,8 +73,7 @@ describe('the line while web_fetch reads pages', () => {
   ])('says neither site nor count for %s', (_label, args) => {
     render(<ToolRunLine call={running('web_fetch', args, READING)} />);
 
-    const values = valuesFor(READING);
-    expect({ host: values?.host, count: values?.count }).toEqual({ host: '', count: 0 });
+    expect(said()).toBe('Reading web pages');
   });
 });
 
@@ -100,16 +82,10 @@ describe('the line while the arguments of web_fetch are still arriving', () => {
     const { rerender } = render(
       <ToolRunLine call={running('web_fetch', { pages: [{ url: 'https://www.exa' }] }, READING)} />,
     );
-    expect({ host: valuesFor(READING)?.host, count: valuesFor(READING)?.count }).toEqual({
-      host: 'www.exa',
-      count: 1,
-    });
+    expect(said()).toBe('Reading www.exa');
 
     rerender(<ToolRunLine call={running('web_fetch', { pages: [{ url: 'https://www.example.com/x' }] }, READING)} />);
-    expect({ host: valuesFor(READING)?.host, count: valuesFor(READING)?.count }).toEqual({
-      host: 'www.example.com',
-      count: 1,
-    });
+    expect(said()).toBe('Reading www.example.com');
   });
 
   it('counts a second page as soon as its entry opens', () => {
@@ -119,17 +95,25 @@ describe('the line while the arguments of web_fetch are still arriving', () => {
       />,
     );
 
-    expect({ host: valuesFor(READING)?.host, count: valuesFor(READING)?.count }).toEqual({
-      host: 'a.example.com',
-      count: 2,
-    });
+    expect(said()).toBe('Reading 2 web pages');
   });
 });
 
 describe('the line while web_search runs', () => {
-  it('still hands the sentence the query', () => {
+  it('says what it searches for', () => {
     render(<ToolRunLine call={running('web_search', { query: 'cyberpunk city' }, 'chat.tool.searching')} />);
 
-    expect(valuesFor('chat.tool.searching')?.query).toBe('cyberpunk city');
+    expect(said()).toBe('Searching for “cyberpunk city”');
+  });
+});
+
+describe('the line in a sentence of either direction (inner#2466)', () => {
+  it.each(['en', 'ar'])('sets the query and the site apart in %s', (locale) => {
+    setLocale(locale);
+    const { rerender } = render(<ToolRunLine call={running('web_search', { query: 'cyberpunk city' }, 'chat.tool.searching')} />);
+    const line = screen.getByTestId('tool-run-line');
+    expectPartsApart(line, t('chat.tool.searching', { query: 'cyberpunk city' }), ['cyberpunk city']);
+    rerender(<ToolRunLine call={running('web_fetch', { pages: [{ url: 'https://www.example.com/x' }] }, READING)} />);
+    expectPartsApart(line, t(READING, { host: 'www.example.com', count: 1 }), ['www.example.com']);
   });
 });

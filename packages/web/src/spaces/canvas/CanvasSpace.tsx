@@ -2464,7 +2464,7 @@ function CanvasSpaceInner({
           const rejection = checkFileAdmission(file, maxBytes);
           if (rejection !== null) {
             toast.warning(
-              t(`canvas.upload.${rejection}`, {
+              withNames(t, `canvas.upload.${rejection}`, {
                 filename: file.name,
                 ...refusedFormatParams(file),
               }),

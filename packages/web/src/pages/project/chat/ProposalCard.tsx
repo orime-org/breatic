@@ -317,7 +317,7 @@ export const ProposalCard = React.memo(function ProposalCard({
       className='mt-2 flex flex-col gap-3 rounded-overlay border border-border bg-popover px-3 py-2.5'
     >
       {proposal.rationale ? (
-        <div className='text-sm font-semibold text-foreground'>{proposal.rationale}</div>
+        <div className='text-sm font-semibold text-foreground'><bdi>{proposal.rationale}</bdi></div>
       ) : null}
       {boundTo !== undefined ? (
         <div data-testid='proposal-where' className='text-xs text-muted-foreground'>
@@ -368,7 +368,7 @@ export const ProposalCard = React.memo(function ProposalCard({
                         chip.removed && 'text-muted-foreground line-through',
                       )}
                     >
-                      {chip.label}
+                      <bdi>{chip.label}</bdi>
                       {chip.existing && !chip.removed ? (
                         <span className='ms-1 rounded-chrome-sm bg-muted px-1.5 text-muted-foreground'>{t('chat.proposal.existing')}</span>
                       ) : null}
@@ -414,7 +414,7 @@ export const ProposalCard = React.memo(function ProposalCard({
         <div className='text-xs text-muted-foreground'>
           <span className='font-medium text-foreground'>{modelName}</span>
           {' · '}
-          {proposal.modelNote}
+          <bdi>{proposal.modelNote}</bdi>
         </div>
       ) : null}
       {todos.length > 0 ? (
@@ -538,7 +538,7 @@ function SettingValue({ field, value, model, catalog }: { field: ChangedSetting[
   if (field === 'mode') return <>{MODE_CODES.has(value) ? t(generationModeKey(value)) : value}</>;
   if (field === 'model') return <>{nameOf(catalog, value, undefined) ?? value}</>;
   if (field === 'multiShot') return <>{t(`canvas.generatePanel.storyboard.${value}`)}</>;
-  if (spec?.remote_source === 'voices') return <>{voice?.name ?? value}</>;
+  if (spec?.remote_source === 'voices') return <bdi>{voice?.name ?? value}</bdi>;
   return <>{spec?.values === undefined && spec?.value_labels === undefined ? value : choiceLabel(spec, value, getLocale())}</>;
 }
 

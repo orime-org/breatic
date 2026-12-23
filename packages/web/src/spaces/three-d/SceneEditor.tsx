@@ -909,7 +909,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
         top, so the notice is put away while the viewfinder is open, as the minimap is. */}
       {(failedModels || lookRetry || lookOver) && !framing ? <div ref={setModelNotice} data-testid='scene-model-notice'
         className='absolute inset-s-20 top-3 flex max-w-[calc(100%_-_5rem_-_var(--space-5))] items-center justify-between gap-2 rounded-chrome border border-border bg-background p-2 text-xs'>
-        <span className='min-w-0'>{failedModels ? <>{t('spaces.threeD.modelFailed')}{cause && <> {t(importErrorKey(cause.code))}{cause.budget && <> {budgetText(t, cause.budget, getLocale())}</>}{cause.detail && <span className='block break-all text-muted-foreground'>{cause.detail}</span>}</>}</> : null}
+        <span className='min-w-0'>{failedModels ? <>{t('spaces.threeD.modelFailed')}{cause && <> {t(importErrorKey(cause.code))}{cause.budget && <> {budgetText(t, cause.budget, getLocale())}</>}{cause.detail && <span className='block break-all text-muted-foreground'><bdi dir='ltr'>{cause.detail}</bdi></span>}</>}</> : null}
           {lookRetry ? <span className='block' data-testid='scene-look-image-failed'>{t('spaces.threeD.look.imageFailed')}</span> : null}
           {lookOver ? <span className='block' data-testid='scene-look-image-over-limit'>{t('spaces.threeD.look.imageOverLimit')}</span> : null}</span>
         {((failedModels && modelRetryable) || lookRetry) && <Button size='sm' variant='ghost' onClick={() => setModelRetryRevision((value) => value + 1)}>{t('spaces.threeD.retry')}</Button>}

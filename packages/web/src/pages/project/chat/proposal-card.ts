@@ -12,6 +12,7 @@
 
 import { PANEL_EDITOR_PARAM, TEMPLATE_GUIDE_KEY, currentModelName, dialogueText, layersOf, layoutFeedsOf, markText, modelLabel, outputCountFor, proposalMarkSegments, runsOnRun, slotEdgesInto } from '@breatic/shared';
 import type { CanvasProposal, ModelCatalog, PromptSegment, ProposalNode } from '@breatic/shared';
+import { valuesLine } from '@web/lib/values-line';
 
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
 import { readSlotPicks } from '@web/spaces/canvas/generate/slots';
@@ -408,7 +409,7 @@ export function editsOf(proposal: CanvasProposal, catalog?: ModelCatalog): Canva
     for (const [param, after] of slotsPut) {
       const slot = slotForParam(node.type, endsOn, param);
       const held = slot === undefined ? [] : readSlotPicks(slot, was?.slots?.[endsOn]?.[param]);
-      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: held.map(({ url }) => url.split('/').pop() ?? url).join(', ') || NOTHING, after: after.join(', ') || NOTHING });
+      settings.push({ field: slot === undefined ? { param } : { param, labelKey: slot.labelKey }, before: valuesLine(held.map(({ url }) => url.split('/').pop() ?? url)) || NOTHING, after: valuesLine(after) || NOTHING });
     }
     // A node runs at the count it holds when its model offers it, else at one request's worth (inner#2370).
     const count = outputCountFor(was?.outputCount, entryOf(catalog, was?.model)?.outputs_per_run);

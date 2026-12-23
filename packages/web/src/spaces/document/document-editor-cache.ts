@@ -62,6 +62,7 @@ import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { documentBodyFragment, t } from '@breatic/shared';
 
 import { assetsApi } from '@web/data/api/assets';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 
 import { createDocScopedCache } from '@web/data/yjs/doc-scoped-cache';
@@ -238,7 +239,7 @@ function createDocumentEditor(
         // yet only skips the early refusal.
         maxUploadBytes: () => assetsApi.cachedUploadConfig()?.maxUploadBytes ?? Infinity,
         refuse: (key, params) => {
-          toast.warning(t(key, params));
+          toast.warning(withNames(t, key, params));
         },
         start: uploads.start,
         ...(home !== undefined && { home }),

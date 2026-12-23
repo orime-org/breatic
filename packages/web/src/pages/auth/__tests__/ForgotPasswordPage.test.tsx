@@ -5,9 +5,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { setLocale, t } from '@breatic/shared';
 
 import ForgotPasswordPage from '@web/pages/auth/ForgotPasswordPage';
 import { authApi } from '@web/data/api/auth';
+import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 vi.mock('@web/data/api/auth', async () => {
   const actual =
@@ -76,6 +78,19 @@ describe('ForgotPasswordPage offers only the way that works here', () => {
     answer({ message: 'sent' });
     expect(await screen.findByText('Check your inbox')).toBeInTheDocument();
     expect(screen.queryByRole('button', { busy: true })).toBeNull();
+  });
+
+  it.each(['en', 'ar'])('sets the address apart in the sentence saying where the link went in %s (inner#2466)', async (locale) => {
+    setLocale(locale);
+    const email = '0501234567@gmail.com';
+    vi.mocked(authApi.options).mockResolvedValueOnce({ emailVerification: true, referralEnabled: false, googleSignIn: false, desktopAppScheme: 'ai.breatic.desktop', desktopAppName: 'Breatic' });
+    vi.mocked(authApi.forgotPassword).mockResolvedValueOnce({ message: 'sent' });
+    const user = userEvent.setup();
+    setup();
+    await user.type(await screen.findByLabelText(t('auth.email')), email);
+    await user.click(screen.getByRole('button', { name: t('auth.forgot.sendResetLink') }));
+    await screen.findByText(t('auth.forgot.sentTitle'));
+    expectPartsApart(document.body, t('auth.forgot.sentBody', { email }), [email]);
   });
 
   it('clears the busy mark on the send button after a failed send', async () => {

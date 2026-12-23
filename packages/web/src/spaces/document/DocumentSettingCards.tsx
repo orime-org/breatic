@@ -23,6 +23,7 @@ import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
+import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import type { PaletteHue } from '@web/lib/user-color';
 import { cn } from '@web/lib/utils';
@@ -117,7 +118,7 @@ const VALUE_MARK = '\u0000';
 export function Suggestion({ value }: { value: string }): React.JSX.Element {
   const t = useTranslation();
   const [before = '', after = ''] = t('spaces.document.settings.suggestion', { value: VALUE_MARK }).split(VALUE_MARK);
-  return <>{before}<strong className='font-medium text-foreground'>{value}</strong>{after}</>;
+  return <>{before}<strong className='font-medium text-foreground'><bdi>{value}</bdi></strong>{after}</>;
 }
 
 interface DocumentSettingCardsProps {
@@ -272,7 +273,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Tag className='bg-status-selected-bg text-status-selected-foreground'>{styleName}</Tag>
+                <Tag className='bg-status-selected-bg text-status-selected-foreground'><bdi>{styleName}</bdi></Tag>
               </TooltipTrigger>
               <TooltipContent dir='auto' className='max-w-xs'>{styleText}</TooltipContent>
             </Tooltip>
@@ -284,7 +285,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
         <div className='mb-1 flex items-center gap-2 text-muted-foreground'>
           <span>{t('spaces.document.settings.prompt')}</span>
           {styleName === '' ? null : (
-            <Tag className='bg-status-selected-bg text-status-selected-foreground'>{t('spaces.document.settings.promptStyle', { style: styleName })}</Tag>
+            <Tag className='bg-status-selected-bg text-status-selected-foreground'>{withNames(t, 'spaces.document.settings.promptStyle', { style: styleName })}</Tag>
           )}
           <Button variant='ghost' size='compact' className='ms-auto gap-1 text-xs' data-testid='doc-card-copy' onClick={copy}>
             <Copy className='size-3.5' />
@@ -357,7 +358,7 @@ function FieldFoot({ field, cellPos, view, readOnly, name }: { field: CardField;
       ) : (
         <span>
           <Suggestion value={field.suggestion} />
-          {field.suggestionBasis === '' ? null : t('spaces.document.settings.basis', { basis: field.suggestionBasis })}
+          {field.suggestionBasis === '' ? null : withNames(t, 'spaces.document.settings.basis', { basis: field.suggestionBasis })}
           {readOnly ? null : (
             <Button variant='outline' size='compact' className='ms-1 text-xs text-foreground' data-testid='doc-card-adopt' onClick={adopt}>
               {t('spaces.document.settings.adopt')}

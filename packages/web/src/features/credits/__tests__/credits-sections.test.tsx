@@ -22,7 +22,7 @@ import { ApiException } from '@web/data/api/types';
 import { CreditsOverlay } from '@web/features/credits/CreditsOverlay';
 import type { CreditsSectionId } from '@web/features/credits/credits-sections';
 import { useCurrentUserStore } from '@web/stores/current-user';
-import { pulledApart } from '@web/test-utils/__tests__/one-piece';
+import { expectOnNeighboursSide, pulledApart } from '@web/test-utils/__tests__/one-piece';
 
 const fetchCreditOverview = vi.fn();
 const fetchCreditLots = vi.fn();
@@ -514,6 +514,12 @@ describe('the credits overlay, section by section', () => {
       expect(row).toHaveTextContent('-120');
     });
 
+    it('starts who spent, the Studio and the Project on the side of their columns (inner#2466)', async () => {
+      await openOn('ledger');
+      const row = (await panel()).querySelector('tbody tr')!;
+      for (const name of ['Lin', 'Orime Studio', 'Autumn keyvisual']) expectOnNeighboursSide(row, name);
+    });
+
     it('names a repayment for what it is instead of passing it off as a run', async () => {
       // It carries no project and no model. Two dashes there read as a run
       // that came from nowhere; the debt itself is the studio's and sits in
@@ -825,6 +831,11 @@ describe('the credits overlay, section by section', () => {
       expect(body).toHaveTextContent('owes 120');
       expect(body).toHaveTextContent('spent 1,280');
       expect(body).toHaveTextContent('1 credit pack assigned to it');
+    });
+
+    it('starts a Studio\'s name on the side of the line under it (inner#2466)', async () => {
+      await openOn('studios');
+      expectOnNeighboursSide(await panel(), 'Orime Studio');
     });
 
     it('withholds the debt from a user who no longer administers it', async () => {

@@ -146,7 +146,7 @@ function ModelPickerInner({ conversationId, projectId }: ModelPickerProps): Reac
               onClick={() => choose(m.id)}
               data-testid={`chat-model-option-${m.id}`}
             >
-              {m.name}
+              <bdi>{m.name}</bdi>
             </Button>
           ))}
         </div>

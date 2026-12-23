@@ -200,9 +200,9 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
       <td className='py-2.25 text-muted-foreground'>
         {formatLocalDay(row.createdAt)}
       </td>
-      <td className='py-2.25'>{row.actorName ?? '—'}</td>
+      <td className='py-2.25'><bdi>{row.actorName ?? '—'}</bdi></td>
       <td className='py-2.25 text-muted-foreground'>
-        {row.studioName ?? '—'}
+        <bdi>{row.studioName ?? '—'}</bdi>
       </td>
       {/* A repayment has no project and no model. Naming what it is fills
           those two columns with the answer rather than with a dash. */}
@@ -213,7 +213,7 @@ const LedgerRow = React.memo(function LedgerRow({ row }: LedgerRowProps): React.
       ) : (
         <>
           <td className='py-2.25 text-muted-foreground'>
-            {row.projectName ?? '—'}
+            <bdi>{row.projectName ?? '—'}</bdi>
           </td>
           <td className='py-2.25 text-muted-foreground'>{row.model ?? '—'}</td>
         </>

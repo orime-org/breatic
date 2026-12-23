@@ -7,7 +7,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { setLocale, t, type CreditDecimal, type CreditLotView, type PurchaseRow } from '@breatic/shared';
+import { isolate, setLocale, t, type CreditDecimal, type CreditLotView, type PurchaseRow } from '@breatic/shared';
 import { PurchasesSection } from '@web/features/credits/sections/PurchasesSection';
 import { AssignSection } from '@web/features/credits/sections/AssignSection';
 import { RefundsSection } from '@web/features/credits/sections/RefundsSection';
@@ -117,7 +117,7 @@ describe('enterprise and gift provenance in the actual product surfaces', () => 
 
   it('keeps the category, the subtype and the contract in one piece each in Arabic (inner#2466)', () => {
     setLocale('ar');
-    const parts = [t('credits.source.enterprise'), t('credits.sourceDetail.enterprise'), t('credits.contractReference', { contract: 'CONTRACT-174' })];
+    const parts = [t('credits.source.enterprise'), t('credits.sourceDetail.enterprise'), t('credits.contractReference', { contract: isolate('CONTRACT-174', 'ar') }), 'CONTRACT-174'];
     expect(pulledApart(creditSourceText(enterpriseLot(), t), parts)).toEqual([]);
   });
 

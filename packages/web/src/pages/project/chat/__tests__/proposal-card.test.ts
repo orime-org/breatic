@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest';
 import type { CanvasProposal, ModelCatalog, ModelEntry, ProposalNode } from '@breatic/shared';
 
 
-import { nameOf, shapeOf, todosOf } from '@web/pages/project/chat/proposal-card';
+import { editsOf, nameOf, shapeOf, todosOf } from '@web/pages/project/chat/proposal-card';
 
 /** An empty node waiting for the user's material. */
 const empty = (name: string): ProposalNode => ({ role: 'source', type: 'image', name });
@@ -407,5 +407,19 @@ describe('the model a flow runs on, by name', () => {
   it('names a retired model in an older proposal as its replacement (#1521)', () => {
     const tts = { name: 'gemini-3.8-flash-text-to-speech', display_name: 'Gemini 3.8 Flash TTS', modality: 'tts', mode: 'tts' } as unknown as ModelEntry;
     expect(nameOf({ ...catalog, tts: [tts] } as unknown as ModelCatalog, 'gemini-3.1-flash-text-to-speech', 'tts')).toBe('Gemini 3.8 Flash TTS');
+  });
+});
+
+describe('the names a slot held and is given (inner#2466)', () => {
+  it.each([
+    [['Anna', 'Ben'], 'Anna · Ben'],
+    [['محمد', '3 clips'], '\u2068محمد\u2069 · \u20683 clips\u2069'],
+  ])('stand side by side, each in one piece: %s', (names, line) => {
+    const hero = {
+      ...generates('Hero'), existing: 'n-hero', fills: { style_images: [0, 1] },
+      before: { name: 'Hero', generation: { mode: 'i2i', model: 'flat-model', params: {}, slots: { i2i: { style_images: names.map((name) => `https://ours.example/image/${name}`) } } } },
+    } as unknown as ProposalNode;
+    const [change] = editsOf(flow([...names.map(empty), hero])).changes;
+    expect(change!.settings.map(({ before, after }) => ({ before, after }))).toEqual([{ before: line, after: line }]);
   });
 });

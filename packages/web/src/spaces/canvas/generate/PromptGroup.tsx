@@ -89,7 +89,7 @@ export function PromptGroup({
       {items.map((item) => {
         const open = item.id === value;
         const name = (
-          <span className={cn('shrink-0', nameClassName, !lone && !open && 'text-foreground')}>{item.name}</span>
+          <span dir='auto' className={cn('shrink-0', nameClassName, !lone && !open && 'text-foreground')}>{item.name}</span>
         );
         return (
           <AccordionItem

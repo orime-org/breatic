@@ -92,7 +92,29 @@ describe('ViewportToolbar', () => {
     const row = within(await screen.findByTestId('zoom-menu')).getByText('%').closest('.flex')!;
     expect(row).toContainElement(screen.getByTestId('zoom-custom-input'));
     expect(row.textContent).toBe('%');
-    expect(row.classList.contains('flex-row-reverse')).toBe(before);
+    expect.soft(row.classList.contains('flex-row-reverse')).toBe(before);
+    // The order of the two is written for a left-to-right row; an Arabic page would turn it round.
+    expect(row).toHaveAttribute('dir', 'ltr');
+  });
+
+  // 0.575 * 100 is 57.49999999999999, which a plain round takes down to 57.
+  it.each([['en', '58%'], ['de', '58 %'], ['tr', '%58'], ['ar', '58%']])('opens the custom box with the number the readout shows in %s (inner#2466)', async (locale, readout) => {
+    setLocale(locale);
+    setup(0.575);
+    // Arabic adds marks that show nothing round its sign.
+    expect(screen.getByTestId('zoom-readout').textContent!.replace(/[\u200e\u200f\u061c]/g, '').replace(/[\u00a0\u202f]/u, ' ')).toBe(readout);
+    await userEvent.click(screen.getByTestId('zoom-readout-trigger'));
+    expect(await screen.findByTestId('zoom-custom-input')).toHaveValue('58');
+  });
+
+  it.each(['ar', 'en'].flatMap((locale) => ['\u0661\u0665\u0660\u066a', '150\u066a', '150%', '%150', '150'].map((typed) => [typed, locale] as const)))('takes %s in the custom box in %s (inner#2466)', async (typed, locale) => {
+    setLocale(locale);
+    const { onZoomChange } = setup();
+    await userEvent.click(screen.getByTestId('zoom-readout-trigger'));
+    const input = await screen.findByTestId('zoom-custom-input');
+    await userEvent.clear(input);
+    await userEvent.type(input, `${typed}{Enter}`);
+    expect(onZoomChange).toHaveBeenCalledExactlyOnceWith(1.5);
   });
 
   it('clicking Zoom in / out invoke their handlers', async () => {

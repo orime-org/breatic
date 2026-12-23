@@ -8,7 +8,7 @@
  */
 
 import * as React from 'react';
-import { encodeTaskFailure, getLocale, newId, t, type SettingKind } from '@breatic/shared';
+import { encodeTaskFailure, getLocale, isolate, newId, t, type SettingKind } from '@breatic/shared';
 
 import { ourSentence } from '@web/data/api/server-message';
 import { textToolsApi } from '@web/data/api/text-tools';
@@ -161,7 +161,7 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
         // insert() lets a write through only with the style's words in.
         if (typeof style === 'string') return;
         const heading = t(`spaces.document.settings.heading.${effect.extract}`);
-        const note = t('spaces.document.settings.sourceNote', { document: ctx.documentName, date: new Date().toLocaleDateString(getLocale()) });
+        const note = t('spaces.document.settings.sourceNote', { document: isolate(ctx.documentName, getLocale()), date: new Date().toLocaleDateString(getLocale()) });
         if (effect.target.kind === 'other') {
           useDocumentSettingLandings.getState().add({
             id: newId(),

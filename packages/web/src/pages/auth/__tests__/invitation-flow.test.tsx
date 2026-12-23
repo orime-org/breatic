@@ -10,7 +10,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import RegisterPage from '@web/pages/auth/RegisterPage';
 import LoginPage from '@web/pages/auth/LoginPage';
@@ -20,6 +20,7 @@ import { authApi } from '@web/data/api/auth';
 import { ApiException } from '@web/data/api/types';
 import { useCurrentUserStore } from '@web/stores';
 import { useSlugAvailability } from '@web/pages/studio/container/dialogs/use-slug-availability';
+import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const preview = vi.hoisted(() => vi.fn());
 vi.mock('@web/data/api/auth', async (importOriginal) => {
@@ -121,17 +122,21 @@ describe('invitation registration preview', () => {
     expect(screen.getByText('Ada').parentElement).toHaveTextContent(t('auth.register.invitedBanner', { inviterName: 'Ada', targetName: 'Film' }));
   });
 
-  it('allows another email and explains which address owns the invitation', async () => {
+  it.each(['en', 'ar'])('allows another email and explains which address owns the invitation, the address set apart, in %s', async (locale) => {
+    setLocale(locale);
+    const invited = '0501234567@gmail.com';
+    preview.mockResolvedValue({ ...OPEN, email: invited });
     const user = userEvent.setup();
     setup(`/register?invite=${TOKEN}`);
-    const email = screen.getByLabelText('Email');
-    await waitFor(() => expect(email).toHaveValue(INVITED_EMAIL));
+    const email = screen.getByLabelText(t('auth.email'));
+    await waitFor(() => expect(email).toHaveValue(invited));
     await user.clear(email);
     await user.type(email, 'other@example.test');
-    expect(screen.getByText(t('auth.register.invitedEmailMismatch', { email: INVITED_EMAIL }))).toBeInTheDocument();
+    const mismatch = t('auth.register.invitedEmailMismatch', { email: invited });
+    expectPartsApart(document.body, mismatch, [invited]);
     await user.clear(email);
-    await user.type(email, INVITED_EMAIL);
-    expect(screen.queryByText(t('auth.register.invitedEmailMismatch', { email: INVITED_EMAIL }))).toBeNull();
+    await user.type(email, invited);
+    expect(document.body).not.toHaveTextContent(mismatch);
   });
 
   it('routes an already claimed token to its decision', async () => {

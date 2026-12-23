@@ -42,7 +42,7 @@ export function StudioHeader({
           : t('studio.container.header.personalTag')}
       </span>
       <span className='ms-auto flex items-center gap-1.5 text-xs text-muted-foreground'>
-        <span className='font-mono'>{studio.slug}</span>
+        <span className='font-mono'><bdi dir='ltr'>{studio.slug}</bdi></span>
         {isTeam ? (
           <>
             <span aria-hidden='true'>·</span>

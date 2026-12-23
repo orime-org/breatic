@@ -37,7 +37,7 @@ import {
   nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
-import { formatDecimal } from '@web/lib/format-decimal';
+import { formatDecimal, formatPercent } from '@web/lib/format-decimal';
 import { secondsText } from '@web/lib/seconds-text';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
@@ -850,6 +850,7 @@ function numberReading(value: number, param: NumberParam, t: (key: string, value
     return value < 0 ? t('canvas.miniTool.audio.pan.left', { n: -value }) : t('canvas.miniTool.audio.pan.right', { n: value });
   }
   if (param.unit === 's') return secondsText(formatDecimal(value));
+  if (param.unit === '%') return formatPercent(value / 100);
   return `${formatDecimal(value)}${param.unit ?? ''}`;
 }
 

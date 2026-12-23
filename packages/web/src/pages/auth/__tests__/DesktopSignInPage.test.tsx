@@ -70,7 +70,9 @@ describe('DesktopSignInPage', () => {
     setup(`?challenge=${CHALLENGE}`);
     // The account is the one thing to check before Continue, so it stands out of its sentence.
     const email = await screen.findByText('ada@example.com');
-    expect(email.tagName).toBe('SPAN');
+    // An address starting with digits would be torn apart in an Arabic sentence (inner#2466).
+    expect(email.tagName).toBe('BDI');
+    expect(email).toHaveClass('font-medium', 'text-foreground');
     expect(email.parentElement).toHaveTextContent('Signing in as ada@example.com');
     expect(authApi.desktopHandoff).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();

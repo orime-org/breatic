@@ -177,7 +177,7 @@ export function SignupCodeStep({
     <AuthCardShell
       showVersion
       title={t('auth.register.code.title')}
-      subtitle={<EmailInSentence text={t('auth.register.code.sentTo', { email })} email={email} />}
+      subtitle={<EmailInSentence message='auth.register.code.sentTo' email={email} />}
     >
       <div className='flex flex-col items-center gap-2'>
         <InputOTP

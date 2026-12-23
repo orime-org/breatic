@@ -3,23 +3,18 @@
 
 import * as React from 'react';
 
+import { useTranslation } from '@web/i18n/use-translation';
+import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+
 /**
- * A sentence with an email address in it, the address in bold. The sentence
- * comes whole from the catalog so each language keeps its own word order; the
- * address is found in it and set apart.
+ * A sentence with an email address in it, the address in bold and in one
+ * piece wherever the language puts it.
  * @param root0 - component props
- * @param root0.text - the localized sentence, address already filled in
+ * @param root0.message - the message's key, its address in `email`
  * @param root0.email - the address to set in bold
  * @returns the sentence with the address emphasised.
  */
-export function EmailInSentence({ text, email }: { text: string; email: string }): React.JSX.Element {
-  const at = email ? text.indexOf(email) : -1;
-  if (at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <span className='font-medium text-foreground'>{email}</span>
-      {text.slice(at + email.length)}
-    </>
-  );
+export function EmailInSentence({ message, email }: { message: string; email: string }): React.JSX.Element {
+  const t = useTranslation();
+  return <>{renderSlottedText(t(message, { email: slotMarker('email') }), { email: <bdi className='font-medium text-foreground'>{email}</bdi> })}</>;
 }

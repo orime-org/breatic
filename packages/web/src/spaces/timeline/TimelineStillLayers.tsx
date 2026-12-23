@@ -114,5 +114,5 @@ export const TimelineTextLayer = React.memo(function TimelineTextLayer({ clipId,
     pointerEvents: 'none', zIndex: z, overflowWrap: 'anywhere',
     transform: `translate(-50%, -50%) ${timelineLayerStyle(canvas, NO_BOX, transform, factor).transform}`,
   }), [maxWidth, fontSize, canvas, transform, factor, z]);
-  return <div ref={element} data-clip-id={clipId} style={style}>{body}</div>;
+  return <div ref={element} dir='auto' data-clip-id={clipId} style={style}>{body}</div>;
 });

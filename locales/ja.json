@@ -4647,7 +4647,7 @@
         "styles": "スタイル設定"
       },
       "extract": {
-        "read": "ドキュメント「{document}」全文を読みました",
+        "read": "「{document}」の全文を読みました",
         "applyStyle": "スタイル",
         "noStyle": "スタイルなし",
         "stylesGroup": "スタイル設定のスタイル",

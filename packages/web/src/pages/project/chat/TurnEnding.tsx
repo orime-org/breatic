@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react';
-import { encodeTaskFailure } from '@breatic/shared';
+import { encodeTaskFailure, getLocale, isolate } from '@breatic/shared';
 
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -185,7 +185,7 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
  */
 export function ToolFailureLine({ line }: { line: ChatFailureLine }): React.JSX.Element {
   const t = useTranslation();
-  const step = t(line.step.key, line.step.params);
+  const step = t(line.step.key, Object.fromEntries(Object.entries(line.step.params ?? {}).map(([name, value]) => [name, isolate(value, getLocale())])));
   const said =
     line.reason === null ? t('chat.tool.failedStep', { step }) : t('chat.tool.failedLine', { step, reason: t(line.reason) });
   return (

@@ -2131,6 +2131,14 @@ describe('the details popover', () => {
     expectOnNeighboursSide(rows.parentElement!, 'شعار يدور');
   });
 
+  it('starts what it was modified from on the side of the rows around it (inner#2466)', async () => {
+    listing([{ ...done(NEWER, 'Make the logo bigger', '2026-11-15T09:30:00.000000Z'), kind: 'web_animation_modify', base: { executionId: OLDER, request: 'شعار يدور' } }]);
+    show();
+    await waitFor(() => expect(screen.getByTestId('motion-preview')).toHaveAttribute('data-execution-id', NEWER));
+    await userEvent.setup().click(screen.getByTestId('motion-details'));
+    expectOnNeighboursSide((await screen.findByText(t('spaces.webAnimation.modifiedFromLabel'))).closest('dl')!, 'شعار يدور');
+  });
+
   it('has no Status row, as the preview only holds finished results', async () => {
     listing([done(NEWER, 'Newer logo', '2026-11-15T09:00:00.000000Z')]);
     show();

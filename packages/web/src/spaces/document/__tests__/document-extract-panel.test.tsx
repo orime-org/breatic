@@ -18,7 +18,7 @@ import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel'
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
 import { ownDirection } from '@web/test-utils/own-direction';
-import { expectNamesCut, expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
+import { expectNamesCut, expectOnNeighboursSide, expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const heard = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
 
@@ -124,6 +124,12 @@ describe('what the panel shows', () => {
     expect(screen.getByTestId('doc-extract-panel')).not.toHaveTextContent(/Rule:/);
   });
 
+  it.each(['en', 'ar'])('sets an item\'s scenes apart from the word before them in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    show(DONE);
+    expectPartsApart(screen.getByTestId('doc-extract-item'), t('spaces.document.extract.scenes', { scenes: '1, 3' }), ['1, 3']);
+  });
+
   it('greys insert out with nothing checked', () => {
     show({ ...DONE, entries: [{ item: LIN, checked: false, calls: [0] }] });
     expect(screen.getByTestId('doc-extract-insert')).toBeDisabled();
@@ -148,6 +154,11 @@ describe('the style it applies (design 6.2)', () => {
   it('keeps no style when the user chose none', () => {
     show({ ...DONE, styleId: null }, false, false, { ...STYLES, styles: [film], defaultId: 'st-1' });
     expect(screen.getByTestId('doc-extract-style')).not.toHaveTextContent('Palette-knife impasto oil');
+  });
+
+  it('sets the chosen style\'s name apart on its button (inner#2466)', () => {
+    show({ ...DONE, styleId: 'st-1' }, false, false, { ...STYLES, styles: [film] });
+    expectOnNeighboursSide(screen.getByTestId('doc-extract-style'), film.name);
   });
 
   it('cuts a style\'s words at their own end in the list (inner#2466)', async () => {

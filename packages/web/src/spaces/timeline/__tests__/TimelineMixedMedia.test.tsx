@@ -39,6 +39,7 @@ import { TimelineSpace } from '@web/spaces/timeline/TimelineSpace';
 import { useCurrentUserStore, useUIStore } from '@web/stores';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useTimelineEditPrefsStore } from '@web/stores/timeline-edit-prefs';
+import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { setApart } from '@web/test-utils/own-direction';
 
 vi.mock('@web/data/api/request', async (importOriginal) => ({ ...(await importOriginal<typeof RequestModule>()), apiGet: vi.fn() }));
@@ -759,6 +760,7 @@ describe('the add media dialog (design §6.2, acceptance 2, 3)', () => {
     expect(input).toHaveAttribute('accept', 'image/*');
     const file = new File(['png'], '镜头1-分镜图.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file] } });
+    expectOnNeighboursSide(dialog, '镜头1-分镜图.png');
     fireEvent.click(within(dialog).getByTestId('timeline-confirm-material'));
     await waitFor(() => expect(handOffSpaceMedia).toHaveBeenCalledTimes(1));
     const placeholder = Object.values(storedClips()).find((record) => record.kind === 'upload');
@@ -805,6 +807,8 @@ describe('preview layers by kind (design §5.1, §5.3)', () => {
     });
     expect(layer.textContent).toBe('<b>粗</b> & 镜头');
     expect(layer.querySelector('b')).toBe(null);
+    // Its lines start where its own words do (inner#2466).
+    expect(layer).toHaveAttribute('dir', 'auto');
     expect(layer.style.fontFamily).toContain('Breatic Timeline Inter');
     expect(layer.style.fontFamily).toContain('Breatic Timeline Noto Sans SC');
     expect(layer.style.whiteSpace).toBe('pre-wrap');

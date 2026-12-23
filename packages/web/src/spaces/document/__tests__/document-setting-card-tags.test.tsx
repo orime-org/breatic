@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, within } from '@testing-library/react';
 import * as Y from 'yjs';
 
-import { documentBodyFragment, t } from '@breatic/shared';
+import { documentBodyFragment, setLocale, t } from '@breatic/shared';
 
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
@@ -19,6 +19,7 @@ import { readSettingCards, settingCardBlock } from '@web/spaces/document/documen
 import { newSettingCards } from '@web/spaces/document/document-setting-model';
 import { DocumentSettingCards } from '@web/spaces/document/DocumentSettingCards';
 import { ownDirection } from '@web/test-utils/own-direction';
+import { expectOnNeighboursSide, expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -81,7 +82,7 @@ describe('an empty field\'s suggestion', () => {
     const foot = screen.getAllByTestId('doc-card-field-foot').find((el) => el.textContent?.includes('short hair'))!;
     expect(foot).toHaveTextContent('AI suggestion: short hair');
     expect(foot).toHaveTextContent('(scene 3)');
-    expect(within(foot).getByText('short hair').tagName).toBe('STRONG');
+    expect(within(foot).getByText('short hair').closest('strong')).not.toBeNull();
 
     fireEvent.click(within(foot).getByTestId('doc-card-adopt'));
 
@@ -116,6 +117,19 @@ describe('a shot card (inner#2142 design 17.2)', () => {
     render(<DocumentSettingCards editor={shotCard() as never} readOnly={false} />);
     const prompt = screen.getByTestId('doc-card-prompt');
     expect(ownDirection(prompt, 'wide')).toEqual({ dir: 'auto', from: prompt.textContent });
+  });
+
+  it.each(['en', 'ar'])('sets the style, the suggestion and its basis apart in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    render(<DocumentSettingCards editor={shotCard() as never} readOnly />);
+    const foot = screen.getByTestId('doc-card-foot');
+    expectPartsApart(foot, t('spaces.document.settings.promptStyle', { style: 'Oil' }), ['Oil']);
+    expectOnNeighboursSide(foot.firstElementChild!, 'Oil');
+    const value = 'eye level';
+    const basis = 'scene 1';
+    const field = screen.getAllByTestId('doc-card-field-foot').find((el) => el.textContent?.includes(value))!;
+    expectPartsApart(field, t('spaces.document.settings.suggestion', { value }) + t('spaces.document.settings.basis', { basis }), [value, basis]);
+    expect(within(field).getByText(value).closest('strong')).not.toBeNull();
   });
 
   it('is tagged as a shot', () => {

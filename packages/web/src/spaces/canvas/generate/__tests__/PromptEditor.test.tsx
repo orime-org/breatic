@@ -917,6 +917,19 @@ describe('PromptEditor — the paragraph of an optional input (inner#1811, CAP-9
     expect(String(onTextChange.mock.lastCall?.[0])).toContain('The person looks like');
   });
 
+  it.each([
+    ['Anna', 'Ben', 'Anna · Ben'],
+    ['محمد', '3 clips', '\u2068محمد\u2069 · \u20683 clips\u2069'],
+  ])('holds the names of two missing inputs side by side, each in one piece: %s, %s (inner#2466)', async (first, second, names) => {
+    const fragment = new Y.Doc().getXmlFragment('prompt');
+    const rows = [first, second].map((name, index) => ({ refId: `e${index}`, sourceNodeId: `n${index}`, sourceNodeType: 'image' as const, sourceNodeName: name }));
+    writeProposalPrompt(fragment, [{ ref: 0, optional: true }, { text: ' beside ' }, { ref: 1, optional: true }],
+      (index) => ({ sourceNodeId: `n${index}`, label: rows[index]!.sourceNodeName, kind: 'image' }));
+    render(<PromptEditor fragment={fragment} placeholder='Describe' onTextChange={vi.fn()} onAtMentionsChange={vi.fn()} references={rows} referenceKinds={['image']} mentionEmptyLabel='No references' />);
+    await waitFor(() => expect(heldBack()).toHaveLength(1));
+    expect(heldBack()[0]!.getAttribute('data-prompt-held-back')).toBe(names);
+  });
+
   it('names the missing input after the pointer rests on the greyed paragraph, and not when it only passes over', async () => {
     render(
       <PromptEditor

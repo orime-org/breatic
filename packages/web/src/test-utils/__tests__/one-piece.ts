@@ -7,6 +7,8 @@
  * part, a `<bdi>` or an element with a direction of its own.
  */
 
+import { render } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { expect } from 'vitest';
 
 /** A mark that opens an isolated run, whichever direction it sets. */
@@ -33,6 +35,33 @@ function marked(node: Node): string {
 export function pulledApart(line: Element | string, parts: readonly string[]): string[] {
   const text = typeof line === 'string' ? line.replace(OPENS, '\u2068') : marked(line);
   return parts.filter((part) => !text.includes(`\u2068${part}\u2069`));
+}
+
+/**
+ * A sentence on screen that reads as the catalog writes it, with each part a
+ * user or the Agent wrote in a `<bdi>` every time it stands there.
+ * @param root - Where the sentence is.
+ * @param sentence - The sentence, whole.
+ * @param parts - The parts in it.
+ */
+export function expectPartsApart(root: Element, sentence: string, parts: readonly string[]): void {
+  const line = [root, ...root.querySelectorAll('*')].filter((one) => one.textContent === sentence).at(-1);
+  expect(line, `an element reading "${sentence}"`).toBeDefined();
+  const words = line!.cloneNode(true) as Element;
+  for (const part of words.querySelectorAll('bdi')) part.remove();
+  expect([...pulledApart(line!, parts), ...parts.filter((part) => words.textContent!.includes(part))], 'the parts outside a <bdi>').toEqual([]);
+}
+
+/**
+ * The same for a sentence handed to a toast.
+ * @param said - What the toast was given.
+ * @param sentence - The sentence, whole.
+ * @param parts - The parts in it.
+ */
+export function expectSaidApart(said: unknown, sentence: string, parts: readonly string[]): void {
+  const { container, unmount } = render(createElement('p', null, said as ReactNode));
+  expectPartsApart(container, sentence, parts);
+  unmount();
 }
 
 /**

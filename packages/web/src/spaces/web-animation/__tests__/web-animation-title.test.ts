@@ -8,6 +8,7 @@
  * conflict list all read it, so a change here reaches all of them at once.
  */
 
+import { setLocale } from '@breatic/shared';
 import { describe, expect, it } from 'vitest';
 
 import { webAnimationTitle, type WebAnimationTitleSource } from '@web/spaces/web-animation/web-animation-title';
@@ -47,5 +48,15 @@ describe('webAnimationTitle', () => {
       source: { executionId: 'm', request: 'Slower', base: { executionId: 'b', request: 'A logo reveal' } },
     };
     expect(webAnimationTitle(exported, t)).toBe('VIDEO[MODIFIED[A logo reveal|Slower]]');
+  });
+
+  it.each<[string, string, WebAnimationTitleSource, string]>([
+    ['a create as it is', 'ar', create, 'A logo reveal'],
+    ['both requests of a modification apart', 'ar', modify, 'MODIFIED[\u2068A logo reveal\u2069|\u2068Slower\u2069]'],
+    ['the source of a video apart', 'ar', { kind: 'web_animation_export', source: { executionId: 's', request: 'A logo reveal' } }, 'VIDEO[\u2068A logo reveal\u2069]'],
+    ['a right-to-left request apart', 'en', { ...modify, base: { executionId: 'b', request: 'شعار يدور' } } as WebAnimationTitleSource, 'MODIFIED[\u2068شعار يدور\u2069|Slower]'],
+  ])('writes %s in %s (inner#2466)', (_what, locale, row, title) => {
+    setLocale(locale);
+    expect(webAnimationTitle(row, t)).toBe(title);
   });
 });

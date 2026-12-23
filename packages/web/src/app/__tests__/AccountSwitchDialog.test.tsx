@@ -12,7 +12,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import type { AccountState } from '@web/data/session/account-switch';
+import { setLocale, t } from '@breatic/shared';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+import { expectPartsApart } from '@web/test-utils/__tests__/one-piece';
 
 const account = vi.hoisted(() => ({ state: { kind: 'matching' } as AccountState }));
 vi.mock('@web/data/session/account-switch', () => ({ useAccountState: () => account.state }));
@@ -57,6 +59,14 @@ describe('the dialog of a page that left its account', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(reload).toHaveBeenCalledOnce();
     expect(reloadForUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(['en', 'ar'])('sets the address of the account now signed in apart in its sentence in %s (inner#2466)', (locale) => {
+    setLocale(locale);
+    const email = '0501234567@gmail.com';
+    account.state = { kind: 'switched', email };
+    render(<AccountSwitchDialog />);
+    expectPartsApart(screen.getByRole('alertdialog'), t('app.accountSwitch.switched.description', { email }), [email]);
   });
 
   it('says the account signed in again, and refreshes carrying the unsent Agent draft', async () => {

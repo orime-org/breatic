@@ -773,6 +773,18 @@ describe('TimelineClipProperties position and size (breatic#1410)', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it.each([['timeline-clip-x', '100'], ['timeline-clip-scale-x', '33.3']])('shows only the stored value of %s, with no error, while a refused text cannot be edited (inner#2466)', (testId, stored) => {
+    const { show } = showLive(PLACED);
+    typeAndBlur(testId, '1,920');
+    expect(noteBeside(testId)).toBe(true);
+    show(PLACED, { readOnly: true });
+    expect.soft(screen.getByTestId(testId).textContent).toBe(stored);
+    expect.soft(noteBeside(testId)).toBe(false);
+    // Editable again, an error stands only beside the text it was given for.
+    show(PLACED);
+    expect(noteBeside(testId)).toBe(fieldText(testId) === '1,920');
+  });
+
   it('takes a decimal comma in German, where a comma in English is no number (inner#2466)', () => {
     act(() => { setLocale('de'); });
     const inGerman = showPlaced();

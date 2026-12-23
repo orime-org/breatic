@@ -145,7 +145,7 @@ export function TimelineMaterialDialog({ projectId, spaceId, draft, canWrite, ar
             {/* One input per kind: a kind change clears the chosen file, so choosing that file again is read. */}
             <Input key={kind} ref={fileInput} data-testid='timeline-file-input' type='file' accept={ACCEPT[kind]} onChange={changeFile} disabled={state.busy} className='hidden' />
             <Button type='button' variant='outline' onClick={chooseFile} disabled={state.busy} icon={<Upload className='me-2 size-4' />}>{t('timeline.material.chooseFile', { kind })}</Button>
-            <p className='max-w-full break-words text-sm text-muted-foreground'>{state.file?.name ?? t('timeline.material.fileEmpty', { kind })}</p>
+            <p className='max-w-full break-words text-sm text-muted-foreground'>{state.file ? <bdi>{state.file.name}</bdi> : t('timeline.material.fileEmpty', { kind })}</p>
           </div>}
         </ScrollArea>
         <div className='flex shrink-0 flex-col gap-3 border-t border-border p-4'>

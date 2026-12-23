@@ -35,7 +35,7 @@ import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
 import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
-import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
+import { renderSlottedText, slotMarker, withNames } from '@web/lib/slotted-text';
 import {
   buildInviteCandidates,
   emailsToSend,
@@ -201,7 +201,7 @@ export function ShareDialog({
         toast.success(only === undefined
           ? t('share.invitesSent', { count: sent.length })
           : sent[0]?.pendingSignup
-            ? t('share.inviteSentPendingSignup', { email: only })
+            ? withNames(t, 'share.inviteSentPendingSignup', { email: only })
             : t('share.inviteSent'));
         setOpen(false);
         return;

@@ -51,7 +51,7 @@ vi.mock('@web/spaces/canvas/text-extract', async (importOriginal) => {
   return { ...actual, extractText: vi.fn(() => new Promise<string>(() => {})) };
 });
 
-import { CANVAS_NODES_KEY } from '@breatic/shared';
+import { CANVAS_NODES_KEY, t } from '@breatic/shared';
 import { toast } from '@web/lib/toast';
 import { assetsApi } from '@web/data/api';
 import { hashFile } from '@web/data/upload/hash';
@@ -64,6 +64,7 @@ import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { useUIStore } from '@web/stores';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
 import { SIZE_COPY_EN, enterSize, type SizeCode } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
+import { expectSaidApart } from '@web/test-utils/__tests__/one-piece';
 
 const PID = 'p';
 const SID = 's';
@@ -132,6 +133,15 @@ afterEach(() => {
   clearAllDocSizes();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+});
+
+describe('a dropped file no node takes', () => {
+  it('is named apart from the sentence that refuses it (inner#2466)', async () => {
+    mountAt('W');
+    drop([new File([], 'a.png', { type: 'image/png' })]);
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expectSaidApart(vi.mocked(toast.warning).mock.calls[0]![0], t('canvas.upload.empty', { filename: 'a.png' }), ['a.png']);
+  });
 });
 
 describe('RQ-20 dropping files is one add batch', () => {
