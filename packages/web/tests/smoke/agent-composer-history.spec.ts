@@ -45,6 +45,26 @@ async function sendBox(page: Page, box: Locator): Promise<{ message: string; att
   return answer.request().postDataJSON() as { message: string; attached_chips: { id: string }[] };
 }
 
+/**
+ * Press up from the end of a draft until it leaves the box: once for each row
+ * it is drawn on, the caret still in the draft for all but the last.
+ * @param box - The chat box, holding the draft.
+ * @param draft - The draft.
+ */
+async function leaveUpwards(box: Locator, draft: string): Promise<void> {
+  const rows = await box.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector('p') ?? el);
+    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  expect(rows, 'the draft is drawn on more than one row').toBeGreaterThan(1);
+  for (let row = 1; row < rows; row += 1) {
+    await box.press('ArrowUp');
+    await expect(box).toHaveText(draft);
+  }
+  await box.press('ArrowUp');
+}
+
 test('the arrows bring back what was sent and give the draft back, a reload included', async ({ page }) => {
   await openSmokeProject(page);
   await createAgent(page);
@@ -73,12 +93,8 @@ test('the arrows bring back what was sent and give the draft back, a reload incl
   // row, and only there leaves the box.
   const draft = 'a draft long enough to wrap over more than one row of this narrow box, word after word after word after word';
   await box.pressSequentially(draft);
-  await box.press('ArrowUp');
-  await expect(box).toHaveText(draft);
-  await expect(async () => {
-    await box.press('ArrowUp');
-    await expect(page.getByTestId('chat-reference')).toHaveText('Neon street', { timeout: 300 });
-  }).toPass({ timeout: 10_000 });
+  await leaveUpwards(box, draft);
+  await expect(box.getByTestId('chat-reference')).toHaveText('Neon street');
   await expect(page.getByTestId('chat-composer-chips')).toContainText('Neon street');
   await box.press('ArrowUp');
   await expect(box).toHaveText('Reply with the word one.');
@@ -88,17 +104,15 @@ test('the arrows bring back what was sent and give the draft back, a reload incl
 
   await box.press('End');
   await box.press('ArrowDown');
-  await expect(page.getByTestId('chat-reference')).toHaveText('Neon street');
+  await expect(box.getByTestId('chat-reference')).toHaveText('Neon street');
   // Going newer leaves the caret at the end, so the next press goes on.
   await box.press('ArrowDown');
   await expect(box).toHaveText(draft);
   await expect(page.getByTestId('chat-composer-chips')).toHaveCount(0);
 
   // The message brought back goes out whole, and the draft returns.
-  await expect(async () => {
-    await box.press('ArrowUp');
-    await expect(page.getByTestId('chat-reference')).toHaveText('Neon street', { timeout: 300 });
-  }).toPass({ timeout: 10_000 });
+  await leaveUpwards(box, draft);
+  await expect(box.getByTestId('chat-reference')).toHaveText('Neon street');
   const again = await sendBox(page, box);
   expect(again.message).toBe(first.message);
   expect(again.attached_chips).toEqual(first.attached_chips);
@@ -107,8 +121,11 @@ test('the arrows bring back what was sent and give the draft back, a reload incl
   await page.reload();
   await expect(box).toHaveAttribute('contenteditable', 'true', { timeout: 20_000 });
   await expect(box).toHaveText('');
+  // A reply still running brings the messages it read back with its stream,
+  // just after the history.
+  await expect(page.getByTestId('message-bubble').filter({ hasText: 'Say only the name of' })).toHaveCount(2);
   await box.press('ArrowUp');
-  await expect(page.getByTestId('chat-reference')).toHaveText('Neon street');
+  await expect(box.getByTestId('chat-reference')).toHaveText('Neon street');
   // Sent twice in a row, it comes back once.
   await box.press('ArrowUp');
   await expect(box).toHaveText('Reply with the word one.');
