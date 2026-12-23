@@ -9,7 +9,7 @@
  * ordered by created_at desc.
  */
 
-import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@breatic/core";
 import { nodeHistory, projects, studios } from "@breatic/core";
 import { redactText, type AssetMediaFacts, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
@@ -493,8 +493,9 @@ export async function listProjectsHoldingContent(content: string): Promise<Array
 
 /**
  * Fill what a late media read found into a Project's history rows holding the
- * file's address, each number only where the row has none, so restoring one
- * puts it back on the node.
+ * file's address, and into the file's cell in every row its nodes keep of a
+ * run of several results, each number only where there is none, so restoring
+ * one puts it back on the node.
  * @param projectId - The Project.
  * @param content - The address.
  * @param media - What the read found.
@@ -513,5 +514,22 @@ export async function fillEmptyMedia(
     durationSeconds: sql`COALESCE(${nodeHistory.durationSeconds}, ${media.duration}::numeric)`,
   }).where(and(
     eq(nodeHistory.projectId, projectId), eq(nodeHistory.content, content), eq(nodeHistory.status, "success"), isNull(nodeHistory.deletedAt),
+  ));
+
+  const facts = sql`jsonb_build_object('coverUrl', ${media.coverUrl}::text, 'width', ${media.width}::integer, 'height', ${media.height}::integer, 'duration', ${media.duration}::numeric)`;
+  await db.update(nodeHistory).set({
+    metadata: sql`jsonb_set(${nodeHistory.metadata}, '{results}', (
+      SELECT jsonb_agg(CASE WHEN cell->'result'->>'content' = ${content} THEN jsonb_set(cell, '{result}', cell->'result' || (
+        SELECT coalesce(jsonb_object_agg(key, value), '{}'::jsonb) FROM jsonb_each(${facts})
+        WHERE value <> 'null'::jsonb AND coalesce(cell->'result'->key, 'null'::jsonb) = 'null'::jsonb
+      )) ELSE cell END ORDER BY place)
+      FROM jsonb_array_elements(${nodeHistory.metadata}->'results') WITH ORDINALITY AS cells(cell, place)
+    ))`,
+  }).where(and(
+    eq(nodeHistory.projectId, projectId),
+    // A done cell's address is on a row of its node, so the address finds the nodes.
+    inArray(nodeHistory.nodeId, db.select({ nodeId: nodeHistory.nodeId }).from(nodeHistory)
+      .where(and(eq(nodeHistory.projectId, projectId), eq(nodeHistory.content, content)))),
+    sql`${nodeHistory.metadata} @> jsonb_build_object('results', jsonb_build_array(jsonb_build_object('result', jsonb_build_object('content', ${content}::text))))`,
   ));
 }

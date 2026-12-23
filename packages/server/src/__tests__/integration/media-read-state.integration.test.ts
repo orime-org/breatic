@@ -480,6 +480,31 @@ describe("a later read's message", () => {
     }
   });
 
+  it("fills the file's cell in every row its node kept of a run, and leaves the other cells", async () => {
+    const owner = await scope();
+    const held = await given(owner, { due: later(), attempts: 1 });
+    const other = "https://cdn.example/other.mp4";
+    const done = (content: string, over: object = {}): object =>
+      ({ status: "done", result: { content, coverUrl: null, width: null, height: null, duration: null, mimeType: "video/mp4", size: 1, draft: { kept: null }, ...over } });
+    const cells = [done(other, { width: 7 }), { status: "failed", reason: "x" }, done(held.file_url, { width: 99 })];
+    const node = crypto.randomUUID();
+    for (const [place, content] of [[0, other], [2, held.file_url]] as const) {
+      await sql`
+        INSERT INTO node_history (project_id, node_id, user_id, entry_type, status, content, result_index, metadata)
+        VALUES (${owner.projectId}, ${node}, ${owner.userId}, 'generation', 'success', ${content}, ${place},
+          ${sql.json({ model: "m", results: cells, resultIndex: place })})`;
+    }
+    const cover = coverFor(held.storage_key);
+    const message = { storageKey: held.storage_key, contentType: "video/mp4", media: FILM, cover };
+
+    await applyMediaRead(message);
+
+    const coverUrl = (await getStorageAdapter()).publicUrl(cover.storageKey);
+    const rows = await sql`SELECT metadata FROM node_history WHERE node_id = ${node} ORDER BY result_index`;
+    const filled = [cells[0], cells[1], done(held.file_url, { width: 99, height: 1080, duration: 12.5, coverUrl })];
+    expect(rows.map((row) => row.metadata as unknown)).toEqual([0, 2].map((resultIndex) => ({ model: "m", results: filled, resultIndex })));
+  });
+
   it("settles a file read to hold nothing", async () => {
     const held = await given(await scope(), { due: later(), attempts: 1 });
 
