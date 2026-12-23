@@ -13,7 +13,7 @@
  * does the chrome outside it (the left menu reads the active Space's).
  */
 
-import type { NodeType } from '@breatic/shared';
+import { t, type NodeType } from '@breatic/shared';
 import { castDraft } from 'immer';
 
 import { defaultParamsOf, miniToolById, type MiniToolSlotValue } from '@breatic/shared/mini-tools';
@@ -32,6 +32,7 @@ import { EMPTY_EXPAND, type ExpandDraft, type ExpandView } from '@web/stores/exp
 import { immer } from 'zustand/middleware/immer';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import { toast } from '@web/lib/toast';
 import type { DraftState, DraftTarget } from '@web/stores/annotation-draft';
 
 import { createSpaceRegistry } from '@web/stores/space-registry';
@@ -485,6 +486,11 @@ export function unusedRecordingNode(session: CanvasSessionState): string | null 
   return session.recordingHold === 'starting' || session.recordingHold === 'unsaved' ? session.panelHostId : null;
 }
 
+/** Say that the recording is on its way into its node, which stops what was pressed. */
+export function warnRecordingInUse(): void {
+  toast.warning(t('canvas.record.using'));
+}
+
 /** One canvas's session store. */
 export type CanvasSessionStore = StoreApi<CanvasSessionState>;
 
@@ -834,7 +840,10 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       recordingAsk: null,
       guardRecording: (action) => {
         const { recordingHold } = get();
-        if (recordingHold === 'using') return;
+        if (recordingHold === 'using') {
+          warnRecordingInUse();
+          return;
+        }
         if (recordingHold === 'none' || recordingHold === 'starting') {
           action();
           return;

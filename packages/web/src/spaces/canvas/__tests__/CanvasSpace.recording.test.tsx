@@ -47,6 +47,8 @@ const session = (): CanvasSessionState => canvasSessions.of(SID).getState();
 const selected = (): string[] => canvasGraphs.of(SID).getState().flowNodes.filter((n) => n.selected).map((n) => n.id);
 const element = (id: string): Element => document.querySelector(`.react-flow__node[data-id="${id}"]`)!;
 let setMayEdit: (mayEdit: boolean) => void;
+/** Show the Space, or hide it as another tab does. */
+let show: (shown: boolean) => void;
 
 /**
  * Mount the canvas on an audio node and an image node.
@@ -60,15 +62,18 @@ function mount(locked = false): void {
     } as CanvasNodeFields);
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (mayEdit: boolean): React.JSX.Element => (
-    <QueryClientProvider client={client}>
-      <EditRightProvider value={mayEdit}>
-        <CanvasSpace projectId={PID} spaceId={SID} readOnly={!mayEdit} myRole={mayEdit ? 'editor' : 'commenter'} />
-      </EditRightProvider>
-    </QueryClientProvider>
+  const tree = (mayEdit: boolean, shown = true): React.JSX.Element => (
+    <React.Activity mode={shown ? 'visible' : 'hidden'}>
+      <QueryClientProvider client={client}>
+        <EditRightProvider value={mayEdit}>
+          <CanvasSpace projectId={PID} spaceId={SID} readOnly={!mayEdit} myRole={mayEdit ? 'editor' : 'commenter'} />
+        </EditRightProvider>
+      </QueryClientProvider>
+    </React.Activity>
   );
   const { rerender } = render(tree(true));
   setMayEdit = (mayEdit) => rerender(tree(mayEdit));
+  show = (shown) => rerender(tree(true, shown));
 }
 
 /**
@@ -206,11 +211,37 @@ describe('what a held recording stops', () => {
     mount();
     recordOnNode('using');
     fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
-    expect(toast.warning).toHaveBeenLastCalledWith(en.canvas.record.using, expect.anything());
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(en.canvas.record.using);
     choose('rec', 'node-menu-delete');
     await act(async () => { await Promise.resolve(); });
     expect(readNodes(getDoc(docName.canvasSpace(PID, SID))).map((n) => n.id)).toContain('rec');
-    expect(toast.warning).toHaveBeenLastCalledWith(en.canvas.gate.handling, expect.anything());
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+    expect(toast.warning).toHaveBeenLastCalledWith(en.canvas.record.using);
+  });
+
+  it.each(['node-menu-generate', 'node-menu-history', 'node-menu-reset-image'])('says so when %s would open another panel then', (item) => {
+    mount();
+    recordOnNode('using');
+    fireEvent.click(element('img'));
+    clickPane();
+    expect(toast.warning).not.toHaveBeenCalled();
+    choose('img', item);
+    expect(session().panelHostId).toBe('rec');
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(en.canvas.record.using);
+  });
+
+  it.each([
+    ['a node pick ends', (): void => { choose('img', 'node-menu-replace'); act(() => session().endPick()); }],
+    ['the Space is shown again', (): void => { act(() => show(false)); act(() => show(true)); }],
+  ])('leaves the node the user is on selected when %s, until the recording is let go', (_name, leave) => {
+    mount();
+    recordOnNode('unsaved');
+    fireEvent.click(element('img'));
+    leave();
+    expect(selected()).toEqual(['img']);
+    act(() => session().setRecordingHold('none'));
+    expect(session().panelKind).toBe('record');
+    expect(selected()).toEqual(['rec']);
   });
 
   it.each(['node-menu-generate', 'node-menu-history', 'node-menu-reset-image'])('changes nothing on %s of another node until the user answers', (item) => {

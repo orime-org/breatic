@@ -389,7 +389,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { readSpaceViewport, writeSpaceViewport } from '@web/lib/project-tabs-storage';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
-import { miniToolOpenOn, unusedRecordingNode } from '@web/stores/canvas-session';
+import { miniToolOpenOn, unusedRecordingNode, warnRecordingInUse } from '@web/stores/canvas-session';
 
 /**
  * File-picker `accept` per modality for the empty-node double-click /
@@ -661,10 +661,11 @@ function CanvasSpaceInner({
   const sessionStore = useCanvasSessionStore();
   // Says why a deletion was refused: the recording a node is being held for, or the gate that stopped it.
   const warnBlockedDeletion = React.useCallback((reason: NodeGateReason, asked: readonly { id: string }[]): void => {
-    const unused = unusedRecordingNode(sessionStore.getState());
+    const { recordingHold, panelHostId: host } = sessionStore.getState();
     // Deleting a Group names its members too.
-    const recording = reason === 'handling' && asked.some((node) => node.id === unused);
-    warnNodeGate(t(recording ? 'canvas.record.held' : NODE_GATE_TOAST_KEY[reason]));
+    const recording = reason === 'handling' && recordingHold !== 'none' && asked.some((node) => node.id === host);
+    if (recording && recordingHold === 'using') warnRecordingInUse();
+    else warnNodeGate(t(recording ? 'canvas.record.held' : NODE_GATE_TOAST_KEY[reason]));
   }, [sessionStore, t]);
   const flowNodes = useStoreOf(graphStore, (s) => s.flowNodes);
   const setFlowNodes = useStoreOf(graphStore, (s) => s.setFlowNodes);
@@ -987,12 +988,14 @@ function CanvasSpaceInner({
       picking: pickForNodeId != null,
     };
     panelSelectionRef.current = next;
+    // A held recording keeps its panel whatever is selected, and leaves the
+    // selection to the user (inner#1697 §3). Once it is let go with the panel
+    // still open, this runs again and the unselected host is selected, so the
+    // next click elsewhere closes it.
+    if (recordingHeld) return;
     const action = resolvePanelSelectionAction(prev, next);
     if (action === 'close') {
-      // A held recording keeps its panel whatever is selected (inner#1697 §3).
-      // Once it is let go with the panel still open, this runs again and the
-      // unselected host is selected, so the next click elsewhere closes it.
-      if (!recordingHeld) closeActivePanel();
+      closeActivePanel();
     } else if (action === 'select' && panelHostId != null) {
       selectOnlyNode(panelHostId);
     }
@@ -1141,7 +1144,7 @@ function CanvasSpaceInner({
       event.preventDefault();
       const owner = routeHistoryCommand(session, action);
       if (owner === 'recording') warnNodeGate(t('canvas.record.held'));
-      if (owner === 'using') warnNodeGate(t('canvas.record.using'));
+      if (owner === 'using') warnRecordingInUse();
       if (owner !== 'canvas') return;
       if (action === 'undo') undo();
       else redo();

@@ -145,11 +145,16 @@ test.describe('the record panel', () => {
   test('keeps recording on another tab, and holds back closing the tab and deleting the node', async ({ page }) => {
     const id = randomUUID();
     await seedNode(id, 'audio');
+    const script = randomUUID();
+    await seedNode(script, 'image');
     const spaceId = (await visibleSpace(page).getAttribute('data-space-outlet'))!;
     let panel = await openRecord(page, id);
     await panel.getByRole('button', { name: 'Start recording' }).click();
     const time = panel.getByTestId('record-time');
     await expect(time).toHaveText(/0:01/, { timeout: 15_000 });
+    const other = visibleSpace(page).locator(`.react-flow__node[data-id="${script}"]`);
+    await other.click();
+    await expect(other).toHaveClass(/selected/);
 
     await page.locator(`[data-testid^="space-tab-name-"]:not([data-testid="space-tab-name-${spaceId}"])`).first().click();
     await expect(visibleSpace(page)).not.toHaveAttribute('data-space-outlet', spaceId);
@@ -157,6 +162,7 @@ test.describe('the record panel', () => {
     await page.getByTestId(`space-tab-name-${spaceId}`).click();
     panel = visibleSpace(page).getByTestId('record-panel');
     await expect(panel.getByTestId('record-time')).toHaveText(/0:0[4-9]/);
+    await expect(other).toHaveClass(/selected/);
 
     await visibleSpace(page).locator(`.react-flow__node[data-id="${id}"]`).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Delete node' }).click();
@@ -360,6 +366,28 @@ test.describe('the record panel', () => {
     });
     await expect(picker).toContainText('Fake Audio Input 1', { timeout: 10_000 });
     await expect(start).toBeEnabled();
+
+    // Out again, and the one standing in is chosen from the list, where it is the marked one: it stays.
+    await page.evaluate(() => {
+      const { mic } = window as unknown as Mics;
+      mic.out = mic.track!.getSettings().deviceId!;
+      mic.track!.dispatchEvent(new Event('ended'));
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+    });
+    await expect(picker).toContainText('Fake Default Audio Input', { timeout: 10_000 });
+    await picker.click();
+    await page.getByRole('option', { name: /Fake Default Audio Input/ }).first().click();
+    await expect(start).toBeEnabled({ timeout: 10_000 });
+    await page.evaluate(() => {
+      (window as unknown as Mics).mic.out = '';
+      navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+    });
+    await page.waitForTimeout(500);
+    await expect(picker).toContainText('Fake Default Audio Input');
+    await picker.click();
+    await page.getByRole('option', { name: 'Fake Audio Input 1', exact: true }).click();
+    await expect(picker).toContainText('Fake Audio Input 1');
+    await expect(start).toBeEnabled({ timeout: 10_000 });
 
     const before = await page.evaluate(() => {
       const { mic } = window as unknown as Mics;
