@@ -130,7 +130,7 @@ describe("seedMediaAnnotationThreadsOnLoad", () => {
     expect(threadsOf(doc, "i")?.has("t1")).toBe(true);
   });
 
-  it("writes with its own origin, so the canvas undo stack never sees it", async () => {
+  it("writes with the on-load upgrade origin, so the canvas undo stack never sees it", async () => {
     const doc = canvasWith([{ id: "i", type: "image" }]);
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => {

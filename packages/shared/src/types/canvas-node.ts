@@ -774,13 +774,13 @@ export interface SceneLookPictureEvent {
  *
  * Published once per Project that shows the file, naming its meta document;
  * collab, which alone knows the Project's Spaces, writes it again for each
- * canvas Space, and there fills what the nodes holding the file lack.
+ * canvas Space, and there fills what the nodes naming the file lack.
  */
 export interface AssetMediaEvent {
   type: 'asset-media';
   /** Yjs doc name: the Project's meta document, or one of its canvas Spaces. */
   docName: string;
-  /** The file's address, which is what a node holding it has as its content. */
+  /** The file's address, as nodes name it: their content, a result cell, a generate slot or a mini-tool draft's input. */
   content: string;
   media: AssetMediaFacts;
 }

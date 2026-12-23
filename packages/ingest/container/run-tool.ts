@@ -58,12 +58,10 @@ export async function runTool(
           return;
         }
         if (error !== null) {
-          // The upload succeeds either way, so this is the only place the
-          // reason exists: without it a video with no cover and a video whose
-          // ffmpeg was killed look the same from outside. `signal` or an
-          // AbortError names a deadline the tool was cut off at, `code` a
-          // refusal it decided on its own, and neither is on the Worker's
-          // side of the wire.
+          // Written down here because the answer carries at most that the tool
+          // did not finish. `signal` SIGKILL is the system ending it, SIGTERM
+          // or an AbortError us cutting it off, `code` a refusal it decided on
+          // its own.
           console.error("media_tool_failed", {
             program,
             signal: error.signal ?? null,

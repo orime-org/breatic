@@ -5,8 +5,9 @@
  * Records that a project was edited, for the studio list's "last edited"
  * sort (inner#1020).
  *
- * Called after a Space document's store lands and after a Space is created,
- * renamed, locked, deleted or restored. Each instance writes a project at
+ * Called after a Space document's store that holds an edit made on this
+ * instance lands and after a Space is created, renamed, locked, deleted or
+ * restored. Each instance writes a project at
  * most once per `project_edit_touch_interval_ms`: the list shows times like
  * "5 minutes ago", and a store lands every few seconds while someone types.
  *

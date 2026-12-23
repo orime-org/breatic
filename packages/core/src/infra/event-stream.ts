@@ -8,10 +8,12 @@
  * group, so an entry stays pending until an instance acknowledges it.
  *
  * Streams:
- *   `${env}:stream:task-events` — a node's task counts, published by the
- *   server and the Worker whenever a task changes state. Consumed by the
- *   Collab service and routed to the target Yjs document by the event's
- *   `docName` field.
+ *   `${env}:stream:task-events` — what is to be written into a Yjs document: a
+ *   node's task counts whenever a task changes state, and the results with an
+ *   event type of their own, published by the server and the Worker. Consumed
+ *   by the Collab service and routed to the target document by the event's
+ *   `docName` field; an `asset-media` event naming a Project's meta document
+ *   Collab publishes again for each of its canvases.
  *   `${env}:stream:project-lifecycle` — project duplicate / archive /
  *   restore commands, forwarded by the server's outbox relay.
  *

@@ -302,7 +302,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(key).not.toBe("test:collab:lock:retired-model-migrate:project-p/canvas-s");
   });
 
-  it("writes in one transaction under its own origin", async () => {
+  it("writes in one transaction under the on-load upgrade origin", async () => {
     const doc = canvasDoc({
       a: { type: "image", prompts: { i2i: [{ text: STILL }] } },
       b: { type: "audio", prompts: { t2m: [{ text: words("ko", "film-styles", "rubber-hose", "still") }] } },

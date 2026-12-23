@@ -459,17 +459,14 @@ export async function registerWithDedup(
 }
 
 /**
- * Point a video row at the cover extracted for it (#173).
+ * Point a video row that stands without a cover at one filed since (#173): the
+ * cover another upload of the same bytes cut, or the one a later media read
+ * found (inner#2379). A video registered with its cover carries it from the
+ * insert. A column left null reads as "no cover" and shows the Film icon.
  *
- * Written after the cover is registered rather than alongside the video,
- * because the cover row does not exist when the video's row is written: both
- * come out of the same report, and the cover has to be filed before anything
- * can point at it. A column left null reads as "no cover" — the same state an
- * extraction failure leaves, and the same Film icon.
- *
- * Idempotent: a replayed report reaches a cover key derived from the video's
- * own key, so the edge answers the object it already holds and the dedup
- * resolves to the same cover row, which writes the same id again.
+ * Idempotent: a replayed message or report reaches a cover key derived from
+ * the video's own key, and the dedup resolves to the same cover row, which
+ * writes the same id again.
  * @param videoAssetId - The video row to annotate.
  * @param coverAssetId - The registered cover's row id.
  * @throws {Error} When the database query fails.

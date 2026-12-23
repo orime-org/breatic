@@ -181,7 +181,7 @@ export interface IngestSideEffects {
   /**
    * The cover came back but could not be filed. The video stands and is shown
    * without one — storage rule ③ keeps a cover's own failure off the video —
-   * so this is the only account anybody gets of the object left behind.
+   * until the media read its row then owes files it (inner#2379).
    */
   coverRegisterFailed?: boolean;
   /** Presentation admission failed; canonical registration remains successful. */

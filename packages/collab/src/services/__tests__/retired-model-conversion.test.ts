@@ -127,7 +127,7 @@ describe("convertRetiredModelsOnLoad", () => {
     expect(dataOf(doc, "a").model).toBe(NEW);
   });
 
-  it("writes in one transaction under its own origin", async () => {
+  it("writes in one transaction under the on-load upgrade origin", async () => {
     const doc = canvasDoc({ a: OLD_NODE, b: { ...OLD_NODE } });
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => origins.push(tr.origin));

@@ -4,16 +4,15 @@
 /**
  * Reads the peaks of audio stored before peaks existed (inner#1305 §4.4).
  *
- * Every audio row an upload writes gets a peaks file beside it, read by the
- * audio-peaks job after the row registers. Audio stored before that, and rows
- * whose job could not be queued or ran out of retries, are missing theirs.
- * This asks the ingest Worker to read the ones that are missing, through the
- * same /media read the job uses. Peaks already there are left alone, so
+ * Every audio object stored gets a peaks file beside it, read by a pk_ instance
+ * on the ingest Worker. Audio stored before that, and audio whose instance
+ * could not be started or ran out of tries, are missing theirs. This asks the
+ * ingest Worker to read the ones that are missing, through `POST /media`. Peaks already there are left alone, so
  * running it twice is a no-op.
  *
  * Each read starts a media container and decodes the whole object. Run it
- * once per environment after the ingest Worker, the worker and the server
- * that queue peaks are deployed, and away from smoke runs and busy hours: it
+ * once per environment after the ingest Worker that reads peaks is deployed,
+ * and away from smoke runs and busy hours: it
  * takes instances away from live uploads.
  *
  * Usage, from the repository root:
