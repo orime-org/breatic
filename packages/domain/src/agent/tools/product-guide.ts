@@ -778,10 +778,10 @@ export function renderProductGuide(): string {
       "membership. While the list cannot be read the name is greyed and does not open, and a short message at the " +
       `top of the screen says ${quoted(t("chat.modelPicker.listFailed"))}; when a pick cannot be saved, the ` +
       `name stays on the previous model and such a message says ${quoted(t("chat.modelPicker.saveFailed"))}. A message ` +
-      "sent from a page left open after the conversation's model was replaced is answered by the new one, and the name " +
-      "follows once the page is reloaded. If the model was taken off with nothing in its place, the message is turned " +
-      "away: the words stay in the box, the name then shows the model the conversation answers on, and a short message says " +
-      `${quoted(t("server.chat.model_unavailable"))}`,
+      "sent on a model that was taken off after the page was opened, or a pick of one, is turned away, and the words " +
+      `stay in the box. When the site has a newer version ${quoted(t("app.staleRelease.title"))} opens; after the ` +
+      "update the words are still there and the name shows the model the conversation answers on. Otherwise the name " +
+      `shows that model at once, and for a message a short message says ${quoted(t("server.chat.model_unavailable"))}`,
     "The plus sign at the bottom left of the box attaches up to " +
       `${String(getAgentConfig().attachment_max_items)} pictures, videos, sounds, PDF, Word (.docx), Excel or ` +
       "plain text files to the next message; pasting such files into the box (a screenshot, a copied file) " +

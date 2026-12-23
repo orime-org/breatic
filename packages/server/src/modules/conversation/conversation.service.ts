@@ -15,7 +15,7 @@ import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
-import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError, type DbTx } from "@breatic/core";
+import { db, NotFoundError, ForbiddenError, getAgentConfig, RequestShapeError, type DbTx } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
 import type {
   AgentModelChoice,
@@ -753,13 +753,16 @@ export async function listChatModels(userId: string): Promise<{ models: AgentMod
 
 /**
  * The model the deployment lists by this id, or the refusal the user reads.
+ * The page offers only listed models, so one that is not comes from a page
+ * left open over a release: the refusal is marked as such, and the page asks
+ * its user to reload (inner#2461).
  * @param model - The model id the client sent.
  * @returns It.
- * @throws {ValidationError} When the deployment does not list it.
+ * @throws {RequestShapeError} When the deployment does not list it.
  */
 function assertListed(model: string): AgentModelChoice {
   const found = listedModel(model);
-  if (found === undefined) throw new ValidationError(t("server.chat.model_unavailable"));
+  if (found === undefined) throw new RequestShapeError(t("server.chat.model_unavailable"));
   return found;
 }
 
@@ -774,7 +777,7 @@ function assertListed(model: string): AgentModelChoice {
  * @param projectId - The Project the request claims to be in.
  * @param model - The model id.
  * @returns The conversation as it now stands.
- * @throws {ValidationError} When the deployment does not list the model.
+ * @throws {RequestShapeError} When the deployment does not list the model.
  * @throws {NotFoundError} When the conversation is missing, deleted, someone else's or in another Project.
  * @throws {ForbiddenError} When the user may only read the Project.
  */
@@ -799,26 +802,23 @@ export async function setConversationModel(
  * user's pick, written by the pick alone; a message writes it only where
  * the conversation has none the deployment lists, and only while it still holds
  * what was read. A message from a page whose pick is still being saved carries
- * the model it showed, and must not undo that pick. A page left open over a
- * release may send a model no longer listed: the conversation's own model,
- * which the release moved, then answers.
+ * the model it showed, and must not undo that pick.
  * @param conversation - The conversation, already checked writable.
  * @param userId - The user.
  * @param requested - The model the page sent; absent from a page that predates the picker.
  * @returns The model id.
- * @throws {ValidationError} When the deployment lists neither the model the page sent nor the conversation's own.
+ * @throws {RequestShapeError} When the page sent a model the deployment no longer lists.
  */
 export async function modelForMessage(
   conversation: ConversationEntity,
   userId: string,
   requested: string | undefined,
 ): Promise<string> {
-  const own = listedModel(conversation.agentModel);
   const model =
     requested === undefined
       ? resolveAgentModel(conversation.agentModel, await userRepo.getAgentModel(userId))
-      : (listedModel(requested) ?? own ?? assertListed(requested));
-  if (own === undefined) {
+      : assertListed(requested);
+  if (listedModel(conversation.agentModel) === undefined) {
     await conversationRepo.setAgentModel(conversation.id, model.id, { ifStill: { agentModel: conversation.agentModel } });
   }
   return model.id;
