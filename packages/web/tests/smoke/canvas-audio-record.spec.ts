@@ -220,6 +220,32 @@ test.describe('the record panel', () => {
     await expect((await openRecord(page, id)).getByRole('button', { name: 'Start recording' })).toBeEnabled();
   });
 
+  test('offers another microphone when the one remembered will not open, and keeps to it', async ({ page }) => {
+    const id = randomUUID();
+    await seedNode(id, 'audio');
+    const good = await page.evaluate(async () => {
+      const devices = navigator.mediaDevices;
+      const real = devices.getUserMedia.bind(devices);
+      (await real({ audio: true })).getTracks().forEach((track) => track.stop());
+      const [other] = (await devices.enumerateDevices()).filter((device) => device.kind === 'audioinput' && device.deviceId !== 'default');
+      // Every microphone but one is held by another app.
+      devices.getUserMedia = (constraints) => {
+        const asked = (constraints?.audio as MediaTrackConstraints).deviceId as { exact?: string } | undefined;
+        return asked?.exact === other!.deviceId ? real(constraints) : Promise.reject(new DOMException('in use', 'NotReadableError'));
+      };
+      return other!.label;
+    });
+    const panel = await openRecord(page, id);
+    await expect(panel).toContainText('The microphone could not be opened');
+    await shot(page, 'blocked-pick');
+    await panel.getByTestId('record-microphone').click();
+    await page.getByRole('option', { name: good, exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Start recording' })).toBeEnabled({ timeout: 10_000 });
+    await expect(panel.getByTestId('record-microphone')).toContainText(good);
+    await panel.getByRole('button', { name: 'Close' }).click();
+    await expect((await openRecord(page, id)).getByRole('button', { name: 'Start recording' })).toBeEnabled({ timeout: 10_000 });
+  });
+
   test('says why the microphone cannot be used, and opens it once it can be', async ({ page }) => {
     const id = randomUUID();
     await seedNode(id, 'audio');
@@ -305,6 +331,7 @@ test('a video\'s first and last frame land in two connected pictures at once, wi
     await expect.poll(async () => (await documentNodes(c)).filter((n) => !known.has(n.id)).map((n) => n.type), { timeout: 20_000 })
       .toEqual(['image', 'image']);
     await expect(visibleSpace(page).locator('.react-flow__edge')).toHaveCount(2);
+    for (const name of ['FIRST-FRAME-Video', 'LAST-FRAME-Video']) await expect(visibleSpace(page).getByText(name, { exact: true })).toBeVisible();
     await expect(visibleSpace(page).locator('.react-flow__node-image')).toHaveCount(2);
     const [first, last] = await Promise.all([0, 1].map(async (at) => (await visibleSpace(page).locator('.react-flow__node-image').nth(at).boundingBox())!));
     expect(Math.abs(first!.y - last!.y), 'neither picture covers the other').toBeGreaterThanOrEqual(Math.min(first!.height, last!.height));

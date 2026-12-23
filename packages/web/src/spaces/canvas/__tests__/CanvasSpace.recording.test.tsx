@@ -191,6 +191,16 @@ describe('what a held recording stops', () => {
     expect(toast.warning).toHaveBeenCalledWith(en.canvas.record.held, expect.anything());
   });
 
+  it.each(['node-menu-generate', 'node-menu-history', 'node-menu-reset-image'])('changes nothing on %s of another node until the user answers', (item) => {
+    mount();
+    recordOnNode('unsaved');
+    choose('img', item);
+    expect(session().recordingAsk).not.toBeNull();
+    expect([session().panelKind, selected()]).toEqual(['record', ['rec']]);
+    act(() => session().discardRecording());
+    expect([session().panelHostId, selected()]).toEqual(['img', ['img']]);
+  });
+
   it('is let go without asking when the right to edit is lost', () => {
     mount();
     recordOnNode('unsaved');

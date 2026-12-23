@@ -41,8 +41,8 @@ const DISPLAY_WORD_ELSEWHERE: Readonly<Record<string, string>> = {
   'packages/web/src/spaces/three-d/viewfinder/camera-from-frame.ts': 'compares against the Free ratio code, shown through common.freeRatio',
 };
 
-/** An English word given to a visible label, title or placeholder, or chosen by a ternary as the text to show. */
-const DISPLAY_WORD_LITERAL = /(?<![-\w])(label|title|placeholder)\s*[:=]\s*['"][A-Z][^'".]*[a-z][^'".]*['"]|\? ['"][A-Z][a-z]{2,}['"]/;
+/** An English word given to a visible label, title or placeholder, or chosen by a ternary as the text to show; the brand stays as written. */
+const DISPLAY_WORD_LITERAL = /(?<![-\w])(label|title|placeholder)\s*[:=]\s*['"][A-Z][^'".]*[a-z][^'".]*['"]|\? ['"](?!Breatic['"])[A-Z][a-z]{2,}['"]/;
 
 const PREFIX_LITERAL = new RegExp(`['"\`](${NODE_NAME_PREFIXES.map((p) => p.replace(/-/g, '\\-')).join('|')})['"\`-]`);
 const ENGLISH_NAME_LITERAL = /['"](Image|Video|Audio|Text|File|Group|Note|Batch|Untitled|Canvas|Document|Timeline)['"]/;
