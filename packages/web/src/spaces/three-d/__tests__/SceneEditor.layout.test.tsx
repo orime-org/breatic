@@ -139,6 +139,14 @@ describe('approved scene layout (inner#1724)', () => {
     expect(sceneViewfinderSafeArea({ width: 1200, height: 900 }, false)).toEqual({ x: 20, y: 20, width: 1160, height: 774 });
   });
   it.each([
+    { page: 'left to right', open: true, lift: 0, rtl: false, safe: { x: 20, y: 20, width: 840, height: 774 } },
+    { page: 'right to left', open: true, lift: 0, rtl: true, safe: { x: 340, y: 20, width: 840, height: 774 } },
+    { page: 'right to left, with the bottom controls raised', open: true, lift: 50, rtl: true, safe: { x: 340, y: 20, width: 840, height: 724 } },
+    { page: 'right to left, with no panel open', open: false, lift: 0, rtl: true, safe: { x: 20, y: 20, width: 1160, height: 774 } },
+  ])('keeps the viewfinder off the side an open panel stands on, $page (inner#2466)', ({ open, lift, rtl, safe }) => {
+    expect(sceneViewfinderSafeArea({ width: 1200, height: 900 }, open, lift, rtl)).toEqual(safe);
+  });
+  it.each([
     { state: 'unlocked object', ids: [ID], locked: [], action: 'lock', next: [true, false], second: [false, false] },
     { state: 'locked object', ids: [ID], locked: [ID], action: 'unlock', next: [false, false], second: [true, false] },
     { state: 'mixed selection', ids: [ID, SECOND], locked: [ID], action: 'lock', next: [true, true], second: [false, false] },

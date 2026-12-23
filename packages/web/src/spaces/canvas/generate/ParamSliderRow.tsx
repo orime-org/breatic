@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Slider } from '@web/components/ui/slider';
 import { useSliderGesture } from '@web/spaces/canvas/generate/use-slider-gesture';
@@ -53,6 +54,8 @@ interface ParamSliderRowProps {
   /** Prefix of every test id this row renders. */
   testIdPrefix: string;
   className: string | undefined;
+  /** The value has a left and a right of its own: the slider runs left to right in every language. */
+  leftToRight?: boolean;
   /** Whether the slider takes input. */
   disabled?: boolean;
 }
@@ -86,6 +89,7 @@ export function zeroOriginOf(min: number, max: number): number | undefined {
  * @param root0.onChange - Called with the committed param.
  * @param root0.testIdPrefix - Prefix of every test id.
  * @param root0.className - Row spacing.
+ * @param root0.leftToRight - Whether the slider runs left to right in every language.
  * @param root0.disabled - Whether the slider takes input.
  * @returns The row.
  */
@@ -105,10 +109,29 @@ export function ParamSliderRow({
   onChange,
   testIdPrefix,
   className,
+  leftToRight = false,
   disabled,
 }: ParamSliderRowProps): React.JSX.Element {
   const onCommit = React.useCallback((next: number) => onChange({ [name]: next }), [onChange, name]);
   const { shown, handlers } = useSliderGesture({ value, draft, onDraft, onDraftEnd, onCommit });
+
+  const slider = (
+    <Slider
+      className='text-foreground'
+      data-testid={`${testIdPrefix}-${name}-slider`}
+      aria-label={label}
+      disabled={disabled}
+      min={min}
+      max={max}
+      step={step}
+      origin={origin}
+      value={shown === undefined ? [min] : [shown]}
+      // Radix reports a value already rounded to the step's decimal count
+      // (`roundValue(…, getDecimalCount(step))` in its own snapping), so the
+      // float error of repeated addition never reaches here.
+      {...handlers}
+    />
+  );
 
   return (
     <div className={className}>
@@ -122,21 +145,7 @@ export function ParamSliderRow({
           {shown === undefined ? null : <bdi>{format(shown)}</bdi>}
         </span>
       </div>
-      <Slider
-        className='text-foreground'
-        data-testid={`${testIdPrefix}-${name}-slider`}
-        aria-label={label}
-        disabled={disabled}
-        min={min}
-        max={max}
-        step={step}
-        origin={origin}
-        value={shown === undefined ? [min] : [shown]}
-        // Radix reports a value already rounded to the step's decimal count
-        // (`roundValue(…, getDecimalCount(step))` in its own snapping), so the
-        // float error of repeated addition never reaches here.
-        {...handlers}
-      />
+      {leftToRight ? <DirectionRegion dir='ltr'>{slider}</DirectionRegion> : slider}
       {stops && (
         // Under the track, each word centred on the value it names. A word at
         // either end of the range is pinned to that end instead, so it lines
@@ -146,7 +155,7 @@ export function ParamSliderRow({
         <div className='relative -mx-1 mt-1.5 h-6'>
           {stops.map((stop) => {
             const edge = stop.value === min ? 'start' : stop.value === max ? 'end' : undefined;
-            const left = ((stop.value - min) / (max - min)) * 100;
+            const along = ((stop.value - min) / (max - min)) * 100;
             return (
               <Button
                 key={stop.value}
@@ -156,7 +165,7 @@ export function ParamSliderRow({
                 aria-pressed={atStop(shown, stop.value)}
                 data-testid={`${testIdPrefix}-${name}-stop-${stop.value}`}
                 data-edge={edge}
-                style={edge === 'end' ? { right: 0 } : { left: `${edge === 'start' ? 0 : left}%` }}
+                style={edge === 'end' ? { insetInlineEnd: 0 } : { insetInlineStart: `${along}%` }}
                 className={cn(
                   // 24px tall so the word is a pointer target the standard takes
                   // (WCAG 2.2 SC 2.5.8 AA). The words sit 6px under a 12px slider
@@ -165,7 +174,7 @@ export function ParamSliderRow({
                   // apart, so a click meant for a label dragged the value instead.
                   // The text keeps its own size — only the box around it grows.
                   'absolute top-0 h-6 items-start whitespace-nowrap px-1 text-2xs',
-                  edge === undefined && '-translate-x-1/2',
+                  edge === undefined && '-translate-x-1/2 rtl:translate-x-1/2',
                   atStop(shown, stop.value)
                     ? 'text-foreground'
                     : 'font-normal text-muted-foreground',

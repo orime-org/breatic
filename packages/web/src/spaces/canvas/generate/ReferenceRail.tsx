@@ -265,7 +265,7 @@ export const ReferenceRail = React.memo(function ReferenceRail({
                     <NodeIcon className='h-3.5 w-3.5' aria-hidden='true' />
                   </span>
                 )}
-                <span className='max-w-[7rem] truncate text-xs text-foreground'>
+                <span dir='auto' className='max-w-[7rem] truncate text-xs text-foreground'>
                   {ref.sourceNodeName}
                 </span>
               </Button>

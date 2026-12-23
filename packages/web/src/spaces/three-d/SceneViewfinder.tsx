@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Scan } from 'lucide-react';
 
 import { VIEWFINDER_RATIOS, type SceneCameraObject, type SceneCaptureConfig, type ViewfinderRatio } from '@breatic/shared';
-import { DirectionRegion } from '@web/components/DirectionRegion';
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
@@ -47,7 +47,7 @@ const CORNER_POSITION: Readonly<Record<ViewfinderCorner, string>> = {
 // What the chrome around the frame covers, in pixels: the top and sides keep
 // 20px from the stage edge; the bottom keeps the menu under the frame
 // (38 + 8) above the object toolbar (10 + 42 + 8), whether or not it shows;
-// the right edge stops at an open right panel (10 + 320 + 10).
+// the end edge stops at an open right panel (10 + 320 + 10).
 const INSETS = { top: 20, bottom: 106, side: 20, panel: 340 };
 
 /**
@@ -55,12 +55,14 @@ const INSETS = { top: 20, bottom: 106, side: 20, panel: 340 };
  * @param stage - The 3D stage's size.
  * @param stage.width - Its width.
  * @param stage.height - Its height.
- * @param rightPanelOpen - Whether the right panel covers the stage's right edge.
+ * @param rightPanelOpen - Whether the right panel covers the stage's end edge.
  * @param bottomLift - How far a stacked object toolbar raises the bottom controls.
+ * @param rtl - Whether the interface runs right to left, which puts the panel on the left.
  * @returns The safe area.
  */
-export function sceneViewfinderSafeArea(stage: { width: number; height: number }, rightPanelOpen: boolean, bottomLift = 0): ViewfinderRect {
-  return viewfinderSafeArea(stage, { top: INSETS.top, bottom: INSETS.bottom + bottomLift, left: INSETS.side, right: rightPanelOpen ? INSETS.panel : INSETS.side });
+export function sceneViewfinderSafeArea(stage: { width: number; height: number }, rightPanelOpen: boolean, bottomLift = 0, rtl = false): ViewfinderRect {
+  const end = rightPanelOpen ? INSETS.panel : INSETS.side;
+  return viewfinderSafeArea(stage, { top: INSETS.top, bottom: INSETS.bottom + bottomLift, left: rtl ? end : INSETS.side, right: rtl ? INSETS.side : end });
 }
 
 // The menu sits this far below the frame.
@@ -130,7 +132,8 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
   const throughCamera = state.source.kind === 'camera';
   // Only an editor may change an unlocked camera's frame.
   const cameraEditable = camera !== null && canEdit && !camera.locked;
-  const safe = React.useMemo(() => sceneViewfinderSafeArea(stage, rightPanelOpen, bottomLift), [stage, rightPanelOpen, bottomLift]);
+  const rtl = useInterfaceDirection() === 'rtl';
+  const safe = React.useMemo(() => sceneViewfinderSafeArea(stage, rightPanelOpen, bottomLift, rtl), [stage, rightPanelOpen, bottomLift, rtl]);
   // A camera holds its own ratio; a Free camera's frame is dragged free and written as its free ratio.
   const cameraRatio = camera === null ? null : cameraFrameRatio(camera);
   const ratioValue = throughCamera ? (camera?.frame === 'Free' ? null : cameraRatio) : viewfinderRatioValue(ratio);
@@ -349,7 +352,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
     <Popover open={phase === 'picking'} onOpenChange={onListOpen}>
       <PopoverAnchor asChild>
         <div ref={setMenu} data-testid='scene-viewfinder-menu' className='absolute z-20 flex w-max -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-overlay border border-border bg-popover p-1 text-xs shadow'
-          style={{ left: menuCentre(frame, menuWidth, safe.x + safe.width + INSETS.side, INSETS.side), top: menuTop }}>
+          style={{ left: menuCentre(frame, menuWidth, safe.x + safe.width + INSETS.side, INSETS.side, safe.x - INSETS.side), top: menuTop }}>
           {framing ? <React.Fragment key='framing'>
             <Select value={throughCamera ? camera?.frame ?? ratio : ratio} onValueChange={changeRatio} disabled={throughCamera && !cameraEditable}>
               <SelectTrigger aria-label={t('spaces.threeD.viewfinder.ratio')} className='h-[var(--btn-inline)] w-auto min-w-16 gap-2 px-2 text-xs'><SelectValue /></SelectTrigger>
@@ -378,7 +381,7 @@ export const SceneViewfinder = React.memo(function SceneViewfinder(props: SceneV
       <PopoverContent side='top' align='center' className='w-max min-w-40 max-w-72 p-1' data-testid='scene-viewfinder-canvas-list'>
         <p className='px-2 py-1.5 text-xs font-medium text-muted-foreground'>{t('spaces.threeD.viewfinder.canvasListTitle')}</p>
         {canvases.length === 0 ? <p className='px-2 py-1.5 text-xs text-muted-foreground'>{t('spaces.threeD.viewfinder.noCanvas')}</p>
-          : canvases.map((canvas) => <Button key={canvas.id} variant='ghost' size='menu-item' className='w-full justify-start truncate' onClick={() => toCanvas(canvas)}>{canvas.name}</Button>)}
+          : canvases.map((canvas) => <Button key={canvas.id} variant='ghost' size='menu-item' className='w-full justify-start' onClick={() => toCanvas(canvas)}><span dir='auto' className='truncate'>{canvas.name}</span></Button>)}
       </PopoverContent>
     </Popover>
   </>;

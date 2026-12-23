@@ -313,7 +313,7 @@ export function StudioAccountMenu(): React.JSX.Element {
               {personalStudio === null ? null : (
               // The handle is how other people find this account, so it is
               // worth being able to read off without going anywhere.
-                <span className='truncate text-xs font-normal text-muted-foreground'>
+                <span dir='ltr' className='truncate text-xs font-normal text-muted-foreground'>
                 @{personalStudio.slug}
                 </span>
               )}

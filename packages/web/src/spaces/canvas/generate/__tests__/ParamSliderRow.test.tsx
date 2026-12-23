@@ -139,12 +139,12 @@ describe('ParamSliderRow', () => {
   it('places each stop word at the value it names, pinning only the ends of the range', () => {
     row({});
     const at = (value: number): HTMLElement => screen.getByTestId(`generate-param-horizontal_angle-stop-${value}`);
-    expect(at(0).style.left).toBe('0%');
+    expect(at(0).style.insetInlineStart).toBe('0%');
     expect(at(0).dataset.edge).toBe('start');
-    expect(parseFloat(at(90).style.left)).toBeCloseTo((90 / 315) * 100, 3);
+    expect(parseFloat(at(90).style.insetInlineStart)).toBeCloseTo((90 / 315) * 100, 3);
     expect(at(90).dataset.edge).toBeUndefined();
     // 270 is not the range's end (315 is), so it is centred on its value.
-    expect(parseFloat(at(270).style.left)).toBeCloseTo((270 / 315) * 100, 3);
+    expect(parseFloat(at(270).style.insetInlineStart)).toBeCloseTo((270 / 315) * 100, 3);
     expect(at(270).dataset.edge).toBeUndefined();
   });
 
@@ -168,8 +168,25 @@ describe('ParamSliderRow', () => {
         className={undefined}
       />,
     );
-    expect(screen.getByTestId('generate-param-distance-stop-2').dataset.edge).toBe('end');
-    expect(parseFloat(screen.getByTestId('generate-param-distance-stop-1').style.left)).toBeCloseTo(50, 3);
+    const end = screen.getByTestId('generate-param-distance-stop-2');
+    expect(end.dataset.edge).toBe('end');
+    expect(Number.parseFloat(end.style.insetInlineEnd)).toBe(0);
+    expect(end.style.insetInlineStart).toBeFalsy();
+    expect(parseFloat(screen.getByTestId('generate-param-distance-stop-1').style.insetInlineStart)).toBeCloseTo(50, 3);
+  });
+
+  // The slider itself is mirrored right to left, so its words count from the start of the row like it does, and a
+  // centred word is pulled back towards that start.
+  it('names no side of the screen, and centres a middle word both ways (inner#2466)', () => {
+    row({});
+    for (const { value } of AZIMUTH_STOPS) {
+      const word = screen.getByTestId(`generate-param-horizontal_angle-stop-${value}`);
+      expect([word.style.left, word.style.right], String(value)).toEqual(['', '']);
+    }
+    expect(screen.getByTestId('generate-param-horizontal_angle-stop-90')).toHaveClass('-translate-x-1/2', 'rtl:translate-x-1/2');
+    const first = screen.getByTestId('generate-param-horizontal_angle-stop-0');
+    expect(first).not.toHaveClass('-translate-x-1/2');
+    expect(first).not.toHaveClass('rtl:translate-x-1/2');
   });
 
   it('sets the value reading apart from the text around it (inner#2466)', () => {

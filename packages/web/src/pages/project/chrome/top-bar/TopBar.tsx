@@ -189,7 +189,7 @@ export function TopBar({
         </div>
         <div
           className='flex items-center'
-          style={{ gap: 'var(--space-2)', marginLeft: 'var(--space-3)' }}
+          style={{ gap: 'var(--space-2)', marginInlineStart: 'var(--space-3)' }}
           data-testid='topbar-group-icon-only'
         >
           {/* Share is an owner-only affordance (B model — hidden, not

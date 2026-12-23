@@ -197,7 +197,7 @@ function CameraWheel({
       >
         <ChevronUp className='h-4 w-4' aria-hidden='true' />
       </Button>
-      <span className='h-[18px] max-w-full truncate text-2xs text-muted-foreground'>{prevLabel}</span>
+      <span className='h-[18px] max-w-full truncate text-2xs text-muted-foreground'><bdi>{prevLabel}</bdi></span>
       <div className='my-0.5 flex min-h-[112px] w-full flex-col items-center justify-center gap-2 rounded-content-sm border border-border bg-card px-2 py-3'>
         <span className='text-xs text-muted-foreground'>{cap}</span>
         {/* Fixed-height glyph box so every column's cap sits on the same
@@ -207,7 +207,7 @@ function CameraWheel({
           <Glyph glyph={glyph} value={value ?? ''} />
         </div>
       </div>
-      <span className='h-[18px] max-w-full truncate text-2xs text-muted-foreground'>{nextLabel}</span>
+      <span className='h-[18px] max-w-full truncate text-2xs text-muted-foreground'><bdi>{nextLabel}</bdi></span>
       <Button
         type='button'
         variant={null}
@@ -219,7 +219,7 @@ function CameraWheel({
       >
         <ChevronDown className='h-4 w-4' aria-hidden='true' />
       </Button>
-      <span className='mt-1.5 min-h-[16px] max-w-full truncate text-center text-xs text-foreground'>{nameLabel}</span>
+      <span className='mt-1.5 min-h-[16px] max-w-full truncate text-center text-xs text-foreground'><bdi>{nameLabel}</bdi></span>
     </div>
   );
 }

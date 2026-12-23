@@ -6,6 +6,7 @@ import { render, screen } from '@testing-library/react';
 
 import { CollaboratorNamesProvider } from '@web/features/collab-editor/collaborator-names-context';
 import type { CollaboratorNames } from '@web/features/collab-editor/use-collaborator-names';
+import { setLocale } from '@breatic/shared';
 import { NodeOccupantTags } from '@web/spaces/canvas/nodes/_shared/NodeOccupantTags';
 
 /**
@@ -65,6 +66,15 @@ describe('NodeOccupantTags', () => {
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.queryByText('Carol')).not.toBeInTheDocument();
     expect(screen.getByTestId('node-occupant-overflow')).toHaveTextContent('+2');
+  });
+
+  it('keeps the plus before the count above a group in Arabic, whose row runs right to left (inner#2466)', () => {
+    setLocale('ar');
+    renderTags(['u1', 'u2', 'u3'], { u1: 'Alice', u2: 'Bob', u3: 'Carol' });
+    const badge = screen.getByTestId('node-occupant-overflow');
+    // Either the count runs left to right by itself, or a mark before the plus says so.
+    const apart = [badge, ...badge.querySelectorAll('*')].some((one) => one.matches('bdi, [dir="ltr"]') && one.textContent === '+1');
+    expect(apart || /[\u200E\u2066\u2068]\+1/.test(badge.textContent ?? '')).toBe(true);
   });
 
   it('counts only the people it left out', () => {
@@ -165,7 +175,7 @@ describe('NodeOccupantTags', () => {
     renderTags(['u1'], { u1: 'Alice' });
 
     expect(screen.getByTestId('node-occupant-tags')).toHaveStyle({
-      paddingLeft: '4px',
+      paddingInlineStart: '4px',
     });
   });
 

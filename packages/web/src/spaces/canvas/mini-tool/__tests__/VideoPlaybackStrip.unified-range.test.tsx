@@ -9,6 +9,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setLocale, t } from '@breatic/shared';
 import { PlaybackStrip } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { RightToLeftRoot, directionAt, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
@@ -87,6 +88,14 @@ describe('PlaybackStrip on a right-to-left page', () => {
     const span = { ...sliderRuns(screen.getByTestId('video-playback-track')), marks: directionAt(screen.getByTestId('mark')) };
     rerender(<PlaybackStrip background={null} duration={10} presentedTime={0} />);
     expect({ ...span, times: directionAt(screen.getByTestId('video-playback-times')) }).toEqual({ dir: 'ltr', from: 'left', marks: 'ltr', times: 'ltr' });
+  });
+
+  it('keeps the time after an Arabic word together with its unit (inner#2466)', () => {
+    setLocale('ar');
+    const { rerender } = render(<PlaybackStrip background={null} duration={10} presentedTime={1.25} />);
+    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent(`${t('canvas.miniTool.videoUI.playhead')} · \u20681.25 s\u2069`);
+    rerender(<PlaybackStrip background={null} duration={10} presentedTime={1.25} range={{ start: 2, end: 6 }} rangeLabel='المدة' />);
+    expect.soft(screen.getByTestId('video-playback-times')).toHaveTextContent('المدة · \u20684.00 s\u2069');
   });
 });
 

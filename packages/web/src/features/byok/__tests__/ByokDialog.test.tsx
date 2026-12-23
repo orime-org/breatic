@@ -956,6 +956,18 @@ describe('ByokDialog', () => {
       expect(within(dialog).queryByTestId('byok-model-seedream-5')).toBeNull();
     });
 
+    // The box takes its direction from what is typed in it, so a margin by the line's start or end on it would change
+    // sides with the first letter: the row holds it at its end instead.
+    it('keeps the search box at the end of its row whatever is typed in it (inner#2466)', async () => {
+      const user = userEvent.setup();
+      const dialog = await mount();
+      await openModels(user, dialog);
+      const search = await within(dialog).findByPlaceholderText('Search models');
+      expect([...search.classList].filter((name) => /^-?m[sexlr]?-/.test(name))).toEqual([]);
+      expect(search.parentElement).toHaveClass('flex', 'justify-between');
+      expect(search.parentElement!.children).toHaveLength(2);
+    });
+
     it.each(CASE_SEARCHES)('ignores case as the interface language %s does: typing %s', async (locale, typed, found) => {
       const user = userEvent.setup();
       const choices = Object.fromEntries(CASE_NAMES.map((name) => [name, ['wavespeed']]));

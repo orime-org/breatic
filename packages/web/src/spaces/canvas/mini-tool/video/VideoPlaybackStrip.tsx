@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { getLocale, isolate } from '@breatic/shared';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
@@ -85,13 +86,13 @@ export interface VideoPlaybackStripProps extends Omit<PlaybackStripProps, 'backg
 const DRAG_RANGE_MIN_PX = 4;
 
 /**
- * Seconds as the strip's labels write them.
+ * Seconds as the strip's labels write them, the unit kept with its number.
  * @param seconds - The time.
  * @returns The label.
  * @throws {never} Never.
  */
 export function secondsLabel(seconds: number): string {
-  return `${Math.max(0, seconds).toFixed(2)} s`;
+  return isolate(`${Math.max(0, seconds).toFixed(2)} s`, getLocale());
 }
 
 /**

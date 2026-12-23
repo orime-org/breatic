@@ -69,7 +69,7 @@ export function NodeOccupantTags({
     <div
       data-testid='node-occupant-tags'
       className='pointer-events-none absolute bottom-full inset-s-0 flex items-center gap-1 pb-1 select-none'
-      style={{ paddingLeft: `${indentPx}px` }}
+      style={{ paddingInlineStart: `${indentPx}px` }}
     >
       {shown.map((person) => (
         <span
@@ -85,7 +85,7 @@ export function NodeOccupantTags({
           data-testid='node-occupant-overflow'
           className='shrink-0 rounded-content-xs bg-muted-foreground px-[0.3rem] py-[0.1rem] text-2xs font-semibold whitespace-nowrap text-background'
         >
-          {`+${hidden}`}
+          <bdi>{`+${hidden}`}</bdi>
         </span>
       ) : null}
     </div>

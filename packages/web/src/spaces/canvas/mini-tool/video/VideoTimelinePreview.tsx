@@ -380,7 +380,7 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
     {props.transport ? createPortal(<>
       <Button variant='ghost' size='compact' className='w-[var(--btn-compact)] px-0' aria-label={t('canvas.miniTool.videoUI.rewind')} onClick={() => seek(0)} icon={<RotateCcw className='size-3.5' />} />
       <Button variant='outline' size='compact' icon={playing ? <Pause className='size-3.5' /> : <Play className='size-3.5' />} onClick={() => { if (!playing && frame >= end) seek(0); toggle(); }}>{t(playing ? 'canvas.miniTool.videoUI.pause' : 'canvas.miniTool.videoUI.preview')}</Button>
-      <span className='text-xs tabular-nums text-muted-foreground'>{(frame / fps).toFixed(2)} / {(timeline.frameCount / fps).toFixed(2)} s</span>
+      <span className='text-xs tabular-nums text-muted-foreground'><bdi>{(frame / fps).toFixed(2)} / {(timeline.frameCount / fps).toFixed(2)} s</bdi></span>
     </>, props.transport) : null}
   </div>;
 }

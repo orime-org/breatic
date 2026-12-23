@@ -29,7 +29,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import { setLocale } from '@breatic/shared';
+import { INTERFACE_LOCALE_CODES, setLocale, t } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { toast } from '@web/lib/toast';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
@@ -336,5 +336,102 @@ describe('editing the two limits', () => {
     await waitFor(() => expect(spendLimits).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(total).toHaveValue('500');
+  });
+});
+
+// inner#2466: a German reads 1.234,5 where an American reads 1,234.5, and saving a limit nobody touched changed it.
+describe('a limit in the interface language', () => {
+  const CAP = 'studio.container.credits.spendCap';
+
+  /**
+   * Show the section in a language, with u3 holding a limit of their own.
+   * @param locale - The interface language.
+   * @param own - The Studio's total and u3's own limit.
+   * @returns The Studio total's box.
+   */
+  async function showIn(locale: string, own = '2000.000000'): Promise<HTMLElement> {
+    setLocale(locale);
+    put.mockResolvedValue({});
+    spendLimits.mockResolvedValue({
+      ...LIMITS,
+      studioMonthly: own,
+      members: LIMITS.members.map((m) => (m.userId === 'u3' ? { ...m, override: { monthlyCredits: own }, effective: own } : m)),
+    });
+    renderTab(<CreditsTab slug='acme' />);
+    await screen.findByTestId('studio-spend-caps');
+    return screen.getByRole('textbox', { name: t(`${CAP}.studioMonthly`) });
+  }
+
+  /**
+   * Open u3's own-limit dialog.
+   * @returns The dialog.
+   */
+  async function openOwn(): Promise<HTMLElement> {
+    await userEvent.click(screen.getAllByRole('button', { name: t(`${CAP}.override`) })[2]!);
+    return screen.findByRole('dialog');
+  }
+
+  /**
+   * Replace what a box holds.
+   * @param box - The box.
+   * @param text - What the admin types.
+   */
+  async function retype(box: HTMLElement, text: string): Promise<void> {
+    await userEvent.clear(box);
+    await userEvent.type(box, text);
+  }
+
+  const STORED: [string, string][] = [['12.340000', '12.34'], ['25000.000000', '25000'], ['1.500000', '1.5'], ['1234567.890000', '1234567.89']];
+
+  it.each(INTERFACE_LOCALE_CODES.flatMap((locale) => STORED.map(([stored, shown]) => [locale, stored, shown] as const)))(
+    'in %s opens a stored %s as %s, for the Studio and for a person, with nothing to save', async (locale, stored, shown) => {
+      expect(await showIn(locale, stored)).toHaveValue(shown);
+      expect(screen.getByRole('button', { name: t(`${CAP}.save`) })).toBeDisabled();
+      expect(within(await openOwn()).getByRole('textbox')).toHaveValue(shown);
+    });
+
+  it.each([['12.340000', 12.34], ['25000.000000', 25000], ['1.500000', 1.5]] as const)('in German saves a person\'s untouched %s as %d', async (stored, credits) => {
+    await showIn('de', stored);
+    await userEvent.click(within(await openOwn()).getByRole('button', { name: t(`${CAP}.save`) }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.lastCall?.[0]).toBe('/studio/acme/members/u3/spend-limit');
+    expect(Object.values(put.mock.lastCall?.[1] as object)).toEqual([credits]);
+  });
+
+  const TYPED: [string, string, number][] = [
+    ['de', '25.000', 25000], ['de', '1.234,5', 1234.5], ['de', '12.34', 12.34], ['de', '12,5', 12.5], ['de', '1.000.000,25', 1000000.25], ['de', '1234,56', 1234.56], ['de', '7', 7],
+    ['es', '25.000', 25000], ['es', '12,5', 12.5], ['pt-BR', '1.234,5', 1234.5], ['tr', '1.234,5', 1234.5],
+    ['fr', '25 000', 25000], ['fr', '25\u00a0000', 25000], ['fr', '1\u202f234,5', 1234.5], ['fr', '12.34', 12.34],
+    ['ru', '25 000', 25000], ['ru', '1\u00a0234,56', 1234.56], ['uk', '25\u202f000', 25000], ['uk', '12,5', 12.5],
+    ['en', '1,234.5', 1234.5], ['en', '25,000', 25000], ['ar', '1,234.5', 1234.5], ['th', '1,234.5', 1234.5],
+  ];
+
+  it.each(TYPED)('in %s takes %j for the Studio as %d', async (locale, text, credits) => {
+    await retype(await showIn(locale), text);
+    await userEvent.click(screen.getByRole('button', { name: t(`${CAP}.save`) }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/studio/acme/spend-limits', { studioMonthly: credits, memberDefault: 300 }));
+  });
+
+  it.each(TYPED.filter(([locale]) => locale === 'de' || locale === 'fr' || locale === 'en'))('in %s takes %j for a person as %d', async (locale, text, credits) => {
+    await showIn(locale);
+    const dialog = await openOwn();
+    await retype(within(dialog).getByRole('textbox'), text);
+    await userEvent.click(within(dialog).getByRole('button', { name: t(`${CAP}.save`) }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(Object.values(put.mock.lastCall?.[1] as object)).toEqual([credits]);
+  });
+
+  it.each([
+    // The other language's group mark, a wrong group, more than two decimals, two decimal marks, words.
+    ['en', '1,5'], ['en', '12,34'], ['zh-CN', '1,5'], ['ar', '1,5'], ['th', '12,5'],
+    ['de', '1,234.5'], ['de', '12,345'], ['de', '1.23.4'], ['de', '1.2345'], ['de', '1,2,3'], ['de', '25 000'], ['de', '-1'], ['de', '1e3'],
+    ['fr', '25 00'], ['fr', '12,345'], ['fr', '1.234,5'], ['ru', '1 23'],
+  ])('in %s refuses %j and sends nothing', async (locale, text) => {
+    await retype(await showIn(locale), text);
+    const save = screen.getByRole('button', { name: t(`${CAP}.save`) });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(save);
+    expect(put).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledTimes(1);
   });
 });

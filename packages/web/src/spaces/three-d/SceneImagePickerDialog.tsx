@@ -100,7 +100,7 @@ function PickerBody({ projectId, onOpenChange, onPick, onPickFile }: Omit<SceneI
             onClick={() => { onPick({ assetId: image.assetId, url: image.fileUrl, displayName: image.displayName }); onOpenChange(false); }}
             className='flex min-w-0 flex-col gap-1 rounded-chrome p-1.5 text-start text-xs hover-enabled:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'>
             <img src={image.fileUrl} alt='' className='aspect-square w-full rounded-content-xs object-cover' />
-            <span className='w-full truncate leading-normal'>{image.displayName || t('spaces.threeD.picker.unnamed')}</span>
+            <span dir='auto' className='w-full truncate leading-normal'>{image.displayName || t('spaces.threeD.picker.unnamed')}</span>
           </Button>)}
         </div>
         {list.hasNextPage ? <Button type='button' variant='outline' size='compact' className='self-center' data-testid='scene-image-picker-more' loading={list.isFetchingNextPage} onClick={more}>

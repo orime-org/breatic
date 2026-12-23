@@ -74,6 +74,13 @@ describe('SceneImagePickerDialog (inner#1691 design 7.2)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts each image\'s name in its own direction (inner#2466)', async () => {
+    api.get.mockResolvedValue({ items: [projectImage('a1', 'lamp-from-the-front.png')], nextCursor: null });
+    renderPicker();
+    expect((await screen.findByText('lamp-from-the-front.png')).closest('.truncate')).toHaveAttribute('dir', 'auto');
+  });
+
   it('shows the list loading until the first page arrives', async () => {
     const page = Promise.withResolvers<unknown>();
     api.get.mockReturnValue(page.promise);

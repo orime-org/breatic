@@ -11,6 +11,7 @@ import {
   Scan,
   Undo2,
 } from 'lucide-react';
+import { getLocale } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
@@ -21,6 +22,7 @@ import {
 } from '@web/components/ui/popover';
 import { CANVAS_MAX_ZOOM, CANVAS_MIN_ZOOM } from '@web/lib/canvas-zoom';
 import { cn } from '@web/lib/utils';
+import { parseDecimal } from '@web/lib/parse-decimal';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { useTranslation } from '@web/i18n/use-translation';
 
@@ -152,7 +154,7 @@ export function ViewportToolbar({
           onClick={onUndo}
           disabled={!canUndo}
         >
-          <Undo2 className='h-3.5 w-3.5' />
+          <Undo2 className='h-3.5 w-3.5 rtl:-scale-x-100' />
         </VtButton>
         <VtButton
           aria-label={t('viewportToolbar.redo')}
@@ -160,7 +162,7 @@ export function ViewportToolbar({
           onClick={onRedo}
           disabled={!canRedo}
         >
-          <Redo2 className='h-3.5 w-3.5' />
+          <Redo2 className='h-3.5 w-3.5 rtl:-scale-x-100' />
         </VtButton>
       </Group>
       <Group>
@@ -358,8 +360,8 @@ function ZoomMenu({ zoom, onZoomChange }: ZoomMenuProps): React.JSX.Element {
    * closes the popover when the input is not a positive number.
    */
   const applyDraft = (): void => {
-    const parsed = Number.parseFloat(draft.replace('%', '').trim());
-    if (Number.isFinite(parsed) && parsed > 0) {
+    const parsed = parseDecimal(draft.replace('%', ''), getLocale());
+    if (parsed !== null && Number.isFinite(parsed) && parsed > 0) {
       apply(parsed / 100);
     } else {
       setOpen(false);

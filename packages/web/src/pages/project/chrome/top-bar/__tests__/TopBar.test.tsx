@@ -79,6 +79,13 @@ function setup(overrides: Partial<Parameters<typeof TopBar>[0]> = {}) {
 }
 
 describe('TopBar', () => {
+  it('keeps the icon group off the credits before it, whichever way the bar runs (inner#2466)', () => {
+    setup();
+    const group = screen.getByTestId('topbar-group-icon-only');
+    expect(group.style.marginInlineStart).toBe('var(--space-3)');
+    expect([group.style.marginLeft, group.style.marginRight]).toEqual(['', '']);
+  });
+
   it('balances the rule along its bottom, as every 40px bar does', () => {
     setup();
     const bar = screen.getByTestId('top-bar');

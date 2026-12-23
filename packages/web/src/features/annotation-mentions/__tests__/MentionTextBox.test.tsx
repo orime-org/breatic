@@ -12,7 +12,7 @@ import * as React from 'react';
 
 import { mentionMarkdown, setLocale } from '@breatic/shared';
 import { MentionTextBox } from '@web/features/annotation-mentions/MentionTextBox';
-import { MentionRosterProvider } from '@web/features/annotation-mentions/mention-names';
+import { MentionRosterProvider, MentionText } from '@web/features/annotation-mentions/mention-names';
 import type { MentionMember } from '@web/features/annotation-mentions/MentionTextBox';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { ownDirection } from '@web/test-utils/own-direction';
@@ -295,5 +295,31 @@ describe('MentionTextBox — the direction of its words (inner#2466)', () => {
     type(editor, 'and the sound');
     for (const line of ['راجع الإضاءة', 'and the sound']) expect(ownDirection(editor.view.dom, line)).toEqual({ dir: 'auto', from: line });
     expect(onChange).toHaveBeenLastCalledWith('راجع الإضاءة\nand the sound');
+  });
+});
+
+// On an Arabic line a bare `@` before a Latin name lands behind it: `liyiming@`.
+describe('MentionTextBox — the @ of a member (inner#2466)', () => {
+  /**
+   * What a part of the page writes left to right.
+   * @param part - Where to look, itself included.
+   * @returns The text of each left-to-right element.
+   */
+  const leftToRight = (part: Element): (string | null)[] =>
+    [part, ...part.querySelectorAll('*')].filter((one) => one.getAttribute('dir') === 'ltr').map((one) => one.textContent);
+
+  it('stands before the handle in the member list', async () => {
+    const { editor } = await mount();
+    type(editor, '@');
+    await waitFor(() => expect(listed()).toHaveLength(3));
+    expect([...document.querySelectorAll('[data-mention-handle]')].map(leftToRight)).toEqual([['@liyiming'], ['@lixh'], ['@chenmo']]);
+  });
+
+  it('stands before the name on a mention, in the box and in the words shown', async () => {
+    await mount(mentionMarkdown(LI, 'Li Yiming'));
+    render(<MentionText text={mentionMarkdown('44444444-4444-4444-8444-444444444444', 'ليلى')} />);
+    // A display name may be Arabic: the `@` stands before the name's own first letter.
+    const chips = [...document.querySelectorAll('[data-annotation-mention] [dir="auto"]')];
+    expect(chips.map((one) => one.textContent)).toEqual(['@Li Yiming', '@ليلى']);
   });
 });

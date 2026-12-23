@@ -14,6 +14,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { DesktopBridge, DesktopDownloadList } from '@breatic/shared';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { DownloadPanel } from '@web/features/desktop-downloads/DownloadPanel';
 import { DownloadPanelAnchor } from '@web/features/desktop-downloads/DownloadPanelAnchor';
 import { changeLocale } from '@web/i18n/locale-bootstrap';
@@ -73,6 +74,16 @@ afterEach(() => {
 });
 
 describe('DownloadPanel', () => {
+  it.each([
+    ['of a known total', running, '\u206810 MiB\u2069 / \u206886 MiB\u2069'],
+    ['with no known total', { ...running, total: 0 }, '\u206810 MiB\u2069'],
+  ])('keeps each size %s together on an Arabic line (inner#2466)', async (_, item, sizes) => {
+    await changeLocale('ar');
+    inClient({ open: true, items: [item] });
+    renderWithTooltips(<DownloadPanel />);
+    expect((await screen.findByText('clip.mp4')).closest('li')).toHaveTextContent(sizes);
+  });
+
   it('renders nothing in a browser', () => {
     const { container } = renderWithTooltips(<DownloadPanel />);
     expect(container).toBeEmptyDOMElement();
@@ -290,6 +301,44 @@ describe('DownloadPanel position', () => {
     expect(panel().style.left).toBe('420px');
     view.rerender(<div>{null}<DownloadPanel /></div>);
     expect(panel().style.left).toBe('12px');
+  });
+
+  describe('in Arabic, where the rail and the menu stand at the right (inner#2466)', () => {
+    /**
+     * Shows the panel in Arabic, beside an anchor or on a page without one.
+     * @param anchorAt - Where the anchor is, from the window's left.
+     */
+    const showInArabic = async (anchorAt?: number): Promise<void> => {
+      await changeLocale('ar');
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return { left: this.hasAttribute('data-download-panel-anchor') ? anchorAt : 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      });
+      inClient({ open: true, items: [done] });
+      renderWithTooltips(<DirectionRegion dir='interface'>{anchorAt === undefined ? null : <DownloadPanelAnchor />}<DownloadPanel /></DirectionRegion>);
+      await screen.findByText('still.png');
+    };
+
+    it('puts its right edge at the page anchor, clear of the rail', async () => {
+      await showInArabic(948);
+      expect(panel().style.left).toBe(`${948 - 320}px`);
+      expect(panel().style.bottom).toBe('12px');
+    });
+
+    it('sits 12px from the bottom-right corner on a page without an anchor', async () => {
+      await showInArabic();
+      expect(panel().style.left).toBe(`${1200 - 12 - 320}px`);
+    });
+
+    it('is held inside the window when the anchor leaves no room for it', async () => {
+      await showInArabic(200);
+      expect(panel().style.left).toBe('0px');
+    });
+
+    it('opens where the user left it, the place not mirrored', async () => {
+      vi.spyOn(preferences, 'readUserPreferences').mockReturnValue({ ...preferences.DEFAULT_USER_PREFERENCES, downloadPanelPosition: { left: 500, bottom: 40 } });
+      await showInArabic(948);
+      expect(panel().style.left).toBe('500px');
+    });
   });
 
   it('moves to the right of the canvas menu when the anchor offset changes', async () => {

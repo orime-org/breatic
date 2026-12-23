@@ -119,12 +119,12 @@ describe('the holders reaching a node', () => {
     // whichever of the two it was not tuned for, so each mount passes its own
     // inset and both are read back here.
     renderNode('image', ['u1'], { u1: 'Alice' });
-    expect(screen.getByTestId('node-occupant-tags').style.paddingLeft).toBe('4px');
+    expect(screen.getByTestId('node-occupant-tags').style.paddingInlineStart).toBe('4px');
 
     cleanup();
 
     renderNode('group', ['u1'], { u1: 'Alice' });
-    expect(screen.getByTestId('node-occupant-tags').style.paddingLeft).toBe('0px');
+    expect(screen.getByTestId('node-occupant-tags').style.paddingInlineStart).toBe('0px');
   });
 
   it('keeps the tags inside the name anchor, not on the render root', () => {

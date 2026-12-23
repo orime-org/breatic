@@ -26,7 +26,7 @@ import {
 import { paramValues } from '@breatic/shared';
 import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate-tools';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
-import { modelControls, optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
+import { modelControls, optionLabel, ownControlSummary, valuesLine } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { SecondPanelFrame, SecondPanelRow, useSecondPanelSide } from '@web/spaces/canvas/generate/second-panel';
 
@@ -122,14 +122,12 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
   // A model with none of the shared two still has its own controls to open.
   // The pill reads in the popover's order, top to bottom.
   const label =
-    [
+    valuesLine([
       value.resolution === undefined ? undefined : optionLabel(resolutionSpec, value.resolution),
       value.aspect_ratio === undefined ? undefined : optionLabel({}, value.aspect_ratio),
       ...ownControlSummary(model, mode, value, (name) => t(`canvas.generatePanel.param.${name}`)),
       cameraSupported && cameraOn ? t('canvas.generatePanel.camera') : undefined,
-    ]
-      .filter(Boolean)
-      .join(' · ') || t('canvas.generatePanel.imageParams');
+    ]) || t('canvas.generatePanel.imageParams');
   const onSelectRatio = React.useCallback(
     (v: string | number) => onChange({ aspect_ratio: String(v) }),
     [onChange],

@@ -11,7 +11,7 @@ import type { Member } from '@web/data/api/members';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
 import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 const toastMock = vi.hoisted(() => ({ info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast: toastMock }));
@@ -58,6 +58,28 @@ describe('MembersStack', () => {
     expect(
       screen.getByRole('button', { name: /Project members \(3\)/i }),
     ).toBeInTheDocument();
+  });
+
+  // Each avatar after the first is pulled back over the one before it in the line, which right to left is at its right.
+  it('overlaps the avatars along the line, whichever way it runs (inner#2466)', () => {
+    render(<MembersStack members={MEMBERS} />);
+    const stack = screen.getByTestId('members-trigger').firstElementChild as HTMLElement;
+    const items = [...stack.children] as HTMLElement[];
+    expect(items).toHaveLength(3);
+    expect(stack.style.marginInlineEnd).toBe('-4px');
+    expect(Number.parseFloat(items[0]!.style.marginInlineStart)).toBe(0);
+    expect(items.slice(1).map((item) => item.style.marginInlineStart)).toEqual(['-4px', '-4px']);
+    for (const element of [stack, ...items]) expect([element.style.marginLeft, element.style.marginRight]).toEqual(['', '']);
+  });
+
+  it('keeps the plus before the count of the members not drawn, in Arabic too (inner#2466)', () => {
+    setLocale('ar');
+    render(<MembersStack members={MEMBERS} />);
+    const stack = screen.getByTestId('members-trigger');
+    expect(stack).toHaveTextContent(/\+1/);
+    // Either the count runs left to right by itself, or a mark before the plus says so.
+    const apart = [...stack.querySelectorAll('bdi, [dir="ltr"]')].some((one) => one.textContent === '+1');
+    expect(apart || /[\u200E\u2066\u2068]\+1/.test(stack.textContent ?? '')).toBe(true);
   });
 
   it('opens a popover with one row per member it was given', async () => {

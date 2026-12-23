@@ -111,6 +111,15 @@ describe('NodeHistoryRow (#1619)', () => {
     expect(screen.getByText('3.46')).toBeInTheDocument();
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it.each([
+    ['the uploaded file', { entryType: 'upload' as const, metadata: { filename: 'holiday-in-lisbon.mp4' } }, 'holiday-in-lisbon.mp4'],
+    ['the words of a snapshot', { entryType: 'snapshot' as const, content: 'Before the client call' }, 'Before the client call'],
+  ])('cuts %s in its own direction (inner#2466)', (_, over, name) => {
+    renderRow(entry({ status: 'success', errorMessage: null, ...over }));
+    expect(screen.getByText(name).closest('.truncate')).toHaveAttribute('dir', 'auto');
+  });
+
   // inner#1743: delivered before its upstream billed it, the run shows what is known so far.
   it('marks a generation still being billed, its known part as a lower bound', () => {
     renderRow(entry({ status: 'success', errorMessage: null, metadata: { credits: 12.5, billing: 'pending' } }));

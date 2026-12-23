@@ -135,6 +135,14 @@ describe('TaskRow', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(long);
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts what the task acted on and its starter in their own direction (inner#2466)', () => {
+    renderRow({}, {}, { 'u-1': 'Alexandra Montgomery-Smith' });
+    for (const name of ['holiday.mp4', 'Alexandra Montgomery-Smith']) {
+      expect(screen.getByText(name).closest('.truncate'), name).toHaveAttribute('dir', 'auto');
+    }
+  });
+
   // inner#1968 visual round 3: what the task acted on takes its width before the starter.
   it('lets the starter give way before what the task acted on', () => {
     renderRow({}, {}, { 'u-1': 'alexandria-montgomery-fitzwilliam-the-third' });

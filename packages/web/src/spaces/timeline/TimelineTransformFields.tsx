@@ -3,13 +3,14 @@
 
 import * as React from 'react';
 import {
-  TIMELINE_LAYER_TRANSFORM_LIMITS, normalizeTimelineLayerTransform, sameTimelineLayerTransform, type TimelineLayerTransform,
+  TIMELINE_LAYER_TRANSFORM_LIMITS, getLocale, normalizeTimelineLayerTransform, sameTimelineLayerTransform, type TimelineLayerTransform,
 } from '@breatic/shared';
 
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
 import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
+import { parseDecimal } from '@web/lib/parse-decimal';
 import { shownTransformValue, timelineTransformValues, type TimelineTransformField as Field, type TimelineTransformValues } from '@web/spaces/timeline/timeline-transform-values';
 
 /** One clip's position, scale and rotation. */
@@ -33,7 +34,6 @@ const FIELDS: ReadonlyArray<{ field: Field; testId: string; label: string }> = [
   { field: 'rotation', testId: 'timeline-clip-rotation', label: 'timeline.edit.rotation' },
 ];
 const LABEL = 'text-xs text-muted-foreground';
-const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)$/;
 const { scale } = TIMELINE_LAYER_TRANSFORM_LIMITS;
 
 /**
@@ -45,10 +45,8 @@ const { scale } = TIMELINE_LAYER_TRANSFORM_LIMITS;
  * @throws {never} Never.
  */
 function parsedOf(field: Field, text: string): number | null {
-  const trimmed = text.trim();
-  if (!DECIMAL.test(trimmed)) return null;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value)) return null;
+  const value = parseDecimal(text, getLocale());
+  if (value === null || !Number.isFinite(value)) return null;
   if (field === 'scaleX' || field === 'scaleY') {
     const ratio = value / 100;
     return ratio < scale.min || ratio > scale.max ? null : ratio;

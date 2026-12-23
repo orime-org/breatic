@@ -208,14 +208,15 @@ export const VoiceList = React.memo(function VoiceList({
                       onClick={() => onPick(voice)}
                     >
                       <span className='flex min-w-0 flex-1 flex-col items-start'>
-                        <span className='w-full truncate text-start'>
+                        <span dir='auto' className='w-full truncate'>
                           {voice.name}
                         </span>
                         {voice.description !== undefined && (
                           // Muted text on the chosen or hovered fill falls under 4.5:1.
                           <span
+                            dir='auto'
                             className={cn(
-                              'w-full truncate text-start text-xs',
+                              'w-full truncate text-xs',
                               chosen ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground',
                             )}
                           >

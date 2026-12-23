@@ -245,6 +245,15 @@ describe('StudioAccountMenu', () => {
     expect(name.className).toContain('text-foreground');
   });
 
+  it('writes the handle left to right with its @ at the front, whatever the interface language (inner#2466)', async () => {
+    const user = userEvent.setup();
+    useCurrentUserStore.getState().setUser(ALEX);
+    setup();
+    await openMenu(user);
+    const leftToRight = [...screen.getByRole('menu').querySelectorAll('[dir="ltr"]')].map((one) => one.textContent);
+    expect(leftToRight).toContain('@alex');
+  });
+
   it('lists the account entries settings first, then membership, then credits', async () => {
     // The order reads from the account outwards: who you are, what you are on,
     // what you have. Nothing enforced it before, so the entries had drifted

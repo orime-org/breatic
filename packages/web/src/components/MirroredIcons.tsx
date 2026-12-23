@@ -7,27 +7,33 @@
  * place carries `rtl:-scale-x-100` itself.
  */
 
-import { IndentDecrease, IndentIncrease, LogOut, Undo2, type LucideProps } from 'lucide-react';
+import { IndentDecrease, IndentIncrease, LogOut, Redo2, Undo2, type LucideIcon, type LucideProps } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '@web/lib/utils';
 
-/** Leaving a Project or the account. */
-export const MirroredLogOut = React.forwardRef<SVGSVGElement, LucideProps>(function MirroredLogOut({ className, ...props }, ref) {
-  return <LogOut ref={ref} className={cn('rtl:-scale-x-100', className)} {...props} />;
-});
+/**
+ * An icon that turns over where the interface runs right to left.
+ * @param Icon - The icon.
+ * @returns The icon to hand on.
+ */
+function mirrored(Icon: LucideIcon): LucideIcon {
+  return React.forwardRef<SVGSVGElement, LucideProps>(function MirroredIcon({ className, ...props }, ref) {
+    return <Icon ref={ref} className={cn('rtl:-scale-x-100', className)} {...props} />;
+  });
+}
 
-/** Giving something back. */
-export const MirroredUndo2 = React.forwardRef<SVGSVGElement, LucideProps>(function MirroredUndo2({ className, ...props }, ref) {
-  return <Undo2 ref={ref} className={cn('rtl:-scale-x-100', className)} {...props} />;
-});
+/** Leaving a Project or the account. */
+export const MirroredLogOut = mirrored(LogOut);
+
+/** Undoing a change, or giving something back. */
+export const MirroredUndo2 = mirrored(Undo2);
+
+/** Doing an undone change again. */
+export const MirroredRedo2 = mirrored(Redo2);
 
 /** Moving a block one level in. */
-export const MirroredIndentIncrease = React.forwardRef<SVGSVGElement, LucideProps>(function MirroredIndentIncrease({ className, ...props }, ref) {
-  return <IndentIncrease ref={ref} className={cn('rtl:-scale-x-100', className)} {...props} />;
-});
+export const MirroredIndentIncrease = mirrored(IndentIncrease);
 
 /** Moving a block one level out. */
-export const MirroredIndentDecrease = React.forwardRef<SVGSVGElement, LucideProps>(function MirroredIndentDecrease({ className, ...props }, ref) {
-  return <IndentDecrease ref={ref} className={cn('rtl:-scale-x-100', className)} {...props} />;
-});
+export const MirroredIndentDecrease = mirrored(IndentDecrease);

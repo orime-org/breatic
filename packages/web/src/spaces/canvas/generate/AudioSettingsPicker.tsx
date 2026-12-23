@@ -29,7 +29,7 @@ import { PARAMS_PILL_CLASS, ToolTip } from '@web/spaces/canvas/generate/generate
 import { fixedEntries } from '@web/spaces/canvas/generate/fixed-entries';
 import { speakerColour } from '@web/spaces/canvas/generate/dialogue-line';
 import { ItemsEditor } from '@web/spaces/canvas/generate/ItemsEditor';
-import { modelControls, ownControlSummary, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
+import { modelControls, ownControlSummary, valuesLine, type ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { OptionList } from '@web/spaces/canvas/generate/OptionList';
 import { ParamOptionGroup } from '@web/spaces/canvas/generate/ParamOptionGroup';
@@ -230,9 +230,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
    */
   const rowValue = (row: SettingsRow): string => {
     if (row.kind === 'speaker') {
-      return [speakerText(row.index, nameField), voiceDisplayName(voice.list.voices, speakerText(row.index, voiceField))]
-        .filter((part) => part !== '')
-        .join(' · ');
+      return valuesLine([speakerText(row.index, nameField), voiceDisplayName(voice.list.voices, speakerText(row.index, voiceField))]);
     }
     if (row.kind === 'voice') {
       return voice.selectedName ?? voice.selectedId ?? t('canvas.generatePanel.voicePlaceholder');
@@ -243,7 +241,7 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
     }
     const entries = Array.isArray(value[row.name]) ? (value[row.name] as Record<string, unknown>[]) : [];
     return entries
-      .map((entry) => Object.values(entry).filter((v) => typeof v === 'string' && v !== '').join(' · '))
+      .map((entry) => valuesLine(Object.values(entry).filter((v) => typeof v === 'string')))
       .filter((line) => line !== '')
       .join(', ');
   };
@@ -268,16 +266,14 @@ export const AudioSettingsPicker = React.memo(function AudioSettingsPicker({
 
   // The pill reads in the popover's order: the rows, then the shared speaking
   // controls, then the model's own controls set in place.
-  const summary = [
+  const summary = valuesLine([
     ...layout.rows.map(rowSummary),
     ...shared.map((control) => {
       const shown = asNumber(value[control.name]);
       return shown === undefined ? undefined : formatAudioParam(control.name, shown, t);
     }),
     ...ownControlSummary(model, mode, value, (name) => t(`canvas.generatePanel.param.${name}`), inlineOnly),
-  ]
-    .filter((part): part is string => part !== undefined && part !== '')
-    .join(' · ') || t('canvas.generatePanel.audioSettings');
+  ]) || t('canvas.generatePanel.audioSettings');
 
   const hasVoice = voiceParamName(model) !== null;
   const openRow = layout.rows.find((row) => panelKey(row) === panel);

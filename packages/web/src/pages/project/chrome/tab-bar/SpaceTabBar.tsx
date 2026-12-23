@@ -626,8 +626,8 @@ export function SpaceTabBar({
         className='flex shrink-0 items-center border-s border-border'
         style={{
           gap: 'var(--space-2)',
-          paddingLeft: 'var(--space-4)',
-          marginLeft: 'var(--space-2)',
+          paddingInlineStart: 'var(--space-4)',
+          marginInlineStart: 'var(--space-2)',
         }}
         data-testid='space-header-right'
       >

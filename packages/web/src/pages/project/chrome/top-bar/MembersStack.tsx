@@ -150,7 +150,7 @@ export const MembersStack = React.forwardRef<
         >
           <span
             className='inline-flex items-center'
-            style={{ marginRight: '-4px' }}
+            style={{ marginInlineEnd: '-4px' }}
           >
             {visible.map((m, i) => (
               // The stacking offset lives on a wrapper so the avatar itself
@@ -158,7 +158,7 @@ export const MembersStack = React.forwardRef<
               <span
                 key={m.id}
                 className='inline-flex'
-                style={{ marginLeft: i === 0 ? 0 : '-4px', zIndex: 10 - i }}
+                style={{ marginInlineStart: i === 0 ? 0 : '-4px', zIndex: 10 - i }}
               >
                 <StudioAvatar
                   name={m.name}
@@ -172,7 +172,7 @@ export const MembersStack = React.forwardRef<
             {overflow > 0 ? (
               <OverflowChip
                 count={overflow}
-                style={{ marginLeft: '-4px', zIndex: 1 }}
+                style={{ marginInlineStart: '-4px', zIndex: 1 }}
               />
             ) : null}
           </span>
@@ -382,7 +382,7 @@ function OverflowChip({
       className='border border-background bg-muted text-muted-foreground'
     >
       <AvatarFallback className='text-2xs font-semibold'>
-        {`+${count}`}
+        <bdi>{`+${count}`}</bdi>
       </AvatarFallback>
     </Avatar>
   );

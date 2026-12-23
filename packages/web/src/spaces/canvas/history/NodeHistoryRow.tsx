@@ -297,6 +297,7 @@ export const NodeHistoryRow = React.memo(function NodeHistoryRow({
             colorClassName={secondaryText}
           />
           <span
+            dir='auto'
             className={
               'min-w-0 flex-1 truncate text-xs ' +
               (failed ? 'text-status-error' : secondaryText)

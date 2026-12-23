@@ -1222,6 +1222,9 @@ describe('a card that changes nodes already on a canvas (inner#2039 design 5.4)'
       row.querySelector('[data-testid="proposal-change-new"]')?.textContent,
     ]);
     expect(rows).toEqual([['old-style.png', '@Cat']]);
+    // On an Arabic page a bare `@` before a Latin name is drawn behind it, so the two stand apart together (inner#2466).
+    const after = screen.getByTestId('proposal-change-new');
+    expect([after, ...after.querySelectorAll('*')].filter((one) => one.matches('bdi, [dir]')).map((one) => one.textContent)).toContain('@Cat');
   });
 
   it('diffs the words against the mode the node switches to', () => {

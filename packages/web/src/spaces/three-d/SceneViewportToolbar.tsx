@@ -12,7 +12,7 @@ export type ScenePanel = 'properties' | 'objects' | 'tasks' | 'director';
 const COUNT_CAP = 99;
 
 const icons = {
-  undo: <Undo2 className='size-3.5' />, redo: <Redo2 className='size-3.5' />,
+  undo: <Undo2 className='size-3.5 rtl:-scale-x-100' />, redo: <Redo2 className='size-3.5 rtl:-scale-x-100' />,
   properties: <SlidersHorizontal className='size-4' />, objects: <Layers className='size-4' />,
   tasks: <MoreHorizontal className='size-4' />, director: <Clapperboard className='size-4' />, minimap: <PictureInPicture2 className='size-3.5' />,
 };

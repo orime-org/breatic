@@ -25,7 +25,7 @@ import { modelControls } from '@web/spaces/canvas/generate/model-controls';
 import { lockNotice, ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
 import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
 import type { ModelControl } from '@web/spaces/canvas/generate/model-controls';
-import { optionLabel, ownControlSummary } from '@web/spaces/canvas/generate/model-controls';
+import { optionLabel, ownControlSummary, valuesLine } from '@web/spaces/canvas/generate/model-controls';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 
 /** The subset of generate params this picker edits. */
@@ -287,7 +287,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
       : undefined;
   const resolutionLabel = resolutions.length > 0 && value.resolution !== undefined ? optionLabel(resolutionSpec, value.resolution) : undefined;
   // A draft leads the pill, since the popover draws it first; the rest still shows what its final keeps (inner#2410).
-  const label = [
+  const label = valuesLine([
     params[DRAFT] === true ? t(`canvas.generatePanel.param.${DRAFT}`) : undefined,
     ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
     resolutionLabel,
@@ -295,9 +295,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     shots === 'multi' ? shotsMulti : undefined,
     audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
     ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`), isNotDraftControl),
-  ]
-    .filter(Boolean)
-    .join(' · ') || t('canvas.generatePanel.videoParams');
+  ]) || t('canvas.generatePanel.videoParams');
   const sharedShown =
     ratios.length + resolutions.length + durations.length > 0 || shotsShown || audioSupported;
 

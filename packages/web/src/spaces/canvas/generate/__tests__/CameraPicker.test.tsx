@@ -6,6 +6,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
 
 import { CameraPicker } from '@web/spaces/canvas/generate/CameraPicker';
+import { setApart } from '@web/test-utils/own-direction';
 
 /**
  * Builds an image model with the given camera-cluster params.
@@ -101,6 +102,12 @@ describe('CameraPicker — the camera panel the params popover opens (#1788, #22
     );
     expect(screen.getByLabelText('Focal length ▲')).toBeDisabled();
     expect(screen.getByLabelText('Focal length ▼')).not.toBeDisabled();
+  });
+
+  it('sets each focal length on the wheel apart with its unit (inner#2466)', () => {
+    // By itself on an Arabic line, `50 mm` is drawn as `mm 50`.
+    const { container } = render(<CameraPicker model={FULL} value={{ focal_length: 50 }} onChange={() => {}} />);
+    expect(setApart(container)).toEqual(expect.arrayContaining(['35 mm', '50 mm', '85 mm']));
   });
 
   it('the master switch fires onChange with enable_camera (opt-in gate, replaces a × close)', () => {

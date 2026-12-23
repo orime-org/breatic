@@ -99,6 +99,16 @@ describe('SpaceTabBar appearance', () => {
     expect(ownDirection(screen.getByRole('tablist'), 'لوحة القصة')).toEqual({ dir: 'auto', from: 'لوحة القصة' });
   });
 
+  // By the line, not by a side of the screen: right to left the divider is at the right of this group.
+  it('keeps the space of the buttons at the end of the bar on the side of their divider (inner#2466)', () => {
+    setup();
+    const group = screen.getByTestId('space-header-right');
+    expect(group).toHaveClass('border-s');
+    expect(group.style.paddingInlineStart).toBe('var(--space-4)');
+    expect(group.style.marginInlineStart).toBe('var(--space-2)');
+    for (const side of ['paddingLeft', 'paddingRight', 'marginLeft', 'marginRight'] as const) expect(group.style[side], side).toBe('');
+  });
+
   it('gives the close key no width until the tab is pointed at', () => {
     setup();
     const close = screen.getByTestId('space-tab-close-s1');

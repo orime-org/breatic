@@ -5,6 +5,7 @@ import * as React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type * as Thumbnails from '../video/use-video-frame-thumbnails';
+import { setApart } from '@web/test-utils/own-direction';
 import { VideoToolControls } from '../video/VideoToolControls';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 
@@ -28,6 +29,8 @@ describe('the single frame preview (§97 G1; canvas design §4)', () => {
     expect(images[0].getAttribute('src')).toBe('blob:selected-frame');
     // Presented at 0.13 s, the shown frame is round(0.13 × 25) = 3, which starts at 3 / 25 = 0.120 s (frames-split §4.3).
     expect(previews.textContent).toContain('0.120');
+    // On an Arabic page the time and its unit keep their order (inner#2466).
+    expect.soft(setApart(previews)).toEqual(['0.120 s']);
     // Full row width: no ancestor between the image and the preview root is a half-width card.
     const chain: Element[] = [];
     for (let node = images[0].parentElement; node !== null && node !== previews; node = node.parentElement) chain.push(node);

@@ -55,7 +55,7 @@ export function ReferenceRow({ item }: ReferenceRowProps): React.JSX.Element {
           <FallbackIcon className='h-3 w-3' aria-hidden='true' />
         </span>
       )}
-      <span className='truncate'>{item.sourceNodeName || t('canvas.generatePanel.reference')}</span>
+      <span dir='auto' className='truncate'>{item.sourceNodeName || t('canvas.generatePanel.reference')}</span>
     </>
   );
 }

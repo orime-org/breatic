@@ -159,8 +159,7 @@ export function SecondPanelFrame({
       style={{ width: `min(${maxWidth}px, ${WINDOW_SHARE * 100}vw)` }}
       className={cn(
         'absolute bottom-0 rounded-overlay border border-border bg-popover text-popover-foreground shadow-md',
-        // direction:allow -- the side was measured on the window, not by the reading direction
-        onLeft ? 'inset-e-full me-2' : 'inset-s-full ms-2',
+        onLeft ? 'right-full mr-2' : 'left-full ml-2', // direction:allow -- the side was measured on the window
         className,
       )}
     >

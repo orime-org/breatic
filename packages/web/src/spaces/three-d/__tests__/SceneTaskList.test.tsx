@@ -168,6 +168,13 @@ describe('the 3D Space task list (inner#1690)', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(label);
   });
 
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts a row\'s name in its own direction (inner#2466)', async () => {
+    api.listSpaceTasks.mockResolvedValue(listed(row({ id: 'long', label: 'Cathedral interior.glb' })));
+    renderList();
+    expect(within(await rowOf('long')).getByText('Cathedral interior.glb').closest('.truncate')).toHaveAttribute('dir', 'auto');
+  });
+
   it('shows this page\'s own percent and registration for the uploads it sends', async () => {
     api.listSpaceTasks.mockResolvedValue(listed(row({ id: 'mine' }), row({ id: 'registering' })));
     renderList({ uploads: store([{ taskId: 'mine', phase: 'uploading', percent: 42 }, { taskId: 'registering', phase: 'registering' }]) });

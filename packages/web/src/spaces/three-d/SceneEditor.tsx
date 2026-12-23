@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Lock } from 'lucide-react';
 
 import { getLocale, isSceneCamera, isSceneLight, isSceneModelFile, nextDirectorNumber, SCENE_LIGHT_COLOR_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LOOK_MAX_PARTS, SCENE_POSE_MAX_KEYS, type SceneLightType, type SceneObject, type ViewfinderRatio, canEditContent } from '@breatic/shared';
-import { DirectionRegion } from '@web/components/DirectionRegion';
+import { DirectionRegion, useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import type { SpaceTask } from '@web/data/api/scene';
 import { useSceneControls } from '@web/data/api/use-scene-controls';
@@ -100,6 +100,7 @@ export interface SceneEditorProps extends SpaceBodyProps {
 const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole, archived, userId, session, snapshot, connection,
   namedPeers, readObjects, ownsKeyboard, UnlockIcon }: SceneEditorProps): React.JSX.Element {
   const t = useTranslation();
+  const rtl = useInterfaceDirection() === 'rtl';
   const figureName = t('spaces.threeD.figure');
   const boxName = t('spaces.threeD.box');
   const loadingText = t('spaces.threeD.loading');
@@ -771,13 +772,13 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       return;
     }
     const freeOpen = viewfinder.phase !== 'off';
-    const frame = freeOpen ? viewfinder.frame : largestFrame(viewfinderRatioValue(SAVED_CAMERA_FRAME) ?? 1, sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift));
+    const frame = freeOpen ? viewfinder.frame : largestFrame(viewfinderRatioValue(SAVED_CAMERA_FRAME) ?? 1, sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift, rtl));
     if (frame.width <= 0 || frame.height <= 0) return;
     const pose = cameraFromView(view.current, frame, stageSize);
     const ratio = freeOpen ? viewfinder.ratio : SAVED_CAMERA_FRAME;
     session.execute({ type: 'create', objects: [{ ...base, ...pose, frame: ratio,
       ...(ratio === 'Free' ? { freeRatio: clampFreeRatio(frame.width / frame.height) } : {}) } satisfies SceneObject] });
-  }, [session, t, lookCamera, viewfinder, stageSize, rightOpen, chrome.lift]);
+  }, [session, t, lookCamera, viewfinder, stageSize, rightOpen, chrome.lift, rtl]);
   const onSaveView = React.useCallback((): void => { void saveView(); }, [saveView]);
   /**
    * Add a light of one type aimed at the orbit centre (design 3.6); through a camera, or on its still, the centre and
@@ -804,8 +805,8 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     const camera = session.getSnapshot().objects.find((object) => object.id === id);
     if (!camera || !isSceneCamera(camera)) return;
     pilotControl.current?.flush();
-    dispatchViewfinder({ type: 'look', id, view: view.current, frame: largestFrame(cameraFrameRatio(camera), sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift)) });
-  }, [session, stageSize, rightOpen, chrome.lift]);
+    dispatchViewfinder({ type: 'look', id, view: view.current, frame: largestFrame(cameraFrameRatio(camera), sceneViewfinderSafeArea(stageSize, rightOpen, chrome.lift, rtl)) });
+  }, [session, stageSize, rightOpen, chrome.lift, rtl]);
   /**
    * Follow a monitor card's canvas.
    * @param id - The camera.

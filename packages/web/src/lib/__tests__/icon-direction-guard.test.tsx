@@ -22,6 +22,7 @@ import { compile } from 'tailwindcss';
 import * as ts from 'typescript';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import * as MirroredIcons from '@web/components/MirroredIcons';
 import { Accordion, AccordionItem, AccordionTrigger } from '@web/components/ui/accordion';
 
 const SRC = resolve(import.meta.dirname, '../..');
@@ -45,13 +46,6 @@ const PHYSICAL: ReadonlySet<string> = new Set([
 
 /** Icons drawn as they are in one file, for what they mean there. */
 const AS_DRAWN: Readonly<Record<string, readonly string[]>> = {
-  // The toolbars of the canvas, the timeline and the 3D view, which do not mirror.
-  'pages/project/chrome/viewport-toolbar/ViewportToolbar.tsx': ['Undo2', 'Redo2'],
-  'spaces/canvas/mini-tool/DrawingControls.tsx': ['Undo2', 'Redo2'],
-  'spaces/canvas/mini-tool/MarkControls.tsx': ['Undo2', 'Redo2'],
-  'spaces/timeline/TimelineSpace.tsx': ['Undo2', 'Redo2'],
-  'spaces/three-d/SceneViewportToolbar.tsx': ['Undo2', 'Redo2'],
-  'spaces/web-animation/WebAnimationSpace.tsx': ['Undo2'],
   // Points at the side of the screen the second panel was measured to fit on.
   'spaces/canvas/generate/second-panel.tsx': ['ChevronLeft', 'ChevronRight'],
 };
@@ -99,7 +93,7 @@ function findingsIn(file: string, text: string): Finding[] {
         if (mirrored && asDrawn) add(node, icon, 'mirrored');
         if (!mirrored && !asDrawn) add(node, icon, 'not mirrored');
         if (mirrored && /(?<![\w-])rotate-90/.test(className) && !className.includes('rtl:-rotate-90')) add(node, icon, 'points up once mirrored');
-      } else if (!asDrawn) {
+      } else if (!asDrawn && !(ts.isCallExpression(node.parent) && node.parent.expression.getText() === 'mirrored')) {
         add(node, icon, 'handed on unmirrored');
       }
     }
@@ -138,6 +132,7 @@ describe('icons that say a direction', () => {
     ['a bare icon', '<ArrowLeft className="size-4" />', 'not mirrored'],
     ['a renamed one', '<Back />', 'not mirrored'],
     ['one handed on as a value', '({ icon: ArrowLeft })', 'handed on unmirrored'],
+    ['one handed on through the factory in `MirroredIcons`', 'mirrored(ArrowLeft)', undefined],
     ['one turned to point down', '<ArrowLeft className={cn("rtl:-scale-x-100", open && "rotate-90")} />', 'points up once mirrored'],
     ['a physical one that is mirrored', '<AlignLeft className="rtl:-scale-x-100" />', 'mirrored'],
     ['a mirrored one', '<ArrowLeft className="size-4 rtl:-scale-x-100" />', undefined],
@@ -146,6 +141,14 @@ describe('icons that say a direction', () => {
   ])('the check reads %s', (_, use, wrong) => {
     const read = findingsIn('a.tsx', `import { AlignLeft, ArrowLeft, Check, ChevronRight as Back } from 'lucide-react';\nconst a = ${use};`);
     expect(read.map((one) => one.wrong)).toEqual(wrong === undefined ? [] : [wrong]);
+  });
+});
+
+describe('the icons `MirroredIcons` hands on', () => {
+  it.each(Object.entries(MirroredIcons))('%s turns over, with classes of its own or without', (_, Icon) => {
+    const { container } = render(<><Icon /><Icon className='size-4' /></>);
+    for (const icon of container.querySelectorAll('svg')) expect(icon.classList).toContain(MIRRORED);
+    cleanup();
   });
 });
 

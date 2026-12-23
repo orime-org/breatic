@@ -4,8 +4,9 @@
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { ArrowDown, Check, ChevronDown, ChevronUp, CircleAlert, Minus, X } from 'lucide-react';
-import { formatBytes, type DesktopDownload, type DesktopDownloadList } from '@breatic/shared';
+import type { DesktopDownload, DesktopDownloadList } from '@breatic/shared';
 
+import { useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Progress } from '@web/components/ui/progress';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -13,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { useTranslation } from '@web/i18n/use-translation';
 import { useDownloadPanelAnchorLeft } from '@web/features/desktop-downloads/DownloadPanelAnchor';
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
+import { formatBytes } from '@web/lib/format-bytes';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { cn } from '@web/lib/utils';
@@ -221,7 +223,10 @@ export function DownloadPanel(): React.JSX.Element | null {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  const position = insideWindow(dragged ?? { left: anchorLeft ?? EDGE_GAP, bottom: EDGE_GAP }, height);
+  // The anchor is the start side's edge the panel lines up with; right to left it is the panel's right edge.
+  const rtl = useInterfaceDirection() === 'rtl';
+  const left = rtl ? (anchorLeft ?? window.innerWidth - EDGE_GAP) - PANEL_WIDTH : anchorLeft ?? EDGE_GAP;
+  const position = insideWindow(dragged ?? { left, bottom: EDGE_GAP }, height);
 
   // The drag in progress: where the pointer went down, the place it started from, and where it has moved to.
   const drag = React.useRef<{ x: number; y: number; from: PanelPosition; moved: PanelPosition | null } | null>(null);

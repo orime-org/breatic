@@ -108,7 +108,7 @@ const JoinTile = React.memo(function JoinTile({
               {index + 1}
             </span>
           </div>
-          <p className='mt-0.5 truncate text-2xs text-foreground'>{clip.name ?? ''}</p>
+          <p dir='auto' className='mt-0.5 truncate text-2xs text-foreground'>{clip.name ?? ''}</p>
           <p className='text-2xs tabular-nums text-muted-foreground'>
             {clip.duration === undefined ? '' : formatSeconds(clip.duration)}
           </p>

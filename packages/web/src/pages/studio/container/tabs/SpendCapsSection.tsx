@@ -24,6 +24,7 @@ import { ApiException } from '@web/data/api/types';
 import { usersApi } from '@web/data/api/users';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount, formatCreditColumnAmount } from '@web/lib/format-credit-amount';
+import { parseAmount } from '@web/lib/parse-decimal';
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -40,7 +41,7 @@ type Draft = { kind: 'none' } | { kind: 'amount'; text: string };
  * @returns The draft.
  */
 function draftOf(value: string | null): Draft {
-  return value === null ? { kind: 'none' } : { kind: 'amount', text: formatCreditAmount(value).replace(/,/g, '') };
+  return value === null ? { kind: 'none' } : { kind: 'amount', text: String(Number(value)) };
 }
 
 /**
@@ -50,13 +51,10 @@ function draftOf(value: string | null): Draft {
  */
 function valueOf(draft: Draft): number | null | undefined {
   if (draft.kind === 'none') return null;
-  const text = draft.text.trim();
-  // Digits with at most two decimals, the cents a limit is kept in, so what
-  // is saved is what the box shows; thousands separators as the page shows
-  // amounts are accepted when they group by three.
-  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(text)) return undefined;
-  const credits = Number(text.replace(/,/g, ''));
-  return credits <= SPEND_LIMIT_MAX_CREDITS ? credits : undefined;
+  // At most two decimals, the cents a limit is kept in, so what is saved is
+  // what the box shows.
+  const credits = parseAmount(draft.text, getLocale());
+  return credits !== null && credits <= SPEND_LIMIT_MAX_CREDITS ? credits : undefined;
 }
 
 /**
@@ -313,7 +311,7 @@ function OverrideDialog({ slug, member, name, fallback, onClose }: { slug: strin
   const start = member.effective;
   const own = member.override === null ? null : member.override.monthlyCredits;
   const [mode, setMode] = React.useState<OverrideMode>(member.override === null ? 'default' : own === null ? 'none' : Number(own) === 0 ? 'zero' : 'amount');
-  const [text, setText] = React.useState(start !== null && Number(start) > 0 ? formatCreditAmount(start).replace(/,/g, '') : '');
+  const [text, setText] = React.useState(start !== null && Number(start) > 0 ? String(Number(start)) : '');
   const [saving, setSaving] = React.useState(false);
   const amount = valueOf({ kind: 'amount', text });
   const credits = mode === 'default' ? null : mode === 'none' ? null : mode === 'zero' ? 0 : amount;

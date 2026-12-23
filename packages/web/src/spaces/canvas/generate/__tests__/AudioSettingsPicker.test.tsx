@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ModelEntry, ParamDescriptor } from '@breatic/shared';
+import { setLocale, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
 
 import { AudioSettingsPicker } from '@web/spaces/canvas/generate/AudioSettingsPicker';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
@@ -99,6 +99,21 @@ describe('AudioSettingsPicker — the pill', () => {
     const summary = trigger.querySelector('span.truncate')?.textContent ?? '';
     expect(summary).not.toBe('');
     expect((await screen.findByRole('tooltip')).textContent).toBe(summary);
+  });
+
+  it('keeps each part together in Arabic, on the pill and on hover (inner#2466)', async () => {
+    setLocale('ar');
+    render(<AudioSettingsPicker mode='tts' model={MINIMAX} value={{ speed: 1.25, volume: 0.5 }} onChange={() => {}} voice={NO_VOICE} />);
+    const parts = '\u20681.25x\u2069 · \u20680.50x\u2069';
+    const trigger = screen.getByTestId('generate-audio-settings-trigger');
+    expect.soft(trigger.textContent).toBe(parts);
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+    expect((await screen.findByRole('tooltip')).textContent).toBe(parts);
+  });
+
+  it('reads as plain text in a language that runs left to right', () => {
+    render(<AudioSettingsPicker mode='tts' model={MINIMAX} value={{ speed: 1.25, volume: 0.5 }} onChange={() => {}} voice={NO_VOICE} />);
+    expect(screen.getByTestId('generate-audio-settings-trigger').textContent).toBe('1.25x · 0.50x');
   });
 });
 

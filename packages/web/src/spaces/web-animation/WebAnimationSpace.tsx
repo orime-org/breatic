@@ -77,7 +77,7 @@ const MODIFY_ICON = <Pencil className='size-4' />;
 const VIDEO_ICON = <Video className='size-4' />;
 const EXPORT_ICON = <Upload className='size-4' />;
 const DOWNLOAD_ICON = <Download className='size-4' />;
-const SOURCE_ICON = <Undo2 className='size-4' />;
+const SOURCE_ICON = <Undo2 className='size-4 rtl:-scale-x-100' />;
 const EXECUTIONS_ICON = <List className='size-4' />;
 const ANNOTATIONS_ICON = <MessageSquare className='size-4' />;
 const PLAY_ICON = <Play className='size-4' />;

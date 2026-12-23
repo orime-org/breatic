@@ -673,6 +673,23 @@ describe('TimelineClipProperties position and size (breatic#1410)', () => {
     act(() => { setLocale('en'); });
   });
 
+  it('takes a decimal comma in German, where a comma in English is no number (inner#2466)', () => {
+    act(() => { setLocale('de'); });
+    const inGerman = showPlaced();
+    typeAndEnter('timeline-clip-x', '19,2');
+    // 19.2 / 1920
+    expect(inGerman).toHaveBeenLastCalledWith(setTransform({ ...STORED, frameX: 0.01 }));
+    typeAndEnter('timeline-clip-rotation', '-1,5');
+    expect(inGerman).toHaveBeenLastCalledWith(setTransform({ ...STORED, rotation: -1.5 }));
+    expect(screen.queryByTestId('timeline-clip-field-error')).toBe(null);
+    cleanup();
+    act(() => { setLocale('en'); });
+    const inEnglish = showPlaced();
+    typeAndEnter('timeline-clip-rotation', '-1,5');
+    expect(inEnglish).not.toHaveBeenCalled();
+    expect(noteBeside('timeline-clip-rotation')).toBe(true);
+  });
+
   describe('field errors name what each field takes', () => {
     it.each([
       ['timeline-clip-scale-x', 'abc'], ['timeline-clip-scale-x', '0'], ['timeline-clip-scale-x', '20000'],

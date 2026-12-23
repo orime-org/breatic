@@ -3,7 +3,10 @@
 
 import * as React from 'react';
 
+import { getLocale } from '@breatic/shared';
+
 import { Input } from '@web/components/ui/input';
+import { parseDecimal } from '@web/lib/parse-decimal';
 
 /**
  * A time as a seconds field shows it: rounded up to the millisecond, which stays inside its frame at any rate up to
@@ -51,7 +54,7 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   const written = React.useRef(props.value);
   const onChange = React.useRef(props.onChange);
   onChange.current = props.onChange;
-  const shown = text.trim() === '' ? NaN : Number(text);
+  const shown = parseDecimal(text, getLocale()) ?? NaN;
   const overMax = Number.isFinite(shown) && props.max !== undefined && (shown > props.max || props.exclusiveMax === true && shown === props.max);
   const invalid = !Number.isFinite(shown) || shown < props.min || (props.exclusiveMin === true && shown === props.min) || overMax;
   // The one writer: the shown number once it is accepted and not yet written, after a keystroke or after a limit moved

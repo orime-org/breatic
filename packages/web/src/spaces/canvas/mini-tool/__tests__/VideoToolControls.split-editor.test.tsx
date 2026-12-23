@@ -14,7 +14,7 @@ import * as React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 import { planVideoSplit, type MiniToolAnalysisRecord, type VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolControls, type VideoToolControlsProps } from '../video/VideoToolControls';
 import { VideoNumericInput } from '../video/VideoNumericInput';
@@ -266,6 +266,14 @@ describe('segment preview (canvas design §4 split row preview; demo CutEditor)'
     expect(screen.queryByTestId('video-segment-preview')).toBeNull();
   });
 
+  it('keeps each end of the segment together with its unit in Arabic (inner#2466)', () => {
+    setLocale('ar');
+    mount({ onPlayRange: vi.fn(() => ({ stop: vi.fn(), done: new Promise<void>(() => undefined) })) });
+    fireEvent.click(screen.getByTestId('video-segment-1'));
+    expect(screen.getByTestId('video-segment-preview')).toHaveTextContent(
+      t('canvas.miniTool.videoUI.segmentPreview', { start: '\u20681.00 s\u2069', end: '\u20683.00 s\u2069' }));
+  });
+
   it('says the media is unavailable when the player refuses to play', async () => {
     const onPlayRange = vi.fn(() => ({ stop: vi.fn(), done: Promise.reject(new Error('NotAllowedError')) }));
     mount({ onPlayRange });
@@ -346,6 +354,34 @@ describe('a numeric field reports what it shows', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(4);
     expect([...invalid]).toEqual([]);
     expect(screen.getByTestId('start')).toHaveValue('4');
+  });
+
+  it('takes a decimal comma in German and keeps it as typed (inner#2466)', () => {
+    setLocale('de');
+    const invalid = new Set<string>();
+    const report = (key: string, bad: boolean): void => { if (bad) invalid.add(key); else invalid.delete(key); };
+    const onChange = vi.fn();
+    const onSettle = vi.fn();
+    render(<VideoNumericInput value={0} label='Start' testId='start' min={0} max={3} disabled={false} onInvalidChange={report} onChange={onChange} onSettle={onSettle} />);
+    act(() => (screen.getByTestId('start') as HTMLInputElement).focus());
+    fireEvent.change(screen.getByTestId('start'), { target: { value: '1,5' } });
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+    expect(screen.getByTestId('start')).toHaveValue('1,5');
+    expect([...invalid]).toEqual([]);
+    act(() => (screen.getByTestId('start') as HTMLInputElement).blur());
+    expect(onSettle).toHaveBeenLastCalledWith(1.5);
+    // The limits still hold.
+    fireEvent.change(screen.getByTestId('start'), { target: { value: '3,5' } });
+    expect([...invalid]).toEqual(['start']);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no comma in English, where it groups (inner#2466)', () => {
+    const onChange = vi.fn();
+    render(<VideoNumericInput value={0} label='Start' testId='start' min={0} disabled={false} onChange={onChange} />);
+    fireEvent.change(screen.getByTestId('start'), { target: { value: '1,5' } });
+    expect(screen.getByTestId('start')).toHaveAttribute('aria-invalid', 'true');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('shows a stored value changed elsewhere and writes nothing back', () => {

@@ -86,7 +86,7 @@ export function ByokModelsTab({
     <div className='flex min-h-0 flex-1 flex-col'>
       <div className='flex shrink-0 flex-col gap-3 px-4 pb-3'>
         <p className='text-xs text-muted-foreground'>{t('byok.modelsIntro')}</p>
-        <div className='flex items-center gap-3'>
+        <div className='flex items-center justify-between gap-3'>
           <Tabs value={modality} onValueChange={changeModality}>
             <TabsList className='w-fit'>
               {BYOK_MODALITIES.map((m) => (
@@ -98,7 +98,7 @@ export function ByokModelsTab({
             </TabsList>
           </Tabs>
           <Input
-            className='ms-auto h-8 w-56'
+            className='h-8 w-56'
             autoComplete='off'
             value={query}
             placeholder={t('byok.searchModels')}

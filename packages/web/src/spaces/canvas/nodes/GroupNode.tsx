@@ -144,7 +144,7 @@ export const GroupNode = React.memo(function GroupNode({
               onCompositionEnd={onCompositionEnd}
               // `nodrag` lets a pointer press select text instead of dragging the
               // group; the input only renders while editing, so it's always safe.
-              // `-ml-1` cancels the `px-1` left padding so entering edit doesn't
+              // `-ms-1` cancels the `px-1` padding at the start so entering edit doesn't
               // shift the name sideways — the fill still gets its breathing room
               // from `px-1`. `min-w-[3rem]` keeps a usable edit target for a very
               // short / empty name. Both match NodeHeader (the node-name rename).

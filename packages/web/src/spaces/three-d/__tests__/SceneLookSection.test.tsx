@@ -9,7 +9,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import * as sectionModule from '@web/spaces/three-d/SceneLookSection';
@@ -251,6 +251,16 @@ describe('SceneLookSection', () => {
     expect(onCommand).not.toHaveBeenCalled();
     expect((screen.getByTestId(testId) as HTMLInputElement).value).toBe(value);
     expect(screen.getByText(t('spaces.threeD.valueFailed'))).toBeTruthy();
+  });
+
+  it('takes a decimal comma for the tiling and the offset in German (inner#2466)', async () => {
+    setLocale('de');
+    const { onCommand } = renderSection({ selectedPart: '0' });
+    await enter('scene-look-repeat-0', '2,5');
+    expect(onCommand).toHaveBeenLastCalledWith({ type: 'look', id: ID, part: '0', set: { mapRepeat: [2.5, 4] } });
+    await enter('scene-look-offset-1', '-0,25');
+    expect(onCommand).toHaveBeenLastCalledWith({ type: 'look', id: ID, part: '0', set: { mapOffset: [0.5, -0.25] } });
+    expect(screen.queryByText(t('spaces.threeD.valueFailed'))).toBeNull();
   });
 
   it('keeps a typed count in its box and says it was not applied when the Space refuses the write', async () => {

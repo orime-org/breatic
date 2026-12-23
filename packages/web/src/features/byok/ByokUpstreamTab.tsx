@@ -140,7 +140,7 @@ const UpstreamList = React.memo(function UpstreamList({
                 )}
               >
                 <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <span className={cn('truncate', chosen && 'font-medium')}>{u.name}</span>
+                  <span dir='auto' className={cn('truncate', chosen && 'font-medium')}>{u.name}</span>
                   {/* The row fills drop muted text under 4.5:1, so a chosen or hovered row reads it in the row token. */}
                   <span
                     className={cn(

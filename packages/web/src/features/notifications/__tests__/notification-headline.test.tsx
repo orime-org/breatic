@@ -534,3 +534,18 @@ describe('the names in a notice', () => {
     expect(setApart(container)).toEqual(names);
   });
 });
+
+describe('the handle in a notice', () => {
+  it('is written left to right with its @ at the front (inner#2466)', () => {
+    const resolved = {
+      users: { u: { slug: 'layla', name: 'ليلى', deleted: false } },
+      studios: {},
+      projects: { p: { slug: 'harbour', name: 'فيلم الميناء', deleted: false } },
+    };
+    const notice = makeNotification({ type: 'access.role_upgrade_request', projectId: 'p', payload: { requesterUserId: 'u', projectId: 'p' } });
+    const { container } = render(<MemoryRouter>{notificationHeadline(notice, resolved, sharedT)}</MemoryRouter>);
+    expect([...container.querySelectorAll('[dir="ltr"]')].map((one) => one.textContent)).toEqual(['@layla']);
+    // The name beside it keeps its own direction.
+    expect(setApart(container)).toEqual(expect.arrayContaining(['ليلى', 'فيلم الميناء']));
+  });
+});

@@ -597,9 +597,9 @@ const NodeChanges = React.memo(function NodeChanges({
       {edit.settings.map((setting, i) => (
         <div key={`setting-${String(i)}`} data-testid='proposal-change-row' className='flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground'>
           <span>{settingLabel(setting.field)}</span>
-          <span data-testid='proposal-change-old' className='line-through'><SettingValue field={setting.field} value={setting.before} model={edit.models.before} catalog={catalog} /></span>
+          <span dir='auto' data-testid='proposal-change-old' className='line-through'><SettingValue field={setting.field} value={setting.before} model={edit.models.before} catalog={catalog} /></span>
           <ArrowRight className='size-3 self-center rtl:-scale-x-100' aria-hidden='true' />
-          <span data-testid='proposal-change-new' className='text-foreground'><SettingValue field={setting.field} value={setting.after} model={edit.models.after} catalog={catalog} /></span>
+          <span dir='auto' data-testid='proposal-change-new' className='text-foreground'><SettingValue field={setting.field} value={setting.after} model={edit.models.after} catalog={catalog} /></span>
         </div>
       ))}
       {edit.words.map((words, i) => (

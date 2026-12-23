@@ -37,6 +37,7 @@ import {
   nodeNamePrefix,
 } from '@breatic/shared/mini-tools';
 
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -407,7 +408,7 @@ function PointBand({
   return (
     <div className='flex flex-col gap-1.5'>
       <span className='text-xs font-medium text-muted-foreground'>{label}</span>
-      <div data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
+      <DirectionRegion dir='ltr' data-testid='mini-tool-point-band' className='relative h-9 overflow-hidden rounded-chrome-sm bg-muted'>
         {source.url !== undefined ? <AudioBandWaveform url={source.url} duration={duration} sizeBytes={source.sizeBytes} /> : null}
         <div data-part='after' className='absolute inset-y-0 inset-e-0 bg-background/70' style={{ left }} />
         <Slider
@@ -425,7 +426,7 @@ function PointBand({
           thumbClassName='relative h-9 w-px rounded-none shadow-none hover:scale-100'
           thumbChildren={<span data-part='mark' className='absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current' />}
         />
-      </div>
+      </DirectionRegion>
       <div data-testid='mini-tool-point-reading' className='text-xs tabular-nums text-muted-foreground'>
         <span className='text-foreground'>{clock(at)}</span> / {clock(duration)}
       </div>
@@ -885,6 +886,8 @@ function LocalParamControl({ param, spec, params, onParams, source, slots, timel
           className={undefined}
           // A value that runs both ways fills from its neutral point.
           origin={param.format === 'signed' || param.format === 'balance' ? 0 : undefined}
+          // The left ear is on the left in every language.
+          leftToRight={param.format === 'balance'}
         />
       );
       // A join's clips holding the crossfade under the tool's own maximum say so under it.

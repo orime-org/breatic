@@ -37,7 +37,9 @@ import { miniToolById, type MiniToolSpec } from '@breatic/shared/mini-tools';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MiniToolPanel, type MiniToolPanelProps } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { DirectionRegion } from '@web/components/DirectionRegion';
 import { setApart } from '@web/test-utils/own-direction';
+import { directionAt, sliderRuns } from '@web/test-utils/right-to-left';
 
 afterEach(() => canvasSessions.clear());
 
@@ -83,7 +85,8 @@ function mount(over: Partial<MiniToolPanelProps> = {}): MiniToolPanelProps {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <MiniToolPanel {...props} />
+        {/* The panel floats over the canvas in a region of the interface's own direction (`InterfaceToolbar`). */}
+        <DirectionRegion dir='interface'><MiniToolPanel {...props} /></DirectionRegion>
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -944,5 +947,51 @@ describe('the point on the waveform', () => {
   it('draws nothing until the source length is known', () => {
     mount({ spec: tool('audio.extend'), params: {}, source: { url: 'https://cdn/a.m4a' } });
     expect(screen.queryByTestId('mini-tool-point-band')).toBeNull();
+  });
+});
+
+// inner#2466: a sound's time and its two ears keep their sides in every language; the words around them follow the page.
+describe('what keeps its left and right in Arabic', () => {
+  const AUDIO = { duration: 100, url: 'https://cdn/a.m4a', sizeBytes: 4_000_000 };
+  const LTR = { dir: 'ltr', from: 'left' };
+  const RTL = { dir: 'rtl', from: 'right' };
+
+  it('picks Extend\'s point on a waveform that still runs left to right', () => {
+    setLocale('ar');
+    mount({ spec: tool('audio.extend'), params: { continue_at: 80 }, source: AUDIO });
+    const band = screen.getByTestId('mini-tool-point-band');
+    expect(directionAt(band)).toBe('ltr');
+    expect(sliderRuns(within(band).getByTestId('mini-tool-point'))).toEqual(LTR);
+    // The dimmed part starts at the handle, both counted from the left.
+    const after = band.querySelector<HTMLElement>('[data-part="after"]')!.style.left;
+    expect(Number.parseFloat(within(band).getByRole('slider').parentElement!.style.left.replace('calc(', ''))).toBeCloseTo(Number.parseFloat(after), 3);
+    expect(directionAt(screen.getByTestId('mini-tool-point-reading'))).toBe('rtl');
+  });
+
+  it('keeps the left ear at the left of the balance slider, its label and reading in the interface\'s direction', () => {
+    setLocale('ar');
+    mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
+    const slider = screen.getByTestId('mini-tool-param-pan-slider');
+    expect(sliderRuns(slider)).toEqual(LTR);
+    // The fill runs from the centre to the handle, so it is counted from the same side.
+    const fill = slider.querySelector<HTMLElement>('[data-slot="slider-origin-fill"]')!;
+    expect([fill.style.left, fill.style.right, fill.style.width]).toEqual(['50%', '', '15%']);
+    const reading = screen.getByTestId('mini-tool-param-pan-value');
+    expect(directionAt(reading)).toBe('rtl');
+    expect(directionAt(reading.previousElementSibling!)).toBe('rtl');
+  });
+
+  it('mirrors every other slider with the page', () => {
+    setLocale('ar');
+    mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
+    expect(sliderRuns(screen.getByTestId('mini-tool-param-width-slider'))).toEqual(RTL);
+    cleanupAll();
+    mount({ spec: tool('audio.pitch'), params: { semitones: 3, cents: -20 }, source: AUDIO });
+    expect(sliderRuns(screen.getByTestId('mini-tool-param-semitones-slider'))).toEqual(RTL);
+  });
+
+  it('runs them all left to right in English', () => {
+    mount({ spec: tool('audio.pan'), params: { pan: 30, width: 100 }, source: AUDIO });
+    for (const name of ['pan', 'width']) expect(sliderRuns(screen.getByTestId(`mini-tool-param-${name}-slider`)), name).toEqual(LTR);
   });
 });

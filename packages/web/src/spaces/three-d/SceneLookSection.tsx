@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 import {
-  SCENE_LOOK_DEFAULT_PART, SCENE_LOOK_EMISSIVE_DEFAULT, SCENE_LOOK_OFFSET_MAX, SCENE_LOOK_PICTURE_COLOR, SCENE_LOOK_REPEAT_MAX, SCENE_LOOK_REPEAT_MIN,
+  getLocale, SCENE_LOOK_DEFAULT_PART, SCENE_LOOK_EMISSIVE_DEFAULT, SCENE_LOOK_OFFSET_MAX, SCENE_LOOK_PICTURE_COLOR, SCENE_LOOK_REPEAT_MAX, SCENE_LOOK_REPEAT_MIN,
   SCENE_LOOK_ROTATION_MAX, isSceneLookPartKey, type SceneLook,
   type SceneLookPart,
 } from '@breatic/shared';
@@ -12,6 +12,7 @@ import { Button } from '@web/components/ui/button';
 import { Slider } from '@web/components/ui/slider';
 import type { SceneCommand, SceneLookSet } from '@web/data/yjs/scene-document';
 import { useTranslation } from '@web/i18n/use-translation';
+import { parseDecimal } from '@web/lib/parse-decimal';
 import { cn } from '@web/lib/utils';
 import { SceneColorField } from '@web/spaces/three-d/SceneDirectorFields';
 import { SceneField, type SceneFieldDraftOwner } from '@web/spaces/three-d/SceneField';
@@ -190,8 +191,8 @@ function LookPair({ label, labelId, value, accepts, disabled, testId, draftKey, 
   // The shown pair is a new array on every render; its two numbers are what the commits depend on.
   const [x, y] = value;
   const commits = React.useMemo(() => ([0, 1] as const).map((index) => (text: string): boolean => {
-    const next = Number(text);
-    if (text.trim() === '' || !Number.isFinite(next) || !accepts(next)) return false;
+    const next = parseDecimal(text, getLocale());
+    if (next === null || !Number.isFinite(next) || !accepts(next)) return false;
     const pair: [number, number] = [x, y];
     pair[index] = next;
     return onCommit(pair);

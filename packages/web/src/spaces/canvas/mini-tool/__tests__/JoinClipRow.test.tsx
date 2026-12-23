@@ -100,3 +100,11 @@ describe('JoinClipRow — hover cards', () => {
     await wait();
   });
 });
+
+describe('JoinClipRow — names', () => {
+  // The box that cuts a name takes the name's direction, so in Arabic a Latin one is cut at its end, not its beginning.
+  it('cuts each clip\'s name in its own direction (inner#2466)', () => {
+    mount();
+    for (const name of ['A', 'B', 'C']) expect(screen.getByText(name).closest('.truncate'), name).toHaveAttribute('dir', 'auto');
+  });
+});
