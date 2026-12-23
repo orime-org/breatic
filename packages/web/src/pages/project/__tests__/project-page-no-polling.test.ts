@@ -26,9 +26,9 @@ const ALLOWED = [
   'stores/chat-live.ts',
 ];
 
-/** What a module's timer may wait for, all of it the browser's own: the countdown before a recording leads to the microphone, the recorder and its file. */
+/** The `await` of what a module's timer may wait for, the call itself left in place to be read on; all of it is the browser's own: the countdown before a recording leads to the microphone, the recorder and its file. */
 const BROWSER_AWAITS: Record<string, RegExp> = {
-  'spaces/canvas/record/recording-controller.ts': /\bawait (?:openMicrophone\(|loading;|mine\?\.stop\(|wavTake\()/g,
+  'spaces/canvas/record/recording-controller.ts': /\bawait (?=openMicrophone\(|loading;|mine\?\.stop\(|wavTake\()/g,
 };
 
 /**
@@ -196,8 +196,9 @@ describe('the guard', () => {
     const opening = 'async function open() { await openMicrophone(); }\nsetInterval(() => open(), 1000);';
     expect(offenders(new Map([[at, opening], ['features/fixture/use-fixture.ts', opening]]))).toEqual(['features/fixture/use-fixture.ts']);
     // An API module, and a helper imported from one that asks the server.
-    for (const read of ['canvasApi.fetchLimits()', 'longestRecording()']) {
+    for (const read of ['canvasApi.fetchLimits()', 'longestRecording()', 'openMicrophone(); await canvasApi.fetchLimits()']) {
       expect(offenders(new Map([[at, opening.replace('openMicrophone()', read)]]))).toEqual([at]);
+      expect(offenders(new Map([[at, `setInterval(async () => { await ${read}; }, 1000);`]]))).toEqual([at]);
     }
   });
 
