@@ -391,6 +391,13 @@ describe("createPersistenceExtension — recording that a project was edited", (
     expect(edits).toEqual([]);
   });
 
+  it("a second store that finds nothing new records nothing (inner#2379)", async () => {
+    const { extension, edits } = editHarness();
+    await storeOnce(extension, CANVAS, ["system"]);
+    await storeAgain(extension, CANVAS, []);
+    expect(edits).toEqual([]);
+  });
+
   it("a store holding an edit beside it records the project", async () => {
     const { extension, edits } = editHarness();
     await storeOnce(extension, CANVAS, ["edit", "system"]);

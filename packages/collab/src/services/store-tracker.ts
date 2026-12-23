@@ -119,12 +119,10 @@ export interface StoreTicket {
  * @returns A ticket to hand {@link commitStore} if the write succeeds.
  */
 export function beginStore(documentName: string): StoreTicket {
-  const covered = changeCount.get(documentName) ?? 0;
-  const stored = storedCount.get(documentName) ?? 0;
   return {
-    covered,
+    covered: changeCount.get(documentName) ?? 0,
     generation: generation.get(documentName) ?? 0,
-    onlySystem: covered > stored && (editCount.get(documentName) ?? 0) <= stored,
+    onlySystem: (editCount.get(documentName) ?? 0) <= (storedCount.get(documentName) ?? 0),
   };
 }
 
