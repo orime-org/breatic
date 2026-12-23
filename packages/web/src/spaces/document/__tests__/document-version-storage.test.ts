@@ -110,15 +110,13 @@ describe('createDocumentVersionStorage', () => {
     expect(api.get).toHaveBeenCalledWith(scope, 'v1', signal);
   });
 
-  it('hands an older snapshot with its Arabic lines on the side they stood on, a newer one as it was saved (inner#2466)', async () => {
-    const line = (textAlignment: string): Record<string, unknown> => ({ type: 'paragraph', attrs: { textAlignment }, content: [{ type: 'text', text: 'مقدمة' }] });
-    const newer = { type: 'doc', content: [line('right')], lineAlignment: true };
-    api.get.mockResolvedValueOnce({ version: row, content: { type: 'doc', content: [line('right')] } });
-    api.get.mockResolvedValueOnce({ version: row, content: newer });
+  it('hands a snapshot as it was saved, its right-aligned Arabic lines included (inner#2466)', async () => {
+    const line = { type: 'paragraph', attrs: { textAlignment: 'right' }, content: [{ type: 'text', text: 'مقدمة' }] };
+    const content = { type: 'doc', content: [line] };
+    api.get.mockResolvedValueOnce({ version: row, content: structuredClone(content) });
     const { storage: s } = storage();
 
-    expect(await s.getContent('v0', signal)).toMatchObject({ ok: true, value: { type: 'doc', content: [line('left')] } });
-    expect(await s.getContent('v1', signal)).toEqual({ ok: true, value: newer });
+    expect(await s.getContent('v1', signal)).toEqual({ ok: true, value: content });
   });
 
   it('clears a name when the controller passes none', async () => {

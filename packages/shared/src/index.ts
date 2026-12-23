@@ -616,7 +616,6 @@ export {
 export {
   documentBodyFragment,
   documentCommentThreads,
-  documentFormat,
   webAnimationAnnotationThreads,
   encodeInitialSpaceContent,
 } from "@shared/document-body.js";

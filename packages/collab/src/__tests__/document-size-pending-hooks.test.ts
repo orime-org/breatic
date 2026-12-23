@@ -922,7 +922,20 @@ describe("section 7: lifecycle hooks (design 4.3)", () => {
     expect(rec(CV)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
   });
 
-  it("L-01e afterLoadDocument stores an Arabic line aligned right as left, a converted table's lines too, and marks the document, before recording the exact size (inner#2466)", async () => {
+  it("L-01e leaves a document whose Arabic line is aligned right as it was stored, so opening it is no edit (inner#2466)", async () => {
+    await boot();
+    collabRedis.set.mockImplementation(async () => "OK");
+    const src = rightAlignedArabicDoc();
+    (documentBodyFragment(src).get(0) as Y.XmlElement).delete(1, 1);
+    const doc = stored(DOC, src);
+    const before = Buffer.from(Y.encodeStateAsUpdate(doc));
+    await runLoadHook(doc);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(Buffer.from(Y.encodeStateAsUpdate(doc)).equals(before)).toBe(true);
+    expect(rec(DOC)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
+  });
+
+  it("L-01f converts a stored table and keeps every line's own alignment, a right-aligned Arabic one's too (inner#2466)", async () => {
     await boot();
     collabRedis.set.mockImplementation(async () => "OK");
     const doc = stored(DOC, rightAlignedArabicDoc());
@@ -930,38 +943,8 @@ describe("section 7: lifecycle hooks (design 4.3)", () => {
     expect(logger.error).not.toHaveBeenCalled();
     const lines = [...documentBodyFragment(doc).createTreeWalker((node) => node instanceof Y.XmlElement && node.nodeName === "paragraph")] as Y.XmlElement[];
     // The paragraph, and the line of the table converted in the same load.
-    expect(lines.map((line) => line.getAttribute("textAlignment"))).toEqual(["left", "left"]);
-    expect(doc.getMap("format").get("lineAlignment")).toBe(true);
-    expect(rec(DOC)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
-  });
-
-  it("L-01f each document conversion holds its own lock for its own configured time (inner#2466)", async () => {
-    await boot({ doc_table_migrate_lock_ms: 111, line_alignment_migrate_lock_ms: 222 });
-    collabRedis.set.mockClear();
-    collabRedis.set.mockImplementation(async () => "OK");
-    await runLoadHook(stored(DOC, rightAlignedArabicDoc()));
-    const locks = (collabRedis.set.mock.calls as unknown as [string, string, string, number, string][]).filter(([key]) => key.includes(DOC));
-    expect(locks.map(([, , unit, ms, mode]) => [unit, ms, mode])).toEqual([["PX", 111, "NX"], ["PX", 222, "NX"]]);
-    expect(new Set(locks.map(([key]) => key)).size).toBe(2);
-  });
-
-  it("L-01g a failed alignment conversion is logged, and the document still loads unmarked with its size recorded (inner#2466)", async () => {
-    await boot();
-    collabRedis.set.mockImplementation(async () => { throw new Error("redis down"); });
-    const src = new Y.Doc();
-    const doc = stored(DOC, src);
-    await expect(runLoadHook(doc)).resolves.toBe(doc);
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    expect(doc.getMap("format").has("lineAlignment")).toBe(false);
-    expect(rec(DOC)).toMatchObject({ exact: enc(doc), current: enc(doc), heldSum: 0 });
-  });
-
-  it("L-01h takes no alignment lock for a Space that is not a document (inner#2466)", async () => {
-    await boot();
-    for (const name of [CV, TL, TD]) {
-      const doc = await load(name);
-      expect(doc.share.has("format"), name).toBe(false);
-    }
+    expect(lines.map((line) => line.getAttribute("textAlignment"))).toEqual(["right", "right"]);
+    expect([...doc.share.keys()].filter((root) => root !== "content")).toEqual([]);
   });
 
   it("L-02 afterLoadDocument installs both transaction listeners; after afterUnloadDocument a transaction measures nothing and does not throw", async () => {
@@ -1614,7 +1597,7 @@ function storedTableDoc(): Y.Doc {
 }
 
 /**
- * A document from before inner#2466: an Arabic paragraph aligned right, and a stored table (pre inner#1619) whose cell is.
+ * An Arabic paragraph aligned right, and a stored table (pre inner#1619) whose cell is.
  * @returns The document.
  */
 function rightAlignedArabicDoc(): Y.Doc {

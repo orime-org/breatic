@@ -643,7 +643,7 @@ function AiPanel({
         <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 ps-3 pe-1.5'>
           <span id='doc-ai-title' data-testid='doc-ai-title' className='flex min-w-0 items-center gap-1.5 text-sm font-medium'>
             <Sparkles className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
-            <span className='truncate'>{title}</span>
+            <span dir='auto' className='truncate'>{title}</span>
           </span>
           <Button
             variant='ghost'
@@ -893,7 +893,7 @@ function InstructionLine({ text }: { text: string }): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <div data-testid='doc-ai-instruction' className='shrink-0 truncate border-b border-border px-3 py-1.5 text-xs text-muted-foreground'>
+        <div data-testid='doc-ai-instruction' dir='auto' className='shrink-0 truncate border-b border-border px-3 py-1.5 text-xs text-muted-foreground'>
           {line}
         </div>
       </TooltipTrigger>

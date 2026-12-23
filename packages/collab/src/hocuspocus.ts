@@ -102,7 +102,6 @@ import {
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
 import { getCollabConfig, getConnectionTimings, getReassemblyLimits } from "@collab/config.js";
 import { convertStoredTablesOnLoad, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
-import { convertStoredAlignmentsOnLoad } from "@collab/services/line-alignment-conversion.js";
 import { convertRetiredModelsOnLoad } from "@collab/services/retired-model-conversion.js";
 import { upgradeTemplateStylesOnLoad } from "@collab/services/template-style-upgrade.js";
 import { seedMediaAnnotationThreadsOnLoad } from "@collab/services/media-annotation-seed.js";
@@ -590,9 +589,6 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
       // own, and clients are answered only once it returns.
       if (parsed?.kind === "document") {
         await runOnLoad(convertStoredTablesOnLoad, getCollabConfig().doc_table_migrate_lock_ms, "doc_table_migrated", "doc_table_migrate_failed");
-        // Then the alignment of right-to-left lines, the converted tables' own
-        // included, takes the form that follows a line's direction (inner#2466).
-        await runOnLoad(convertStoredAlignmentsOnLoad, getCollabConfig().line_alignment_migrate_lock_ms, "line_alignment_migrated", "line_alignment_migrate_failed");
       }
 
       // A stored Timeline is brought to the current version (frame offsets,

@@ -3,10 +3,10 @@
 
 /**
  * inner#2466: the Alignment menus say which side of the screen the words go
- * to. BlockNote stores `left` for the side a line starts at and paints it
- * there (`text-align: start`), so in a line that reads right to left the
- * stored `left` is painted at the right. The words of a row, its icon and its
- * tick go by what is painted.
+ * to, and store that side whatever the words are: `screen-left`, `center` or
+ * `right`. A line that was never aligned stores `left` and stands at the side
+ * its words start at, the right where they read right to left. The words of a
+ * row, its icon and its tick go by the side the line stands at.
  */
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -29,6 +29,7 @@ import {
   waitForBar,
   type HarnessEditor,
 } from '@web/spaces/document/__tests__/bubble-bar-harness';
+import { declarationsOf } from '@web/spaces/document/__tests__/index-css-rules';
 import { ARABIC, layOutRightToLeft, textRuns } from '@web/spaces/document/__tests__/rtl-fixtures';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
@@ -37,21 +38,23 @@ afterEach(() => {
   closeShared();
 });
 
-/** The side of a line a stored alignment is painted at (`@blocknote/core` `Block.css`, `[data-text-alignment]`). */
-const PAINTED: Readonly<Record<string, 'start' | 'end'>> = { left: 'start', right: 'end' };
+/** What pressing the row that names each side stores. */
+const STORED = { Left: 'screen-left', Center: 'center', Right: 'right' } as const;
+
+/** A side a row names. */
+type Side = keyof typeof STORED;
 
 /**
- * The side of the screen the line's words are painted at.
+ * The alignment the line stores.
  * @param editor - The editor, holding that line alone.
- * @param direction - Which way they read.
  * @returns It.
  */
-function paintedSide(editor: HarnessEditor, direction: 'ltr' | 'rtl'): 'Left' | 'Right' {
-  let stored = '';
+function storedAlignment(editor: HarnessEditor): unknown {
+  let stored: unknown;
   editor.prosemirrorState.doc.descendants((node) => {
-    if (node.isTextblock) stored = node.attrs['textAlignment'] as string;
+    if (node.isTextblock) stored = node.attrs['textAlignment'];
   });
-  return (PAINTED[stored] === 'start') === (direction === 'ltr') ? 'Left' : 'Right';
+  return stored;
 }
 
 /**
@@ -60,8 +63,9 @@ function paintedSide(editor: HarnessEditor, direction: 'ltr' | 'rtl'): 'Left' | 
  * @param holder - What holds the icon.
  * @returns It.
  */
-function iconSide(holder: Element): 'Left' | 'Right' {
+function iconSide(holder: Element): Side {
   const icon = holder.querySelector('svg')!;
+  if (icon.classList.contains('lucide-text-align-center')) return 'Center';
   const atLeft = icon.classList.contains('lucide-text-align-start');
   expect(atLeft || icon.classList.contains('lucide-text-align-end')).toBe(true);
   const turned = icon.classList.contains('rtl:-scale-x-100') && icon.closest('[dir]')?.getAttribute('dir') === 'rtl';
@@ -137,7 +141,7 @@ const CELL: Menu = {
  * @param side - The side.
  * @returns It.
  */
-function rowCalled(menu: Menu, side: 'Left' | 'Right'): HTMLElement {
+function rowCalled(menu: Menu, side: Side): HTMLElement {
   const words = t(`spaces.document.commands.align${side}`);
   return screen.getAllByTestId(new RegExp(`^${menu.rows}(left|center|right)$`)).find((row) => row.textContent === words)!;
 }
@@ -167,8 +171,12 @@ describe.each([['the bubble bar’s', BUBBLE], ['the block handle’s', HANDLE],
       return editor;
     }
 
-    it.each(['Left', 'Right'] as const)('puts the words at the side the row “%s” names, and draws them there', async (side) => {
-      const editor = await openOver('center');
+    it.each([
+      ['Left', 'right'],
+      ['Center', 'left'],
+      ['Right', 'left'],
+    ] as const)('stores the side the row “%s” names, which its icon draws', async (side, before) => {
+      const editor = await openOver(before);
       const row = rowCalled(menu, side);
 
       expect(iconSide(row)).toBe(side);
@@ -176,16 +184,65 @@ describe.each([['the bubble bar’s', BUBBLE], ['the block handle’s', HANDLE],
         fireEvent.click(row);
       });
 
-      expect(paintedSide(editor, direction)).toBe(side);
+      expect(storedAlignment(editor)).toBe(STORED[side]);
     });
 
-    it.each(['left', 'right'] as const)('marks the side the words are at, stored as `%s`', async (stored) => {
-      const editor = await openOver(stored);
-      const side = paintedSide(editor, direction);
+    it.each([
+      ['left', direction === 'rtl' ? 'Right' : 'Left'],
+      ['screen-left', 'Left'],
+      ['center', 'Center'],
+      ['right', 'Right'],
+    ] as const)('marks the side the words are at, stored as `%s`', async (stored, side) => {
+      await openOver(stored);
 
-      expect(rowCalled(menu, side).hasAttribute(menu.on)).toBe(true);
-      expect(rowCalled(menu, side === 'Left' ? 'Right' : 'Left').hasAttribute(menu.on)).toBe(false);
+      expect((['Left', 'Center', 'Right'] as const).filter((name) => rowCalled(menu, name).hasAttribute(menu.on))).toEqual([side]);
       if (menu.opener !== undefined) expect(iconSide(screen.getByTestId(menu.opener))).toBe(side);
+    });
+
+    it('marks no row for a justified line', async () => {
+      await openOver('justify');
+
+      expect((['Left', 'Center', 'Right'] as const).filter((name) => rowCalled(menu, name).hasAttribute(menu.on))).toEqual([]);
+    });
+  });
+});
+
+describe('where the stylesheet puts a line', () => {
+  /**
+   * What `index.css` aligns the last line of a body with.
+   * @param editor - The editor.
+   * @returns The value of the last rule that reaches the line.
+   */
+  function painted(editor: HarnessEditor): string | undefined {
+    const { dom } = editor.prosemirrorView!;
+    dom.parentElement!.classList.add('doc-body');
+    const line = [...dom.querySelectorAll('.bn-inline-content')].at(-1)!.closest('.bn-block-content')!;
+    return declarationsOf('data-text-alignment', 'text-align').findLast((rule) => line.matches(rule.selector))?.value;
+  }
+
+  describe.each([
+    ['in the body', (line: unknown) => line],
+    ['in a table’s cell', (line: unknown) => tableBlock({ rows: [{ cells: [{ blocks: [line] }] }] })],
+  ])('%s', (_where, around) => {
+    // BlockNote paints `right` at the side the words end, as important, and knows no `screen-left`.
+    it.each([['screen-left', 'left !important'], ['right', 'right !important']])('puts one stored `%s` at that side of the screen whatever its words', (stored, value) => {
+      const editor = openSharedBody('');
+      mountDocumentEditor(editor);
+      act(() => {
+        editor.replaceBlocks(editor.document, [around({ type: 'paragraph', content: ARABIC.lead, props: { textAlignment: stored } })] as never);
+      });
+
+      expect(painted(editor)).toBe(value);
+    });
+
+    it('leaves one never aligned to its words', () => {
+      const editor = openSharedBody('');
+      mountDocumentEditor(editor);
+      act(() => {
+        editor.replaceBlocks(editor.document, [around({ type: 'paragraph', content: ARABIC.lead })] as never);
+      });
+
+      expect(painted(editor)).toBeUndefined();
     });
   });
 });

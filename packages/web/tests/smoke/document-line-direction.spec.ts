@@ -298,3 +298,43 @@ for (const { language, direction, pageStarts } of [
     });
   });
 }
+
+test('a line aligned left or right stands at that side of the screen whatever its words, on both pages (inner#2466)', async ({ page, browser }) => {
+  const lines = [EN.bullet, EN.number, AR.bullet, AR.number];
+  const toRight = [EN.number, AR.number];
+  /**
+   * Which side of its line each line's words stand at.
+   * @param on - The page.
+   * @returns The sides, by the words.
+   */
+  const sides = async (on: Page): Promise<Record<string, Side>> =>
+    Object.fromEntries(Object.entries(await measure(on)).filter(([words]) => lines.includes(words))
+      .map(([words, { block, words: said }]) => [words, inset(block, said, 'left') <= SLACK ? 'left' : 'right']));
+  const aligned = Object.fromEntries(lines.map((words) => [words, toRight.includes(words) ? 'right' : 'left']));
+
+  await inLanguage(page, 'ar');
+  await openSmokeProject(page);
+  createdSpaceId = await createSpace(page, 'document', `line-aligned-${Date.now()}`);
+  await page.locator(EDITOR).click();
+  await typeLines(page, lines.map((words) => [[], words]));
+  await expect.poll(() => sides(page)).toEqual({ [EN.bullet]: 'left', [EN.number]: 'left', [AR.bullet]: 'right', [AR.number]: 'right' });
+
+  for (const words of lines) {
+    await page.locator(EDITOR).getByText(words, { exact: true }).hover();
+    await page.getByTestId('doc-block-handle').click();
+    await page.getByTestId('doc-block-row-align').click();
+    await page.getByTestId(toRight.includes(words) ? 'doc-block-align-right' : 'doc-block-align-left').click();
+    await expect.poll(async () => (await sides(page))[words]).toBe(aligned[words]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('doc-block-row-align')).toHaveCount(0);
+  }
+  await expect.poll(() => sides(page)).toEqual(aligned);
+
+  // The same document for someone whose interface reads left to right.
+  const other = await browser.newPage();
+  await inLanguage(other, 'en');
+  await other.goto(page.url());
+  await expect(other.locator(EDITOR)).toHaveCSS('direction', 'ltr', { timeout: 30_000 });
+  await expect.poll(() => sides(other)).toEqual(aligned);
+  await other.close();
+});

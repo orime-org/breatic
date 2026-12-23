@@ -92,9 +92,10 @@ function pipeCarries(table: BlockLike): boolean {
  * @param editor - The editor, for each cell's own Markdown.
  * @param table - The table block.
  * @param escape - How the cells' words are escaped.
+ * @param plain - Whether it is written as plain text, where a line break has no backslash before it.
  * @returns The table's lines.
  */
-function pipeTable(editor: MarkdownEditor, table: BlockLike, escape: WordsEscape): string {
+function pipeTable(editor: MarkdownEditor, table: BlockLike, escape: WordsEscape, plain: boolean): string {
   const rows = table.children ?? [];
   const lines = rows.map((row) => {
     const texts = (row.children ?? []).map((cell) =>
@@ -102,8 +103,8 @@ function pipeTable(editor: MarkdownEditor, table: BlockLike, escape: WordsEscape
         .blocksToMarkdownLossy(escape(cell.children ?? [], 'markdown') as never)
         .trim()
         .replace(/\|/g, '\\|')
-        // A hard break is written as a backslash before the newline.
-        .replace(/\\?\n/g, '<br>'),
+        // Markdown writes a hard break as a backslash before the newline.
+        .replace(plain ? /\n/g : /\\?\n/g, '<br>'),
     );
     return `| ${texts.join(' | ')} |`;
   });
@@ -140,10 +141,11 @@ function htmlTable(editor: MarkdownEditor, table: BlockLike, escape: WordsEscape
  * @param editor - The editor.
  * @param table - The table block.
  * @param escape - How the cells' words are escaped.
+ * @param plain - Whether it is written as plain text.
  * @returns The Markdown.
  */
-function tableMarkdown(editor: MarkdownEditor, table: BlockLike, escape: WordsEscape): string {
-  return pipeCarries(table) ? pipeTable(editor, table, escape) : htmlTable(editor, table, escape);
+function tableMarkdown(editor: MarkdownEditor, table: BlockLike, escape: WordsEscape, plain: boolean): string {
+  return pipeCarries(table) ? pipeTable(editor, table, escape, plain) : htmlTable(editor, table, escape);
 }
 
 /** The block types whose Markdown starts with a marker what is nested under them lines up behind. */
@@ -182,7 +184,7 @@ function indented(markdown: string, width: number): string {
  * @returns The plain text.
  */
 export function blocksPlainText(editor: MarkdownEditor, blocks: readonly BlockLike[]): string {
-  return asPlainText(() => blocksMarkdown(editor, blocks));
+  return asPlainText(() => blocksMarkdown(editor, blocks, AS_THEY_ARE, true));
 }
 
 /**
@@ -190,9 +192,10 @@ export function blocksPlainText(editor: MarkdownEditor, blocks: readonly BlockLi
  * @param editor - The editor.
  * @param blocks - The blocks, as the editor's block API hands them.
  * @param escape - How the words are escaped; as they are when omitted.
+ * @param plain - Whether it is written as plain text (`blocksPlainText`).
  * @returns The Markdown, blocks apart by an empty line.
  */
-export function blocksMarkdown(editor: MarkdownEditor, blocks: readonly BlockLike[], escape: WordsEscape = AS_THEY_ARE): string {
+export function blocksMarkdown(editor: MarkdownEditor, blocks: readonly BlockLike[], escape: WordsEscape = AS_THEY_ARE, plain = false): string {
   const parts: string[] = [];
   let run: BlockLike[] = [];
   /** Writes the blocks gathered so far, in one export so lists keep their numbers. */
@@ -206,14 +209,14 @@ export function blocksMarkdown(editor: MarkdownEditor, blocks: readonly BlockLik
       parts.push(settingCardMarkdown(block, editor.pmSchema));
     } else if (block.type === DOC_TABLE) {
       flush();
-      parts.push(tableMarkdown(editor, block, escape));
+      parts.push(tableMarkdown(editor, block, escape, plain));
     } else if (holdsTable(block)) {
       // BlockNote's export would flatten the table under it: the block goes
       // alone, and what is nested under it follows, under a list item's marker.
       flush();
       const own = editor.blocksToMarkdownLossy(escape([{ ...block, children: [] }], 'markdown') as never).trim();
       const marker = LIST_ITEM.test(block.type) ? (/^(?:[*+-]|\d+\.)\s+/.exec(own)?.[0].length ?? 0) : 0;
-      parts.push(own, indented(blocksMarkdown(editor, block.children ?? [], escape), marker));
+      parts.push(own, indented(blocksMarkdown(editor, block.children ?? [], escape, plain), marker));
     } else {
       run.push(block);
     }

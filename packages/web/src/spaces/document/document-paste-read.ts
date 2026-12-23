@@ -22,7 +22,8 @@ import { MATH_BLOCK_SOURCE_ATTR, MATH_SOURCE_ATTR } from '@web/lib/formula-sourc
 import { formulaMarkdownToHTML } from '@web/spaces/document/document-math-markdown';
 import { routeAddress } from '@web/spaces/document/document-media-address';
 import { HTML_MEDIA_ELEMENTS, HTML_MEDIA_SELECTOR, isMediaBlockType, type MediaBlockType } from '@web/spaces/document/document-media-types';
-import { HAS_ALIGNMENT, swapSides } from '@web/spaces/document/document-line-sides';
+import { OWN_COPY } from '@web/spaces/document/document-table-copy';
+import { HAS_ALIGNMENT, markScreenLeft } from '@web/spaces/document/document-line-sides';
 import { readClipboardSlice } from '@web/spaces/document/document-paste-slice';
 import { QUOTED } from '@web/spaces/document/document-list-block';
 import { evenPastedTables, evenTables } from '@web/spaces/document/document-table-paste';
@@ -561,8 +562,8 @@ const HAS_QUOTE = /<blockquote[\s>]/i;
  * each block rather than a container (the `quote` block is left out of the
  * schema), so every block inside a `<blockquote>` is marked and the container
  * dropped; a quote nested in a quote is one level of quote, the only one there
- * is. A line's side of the screen becomes the side it is stored as
- * (`document-line-sides.ts`). The comments around the page come back with it:
+ * is. A line at the left of the screen is marked so where its words read right
+ * to left (`document-line-sides.ts`). The comments around the page come back with it:
  * Notion's `notionvc` one, ahead of `<html>`, is what tells BlockNote to keep
  * its line breaks.
  * @param html - The pasted HTML.
@@ -570,7 +571,7 @@ const HAS_QUOTE = /<blockquote[\s>]/i;
  */
 function asOurProps(html: string): string {
   const page = new DOMParser().parseFromString(html, 'text/html');
-  swapSides(page.body);
+  markScreenLeft(page.body);
   for (const quote of [...page.body.querySelectorAll('blockquote')].reverse()) {
     for (const cell of [quote, ...quote.querySelectorAll('td, th')]) wrapLooseWords(cell);
     for (const block of quote.querySelectorAll(QUOTABLE)) block.setAttribute('data-quoted', 'true');
@@ -691,8 +692,9 @@ export function readTransfer(reader: BlockReader, data: Transfer, lands: (url: s
   const codeText = !withMedia && plain !== '' ? plain : null;
   // A chat reply's copy carries its formulas as `data-math*` elements, and its
   // plain text (a block formula's `$$` lines) reads as Markdown: the HTML holds
-  // the reply's structure, so it is the one read.
-  if (!markdown && !withMedia && html !== '' && (!isMarkdown(plain) || FORMULA_COPY.test(html))) {
+  // the reply's structure, so it is the one read. So does our own copy's, kept
+  // by a browser that drops our format, whose plain text has the words unescaped.
+  if (!markdown && !withMedia && html !== '' && (html.includes(OWN_COPY) || !isMarkdown(plain) || FORMULA_COPY.test(html))) {
     return { source: blocksOf(pastedBlocks(reader, evenPastedTables(html))), lost: 0, plain: null, codeText };
   }
   if (!markdown && plain === '' && html === '') return { source: blocksOf([]), lost: 0, plain: null };

@@ -186,22 +186,18 @@ describe('snapshot preview', () => {
     expect(undo.undoStack.length).toBe(0);
   });
 
-  it('shows and restores an older snapshot’s right-aligned Arabic at the right, and leaves the live body’s own alignment (inner#2466)', async () => {
-    const alignment = (editor: Editor): unknown => (editor.document[0] as { props: Record<string, unknown> }).props['textAlignment'];
-    const right = [{ type: 'paragraph', content: 'مقدمة', props: { textAlignment: 'right' } }];
-    keep('v1', right);
-    // An older snapshot does not say which side of a line its alignments name.
-    const { lineAlignment: _mark, ...older } = rows.get('v1')!;
-    rows.set('v1', older);
-    const { live, preview, versioning } = open(right);
+  it('shows and restores a snapshot’s alignments as they were saved, whichever way its lines read (inner#2466)', async () => {
+    const alignments = (editor: Editor): unknown[] => (editor.document as { props: Record<string, unknown> }[]).map((block) => block.props['textAlignment']);
+    const saved = ['right', 'screen-left', 'left'];
+    keep('v1', saved.map((textAlignment, index) => ({ type: 'paragraph', content: `مقدمة ${String(index)}`, props: { textAlignment } })));
+    const { live, preview, versioning } = open(paragraphs(['live words']));
 
     await versioning.open();
-    expect(alignment(preview)).toBe('right');
     await versioning.select({ type: 'snapshot', id: 'v1' });
-    expect(alignment(preview)).toBe('left');
+    expect(alignments(preview)).toEqual(saved);
     expect(await versioning.restore('v1')).toEqual({ status: 'done' });
 
-    expect(alignment(live)).toBe('left');
+    expect(alignments(live)).toEqual(saved);
   });
 });
 

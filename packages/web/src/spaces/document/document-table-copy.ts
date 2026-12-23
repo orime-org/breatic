@@ -266,6 +266,18 @@ export function tableClippedBlocks(view: EditorView): ClippedBlocks | null {
   return { blocks: fragmentToBlocks(selection.content().content as never) as never[], slice: null };
 }
 
+/** What BlockNote's own copy says in its HTML that it is one, read where a paste finds the HTML alone. */
+export const OWN_COPY = 'data-blocknote-clipboard';
+
+/**
+ * The HTML of a copy, saying that it is the body's own.
+ * @param html - The HTML.
+ * @returns It, marked as BlockNote marks its own.
+ */
+function ownCopy(html: string): string {
+  return `<template ${OWN_COPY}="true"></template>${html}`;
+}
+
 /**
  * What a copy of the selection puts on the clipboard, where it is not
  * BlockNote's to write.
@@ -278,7 +290,7 @@ export function tableClipped(editor: CopyEditor, view: EditorView): Clipped | nu
   if (picked === null) return null;
   if (picked.slice === null) {
     const { clipboardHTML, externalHTML } = selectedFragmentToHTML(view, editor);
-    return { internal: clipboardHTML, external: externalHTML, plain: blocksPlainText(editor, picked.blocks) };
+    return { internal: clipboardHTML, external: ownCopy(externalHTML), plain: blocksPlainText(editor, picked.blocks) };
   }
   return clippedOf(editor, view, { blocks: picked.blocks, slice: picked.slice });
 }
@@ -305,7 +317,7 @@ function copiedPlainText(editor: CopyEditor, view: EditorView): string {
 function clippedOf(editor: CopyEditor, view: EditorView, picked: SlicedBlocks): Clipped {
   return {
     internal: internalHTML(view, picked.slice),
-    external: withScreenSides(editor.blocksToHTMLLossy(picked.blocks)),
+    external: ownCopy(withScreenSides(editor.blocksToHTMLLossy(picked.blocks))),
     plain: blocksPlainText(editor, picked.blocks),
   };
 }

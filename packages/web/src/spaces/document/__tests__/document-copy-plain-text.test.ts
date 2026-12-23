@@ -223,6 +223,35 @@ describe('the plain text of a table', () => {
   });
 });
 
+describe('a line broken in a table’s cell', () => {
+  /**
+   * The body of a table whose one cell under its header holds some words.
+   * @param editor - The editor holding it.
+   * @param write - What writes it.
+   * @returns Its row.
+   */
+  const row = (words: string, write: (editor: never, blocks: BlockLike[]) => string): string | undefined => {
+    const editor = open([tableBlock({ rows: [{ cells: ['h'] }, { cells: [words] }], headerRows: 1 })]);
+    return write(editor as never, editor.document as unknown as BlockLike[]).split('\n')[2];
+  };
+
+  it.each([
+    ['a\nb', '| a<br>b |'],
+    ['C:\\Projects\\\nfinal', '| C:\\Projects\\<br>final |'],
+    ['a\\\\\nb', '| a\\\\<br>b |'],
+    ['a\\\nb\\\nc', '| a\\<br>b\\<br>c |'],
+  ])('is a <br> after the words as typed: %j', (words, line) => {
+    expect(row(words, blocksPlainText)).toBe(line);
+  });
+
+  it.each([
+    ['a\nb', '| a<br>b |'],
+    ['a\\\nb', '| a\\\\<br>b |'],
+  ])('is a <br> after the escaped words in Markdown: %j', (words, line) => {
+    expect(row(words, blocksMarkdown)).toBe(line);
+  });
+});
+
 describe('the Markdown the Agent and an export read', () => {
   const BLOCKS = [
     { type: 'paragraph', content: 'config_file_name.txt [draft]' },

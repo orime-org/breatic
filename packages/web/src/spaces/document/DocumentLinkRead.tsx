@@ -41,6 +41,7 @@ export function DocumentLinkRead({
     <div className='flex items-center gap-3'>
       <a
         data-testid='doc-link-url'
+        dir='ltr'
         href={href !== null && isLinkAddressFollowable(href) ? href : undefined}
         target='_blank'
         rel='noopener noreferrer'

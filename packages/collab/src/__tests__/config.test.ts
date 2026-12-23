@@ -98,26 +98,6 @@ describe("the store's knobs", () => {
   });
 });
 
-describe("the line alignment conversion's lock (inner#2466)", () => {
-  it("is held for five minutes, in the YAML and without it, as the table conversion's is", async () => {
-    const yaml = readFileSync(resolve(import.meta.dirname, "../../../../config/collab.yaml"), "utf-8");
-    expect(yaml).toMatch(/^line_alignment_migrate_lock_ms\s*:\s*300000\b/m);
-    expect((await loadConfig()).line_alignment_migrate_lock_ms).toBe(300_000);
-
-    vi.resetModules();
-    vi.doMock("node:fs", async (orig) => ({
-      ...(await orig<typeof FsModule>()),
-      readFileSync: () => yaml.replace(/^line_alignment_migrate_lock_ms.*$/m, ""),
-    }));
-    try {
-      const mod = await import("../config.js");
-      expect(mod.getCollabConfig().line_alignment_migrate_lock_ms).toBe(300_000);
-    } finally {
-      vi.doUnmock("node:fs");
-    }
-  });
-});
-
 describe("the knobs of several collab instances (inner#1497)", () => {
   it("reads every event-consumer and unload-retry knob from the YAML", async () => {
     const yaml = readFileSync(resolve(import.meta.dirname, "../../../../config/collab.yaml"), "utf-8");

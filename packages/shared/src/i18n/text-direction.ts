@@ -20,18 +20,25 @@ export function isolate(text: string, locale: string): string {
   return directionOf(locale) === "rtl" ? `\u2068${text}\u2069` : text;
 }
 
-/** A letter of a script written right to left. */
-const RIGHT_TO_LEFT_LETTER =
-  /^[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Hanifi_Rohingya}]/u;
+/**
+ * What gives a line its direction: a letter, a direction mark, Arabic
+ * punctuation, or a flag, which a browser reads as the letters it is made of.
+ */
+const STRONG = /[\p{L}\p{Nl}\u200E\u200F\u061C\u061B-\u061F\u{1F1E6}-\u{1F1FF}]/u;
+
+/** One of those that is written right to left. */
+const RIGHT_TO_LEFT =
+  /[\p{Script_Extensions=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Hanifi_Rohingya}\u200F\u061C]/u;
 
 /**
- * Which way a line of text reads, by its first letter, as `dir="auto"` has a
- * browser read it: digits, marks, spaces and emoji before it say nothing.
+ * Which way a line of text reads, by the first character that has a direction,
+ * as `dir="auto"` has a browser read it: digits, spaces, most marks and emoji
+ * before it say nothing.
  * @param text - The text.
- * @returns The direction, or null when the text holds no letter.
+ * @returns The direction, or null when nothing in the text has one.
  */
 export function firstStrongDirection(text: string): "ltr" | "rtl" | null {
-  const letter = /\p{L}/u.exec(text)?.[0];
-  if (letter === undefined) return null;
-  return RIGHT_TO_LEFT_LETTER.test(letter) ? "rtl" : "ltr";
+  const strong = STRONG.exec(text)?.[0];
+  if (strong === undefined) return null;
+  return RIGHT_TO_LEFT.test(strong) ? "rtl" : "ltr";
 }

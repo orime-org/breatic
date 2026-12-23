@@ -38,17 +38,23 @@ import {
 export type Alignment = 'left' | 'center' | 'right';
 
 /**
- * The side of the screen an alignment stands for in a text block, or the
- * alignment that puts its words at a side: the document stores `left` for the
- * side a line starts at (BlockNote paints it `text-align: start`), which is
- * the right of the screen where the words read right to left.
- * @param alignment - The alignment, or the side.
- * @param rtl - Whether the block reads right to left.
- * @returns The other of the two.
+ * What a row stores. The document's own `left` is the default, a block never
+ * aligned, which stands at the side it starts at (BlockNote paints it
+ * `text-align: start`): the right of the screen where its words, or for media
+ * the page, read right to left. So the left of the screen has a value of its
+ * own (inner#2466).
  */
-export function mirrorAlignment<T>(alignment: T, rtl: boolean): T | Alignment {
-  if (!rtl) return alignment;
-  return alignment === 'left' ? 'right' : alignment === 'right' ? 'left' : alignment;
+export const STORED_ALIGNMENT = { left: 'screen-left', center: 'center', right: 'right' } as const satisfies Record<Alignment, string>;
+
+/**
+ * The side of the screen a stored alignment stands a block at.
+ * @param stored - The stored value.
+ * @param rtl - Asks whether the block reads right to left; only a block never aligned needs it.
+ * @returns The row for it, or the value itself where there is none.
+ */
+export function sideOf(stored: unknown, rtl: () => boolean): unknown {
+  if (stored === 'screen-left') return 'left';
+  return stored === 'left' && rtl() ? 'right' : stored;
 }
 
 /** The block types alignment has anything to say about. */
@@ -116,18 +122,13 @@ function alignable(blocks: readonly BlockUnder[]): BlockUnder[] {
 }
 
 /**
- * Aligns the blocks of a list that alignment reaches, each by the way its own
- * words read, so all of them go to the one side of the screen.
+ * Aligns the blocks of a list that alignment reaches.
  * @param tr - The transaction to write into.
  * @param blocks - The blocks.
- * @param alignment - The side.
- * @param view - The view they are drawn in.
+ * @param alignment - The side of the screen.
  */
-export function writeAlignment(tr: Transaction, blocks: readonly BlockUnder[], alignment: Alignment, view: EditorView | undefined): void {
-  for (const block of alignable(blocks)) {
-    const stored = mirrorAlignment(alignment, readsRightToLeft(view, block.node, block.pos));
-    writeToBlocks(tr, [block], () => ({ props: { textAlignment: stored } }));
-  }
+export function writeAlignment(tr: Transaction, blocks: readonly BlockUnder[], alignment: Alignment): void {
+  writeToBlocks(tr, alignable(blocks), () => ({ props: { textAlignment: STORED_ALIGNMENT[alignment] } }));
 }
 
 /**
@@ -166,7 +167,7 @@ export function runAlignment(
 ): void {
   editor.transact((tr) => {
     const carried = tr.storedMarks;
-    writeAlignment(tr, blocksUnder(tr.doc, over ?? tr.selection), alignment, editor.prosemirrorView);
+    writeAlignment(tr, blocksUnder(tr.doc, over ?? tr.selection), alignment);
     // A press aimed at a range the user is not standing in leaves the marks
     // they are carrying where they were. Any step clears them —
     // `prosemirror-state`'s `Transaction.addStep` sets `storedMarks` to null —
@@ -234,11 +235,8 @@ export function alignFaceOf(blocks: readonly BlockUnder[], view?: EditorView): A
     return NO_ALIGNABLE_BLOCK;
   }
   // The prop's own default is `left`, so a block that was never aligned reads
-  // as left rather than as nothing.
-  const [first, ...rest] = covered.map(({ node, pos }) => {
-    const stored: unknown = node.attrs['textAlignment'];
-    return stored === 'left' || stored === 'right' ? mirrorAlignment(stored, readsRightToLeft(view, node, pos)) : stored;
-  });
+  // as the side its words start at rather than as nothing.
+  const [first, ...rest] = covered.map(({ node, pos }) => sideOf(node.attrs['textAlignment'], () => readsRightToLeft(view, node, pos)));
   const agree = rest.every((side) => side === first);
   return agree && isDrawn(first) ? first : MIXED_ALIGNMENT;
 }

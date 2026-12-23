@@ -50,11 +50,27 @@ describe("firstStrongDirection", () => {
     expect(firstStrongDirection(text)).toBe(direction);
   });
 
+  // What a browser's `dir="auto"` answers for each: they are strong characters, though no letters (inner#2466).
+  it.each([
+    ["a tatweel written as a dash", "\u0640 ", "rtl"],
+    ["an Arabic question mark", "\u061F ", "rtl"],
+    ["a right-to-left mark", "\u200F", "rtl"],
+    ["an Arabic letter mark", "\u061C", "rtl"],
+    ["a left-to-right mark", "\u200E", "ltr"],
+    ["a Roman numeral", "\u2163 ", "ltr"],
+    ["a flag", "\u{1F1F8}\u{1F1E6} ", "ltr"],
+  ])("goes by %s before the first letter, and by it alone", (_what, before, direction) => {
+    expect(firstStrongDirection(`${before}hello`)).toBe(direction);
+    expect(firstStrongDirection(`${before}\u0645\u0631\u062D\u0628\u0627`)).toBe(direction);
+    expect(firstStrongDirection(`12 ${before}`)).toBe(direction);
+  });
+
   it.each([
     ["digits", "2026 "],
     ["Arabic digits", "\u0661\u0662\u0663 "],
     ["punctuation", "\u00AB(#- "],
-    ["Arabic punctuation", "\u060C\u061F "],
+    ["an Arabic comma", "\u060C "],
+    ["European and Arabic digits with their marks", "+12.5% \u0661\u066B\u0662 "],
     ["spaces and line breaks", " \t\n\u00A0"],
     ["an emoji", "\u{1F3AC}\u{1F44D}\u{1F3FD} "],
   ])("skips %s before the first letter", (_what, before) => {

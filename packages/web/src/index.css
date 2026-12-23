@@ -640,7 +640,7 @@ body {
   }
   /* A name cut off on one line reads in its own direction and still starts on
      the side its row starts on. Chromium knows only the prefixed value. */
-  .truncate[dir='auto'] {
+  .truncate[dir] {
     text-align: match-parent;
     text-align: -webkit-match-parent;
   }
@@ -683,6 +683,21 @@ body {
 .ProseMirror-focused .prompt-note.prompt-note--selected {
   background-color: color-mix(in srgb, var(--color-status-selected) 35%, transparent);
 }
+@layer base {
+  /* An aligned line stands at that side of the screen for everybody, whatever
+     its words: BlockNote paints `right` at the side they end, and `screen-left`
+     is ours (`document-align-run.ts`). In BlockNote's own layer, since among
+     `!important` rules the earlier layer wins. */
+  .doc-body [data-text-alignment='screen-left'] {
+    text-align: left !important;
+    justify-content: left !important;
+  }
+  .doc-body [data-text-alignment='right'] {
+    text-align: right !important;
+    justify-content: right !important;
+  }
+}
+
 @layer components {
   /* ---- A node-selected block is not drawn ----
      This Space shows nothing around a block ProseMirror marks with this class

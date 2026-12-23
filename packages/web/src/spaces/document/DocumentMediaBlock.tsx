@@ -32,7 +32,7 @@ import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-en
 import { usePressKeepsFocus } from '@web/lib/use-press-keeps-focus';
 import { cn } from '@web/lib/utils';
 import { ALIGN_ITEMS } from '@web/spaces/document/document-align-items';
-import { mirrorAlignment } from '@web/spaces/document/document-align-run';
+import { sideOf, STORED_ALIGNMENT } from '@web/spaces/document/document-align-run';
 import { BUBBLE_BAR_CLASS, BUBBLE_ICON_BUTTON_SIZE, PRESSED_CLASS } from '@web/spaces/document/document-tool-button';
 import { useMediaFullscreen } from '@web/spaces/canvas/nodes/_shared/use-media-fullscreen';
 import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
@@ -201,11 +201,12 @@ const CORNERS = [
 const GROUP_RULE_AFTER =
   'relative me-[9px] after:absolute after:-inset-e-[6px] after:top-1/2 after:h-4 after:w-px after:-translate-y-1/2 after:bg-border';
 
-/** Where each alignment puts the media in its row. */
+/** Where each stored alignment puts the media in its row; `left`, the default, is where the page starts. */
 const JUSTIFY: Readonly<Record<string, string>> = {
   left: 'justify-start',
-  center: 'justify-center',
-  right: 'justify-end',
+  [STORED_ALIGNMENT.left]: '[justify-content:left]',
+  [STORED_ALIGNMENT.center]: 'justify-center',
+  [STORED_ALIGNMENT.right]: '[justify-content:right]',
 };
 
 interface ToolButtonProps {
@@ -690,10 +691,10 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
                 label={t(labelKey)}
                 action='align'
                 testId={`doc-media-align-${id}`}
-                pressed={alignment === mirrorAlignment(id, rtl)}
-                className={mirrorAlignment(id, rtl) === 'right' ? GROUP_RULE_AFTER : undefined}
+                pressed={sideOf(alignment, () => rtl) === id}
+                className={id === (rtl ? 'left' : 'right') ? GROUP_RULE_AFTER : undefined}
                 onPress={() => {
-                  actions.setProps({ textAlignment: mirrorAlignment(id, rtl) });
+                  actions.setProps({ textAlignment: STORED_ALIGNMENT[id] });
                 }}
               >
                 <Icon />

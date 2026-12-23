@@ -255,6 +255,17 @@ describe('cell attributes off the handles and the cell button (A6, A11)', () => 
     expect(cellsAlignFace(editor.prosemirrorState.doc, cellOf(editor, 'b1'), 'row')).toBe('mixed');
   });
 
+  it('stores the left of the screen for the cells sent there, which reads as left (inner#2466)', () => {
+    const editor = open();
+    alignCellsAt(editor, cellOf(editor, 'a1'), 'row', 'left');
+    expect(blockAlignments(editor)).toEqual([
+      ['screen-left', 'screen-left', 'screen-left'],
+      ['left', 'left', 'left'],
+    ]);
+    expect(cellsAlignFace(editor.prosemirrorState.doc, cellOf(editor, 'b1'), 'row')).toBe('left');
+    expect(cellsAlignFace(editor.prosemirrorState.doc, cellOf(editor, 'b1'), 'column')).toBe('left');
+  });
+
   it('writes every cell even when the target already has the value', () => {
     const editor = open();
     setCellsAttr(editor, cellOf(editor, 'a1'), 'cell', 'backgroundColor', 'blue');

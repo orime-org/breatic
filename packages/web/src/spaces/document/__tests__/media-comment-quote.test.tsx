@@ -14,12 +14,31 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { previewUrlFor } from '@breatic/shared';
 
-import { MediaCommentQuote } from '@web/spaces/document/DocumentCommentCard';
+import { CommentQuote, MediaCommentQuote } from '@web/spaces/document/DocumentCommentCard';
+import { ownDirection } from '@web/test-utils/own-direction';
+import { expectCutAtItsEnd, rowBoxWith, sidesTurnedByWords } from '@web/test-utils/__tests__/own-direction-layout';
 
 /** An address shaped like one our storage writes, so a preview is stored beside it. */
 const STORED = 'https://cdn.example/2026-10-07/1765_12345678-1234-1234-1234-123456789abc.png';
 
 afterEach(cleanup);
+
+describe('CommentQuote (inner#2466)', () => {
+  it('keeps the quote rule beside the words, whatever script they are in', () => {
+    render(<CommentQuote words='مرحبا بالعالم' testId='q' />);
+    const words = screen.getByText('مرحبا بالعالم');
+
+    expect.soft(sidesTurnedByWords(document.body)).toEqual([]);
+    expect(rowBoxWith(words, /^border-s$/)).toBe(screen.getByTestId('q'));
+  });
+
+  it('cuts the quoted words at their own end', () => {
+    render(<CommentQuote words='مرحبا بالعالم' testId='q' />);
+
+    expect(ownDirection(document.body, 'مرحبا بالعالم')).toEqual({ dir: 'auto', from: 'مرحبا بالعالم' });
+    expectCutAtItsEnd(screen.getByText('مرحبا بالعالم'));
+  });
+});
 
 describe('MediaCommentQuote', () => {
   it('shows a picture as a thumbnail, loaded from its preview, beside its name', () => {

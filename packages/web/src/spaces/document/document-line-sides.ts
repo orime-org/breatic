@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A line's alignment between our document and HTML. The document stores `left`
- * for the side a line starts at, which is the right of the screen where its
- * words read right to left (`mirrorAlignment`); HTML's `left` and `right` are
- * sides of the screen. The two swap on the way in and on the way out.
+ * A line's alignment between our document and HTML, whose `left` and `right`
+ * are sides of the screen. The document's `right` is too; its `left` is a line
+ * never aligned, which stands at the side its words start at, and the left of
+ * the screen is `screen-left` (`STORED_ALIGNMENT`). The two part only over a
+ * line that reads right to left. BlockNote's patch writes `screen-left` as
+ * HTML's `left`, and reads it back from `data-text-alignment`.
  */
 
 import { firstStrongDirection } from '@breatic/shared';
 
 import { MATH_BLOCK_SOURCE_ATTR, MATH_SOURCE_ATTR } from '@web/lib/formula-source';
-import { mirrorAlignment } from '@web/spaces/document/document-align-run';
+import { STORED_ALIGNMENT } from '@web/spaces/document/document-align-run';
 
 /** A formula in HTML, whose letters say nothing about the line around it. */
 const FORMULA = `math, .katex, [${MATH_SOURCE_ATTR}], [${MATH_BLOCK_SOURCE_ATTR}]`;
@@ -34,42 +36,32 @@ function readsRightToLeft(line: Element): boolean {
 }
 
 /**
- * Aligns an element, in both the forms BlockNote reads.
- * @param element - The element.
- * @param side - The alignment.
- */
-function align(element: HTMLElement, side: string): void {
-  element.style.textAlign = side;
-  if (element.hasAttribute('data-text-alignment')) element.setAttribute('data-text-alignment', side);
-}
-
-/**
- * Swaps the sides of the lines that read right to left, in place: from sides
- * of the screen into what the document stores, or back.
+ * Marks the lines web content stands at the left although their words read
+ * right to left, in place: `left` alone is read as never aligned.
  * @param root - What holds the HTML.
  */
-export function swapSides(root: ParentNode): void {
+export function markScreenLeft(root: ParentNode): void {
   for (const element of root.querySelectorAll<HTMLElement>('[style*="text-align" i]')) {
-    const side = element.style.textAlign;
-    if (side === 'left' || side === 'right') align(element, mirrorAlignment(side, readsRightToLeft(element)));
+    if (element.style.textAlign === 'left' && readsRightToLeft(element)) element.setAttribute('data-text-alignment', STORED_ALIGNMENT.left);
   }
 }
 
 /**
  * The HTML our copy writes, naming the side of the screen each line that reads
- * right to left stands on: a program that reads no direction from the words
- * would put one that names none at the left.
- * @param html - The HTML, its alignments as the document stores them.
- * @returns It, its alignments as sides of the screen.
+ * right to left and was never aligned stands on: a program that reads no
+ * direction from the words would put it at the left.
+ * @param html - The HTML.
+ * @returns It, with those sides named.
  */
 export function withScreenSides(html: string): string {
   const template = document.createElement('template');
   template.innerHTML = html;
-  swapSides(template.content);
   for (const line of template.content.querySelectorAll<HTMLElement>(LINES)) {
     // A list item's alignment is written on the item.
     const item = line.parentElement?.tagName === 'LI' ? line.parentElement.style.textAlign : '';
-    if (line.style.textAlign === '' && item === '' && readsRightToLeft(line)) align(line, 'right');
+    if (line.style.textAlign === '' && item === '' && readsRightToLeft(line)) line.style.textAlign = 'right';
   }
+  // The value is ours alone; the side beside it in `style` says the same.
+  for (const line of template.content.querySelectorAll(`[data-text-alignment="${STORED_ALIGNMENT.left}"]`)) line.setAttribute('data-text-alignment', 'left');
   return template.innerHTML;
 }

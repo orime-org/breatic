@@ -20,7 +20,7 @@ import { docName } from '@web/data/yjs/manager';
 import { enterSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
-import { restoreSnapshot, snapshotOf, withLineAlignment } from '@web/spaces/document/document-version-restore';
+import { restoreSnapshot, snapshotOf } from '@web/spaces/document/document-version-restore';
 import { ARABIC } from '@web/spaces/document/__tests__/rtl-fixtures';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
@@ -370,13 +370,16 @@ describe('snapshotOf', () => {
     expect(lines).toEqual(['before', 'child one', 'child two', 'after']);
   });
 
-  it('says which side of a line its alignments name (inner#2466)', () => {
-    const { editor } = open([{ type: 'paragraph', content: 'kept' }]);
+  it('holds the body’s JSON and no key beside its type and content (inner#2466)', () => {
+    const { editor } = open([
+      { type: 'paragraph', content: ARABIC.lead, props: { textAlignment: 'right' } },
+      { type: 'paragraph', content: 'words', props: { textAlignment: 'screen-left' } },
+    ]);
 
     const { content } = snapshotOf(editor.prosemirrorState.doc);
 
-    expect(content['lineAlignment']).toBe(true);
-    expect(() => editor.pmSchema.nodeFromJSON(content).check()).not.toThrow();
+    expect(Object.keys(content).sort()).toEqual(['content', 'type']);
+    expect(content).toEqual(json(editor));
   });
 
   it('does not change the body it reads', () => {
@@ -386,74 +389,5 @@ describe('snapshotOf', () => {
     snapshotOf(editor.prosemirrorState.doc);
 
     expect(json(editor)).toEqual(before);
-  });
-});
-
-/**
- * Each line's alignment, by its words.
- * @param node - A snapshot's JSON.
- * @returns They, table cells and nested blocks included.
- */
-function alignments(node: Json): Record<string, unknown> {
-  const children = (node['content'] as Json[] | undefined) ?? [];
-  const words = children.map((child) => (child['text'] as string | undefined) ?? '').join('');
-  const own = words === '' ? {} : { [words]: (node['attrs'] as Json)['textAlignment'] };
-  return Object.assign(own, ...children.map(alignments));
-}
-
-describe('withLineAlignment (inner#2466)', () => {
-  const at = (textAlignment: string, content: unknown, type = 'paragraph'): Record<string, unknown> => ({ type, content, props: { textAlignment } });
-
-  /** A snapshot of every kind of line, taken before `left` came to mean the side a line starts at. */
-  function before(): Json {
-    const { editor } = open([
-      at('right', ARABIC.lead),
-      at('left', ARABIC.below),
-      at('right', 'English'),
-      at('right', `12 — «${ARABIC.a1}» 4K`),
-      at('right', `HDR ${ARABIC.a1}`),
-      at('right', '2026'),
-      at('center', ARABIC.b1, 'heading'),
-      at('justify', ARABIC.a2, 'heading'),
-      { ...at('right', `${ARABIC.lead} 1`, 'heading'), children: [at('right', `${ARABIC.lead} 2`, 'bulletListItem')] },
-      at('right', [{ type: 'math', props: { source: 'x^2' } }, ` ${ARABIC.b2}`]),
-      { type: 'image', props: { url: 'https://assets.example.invalid/a.png', caption: ARABIC.lead, textAlignment: 'right' } },
-      tableBlock({ rows: [{ cells: [{ blocks: [at('right', `${ARABIC.lead} 3`)] }, { blocks: [at('right', 'cell')] }] }] }),
-    ]);
-    const { lineAlignment: _mark, ...content } = snapshotOf(editor.prosemirrorState.doc).content;
-    return content;
-  }
-
-  it('moves only a right-aligned line that reads right to left, in blocks, nested blocks and cells', () => {
-    const content = before();
-
-    expect(alignments(withLineAlignment(content))).toEqual({
-      ...alignments(content),
-      [ARABIC.lead]: 'left',
-      [`12 — «${ARABIC.a1}» 4K`]: 'left',
-      [`${ARABIC.lead} 1`]: 'left',
-      [`${ARABIC.lead} 2`]: 'left',
-      [` ${ARABIC.b2}`]: 'left',
-      [`${ARABIC.lead} 3`]: 'left',
-    });
-  });
-
-  it('changes nothing else, a right-aligned picture included, and leaves what it reads as it was', () => {
-    const content = before();
-    const read = JSON.stringify(content);
-    const { editor } = open([]);
-    const bare = (json: Json): string => JSON.stringify(editor.pmSchema.nodeFromJSON(json).toJSON()).replace(/"textAlignment":"\w+"/g, '');
-
-    const converted = withLineAlignment(content);
-
-    expect(JSON.stringify(content)).toBe(read);
-    expect(bare(converted)).toBe(bare(content));
-    expect(JSON.stringify(converted)).toMatch(/"type":"image","attrs":\{[^}]*"textAlignment":"right"/);
-  });
-
-  it('leaves a snapshot that says so alone', () => {
-    const content = { ...before(), lineAlignment: true };
-
-    expect(withLineAlignment(content)).toEqual(content);
   });
 });

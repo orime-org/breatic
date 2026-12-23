@@ -99,13 +99,11 @@ export function CommentQuote({
   testId: string;
 }): React.JSX.Element {
   return (
-    <p
-      data-testid={testId}
-      dir='auto'
-      className='mb-2 truncate border-s border-note-border ps-1.5 text-2xs text-muted-foreground'
-    >
-      {words}
-    </p>
+    <div data-testid={testId} className='mb-2 border-s border-note-border ps-1.5 text-2xs text-muted-foreground'>
+      <p dir='auto' className='truncate'>
+        {words}
+      </p>
+    </div>
   );
 }
 

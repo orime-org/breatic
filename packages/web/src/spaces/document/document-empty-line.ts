@@ -12,7 +12,7 @@
 import { createExtension } from '@blocknote/core';
 import { SuggestionMenu } from '@blocknote/core/extensions';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import { CONTENT_DECORATION } from '@web/spaces/document/document-view-state';
@@ -23,18 +23,48 @@ const LINE_EMPTY = { 'data-line-empty': '' };
 const emptyLineKey = new PluginKey<DecorationSet>('documentEmptyLine');
 
 /**
- * The marks of a document's empty lines.
- * @param doc - The document.
- * @returns Them.
+ * Whether a line holds nothing but white space and line breaks.
+ * @param line - The line.
+ * @returns True when it does.
  */
-function emptyLines(doc: PMNode): DecorationSet {
+function isBlank(line: PMNode): boolean {
+  return line.children.every((part) => part.type.name === 'hardBreak' || (part.isText && part.text!.trim() === ''));
+}
+
+/**
+ * The marks of the empty lines a range touches.
+ * @param doc - The document.
+ * @param from - Where the range starts.
+ * @param to - Where it ends.
+ * @returns The marks, and the lines it touches.
+ */
+function emptyLines(doc: PMNode, from = 0, to = doc.content.size): { marks: Decoration[]; lines: { from: number; to: number }[] } {
   const marks: Decoration[] = [];
-  doc.descendants((node, pos) => {
+  const lines: { from: number; to: number }[] = [];
+  doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true;
-    if (node.content.size === 0) marks.push(Decoration.node(pos, pos + node.nodeSize, LINE_EMPTY, CONTENT_DECORATION));
+    const end = pos + node.nodeSize;
+    lines.push({ from: pos, to: end });
+    if (isBlank(node)) marks.push(Decoration.node(pos, end, LINE_EMPTY, CONTENT_DECORATION));
     return false;
   });
-  return DecorationSet.create(doc, marks);
+  return { marks, lines };
+}
+
+/**
+ * The marks after a transaction, reading again only the lines it changed.
+ * @param tr - The transaction.
+ * @param marks - The marks before it.
+ * @returns The marks.
+ */
+function afterChange(tr: Transaction, marks: DecorationSet): DecorationSet {
+  const mapped = marks.map(tr.mapping, tr.doc);
+  const changed = tr.changedRange();
+  if (changed === null) return mapped;
+  // Joining or splitting can leave the range between two lines: both are read.
+  const { marks: fresh, lines } = emptyLines(tr.doc, Math.max(0, changed.from - 1), Math.min(tr.doc.content.size, changed.to + 1));
+  const old = lines.flatMap((line) => mapped.find(line.from, line.to).filter((mark) => mark.from >= line.from && mark.to <= line.to));
+  return mapped.remove(old).add(tr.doc, fresh);
 }
 
 /** The extension that marks them, for the assembly to register. */
@@ -44,8 +74,8 @@ export const documentEmptyLineExtension = createExtension(({ editor }) => ({
     new Plugin<DecorationSet>({
       key: emptyLineKey,
       state: {
-        init: (_, state) => emptyLines(state.doc),
-        apply: (tr, marks) => (tr.docChanged ? emptyLines(tr.doc) : marks),
+        init: (_, state) => DecorationSet.create(state.doc, emptyLines(state.doc).marks),
+        apply: (tr, marks) => (tr.docChanged ? afterChange(tr, marks) : marks),
       },
       props: {
         decorations: (state) => {

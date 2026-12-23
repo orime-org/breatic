@@ -489,7 +489,7 @@ export function blocksInCells(doc: PMNode, cells: readonly number[]): BlockUnder
 export function alignCellsAt(editor: TableEditor, cellPos: number, scope: CellScope, alignment: Alignment): void {
   runOnTable(editor, cellPos, (tr, at) => {
     const cells = scopeCells(at, scope);
-    writeAlignment(tr, blocksInCells(tr.doc, cells), alignment, editor.prosemirrorView);
+    writeAlignment(tr, blocksInCells(tr.doc, cells), alignment);
   });
 }
 
