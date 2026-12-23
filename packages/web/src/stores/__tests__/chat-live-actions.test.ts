@@ -19,6 +19,7 @@ import { ApiException } from '@web/data/api/types';
 import { chatSessionFor, evictAllChatSessions } from '@web/stores/chat-sessions';
 import { chatLive, resetChatLiveForTests, useChatLive } from '@web/stores/chat-live';
 import { chatWaiting, useChatWaiting } from '@web/stores/chat-waiting';
+import { composerHistory } from '@web/stores/composer-history';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
@@ -95,6 +96,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  composerHistory.forget(['c1']);
   unwatch();
   resetChatLiveForTests();
   evictAllChatSessions();
@@ -248,7 +250,9 @@ describe('taking a waiting message back', () => {
   });
 
   it('drops a deleted one without touching the box (WB-21 delete)', async () => {
+    composerHistory.went('c1', { id: 'm1', words: 'first thought', chips: [] });
     await chatLive.takeBack('p1', 'c1', M1, 'delete');
+    expect(composerHistory.notIn('c1', new Set())).toEqual([]);
     expect(conversationRuntime.draftOf('c1')).toBe('old');
     expect(chatAttachments.add).not.toHaveBeenCalled();
     expect(useChatWaiting.getState().byConversation.c1?.pending).toEqual([]);

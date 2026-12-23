@@ -310,6 +310,7 @@ async function sendOne(sending: Sending, options: SendOptions): Promise<SendOutc
         // items it carried leave with it (an item attached after the press is
         // for the next message). A draft left for a message brought back
         // returns (inner#1568).
+        composerHistory.went(conversationId, { id, words, chips });
         if (options.keepDraft !== true) {
           conversationRuntime.setDraft(conversationId, composerHistory.sent(conversationId, chips));
         }
@@ -457,6 +458,7 @@ export const chatLive = {
       // Taken: a run has it, and it shows in the reply soon.
       if (status === 'taken') return;
       chatWaiting.remove(conversationId, item.id);
+      composerHistory.tookBack(conversationId, item.id);
       // Gone: another page took it back first, so it is not this page's to put back.
       if (status !== 'removed' || how !== 'retract') return;
       // A send under way empties the box once it is answered; the words go in after.

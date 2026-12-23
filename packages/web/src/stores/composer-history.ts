@@ -5,10 +5,11 @@
  * Where each conversation's chat box stands among the messages sent before
  * (inner#1568), and what is out of the box meanwhile.
  *
- * The messages themselves are the conversation's; only what the user has not
- * sent is held here: the draft they left, and any message brought back and
- * changed. The words are kept here and the attachments beside the tray
- * (`chatAttachments.exchange`), where an upload still finds its item.
+ * The messages themselves are the conversation's. Held here are the draft the
+ * user left, any message brought back and changed, and what this page just
+ * sent until the conversation shows it. The draft's words are kept here and
+ * its attachments beside the tray (`chatAttachments.exchange`), where an
+ * upload still finds its item.
  */
 import type { ChatAttachedChip } from '@breatic/shared';
 
@@ -37,6 +38,9 @@ interface Standing {
 const standings: Map<string, Standing> = new Map(
   Object.entries((keepAcrossUpdate('composerHistory', (): unknown => Object.fromEntries(standings)) ?? {}) as Record<string, Standing>),
 );
+
+/** What this page sent and the conversation has not been seen to hold, oldest first. */
+const justSent = new Map<string, SentMessage[]>();
 
 /**
  * Whether the box holds a message exactly as it was sent.
@@ -94,10 +98,43 @@ export const composerHistory = {
     return draft;
   },
   /**
+   * The server took a message in. Between a run taking it off the waiting
+   * area and this page reading that run, the conversation shows it nowhere.
+   * @param conversationId - The conversation.
+   * @param message - The message.
+   */
+  went(conversationId: string, message: SentMessage): void {
+    justSent.set(conversationId, [...(justSent.get(conversationId) ?? []), message]);
+  },
+  /**
+   * A message was taken back before any run read it.
+   * @param conversationId - The conversation.
+   * @param id - The message.
+   */
+  tookBack(conversationId: string, id: string): void {
+    justSent.set(conversationId, (justSent.get(conversationId) ?? []).filter((message) => message.id !== id));
+  },
+  /**
+   * What this page sent after everything the conversation's messages show. One
+   * they show, and any sent before that, is theirs to list from then on.
+   * @param conversationId - The conversation.
+   * @param ids - The messages shown, the waiting area's left out: they leave it again.
+   * @returns The rest, newest first.
+   */
+  notIn(conversationId: string, ids: ReadonlySet<string>): SentMessage[] {
+    const sent = justSent.get(conversationId) ?? [];
+    const later = sent.slice(sent.findLastIndex((message) => ids.has(message.id)) + 1);
+    justSent.set(conversationId, later);
+    return [...later].reverse();
+  },
+  /**
    * Drop what is held for conversations deleted, or whose project was left.
    * @param conversationIds - The conversations.
    */
   forget(conversationIds: readonly string[]): void {
-    for (const id of conversationIds) standings.delete(id);
+    for (const id of conversationIds) {
+      standings.delete(id);
+      justSent.delete(id);
+    }
   },
 };

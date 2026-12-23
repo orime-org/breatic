@@ -76,13 +76,16 @@ function withoutRepeats(sent: readonly SentMessage[]): SentMessage[] {
 /**
  * What the page holds of a conversation now.
  * @param conversationId - The conversation.
- * @returns What the user sent in it, what still waits for the Agent first.
+ * @returns What the user sent in it, what still waits for the Agent first, then what a run took before this page reads it.
  */
 function readHeld(conversationId: string): Read {
   const waiting = useChatWaiting.getState().byConversation[conversationId]?.pending ?? [];
   const held = useConversationRuntime.getState().conversations[conversationId];
+  const shown = sentIn(sessionMessages(conversationId));
+  const waits = new Set(waiting.map((message) => message.id));
+  const taken = composerHistory.notIn(conversationId, new Set(shown.map((message) => message.id))).filter((message) => !waits.has(message.id));
   return {
-    sent: withoutRepeats([...[...waiting].reverse(), ...sentIn(sessionMessages(conversationId))]),
+    sent: withoutRepeats([...[...waiting].reverse(), ...taken, ...shown]),
     olderThan: held?.hasMore === true ? held.oldestLoadedTurn : null,
   };
 }

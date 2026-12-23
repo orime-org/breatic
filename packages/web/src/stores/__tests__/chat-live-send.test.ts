@@ -94,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unwatch();
+  composerHistory.forget(['c1']);
   resetChatLiveForTests();
   resetRunOnceForTests();
   evictAllChatSessions();
@@ -112,6 +113,14 @@ describe('a message sent', () => {
     await send();
     expect(conversationRuntime.draftOf('c1')).toBe('half a sen');
     expect(chatAttachments.trayOf('c1')).toEqual([]);
+  });
+
+  it('is known to the box under the id it went out with, once the server holds it (inner#1568)', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(402));
+    await send();
+    expect(composerHistory.notIn('c1', new Set())).toEqual([]);
+    await send();
+    expect(composerHistory.notIn('c1', new Set())).toEqual([{ id: bodies().at(-1)!.id, words: 'make it blue', chips: [CHIP] }]);
   });
 
   it('goes out under an id made at the press, drawn nowhere but the waiting area once the server holds it (WB-03)', async () => {

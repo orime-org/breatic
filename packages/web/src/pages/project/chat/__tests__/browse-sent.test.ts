@@ -278,4 +278,49 @@ describe('walking back through what was sent', () => {
     await go('older');
     expect(box()).toBe('two');
   });
+
+  it('brings back what this page sent while a run has taken it and its stream is not read yet, once', async () => {
+    await open([said('one', 1), said('two', 2)]);
+    composerHistory.went(C, { id: 'q1', words: 'three', chips: [COVER] });
+    composerHistory.went(C, { id: 'q2', words: 'four', chips: [] });
+    await go('older');
+    expect(box()).toBe('four');
+    await go('older');
+    expect(box()).toBe('three');
+    expect(chatAttachments.trayOf(C).map((item) => item.id)).toEqual(['a1']);
+    await go('older');
+    expect(box()).toBe('two');
+    for (let i = 0; i < 3; i += 1) await go('newer');
+
+    // Still waiting, it is listed where the conversation has it.
+    chatWaiting.fromSend(C, [{ id: 'q1', sentAt: '', words: 'three', chips: [COVER] }, { id: 'q2', sentAt: '', words: 'four', chips: [] }]);
+    for (const words of ['four', 'three', 'two', 'one']) {
+      await go('older');
+      expect(box()).toBe(words);
+    }
+  });
+
+  it('brings back a message walked past while it waited, after a run took it', async () => {
+    await open([said('one', 1)]);
+    composerHistory.went(C, { id: 'q1', words: 'two', chips: [] });
+    chatWaiting.fromSend(C, [{ id: 'q1', sentAt: '', words: 'two', chips: [] }]);
+    await go('older');
+    await go('newer');
+    chatWaiting.remove(C, 'q1');
+    await go('older');
+    expect(box()).toBe('two');
+    await go('older');
+    expect(box()).toBe('one');
+  });
+
+  it('leaves the order to the conversation once it holds a later one', async () => {
+    await open([said('one', 1), said('two', 2)]);
+    // Never seen here: taken back on another page.
+    composerHistory.went(C, { id: 'gone', words: 'gone', chips: [] });
+    composerHistory.went(C, { id: 'two-2', words: 'two', chips: [] });
+    await go('older');
+    expect(box()).toBe('two');
+    await go('older');
+    expect(box()).toBe('one');
+  });
 });
