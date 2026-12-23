@@ -55,7 +55,7 @@ import {
   UnderstandRefused,
   UNDERSTAND_PINS,
 } from "@breatic/domain";
-import type { AigcOutputKind, UsageRecorder } from "@breatic/domain";
+import type { AigcOutputKind, MaterialTable, UsageRecorder } from "@breatic/domain";
 import {
   AnsweredNothing,
   CutShort,
@@ -2463,6 +2463,8 @@ const NO_RESULT: TaskFailureReason = "no_result";
  *   idempotently). When false (terminal crash-net, no retry left), the
  *   failure is best-effort/swallowed. The settle that carries the result
  *   follows the same rule, being the only path the result takes to the node.
+ *   So does the read of the ledger that comes before any node; when false the
+ *   results are handed on as they were stored (inner#2379).
  * @param opts.onHistoryRecorded - Observe the persisted history before attempting publication.
  * @param opts.onNodeSettled - Observe the original verdict after successful publication, including an absent row.
  * @returns Resolves once every node has been recorded + emitted.
@@ -2519,7 +2521,7 @@ export async function recordGenerationForNodes(
   // A result stored before its media could be read may have been read since: a run of several waits for its slowest one,
   // and a late read is told once, to the nodes and rows that hold the file by then (inner#2379).
   // A Project deleted meanwhile has no ledger to read, and its results are handed on as stored.
-  let ledger: Awaited<ReturnType<typeof materialFacts>> = new Map();
+  let ledger: MaterialTable = new Map();
   try {
     const studioId = await projectsRepo.findOwnerStudioId(ctx.projectId);
     if (studioId !== undefined) ledger = await materialFacts(studioId, outputs

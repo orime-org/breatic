@@ -29,6 +29,11 @@ export async function probePictureHeader(
   const read = await run("vipsheader", ["-a", "stdin"], { maxBytes: PROBE_MAX_BYTES, signal, input });
   if (read === null) return null;
   const header = read.toString("utf8");
+  /**
+   * One number of the header.
+   * @param name - Its field.
+   * @returns It, or 0 when the header has no such field.
+   */
   const field = (name: string): number => Number(new RegExp(`^${name}: (\\d+)$`, "mu").exec(header)?.[1] ?? 0);
   return {
     durationSeconds: null,

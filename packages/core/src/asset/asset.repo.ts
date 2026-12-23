@@ -155,11 +155,6 @@ export async function findLiveInStudio(
 
 /**
  * A live asset row by its storage key, only when it belongs to `studioId`.
- *
- * What an address in our storage names: a key, and the ledger row registered
- * under it. An agent's proposal hands material over by address (inner#1315),
- * so this is how the check learns whether the address is this studio's and
- * what it holds.
  * @param studioId - The studio the row must belong to.
  * @param storageKey - The object's storage key.
  * @param tx - An enclosing business transaction, when supplied.
